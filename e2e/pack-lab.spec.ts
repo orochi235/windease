@@ -9,8 +9,9 @@ async function openLab(page: Page): Promise<void> {
   await expect(page.locator('canvas[role="img"]').first()).toBeVisible({ timeout: 30_000 });
 }
 
-/** labkit draws an enum as a button opening a listbox, named by the chosen label and then the field's. */
-const datasetPicker = (page: Page) => page.getByRole('button', { name: /^(?!Pin ).+ Dataset$/ });
+/** labkit draws an enum as a button opening a listbox, named by the chosen label and then the field's; a changed row adds `Reset Dataset`. */
+const datasetPicker = (page: Page) =>
+  page.getByRole('button', { name: /^(?!Pin |Reset ).+ Dataset$/ });
 
 test.describe('the pack lab compares packers on a dataset', () => {
   test('a packer turned off drops its canvas and its row', async ({ page }) => {
