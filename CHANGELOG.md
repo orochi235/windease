@@ -6,7 +6,7 @@ Migration steps for breaking changes live in the README under
 repeating them. `scripts/check-changelog.sh` fails a release whose version has no
 section below.
 
-## Unreleased
+## 2.5.0
 
 ### Added
 
@@ -30,7 +30,7 @@ section below.
   **Custom Strategy / Placement Keys** story is a strategy written against the
   public API, reading its own key through a drag, a drop refusal, and a
   save and restore. See
-  [Breaking changes](README.md#unreleased--layoutitemmeta-renamed-placement).
+  [Breaking changes](README.md#250--layoutitemmeta-renamed-placement).
 
 ### Fixed
 

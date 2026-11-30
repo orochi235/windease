@@ -2628,7 +2628,7 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
-### Unreleased — `LayoutItem.meta` renamed `placement`
+### 2.5.0 — `LayoutItem.meta` renamed `placement`
 
 A custom strategy reads a child's placement from `item.placement`, which now
 holds every key — `pinned`, `x`, `floating`, your own — beside the typed
