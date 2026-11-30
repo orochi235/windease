@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
 import { prng } from '../nuts/invariants.js';
-import { spanReach } from './grid.js';
+import { spanReach } from './grid-reach.js';
 
 // The non-compact `spanReach` as it stood before probes rolled back instead of
 // cloning, frozen with the packing it depends on. It is the oracle the
