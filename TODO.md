@@ -409,7 +409,19 @@ Open, grouped by what they touch:
   teitou, with every reach unchanged (`scripts/bench-grid-reach.ts`, median of
   5). Lazy reach doesn't help while `AffordanceHandle` renders every handle's
   `aria-valuemax`, and whether a handle is emitted at all depends on reach.
-  What is left is the repacking itself: one pack per candidate span.
+  What is left is the repacking itself: one pack per candidate span, about
+  20k packs and 583k `place` calls per layout in that case, nearly all on the
+  rows axis.
+
+  Replaying the previous span's pack does not cut it (tried 2026-11-30,
+  counted on a Mac). The idea: shrinking `id` by one strip changes only that
+  strip, so an item lands where it did before unless a block overlapping the
+  strip comes first, and the replay tracks which cells differ from there on.
+  On the cols axis this works but saves little: `place` calls fell from 583k
+  to 544k. On the rows axis a one-row shrink moves everything below `id` up a
+  row, so the differing cells grow through the whole grid and the replay ran
+  7x slower than repacking. Whatever comes next has to handle translation, or
+  bound the span without packing.
 - **accepts and locks** — `accepts: false` and `lock.accept` both stay
   (accepts is drag-only); stack/split drops honor `accepts.kinds`, and count
   toward `accepts.max` only where they add a child. `lock: true` leaves out
