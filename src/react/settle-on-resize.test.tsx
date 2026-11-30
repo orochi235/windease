@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../index.js';
 import { Container } from './Container.js';
@@ -36,6 +36,12 @@ function row(store: Store, w: number) {
   );
 }
 
+const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+const nextFrames = async () => {
+  await frame();
+  await frame();
+};
+
 const child = (root: HTMLElement, id: string) =>
   root.querySelector(`[data-node="${id}"]`) as HTMLElement;
 
@@ -48,10 +54,22 @@ describe('settle transition across a viewport change', () => {
     expect(child(container, 'a').style.transition).toBe('');
   });
 
-  it('comes back for a rearrange at the new size', () => {
+  // The browser styles once per frame, so a render that puts the transition back before then
+  // has it animate the resize after all, from the size it last styled.
+  it('stays dropped for a render before the browser has styled the resize', () => {
     const store = makeStore();
     const { container, rerender } = render(row(store, 200));
     rerender(row(store, 320));
+    store.setChildOrder(z, [asNodeId('b'), asNodeId('a')]);
+    rerender(row(store, 320));
+    expect(child(container, 'a').style.transition).toBe('');
+  });
+
+  it('comes back for a rearrange at the new size', async () => {
+    const store = makeStore();
+    const { container, rerender } = render(row(store, 200));
+    rerender(row(store, 320));
+    await act(nextFrames);
     store.setChildOrder(z, [asNodeId('b'), asNodeId('a')]);
     rerender(row(store, 320));
     expect(child(container, 'a').style.transition).toContain('200ms');

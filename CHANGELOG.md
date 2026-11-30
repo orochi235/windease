@@ -32,6 +32,16 @@ section below.
   save and restore. See
   [Breaking changes](README.md#unreleased--layoutitemmeta-renamed-placement).
 
+### Fixed
+
+- **A viewport change no longer animates after all when another render lands
+  before the next frame.** A container dropped its settle transition only for
+  the render whose viewport changed. The browser compares styles once per frame,
+  so a second render in the same frame put the transition back, and panes eased
+  from their old size. Nested containers then measured the in-between sizes and
+  could raise "ResizeObserver loop completed with undelivered notifications".
+  The transition now stays off for two frames after a viewport change.
+
 ## 2.4.0
 
 ### Added

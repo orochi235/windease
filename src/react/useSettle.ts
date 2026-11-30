@@ -20,18 +20,36 @@ function useReducedMotion(): boolean {
 }
 
 /**
- * Whether this render's viewport differs from the last committed one. A resize
- * moves every placement at once and keeps moving it while the edge is dragged,
- * so easing toward each new rect only makes the tiles trail the edge. A
- * rearrange landing in the same render as a resize goes unanimated too.
+ * Whether the viewport changed in this render or in one the browser has not yet
+ * styled. A resize moves every placement at once and keeps moving it while the
+ * edge is dragged, so easing toward each new rect only makes the tiles trail the
+ * edge. A rearrange landing in the same render as a resize goes unanimated too.
+ *
+ * Held for two frames, not one render: the browser compares styles only when it
+ * next computes them, so a render that restores the transition before then has
+ * the resize animate after all. A resize committed outside a frame's
+ * ResizeObserver delivery is styled in the next frame, after its rAF callbacks.
  */
 function useViewportResized(viewport: { w: number; h: number } | null): boolean {
   const committed = useRef(viewport);
+  const held = useRef(false);
+  const frame = useRef(0);
+  const prev = committed.current;
+  const resized =
+    prev !== null && viewport !== null && (prev.w !== viewport.w || prev.h !== viewport.h);
   useLayoutEffect(() => {
     committed.current = viewport;
+    if (!resized || typeof requestAnimationFrame !== 'function') return;
+    held.current = true;
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      frame.current = requestAnimationFrame(() => {
+        held.current = false;
+      });
+    });
   });
-  const prev = committed.current;
-  return prev !== null && viewport !== null && (prev.w !== viewport.w || prev.h !== viewport.h);
+  useLayoutEffect(() => () => cancelAnimationFrame(frame.current), []);
+  return resized || held.current;
 }
 
 /** What {@link useSettle} decides for one container's render. */
