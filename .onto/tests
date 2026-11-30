@@ -3,9 +3,12 @@ enlist: 6
 # suites: vitest over the library and the pack lab, then Playwright driving
 # Ladle. onto runs one command per repository, so they are one script here.
 plugin: node
-run: npm run lint && npm run typecheck && npm run test:all
-# No `runner:`. test:all chains vitest into Playwright, and a reporter added to
-# the end of it would reach Playwright only.
+# This is `npm run test:all` spelled out, so each runner goes through
+# `onto adapt` and the job draws a bar while it runs. `runner:` cannot do it:
+# it takes one command. Each runner is its own binary rather than an npm
+# script, since npm passes it no fd 3 and the reporter's lines get lost in a
+# redraw. Both report as "tests", so the bar restarts when Playwright begins.
+run: npm run lint && npm run typecheck && onto adapt vitest -- node_modules/.bin/vitest run && onto adapt playwright -- node_modules/.bin/playwright test
 
 # Without CI, Playwright reuses whatever already answers on port 61000 — which
 # on a node running another tree's Ladle is the wrong app, silently. CI also
