@@ -1,0 +1,77 @@
+// skulkr's config for windease: README.md in the skulkr checkout says what each setting does.
+// biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion, not a template.
+const NVM =
+  'export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"; . "$NVM_DIR/nvm.sh" >/dev/null; nvm use >/dev/null';
+
+export default {
+  name: 'windease',
+
+  partition: {
+    roots: ['src'],
+    extensions: ['ts', 'tsx', 'css'],
+    // A story's stylesheet is sample chrome; the stories themselves stay, since the e2e suite drives them.
+    exclude: [/\.test\.[^/]+$/, /\.d\.ts$/, /(^|\/)fixtures\//, /^src\/react\/stories\/.*\.css$/],
+    // 7 gives `nuts` (8 files) and `focus` (7) areas of their own; smaller directories read with their parent.
+    minFiles: 7,
+    // `src` → `core`; `src/react/stories` → `stories`; `src/layout` → `layout`; `src/react/dnd` → `react.dnd`.
+    areaId: (dir) =>
+      dir
+        .replace(/^src\/react\/stories$/, 'stories')
+        .replace(/^src$/, 'core')
+        .replace(/^src\//, '')
+        .replace(/\//g, '.'),
+  },
+
+  // How a batch of fixes is tested before main moves: lint, typecheck, vitest and Playwright, on the fleet (.onto/tests).
+  gate: { name: 'test', command: ['onto', 'test'] },
+
+  checks: {
+    test: 'npx vitest run <file>',
+    typecheck: 'npm run typecheck',
+    lint: 'npm run lint',
+    tally: {
+      test: String.raw`\bvitest run\b.*?\s([\w./@-]+\.test\.tsx?)\b`,
+      testPath: String.raw`\.test\.tsx?$`,
+      lint: String.raw`\bnpm run lint\b`,
+      final: String.raw`\bnpm run typecheck\b`,
+    },
+    // skulkr runs this itself over each fixer's changed files, rather than taking the fixer's word for it.
+    verify: { command: 'npx vitest related --run --maxWorkers=4 {files}' },
+  },
+
+  rules: {
+    reviewer: [
+      "Read the repo's CLAUDE.md and docs/concepts.md first. The core (everything outside `src/react/` and",
+      'the `*-dom.ts` adapters) must run with no DOM; a DOM read or write there is a defect. `canAccept` runs on',
+      'every pointermove and must stay O(items). `store.transact` never rolls back, so a multi-step operation that',
+      'can throw after its first mutation is a defect.',
+    ].join(' '),
+    fixer: [
+      'Every fix a user of the published package could notice gets a line under `## Unreleased` in CHANGELOG.md.',
+      'Diagnostics go through `trace(category, …)`, never `console.log`.',
+    ].join(' '),
+  },
+
+  record: {
+    dir: '.skulkr',
+    trailer: 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>',
+  },
+
+  setup: {
+    prelude: NVM,
+    install: { lockfile: 'package-lock.json', command: 'npm ci --no-audit --no-fund' },
+  },
+
+  // Model jobs run on this machine; only the gate goes to the fleet.
+  runner: 'local',
+
+  claude: {
+    configDir: '~/.claude-msb',
+    models: { review: 'opus', fix: 'opus', match: 'haiku' },
+    effort: { review: 'medium', fix: 'medium' },
+  },
+
+  // List-price dollars: each job's ceiling, and one run's cap.
+  areasPerRound: 4,
+  budget: { review: 8, match: 1, fix: 15, capUsd: 40 },
+};
