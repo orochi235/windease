@@ -194,9 +194,9 @@ Still open:
   a `Gesture`. `AffordanceHandle` and `RevealHandle` bind one with `useGesture`
   (`src/react/useGesture.ts`). `cancelOnEscape` (`src/gesture-dom.ts`) is the
   window Escape binding all three use, and `watchRelease` beside it the window
-  `pointerup` / `pointercancel` safety net (2026-11-04). `Gesture` is not
-  exported: a consumer writing a function-form `affordances` renderer still
-  rebuilds the lifecycle by hand.
+  `pointerup` / `pointercancel` safety net (2026-11-04). All of it is public
+  since 2026-11-30, with `useGesture`, so a function-form `affordances`
+  renderer runs the same lifecycle (README, "Drawing your own seam").
 
 - **Open question, nothing decided: should input binding come from
   `@weasel-js/gestures`?** That package (1.0.4, zero dependencies, no React or

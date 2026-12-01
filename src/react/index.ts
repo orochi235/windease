@@ -91,6 +91,7 @@ export {
   useStrategyRegistry,
 } from './strategies.js';
 export { type ContainerLayout, useContainerLayout } from './useContainerLayout.js';
+export { useGesture } from './useGesture.js';
 export {
   Workspace,
   type WorkspaceProps,

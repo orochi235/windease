@@ -5,6 +5,8 @@ import { trace } from './trace.js';
  * returned function is called. Bound only while a pointer gesture is in
  * flight: the pressed element may not hold focus, so its own key handler
  * would never see the key.
+ *
+ * @group Drag and drop
  */
 export function cancelOnEscape(cancel: () => void): () => void {
   if (typeof window === 'undefined') return () => {};
@@ -15,6 +17,8 @@ export function cancelOnEscape(cancel: () => void): () => void {
   return () => window.removeEventListener('keydown', onKey);
 }
 
+/** What {@link watchRelease} calls on the watched pointer's release or cancel.
+ *  @group Drag and drop */
 export interface ReleaseHandlers {
   up(e: PointerEvent): void;
   cancel(e: PointerEvent): void;
@@ -25,6 +29,8 @@ export interface ReleaseHandlers {
  * function is called, so a lost pointer capture cannot strand a gesture.
  * Either side not naming a pointer counts as a match; any other pointer's
  * events are ignored.
+ *
+ * @group Drag and drop
  */
 export function watchRelease(
   pointerId: number | undefined,

@@ -1,0 +1,244 @@
+export default { title: 'Custom seam' };
+
+import type { Story } from '@ladle/react';
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, useMemo, useRef } from 'react';
+import {
+  accessibleName,
+  asNodeId,
+  cancelOnEscape,
+  commitBury,
+  createNode,
+  destroyBlockedBy,
+  type NodeId,
+  Store,
+  stripStrategy,
+  trackBury,
+  watchRelease,
+} from '../../index.js';
+import {
+  type AffordanceRenderArgs,
+  type ChromeMap,
+  Container,
+  Provider,
+  StrategyRegistryProvider,
+  useChildren,
+  useGesture,
+  useStore,
+} from '../index.js';
+import '../styles.css';
+import './custom-seam.css';
+
+const STRATEGIES = { strip: stripStrategy as never };
+const ROOT = asNodeId('custom-seam-row');
+const PANE_W = 240;
+const GAP = 12;
+const PADDING = 8;
+const KEY_STEP = 8;
+const VIEWPORT = { w: 3 * PANE_W + 2 * GAP + 2 * PADDING, h: 200 };
+const PANES: Array<{ id: string; title: string; lockDestroy?: true }> = [
+  { id: 'cs-files', title: 'Files' },
+  { id: 'cs-editor', title: 'Editor' },
+  { id: 'cs-terminal', title: 'Terminal', lockDestroy: true },
+];
+
+function makeStore(): Store {
+  const s = new Store();
+  s.registerNode(
+    createNode({
+      id: ROOT,
+      kind: 'zone',
+      container: {
+        strategyId: 'strip',
+        config: {
+          axis: 'x',
+          gap: GAP,
+          padding: PADDING,
+          resizeMode: 'neighbor',
+          overshoot: 'destroy',
+          buryThreshold: 24,
+        },
+      },
+    }),
+  );
+  for (const pane of PANES) {
+    const id = asNodeId(pane.id);
+    s.registerNode(
+      createNode({
+        id,
+        kind: 'panel',
+        focus: true,
+        parentId: ROOT,
+        placement: { size: { w: PANE_W } },
+        hints: { minSize: { w: 80, h: 0 } },
+        meta: { title: pane.title },
+        ...(pane.lockDestroy ? { lock: { destroy: true } } : {}),
+      }),
+    );
+    s.showNode(id);
+  }
+  return s;
+}
+
+/**
+ * A seam drawn by the app rather than the library: the lifecycle is the
+ * library's `Gesture`, through `useGesture`; the decision to arm is
+ * `trackBury`; the window bindings are `watchRelease` and `cancelOnEscape`.
+ */
+function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
+  const store = useStore();
+  const bury = affordance.bury;
+  const bounds = affordance.bounds;
+  const overshoot = useRef(0);
+  const last = useRef<number | null>(null);
+  const unbind = useRef<(() => void) | null>(null);
+  const [gesture, { active, armed, message }] = useGesture<NodeId>({
+    name: `grip ${affordance.id}`,
+    permits: (id) => destroyBlockedBy(store, id) === null,
+    commit: (victim) => commitBury(store, affordance, victim),
+    describe: (victim) => `${accessibleName(store, victim)} will close`,
+    onArm,
+    onEnd: () => {
+      overshoot.current = 0;
+      last.current = null;
+      unbind.current?.();
+      unbind.current = null;
+    },
+  });
+  const move = (dx: number) => {
+    dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy: 0 } });
+    if (!bury || !bounds) return;
+    const next = trackBury({
+      bury,
+      overshoot: overshoot.current,
+      delta: dx,
+      atMin: bounds.atMin,
+      atMax: bounds.atMax,
+      canDestroy: () => true,
+    });
+    overshoot.current = next.overshoot;
+    gesture.offer(next.armed ? ((next.candidateId as NodeId | undefined) ?? null) : null);
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!gesture.begin()) return;
+    last.current = e.clientX;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const offRelease = watchRelease(e.pointerId, {
+      up: () => gesture.release(),
+      cancel: () => gesture.cancel('pointercancel'),
+    });
+    const offEscape = cancelOnEscape(() => gesture.cancel('escape'));
+    unbind.current = () => {
+      offRelease();
+      offEscape();
+    };
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (last.current === null) return;
+    const dx = e.clientX - last.current;
+    if (dx === 0) return;
+    last.current = e.clientX;
+    move(dx);
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const dx = e.key === 'ArrowLeft' ? -KEY_STEP : e.key === 'ArrowRight' ? KEY_STEP : 0;
+    if (dx !== 0) {
+      e.preventDefault();
+      if (!gesture.state().active) gesture.begin();
+      move(dx);
+    } else if (e.key === 'Enter' && gesture.state().armed !== null) {
+      e.preventDefault();
+      gesture.release();
+    } else if (e.key === 'Escape' && gesture.state().active) {
+      e.preventDefault();
+      gesture.cancel('escape');
+    }
+  };
+
+  const { x, y, w, h } = affordance.rect;
+  // Geometry comes from the strategy each render; there is no static class for it.
+  const place: CSSProperties = { left: x, top: y, width: w, height: h };
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a focusable, draggable separator; <hr> takes neither focus nor children.
+    <div
+      className="cs-grip"
+      style={place}
+      data-grip={affordance.id}
+      data-grip-active={active ? '' : undefined}
+      data-grip-armed={armed !== null ? '' : undefined}
+      role="separator"
+      tabIndex={0}
+      aria-orientation="horizontal"
+      aria-valuenow={bounds ? Math.round(bounds.valueNow) : undefined}
+      aria-valuemin={bounds ? Math.round(bounds.valueMin) : undefined}
+      aria-valuemax={bounds ? Math.round(bounds.valueMax) : undefined}
+      aria-label={`resize ${affordance.id}`}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onKeyDown={onKeyDown}
+      onBlur={() => {
+        if (last.current === null) gesture.cancel('blur');
+      }}
+    >
+      {armed !== null ? <span className="cs-grip__badge">✕</span> : null}
+      <span className="windease-live-region" aria-live="polite" data-grip-live="">
+        {message}
+      </span>
+    </div>
+  );
+}
+
+function Readout() {
+  const children = useChildren(ROOT);
+  return (
+    <p className="cs-readout">
+      Still open:{' '}
+      <span data-testid="cs-readout">
+        {children.map((n) => String(n.meta?.title ?? n.id)).join(', ')}
+      </span>
+    </p>
+  );
+}
+
+const chrome: ChromeMap = {
+  panel: ({ node }) => (
+    <div className="cs-panel">
+      <header className="cs-panel__title">{String(node.meta?.title ?? node.id)}</header>
+      {node.lock?.destroy ? <p className="cs-panel__note">Destroy-locked.</p> : null}
+    </div>
+  ),
+};
+
+export const BuryWithUseGesture: Story = () => {
+  const store = useMemo(() => makeStore(), []);
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <div className="cs-frame">
+          <Container
+            parentId={ROOT}
+            chrome={chrome}
+            viewport={VIEWPORT}
+            affordances={(args) => <GripSeam {...args} />}
+            className="windease-zone cs-zone"
+          />
+        </div>
+        <Readout />
+        <div className="cs-prose">
+          <p>
+            These seams are drawn by the story, not the library: a function passed to{' '}
+            <code>affordances</code> renders a component that runs its drag through{' '}
+            <code>useGesture</code>. Push the seam between <b>Files</b> and <b>Editor</b> right,
+            past Editor's floor, until a ✕ appears; release to close Editor. <kbd>Escape</kbd>{' '}
+            mid-drag backs out.
+          </p>
+          <p>
+            From the keyboard: <kbd>Tab</kbd> to a seam, <kbd>→</kbd> until it arms,{' '}
+            <kbd>Enter</kbd> to close, <kbd>Escape</kbd> to back out. <b>Terminal</b> is
+            destroy-locked, so its seam never arms.
+          </p>
+        </div>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};

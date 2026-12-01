@@ -200,6 +200,48 @@ describe('Container — affordances callback', () => {
     });
     expect(store.getPlacement(asNodeId('a')).size).toMatchObject({ w: 140 });
   });
+
+  it('a custom renderer marks the pane it arms through onArm', async () => {
+    const store = new Store();
+    store.registerNode(
+      createNode({
+        kind: 'zone',
+        container: { strategyId: 'strip', config: { axis: 'x', fill: true } },
+        id: asNodeId('s'),
+      }),
+    );
+    for (const id of ['a', 'b']) {
+      store.registerNode(
+        createNode({ kind: 'panel', focus: true, id: asNodeId(id), parentId: asNodeId('s') }),
+      );
+      store.showNode(asNodeId(id));
+    }
+    let arm: ((id: import('../index.js').NodeId | null) => void) | null = null;
+    const { container } = render(
+      withProviders(
+        store,
+        { strip: stripStrategy },
+        <Container
+          parentId={asNodeId('s')}
+          chrome={PANEL_CHROME}
+          viewport={{ w: 200, h: 100 }}
+          affordances={({ affordance, onArm }) => {
+            arm = onArm;
+            return <div data-id={affordance.id} />;
+          }}
+        />,
+      ),
+    );
+    const armedIds = () =>
+      [...container.querySelectorAll('[data-bury-armed]')].map((el) =>
+        el.getAttribute('data-node'),
+      );
+    expect(armedIds()).toEqual([]);
+    await act(async () => arm?.(asNodeId('b')));
+    expect(armedIds()).toEqual(['b']);
+    await act(async () => arm?.(null));
+    expect(armedIds()).toEqual([]);
+  });
 });
 
 describe('Container declarative children', () => {

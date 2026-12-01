@@ -23,6 +23,10 @@ export interface AffordanceRenderArgs {
   affordance: Affordance;
   dispatch: ContainerLayout['dispatchAffordance'];
   hitPad: number;
+  /** Report the pane a release would close, or null once nothing is armed; the
+   *  container marks it `data-bury-armed`, as the built-in handle does. Fits
+   *  `useGesture`'s `onArm` as it is. */
+  onArm: (victimId: NodeId | null) => void;
 }
 
 /**
@@ -117,7 +121,9 @@ export function AffordanceLayer({
         const shown = bands && across ? clipUnderBand(rect, across, bands, placed.sticky) : rect;
         const aff = shown === placed.rect ? placed : { ...placed, rect: shown };
         return typeof render === 'function' ? (
-          <Fragment key={aff.id}>{render({ affordance: aff, dispatch, hitPad })}</Fragment>
+          <Fragment key={aff.id}>
+            {render({ affordance: aff, dispatch, hitPad, onArm: onBuryArmChange })}
+          </Fragment>
         ) : aff.kind === 'click' ? (
           <ClickAffordance
             key={aff.id}

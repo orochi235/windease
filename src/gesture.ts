@@ -1,10 +1,12 @@
 import { trace } from './trace.js';
 
-/** How a gesture ended: its armed target was carried out, or it was not. */
+/** How a gesture ended: its armed target was carried out, or it was not.
+ *  @group Drag and drop */
 export type GestureEnd = 'commit' | 'cancel';
 
 /** The rules one kind of gesture runs by. `T` is what a release would act on:
- *  a drop target, the node a seam would close. */
+ *  a drop target, the node a seam would close.
+ *  @group Drag and drop */
 export interface GestureOptions<T> {
   /** Names the gesture in traces: `drag w1`, `seam split:0`. */
   name: string;
@@ -35,7 +37,8 @@ export interface GestureOptions<T> {
   onEnd?: (how: GestureEnd) => void;
 }
 
-/** A gesture as a host draws it. */
+/** A gesture as a host draws it.
+ *  @group Drag and drop */
 export interface GestureState<T> {
   active: boolean;
   /** What a release would act on now, or null. */
@@ -54,6 +57,9 @@ const IDLE: GestureState<never> = Object.freeze({ active: false, armed: null, me
  *
  * `offer` takes what the gesture's own reducer resolved from geometry — a
  * hover, a seam's overshoot — so the lifecycle stays the same across them.
+ * In React, `useGesture` keeps one for a component's life.
+ *
+ * @group Drag and drop
  */
 export class Gesture<T> {
   private current: GestureState<T> = IDLE;

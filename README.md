@@ -2197,6 +2197,48 @@ A host driving seams itself calls `captureSeam(store, affordance)` when the
 gesture begins and passes the result to `commitBury` as its fourth argument.
 Without it, the pane is hidden at the size the drag left it.
 
+#### Drawing your own seam
+
+A function passed to `affordances` replaces the built-in handle, and takes over
+its gesture. `useGesture` (from `windease/react`) gives that component the same
+lifecycle the built-in handle runs: `begin` on the press, `offer` what
+`trackBury` armed on each move, then `release` to commit or `cancel`. The
+gesture checks locks through `permits`, announces through `describe`, and
+cancels itself if the component unmounts mid-drag. `watchRelease` ends the
+gesture on a `pointerup` the element never sees, and `cancelOnEscape` cancels
+it on Escape wherever focus is. Outside React, `new Gesture(options)` is the
+same object.
+
+```tsx
+function Seam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
+  const store = useStore();
+  const overshoot = useRef(0);
+  const [gesture, { armed }] = useGesture<NodeId>({
+    name: `seam ${affordance.id}`,
+    permits: (id) => destroyBlockedBy(store, id) === null,
+    commit: (victim) => commitBury(store, affordance, victim),
+    onArm, // marks the pane a release would close with data-bury-armed
+    onEnd: () => {
+      overshoot.current = 0;
+    },
+  });
+  const move = (dx: number) => {
+    dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy: 0 } });
+    const b = affordance.bounds!;
+    const next = trackBury({ bury: affordance.bury!, overshoot: overshoot.current,
+      delta: dx, atMin: b.atMin, atMax: b.atMax, canDestroy: () => true });
+    overshoot.current = next.overshoot;
+    gesture.offer(next.armed ? (next.candidateId as NodeId) : null);
+  };
+  // onPointerDown: gesture.begin(), then watchRelease(e.pointerId, { up: () =>
+  // gesture.release(), cancel: () => gesture.cancel('pointercancel') })
+}
+```
+
+Passing the renderer's `onArm` through marks the armed pane with
+`data-bury-armed`, as the built-in handle does; the seam's own armed look is
+yours to draw. The **Custom seam** story is a complete one, keyboard included.
+
 #### Dragging a hidden pane back
 
 Under `overshoot: 'hide'`, every hidden child of the strip leaves a handle in

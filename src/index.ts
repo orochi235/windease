@@ -99,6 +99,13 @@ export {
 } from './focus/successor.js';
 export type { FocusAdapter, GeometrySource, NavDirection, NavIntent } from './focus/types.js';
 export { Machine, type MachineDef, type MachineSubscriber } from './fsm.js';
+export {
+  Gesture,
+  type GestureEnd,
+  type GestureOptions,
+  type GestureState,
+} from './gesture.js';
+export { cancelOnEscape, type ReleaseHandlers, watchRelease } from './gesture-dom.js';
 export { HistoryController, type HistoryControllerOptions } from './history.js';
 export { columnStrategy } from './layout/column.js';
 export {

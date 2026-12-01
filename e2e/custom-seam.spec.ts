@@ -1,0 +1,70 @@
+import { expect, type Page, test } from '@playwright/test';
+import { centerOf, expectStill, openStory, settledBox } from './fixtures.js';
+
+/**
+ * A seam drawn by a function-form `affordances` renderer, running its drag
+ * through the exported `useGesture`, `trackBury`, `watchRelease` and
+ * `cancelOnEscape` rather than the library's own handle.
+ */
+
+const STORY = 'custom-seam--bury-with-use-gesture';
+
+const grip = (page: Page, after: string) => page.locator(`[data-grip="resize-x-cs-${after}"]`);
+const armed = (page: Page) => page.locator('[data-grip-armed]');
+const readout = (page: Page) => page.locator('[data-testid="cs-readout"]');
+
+async function attr(page: Page, after: string, name: string): Promise<number> {
+  return Number(await grip(page, after).getAttribute(name));
+}
+
+/** Press the grip, push it to its clamp and `past` pixels further, button held. */
+async function pushPast(page: Page, after: string, past: number): Promise<void> {
+  const travel =
+    (await attr(page, after, 'aria-valuemax')) - (await attr(page, after, 'aria-valuenow'));
+  const from = centerOf(await settledBox(grip(page, after)));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + travel, from.y, { steps: 8 });
+  await page.mouse.move(from.x + travel + past, from.y, { steps: 4 });
+}
+
+test('overshooting arms the custom seam, and release closes the pane', async ({ page }) => {
+  await openStory(page, STORY);
+  await expect(readout(page)).toHaveText('Files, Editor, Terminal');
+  await pushPast(page, 'files', 40);
+  await expect(grip(page, 'files')).toHaveAttribute('data-grip-armed', '');
+  await expect(page.locator('[data-grip-live]').first()).toHaveText('Editor will close');
+  await expect(page.locator('[data-node="cs-editor"]')).toHaveAttribute('data-bury-armed', 'true');
+  await page.mouse.up();
+  await expect(readout(page)).toHaveText('Files, Terminal');
+});
+
+test('Escape mid-drag cancels through cancelOnEscape', async ({ page }) => {
+  await openStory(page, STORY);
+  await pushPast(page, 'files', 40);
+  await expect(grip(page, 'files')).toHaveAttribute('data-grip-armed', '');
+  await page.keyboard.press('Escape');
+  await expect(armed(page)).toHaveCount(0);
+  await expect(page.locator('[data-node][data-bury-armed]')).toHaveCount(0);
+  await page.mouse.up();
+  await expectStill(page, () => readout(page).textContent(), 'Files, Editor, Terminal');
+});
+
+test('a destroy-locked pane never arms the custom seam', async ({ page }) => {
+  await openStory(page, STORY);
+  await pushPast(page, 'editor', 200);
+  await expectStill(page, () => armed(page).count(), 0);
+  await page.mouse.up();
+  await expectStill(page, () => readout(page).textContent(), 'Files, Editor, Terminal');
+});
+
+test('arrowing past the floor arms the custom seam, and Enter commits', async ({ page }) => {
+  await openStory(page, STORY);
+  await grip(page, 'files').focus();
+  for (let i = 0; i < 30 && (await armed(page).count()) === 0; i++) {
+    await page.keyboard.press('ArrowRight');
+  }
+  await expect(grip(page, 'files')).toHaveAttribute('data-grip-armed', '');
+  await page.keyboard.press('Enter');
+  await expect(readout(page)).toHaveText('Files, Terminal');
+});

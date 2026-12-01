@@ -6,6 +6,19 @@ Migration steps for breaking changes live in the README under
 repeating them. `scripts/check-changelog.sh` fails a release whose version has no
 section below.
 
+## Unreleased
+
+### Added
+
+- **`Gesture` and `useGesture` are public**, so a seam drawn by a function
+  passed to `affordances` runs the same drag lifecycle as the built-in handle:
+  begin under a lock check, arm a target, then commit as one undo step or
+  cancel. `watchRelease` and `cancelOnEscape`, the window bindings the
+  built-in handles use, are exported beside them, and the renderer's args
+  carry `onArm`, which marks the armed pane `data-bury-armed`. The **Custom seam** story
+  closes a pane with a seam the story draws itself. See the README's
+  "Drawing your own seam".
+
 ## 2.5.0
 
 ### Added
