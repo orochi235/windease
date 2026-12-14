@@ -66,7 +66,8 @@ function mapTree(
     } catch {
       return;
     }
-    for (const [childId, r] of result.placements) {
+    const children = [...result.placements].sort(([, a], [, b]) => a.z - b.z);
+    for (const [childId, r] of children) {
       visit(childId, { ...r, x: at.x + r.x, y: at.y + r.y }, depth + 1);
     }
   };
@@ -90,8 +91,20 @@ export function StrategyMap({ rootId, viewport }: { rootId: string; viewport: Si
     [store, rootId, viewport.w, viewport.h, registry, tick],
   );
   const used = [...new Set(boxes.flatMap((b) => (b.strategy ? [b.strategy] : [])))];
+  let left = 0;
+  let top = 0;
+  let right = viewport.w;
+  let bottom = viewport.h;
+  for (const { rect } of boxes) {
+    left = Math.min(left, rect.x);
+    top = Math.min(top, rect.y);
+    right = Math.max(right, rect.x + rect.w);
+    bottom = Math.max(bottom, rect.y + rect.h);
+  }
+  const extentW = Math.max(1, right - left);
+  const extentH = Math.max(1, bottom - top);
   const width = 560;
-  const scale = Math.min(width / Math.max(viewport.w, 1), 320 / Math.max(viewport.h, 1));
+  const scale = Math.min(width / extentW, 320 / extentH);
   const containers = boxes.filter((b) => b.strategy);
   // Each label is centered on its box and shrunk to fit its width (monospace:
   // ~0.6em per character). Innermost boxes place first; an outer label that
@@ -123,42 +136,26 @@ export function StrategyMap({ rootId, viewport }: { rootId: string; viewport: Si
     <figure className="strategy-map">
       <svg
         className="strategy-map__svg"
-        viewBox={`0 0 ${viewport.w} ${viewport.h}`}
-        width={viewport.w * scale}
-        height={viewport.h * scale}
+        viewBox={`${left} ${top} ${extentW} ${extentH}`}
+        width={extentW * scale}
+        height={extentH * scale}
         role="img"
         aria-label={`Layout map: ${used.join(', ')}`}
       >
-        {boxes
-          .filter((b) => !b.strategy)
-          .map((b) => (
-            <rect
-              key={b.id}
-              className="strategy-map__pane"
-              x={b.rect.x}
-              y={b.rect.y}
-              width={Math.max(b.rect.w, 0)}
-              height={Math.max(b.rect.h, 0)}
-              strokeWidth={1 / scale}
-            >
-              <title>{b.id}</title>
-            </rect>
-          ))}
-        {containers.map((b) => (
+        {boxes.map((b) => (
           <rect
             key={b.id}
+            className={b.strategy ? undefined : 'strategy-map__pane'}
             x={b.rect.x}
             y={b.rect.y}
             width={Math.max(b.rect.w, 0)}
             height={Math.max(b.rect.h, 0)}
-            fill={tint(b.strategy!)}
-            fillOpacity={0.08}
-            stroke={tint(b.strategy!)}
-            strokeWidth={2 / scale}
+            fill={b.strategy ? tint(b.strategy) : undefined}
+            fillOpacity={b.strategy ? 0.08 : undefined}
+            stroke={b.strategy ? tint(b.strategy) : undefined}
+            strokeWidth={(b.strategy ? 2 : 1) / scale}
           >
-            <title>
-              {b.id}: {b.label}
-            </title>
+            <title>{b.label ? `${b.id}: ${b.label}` : b.id}</title>
           </rect>
         ))}
         {labels.map(({ box, x, y, size }) => (

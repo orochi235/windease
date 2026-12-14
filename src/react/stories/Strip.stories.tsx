@@ -185,7 +185,8 @@ export const Shares: Story = () => {
         </div>
         <p className="strip-hint">
           Each pane stores a fraction of the row rather than pixels. Drag a seam and the panes it
-          resizes store new shares; move the width slider and every pane keeps its proportion.
+          resizes store new shares. Moving the width slider applies those proportions within the
+          panes' minimum sizes.
         </p>
       </StrategyRegistryProvider>
     </Provider>
@@ -344,11 +345,13 @@ function makeStepStore(): Store {
 const stepChrome: ChromeMap = {
   panel: ({ node }) => {
     const w = (node.membership?.placement?.size as { w?: number } | undefined)?.w;
+    const cols = w === undefined ? undefined : Math.floor(w / CELL);
+    const spare = w === undefined ? 0 : w % CELL;
     return (
       <div className="windease-panel">
         <header className="windease-panel__title">{String(node.meta?.title ?? node.id)}</header>
-        <span className="strip-readout" data-cols={w === undefined ? '' : String(w / CELL)}>
-          {w === undefined ? 'fill' : `${w / CELL} cols`}
+        <span className="strip-readout" data-cols={cols}>
+          {cols === undefined ? 'fill' : `${cols} cols${spare ? ` + ${spare}px` : ''}`}
         </span>
       </div>
     );

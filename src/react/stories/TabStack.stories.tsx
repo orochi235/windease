@@ -1,7 +1,7 @@
 export default { title: 'Tab stack' };
 
 import type { Story } from '@ladle/react';
-import { type CSSProperties, useCallback, useMemo, useRef } from 'react';
+import { type CSSProperties, useMemo, useRef, useSyncExternalStore } from 'react';
 import {
   asNodeId,
   createNode,
@@ -70,27 +70,45 @@ function makeStore(): Store {
   return s;
 }
 
+function panelAttrs(node: Node) {
+  if (node.membership?.parentId === ROOT) return {};
+  return {
+    role: 'tabpanel',
+    id: `ts-panel-${node.id}`,
+    'aria-labelledby': `ts-tab-${node.id}`,
+    tabIndex: 0,
+  };
+}
+
+function tabKeys(
+  event: React.KeyboardEvent<HTMLDivElement>,
+  tabs: readonly StackTab[],
+  activeId: NodeId | undefined,
+  activate: (id: NodeId) => void,
+  vertical = false,
+) {
+  const { key } = event;
+  const nextKey = vertical ? 'ArrowDown' : 'ArrowRight';
+  const previousKey = vertical ? 'ArrowUp' : 'ArrowLeft';
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  let at = tabs.findIndex((tab) => tab.id === activeId);
+  if (key === nextKey) at = (at + 1) % tabs.length;
+  else if (key === previousKey) at = (at - 1 + tabs.length) % tabs.length;
+  else if (key === 'Home') at = 0;
+  else if (key === 'End') at = tabs.length - 1;
+  else return;
+  const next = tabs[at];
+  if (!next) return;
+  event.preventDefault();
+  activate(next.id);
+  event.currentTarget.querySelector<HTMLElement>(`#${CSS.escape(`ts-tab-${next.id}`)}`)?.focus();
+}
+
 /** The tab strip is the consumer's to draw; `useStack` says what to draw. */
 function TabStrip({ id }: { id: NodeId }) {
   const { tabs, activeId, activate } = useStack(id);
-  const stripRef = useRef<HTMLDivElement | null>(null);
-
-  const onKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (step === 0) return;
-      e.preventDefault();
-      const at = tabs.findIndex((t) => t.id === activeId);
-      const next = tabs[(at + step + tabs.length) % tabs.length];
-      if (!next) return;
-      activate(next.id);
-      stripRef.current?.querySelector<HTMLElement>(`[data-tab="${next.id}"]`)?.focus();
-    },
-    [tabs, activeId, activate],
-  );
-
   return (
-    <div className="ts-tabs" role="tablist" ref={stripRef} onKeyDown={onKeyDown}>
+    <div className="ts-tabs" role="tablist" onKeyDown={(e) => tabKeys(e, tabs, activeId, activate)}>
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -98,6 +116,8 @@ function TabStrip({ id }: { id: NodeId }) {
           role="tab"
           data-tab={tab.id}
           data-testid={`tab-${tab.id}`}
+          id={`ts-tab-${tab.id}`}
+          aria-controls={`ts-panel-${tab.id}`}
           aria-selected={tab.id === activeId}
           tabIndex={tab.id === activeId ? 0 : -1}
           className="ts-tab"
@@ -134,7 +154,9 @@ export const StackOnDrop: Story = () => {
           <header className="ts-panel__title" data-testid={`pane-${node.id}`}>
             {String(node.meta?.title ?? node.id)}
           </header>
-          <div className="ts-panel__body">Drag me onto the middle of another pane.</div>
+          <div className="ts-panel__body" {...panelAttrs(node)}>
+            Drag me onto the middle of another pane.
+          </div>
         </DragHandle>
       ),
       group: ({ node }) => (
@@ -280,7 +302,9 @@ export const ShowAndFallback: Story<{ fallback: Fallback }> = ({ fallback }) => 
           <header className="ts-panel__title" data-testid={`pane-${node.id}`}>
             {String(node.meta?.title ?? node.id)}
           </header>
-          <div className="ts-panel__body">Drag me into the tabbed stack.</div>
+          <div className="ts-panel__body" {...panelAttrs(node)}>
+            Drag me into the tabbed stack.
+          </div>
         </DragHandle>
       ),
       group: ({ node }) => (
@@ -333,6 +357,7 @@ ShowAndFallback.argTypes = {
 
 const SIDED = asNodeId('sided');
 const TAB_SIZE = 24;
+const SIDED_PADDING = 8;
 const SIDE_BAND = 110;
 
 type Tabs = 'strip' | 'stacked';
@@ -344,7 +369,7 @@ function makeSidedStore(tabs: Tabs, side: Side): Store {
     createNode({
       id: ROOT,
       kind: 'zone',
-      container: { strategyId: 'strip', config: { axis: 'x', padding: 8, fill: true } },
+      container: { strategyId: 'strip', config: { axis: 'x', padding: SIDED_PADDING, fill: true } },
     }),
   );
   s.registerNode(
@@ -390,15 +415,25 @@ const rectVars = ({ x, y, w, h }: Rect) =>
  */
 function BandTabs({ id }: { id: NodeId }) {
   const { tabs, activeId, activate, band } = useStack(id);
+  const config = useNode(id)?.container?.config as { side?: Side } | undefined;
+  const vertical = config?.side === 'left' || config?.side === 'right';
   if (!band) return null;
   const stacked = tabs.some((t) => t.bar);
+  const keyboard = {
+    'aria-orientation': vertical ? ('vertical' as const) : ('horizontal' as const),
+    onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) =>
+      tabKeys(e, tabs, activeId, activate, vertical),
+  };
   const button = (tab: StackTab, style?: CSSProperties) => (
     <button
       key={tab.id}
       type="button"
       role="tab"
       data-testid={`tab-${tab.id}`}
+      id={`ts-tab-${tab.id}`}
+      aria-controls={`ts-panel-${tab.id}`}
       aria-selected={tab.id === activeId}
+      tabIndex={tab.id === activeId ? 0 : -1}
       className={stacked ? 'ts-tab ts-bar' : 'ts-tab'}
       style={style}
       onClick={() => activate(tab.id)}
@@ -408,7 +443,7 @@ function BandTabs({ id }: { id: NodeId }) {
   );
   if (stacked) {
     return (
-      <div role="tablist" data-testid="ts-band">
+      <div role="tablist" data-testid="ts-band" {...keyboard}>
         {tabs.map((tab) => tab.bar && button(tab, rectVars(tab.bar)))}
       </div>
     );
@@ -418,8 +453,9 @@ function BandTabs({ id }: { id: NodeId }) {
       role="tablist"
       data-testid="ts-band"
       className="ts-band"
-      data-vertical={band.h > band.w || undefined}
+      data-vertical={vertical || undefined}
       style={rectVars(band)}
+      {...keyboard}
     >
       {tabs.map((tab) => button(tab))}
     </div>
@@ -434,7 +470,13 @@ function BandTabs({ id }: { id: NodeId }) {
 export const TabsAndSide: Story<{ tabs: Tabs; side: Side }> = ({ tabs, side }) => {
   const store = useMemo(() => makeSidedStore(tabs, side), [tabs, side]);
   const added = useRef(0);
+  const count = () => store.getNode(SIDED)?.container?.childOrder.length ?? 0;
+  const paneCount = useSyncExternalStore((notify) => store.subscribe(notify), count, count);
+  const available =
+    (side === 'left' || side === 'right' ? VIEWPORT.w : VIEWPORT.h) - 2 * SIDED_PADDING;
+  const full = tabs === 'stacked' && (paneCount + 1) * TAB_SIZE > available;
   const addPane = () => {
+    if (full) return;
     added.current += 1;
     const id = asNodeId(`extra-${added.current}`);
     store.registerNode(
@@ -452,7 +494,7 @@ export const TabsAndSide: Story<{ tabs: Tabs; side: Side }> = ({ tabs, side }) =
   const chrome: ChromeMap = useMemo(
     () => ({
       panel: ({ node }) => (
-        <div className="ts-panel" data-testid={`body-${node.id}`}>
+        <div className="ts-panel" data-testid={`body-${node.id}`} {...panelAttrs(node)}>
           <header className="ts-panel__title">{String(node.meta?.title ?? node.id)}</header>
           <div className="ts-panel__body">The body sits beside the band, on whichever edge.</div>
         </div>
@@ -467,7 +509,7 @@ export const TabsAndSide: Story<{ tabs: Tabs; side: Side }> = ({ tabs, side }) =
   );
 
   return (
-    <Provider store={store}>
+    <Provider key={`${tabs}:${side}`} store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <div className="ts-frame">
           <Container
@@ -478,7 +520,7 @@ export const TabsAndSide: Story<{ tabs: Tabs; side: Side }> = ({ tabs, side }) =
           />
         </div>
         <p className="ts-actions">
-          <button type="button" data-testid="add-pane" onClick={addPane}>
+          <button type="button" data-testid="add-pane" onClick={addPane} disabled={full}>
             Add a pane
           </button>
         </p>

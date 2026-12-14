@@ -51,4 +51,10 @@ test.describe('strip step', () => {
     await expect(seam(page, 'shell')).toHaveAttribute('aria-valuenow', '252');
     await expect(pane(page, 'shell').locator('[data-cols]')).toHaveAttribute('data-cols', '21');
   });
+
+  test('reports the spare pixels separately from whole cells', async ({ page }) => {
+    await openStory(page, STORY);
+    await seam(page, 'editor').press('ArrowRight');
+    await expect(pane(page, 'logs').locator('[data-cols]')).toHaveText('19 cols + 5px');
+  });
 });
