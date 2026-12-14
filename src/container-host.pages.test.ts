@@ -8,6 +8,7 @@ import type { StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { deserialize, serialize } from './snapshot.js';
 import { Store } from './store.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 const REGISTRY: StrategyRegistry = new Map([
   ['page', pageStrategy(gridStrategy) as never],
@@ -16,8 +17,7 @@ const REGISTRY: StrategyRegistry = new Map([
 const DESK = asNodeId('desk');
 const OTHER = asNodeId('other');
 
-function build(): Store {
-  const s = new Store();
+function build(s = new Store()): Store {
   s.registerNode(createNode({ id: DESK, container: { strategyId: 'page', config: { pages: 3 } } }));
   s.registerNode(createNode({ id: OTHER, container: { strategyId: 'grid', config: {} } }));
   const child = (id: string, parentId: NodeId, placement?: Record<string, unknown>) => {
@@ -121,6 +121,34 @@ describe('ContainerHost land', () => {
     store.moveNodes([asNodeId('stray'), asNodeId('s2')], DESK);
     expect(store.getNode(asNodeId('stray'))?.membership?.placement.page).toBe(2);
     expect(store.getNode(asNodeId('s2'))?.membership?.placement.page).toBe(2);
+    h.destroy();
+  });
+
+  it('runs the current strategy for an arrival before a pending publish', () => {
+    const clock = new FakeClock();
+    const store = build(new Store({ throttle: { notifyMs: 100 }, clock }));
+    clock.advance(100);
+    store.setStrategy(DESK, 'grid', {});
+    clock.advance(100);
+    const h = host(store);
+    store.setStrategy(DESK, 'page');
+    store.moveNode(asNodeId('stray'), DESK);
+    expect(store.getNodeTruth(asNodeId('stray'))?.membership?.placement.page).toBe(0);
+    h.destroy();
+  });
+
+  it('lands a batch on the clamped page even when everyone arrives from a higher page', () => {
+    const store = build();
+    const h = host(store);
+    store.updateContainerConfig(DESK, { pages: 2 });
+    const arrivals = [asNodeId('stray'), asNodeId('s2')];
+    store.patchPlacement(arrivals[0]!, { page: 5 });
+    store.registerNode(createNode({ id: arrivals[1]!, parentId: OTHER, placement: { page: 5 } }));
+    store.showNode(arrivals[1]!);
+    store.setContainerState(DESK, { page: 5 });
+    expect(shown(h)).toEqual(['b']);
+    store.moveNodes(arrivals, DESK);
+    expect(shown(h)).toEqual(['b', ...arrivals]);
     h.destroy();
   });
 

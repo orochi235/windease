@@ -4,6 +4,7 @@ import { nodeToLayoutItem, runStrategyForContainer } from '../layout-node-adapte
 import type { Affordance, HiddenItem, LayoutItem } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { captureSeam, commitBury, commitReveal } from './seam-bury.js';
 import { stripStrategy } from './strip.js';
 
@@ -130,7 +131,7 @@ const seamAfter = (store: Store, id: string) =>
  *  when it arms. */
 function dragToFloor(store: Store): void {
   const aff = seamAfter(store, 'side');
-  stripStrategy.dispatchAffordance?.({
+  dispatchStrategyAffordance(stripStrategy, {
     event: { affordanceId: aff.id, kind: 'drag', payload: { dx: -500, dy: 0 } },
     affordance: aff,
     store,

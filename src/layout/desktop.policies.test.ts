@@ -6,6 +6,7 @@ import type { Affordance, LayoutEvent, LayoutItem } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { desktopStrategy } from './desktop.js';
 import { shelfStrategy } from './shelf.js';
 
@@ -62,7 +63,7 @@ function affordance(s: Store, id: string): Affordance {
 }
 
 function dispatch(s: Store, affordanceId: string, event: Omit<LayoutEvent, 'affordanceId'>) {
-  strategy.dispatchAffordance?.({
+  dispatchStrategyAffordance(strategy, {
     event: { affordanceId, ...event },
     affordance: affordance(s, affordanceId),
     store: s,
@@ -173,7 +174,7 @@ describe('desktop drag', () => {
       },
     };
     const s = desktop({}, [{ id: 'a' }, { id: 'i', placement: { icon: true } }]);
-    desktopStrategy(inner).dispatchAffordance?.({
+    dispatchStrategyAffordance(desktopStrategy(inner), {
       event: { affordanceId: 'spy:seam', kind: 'drag', payload: { dx: 1 } },
       affordance: { id: 'spy:seam', kind: 'resize-x', rect: { x: 0, y: 0, z: 0, w: 1, h: 1 } },
       store: s,

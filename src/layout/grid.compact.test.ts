@@ -3,6 +3,7 @@ import type { LayoutItem } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { PRESETS } from '../nuts/grid-scenarios.js';
 import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { checkStrategyConfig } from './config-check.js';
 import { gridStrategy, gridTiling } from './grid.js';
 
@@ -175,7 +176,7 @@ describe('Grafana dashboard under compact', () => {
     expect(aff.bounds?.valueMax).toBeGreaterThan(2);
     const rect = run2(compact).placements.get('cpu-cores');
     if (!rect) throw new Error('cpu-cores not placed');
-    gridStrategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(gridStrategy, {
       event: {
         affordanceId: aff.id,
         kind: 'drag',

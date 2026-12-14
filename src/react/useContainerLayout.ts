@@ -142,7 +142,8 @@ export function useContainerLayout(
   }
 
   const host = useMemo(
-    () => (enabled && registry ? new ContainerHost(store, parentId, registry) : null),
+    () =>
+      enabled && registry ? new ContainerHost(store, parentId, registry, { detached: true }) : null,
     [enabled, store, parentId, registry],
   );
   useEffect(() => {
@@ -165,16 +166,10 @@ export function useContainerLayout(
   );
   useElementBinding(viewportRef, observeViewport);
 
-  // Identity of `preview` changes every pointermove; the host dedupes by value.
-  const previewKey = preview
-    ? `${preview.insertId}|${preview.insertIndex ?? '-'}|${preview.cursor.x}|${preview.cursor.y}` +
-      `|${preview.split ? `${preview.split.ontoId}:${preview.split.axis}:${preview.split.edge}` : '-'}` +
-      `|${preview.cell ? `${preview.cell.col},${preview.cell.row}` : '-'}`
-    : '';
-  // biome-ignore lint/correctness/useExhaustiveDependencies: previewKey is a stable identity for `preview`.
+  // The host compares the preview's inputs before invalidating its snapshot.
   useEffect(() => {
     host?.setPreview(preview ?? null);
-  }, [host, previewKey]);
+  }, [host, preview]);
 
   // A collapse policy may open an empty child for a drag, which only the drag
   // controller knows about. The host compares by identity and the controller

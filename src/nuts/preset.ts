@@ -190,15 +190,24 @@ export function presetNodes(preset: Preset): { node: PresetNode; parentId?: stri
 /** Registers `preset` into `store` (a new one by default). Throws on a duplicate id. */
 export function presetToStore(preset: Preset, store: Store = new Store()): Store {
   const seen = new Set<string>();
+  const pins: Array<{ id: NodeId; at?: number }> = [];
   for (const { node, parentId } of presetNodes(preset)) {
     if (seen.has(node.id)) throw new Error(`preset ${preset.id}: duplicate node id ${node.id}`);
     seen.add(node.id);
     const id = asNodeId(node.id);
+    if (parentId === undefined && node.placement !== undefined) {
+      throw new Error(`preset ${preset.id}: placement on ${node.id} requires a parent`);
+    }
+    const { pinned, ...placement } = node.placement ?? {};
+    if (pinned === true) pins.push({ id });
+    else if (typeof pinned === 'number') pins.push({ id, at: pinned });
     store.registerNode(
       createNode({
         id,
         kind: node.kind ?? (node.strategy ? 'group' : 'panel'),
-        parentId: parentId === undefined ? undefined : asNodeId(parentId),
+        ...(parentId === undefined
+          ? { parentId: undefined, placement: undefined }
+          : { parentId: asNodeId(parentId), placement }),
         container: node.strategy
           ? {
               strategyId: node.strategy,
@@ -209,7 +218,6 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
             }
           : undefined,
         focus: !node.strategy,
-        placement: node.placement,
         meta: node.meta,
         hints: node.hints,
         lock: node.lock,
@@ -219,6 +227,7 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
     store.showNode(id);
     if (node.hidden) store.hideNode(id);
   }
+  for (const { id, at } of pins) store.setPinned(id, at, { force: true });
   return store;
 }
 

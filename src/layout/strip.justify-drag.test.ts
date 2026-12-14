@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { stripStrategy } from './strip.js';
 
 const W = 600;
@@ -31,7 +32,7 @@ function dragSeam(
       Object.assign(placementOf(id), patch);
     },
   };
-  stripStrategy.dispatchAffordance?.({
+  dispatchStrategyAffordance(stripStrategy, {
     event: { affordanceId: seam.id, kind: 'drag', payload: { dx, dy: 0 } },
     affordance: seam,
     store: store as never,

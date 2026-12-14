@@ -35,6 +35,21 @@ function strip(count: number): { s: Store; z: NodeId } {
 
 const order = (s: Store, z: NodeId) => s.getContainerView(z)?.childOrder;
 
+it('requires a store pin operation after registration', () => {
+  const store = new Store();
+  const root = asNodeId('root');
+  const first = asNodeId('first');
+  const second = asNodeId('second');
+  store.registerNode(createNode({ id: root, container: { strategyId: 'strip', config: {} } }));
+  store.registerNode(createNode({ id: first, parentId: root }));
+  expect(() =>
+    store.registerNode(createNode({ id: second, parentId: root, placement: { pinned: 0 } })),
+  ).toThrow(/use setPinned/);
+  expect(store.getNodeTruth(second)).toBeUndefined();
+  store.registerNode(createNode({ id: second, parentId: root }));
+  store.setPinned(second);
+  expect(store.getPinnedIndex(second)).toBe(1);
+});
 describe('Store — setPinned', () => {
   it('pins to the current index by default and does not move the node', () => {
     const { s, z } = strip(4);

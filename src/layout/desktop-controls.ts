@@ -1,5 +1,5 @@
 import { requestClose } from '../close.js';
-import type { Affordance, LayoutItem, Rect, Size } from '../layout-types.js';
+import type { Affordance, LayoutItem, PlacementProposal, Rect, Size } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import type { Store } from '../store.js';
 import { trace } from '../trace.js';
@@ -172,11 +172,11 @@ export function controlAffordances(
  * zoom saves: a cascaded window has no stored `x` / `y` to save.
  */
 export function dispatchControl(
-  store: Store,
+  store: Pick<Store, 'getNodeTruth' | 'isLocked' | 'events'>,
   affordanceId: string,
   shown: (id: string) => Rect | undefined,
   container: Size,
-): void {
+): readonly PlacementProposal[] | void {
   const parsed = parseControl(affordanceId);
   if (!parsed) return;
   const id = asNodeId(parsed.id);
@@ -184,12 +184,11 @@ export function dispatchControl(
     requestClose(store, id);
     return;
   }
-  const placement = store.getNode(id)?.membership?.placement ?? {};
+  const placement = store.getNodeTruth(id)?.membership?.placement ?? {};
   if (parsed.control === 'minimize') {
     const minimized = placement.minimized === true;
     trace('layout', `desktop: ${id} ${minimized ? 'restored' : 'minimized'} by its toggle`);
-    store.patchPlacement(id, { minimized: !minimized });
-    return;
+    return [{ id, patch: { minimized: !minimized } }];
   }
   for (const axis of ['move', 'resize'] as const) {
     if (store.isLocked(id, axis)) {
@@ -201,12 +200,11 @@ export function dispatchControl(
   if (zoomed) {
     const { x, y, size } = zoomed.prior;
     trace('layout', `desktop: ${id} unzoomed to ${x},${y}`);
-    store.patchPlacement(id, { x, y, size: size ?? undefined, [ZOOM_RECORD_KEY]: undefined });
-    return;
+    return [{ id, patch: { x, y, size: size ?? undefined, [ZOOM_RECORD_KEY]: undefined } }];
   }
   const rect = shown(id);
   if (!rect) return;
-  const max = store.getNode(id)?.hints?.maxSize as Size | undefined;
+  const max = store.getNodeTruth(id)?.hints?.maxSize as Size | undefined;
   const size = {
     w: Math.min(container.w, max?.w ?? Number.POSITIVE_INFINITY),
     h: Math.min(container.h, max?.h ?? Number.POSITIVE_INFINITY),
@@ -220,7 +218,7 @@ export function dispatchControl(
   const patch: Record<string, unknown> = { x: 0, y: 0, size, [ZOOM_RECORD_KEY]: record };
   if (placement.minimized === true) patch.minimized = undefined;
   trace('layout', `desktop: ${id} zoomed to ${size.w}x${size.h} from ${rect.x},${rect.y}`);
-  store.patchPlacement(id, patch);
+  return [{ id, patch }];
 }
 
 /**
@@ -231,7 +229,7 @@ export function dispatchControl(
  * under `lock.resize`, where the drag only moves the window.
  */
 export function unzoomForDrag(
-  store: Store,
+  store: Pick<Store, 'isLocked'>,
   item: LayoutItem,
   band: Rect,
   at: { x: number; y: number },

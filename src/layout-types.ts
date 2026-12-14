@@ -6,6 +6,12 @@ import type { Store } from './store.js';
 /** A layout item's identifier. Plain `string`, not `NodeId`: strategies run
  *  over items that need not come from a store. */
 export type ItemId = string;
+
+/** One child's placement patch proposed by a strategy's affordance handler. */
+export interface PlacementProposal {
+  id: NodeId;
+  patch: Readonly<Record<string, unknown>>;
+}
 /** Position and extent, in the container's coordinate space. Origin is the
  *  container's top-left, not the viewport's.
  *
@@ -544,21 +550,19 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     context: { container: Size; options: Record<string, unknown>; items: LayoutItem[] },
   ): TState;
   /**
-   * Optional store-mutating dispatch path for affordances that change
-   * per-child placement (e.g. resize edges) rather than container state.
-   * Called by the React layer's `useContainerLayout` BEFORE `reduce`, so
-   * the strategy can choose to handle a given affordance here, in `reduce`,
-   * or in both.
+   * Handle an affordance and return any per-child placement patches it
+   * proposes. `ContainerHost` applies uncontrolled patches and hands
+   * controlled proposals to the owner, then calls `reduce` for state changes.
    */
   dispatchAffordance?(ctx: {
     event: LayoutEvent;
     affordance: Affordance<TMeta>;
-    store: Store;
+    store: Omit<Store, 'patchPlacement' | 'setPlacement'>;
     parentId: NodeId;
     container: Size;
     options: Record<string, unknown>;
     items: LayoutItem[];
-  }): void;
+  }): readonly PlacementProposal[] | void;
   /**
    * Answers a host command — a request with no affordance behind it, such as a
    * keyboard shortcut. Sent through `ContainerHost.command`; the state it

@@ -48,6 +48,19 @@ describe('ContainerHost pointer input', () => {
     expect(seen(h)).toMatchObject({ x: 40, y: 12 });
   });
 
+  it('reports pointer movement in layout pixels inside a scaled element', () => {
+    const { host: h } = host();
+    const el = Object.assign(new EventTarget(), {
+      offsetWidth: 200,
+      offsetHeight: 100,
+      getBoundingClientRect: () => ({ left: 30, top: 20, width: 100, height: 50 }),
+    });
+    const off = h.observePointer(el as unknown as Element);
+    el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 80, clientY: 40 }));
+    expect(seen(h)).toMatchObject({ x: 100, y: 40 });
+    off();
+  });
+
   it('goes absent again when the pointer leaves', () => {
     const { host: h } = host();
     h.setPointer({ x: 40, y: 12 });

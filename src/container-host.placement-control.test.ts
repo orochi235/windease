@@ -64,11 +64,28 @@ describe('controlled placement', () => {
     const s = build();
     const h = host(s);
     h.registerPlacementControl(P1, () => {});
+    const writes = vi.fn();
+    s.events.on('node.placementChanged', writes);
 
     drag(h, 50);
 
     expect(sizeOf(s, P1)).toBeUndefined();
+    expect(writes).not.toHaveBeenCalled();
     h.destroy();
+  });
+
+  it('keeps the pin in a controlled proposal without patching it in the store', () => {
+    const s = build();
+    s.setPinned(P1, 0);
+    const h = host(s);
+    const commit = vi.fn();
+    h.registerPlacementControl(P1, commit);
+    drag(h, 50);
+    expect(commit).toHaveBeenCalledWith(
+      { pinned: 0, size: { h: 250 } },
+      { affordanceId: 'resize-y-p1', parentId: Z },
+    );
+    expect(s.getPlacement(P1)).toEqual({ pinned: 0 });
   });
 
   it('still commits normally for an uncontrolled child', () => {
@@ -132,6 +149,22 @@ describe('controlled placement', () => {
     expect(sizeOf(s, P1)).toBeUndefined();
     expect(sizeOf(s, P2)).toBe(150);
     h.destroy();
+  });
+
+  it('refuses a neighbor resize that would also change a locked pane', () => {
+    const s = build({ resizeMode: 'neighbor' });
+    const p3 = asNodeId('p3');
+    s.registerNode(createNode({ id: p3, parentId: Z, lock: { resize: true } }));
+    s.showNode(p3);
+    for (const id of [P1, P2, p3]) s.setHints(id, { preferredSize: { w: 200, h: 100 } });
+    const h = host(s);
+    const before = h.layout().placements;
+    expect(h.layout().affordances.find((a) => a.id === 'resize-y-p1')?.affects).toEqual([P1, P2]);
+    const writes = vi.fn();
+    s.events.on('node.placementChanged', writes);
+    drag(h, 10);
+    expect(writes).not.toHaveBeenCalled();
+    expect(h.layout().placements).toEqual(before);
   });
 
   it('a drag that changes nothing notifies nobody', () => {

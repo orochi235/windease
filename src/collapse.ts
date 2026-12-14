@@ -40,19 +40,18 @@ export type CollapsePolicy = (input: CollapseInput) => CollapseAnswer | null | u
 
 /** Whether `id` is a container none of whose children would reach layout. */
 export function isEmptyContainer(store: Store, id: NodeId): boolean {
-  if (!store.getNode(id)?.container) return false;
+  const container = store.getNodeTruth(id)?.container;
+  if (!container) return false;
   // Runs for every target under the cursor on each hover sample, so it stops
   // at the first shown child rather than building the child list.
-  for (const cid of store.getNodeTruth(id)?.container?.childOrder ?? []) {
-    const state = store.getNodeTruth(cid)?.lifecycle.state;
-    if (state !== undefined && state !== 'hidden' && state !== 'destroyed') return false;
+  for (const cid of container.childOrder) {
+    if (store.getNodeTruth(cid)?.lifecycle.state === 'visible') return false;
   }
   return true;
 }
 
-/** A policy that calls back into `resolveCollapse` would otherwise recurse
- *  forever; the re-entrant call answers from the built-in instead. */
-let consultingPolicy = false;
+/** Guard recursive lookups of the same node while allowing nested lookups. */
+const consulting = new WeakMap<Store, Set<NodeId>>();
 
 /**
  * The extent `id` collapses to, or `null` when it keeps the extent it has.
@@ -65,18 +64,23 @@ let consultingPolicy = false;
 export function resolveCollapse(input: CollapseInput): CollapseAnswer | null {
   const { store, id } = input;
   const policy = store.collapsePolicy;
-  if (!policy || consultingPolicy) return null;
-  if (!store.getNode(id)?.membership || !isEmptyContainer(store, id)) return null;
+  if (!policy || !store.getNodeTruth(id)?.membership || !isEmptyContainer(store, id)) return null;
 
+  let active = consulting.get(store);
+  if (active?.has(id)) return null;
+  if (!active) {
+    active = new Set();
+    consulting.set(store, active);
+  }
+  active.add(id);
   let chosen: CollapseAnswer | null | undefined;
-  consultingPolicy = true;
   try {
     chosen = policy(input);
   } catch (err) {
     trace('layout', `collapse policy threw for ${id}, leaving it open: ${err}`);
     chosen = undefined;
   } finally {
-    consultingPolicy = false;
+    active.delete(id);
   }
   if (chosen === undefined || chosen === null) return null;
   const extent = chosen.extent;

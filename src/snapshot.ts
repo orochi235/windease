@@ -5,6 +5,7 @@ import {
   NodeNotFoundError,
   WindeaseError,
 } from './errors.js';
+import { REGISTER_SNAPSHOT_NODE } from './internal-snapshot-registration.js';
 import { type LockSet, resolveLock } from './lock.js';
 import { createFocusMachine } from './machines/focus.js';
 import { createLifecycleMachine } from './machines/lifecycle.js';
@@ -247,7 +248,7 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
     const visit = (id: string): void => {
       const sn = byId.get(id);
       if (!sn) return;
-      store.registerNode(buildNodeFromSerialized(sn, { emptyChildOrder: true }));
+      store[REGISTER_SNAPSHOT_NODE](buildNodeFromSerialized(sn, { emptyChildOrder: true }));
       if (sn.container) {
         for (const cid of sn.container.childOrder) visit(cid);
       }
@@ -746,7 +747,7 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
     const sn = byId.get(id);
     if (!sn) return;
     const node = buildNodeFromSerialized(sn, { emptyChildOrder: true });
-    store.registerNode(node);
+    store[REGISTER_SNAPSHOT_NODE](node);
     if (sn.container) {
       for (const cid of sn.container.childOrder) visit(cid);
     }

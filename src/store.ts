@@ -12,6 +12,7 @@ import {
 import { TypedEmitter } from './events.js';
 import type { NavigationPolicy } from './focus/resolve.js';
 import { chooseSuccessor, isFocusable, isWithin, type SuccessorPolicy } from './focus/successor.js';
+import { REGISTER_SNAPSHOT_NODE } from './internal-snapshot-registration.js';
 import { destroyBlockedBy, type LockAxis, type LockSet, resolveLock } from './lock.js';
 import type { ContainerCap, FocusCap, MembershipCap, Node, NodeHints, NodeId } from './node.js';
 import { placeRespectingPins, placeRunRespectingPins } from './pinning.js';
@@ -346,6 +347,22 @@ export class Store {
   // ===== Register / unregister =====
 
   registerNode(node: Node): void {
+    if (node.membership && 'pinned' in node.membership.placement) {
+      throw new InvariantViolationError(
+        'pinned-reserved',
+        `registerNode cannot write 'pinned' directly on ${node.id}; use setPinned`,
+        { id: node.id },
+      );
+    }
+    this.#registerNode(node);
+  }
+
+  [REGISTER_SNAPSHOT_NODE](node: Node): void {
+    this.#registerNode(node);
+  }
+
+  #registerNode(input: Node): void {
+    let node = input;
     if (this.nodesMap.has(node.id)) {
       throw new DuplicateNodeError(node.id);
     }
@@ -358,6 +375,13 @@ export class Store {
           `parent ${node.membership.parentId} has no container capability`,
           { parentId: node.membership.parentId, childId: node.id },
         );
+      }
+      if ('pinned' in node.membership.placement) {
+        const { pinned, ...placement } = node.membership.placement;
+        if (parent.container.allowsPinning && (typeof pinned === 'number' || pinned === true)) {
+          placement.pinned = parent.container.childOrder.length;
+        }
+        node = { ...node, membership: { ...node.membership, placement } };
       }
       this.nodesMap.set(node.id, node);
       this.publisher.markDirty(node.id, { bypass: true });

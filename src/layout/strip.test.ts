@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { stripStrategy } from './strip.js';
 
 const mkItem = (id: string, opts?: { preferredW?: number; preferredH?: number }): LayoutItem => ({
@@ -153,7 +154,7 @@ describe('stripStrategy — placement.size', () => {
       patchPlacement: vi.fn(),
       getNode: vi.fn(() => ({ membership: { placement: { size: { w: 100 } } } })),
     };
-    stripStrategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(stripStrategy, {
       event: { affordanceId: 'resize-x-a', kind: 'drag', payload: { dx: 20, dy: 0 } },
       affordance: {
         id: 'resize-x-a',
@@ -178,7 +179,7 @@ describe('stripStrategy — placement.size', () => {
       patchPlacement: vi.fn(),
       getNode: vi.fn(() => ({ membership: { placement: { size: { w: 100 } } } })),
     };
-    stripStrategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(stripStrategy, {
       event: { affordanceId: 'resize-x-a', kind: 'drag', payload: { dx: 50, dy: 0 } },
       affordance: {
         id: 'resize-x-a',
@@ -352,7 +353,7 @@ describe('stripStrategy capacity', () => {
     };
     const list = Array.from({ length: 5 }, (_, i) => ({ id: `i${i}` }));
 
-    stripStrategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(stripStrategy, {
       event: { affordanceId: 'resize-y-i0', kind: 'drag', payload: { dx: 0, dy: 20 } },
       affordance: {
         id: 'resize-y-i0',
@@ -378,7 +379,7 @@ describe('stripStrategy capacity', () => {
     };
     const list = Array.from({ length: 5 }, (_, i) => ({ id: `i${i}` }));
 
-    stripStrategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(stripStrategy, {
       event: { affordanceId: 'resize-x-i0', kind: 'drag', payload: { dx: 20, dy: 0 } },
       affordance: {
         id: 'resize-x-i0',
@@ -706,7 +707,7 @@ describe('stripStrategy — axis y placement.size (from stack)', () => {
         membership: { placement: { size: { h: 100 } } },
       })),
     };
-    stripStrategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(stripStrategy, {
       event: { affordanceId: 'resize-y-a', kind: 'drag', payload: { dx: 0, dy: 50 } },
       affordance: {
         id: 'resize-y-a',

@@ -2677,6 +2677,21 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
+### Unreleased — placement proposals and root nodes
+
+To pin a child, register it and then call `store.setPinned(id, at?)`.
+`registerNode` reserves the `placement.pinned` key for the store.
+
+Custom strategies return `PlacementProposal[]` from `dispatchAffordance`.
+Each proposal names a child and a placement patch. `ContainerHost` applies
+patches for uncontrolled children and sends controlled proposals to their
+owners. For a hook that changes a child's size, replace the direct store
+write with a return value like `[{ id, patch: { size: { w: width } } }]`.
+
+`createNode` requires `parentId` when `placement` is supplied. For a builder
+that produces both roots and children, pass the two fields together only for
+children.
+
 ### 2.5.0 — `LayoutItem.meta` renamed `placement`
 
 A custom strategy reads a child's placement from `item.placement`, which now

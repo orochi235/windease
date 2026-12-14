@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import type { PlacementCommit } from '../../../index.js';
 import { createNode, reconcileContainerConfig } from '../../../index.js';
+import { assertPlacementProp } from '../../../reconcile.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { useStore } from '../../Provider.js';
 import { writeDuringRender } from '../../renderWrites.js';
@@ -74,6 +75,7 @@ export function Panel(props: PanelProps) {
           `windease: <Panel id="${id}"> needs a parent — wrap it in a <Zone> or pass parentId explicitly.`,
         );
       }
+      assertPlacementProp(id, props.placement);
       return createNode({
         id,
         parentId,

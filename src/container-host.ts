@@ -16,6 +16,8 @@ import type {
   LayoutStrategy,
   Overflow,
   PlacedRect,
+  PlacementProposal,
+  Size,
   StickyInset,
   StrategyCommand,
   StrategyRegistry,
@@ -24,6 +26,7 @@ import type { ContainerCap, NodeId } from './node.js';
 import { SPLIT_STRATEGY_ID, type Store } from './store.js';
 import { trace } from './trace.js';
 import { IDENTITY_VIEW, type View } from './view.js';
+import { layoutPointIn } from './view-dom.js';
 
 /**
  * One layout pass's result as a host consumes it: where each child goes, what
@@ -132,20 +135,24 @@ function placementEqual(
   return true;
 }
 
-/** A patch that turns `next` back into `prev`: every key `prev` had restored to
- *  its value, every key only `next` has deleted. `patchPlacement` reads
- *  `undefined` as a delete, which is what makes the second half expressible. */
-function revertPatch(
-  prev: Readonly<Record<string, unknown>>,
-  next: Readonly<Record<string, unknown>>,
+function patchedPlacement(
+  placement: Readonly<Record<string, unknown>>,
+  patch: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
-  const patch: Record<string, unknown> = {};
-  for (const k of Object.keys(next)) if (!(k in prev)) patch[k] = undefined;
-  for (const [k, v] of Object.entries(prev)) patch[k] = v;
-  return patch;
+  const next: Record<string, unknown> = { ...placement };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) delete next[key];
+    else next[key] = value;
+  }
+  return next;
 }
 
 const NO_SCROLL = { x: 0, y: 0 } as const;
+
+interface NaturalObservation {
+  key: string;
+  element: Element;
+}
 
 const EMPTY: ContainerLayout = {
   placements: new Map(),
@@ -179,7 +186,8 @@ export class ContainerHost {
   #scroll: { x: number; y: number } = NO_SCROLL;
   #view: View = IDENTITY_VIEW;
   #scrollTeardown: (() => void) | null = null;
-  #checkedConfig: unknown = Symbol('unchecked');
+  #pointerTeardown: (() => void) | null = null;
+  #checkedConfig: { strategy: LayoutStrategy<unknown>; config: unknown } | undefined;
   #preview: LayoutPreview | null = null;
   #pointer: { x: number; y: number } | null = null;
   #drag: CollapseDrag | null = null;
@@ -187,22 +195,29 @@ export class ContainerHost {
   #observer: ResizeObserver | null = null;
   readonly #natural = new Map<string, { w: number; h: number }>();
   #naturalObserver: ResizeObserver | null = null;
-  readonly #naturalIds = new Map<Element, string>();
+  readonly #naturalTargets = new Map<Element, NaturalObservation>();
+  readonly #naturalOwners = new Map<string, NaturalObservation>();
   #cache: ContainerLayout | null = null;
   #cachedChildren: ReadonlySet<NodeId> = new Set();
   #dirty = false;
   #containerRef: ContainerCap | undefined;
-  #destroyed = false;
+  #destroyed: boolean;
 
-  constructor(store: Store, parentId: NodeId, registry: StrategyRegistry) {
+  constructor(
+    store: Store,
+    parentId: NodeId,
+    registry: StrategyRegistry,
+    options?: { detached?: boolean },
+  ) {
     this.#store = store;
     this.#parentId = parentId;
     this.#registry = registry;
-    this.#wire();
+    this.#destroyed = options?.detached ?? false;
+    if (!this.#destroyed) this.#wire();
   }
 
   /**
-   * Re-wire a host a previous `destroy()` tore down. A no-op while attached.
+   * Wire a detached host or re-wire a host that `destroy()` tore down.
    *
    * React's StrictMode mounts effects, tears them down and mounts them again
    * against the same host, so without this the second mount runs on a host
@@ -263,14 +278,18 @@ export class ContainerHost {
       }),
     );
 
-    for (const name of ['container.stateChanged', 'container.configChanged'] as const) {
+    for (const name of [
+      'container.stateChanged',
+      'container.configChanged',
+      'container.strategyChanged',
+    ] as const) {
       this.#unsubs.push(store.events.on(name, (e) => self(e) && this.#invalidate()));
     }
     this.#unsubs.push(
-      store.events.on(
-        'node.unregistered',
-        (e) => (self(e) || formerChild(e)) && this.#invalidate(),
-      ),
+      store.events.on('node.unregistered', (e) => {
+        this.#forgetNatural(e.id);
+        if (self(e) || formerChild(e)) this.#invalidate();
+      }),
     );
     for (const name of [
       'node.registered',
@@ -294,6 +313,8 @@ export class ContainerHost {
     );
     this.#unsubs.push(
       store.events.on('node.moved', (e) => {
+        if (e.fromParentId === this.#parentId && e.toParentId !== this.#parentId)
+          this.#forgetNatural(e.id);
         if (e.fromParentId === this.#parentId || e.toParentId === this.#parentId) {
           this.#invalidate();
         }
@@ -382,6 +403,16 @@ export class ContainerHost {
     this.#invalidate();
   }
 
+  #forgetNatural(key: string): void {
+    const binding = this.#naturalOwners.get(key);
+    if (binding) {
+      this.#naturalOwners.delete(key);
+      this.#naturalTargets.delete(binding.element);
+      this.#naturalObserver?.unobserve(binding.element);
+    }
+    this.#writeNatural(key, null);
+  }
+
   /**
    * Measure `el` as `id`'s content extent and keep measuring it. Returns a
    * teardown. The DOM convenience over `setNaturalSize`, mirroring
@@ -399,18 +430,21 @@ export class ContainerHost {
     if (typeof ResizeObserver === 'undefined') return () => {};
     this.#naturalObserver ??= new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const owner = this.#naturalIds.get(entry.target);
+        const owner = this.#naturalTargets.get(entry.target);
         if (!owner) continue;
         const r = entry.contentRect;
-        this.#writeNatural(owner, { w: r.width, h: r.height });
+        this.#writeNatural(owner.key, { w: r.width, h: r.height });
       }
     });
-    this.#naturalIds.set(el, key);
+    const previous = this.#naturalTargets.get(el);
+    if (previous && previous.key !== key) this.#forgetNatural(previous.key);
+    if (this.#naturalOwners.has(key)) this.#forgetNatural(key);
+    const binding = { key, element: el };
+    this.#naturalTargets.set(el, binding);
+    this.#naturalOwners.set(key, binding);
     this.#naturalObserver.observe(el);
     return () => {
-      this.#naturalObserver?.unobserve(el);
-      this.#naturalIds.delete(el);
-      this.#writeNatural(key, null);
+      if (this.#naturalOwners.get(key) === binding) this.#forgetNatural(key);
     };
   }
 
@@ -445,15 +479,19 @@ export class ContainerHost {
    * itself, which is sized to `viewport + overflow` precisely so it does not.
    */
   observeScroll(el: Element): () => void {
-    this.#scrollTeardown?.();
+    const previous = this.#scrollTeardown;
+    this.#scrollTeardown = null;
+    previous?.();
     const read = () => this.setScroll({ x: el.scrollLeft, y: el.scrollTop });
-    read();
     el.addEventListener('scroll', read, { passive: true });
     const off = () => {
       el.removeEventListener('scroll', read);
-      if (this.#scrollTeardown === off) this.#scrollTeardown = null;
+      if (this.#scrollTeardown !== off) return;
+      this.#scrollTeardown = null;
+      this.setScroll(NO_SCROLL);
     };
     this.#scrollTeardown = off;
+    read();
     return off;
   }
 
@@ -485,6 +523,7 @@ export class ContainerHost {
   /** Hand listeners the cached layout with the current scroll and view, without
    *  re-running the strategy — neither moves a placement. */
   #republish(): void {
+    if (this.#destroyed) return;
     if (this.#cache && !this.#dirty) {
       this.#cache = { ...this.#cache, scroll: this.#scroll, view: this.#view };
       for (const fn of this.#listeners) fn();
@@ -501,13 +540,15 @@ export class ContainerHost {
         p !== null &&
         a.insertId === p.insertId &&
         a.insertIndex === p.insertIndex &&
+        a.reorder === p.reorder &&
         a.cursor.x === p.cursor.x &&
         a.cursor.y === p.cursor.y &&
         a.cell?.col === p.cell?.col &&
         a.cell?.row === p.cell?.row &&
         a.split?.ontoId === p.split?.ontoId &&
         a.split?.edge === p.split?.edge &&
-        a.split?.axis === p.split?.axis);
+        a.split?.axis === p.split?.axis &&
+        placementEqual(a.split?.config ?? {}, p.split?.config ?? {}));
     if (same) return;
     this.#preview = p;
     this.#invalidate();
@@ -566,21 +607,28 @@ export class ContainerHost {
    * the way `observe` is the adapter over `setViewport`.
    */
   observePointer(el: Element): () => void {
+    const previous = this.#pointerTeardown;
+    this.#pointerTeardown = null;
+    previous?.();
     const move = (e: Event) => {
       const ev = e as PointerEvent;
-      const box = (el as HTMLElement).getBoundingClientRect();
-      this.setPointer({ x: ev.clientX - box.left, y: ev.clientY - box.top });
+      this.setPointer(layoutPointIn({ x: ev.clientX, y: ev.clientY }, el));
     };
     const leave = () => this.setPointer(null);
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerleave', leave);
     el.addEventListener('pointercancel', leave);
-    return () => {
+    const off = () => {
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerleave', leave);
       el.removeEventListener('pointercancel', leave);
+      if (this.#pointerTeardown !== off) return;
+      this.#pointerTeardown = null;
       this.setPointer(null);
     };
+    this.#pointerTeardown = off;
+    this.setPointer(null);
+    return off;
   }
 
   /**
@@ -635,41 +683,43 @@ export class ContainerHost {
       this.#store.patchPlacement(id, patch);
       return;
     }
-    const next: Record<string, unknown> = {
-      ...(this.#store.getNode(id)?.membership?.placement ?? {}),
-    };
-    for (const [k, v] of Object.entries(patch)) {
-      if (v === undefined) delete next[k];
-      else next[k] = v;
-    }
+    const next = patchedPlacement(this.#store.getNodeTruth(id)?.membership?.placement ?? {}, patch);
     trace('layout', `placement write diverted to host: ${id} (${affordanceId})`);
     commit(next, { affordanceId, parentId: this.#parentId });
   }
 
-  /** Snapshot of every controlled child's placement, taken before a dispatch so
-   *  the write it makes can be handed back and undone. */
-  #capturePlacements(): Map<NodeId, Record<string, unknown>> {
-    const out = new Map<NodeId, Record<string, unknown>>();
-    for (const id of this.#placementControls.keys()) {
-      const p = this.#store.getNode(id)?.membership?.placement;
-      out.set(id, p ? { ...p } : {});
+  /** Apply the uncontrolled patches before notifying any placement owner. */
+  #applyPlacements(proposals: readonly PlacementProposal[], affordanceId: string): void {
+    const patches = new Map<NodeId, Record<string, unknown>>();
+    for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
+    const uncontrolled: PlacementProposal[] = [];
+    const notices: { commit: PlacementCommit; next: Record<string, unknown> }[] = [];
+    for (const [id, patch] of patches) {
+      const membership = this.#store.getNodeTruth(id)?.membership;
+      if (membership?.parentId !== this.#parentId) continue;
+      const next = patchedPlacement(membership.placement, patch);
+      if (placementEqual(membership.placement, next)) continue;
+      if (
+        ('size' in patch || 'span' in patch || 'share' in patch) &&
+        this.#store.isLocked(id, 'resize')
+      ) {
+        trace(
+          'layout',
+          `affordance ${affordanceId}: resize proposal refused for locked child ${id}`,
+        );
+        return;
+      }
+      const commit = this.#placementControls.get(id);
+      if (commit) notices.push({ commit, next });
+      else uncontrolled.push({ id, patch });
     }
-    return out;
-  }
-
-  /** Hand each controlled child what the dispatch just wrote for it, then put
-   *  the store back the way it was. Uncontrolled siblings keep their writes. */
-  #divertControlled(before: Map<NodeId, Record<string, unknown>>, affordanceId: string): void {
-    for (const [id, commit] of this.#placementControls) {
-      const now = this.#store.getNode(id)?.membership?.placement;
-      if (!now) continue;
-      const prev = before.get(id) ?? {};
-      if (placementEqual(prev, now)) continue;
-      const proposed = { ...now };
-      this.#store.patchPlacement(id, revertPatch(prev, proposed));
-      trace('layout', `placement diverted to host: ${id} (${affordanceId})`);
-      commit(proposed, { affordanceId, parentId: this.#parentId });
-    }
+    const write = () => {
+      for (const { id, patch } of uncontrolled) this.#store.patchPlacement(id, patch);
+    };
+    if (uncontrolled.length > 1) this.#store.transact(write, affordanceId);
+    else write();
+    for (const { commit, next } of notices)
+      commit(next, { affordanceId, parentId: this.#parentId });
   }
 
   #incomingLayoutItem(id: NodeId): LayoutItem | undefined {
@@ -712,7 +762,7 @@ export class ContainerHost {
    */
   dispatchAffordance(input: LayoutEvent): void {
     const event = this.#pointer ? { ...input, layoutPointer: this.#pointer } : input;
-    const container = this.#store.getNode(this.#parentId)?.container;
+    const container = this.#store.getNodeTruth(this.#parentId)?.container;
     const viewport = this.#viewport;
     if (!container || !viewport) return;
     const strategy = this.#registry.get(container.strategyId);
@@ -722,50 +772,26 @@ export class ContainerHost {
       return;
     }
     const items = this.#visibleItems();
-    const lastLayout = strategy.layout({
-      items,
-      container: viewport,
-      state: (this.#store.getContainerState(this.#parentId) ??
-        (strategy.initialState
-          ? strategy.initialState(items, (container.config ?? {}) as Record<string, unknown>)
-          : undefined)) as never,
-      options: (container.config ?? {}) as Record<string, unknown>,
-      ...(this.#pointer ? { pointer: this.#pointer } : {}),
-    });
-    const aff = lastLayout.affordances.find((a) => a.id === event.affordanceId);
-    if (affectsResizeLocked(this.#store, aff?.affects)) {
+    const options = (container.config ?? {}) as Record<string, unknown>;
+    const current = this.#currentState(strategy, items, options);
+    const currentLayout = this.#run(viewport, strategy, current);
+    const aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
+    if (!aff) return;
+    if (affectsResizeLocked(this.#store, aff.affects)) {
       trace('layout', `dispatchAffordance ${event.affordanceId}: REJECTED (pane lock.resize)`);
       return;
     }
-    // Runs in addition to reduce — split clears placement.size here, then
-    // updates its ratio in reduce.
-    if (strategy.dispatchAffordance && aff) {
-      const run = () => {
-        strategy.dispatchAffordance?.({
-          event,
-          affordance: aff,
-          store: this.#store,
-          parentId: this.#parentId,
-          container: viewport,
-          options: (container.config ?? {}) as Record<string, unknown>,
-          items,
-        });
-      };
-      if (this.#placementControls.size === 0) {
-        run();
-      } else {
-        // The revert is bookkeeping, not a second edit — a subscriber that sees
-        // both halves separately would render the write it is meant never to see.
-        const before = this.#capturePlacements();
-        this.#store.transact(() => {
-          run();
-          this.#divertControlled(before, event.affordanceId);
-        }, 'placement-control');
-      }
-    }
+    const proposed = strategy.dispatchAffordance?.({
+      event,
+      affordance: aff,
+      store: this.#store,
+      parentId: this.#parentId,
+      container: viewport,
+      options,
+      items,
+    });
+    if (proposed?.length) this.#applyPlacements(proposed, event.affordanceId);
     if (!strategy.reduce) return;
-    const options = (container.config ?? {}) as Record<string, unknown>;
-    const current = this.#currentState(strategy, items, options);
     const next = strategy.reduce(current as never, event, { container: viewport, options, items });
     if (next === current) return;
     this.#store.setContainerState(this.#parentId, next);
@@ -800,7 +826,7 @@ export class ContainerHost {
 
   #land(id: NodeId, arriving: ReadonlySet<NodeId>): void {
     if (this.#destroyed) return;
-    const container = this.#store.getNode(this.#parentId)?.container;
+    const container = this.#store.getNodeTruth(this.#parentId)?.container;
     if (!container) return;
     const strategy = this.#registry.get(container.strategyId);
     if (!strategy?.land) return;
@@ -839,9 +865,11 @@ export class ContainerHost {
     this.#naturalObserver?.disconnect();
     this.#naturalObserver = null;
     this.#scrollTeardown?.();
-    this.#scrollTeardown = null;
-    this.#naturalIds.clear();
+    this.#pointerTeardown?.();
+    this.#naturalTargets.clear();
+    this.#naturalOwners.clear();
     this.#natural.clear();
+    this.#placementControls.clear();
     for (const un of this.#unsubs) un();
     this.#unsubs.length = 0;
     this.#listeners.clear();
@@ -868,8 +896,9 @@ export class ContainerHost {
   /** Report config problems once per distinct config, not once per layout —
    *  `#compute` runs on every viewport change and every store notification. */
   #checkConfig(strategy: LayoutStrategy<unknown, string, unknown>, config: unknown): void {
-    if (!strategy.configSpec || config === this.#checkedConfig) return;
-    this.#checkedConfig = config;
+    if (this.#checkedConfig?.strategy === strategy && this.#checkedConfig.config === config) return;
+    this.#checkedConfig = { strategy, config };
+    if (!strategy.configSpec) return;
     for (const problem of checkStrategyConfig(
       strategy.name,
       config,
@@ -927,17 +956,22 @@ export class ContainerHost {
   #compute(): ContainerLayout {
     this.#collapsed = this.#collapseKey();
     this.#cachedChildren = new Set(this.#store.getChildren(this.#parentId).map((c) => c.id));
-    const node = this.#store.getNode(this.#parentId);
+    const node = this.#store.getNodeTruth(this.#parentId);
     const container = node?.container;
     const viewport = this.#viewport;
-    if (!container) return viewport ? { ...EMPTY, viewport, view: this.#view } : EMPTY;
-    // Checked before the viewport guard: a flow container needs no measurement,
-    // so waiting for one would leave its children unrendered forever.
-    if (node?.hints?.render === 'flow')
-      return { ...EMPTY, viewport, mode: 'flow', scroll: this.#scroll, view: this.#view };
-    if (!viewport) return this.#view === IDENTITY_VIEW ? EMPTY : { ...EMPTY, view: this.#view };
-    const strategy = this.#registry.get(container.strategyId);
-    if (!strategy) return { ...EMPTY, viewport, view: this.#view };
+    // A flow container needs no measurement or strategy result.
+    const isFlow = node?.hints?.render === 'flow';
+    const strategy =
+      container && viewport && !isFlow ? this.#registry.get(container.strategyId) : undefined;
+    if (!container || !viewport || !strategy) {
+      return {
+        ...EMPTY,
+        viewport,
+        mode: container && isFlow ? 'flow' : 'placed',
+        scroll: this.#scroll,
+        view: this.#view,
+      };
+    }
     this.#checkConfig(strategy, container.config);
 
     const projected = this.#preview;
@@ -946,22 +980,14 @@ export class ContainerHost {
         ? (projected.insertItem ?? this.#incomingLayoutItem(projected.insertId as NodeId))
         : undefined;
     const preview = projected && incoming ? { ...projected, insertItem: incoming } : projected;
-    const persisted = this.#store.getContainerState(this.#parentId);
-    const state =
-      persisted ??
-      (strategy.initialState
-        ? strategy.initialState(
-            getPublishedChildren(this.#store, this.#parentId)
-              .filter((c) => c.lifecycle.state === 'visible')
-              .map((c) => ({ id: c.id })),
-            (container.config ?? {}) as Record<string, unknown>,
-          )
-        : undefined);
+    const items = this.#visibleItems();
+    const options = (container.config ?? {}) as Record<string, unknown>;
+    const state = this.#currentState(strategy, items, options);
     if (preview && !preview.split && strategy.getDropPreview) {
       const fast = strategy.getDropPreview({
-        items: this.#visibleItems(),
+        items,
         container: viewport,
-        options: (container.config ?? {}) as Record<string, unknown>,
+        options,
         insertId: preview.insertId,
         insertIndex: preview.insertIndex,
         cursor: preview.cursor,
@@ -988,24 +1014,14 @@ export class ContainerHost {
       }
     }
 
-    const result: LayoutResult<NodeId, unknown> = runStrategyForContainer(
-      this.#store,
-      this.#parentId,
-      viewport,
-      strategy,
-      state as never,
-      preview ?? undefined,
-      this.#natural,
-      this.#pointer ?? undefined,
-      this.#drag ?? undefined,
-    );
-    const affordances = this.#permitted(result.affordances);
+    let result = this.#run(viewport, strategy, state, preview ?? undefined);
     const split = preview?.split
       ? this.#applySplitPreview(result.placements, preview.insertId, preview.split)
       : true;
+    if (!split) result = this.#run(viewport, strategy, state);
     const out: ContainerLayout = {
       placements: result.placements,
-      affordances,
+      affordances: this.#permitted(result.affordances),
       unplaced: result.unplaced ?? [],
       viewport,
       isPreview: split ? (result.isPreview ?? false) : false,
@@ -1017,5 +1033,24 @@ export class ContainerHost {
     if (result.channels) out.channels = result.channels;
     if (result.sticky) out.sticky = result.sticky;
     return out;
+  }
+
+  #run(
+    viewport: Size,
+    strategy: LayoutStrategy<unknown>,
+    state: unknown,
+    preview?: LayoutPreview,
+  ): LayoutResult<NodeId, unknown> {
+    return runStrategyForContainer(
+      this.#store,
+      this.#parentId,
+      viewport,
+      strategy,
+      state,
+      preview,
+      this.#natural,
+      this.#pointer ?? undefined,
+      this.#drag ?? undefined,
+    );
   }
 }

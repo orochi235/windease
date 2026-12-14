@@ -3,6 +3,7 @@ import { createNode } from '../constructors.js';
 import type { Affordance, LayoutEvent, LayoutItem } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { configureTrace } from '../trace.js';
 import { checkStrategyConfig } from './config-check.js';
 import { gridStrategy, gridTiling } from './grid.js';
@@ -189,7 +190,7 @@ describe('gridStrategy — track seams', () => {
     const options = configOf(s) as Record<string, unknown>;
     const aff = run(items, options, w, h).affordances.find((a) => a.id === affordanceId);
     if (!aff) throw new Error(`no affordance ${affordanceId}`);
-    gridStrategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(gridStrategy, {
       event: { affordanceId, kind: 'drag', payload },
       affordance: aff,
       store: s,

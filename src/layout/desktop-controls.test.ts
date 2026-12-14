@@ -4,6 +4,7 @@ import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { Affordance, LayoutItem, Size } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { checkStrategyConfig } from './config-check.js';
 import { desktopStrategy } from './desktop.js';
 import { dispatchControl } from './desktop-controls.js';
@@ -51,7 +52,7 @@ const affordance = (s: Store, id: string): Affordance => {
   return aff;
 };
 const send = (s: Store, id: string, kind: 'click' | 'drag', payload = {}) =>
-  strategy.dispatchAffordance?.({
+  dispatchStrategyAffordance(strategy, {
     event: { affordanceId: id, kind, payload },
     affordance: affordance(s, id),
     store: s,
