@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react';
+import { Suspense, startTransition, useState } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, type NodeId, Store, type WorkspaceSeam } from '../index.js';
@@ -91,6 +92,77 @@ const rootEl = (c: HTMLElement, id: string) =>
 afterEach(() => vi.restoreAllMocks());
 
 describe('<Workspace>', () => {
+  it('holds the measured height when the workspace minimum is intrinsic', () => {
+    const store = build();
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+    const { container } = render(
+      <Provider store={store}>
+        <Workspace style={{ minHeight: 'min-content' }}>
+          <WorkspaceRoot id={SIDE} />
+        </Workspace>
+      </Provider>,
+    );
+    const element = container.firstElementChild as HTMLElement;
+    expect(element.style.minHeight).toBe('min-content');
+    act(() => {
+      store.setHints(SIDE, { zoom: true });
+      store.flushNow();
+    });
+    expect(element.style.minHeight).toBe('300px');
+  });
+
+  it('dispatches a visible seam against its committed options during a suspended update', () => {
+    const store = build();
+    const attempted = vi.fn();
+    const pending = new Promise<void>(() => {});
+    stubRects();
+
+    function Delay({ waiting }: { waiting: boolean }) {
+      if (waiting) {
+        attempted();
+        throw pending;
+      }
+      return null;
+    }
+
+    function Fixture() {
+      const [swap, setSwap] = useState(false);
+      return (
+        <Provider store={store}>
+          <button type="button" onClick={() => startTransition(() => setSwap(true))}>
+            Change sizing
+          </button>
+          <Suspense fallback={null}>
+            <Workspace
+              seams={[{ before: SIDE, after: MAIN, axis: 'x', sizes: swap ? 'after' : 'before' }]}
+              affordances={({ affordance, dispatch }) => (
+                <button
+                  type="button"
+                  onClick={() =>
+                    dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx: 10 } })
+                  }
+                >
+                  Move seam
+                </button>
+              )}
+            >
+              <WorkspaceRoot id={SIDE} />
+              <WorkspaceRoot id={MAIN} />
+              <Delay waiting={swap} />
+            </Workspace>
+          </Suspense>
+        </Provider>
+      );
+    }
+
+    const { getByRole } = render(<Fixture />);
+    fireEvent.click(getByRole('button', { name: 'Change sizing' }));
+    expect(attempted).toHaveBeenCalled();
+    fireEvent.click(getByRole('button', { name: 'Move seam' }));
+    expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 210 });
+    expect(store.getNodeTruth(MAIN)?.hints?.size).toBeUndefined();
+  });
+
   it('renders server markup without DOM measurement', () => {
     const markup = renderToString(
       <Provider store={build()}>

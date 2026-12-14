@@ -134,6 +134,36 @@ test.describe('workspace: roots the host lays out', () => {
     await expect.poll(heightOf(page, 'main')).toBe(352);
   });
 
+  test('a new press replaces a reveal whose release was missed', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByTestId('ws-toggle-ws-side').click();
+    const handle = reveal(page, 'side');
+    const from = centerOf(await settledBox(handle));
+    await pressAndMove(page, handle, 40, 0);
+    await expect(handle).toHaveAttribute('data-reveal-armed', 'true');
+
+    // Report a second press without giving the first gesture a window release.
+    await handle.evaluate((el, point) => {
+      el.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          clientX: point.x,
+          clientY: point.y,
+          isPrimary: true,
+          pointerType: 'mouse',
+          bubbles: true,
+        }),
+      );
+    }, from);
+    await expect(handle).not.toHaveAttribute('data-reveal-armed', 'true');
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(root(page, 'side')).toBeHidden();
+
+    await pressAndMove(page, handle, 40, 0);
+    await page.mouse.up();
+    await expect.poll(widthOf(page, 'side')).toBe(200);
+  });
+
   test('a zoomed root covers the workspace and the others keep their place', async ({ page }) => {
     await openStory(page, STORY);
     const from = centerOf(await settledBox(seam(page, 'side', 'main')));
@@ -168,6 +198,21 @@ test.describe('workspace: roots the host lays out', () => {
     await expect(root(page, 'main')).toHaveAttribute('data-workspace-state', 'zoomed');
     await expect.poll(widthOf(page, 'main')).toBe(800);
     await expect.poll(heightOf(page, 'main')).toBe(480);
+  });
+
+  test('zoom keeps the height of a content-box workspace with padding and borders', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    await page.addStyleTag({
+      content: '.ws-shell { box-sizing: content-box; padding: 10px 0; border: 2px solid; }',
+    });
+    await page.getByTestId('ws-lock-ws-side').click();
+    await expect(seam(page, 'side', 'main')).toHaveCount(0);
+    const before = Math.round((await settledBox(shell(page))).h);
+    await page.getByTestId('ws-zoom').click();
+    await expect(root(page, 'main')).toHaveAttribute('data-workspace-state', 'zoomed');
+    await expect.poll(async () => Math.round((await boxOf(shell(page))).h)).toBe(before);
   });
 
   test('arrow keys cross between roots, and not into a withheld one', async ({ page }) => {
