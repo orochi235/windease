@@ -7,6 +7,7 @@ import type {
   Rect,
   Size,
   StatefulLayoutStrategy,
+  StickyInset,
 } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { RAISE_MODES } from '../policies.js';
@@ -31,6 +32,7 @@ import {
   innerHidden,
   type LayoutInput,
   type RunInner,
+  scopedAffordance,
 } from './forward.js';
 import { compositeSpec, innerConfig, innerConfigPatch } from './inner-config.js';
 import { dragDelta, itemSize, itemWant } from './item-place.js';
@@ -206,7 +208,7 @@ function edgeRange(
   const limit = horizontal ? container.w : container.h;
   const floor = horizontal ? item.hints?.minSize?.w : item.hints?.minSize?.h;
   const cap = horizontal ? item.hints?.maxSize?.w : item.hints?.maxSize?.h;
-  const lo = floor ?? Math.max(1, 2 * edgeSize);
+  const lo = Math.max(1, floor ?? 2 * edgeSize);
   const hi = cap ?? Number.POSITIVE_INFINITY;
   if (side === 'e' || side === 's') {
     const max = Math.min(start + hi, Math.max(limit, end));
@@ -254,12 +256,15 @@ function resizeAffordances(
   for (const edge of EDGES) {
     const at = edgeRect(edge, rect, edgeSize);
     if (!at) continue;
-    const { x, y } = sidesOf(edge);
+    const { x: xSide, y: ySide } = sidesOf(edge);
+    const x = item.lock?.move && xSide === 'w' ? null : xSide;
+    const y = item.lock?.move && ySide === 'n' ? null : ySide;
+    if (!x && !y) continue;
     const aff: Affordance = {
       id: `${DESKTOP_RESIZE_PREFIX}${edge}:${item.id}`,
       kind: x && y ? 'resize-xy' : x ? 'resize-x' : 'resize-y',
       rect: at,
-      cursor: EDGE_CURSOR[edge],
+      cursor: EDGE_CURSOR[x && y ? edge : (x ?? y)!],
       label: 'resize',
       childId: item.id,
       affects: [item.id],
@@ -305,12 +310,21 @@ function flipPoint(p: Point, m: Mirror | null, c: Size): Point {
   return { x: m.x ? c.w - p.x : p.x, y: m.y ? c.h - p.y : p.y };
 }
 
+function flipSticky(inset: StickyInset, mirror: Mirror): StickyInset {
+  return {
+    ...inset,
+    ...(mirror.x && inset.x !== undefined ? { trailingX: !inset.trailingX } : {}),
+    ...(mirror.y && inset.y !== undefined ? { trailingY: !inset.trailingY } : {}),
+  };
+}
+
 /** An affordance in the other frame. On a flipped axis a seam's value is
  *  reflected within its range, so it grows the way the seam moves on screen and
  *  Home / End reach the ends they name. Its own inverse, like the rect's flip. */
 function flipAffordance(a: Affordance, m: Mirror | null, c: Size): Affordance {
   if (!m) return a;
   const out = { ...a, rect: flipRect(a.rect, m, c) };
+  if (a.sticky) out.sticky = flipSticky(a.sticky, m);
   const b = a.bounds;
   if (b && (b.orientation === 'horizontal' ? m.x : m.y)) {
     out.bounds = {
@@ -319,6 +333,14 @@ function flipAffordance(a: Affordance, m: Mirror | null, c: Size): Affordance {
       atMin: b.atMax,
       atMax: b.atMin,
     };
+    if (a.bury) {
+      const { atMin, atMax, ...bury } = a.bury;
+      out.bury = {
+        ...bury,
+        ...(atMax !== undefined ? { atMin: atMax } : {}),
+        ...(atMin !== undefined ? { atMax: atMin } : {}),
+      };
+    }
   }
   return out;
 }
@@ -332,6 +354,9 @@ function flipResult(r: LayoutResult<string>, m: Mirror | null, c: Size): LayoutR
     placements: new Map([...r.placements].map(([id, rect]) => [id, flipRect(rect, m, c)])),
     affordances: r.affordances.map((a) => flipAffordance(a, m, c)),
   };
+  if (r.sticky) {
+    out.sticky = new Map([...r.sticky].map(([id, inset]) => [id, flipSticky(inset, m)]));
+  }
   if (r.overflow) {
     const { w, h, left = 0, top = 0 } = r.overflow;
     const over = { w: m.x ? left : w, h: m.y ? top : h };
@@ -375,6 +400,7 @@ function layers(
     else if (iconify && placementOf(item).minimized === true) {
       // Its own size is the window's; only the icon size applies down there.
       const asIcon: LayoutItem = { id: item.id, natural: icon };
+      if (item.lock) asIcon.lock = item.lock;
       if (item.placement || item.meta) {
         const {
           size: _size,
@@ -537,6 +563,7 @@ export function desktopStrategy<TInner>(
     options: (o) => innerConfig(o, true),
     writeOptions: (patch, options) => innerConfigPatch(patch, options, true),
     owns: isOwnAffordance,
+    scopedAffordances: true,
     point: (p, { options, container }) => flipPoint(p, mirrorOf(options), container),
     event: (e, { options, container }) => flipEvent(e, mirrorOf(options), container),
     affordance: (a, { options, container }) => flipAffordance(a, mirrorOf(options), container),
@@ -601,7 +628,18 @@ export function desktopStrategy<TInner>(
       : { placements: new Map(), affordances: [] };
 
     const placements = new Map(result.placements);
-    const affordances: Affordance[] = [...result.affordances];
+    const projected = new Set(
+      icons.filter((icon) => placementOf(icon).icon !== true).map((icon) => icon.id),
+    );
+    const affordances = result.affordances
+      .filter(
+        (a) =>
+          !a.kind.startsWith('resize-') ||
+          ![...(a.affects ?? []), ...(a.childId ? [a.childId] : [])].some((id) =>
+            projected.has(id),
+          ),
+      )
+      .map((a) => scopedAffordance(a, isOwnAffordance));
     const unplaced = [...(result.unplaced ?? [])];
     if (!inner) for (const icon of icons) unplaced.push(icon.id);
     for (const icon of icons) {
@@ -609,7 +647,10 @@ export function desktopStrategy<TInner>(
       if (flags.icon === true || flags.minimized !== true) continue;
       const rect = placements.get(icon.id);
       if (rect && windowControls(icon, cfg).includes('minimize')) {
-        affordances.push(iconRestore(icon, rect));
+        const restore = iconRestore(icon, rect);
+        const sticky = result.sticky?.get(icon.id);
+        if (sticky) restore.sticky = sticky;
+        affordances.push(restore);
       }
     }
 
@@ -736,7 +777,10 @@ export function desktopStrategy<TInner>(
       let next = { x: affordance.rect.x + dx, y: affordance.rect.y + dy };
       const cfg = ctx.options as DesktopConfig;
       const item = ctx.items.find((i) => i.id === id);
-      const unzoom = item && unzoomForDrag(store, item, affordance.rect, next, event.payload.point);
+      const point = event.payload.point;
+      const pointer =
+        affordance.kind !== 'drag-y' && point ? { x: point.x, startX: point.x - dx } : undefined;
+      const unzoom = item && unzoomForDrag(store, item, affordance.rect, next, pointer);
       if (unzoom) next = unzoom.at;
       const size = unzoom ? unzoom.size : item && itemSize(item);
       if (cfg.clamp && item && size) {

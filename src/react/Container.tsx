@@ -409,6 +409,7 @@ function StoreContainer({
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
     layoutInfo.scroll = layoutScroll;
+    layoutInfo.viewport = layout.viewport;
   }
 
   // Every branch below renders through this one tree. A box that changed
@@ -507,7 +508,7 @@ function StoreContainer({
         const placed = layout.placements.get(id);
         if (!placed) return null;
         const stick = layout.sticky?.get(id);
-        const rect = stuckRect(placed, stick, layoutScroll);
+        const rect = stuckRect(placed, stick, layoutScroll, layout.viewport);
         const childStyle = placedPaneStyle(rect);
         if (rect.z !== 0) childStyle.zIndex = Math.round(rect.z);
         if (effectiveSettleMs > 0) {
@@ -583,6 +584,7 @@ function StoreContainer({
         scroll={layoutScroll}
         placements={layout.placements}
         sticky={layout.sticky}
+        viewport={layout.viewport}
         writePlacement={layout.writePlacement}
       />
       {splitStyle ? (

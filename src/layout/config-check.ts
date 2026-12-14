@@ -113,6 +113,14 @@ function kindOf(value: unknown): string {
   return Array.isArray(value) ? 'array' : typeof value;
 }
 
+function describeValue(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return article(kindOf(value));
+  }
+}
+
 function article(word: string): string {
   return word === 'null' ? word : `${/^[aeiou]/.test(word) ? 'an' : 'a'} ${word}`;
 }
@@ -187,7 +195,7 @@ function checkKeys(
   for (const [name, value] of Object.entries(config as Record<string, unknown>)) {
     if (value === undefined) continue;
     const key = `${prefix}${name}`;
-    const field = spec[name];
+    const field = Object.hasOwn(spec, name) ? spec[name] : undefined;
     if (field === undefined && top && CONTAINER_CONFIG_KEYS.has(name)) continue;
     if (field === undefined) {
       const near = nearestKey(name, known);
@@ -205,7 +213,7 @@ function checkKeys(
         const ok = Array.isArray(value) ? value.length > 0 && value.every(allowed) : allowed(value);
         if (!ok) {
           problems.push(
-            `${strategyName}: config '${key}' is ${JSON.stringify(value)}, expected ${expected}, or a non-empty array of them`,
+            `${strategyName}: config '${key}' is ${describeValue(value)}, expected ${expected}, or a non-empty array of them`,
           );
         }
         continue;
@@ -219,7 +227,7 @@ function checkKeys(
       for (const entry of value) {
         if (!allowed(entry)) {
           problems.push(
-            `${strategyName}: config '${key}' holds ${JSON.stringify(entry)}, expected ${expected}`,
+            `${strategyName}: config '${key}' holds ${describeValue(entry)}, expected ${expected}`,
           );
         }
       }
@@ -238,7 +246,7 @@ function checkKeys(
     if (Array.isArray(field)) {
       if (!field.includes(value as string | boolean)) {
         problems.push(
-          `${strategyName}: config '${key}' is ${JSON.stringify(value)}, expected ${describe(field)}`,
+          `${strategyName}: config '${key}' is ${describeValue(value)}, expected ${describe(field)}`,
         );
       }
       continue;

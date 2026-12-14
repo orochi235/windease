@@ -1,9 +1,9 @@
-import type { Rect, StickyInset } from '../layout-types.js';
+import type { Rect, Size, StickyInset } from '../layout-types.js';
 
 /**
  * Where a sticky placement shows at `scroll`: at its own position until the
- * scroll reaches it, then held `inset` from the visible leading edge on each
- * axis the inset names. Pure, so a host recomputes it per scroll frame without
+ * scroll reaches it, then held `inset` from the visible edge on each axis the
+ * inset names. Supply the viewport in layout pixels to hold a trailing edge. Pure, so a host recomputes it per scroll frame without
  * re-running the strategy.
  *
  * @group Layout
@@ -12,11 +12,25 @@ export function stuckRect<T extends Rect>(
   rect: T,
   inset: StickyInset | undefined,
   scroll: { x: number; y: number },
+  viewport?: Size | null,
 ): T {
   if (!inset) return rect;
-  const x = inset.x === undefined ? rect.x : Math.max(rect.x, scroll.x + inset.x);
-  const y = inset.y === undefined ? rect.y : Math.max(rect.y, scroll.y + inset.y);
+  const x = stuckOffset(rect.x, rect.w, inset.x, scroll.x, inset.trailingX, viewport?.w);
+  const y = stuckOffset(rect.y, rect.h, inset.y, scroll.y, inset.trailingY, viewport?.h);
   return x === rect.x && y === rect.y ? rect : { ...rect, x, y };
+}
+
+function stuckOffset(
+  at: number,
+  size: number,
+  inset: number | undefined,
+  scroll: number,
+  trailing: boolean | undefined,
+  viewport: number | undefined,
+): number {
+  if (inset === undefined) return at;
+  if (!trailing) return Math.max(at, scroll + inset);
+  return viewport === undefined ? at : Math.min(at, scroll + viewport - size - inset);
 }
 
 /**
@@ -29,12 +43,13 @@ export function frozenBands(
   placements: ReadonlyMap<string, Rect>,
   sticky: ReadonlyMap<string, StickyInset>,
   scroll: { x: number; y: number },
+  viewport?: Size | null,
 ): { x?: Rect; y?: Rect } {
   const bands: { x?: Rect; y?: Rect } = {};
   for (const [id, inset] of sticky) {
     const placed = placements.get(id);
     if (!placed) continue;
-    const r = stuckRect(placed, inset, scroll);
+    const r = stuckRect(placed, inset, scroll, viewport);
     if (inset.x !== undefined) bands.x = union(bands.x, r);
     if (inset.y !== undefined) bands.y = union(bands.y, r);
   }

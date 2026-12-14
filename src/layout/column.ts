@@ -116,19 +116,39 @@ export const columnStrategy: LayoutStrategy<void, string> = {
 
     /** The lowest run of columns `turn` spans, leftmost on ties. */
     const lowestRun = (turn: PackTurn) => {
-      const span = Math.min(count, Math.max(1, Math.ceil((turn.w + gap - PACK_EPSILON) / pitch)));
+      const span =
+        pitch > 0
+          ? Math.min(count, Math.max(1, Math.ceil((turn.w + gap - PACK_EPSILON) / pitch)))
+          : count;
+      // Keep every evaluated x at its reserved run. Clamping each candidate
+      // into the viewport can move a pane over the previous run's footprint.
+      const origin = span === count ? Math.min(lead, Math.max(0, container.w - turn.w)) : lead;
+      const last = Math.max(
+        0,
+        Math.min(
+          count - span,
+          pitch > 0 ? Math.floor((container.w - turn.w - origin + PACK_EPSILON) / pitch) : 0,
+        ),
+      );
+      const maxima: number[] = [];
+      let head = 0;
       let first = 0;
       let top = Number.POSITIVE_INFINITY;
-      for (let start = 0; start + span <= count; start++) {
-        let runTop = 0;
-        for (let c = start; c < start + span; c++) runTop = Math.max(runTop, heights[c] ?? 0);
+      for (let col = 0; col < last + span; col++) {
+        const start = col - span + 1;
+        while (head < maxima.length && maxima[head]! < start) head++;
+        while (head < maxima.length && heights[maxima[maxima.length - 1]!]! <= heights[col]!) {
+          maxima.pop();
+        }
+        maxima.push(col);
+        if (start < 0) continue;
+        const runTop = heights[maxima[head]!]!;
         if (runTop < top) {
           top = runTop;
           first = start;
         }
       }
-      const x = Math.min(lead + first * pitch, Math.max(0, container.w - turn.w));
-      return { turn, span, first, x, top };
+      return { turn, span, first, x: origin + first * pitch, top };
     };
 
     const placed = new Map<string, Rect>();

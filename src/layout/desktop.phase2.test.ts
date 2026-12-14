@@ -7,6 +7,7 @@ import { asNodeId } from '../node.js';
 import { Store } from '../store.js';
 import { desktopStrategy } from './desktop.js';
 import { shelfStrategy } from './shelf.js';
+import { stuckRect } from './sticky.js';
 
 const Z = asNodeId('z');
 const CONTAINER = { w: 400, h: 300 };
@@ -272,6 +273,20 @@ describe('desktop resize', () => {
     expect(layoutOf(s).placements.get('a')).toEqual({ x: 10, y: 20, z: 1, w: 130, h: 80 });
   });
 
+  it('keeps a pane with zero minimum visible after shrinking it', () => {
+    const s = desktop({ resizable: true }, [{ id: 'a', minSize: { w: 0, h: 40 } }]);
+    drag(s, 'desktop:resize:e:a', -100, 0);
+    expect(layoutOf(s).placements.get('a')?.w).toBe(1);
+  });
+
+  it('omits resize handles and ranges that require moving a locked window', () => {
+    const s = desktop({ resizable: true }, [{ id: 'a' }]);
+    s.setLock(asNodeId('a'), { move: true });
+    expect(ids(s)).not.toContain('desktop:resize:w:a');
+    expect(ids(s)).not.toContain('desktop:resize:n:a');
+    expect(affordance(s, 'desktop:resize:ne:a').kind).toBe('resize-x');
+  });
+
   it('resizes through a ContainerHost with no DOM', () => {
     const s = desktop({ resizable: true }, [{ id: 'a', placement: { x: 10, y: 20 } }]);
     const host = new ContainerHost(s, Z, new Map([['desktop', strategy as never]]));
@@ -358,6 +373,46 @@ describe('desktop layer', () => {
   });
 });
 
+describe('projected desktop icons', () => {
+  it('routes a nested window control back to the desktop that drew it', () => {
+    const { strategy, affordance } = harness(desktopStrategy() as Inner);
+    const config = { minimize: 'icon', inner: { controls: ['zoom'] } };
+    const s = desktop(config, [{ id: 'a', placement: { minimized: true } }]);
+    const id = 'inner:desktop:zoom:a';
+
+    strategy.dispatchAffordance?.({
+      event: { affordanceId: id, kind: 'click', payload: {} },
+      affordance: affordance(s, id),
+      store: s,
+      parentId: Z,
+      container: CONTAINER,
+      options: config,
+      items: s.getChildren(Z).map((node) => nodeToLayoutItem(node)),
+    });
+
+    expect(placementOf(s, 'a').size).toEqual(CONTAINER);
+  });
+
+  it('preserves hide locks and withholds resize handles over minimized windows', () => {
+    const inner: Inner = {
+      name: 'icons',
+      layout: ({ items }) => {
+        const icon = items[0]!;
+        expect(icon.lock?.hide).toBe(true);
+        const rect = { x: 0, y: 0, z: 0, w: 64, h: 64 };
+        return {
+          placements: new Map([[icon.id, rect]]),
+          affordances: [{ id: 'icon:resize', kind: 'resize-x', rect, affects: [icon.id] }],
+        };
+      },
+    };
+    const { layoutOf } = harness(inner);
+    const s = desktop({ minimize: 'icon' }, [{ id: 'a', placement: { minimized: true } }]);
+    s.setLock(asNodeId('a'), { hide: true });
+    expect(layoutOf(s).affordances).toEqual([]);
+  });
+});
+
 describe('desktop iconFrom', () => {
   const icon = (id: string): LayoutItem => ({
     id,
@@ -433,6 +488,33 @@ describe('desktop iconFrom', () => {
     expect(toggle?.rect).toMatchObject({ x: 0, y: 236, w: 64, h: 64 });
   });
 
+  it('moves sticky items and seams to the mirrored edge', () => {
+    const r = run(
+      [icon('i1')],
+      { iconFrom: 'bottom-left' },
+      {
+        name: 'sticky',
+        layout: () => ({
+          placements: new Map([['i1', { x: 0, y: 0, z: 0, w: 40, h: 20 }]]),
+          affordances: [
+            {
+              id: 'sticky:seam',
+              kind: 'resize-x',
+              rect: { x: 40, y: 0, z: 0, w: 1, h: 20 },
+              sticky: { y: 4 },
+            },
+          ],
+          sticky: new Map([['i1', { y: 4 }]]),
+        }),
+      },
+    );
+    expect(r.sticky?.get('i1')).toEqual({ y: 4, trailingY: true });
+    expect(r.affordances[0]?.sticky).toEqual({ y: 4, trailingY: true });
+    expect(
+      stuckRect(r.placements.get('i1')!, r.sticky?.get('i1'), { x: 0, y: -50 }, CONTAINER).y,
+    ).toBe(226);
+  });
+
   describe('with an inner seam that reports a value', () => {
     const bounds = (orientation: 'horizontal' | 'vertical') => ({
       orientation,
@@ -453,6 +535,7 @@ describe('desktop iconFrom', () => {
             kind: 'resize-x',
             rect: { x: 0, y: 0, z: 0, w: 4, h: 20 },
             bounds: bounds(orientation),
+            bury: { threshold: 24, atMin: 'left', atMax: 'right' },
           },
         ],
       }),
@@ -466,6 +549,11 @@ describe('desktop iconFrom', () => {
     it('reads it from the mirrored side on the axis the mirror flips', () => {
       expect(seamOf('horizontal', 'top-right')).toMatchObject({ valueNow: 70 });
       expect(seamOf('vertical', 'bottom-left')).toMatchObject({ valueNow: 70 });
+    });
+
+    it('swaps bury targets when screen travel reverses', () => {
+      const r = run([icon('i1')], { iconFrom: 'top-right' }, seamy('horizontal'));
+      expect(r.affordances[0]?.bury).toEqual({ threshold: 24, atMin: 'right', atMax: 'left' });
     });
 
     it('leaves it alone on the axis the mirror keeps', () => {

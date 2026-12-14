@@ -36,6 +36,30 @@ describe('checkStrategyConfig', () => {
     ]);
   });
 
+  it('treats inherited JavaScript property names as unknown keys', () => {
+    expect(checkStrategyConfig('strip', { constructor: 'custom' }, SPEC)).toEqual([
+      "strip: unknown config key 'constructor'",
+    ]);
+  });
+
+  it('reports invalid bigints and circular values without throwing', () => {
+    const cyclic: unknown[] = [];
+    cyclic.push(cyclic);
+    expect(
+      checkStrategyConfig(
+        'sample',
+        { axis: 1n, modes: cyclic },
+        {
+          axis: ['x', 'y'],
+          modes: listOf(['on']),
+        },
+      ),
+    ).toEqual([
+      "sample: config 'axis' is a bigint, expected 'x' | 'y'",
+      "sample: config 'modes' holds an array, expected 'on'",
+    ]);
+  });
+
   it('says nothing about a config that matches', () => {
     expect(checkStrategyConfig('strip', { axis: 'y', gap: 8, fill: true }, SPEC)).toEqual([]);
   });

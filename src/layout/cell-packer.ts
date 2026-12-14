@@ -140,7 +140,7 @@ export class CellPacker {
     this.cursor = Math.min(cursor, block.row * cols + block.col);
     this.starts = new Map();
     try {
-      return probe(this);
+      return this.trial(probe);
     } finally {
       taken.write(block, true);
       this.cursor = cursor;

@@ -6,6 +6,7 @@ import {
   frozenBands,
   type NodeId,
   type Rect,
+  type Size,
   type StickyInset,
   stuckRect,
 } from '../index.js';
@@ -66,6 +67,7 @@ export interface AffordanceLayerProps {
   /** The container's scroll in layout pixels (see `toLayoutScroll`), which a
    *  sticky seam is held against. */
   scroll?: { x: number; y: number };
+  viewport?: Size | null;
   /** The container's placements and sticky insets, which a seam scrolled
    *  under a frozen pane is clipped against. */
   placements?: ReadonlyMap<NodeId, Rect>;
@@ -99,6 +101,7 @@ export function AffordanceLayer({
   onActiveChange,
   onBuryArmChange = noBuryArmChange,
   scroll = NO_SCROLL,
+  viewport,
   placements,
   sticky,
   writePlacement,
@@ -112,12 +115,13 @@ export function AffordanceLayer({
   for (const aff of affordances) if (!seen.has(aff.id)) seen.set(aff.id, seen.size);
   const ordered = [...affordances].sort((a, b) => (seen.get(a.id) ?? 0) - (seen.get(b.id) ?? 0));
   if (!render) return null;
-  const bands = placements && sticky ? frozenBands(placements, sticky, scroll) : undefined;
+  const bands =
+    placements && sticky ? frozenBands(placements, sticky, scroll, viewport) : undefined;
   return (
     <>
       {ordered.map((placed) => {
         const across = seamAxis(placed);
-        const rect = stuckRect(placed.rect, placed.sticky, scroll);
+        const rect = stuckRect(placed.rect, placed.sticky, scroll, viewport);
         const shown = bands && across ? clipUnderBand(rect, across, bands, placed.sticky) : rect;
         const aff = shown === placed.rect ? placed : { ...placed, rect: shown };
         return typeof render === 'function' ? (

@@ -208,12 +208,16 @@ export interface HiddenItem {
 }
 
 /**
- * Where a sticky placement sticks: its inset from the visible leading edge, per
- * axis, once scrolling would carry it past. See `LayoutResult.sticky`.
+ * Where a sticky placement sticks, per axis, once scrolling would carry it
+ * beyond the visible edge. See `LayoutResult.sticky`.
  */
 export interface StickyInset {
   x?: number;
   y?: number;
+  /** Hold against the right edge instead of the left. */
+  trailingX?: boolean;
+  /** Hold against the bottom edge instead of the top. */
+  trailingY?: boolean;
 }
 
 /**

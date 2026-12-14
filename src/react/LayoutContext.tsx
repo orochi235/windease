@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useContext } from 'react';
-import type { NodeId, PlacementCommit, Rect, StickyInset } from '../index.js';
+import type { NodeId, PlacementCommit, Rect, Size, StickyInset } from '../index.js';
 
 export type { Rect };
 
@@ -15,6 +15,7 @@ export interface LayoutInfo {
    *  strategy emitted some. */
   sticky?: ReadonlyMap<NodeId, StickyInset>;
   scroll?: { x: number; y: number };
+  viewport?: Size | null;
   /** Children a strategy ran and deliberately withheld. Empty whenever no
    *  strategy ran — flow mode, and a zone whose strategy isn't registered —
    *  which is what lets membership here mean "render nothing" rather than
