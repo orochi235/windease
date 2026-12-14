@@ -70,7 +70,7 @@ Record each `fix`/`dismiss`/`fixed` line with `node $S scour rule <area> <ids…
 with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
 fix, say "batch with <area> Dn" in its why.
 
-Eleven rounds are done; the eleventh (2026-12-14) ruled 5 in layout.strip-zoom, Mike ruling that a y-axis seam
+Twelve rounds are done; the twelfth (2026-12-14) ruled 17 and emptied the list. Mike ruled two additive public types: an optional `collapsed` report on `GeometrySource` so navigation stops skipping full-size grid panes (focus D22), and an optional `LayoutStrategy` query for the children a strategy shows, which page implements and stack's special case moves onto, so succession stops focusing a pane on an inactive page (focus D32). The eleventh (2026-12-14) ruled 5 in layout.strip-zoom, Mike ruling that a y-axis seam
 drag under tilt uses the true perspective inverse (D57). Ten rounds before it: The tenth (2026-12-14) ruled 5; Mike ruled react.dnd D62 docs-only (a `touchScroll`
 handle can't scroll inside a `reorder` pane without it), then 4 more in layout.strip-zoom: under tilt a grid emits
 one column seam per row band (D50). The ninth (2026-12-14) ruled 14 and emptied the list; Mike ruled that a reordering flow Zone
@@ -102,7 +102,7 @@ pass `--config .skulkr/config.mjs` literally.
   Sixth round (2026-12-14), breaking: `Machine.state` becomes a read-only getter; undo/redo refuse while a
   history transaction is open; a gesture `commit` or undo/redo `restore` that returns a promise throws; Zones
   always box their children, so direct-child CSS (`> .windease-panel`, `> .windease-zone`) stops matching in
-  flow-only zones. Additive: `AffordanceRenderArgs.clipHitArea`. Visible: drop previews model the drop's
+  flow-only zones. Additive: `AffordanceRenderArgs.clipHitArea`. Twelfth round, additive: `GeometrySource` gains an optional `collapsed` report, `LayoutStrategy` an optional shown-children query (which changes what `chooseSuccessor` returns), and `DesktopConfig`/`FloatingConfig` gain `inner`. Visible: drop previews model the drop's
   prune/collapse, and a split onto a zoomed pane keeps the zoom. These land after the unpublished 2.6.0 cut,
   so the release that carries them is probably a major.
 - **Delves review with Codex** in every skulkr project (skulkr's default since `skulkr@5336fe1`);
