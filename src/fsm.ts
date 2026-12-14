@@ -22,6 +22,17 @@ export type MachineSubscriber<S extends string, E extends string> = (
   event: E,
 ) => void;
 
+const SEND_OBSERVED = Symbol('sendObserved');
+
+/** Report a transition immediately after the state changes, before subscribers. */
+export function sendObserved<S extends string, E extends string>(
+  machine: Machine<S, E>,
+  event: E,
+  observe: MachineSubscriber<S, E>,
+): boolean {
+  return machine[SEND_OBSERVED](event, observe);
+}
+
 /**
  * A minimal state machine backing every node capability. Transitions are
  * total: an event with no entry in the table is refused and `send` returns
@@ -55,6 +66,10 @@ export class Machine<S extends string, E extends string = string> {
   }
 
   send(event: E): boolean {
+    return this[SEND_OBSERVED](event);
+  }
+
+  [SEND_OBSERVED](event: E, observe?: MachineSubscriber<S, E>): boolean {
     const next = this.next(event);
     if (next === undefined) return false;
     const prev = this.state;
@@ -63,6 +78,7 @@ export class Machine<S extends string, E extends string = string> {
     const outermost = !this.delivering;
     this.delivering = true;
     try {
+      observe?.(next, prev, event);
       if (this.def.onEnter && Object.hasOwn(this.def.onEnter, next)) {
         catchRejection(this.def.onEnter[next]?.(this), (error) =>
           trace('store', `machine entry callback rejected after ${prev} → ${next}`, error),
@@ -138,6 +154,10 @@ class MachineView<S extends string, E extends string> extends Machine<S, E> {
 
   override send(event: E): boolean {
     return this.#live.send(event);
+  }
+
+  override [SEND_OBSERVED](event: E, observe?: MachineSubscriber<S, E>): boolean {
+    return this.#live[SEND_OBSERVED](event, observe);
   }
 
   override subscribeFirst(fn: MachineSubscriber<S, E>): () => void {
