@@ -301,6 +301,43 @@ describe('Gesture — release', () => {
 });
 
 describe('Gesture — undo', () => {
+  it('reports the armed target before committing from a state subscriber', () => {
+    const calls: string[] = [];
+    const permits = vi.fn(() => true);
+    const { g } = make({
+      permits,
+      onArm: (target) => calls.push(target === null ? 'disarm' : `arm ${target}`),
+      commit: (target) => calls.push(`commit ${target}`),
+    });
+    g.subscribe((state) => {
+      if (state.armed !== null) {
+        permits.mockClear();
+        g.release();
+      }
+    });
+    g.begin();
+    g.offer('pane');
+    expect(calls).toEqual(['arm pane', 'commit pane', 'disarm']);
+    expect(permits).toHaveBeenCalledExactlyOnceWith('pane');
+  });
+
+  it('stops an idle notification after a newer gesture emits its own idle', () => {
+    const { g } = make();
+    let queued = true;
+    const active: boolean[] = [];
+    g.subscribe((state) => {
+      if (!state.active && queued) {
+        queued = false;
+        g.begin();
+        g.cancel('new source removed');
+      }
+    });
+    g.subscribe((state) => active.push(state.active));
+    g.begin();
+    g.cancel('original source removed');
+    expect(active).toEqual([true, true, false]);
+  });
+
   it('checks the refreshed target after the undo transaction opens', () => {
     const first = { id: 'pane', accepted: true };
     const refreshed = { ...first };

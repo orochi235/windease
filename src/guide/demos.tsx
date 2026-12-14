@@ -15,6 +15,7 @@ export function FirstTree() {
           strategyId="strip"
           config={{ axis: 'x', gap: 8, padding: 8, fill: true }}
           viewport={{ w: 420, h: 160 }}
+          fit="width"
           className="gd-zone"
         >
           <Panel id={asNodeId('left')} className="gd-pane">

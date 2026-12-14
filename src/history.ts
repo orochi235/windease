@@ -32,7 +32,11 @@ export class HistoryController<TSnapshot> {
   private readonly capacity: number;
   private readonly equals: HistoryControllerOptions<TSnapshot>['equals'];
   private txnDepth = 0;
-  private applying = false;
+  private applying: TSnapshot[] | null = null;
+
+  private get restoring(): boolean {
+    return this.applying === this.stack;
+  }
 
   constructor(opts: HistoryControllerOptions<TSnapshot> = {}) {
     const capacity = opts.capacity ?? DEFAULT_CAPACITY;
@@ -44,7 +48,7 @@ export class HistoryController<TSnapshot> {
   }
 
   push(snapshot: TSnapshot): void {
-    if (this.applying) return;
+    if (this.restoring) return;
     if (this.txnDepth > 0) {
       trace('history', `push deferred (txnDepth=${this.txnDepth})`);
       return;
@@ -78,34 +82,35 @@ export class HistoryController<TSnapshot> {
     const snapshot = stack[index] as TSnapshot;
     this.cursor = index;
     if (!restore) return snapshot;
-    this.applying = true;
+    const priorRestore = this.applying;
+    this.applying = stack;
     try {
       runSynchronous('HistoryController restore', () => restore(snapshot));
     } catch (error) {
       if (this.stack === stack) this.cursor = previous;
       throw error;
     } finally {
-      this.applying = false;
+      this.applying = priorRestore;
     }
     return snapshot;
   }
 
   canUndo(): boolean {
-    return !this.applying && this.txnDepth === 0 && this.cursor > 0;
+    return !this.restoring && this.txnDepth === 0 && this.cursor > 0;
   }
 
   canRedo(): boolean {
-    return !this.applying && this.txnDepth === 0 && this.cursor < this.stack.length - 1;
+    return !this.restoring && this.txnDepth === 0 && this.cursor < this.stack.length - 1;
   }
 
   beginTransaction(): void {
-    if (this.applying) return;
+    if (this.restoring) return;
     this.txnDepth += 1;
     trace('history', `beginTransaction (depth now ${this.txnDepth})`);
   }
 
   endTransaction(snapshot: TSnapshot): void {
-    if (this.applying) return;
+    if (this.restoring) return;
     if (this.txnDepth === 0) {
       trace('history', 'endTransaction: no active transaction');
       return;
@@ -128,7 +133,10 @@ export class HistoryController<TSnapshot> {
   }
 
   private commit(snapshot: TSnapshot): void {
-    if (this.cursor >= 0 && this.equals?.(this.stack[this.cursor] as TSnapshot, snapshot)) {
+    const { stack, cursor } = this;
+    const equal = cursor >= 0 && this.equals?.(stack[cursor] as TSnapshot, snapshot);
+    if (this.stack !== stack || this.cursor !== cursor) return;
+    if (equal) {
       trace('history', 'commit skipped (unchanged snapshot)');
       return;
     }

@@ -140,6 +140,15 @@ describe('Machine', () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
+  it('skips a subscriber removed before its turn in a transition', () => {
+    const machine = new Machine<S, E>(def);
+    const subscriber = vi.fn();
+    machine.subscribe(() => off());
+    const off = machine.subscribe(subscriber);
+    machine.send('go');
+    expect(subscriber).not.toHaveBeenCalled();
+  });
+
   it('calls onEnter when entering a state', () => {
     const onB = vi.fn();
     const m = new Machine<S, E>({ ...def, onEnter: { b: onB } });
