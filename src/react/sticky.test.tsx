@@ -98,7 +98,14 @@ it('leaves the exposed seam between two frozen cells', () => {
           id: 'gutter',
           kind: 'drag',
           rect: { x: 100, y: 0, w: 4, h: 200, z: 0 },
-          bounds: { orientation: 'horizontal', valueMin: 10, valueMax: 200, valueNow: 100 },
+          bounds: {
+            orientation: 'horizontal',
+            valueMin: 10,
+            valueMax: 200,
+            valueNow: 100,
+            atMin: false,
+            atMax: false,
+          },
         },
       ]}
       scroll={{ x: 75, y: 0 }}
