@@ -60,11 +60,11 @@ describe('a child a strategy withheld', () => {
     expect(displayed(editor)).toBe(true);
   });
 
-  it('does not mount offscreen imperative measurements for a flow Zone', () => {
+  it('renders a visible content-sized imperative pane in flow without an offscreen box', () => {
     const store = new Store();
     const root = asNodeId('flow');
-    const renderImperative = vi.fn(() => <p>Offscreen</p>);
-    render(
+    const renderImperative = vi.fn(() => <p data-testid="visible-content">Visible child</p>);
+    const { getByTestId } = render(
       <Provider store={store}>
         <Zone id={root} hints={{ render: 'flow' }} renderImperative={renderImperative} />
       </Provider>,
@@ -78,7 +78,54 @@ describe('a child a strategy withheld', () => {
       store.flushNow();
     });
 
-    expect(renderImperative).not.toHaveBeenCalled();
+    const box = getByTestId('visible-content').closest<HTMLElement>('[data-node="sized"]');
+    expect(box).toBeTruthy();
+    expect(displayed(box)).toBe(true);
+    expect(box?.style.position).toBe('');
+    expect(box?.hasAttribute('inert')).toBe(false);
+  });
+
+  it('keeps imperative chrome and editor state through a switch to CSS flow', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const tree = (flow: boolean) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Zone
+            id={root}
+            strategyId="strip"
+            config={{ fill: true, reorder: true }}
+            hints={flow ? { render: 'flow' } : undefined}
+            style={{ display: 'grid' }}
+            viewport={{ w: 200, h: 150 }}
+            renderImperative={(node) => <input data-testid={node.id} />}
+          />
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { getByTestId, rerender } = render(tree(false));
+    act(() => {
+      for (const id of [asNodeId('a'), asNodeId('b')]) {
+        store.registerNode(createNode({ id, parentId: root }));
+        store.showNode(id);
+      }
+      store.flushNow();
+    });
+    const input = getByTestId('a') as HTMLInputElement;
+    const box = input.parentElement;
+    expect(box?.style.position).toBe('absolute');
+    input.value = 'draft';
+
+    rerender(tree(true));
+
+    expect(getByTestId('a')).toBe(input);
+    expect(input.value).toBe('draft');
+    expect(input.parentElement).toBe(box);
+    expect(box?.getAttribute('data-node')).toBe('a');
+    expect(box?.style.position).toBe('');
+    expect(box?.style.order).toBe('0');
+    act(() => store.reorderInParent(asNodeId('a'), 1));
+    expect(box?.style.order).toBe('1');
   });
 
   it('is not displayed', () => {
