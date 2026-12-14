@@ -1,4 +1,5 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
+import { Suspense, startTransition, useLayoutEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { GestureOptions } from '../index.js';
 import { useGesture } from './index.js';
@@ -39,6 +40,46 @@ describe('useGesture', () => {
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledWith('a');
     expect(result.current[1].active).toBe(false);
+  });
+
+  it('uses committed options while a transition suspends', () => {
+    const committed = vi.fn();
+    const pending = vi.fn();
+    const suspended = vi.fn();
+    const never = new Promise<never>(() => {});
+    const ready = vi.fn<(gesture: ReturnType<typeof useGesture<string>>[0]) => void>();
+    function Probe({ suspend }: { suspend?: boolean }) {
+      const [gesture] = useGesture(options({ commit: suspend ? pending : committed }));
+      useLayoutEffect(() => ready(gesture), [gesture]);
+      if (suspend) {
+        suspended();
+        throw never;
+      }
+      return null;
+    }
+    const { rerender } = render(
+      <Suspense fallback={null}>
+        <Probe />
+      </Suspense>,
+    );
+    const gesture = ready.mock.calls[0]![0];
+    act(() => {
+      gesture.begin();
+      gesture.offer('a');
+    });
+    act(() => {
+      startTransition(() => {
+        rerender(
+          <Suspense fallback={null}>
+            <Probe suspend />
+          </Suspense>,
+        );
+      });
+    });
+    expect(suspended).toHaveBeenCalled();
+    act(() => gesture.release());
+    expect(committed).toHaveBeenCalledWith('a');
+    expect(pending).not.toHaveBeenCalled();
   });
 
   it('wraps the commit in the undo transaction a later render supplies', () => {

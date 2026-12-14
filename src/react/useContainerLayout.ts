@@ -51,7 +51,7 @@ export interface ContainerLayout extends HostLayout {
   /**
    * Feed a strategy event (e.g. drag delta on an affordance) into the
    * container's `reduce()` and persist the new state on the store. State
-   * lives in a side-channel map (not snapshotted, not in undo history).
+   * lives in the node's container state and is included in snapshots.
    * No-op when the strategy has no `reduce`.
    */
   dispatchAffordance: (event: LayoutEvent) => void;
@@ -100,14 +100,14 @@ function useElementBinding(
   const bound = useRef<{ el: Element; bind: (el: Element) => () => void; off: () => void } | null>(
     null,
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = bind ? (ref?.current ?? null) : null;
     const cur = bound.current;
     if (cur && cur.el === el && cur.bind === bind) return;
     cur?.off();
     bound.current = el && bind ? { el, bind, off: bind(el) } : null;
   });
-  useEffect(
+  useLayoutEffect(
     () => () => {
       bound.current?.off();
       bound.current = null;
@@ -160,6 +160,9 @@ export function useContainerLayout(
   useEffect(() => {
     if (fixedW !== undefined && fixedH !== undefined) host?.setViewport({ w: fixedW, h: fixedH });
   }, [host, fixedW, fixedH]);
+  useEffect(() => {
+    if (!fixed && !viewportRef?.current) host?.setViewport(null);
+  });
   const observeViewport = useMemo(
     () => (fixed || !host ? null : (el: Element) => host.observe(el)),
     [host, fixed],
@@ -269,23 +272,28 @@ export function useViewBinding(
   const vs = view?.scale;
   const vw = viewport?.w;
   const vh = viewport?.h;
+  const observeFrame = useMemo(
+    () =>
+      fit && vw !== undefined && vh !== undefined
+        ? (el: Element) => observeFit(el, { w: vw, h: vh }, fit, setView)
+        : null,
+    [fit, vw, vh, setView],
+  );
+  useElementBinding(frameRef, observeFrame);
   useLayoutEffect(() => {
     if (fit) {
-      if (vw === undefined || vh === undefined) {
+      if (!observeFrame) {
         trace('layout', `fit="${fit}" ignored: no designed viewport to fit`);
         setView(IDENTITY_VIEW);
-        return;
       }
-      const el = frameRef.current;
-      if (!el) return;
-      return observeFit(el, { w: vw, h: vh }, fit, setView);
+      return;
     }
     setView(
       vx === undefined || vy === undefined || vs === undefined
         ? IDENTITY_VIEW
         : { x: vx, y: vy, scale: vs },
     );
-  }, [setView, fit, frameRef, vw, vh, vx, vy, vs]);
+  }, [setView, fit, observeFrame, vx, vy, vs]);
 }
 
 /** The transform that shows a laid-out box at `view`, or nothing for the
@@ -330,11 +338,7 @@ export function useScrollOffset(
   scrollRef: RefObject<Element | null> | undefined,
   observeScroll: (el: Element) => () => void,
 ): void {
-  useEffect(() => {
-    const el = scrollRef?.current;
-    if (!el) return;
-    return observeScroll(el);
-  }, [scrollRef, observeScroll]);
+  useElementBinding(scrollRef ?? null, observeScroll);
 }
 
 /** Clips a child the collapse policy holds to its rect. See `PlacedRect.collapsed`. */
@@ -423,29 +427,32 @@ export function useOverflowOrigin(
 ): void {
   const left = typeof style.marginLeft === 'number' ? style.marginLeft : 0;
   const top = typeof style.marginTop === 'number' ? style.marginTop : 0;
-  const applied = useRef({ left: 0, top: 0 });
+  const applied = useRef<{ el: Element; left: number; top: number } | null>(null);
   // Where the browser last left the scroll. A shrinking margin shrinks the
   // extent, and the browser clamps a scroll at the far end before this hook can
   // read it, so the read alone would compensate twice.
   const known = useRef<{ el: Element; left: number; top: number } | null>(null);
 
-  useEffect(() => {
-    const el = scrollRef?.current;
-    if (!el) return;
+  const trackScroll = useCallback((el: Element) => {
     const note = () => {
       known.current = { el, left: el.scrollLeft, top: el.scrollTop };
     };
     note();
     el.addEventListener('scroll', note, { passive: true });
     return () => el.removeEventListener('scroll', note);
-  }, [scrollRef]);
+  }, []);
+  useElementBinding(scrollRef ?? null, trackScroll);
 
   useLayoutEffect(() => {
     const el = scrollRef?.current;
-    if (!el) return;
-    const dx = left - applied.current.left;
-    const dy = top - applied.current.top;
-    applied.current = { left, top };
+    if (!el) {
+      applied.current = null;
+      return;
+    }
+    const previous = applied.current?.el === el ? applied.current : null;
+    const dx = left - (previous?.left ?? 0);
+    const dy = top - (previous?.top ?? 0);
+    applied.current = { el, left, top };
     if (dx === 0 && dy === 0) return;
     const k = known.current?.el === el ? known.current : null;
     if (dx !== 0) {
@@ -461,7 +468,7 @@ export function useOverflowOrigin(
       'zone',
       `overflow origin: margin Δ(${dx}, ${dy}) → scroll (${known.current.left}, ${known.current.top})`,
     );
-  }, [scrollRef, left, top]);
+  });
 }
 
 /** The scroll offset to compensate from: `now`, unless the margin shrank and

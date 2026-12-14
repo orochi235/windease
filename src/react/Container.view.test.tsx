@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
@@ -13,6 +14,12 @@ import { GeometryProvider, useGeometrySource } from './focus/useGeometrySource.j
 import { type ChromeMap, Container, Zone } from './index.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
+import {
+  useContainerLayout,
+  useOverflowOrigin,
+  useScrollOffset,
+  useViewBinding,
+} from './useContainerLayout.js';
 
 afterEach(() => {
   cleanup();
@@ -101,6 +108,76 @@ function renderDesktop(view?: View) {
 
 const placementOf = (store: Store, id: string) =>
   store.getNode(asNodeId(id))?.membership?.placement ?? {};
+
+describe('container element bindings', () => {
+  it('clears a fixed viewport and rebinds scrolling when the committed element changes', () => {
+    const store = new Store();
+    store.registerNode(
+      createNode({
+        id: ZONE,
+        kind: 'zone',
+        container: { strategyId: 'strip', config: {} },
+        hints: { render: 'flow' },
+      }),
+    );
+    function Probe({ fixed, scroller }: { fixed?: boolean; scroller?: number }) {
+      const scrollRef = useRef<HTMLDivElement>(null);
+      const layout = useContainerLayout(ZONE, null, fixed ? { w: 120, h: 60 } : undefined);
+      useOverflowOrigin(scrollRef, { marginLeft: 60 });
+      useScrollOffset(scrollRef, layout.observeScroll);
+      return (
+        <>
+          {scroller === undefined ? null : (
+            <div data-testid="scroller" key={scroller} ref={scrollRef} />
+          )}
+          <output data-testid="layout">{`${layout.viewport?.w ?? 'none'}:${layout.scroll.x}`}</output>
+        </>
+      );
+    }
+    const UI = ({ fixed, scroller }: { fixed?: boolean; scroller?: number }) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Probe {...(fixed ? { fixed } : {})} {...(scroller === undefined ? {} : { scroller })} />
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { rerender, getByTestId } = render(<UI fixed />);
+    expect(getByTestId('layout').textContent).toBe('120:0');
+    rerender(<UI scroller={1} />);
+    const first = getByTestId('scroller');
+    expect(getByTestId('layout').textContent).toBe('none:60');
+    first.scrollLeft = 100;
+    fireEvent.scroll(first);
+    expect(getByTestId('layout').textContent).toBe('none:100');
+    rerender(<UI scroller={2} />);
+    expect(getByTestId('layout').textContent).toBe('none:60');
+    first.scrollLeft = 120;
+    fireEvent.scroll(first);
+    expect(getByTestId('layout').textContent).toBe('none:60');
+    rerender(<UI />);
+    expect(getByTestId('layout').textContent).toBe('none:0');
+  });
+
+  it('reobserves the frame when its ref stays the same across a replacement', () => {
+    const setView = vi.fn();
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(60);
+    const width = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return Number(this.dataset.frameWidth);
+      });
+    function Probe({ w }: { w: number }) {
+      const frameRef = useRef<HTMLDivElement>(null);
+      useViewBinding(setView, undefined, 'width', frameRef, { w: 120, h: 60 });
+      return <div key={w} data-frame-width={w} ref={frameRef} />;
+    }
+    const { rerender } = render(<Probe w={60} />);
+    expect(setView).toHaveBeenLastCalledWith({ x: 0, y: 0, scale: 0.5 });
+    rerender(<Probe w={90} />);
+    expect(setView).toHaveBeenLastCalledWith({ x: 0, y: 0, scale: 0.75 });
+    width.mockRestore();
+  });
+});
 
 describe('<Container view>', () => {
   it('carries no transform at the identity', () => {

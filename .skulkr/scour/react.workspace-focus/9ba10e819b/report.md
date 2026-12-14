@@ -1,0 +1,59 @@
+# react.workspace-focus: saturation
+
+Repeated blind reviews of the area `react.workspace-focus` (8 files, 1161 lines) at the frozen commit
+`9ba10e819b`, with no fixes between them, from `codex`.
+Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
+defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
+finds something new falls under 20%, the next defect would cost over $0.46, or 40 occasions have run.
+Stopped: the next occasion's chance of a new finding is under 20% (17.0%). The next defect should cost about $0.16. `skulkr scour report react.workspace-focus` rewrites this file from the ledger.
+
+## Yield by occasion
+
+The estimates on each row are Chao2 over every occasion up to it. "Unseen" is the estimated number of defects no
+occasion has found; "next-new" is the chance the next occasion's finding is one of them. "$/defect" is what every
+occasion up to the row has cost, divided by the distinct defects found so far.
+
+|   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
+|----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
+|   1 | codex  |       17 |  17 |       17 |  17 |   0 |          – |      – |        – | $0.29 |    $0.02 |     2.4 |
+|   2 | codex  |       10 |   1 |       18 |   9 |   9 |       20.3 |    2.3 |    11.1% | $0.44 |    $0.04 |     1.8 |
+|   3 | codex  |       15 |   4 |       22 |  10 |   4 |       30.3 |    8.3 |    17.0% | $0.45 |    $0.05 |     2.1 |
+
+## Estimates
+
+Chao2 over one source is a floor for what that reviewer can find: its reviews resemble each other, so it misses
+the same things every time. Chapman between two sources is better while they find different kinds of defect.
+
+| over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
+|-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
+| codex       | Chao2     |         3 |       22 |       30.3 |    8.3 |    17.0% |       – |
+| all sources | Chao2     |         3 |       22 |        3.0 |    8.3 |    17.0% |       – |
+
+## Defects
+
+Each source's column counts the occasions that found the defect.
+
+| id  | defect                                                                                            | where                                                                   | first | codex | severity |
+|-----|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|------:|------:|----------|
+| D1  | Constructing a layout host during render leaks store subscriptions when React discards the render | src/react/useContainerLayout.ts:127 (useContainerLayout)                |     1 |     3 | medium   |
+| D2  | Split previews ignore changes to the prospective group's config                                   | src/react/useContainerLayout.ts:151 (useContainerLayout)                |     1 |     2 | medium   |
+| D3  | Replacing a scroller under a stable ref leaves layout attached to the old element                 | src/react/useContainerLayout.ts:315 (useScrollOffset)                   |     1 |     3 | medium   |
+| D4  | Clearing an explicit viewport can leave the old dimensions active indefinitely                    | src/react/useContainerLayout.ts:142 (useContainerLayout)                |     1 |     1 | low      |
+| D5  | Turning off scroll tracking leaves sticky panes at the old scroll offset                          | src/react/useContainerLayout.ts:318 (useScrollOffset)                   |     1 |     3 | medium   |
+| D6  | Overflow-origin compensation is lost when a scroller is attached late                             | src/react/useContainerLayout.ts:403 (useOverflowOrigin)                 |     1 |     2 | medium   |
+| D7  | Pointer-fed strategies receive screen pixels in a zoomed container                                | src/react/useContainerLayout.ts:177 (useContainerLayout)                |     1 |     1 | medium   |
+| D8  | A workspace zoom keeps the root's inline dimensions                                               | src/react/styles.css:175 (zoomed workspace root rule)                   |     1 |     3 | medium   |
+| D9  | An outer handle-reorder source disables touch scrolling on a nested hold grip                     | src/react/styles.css:132 (handle reorder touch-action rule)             |     1 |     3 | medium   |
+| D10 | Discarded preset renders leave their store nodes registered                                       | src/react/useNodeBinding.ts:174 (registerWithOwner)                     |     1 |     3 | medium   |
+| D11 | Retrying an abandoned preset can either reject its own ID or inherit a stale node                 | src/react/useNodeBinding.ts:196 (useNodeBinding)                        |     1 |     3 | medium   |
+| D12 | A preset's cleanup unregisters an imperative replacement with the same ID                         | src/react/useNodeBinding.ts:266 (useNodeBinding)                        |     1 |     2 | medium   |
+| D13 | Strict Mode replay can rehome imperative children of a zone that stays mounted                    | src/react/useNodeBinding.ts:268 (useNodeBinding)                        |     1 |     2 | medium   |
+| D14 | Gesture events can invoke callbacks from a suspended render                                       | src/react/useGesture.ts:13 (useGesture)                                 |     1 |     3 | medium   |
+| D15 | Hiding and revealing a container can leave resize animation suppression stuck                     | src/react/useSettle.ts:51 (useViewportResized)                          |     1 |     1 | low      |
+| D16 | An auto-measured scroll layout alternates between the viewport and the overflow extent            | src/react/useContainerLayout.ts:148 (useContainerLayout)                |     1 |     1 | high     |
+| D17 | The React affordance API documents persistent strategy state as unsnapshotted                     | src/react/useContainerLayout.ts:41 (ContainerLayout.dispatchAffordance) |     1 |     1 | low      |
+| D18 | A throttled store can make a newly mounted preset register its node twice                         | src/react/useNodeBinding.ts:250 (useNodeBinding)                        |     2 |     1 | high     |
+| D19 | Fitted zones keep observing a detached frame after their wrapper element changes                  | src/react/useContainerLayout.ts:261 (useViewBinding)                    |     3 |     1 | medium   |
+| D20 | Releasing one touch seam resumes resize animations while another touch drag is still active       | src/react/useSettle.ts:74 (useSettle)                                   |     3 |     1 | low      |
+| D21 | Inline WorkspaceRoot styles override the hidden workspace state rule                              | src/react/styles.css:170 (workspace state rules)                        |     3 |     1 | medium   |
+| D22 | The stylesheet's import example names a package path that is not exported                         | src/react/styles.css:34 (stylesheet import example)                     |     3 |     1 | low      |

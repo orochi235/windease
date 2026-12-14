@@ -149,9 +149,17 @@ describe('ContainerHost — observeScroll', () => {
     const { host } = seeded();
     const first = fakeScroller();
     const second = fakeScroller();
-    host.observeScroll(first as unknown as Element);
+    first.scrollLeft = 2;
+    second.scrollLeft = 4;
+    const off = host.observeScroll(first as unknown as Element);
+    expect(host.layout().scroll.x).toBe(2);
+    const samples: number[] = [];
+    const unsubscribe = host.subscribe(() => samples.push(host.layout().scroll.x));
     host.observeScroll(second as unknown as Element);
+    off();
     expect(first.count()).toBe(0);
     expect(second.count()).toBe(1);
+    expect(samples).toEqual([4]);
+    unsubscribe();
   });
 });

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import { centerOf, openStory, settledBox } from './fixtures.js';
 
@@ -26,6 +27,25 @@ async function drag(page: Page, from: { x: number; y: number }, to: { x: number;
   await page.mouse.move(to.x, to.y, { steps: 15 });
   await page.mouse.up();
 }
+
+test('a nested hold grip keeps its own touch action', async ({ page }) => {
+  await page.setContent(`
+    <div data-windease-reorder="handle">
+      <button id="outer" data-windease-handle>Outer grip</button>
+      <div data-windease-reorder="handle" data-windease-touch-scroll="hold">
+        <button id="hold" data-windease-handle>Hold grip</button>
+        <div data-windease-reorder="handle">
+          <button id="immediate" data-windease-handle>Immediate grip</button>
+        </div>
+      </div>
+    </div>`);
+  await page.addStyleTag({
+    path: fileURLToPath(new URL('../src/react/styles.css', import.meta.url)),
+  });
+  await expect(page.locator('#outer')).toHaveCSS('touch-action', 'none');
+  await expect(page.locator('#hold')).toHaveCSS('touch-action', 'auto');
+  await expect(page.locator('#immediate')).toHaveCSS('touch-action', 'none');
+});
 
 test.describe('reorder: true — Firefox-like tabs', () => {
   const STORY = 'reorder--firefox-tabs';

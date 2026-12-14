@@ -1,4 +1,5 @@
 import { cleanup, render } from '@testing-library/react';
+import { StrictMode, useEffect } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { asNodeId, createNode, type NodeId, Store, stripStrategy } from '../index.js';
 import { Provider } from './Provider.js';
@@ -43,6 +44,43 @@ function mountWithDraggedIn(rehome?: NodeId) {
 }
 
 describe('<Zone rehome>', () => {
+  it('restores imperative children in order after Strict Mode replays the mounted zone', () => {
+    const store = new Store();
+    store.registerNode(
+      createNode({ kind: 'zone', id: MAIN, container: { strategyId: 'strip', config: {} } }),
+    );
+    const second = asNodeId('second');
+    function RegisterChildren() {
+      useEffect(() => {
+        for (const id of [TERM, second]) {
+          if (!store.getNodeTruth(id)) {
+            store.registerNode(createNode({ kind: 'panel', id, parentId: WT }));
+          }
+        }
+      }, []);
+      return null;
+    }
+    const { rerender } = render(
+      <StrictMode>
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <Zone id={WT} strategyId="strip" rehome={MAIN}>
+              <RegisterChildren />
+            </Zone>
+          </StrategyRegistryProvider>
+        </Provider>
+      </StrictMode>,
+    );
+    expect(store.getNodeTruth(WT)?.container?.childOrder).toEqual([TERM, second]);
+
+    rerender(
+      <StrictMode>
+        <Provider store={store}>{null}</Provider>
+      </StrictMode>,
+    );
+    expect(store.getNodeTruth(MAIN)?.container?.childOrder).toEqual([TERM, second]);
+  });
+
   it('moves a dragged-in child to the target when the zone unmounts', () => {
     const { store, rerender } = mountWithDraggedIn(MAIN);
     rerender(tree(store, false, MAIN));
