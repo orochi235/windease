@@ -160,19 +160,20 @@ export function stackNodes(
         placement,
         container: {
           strategyId: STACK_STRATEGY_ID,
+          autoUnsplit: true,
           // The pane you just moved is the one you expect to be looking at.
           config: { ...opts.config, activeId: sourceId },
         },
       }),
     );
     store.showNode(opts.id);
-    store.setAutoUnsplit(opts.id, true);
     if (pinned === null) store.reorderInParent(opts.id, at, force);
     store.moveNode(ontoId, opts.id, undefined, force);
     store.moveNode(sourceId, opts.id, undefined, force);
     store.unpin(ontoId, force);
     store.unpin(sourceId, force);
     if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
+    transferWrappedSelection(store, t.parent, ontoId, opts.id);
   }, 'stackNodes');
   trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${at}`);
 }
@@ -217,11 +218,6 @@ export function splitInto(
   delete placement.pinned;
   const pinned = getPinnedIndex(c, ontoId);
   const force: MutateOptions = { force: opts.force === true };
-  const parentStrategy = t.parent.container?.strategyId;
-  const parentConfig = t.parent.container?.config;
-  const keepZoom = parentStrategy === 'strip' && configKey(parentConfig, 'zoom') === ontoId;
-  const keepActiveTab =
-    parentStrategy === STACK_STRATEGY_ID && configKey(parentConfig, 'activeId') === ontoId;
 
   store.transact(() => {
     store.registerNode(
@@ -232,12 +228,12 @@ export function splitInto(
         placement,
         container: {
           strategyId: SPLIT_STRATEGY_ID,
+          autoUnsplit: true,
           config: { fill: true, ...opts.config, axis: opts.axis },
         },
       }),
     );
     store.showNode(opts.id);
-    store.setAutoUnsplit(opts.id, true);
     if (pinned === null) reorderInParent(c, opts.id, at, force, true);
     const [first, second] = opts.edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
     store.moveNode(first, opts.id, undefined, force);
@@ -251,14 +247,42 @@ export function splitInto(
     store.unpin(sourceId, force);
     store.unpin(ontoId, force);
     if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
-    if (keepZoom) store.updateContainerConfig(parentId, { zoom: opts.id }, { force: true });
-    if (keepActiveTab)
-      store.updateContainerConfig(parentId, { activeId: opts.id }, { force: true });
+    transferWrappedSelection(store, t.parent, ontoId, opts.id);
   }, 'splitInto');
   trace(
     'store',
     `splitInto: ${sourceId} onto ${ontoId} ${opts.axis}/${opts.edge} as ${opts.id}@${at}`,
   );
+}
+
+/** The wrapper inherits the selected slot when its original parent survives. */
+function transferWrappedSelection(
+  store: Store,
+  parent: Node,
+  ontoId: NodeId,
+  wrapperId: NodeId,
+): void {
+  const live = store.getNodeTruth(parent.id)?.container;
+  const strategy = parent.container?.strategyId;
+  if (
+    !live ||
+    live.strategyId !== strategy ||
+    store.getNodeTruth(wrapperId)?.membership?.parentId !== parent.id
+  ) {
+    return;
+  }
+  const config = parent.container?.config;
+  const patch: Record<string, unknown> = {};
+  if (
+    (strategy === 'strip' || strategy === STACK_STRATEGY_ID) &&
+    configKey(config, 'zoom') === ontoId
+  ) {
+    patch.zoom = wrapperId;
+  }
+  if (strategy === STACK_STRATEGY_ID && configKey(config, 'activeId') === ontoId) {
+    patch.activeId = wrapperId;
+  }
+  if (Object.keys(patch).length) store.updateContainerConfig(parent.id, patch, { force: true });
 }
 
 /** Pulling a pane out of the target subtree must leave its containers

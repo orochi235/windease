@@ -25,6 +25,35 @@ function seeded(): { s: Store; z: NodeId; a: NodeId; b: NodeId; c: NodeId } {
 const order = (s: Store, parent: NodeId) => s.getContainerView(parent)?.childOrder ?? [];
 
 describe('Store.splitInto', () => {
+  it('finishes a split when the former zoomed parent auto-unsplits', () => {
+    const { s, z, a, b } = seeded();
+    const nested = id('nested');
+    const wrapper = id('split');
+    s.registerNode(
+      createNode({
+        id: nested,
+        parentId: z,
+        container: { strategyId: 'strip', config: { zoom: b }, autoUnsplit: true },
+      }),
+    );
+    s.showNode(nested);
+    s.moveNodes([a, b], nested);
+    s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' });
+    expect(s.getNodeTruth(nested)).toBeUndefined();
+    expect(s.getNodeTruth(wrapper)?.membership?.parentId).toBe(z);
+    expect(order(s, wrapper)).toEqual([a, b]);
+  });
+
+  it('gives a new wrapper auto-unsplit before registration observers lock it', () => {
+    const { s, a, b } = seeded();
+    const wrapper = id('split');
+    s.events.on('node.registered', ({ id }) => {
+      if (id === wrapper) s.setLock(id, { arrange: true });
+    });
+    s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' });
+    expect(s.getNodeTruth(wrapper)?.container?.autoUnsplit).toBe(true);
+    expect(order(s, wrapper)).toEqual([a, b]);
+  });
   it('wraps both nodes in a strip at the onto-child slot', () => {
     const { s, z, a, b, c } = seeded();
     s.splitInto(a, b, { id: id('g1'), axis: 'y', edge: 'start' });

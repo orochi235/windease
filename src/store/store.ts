@@ -82,7 +82,8 @@ export class Store {
         clock: options.clock ?? systemClock,
         readGlobals: () => ({ rootIds: c.rootIds, focusedId: c.focusedId }),
         notify: () => {
-          for (const fn of subscribers) {
+          for (const fn of [...subscribers]) {
+            if (!subscribers.has(fn)) continue;
             try {
               runStoreCallback(c, fn);
             } catch (err) {
@@ -333,9 +334,9 @@ export class Store {
   }
 
   /**
-   * Advances every turn `turnTo` is holding, to the wall-clock `now` the caller
-   * supplies. Pure in the sense that matters: it reads no clock, so a test
-   * advances it with whatever numbers it likes.
+   * Advances every pending turn using the caller's clock. Pass a monotonic
+   * timestamp such as a requestAnimationFrame timestamp. A backward sample
+   * resets the clock baseline without rewinding the animation.
    *
    * Returns whether any turn is still running, so a driver knows to schedule
    * another frame.

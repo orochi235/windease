@@ -30,6 +30,7 @@ section below.
 - `MoveOptions.arrivalPlacement` lets a move write destination placement before
   the destination strategy runs its arrival hook. Cell drops use it to publish
   the destination cell alongside the move.
+- `reorderInParent` also applies `arrivalPlacement` when supplied.
 - A move within the same container emits `node.reordered` when the index
   changes and keeps the pane's transit state idle.
 - Store observers see complete registrations, preserve a synchronous focus
