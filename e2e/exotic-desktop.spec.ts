@@ -354,6 +354,7 @@ test.describe('Photoshop panel groups', () => {
 
     await expect(page.getByTestId('xd-floating')).not.toHaveText(/ps-layers/);
     await expect(props.getByTestId('tab-ps-layers')).toHaveCount(1);
+    await expect(props.getByTestId('tab-ps-layers')).toHaveAttribute('aria-selected', 'true');
   });
 
   test('a torn-out panel snaps to the bottom-left corner of the workspace', async ({ page }) => {

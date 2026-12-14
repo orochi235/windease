@@ -66,7 +66,7 @@ describe('Photoshop: stacks docked in a strip', () => {
     expectExactlyOneShown(presetScenario(PHOTOSHOP_PANELS, 'ps-group-layers', dock), 'ps-layers');
     expectExactlyOneShown(
       presetScenario(PHOTOSHOP_PANELS, 'ps-group-props', dock),
-      'ps-properties',
+      'ps-layers',
     );
   });
 
