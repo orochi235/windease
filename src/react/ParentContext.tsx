@@ -42,7 +42,7 @@ const NOOP_REGISTRY: ChildRegistryAPI = {
 export const ChildRegistryContext = createContext<ChildRegistryAPI>(NOOP_REGISTRY);
 
 /** Hook that allocates a stable registry for the parent's lifetime. */
-export function useChildRegistry(): ChildRegistryAPI {
+export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
   return useMemo<ChildRegistryAPI>(() => {
     let entries = new Map<NodeId, ChildEntry>();
     const observed = new Set<NodeId>();
@@ -51,7 +51,10 @@ export function useChildRegistry(): ChildRegistryAPI {
         observed.add(id);
       },
       report(entry) {
+        const previous = entries.get(entry.id);
+        if (previous && Object.is(previous.order, entry.order)) return;
         entries.set(entry.id, entry);
+        onChange();
       },
       forget(id) {
         entries.delete(id);
@@ -70,7 +73,7 @@ export function useChildRegistry(): ChildRegistryAPI {
         observed.clear();
       },
     };
-  }, []);
+  }, [onChange]);
 }
 
 /**

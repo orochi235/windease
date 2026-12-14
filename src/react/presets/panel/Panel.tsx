@@ -4,7 +4,6 @@ import { createNode, reconcileContainerConfig } from '../../../index.js';
 import { assertPlacementProp } from '../../../reconcile.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { useStore } from '../../Provider.js';
-import { writeDuringRender } from '../../renderWrites.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
 import { useNodeBinding } from '../../useNodeBinding.js';
 import { defined } from '../defined.js';
@@ -61,6 +60,8 @@ export function Panel(props: PanelProps) {
   const declaredConfig = useRef<unknown>(props.container?.config ?? {});
   const declaredStrategy = useRef(props.container?.strategyId);
   const declaredContainer = useRef(props.container !== undefined);
+  const declaredKind = useRef(props.kind ?? 'panel');
+  const container = props.container;
   const { reconcile, reconcileLock } = usePresetReconciler(props);
   const { id } = useNodeBinding({
     ...defined({
@@ -98,29 +99,45 @@ export function Panel(props: PanelProps) {
           : null),
       });
     },
+    prepareContainer: container
+      ? (store, id) => {
+          if (store.isLocked(id, 'arrange')) reconcileLock(store, id);
+          if (store.isLocked(id, 'arrange')) return;
+          store.ensureContainer(id, container.strategyId, container.config ?? {});
+          declaredStrategy.current = container.strategyId;
+          declaredConfig.current = container.config ?? {};
+          declaredContainer.current = true;
+          reconcileLock(store, id);
+        }
+      : undefined,
     reconcile: (store, id) => {
       reconcile(store, id);
-      if (props.container) {
+      const kind = props.kind ?? 'panel';
+      if (kind !== declaredKind.current) {
+        store.setKind(id, kind);
+        declaredKind.current = kind;
+      }
+      if (container && store.getNodeTruth(id)?.container) {
         declaredStrategy.current = reconcileStrategy(
           store,
           id,
-          props.container.strategyId,
+          container.strategyId,
           declaredStrategy.current ??
             store.getNodeTruth(id)?.container?.strategyId ??
-            props.container.strategyId,
+            container.strategyId,
         );
         declaredConfig.current = reconcileContainerConfig(
           store,
           id,
-          props.container.config ?? {},
+          container.config ?? {},
           declaredConfig.current,
         );
-      } else if (declaredContainer.current) {
+      } else if (!container && declaredContainer.current && !store.isLocked(id, 'arrange')) {
         store.removeContainer(id);
         declaredStrategy.current = undefined;
         declaredConfig.current = {};
+        declaredContainer.current = false;
       }
-      declaredContainer.current = props.container !== undefined;
     },
   });
 
@@ -128,19 +145,8 @@ export function Panel(props: PanelProps) {
   // locked, or a container config skipped under this node's own lock, needs a
   // re-render on unlock to re-run the reconcile above.
   const store = useStore();
-  const container = props.container;
-  const node = store.getNodeTruth(id);
-  if (container && node && !node.container) {
-    // A child registering in this render needs the capability in place.
-    writeDuringRender(() => {
-      reconcileLock(store, id);
-      store.ensureContainer(id, container.strategyId, container.config ?? {});
-    });
-    declaredStrategy.current = container.strategyId;
-    declaredConfig.current = container.config ?? {};
-  }
   useForceRerenderOnLockChange(store, store.getNode(id)?.membership?.parentId);
-  useForceRerenderOnLockChange(store, props.container ? id : undefined);
+  useForceRerenderOnLockChange(store, id);
   usePlacementControl(id, props.onPlacementChange);
   // Read the parent's scope here, before PanelWithLayout provides its own.
   const measure = useMeasure(id, useLayoutContext());

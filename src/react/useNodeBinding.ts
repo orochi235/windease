@@ -9,6 +9,7 @@ type Register = () => (() => void) | undefined;
 interface BindingScope {
   parents: Map<NodeId, Set<Register>>;
   owners: Map<NodeId, Set<Register>>;
+  pendingContainers: Set<NodeId>;
   mounted: Map<NodeId, { owner: string; recover: () => void }>;
 }
 
@@ -17,7 +18,12 @@ const bindingsByStore = new WeakMap<Store, BindingScope>();
 function scopeFor(store: Store): BindingScope {
   let scope = bindingsByStore.get(store);
   if (!scope) {
-    scope = { parents: new Map(), owners: new Map(), mounted: new Map() };
+    scope = {
+      parents: new Map(),
+      owners: new Map(),
+      pendingContainers: new Set(),
+      mounted: new Map(),
+    };
     bindingsByStore.set(store, scope);
   }
   return scope;
@@ -76,6 +82,8 @@ export interface NodeBindingOptions {
   pinned?: boolean | number;
   /** Build the initial Node to register. Called exactly once per id. */
   factory: (id: NodeId, parentId: NodeId | null) => Node;
+  /** Create a newly declared capability before waiting children run layout effects. */
+  prepareContainer?: ((store: Store, id: NodeId) => void) | undefined;
   /** Apply prop-derived state to the registered node after each commit. */
   reconcile?: (store: Store, id: NodeId) => void;
   /** Show or hide the node to match props. Runs after `reconcile`. */
@@ -125,6 +133,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   });
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const mounted = useRef(false);
+  const attemptedLayout = useRef(false);
   const waiting = useRef<'parent' | 'owner' | null>(null);
   const registrationError = useRef<{ error: unknown } | null>(null);
   const imperativeCollision = () =>
@@ -155,7 +164,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       cancelWait = undefined;
       if (!live) return;
       const { opts: current, parentId: parent } = latest.current;
-      const again = () => attempt(recovery);
+      const again = () => attempt(recovery || attemptedLayout.current);
       try {
         const existing = store.getNodeTruth(id);
         if (existing) {
@@ -164,7 +173,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
           cancelWait = waitFor(scope.owners, id, again);
           return;
         }
-        if (parent !== null && !store.getNodeTruth(parent)) {
+        if (parent !== null && !store.getNodeTruth(parent)?.container) {
           waiting.current = 'parent';
           cancelWait = waitFor(scope.parents, parent, again);
           return;
@@ -184,7 +193,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         registrationError.current = { error };
         return;
       }
-      ready(scope.parents, id);
+      if (store.getNodeTruth(id)?.container) ready(scope.parents, id);
       if (recovery) {
         return () => {
           try {
@@ -201,7 +210,10 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     return () => {
       live = false;
       cancelWait?.();
-      if (scope.mounted.get(id)?.owner === ownerToken) scope.mounted.delete(id);
+      if (scope.mounted.get(id)?.owner === ownerToken) {
+        scope.mounted.delete(id);
+        scope.pendingContainers.delete(id);
+      }
       const node = store.getNodeTruth(id);
       if (node?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
       const to = rehomeTarget(store, id, latest.current.opts.rehome);
@@ -217,6 +229,21 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     };
   }, [id, store]);
 
+  useInsertionEffect(() => {
+    const scope = scopeFor(store);
+    if (scope.mounted.get(id)?.owner !== ownerToken) return;
+    if (opts.prepareContainer && !store.getNodeTruth(id)?.container) {
+      scope.pendingContainers.add(id);
+      writeDuringRender(() => {
+        opts.prepareContainer?.(store, id);
+        if (store.getNodeTruth(id)?.container) ready(scope.parents, id);
+      });
+    }
+    if (!opts.prepareContainer || store.getNodeTruth(id)?.container) {
+      scope.pendingContainers.delete(id);
+    }
+  });
+
   const registry = useChildRegistryFromContext();
   registry.observe(id);
   useLayoutEffect(() => {
@@ -227,9 +254,16 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const didLayout = useRef(false);
   useLayoutEffect(() => {
     releaseHeld();
+    attemptedLayout.current = true;
     if (registrationError.current) throw registrationError.current.error;
     if (!mounted.current) {
       if (waiting.current === 'owner') throw duplicate();
+      if (parentId !== null && scopeFor(store).pendingContainers.has(parentId)) return;
+      if (parentId !== null && store.getNodeTruth(parentId)) {
+        throw new Error(
+          `windease: cannot register node "${id}": parent "${parentId}" has no container.`,
+        );
+      }
       throw new Error(`windease: cannot register node "${id}" with missing parent "${parentId}".`);
     }
     const before = store.getNodeTruth(id);

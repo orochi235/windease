@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode, RefObject } from 'react';
 import type { ChildSort } from '../../../child-sort.js';
 import type { AcceptPolicy } from '../../../dnd/DragEngine/index.js';
 import type { EdgeScrollOptions } from '../../../dnd/edgeScroll.js';
-import type { DropIntent, NodeId } from '../../../index.js';
+import type { DropIntent, NodeId, View } from '../../../index.js';
 import type { DropIntentContext } from '../../dnd/useDropIntentTarget.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
 import type { ContainerLayout } from '../../useContainerLayout.js';
@@ -35,7 +35,7 @@ export interface PresetShellProps {
         scrollRef?: RefObject<Element | null> | undefined;
         edgeScroll?: EdgeScrollOptions | undefined;
         /** A strategy places these children. Without one, CSS does, and the
-         *  axis is read off the arrangement rather than the config. */
+         *  arrangement is measured from the DOM. */
         hostsLayout?: boolean | undefined;
         /** The free cell under a layout-pixel point, read under `drop.cell`. */
         cellAt?: ContainerLayout['cellAt'] | undefined;
@@ -61,6 +61,8 @@ export interface PresetShellProps {
    * children's map, find nothing, and render unplaced.
    */
   provide?: LayoutInfo | undefined;
+  /** The transform applied to content the browser arranges. */
+  flowView?: View | undefined;
   /** A clipping frame around the wrapper, for a fitted zone: measured for the
    *  fit, and placed where the wrapper would have been. */
   frame?: { ref: RefObject<HTMLDivElement | null>; style: CSSProperties } | undefined;

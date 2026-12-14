@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
   type DragController,
+  desktopStrategy,
   type NodeId,
   type Rect,
   Store,
@@ -195,6 +196,40 @@ describe('<Zone splitPreview>', () => {
     expect(previewEl(container)).toMatchObject({
       style: { left: '100px', top: '0px', width: '100px', height: '50px' },
     });
+  });
+
+  it('shades the preset that paints on top of an overlapping desktop pane', async () => {
+    let controller!: DragController;
+    const { container } = render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
+          <DragProvider>
+            <CaptureController
+              into={(c) => {
+                controller = c;
+              }}
+            />
+            <Zone
+              id={Z}
+              strategyId="desktop"
+              viewport={{ w: 200, h: 100 }}
+              acceptsDrops
+              splitOnDrop
+              splitPreview="element"
+            >
+              <Panel id={A} placement={{ x: 0, y: 0, size: { w: 100, h: 100 } }} />
+              <Panel id={B} placement={{ x: 100, y: 0, size: { w: 100, h: 100 }, layer: 'top' }} />
+              <Panel id={asNodeId('c')} placement={{ x: 100, y: 0, size: { w: 100, h: 100 } }} />
+            </Zone>
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    await hover(controller, container, { x: 105, y: 50 }, { ...ROW, c: ROW.b! });
+    expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'split', ontoId: B });
+    const front = container.querySelector<HTMLElement>(`[data-placement-box="${B}"]`)!;
+    expect(Number(front.style.zIndex)).toBeGreaterThan(0);
+    expect(previewEl(container)?.style.zIndex).toBe(front.style.zIndex);
   });
 
   it("neither relayouts nor draws under 'none'", async () => {

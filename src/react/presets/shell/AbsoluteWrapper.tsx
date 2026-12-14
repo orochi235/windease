@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { NodeId } from '../../../index.js';
 import { stuckRect } from '../../../index.js';
+import { buryArmed } from '../../affordance-hit.js';
 import { useReorderSources } from '../../dnd/useReorderSources.js';
 import { type Rect, useLayoutContext } from '../../LayoutContext.js';
 import { placedPaneStyle, settleTransition } from '../../useContainerLayout.js';
@@ -21,6 +22,7 @@ export function AbsoluteWrapper({
   name,
   tabIndex,
   clickRaise,
+  armed,
   children,
 }: {
   rect?: Rect | undefined;
@@ -42,6 +44,7 @@ export function AbsoluteWrapper({
   name?: string | undefined;
   tabIndex?: number | undefined;
   clickRaise?: (() => void) | undefined;
+  armed?: boolean | undefined;
   children: ReactNode;
 }) {
   const { settleMs, sticky, scroll, viewport } = useLayoutContext();
@@ -86,6 +89,8 @@ export function AbsoluteWrapper({
       onClick={clickRaise}
       style={{ ...style, ...reorderSource.style }}
       data-node={nodeId}
+      data-placement-box={selfId}
+      {...buryArmed(armed === true)}
       tabIndex={tabIndex}
       role={name === undefined ? undefined : 'group'}
       aria-label={name}

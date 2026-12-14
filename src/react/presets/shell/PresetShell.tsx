@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useRef } from 'react';
+import { createContext, useContext, useLayoutEffect, useReducer, useRef } from 'react';
 import { preserveStoreOrder } from '../../../child-sort.js';
 import { readDropConfig, readRaiseConfig, readReorderConfig } from '../../../container-config.js';
 import type { NodeId } from '../../../index.js';
@@ -59,6 +59,7 @@ export function PresetShell({
   preview,
   provide,
   frame,
+  flowView,
 }: PresetShellProps) {
   // We need a single ref on the wrapper div that serves both layout
   // measurement (innerRef, when provided) and drop-target registration.
@@ -71,8 +72,8 @@ export function PresetShell({
   const ownAxis = (ownContainer?.config as { axis?: 'x' | 'y' } | undefined)?.axis;
   const dropCfg = readDropConfig(ownContainer?.config);
   useDropIntentTarget(id, wrapperRef, {
-    enabled: acceptsDrops === true,
-    ...(drop?.hostsLayout && ownAxis ? { axis: ownAxis } : {}),
+    enabled: acceptsDrops === true && ownContainer !== undefined,
+    ...(ownAxis === 'x' || ownAxis === 'y' ? { axis: ownAxis } : {}),
     ...(drop?.hostsLayout && ownContainer?.strategyId
       ? { strategyId: ownContainer.strategyId }
       : {}),
@@ -85,12 +86,13 @@ export function PresetShell({
     ...(drop?.scrollRef ? { scrollRef: drop.scrollRef } : {}),
     ...(drop?.edgeScroll ? { edgeScroll: drop.edgeScroll } : {}),
   });
-  const registry = useChildRegistry();
+  const [, onChildOrder] = useReducer((revision: number) => revision + 1, 0);
+  const registry = useChildRegistry(onChildOrder);
   // Start this render's order observations; memoized children keep their entries.
   registry.reset();
 
   // The plain path lets the browser place its children.
-  useFlowGeometry(id, wrapperRef, ownContainer !== undefined && !drop?.hostsLayout);
+  useFlowGeometry(id, wrapperRef, ownContainer !== undefined && !drop?.hostsLayout, flowView);
 
   // Same roving tab stop `<Container>` gives the children it renders: without
   // it a preset pane cannot take the caret, so nothing can navigate away from
@@ -116,7 +118,13 @@ export function PresetShell({
   const withheld = useIsUnplaced(id);
   // `hidden`, not "not visible": a node is `mounted` until its first layout
   // effect shows it, and hiding it for that commit would measure it at zero.
-  const hidden = useNodeSelector(id, (n) => n.lifecycle.state) === 'hidden';
+  const lifecycle = useNodeSelector(id, (n) => n.lifecycle.state);
+  const wasRegistered = useRef(false);
+  useLayoutEffect(() => {
+    if (lifecycle !== undefined || store.getNodeTruth(id)) wasRegistered.current = true;
+  }, [id, lifecycle, store]);
+  const removed = wasRegistered.current && lifecycle === undefined && !store.getNodeTruth(id);
+  const hidden = removed || lifecycle === 'hidden';
   const parentLayout = useLayoutContext();
   const isPreviewSource = parentLayout.previewSourceId === id;
   const armedByParent = useContext(BuryArmContext);
@@ -235,7 +243,7 @@ export function PresetShell({
     <div
       ref={frame.ref}
       className="windease-view-frame"
-      style={concealed ? { ...frame.style, display: 'none' } : frame.style}
+      style={concealed && !measureUnplaced ? { ...frame.style, display: 'none' } : frame.style}
       data-node-container={parentId}
     >
       {inner}

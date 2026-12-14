@@ -128,16 +128,19 @@ export function splitPreviewStyle(
   const onto = layout?.scroll
     ? stuckRect(placed, layout.sticky?.get(ontoId), layout.scroll, layout.viewport)
     : placed;
+  // The shade follows the pane's stacking context at the same depth. As a
+  // later sibling, it paints over that pane without covering higher layers.
+  const base: CSSProperties = { ...CHILD_BASE, zIndex: Math.round(onto.z) };
   return drawSplit.axis === 'y'
     ? {
-        ...CHILD_BASE,
+        ...base,
         left: onto.x,
         width: onto.w,
         height: onto.h / 2,
         top: drawSplit.edge === 'start' ? onto.y : onto.y + onto.h / 2,
       }
     : {
-        ...CHILD_BASE,
+        ...base,
         top: onto.y,
         height: onto.h,
         width: onto.w / 2,

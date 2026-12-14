@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { NodeId, Store } from '../../index.js';
 import { reconcileHints, reconcilePlacement } from '../../index.js';
 import { assertPlacementProp } from '../../reconcile.js';
+import { notifyOrHold } from '../renderWrites.js';
 import type { CommonBindingProps } from './props.js';
 
 /** Forces a re-render when `targetId`'s lock changes. Nothing else re-renders
@@ -12,7 +13,7 @@ export function useForceRerenderOnLockChange(store: Store, targetId: NodeId | un
   useEffect(() => {
     if (targetId === undefined) return;
     return store.events.on('node.lockChanged', (e) => {
-      if (e.id === targetId) forceRerender((t) => t + 1);
+      if (e.id === targetId) notifyOrHold(() => forceRerender((t) => t + 1));
     });
   }, [store, targetId]);
 }

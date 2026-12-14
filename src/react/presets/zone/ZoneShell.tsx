@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from 'react';
 import type { NodeId } from '../../../index.js';
-import { accessibleName, toLayoutScroll } from '../../../index.js';
+import { accessibleName, IDENTITY_VIEW, toLayoutScroll } from '../../../index.js';
 import { clickRaiseHandler } from '../../affordance-hit.js';
 import { AffordanceLayer } from '../../affordances.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
@@ -30,7 +30,7 @@ import { AbsoluteWrapper } from '../shell/AbsoluteWrapper.js';
 import { PresetShell } from '../shell/PresetShell.js';
 import { SplitPreview } from '../shell/SplitPreview.js';
 import type { PresetShellProps } from '../shell/types.js';
-import { composeZoneStyle, type ZoneProps } from './Zone.js';
+import type { ZoneProps } from './Zone.js';
 
 export interface ZoneShellProps extends ZoneProps {
   id: NodeId;
@@ -61,7 +61,15 @@ export function ZoneShell(props: ZoneShellProps) {
     placesChildren,
     ref,
   );
-  useViewBinding(layout.setView, props.view, props.fit, frameRef, props.viewport);
+  const [flowView, setFlowView] = useState(IDENTITY_VIEW);
+  useViewBinding(
+    placesChildren ? layout.setView : setFlowView,
+    props.view,
+    props.fit,
+    frameRef,
+    props.viewport,
+  );
+  const view = placesChildren ? layout.view : flowView;
   useScrollOffset(props.scrollRef, layout.observeScroll);
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
     props.settleMs ?? DEFAULT_SETTLE_MS,
@@ -76,7 +84,7 @@ export function ZoneShell(props: ZoneShellProps) {
     settleMs,
     registerPlacementControl: layout.registerPlacementControl,
     mode: layout.mode,
-    preserveChildBoxes: props.strategyId !== undefined,
+    preserveChildBoxes: true,
   };
   if (layout.mode === 'placed') layoutInfo.observeNatural = layout.observeNatural;
   if (layout.channels) layoutInfo.channels = layout.channels;
@@ -92,17 +100,18 @@ export function ZoneShell(props: ZoneShellProps) {
   // and serve as the positioned ancestor for descendants. When the Zone is
   // a root, the viewport prop (or style) sets its size.
   const extent = placesChildren ? scrollExtentStyle(layout, props.fit) : undefined;
-  const zoneStyle: CSSProperties = placesChildren
-    ? {
-        position: 'relative',
-        ...(props.fit ? FITTED_BOX : null),
-        ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
-        ...(props.fit && props.unclipped ? { overflow: 'visible' } : null),
-        ...extent,
-        ...viewStyle(layout.view),
-        ...props.style,
-      }
-    : composeZoneStyle(props);
+  const zoneStyle: CSSProperties = {
+    ...(placesChildren ? { position: 'relative' } : null),
+    ...(props.fit ? FITTED_BOX : null),
+    ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
+    ...(props.fit && props.unclipped ? { overflow: 'visible' } : null),
+    ...extent,
+    ...(measuresOwnBox && extent
+      ? { width: props.style?.width, height: props.style?.height, overflow: 'visible' }
+      : null),
+    ...viewStyle(view),
+    ...props.style,
+  };
   useOverflowOrigin(props.scrollRef, extent, props.style);
 
   // Render store-only (imperative) children if the consumer provided a
@@ -141,6 +150,7 @@ export function ZoneShell(props: ZoneShellProps) {
           parentId={props.id}
           nodeId={node.id}
           previewSource={layoutInfo.previewSourceId === node.id}
+          armed={buryArmedId === node.id}
           measureUnplaced={measureUnplaced}
           clickRaise={clickRaiseHandler(store, props.id, node.id)}
           name={node.focus ? accessibleName(store, node.id) : undefined}
@@ -169,6 +179,7 @@ export function ZoneShell(props: ZoneShellProps) {
     layoutInfo.previewSourceId,
     props.id,
     rovingId,
+    buryArmedId,
     store,
   ]);
 
@@ -180,11 +191,8 @@ export function ZoneShell(props: ZoneShellProps) {
         id={props.id}
         initialParentId={props.parentId}
         className={props.className}
-        style={
-          measuresOwnBox && extent
-            ? { ...zoneStyle, width: props.style?.width, height: props.style?.height }
-            : zoneStyle
-        }
+        style={zoneStyle}
+        flowView={placesChildren ? undefined : view}
         title={props.title}
         testId={props['data-testid']}
         sort={props.sort}
@@ -197,7 +205,7 @@ export function ZoneShell(props: ZoneShellProps) {
         frame={{
           ref: frameRef,
           style: props.fit
-            ? fitFrameStyle(props.fit, props.viewport, layout.view, props.unclipped)
+            ? fitFrameStyle(props.fit, props.viewport, view, props.unclipped)
             : { display: 'contents' },
         }}
       >
