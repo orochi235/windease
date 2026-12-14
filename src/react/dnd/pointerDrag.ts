@@ -1,9 +1,16 @@
 import type { DragController } from '../../dnd/DragController.js';
 import { startTouchHold, type TouchHold, type TouchHoldOptions } from '../../dnd/touchHold.js';
-import { claimTouchMoves, retainTouchMoveGuard } from '../../dnd/touchHold-dom.js';
+import { claimTouchMovesFor, retainTouchMoveGuardFor } from '../../dnd/touchHold-dom.js';
 import { cancelOnEscape, watchRelease } from '../../gesture-dom.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
+
+const dragOrigins = new WeakMap<DragController, { document: Document }>();
+
+/** The active pointer and its cursor are measured in this document. */
+export function documentForDrag(controller: DragController): Document | undefined {
+  return dragOrigins.get(controller)?.document;
+}
 
 /** Where and with which pointer a press began. */
 export interface PressStart {
@@ -75,6 +82,7 @@ export function trackPress(
     start.currentTarget?.ownerDocument?.defaultView ??
     (typeof window === 'undefined' ? undefined : window);
   if (!targetWindow) return () => {};
+  const origin = { document: targetWindow.document };
   let begun = false;
   let stopped = false;
   let hold: TouchHold | null = null;
@@ -101,17 +109,17 @@ export function trackPress(
   const ours = () => !stopped && begun && controller.state()?.draggingId === nodeId;
 
   const begin = (x: number, y: number): boolean => {
+    if (stopped || controller.state()) return false;
     const options = {
       cursor: { x, y },
       targetWindow,
       ...(start.pointerId !== undefined ? { pointerId: start.pointerId } : {}),
     };
-    if (
-      stopped ||
-      !controller.tryBegin(nodeId, options) ||
-      controller.state()?.draggingId !== nodeId
-    )
+    dragOrigins.set(controller, origin);
+    if (!controller.tryBegin(nodeId, options) || controller.state()?.draggingId !== nodeId) {
+      if (dragOrigins.get(controller) === origin) dragOrigins.delete(controller);
       return false;
+    }
     begun = true;
     unbindState = controller.subscribe((state) => {
       if (!state || state.draggingId !== nodeId) stop('drag ended', true);
@@ -141,6 +149,11 @@ export function trackPress(
     releaseClaim = null;
     releaseGuard?.();
     releaseGuard = null;
+    if (begun) {
+      queueMicrotask(() => {
+        if (dragOrigins.get(controller) === origin) dragOrigins.delete(controller);
+      });
+    }
   };
 
   const onMove = (e: PointerEvent) => {
@@ -209,11 +222,11 @@ export function trackPress(
           stop('drag was refused');
           return;
         }
-        releaseClaim = claimTouchMoves(touchId);
+        releaseClaim = claimTouchMovesFor(targetWindow, touchId);
       },
       { ...options.touchHold, label: String(nodeId) },
     );
-    releaseGuard = retainTouchMoveGuard();
+    releaseGuard = retainTouchMoveGuardFor(targetWindow);
     targetWindow.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
     // A long press is the browser's context menu gesture too.
     targetWindow.addEventListener('contextmenu', suppress);

@@ -1,38 +1,70 @@
-let retained = 0;
-const claims = new Map<number | undefined, number>();
+interface TouchGuard {
+  retained: number;
+  claims: Map<number | undefined, number>;
+  onTouchMove(event: TouchEvent): void;
+}
 
-function onTouchMove(e: TouchEvent): void {
-  if (!e.cancelable || claims.size === 0) return;
-  if (
-    claims.has(undefined) ||
-    Array.from(e.changedTouches ?? []).some((touch) => claims.has(touch.identifier))
-  ) {
-    e.preventDefault();
-  }
+const guards = new WeakMap<Window, TouchGuard>();
+const noop = () => {};
+
+function guardFor(targetWindow: Window): TouchGuard {
+  const existing = guards.get(targetWindow);
+  if (existing) return existing;
+  const claims = new Map<number | undefined, number>();
+  const guard: TouchGuard = {
+    retained: 0,
+    claims,
+    onTouchMove(event) {
+      if (!event.cancelable || claims.size === 0) return;
+      if (
+        claims.has(undefined) ||
+        Array.from(event.changedTouches ?? []).some((touch) => claims.has(touch.identifier))
+      ) {
+        event.preventDefault();
+      }
+    },
+  };
+  guards.set(targetWindow, guard);
+  return guard;
 }
 
 /**
  * Keep a non-passive `touchmove` capture listener on `window` until the returned
  * function is called. A browser decides at `touchstart` whether it may scroll
- * without waiting on script, so a listener added once a hold arms comes too
- * late to stop the scroll: hold it for as long as a hold-to-drag source is
- * mounted.
+ * without waiting on script, so retain it while a hold-to-drag source is mounted.
  */
 export function retainTouchMoveGuard(): () => void {
-  if (typeof window === 'undefined') return () => {};
-  if (retained++ === 0)
-    window.addEventListener('touchmove', onTouchMove, { passive: false, capture: true });
+  return typeof window === 'undefined' ? noop : retainTouchMoveGuardFor(window);
+}
+
+/** @internal Keep one touch guard per drag source document. */
+export function retainTouchMoveGuardFor(targetWindow: Window): () => void {
+  const guard = guardFor(targetWindow);
+  if (guard.retained++ === 0) {
+    targetWindow.addEventListener('touchmove', guard.onTouchMove, {
+      passive: false,
+      capture: true,
+    });
+  }
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    if (--retained === 0) window.removeEventListener('touchmove', onTouchMove, true);
+    if (--guard.retained === 0) {
+      targetWindow.removeEventListener('touchmove', guard.onTouchMove, true);
+    }
   };
 }
 
 /** Cancel moves of the claimed touch until released. Without an identifier,
  *  cancel all touch moves. Needs a retained guard. */
 export function claimTouchMoves(identifier?: number): () => void {
+  return typeof window === 'undefined' ? noop : claimTouchMovesFor(window, identifier);
+}
+
+/** @internal Claim only moves in the pressed grip's window. */
+export function claimTouchMovesFor(targetWindow: Window, identifier?: number): () => void {
+  const { claims } = guardFor(targetWindow);
   claims.set(identifier, (claims.get(identifier) ?? 0) + 1);
   let released = false;
   return () => {
@@ -42,4 +74,10 @@ export function claimTouchMoves(identifier?: number): () => void {
     if (remaining) claims.set(identifier, remaining);
     else claims.delete(identifier);
   };
+}
+
+/** @internal React ref cleanup retains each mounted grip's own touch guard. */
+export function retainGripTouchGuard(element: Element | null): (() => void) | undefined {
+  const targetWindow = element?.ownerDocument.defaultView;
+  return targetWindow ? retainTouchMoveGuardFor(targetWindow) : undefined;
 }

@@ -11,7 +11,9 @@ export interface DragHandleProps {
   style?: CSSProperties;
   /** Let a touch on the handle scroll the page: `true` never drags by touch,
    *  `'hold'` drags after a press and hold. Off by default: the handle sets
-   *  `touch-action: none` so a finger drags. */
+   *  `touch-action: none` so a finger drags. A containing `reorder: true`
+   *  pane must also allow touch scrolling, since its own touch action still
+   *  applies to this handle. */
   touchScroll?: boolean | TouchScrollMode;
   /** @internal Mark a preset's whole-pane grip as part of its container. */
   ownsChildren?: boolean;

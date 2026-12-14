@@ -17,6 +17,7 @@ import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import { type DragOverlayRenderer, defaultDragOverlay } from './defaultDragOverlay.js';
+import { documentForDrag } from './pointerDrag.js';
 
 /** Raw drag-controller context. Prefer {@link useDragController}. */
 export const DragContext = createContext<DragController | null>(null);
@@ -124,26 +125,36 @@ export function DragProvider({
       <DragThresholdContext.Provider value={dragThreshold}>
         <DragTouchHoldContext.Provider value={holdTiming}>
           {children}
-          {dragOverlay && state ? <DragOverlayPortal state={state} render={dragOverlay} /> : null}
+          {dragOverlay && state ? (
+            <DragOverlayPortal controller={controller} state={state} render={dragOverlay} />
+          ) : null}
         </DragTouchHoldContext.Provider>
       </DragThresholdContext.Provider>
     </DragContext.Provider>
   );
 }
 
-function DragOverlayPortal({ state, render }: { state: DragState; render: DragOverlayRenderer }) {
+function DragOverlayPortal({
+  controller,
+  state,
+  render,
+}: {
+  controller: DragController;
+  state: DragState;
+  render: DragOverlayRenderer;
+}) {
   const node = useNode(state.draggingId);
   const cursor = state.cursor;
   const rejected = state.hover?.accepted === false;
-  if (typeof document === 'undefined') {
-    return (
-      <>{render({ draggingId: state.draggingId, cursor, node, hover: state.hover, rejected })}</>
-    );
-  }
-  return createPortal(
-    render({ draggingId: state.draggingId, cursor, node, hover: state.hover, rejected }),
-    document.body,
-  );
+  const target = documentForDrag(controller) ?? (typeof document === 'undefined' ? null : document);
+  const overlay = render({
+    draggingId: state.draggingId,
+    cursor,
+    node,
+    hover: state.hover,
+    rejected,
+  });
+  return target?.body ? createPortal(overlay, target.body) : overlay;
 }
 
 /**
