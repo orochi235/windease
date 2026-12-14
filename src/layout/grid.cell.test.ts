@@ -7,7 +7,7 @@ import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { configureTrace } from '../trace.js';
-import { gridStrategy, gridTiling } from './grid.js';
+import { gridStrategy, gridTiling } from './grid/index.js';
 
 describe('grid cell capacity', () => {
   const container = { w: 300, h: 100 };

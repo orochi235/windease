@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 
 /** A card the size the duel board deals: portrait, MTG's proportions. */
 const card = (id: string, turn?: number, aspect?: number): LayoutItem => ({

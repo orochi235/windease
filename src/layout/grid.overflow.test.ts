@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
-import { gridStrategy } from './grid.js';
+import { gridStrategy } from './grid/index.js';
 
 function items(n: number, min?: { w: number; h: number }): LayoutItem[] {
   return Array.from({ length: n }, (_, i) => ({

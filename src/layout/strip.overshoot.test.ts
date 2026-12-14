@@ -6,7 +6,7 @@ import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { captureSeam, commitBury, commitReveal } from './seam-bury.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 
 const items: LayoutItem[] = [
   { id: 'a', hints: { minSize: { w: 80, h: 0 } } },

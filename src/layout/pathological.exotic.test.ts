@@ -5,11 +5,11 @@ import { dropped, malformedRects } from '../nuts/invariants.js';
 import { columnStrategy } from './column.js';
 import { desktopStrategy } from './desktop.js';
 import { floatingStrategy } from './floating.js';
-import { gridStrategy } from './grid.js';
+import { gridStrategy } from './grid/index.js';
 import { shelfStrategy } from './shelf.js';
 import { skylineStrategy } from './skyline.js';
 import { stackStrategy } from './stack.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
 

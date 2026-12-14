@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 
 /** A hand's worth of room: wide enough for four cards, never for seven. */
 const CONTAINER = { w: 500, h: 200 };

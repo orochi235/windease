@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { desktopStrategy } from './desktop.js';
-import { gridStrategy } from './grid.js';
+import { gridStrategy } from './grid/index.js';
 import { type PageState, pageStrategy } from './page.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 
 const container = { w: 100, h: 100 };
 

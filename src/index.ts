@@ -160,7 +160,7 @@ export {
   type FloatingState,
   floatingStrategy,
 } from './layout/floating.js';
-export { gridStrategy, gridTiling, type TrackSize } from './layout/grid.js';
+export { gridStrategy, gridTiling, type TrackSize } from './layout/grid/index.js';
 export { justifiedStrategy } from './layout/justified.js';
 export { PLACEMENT_LAYERS } from './layout/layer.js';
 export {
@@ -200,7 +200,7 @@ export {
   stackStrategy,
 } from './layout/stack.js';
 export { clipUnderBand, frozenBands, stuckRect } from './layout/sticky.js';
-export { stripStrategy } from './layout/strip.js';
+export { stripStrategy } from './layout/strip/index.js';
 export { turnedExtent } from './layout/turn.js';
 export {
   bow,

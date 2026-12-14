@@ -6,7 +6,7 @@ import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { configureTrace } from '../trace.js';
 import { checkStrategyConfig } from './config-check.js';
-import { gridStrategy, gridTiling } from './grid.js';
+import { gridStrategy, gridTiling } from './grid/index.js';
 
 const ids = (n: number, prefix = 'i'): LayoutItem[] =>
   Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i}` }));

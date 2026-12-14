@@ -1,0 +1,83 @@
+import type { Affordance, LayoutItem } from '../../layout-types.js';
+import { trace } from '../../trace.js';
+import type { StripConfig } from './config.js';
+import { collapseOf, effectiveMaxAxis, effectiveMinAxis, requestedAxis } from './extent.js';
+
+/** The row's `step`, when it is a usable one. */
+export function stepOf(cfg: StripConfig): number | undefined {
+  const v = cfg.step;
+  if (v === undefined) return undefined;
+  if (typeof v === 'number' && Number.isFinite(v) && v > 0) return v;
+  trace('layout', `strip: ignoring step ${String(v)}`);
+  return undefined;
+}
+
+export const EPS = 1e-9;
+
+export const stepDown = (v: number, step: number) => Math.floor(v / step + EPS) * step;
+
+export const stepUp = (v: number, step: number) => Math.ceil(v / step - EPS) * step;
+
+/** `v` at the nearest whole step inside the item's limits. A pane stored
+ *  under its floor stays under it, as it does unstepped. */
+function snapAxis(v: number, item: LayoutItem, axis: 'x' | 'y', step: number): number {
+  let out = Math.round(v / step) * step;
+  const min = effectiveMinAxis(item, axis);
+  const max = effectiveMaxAxis(item, axis);
+  if (v >= min - EPS && out < min) out = stepUp(min, step);
+  if (max !== undefined && out > max) {
+    out = stepDown(max, step);
+    if (out < min) out = Math.min(v, max);
+  }
+  return out;
+}
+
+/** `sizes` snapped to `step`, the rounding remainder given to one pane so the
+ *  row's total is unchanged. */
+export function stepped(
+  items: LayoutItem[],
+  sizes: number[],
+  axis: 'x' | 'y',
+  step: number,
+): number[] {
+  const out = sizes.map((v, i) => snapAxis(v, items[i]!, axis, step));
+  let drift = sizes.reduce((s, v) => s + v, 0) - out.reduce((s, v) => s + v, 0);
+  if (Math.abs(drift) <= EPS) return out;
+  const adjustable = items
+    .flatMap((item, index) => (collapseOf(item) === undefined ? [index] : []))
+    .reverse();
+  const automatic = adjustable.filter((index) => requestedAxis(items[index]!, axis) === undefined);
+  const explicit = adjustable.filter((index) => requestedAxis(items[index]!, axis) !== undefined);
+  for (const index of [...automatic, ...explicit]) {
+    const item = items[index]!;
+    const size = out[index]!;
+    const min = Math.min(sizes[index]!, effectiveMinAxis(item, axis));
+    const max = effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY;
+    const adjusted =
+      drift > 0
+        ? Math.max(size, Math.min(max, size + drift))
+        : Math.min(size, Math.max(min, size + drift));
+    out[index] = adjusted;
+    drift -= adjusted - size;
+    if (Math.abs(drift) <= EPS) break;
+  }
+  return out;
+}
+
+/** `bounds` narrowed to whole steps, never so far that the range excludes
+ *  where the seam sits. */
+export function stepBounds(
+  b: NonNullable<Affordance['bounds']>,
+  step: number,
+): NonNullable<Affordance['bounds']> {
+  const valueMin = Math.min(stepUp(b.valueMin, step), b.valueNow);
+  const valueMax = Math.max(stepDown(b.valueMax, step), b.valueNow);
+  return {
+    ...b,
+    valueMin,
+    valueMax,
+    atMin: b.valueNow <= valueMin + EPS,
+    atMax: b.valueNow >= valueMax - EPS,
+    step,
+  };
+}

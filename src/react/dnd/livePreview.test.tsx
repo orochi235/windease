@@ -1,8 +1,8 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store } from '../../index.js';
-import { gridStrategy } from '../../layout/grid.js';
-import { stripStrategy } from '../../layout/strip.js';
+import { gridStrategy } from '../../layout/grid/index.js';
+import { stripStrategy } from '../../layout/strip/index.js';
 import { Container } from '../Container.js';
 import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';

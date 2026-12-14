@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { gridStrategy } from './layout/grid.js';
+import { gridStrategy } from './layout/grid/index.js';
 import { stackStrategy } from './layout/stack.js';
-import { stripStrategy } from './layout/strip.js';
+import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutItem, LayoutResult, Rect } from './layout-types.js';
 
 const items: LayoutItem[] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];

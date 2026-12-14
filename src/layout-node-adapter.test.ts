@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
-import { stripStrategy } from './layout/strip.js';
+import { stripStrategy } from './layout/strip/index.js';
 import {
   getLayoutNodes,
   nodeToLayoutItem,

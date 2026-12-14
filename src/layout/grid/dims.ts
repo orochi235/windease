@@ -1,0 +1,169 @@
+import type { LayoutItem, Size } from '../../layout-types.js';
+import { trace } from '../../trace.js';
+import { readCount } from '../capacity.js';
+import { explicitCell, wholeSpan } from '../grid-cells.js';
+import type { GridConfig } from './config.js';
+
+/** The positive, finite axes of `cfg.cell`, which are the ones that are fixed. */
+export function fixedCell(cfg: GridConfig): { w: number | undefined; h: number | undefined } {
+  const read = (v: unknown) =>
+    typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined;
+  return { w: read(cfg.cell?.w), h: read(cfg.cell?.h) };
+}
+
+/**
+ * The column count a fixed cell width fits across the container, capped by
+ * `maxCols`. Undefined when columns are not derived from the width: `cols` is
+ * set, the width isn't fixed, or there is no container to fit into.
+ */
+export function fitCols(
+  cfg: GridConfig,
+  dims: GridDims,
+  container: Size | undefined,
+): number | undefined {
+  if (dims.cols !== undefined) return undefined;
+  const w = fixedCell(cfg).w;
+  if (w === undefined) return undefined;
+  if (!container) {
+    trace('layout', 'grid: cell.w without cols needs a container to fit columns; auto-balancing');
+    return undefined;
+  }
+  const gap = cfg.gap ?? 0;
+  const usableW = container.w - 2 * (cfg.padding ?? 0);
+  const fit = Math.max(1, Math.floor((usableW + gap) / (w + gap)));
+  return dims.maxCols !== undefined ? Math.min(fit, dims.maxCols) : fit;
+}
+
+/** The numeric keys grid reads, each a whole count of at least 1 — or
+ *  undefined when absent or not finite, so a NaN or Infinity reads as unset. */
+interface GridDims {
+  cols: number | undefined;
+  rows: number | undefined;
+  maxCols: number | undefined;
+  maxRows: number | undefined;
+  maxItems: number | undefined;
+}
+
+export function readDims(cfg: GridConfig): GridDims {
+  const read = (key: keyof GridDims): number | undefined => {
+    const v = cfg[key];
+    const n = readCount(v);
+    if (n === undefined && v !== undefined) trace('layout', `grid: config ${key} is ${v}, ignored`);
+    return n;
+  };
+  const listed = cfg.tracks?.cols;
+  const dims: GridDims = {
+    cols: read('cols') ?? (Array.isArray(listed) && listed.length > 0 ? listed.length : undefined),
+    rows: read('rows'),
+    maxCols: read('maxCols'),
+    maxRows: read('maxRows'),
+    maxItems: read('maxItems'),
+  };
+  if (dims.maxItems !== undefined && (dims.maxCols !== undefined || dims.maxRows !== undefined)) {
+    throw new Error('gridStrategy: maxItems is mutually exclusive with maxCols/maxRows');
+  }
+  return dims;
+}
+
+/** Cells `items` ask for, with spans clamped to whichever bounds are known. */
+export function requestedArea(
+  items: LayoutItem[],
+  colLimit: number | undefined,
+  rowCap: number | undefined,
+  clipCells = false,
+): number {
+  let sum = 0;
+  for (const item of items) {
+    const span = item.placement?.span;
+    const at = clipCells ? explicitCell(item) : undefined;
+    const width = colLimit === undefined ? undefined : Math.max(0, colLimit - (at?.col ?? 0));
+    const height = rowCap === undefined ? undefined : Math.max(0, rowCap - (at?.row ?? 0));
+    if (width === 0 || height === 0) continue;
+    sum +=
+      wholeSpan(span?.cols, width, item.id, 'cols') *
+      wholeSpan(span?.rows, height, item.id, 'rows');
+  }
+  return sum;
+}
+
+/**
+ * The column count that makes the biggest square cell for `container`, which
+ * is what `orientation: 'fit'` asks for.
+ *
+ * The score is a cell's shorter side rather than its area: a 10x1 cell has the
+ * area of a 3x3 one and holds nothing. Strictly greater, so the fewest columns
+ * that reach the best cell win — a tie between 3x4 and 4x3 in a square
+ * container takes the narrower grid rather than letting the last pass decide.
+ */
+function fittedCols(count: number, container: Size, gap: number, padding: number): number {
+  const usableW = container.w - 2 * padding;
+  const usableH = container.h - 2 * padding;
+  let best = 1;
+  let bestSide = -Infinity;
+  for (let cols = 1; cols <= count; cols++) {
+    const rows = Math.ceil(count / cols);
+    const side = Math.min((usableW - gap * (cols - 1)) / cols, (usableH - gap * (rows - 1)) / rows);
+    if (side > bestSide) {
+      bestSide = side;
+      best = cols;
+    }
+  }
+  return best;
+}
+
+/**
+ * The column count a layout starts from, the most it may grow to, and the row
+ * cap. `colLimit` is Infinity when nothing caps the columns — a fixed `rows`
+ * or a lone `maxRows` — so a grid whose rows are full grows sideways instead
+ * of dropping items.
+ */
+export function resolveDims(
+  items: LayoutItem[],
+  dims: GridDims,
+  fill: boolean,
+  orientation: 'wide' | 'tall' | 'fit',
+  cfg: GridConfig,
+  container: Size | undefined,
+): { cols: number; rowCap: number | undefined; colLimit: number } {
+  if (dims.cols !== undefined) {
+    return { cols: dims.cols, rowCap: dims.maxRows, colLimit: dims.cols };
+  }
+  const rowCap = dims.rows ?? dims.maxRows;
+  const colLimit = dims.maxCols ?? Number.POSITIVE_INFINITY;
+  // fill=false with max dimensions: lock to the full max grid.
+  if (!fill && dims.maxCols !== undefined) return { cols: dims.maxCols, rowCap, colLimit };
+  let cols = 1;
+  if (dims.rows === undefined) {
+    const fitting = orientation === 'fit' && container !== undefined && items.length > 0;
+    if (orientation === 'fit' && container === undefined) {
+      trace('layout', "grid: orientation 'fit' needs a container; auto-balancing wide");
+    }
+    if (fitting) {
+      const count = Math.min(items.length, dims.maxItems ?? items.length);
+      cols = fittedCols(count, container, cfg.gap ?? 0, cfg.padding ?? 0);
+      trace('layout', `grid: fitted ${count} items to ${cols} cols`, {
+        container,
+      });
+    } else {
+      const root = Math.sqrt(items.length);
+      cols = orientation === 'tall' ? Math.floor(root) || 1 : Math.ceil(root);
+    }
+  }
+  if (rowCap !== undefined) {
+    cols = Math.max(cols, Math.ceil(requestedArea(items, dims.maxCols, rowCap) / rowCap));
+  }
+  return { cols: Math.max(1, Math.min(colLimit, cols)), rowCap, colLimit };
+}
+
+export function fitsCapacity(cfg: GridConfig, items: LayoutItem[]): boolean {
+  const dims = readDims(cfg);
+  if (dims.maxItems !== undefined) return items.length <= dims.maxItems;
+  const colLimit = dims.cols ?? dims.maxCols;
+  const rowCap = dims.cols !== undefined ? dims.maxRows : (dims.rows ?? dims.maxRows);
+  if (colLimit === undefined || rowCap === undefined) return true;
+  // O(n) approximation: sums requested cells against total grid capacity,
+  // ignoring row-wrap fragmentation. `canAccept` runs on every drag
+  // pointermove and can't afford a full reservation pack; `layout()` still
+  // pushes anything that doesn't actually fit to `unplaced`.
+  return requestedArea(items, colLimit, rowCap, true) <= colLimit * rowCap;
+}

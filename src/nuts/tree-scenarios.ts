@@ -1,11 +1,11 @@
 import { columnStrategy } from '../layout/column.js';
 import { desktopStrategy } from '../layout/desktop.js';
 import { floatingStrategy } from '../layout/floating.js';
-import { gridStrategy } from '../layout/grid.js';
+import { gridStrategy } from '../layout/grid/index.js';
 import { shelfStrategy } from '../layout/shelf.js';
 import { skylineStrategy } from '../layout/skyline.js';
 import { stackStrategy } from '../layout/stack.js';
-import { stripStrategy } from '../layout/strip.js';
+import { stripStrategy } from '../layout/strip/index.js';
 import { runStrategyForContainer } from '../layout-node-adapter.js';
 import type { LayoutResult, LayoutStrategy, Rect, Size } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';

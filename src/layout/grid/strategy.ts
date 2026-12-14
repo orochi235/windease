@@ -1,0 +1,106 @@
+import type { LayoutResult, LayoutStrategy } from '../../layout-types.js';
+import { clampSpan } from '../grid-cells.js';
+import { projectGridDrop } from '../grid-drop.js';
+import { withPreviewItem } from '../preview-items.js';
+import { trackAt } from './axis.js';
+import type { GridConfig } from './config.js';
+import { fitsCapacity } from './dims.js';
+import { gridGeometry } from './geometry.js';
+import { layoutGrid } from './layout.js';
+import { dispatchGrid } from './resize.js';
+
+/**
+ * Lays children out in a uniform grid, filling rows left to right. Config
+ * takes `cols` / `rows`, `gap` and `padding`; capping either dimension makes
+ * the overflow `unplaced` rather than shrinking cells.
+ *
+ * Reads `placement.span` for children that should cover several cells, and
+ * `placement.cell` for children that sit at a given cell rather than where
+ * the flow puts them. Celled children reserve their cells first; the rest
+ * flow into the free cells in order. A cell that collides with one already
+ * taken, or lies outside a capped grid, goes to `unplaced`.
+ * @group Strategies
+ */
+export const gridStrategy: LayoutStrategy<void, string> = {
+  name: 'grid',
+  configSpec: {
+    cols: 'number',
+    rows: 'number',
+    maxCols: 'number',
+    maxRows: 'number',
+    maxItems: 'number',
+    fill: 'boolean',
+    orientation: ['wide', 'tall', 'fit'],
+    gap: 'number',
+    padding: 'number',
+    resizable: 'boolean',
+    overflowMode: ['squeeze', 'scroll', 'unplaced'],
+    cell: 'object',
+    justify: ['start', 'center', 'end', 'between', 'evenly'],
+    align: ['start', 'center', 'end', 'between', 'evenly'],
+    tracks: 'object',
+    compact: ['up'],
+  },
+  configConflicts: [
+    { kind: 'exclusive', keys: ['maxItems', 'maxCols'] },
+    { kind: 'exclusive', keys: ['maxItems', 'maxRows'] },
+    { kind: 'ignored', key: 'rows', when: ['cols'] },
+    { kind: 'ignored', key: 'maxCols', when: ['cols'] },
+    { kind: 'ignored', key: 'maxRows', when: ['rows'] },
+    { kind: 'ignored', key: 'orientation', when: ['cols', 'rows'] },
+  ],
+  canAccept(items, options): boolean {
+    return fitsCapacity(options as GridConfig, items);
+  },
+  getDropPreview({ items, container, options, insertIndex, insertId, insertItem, reorder, cell }) {
+    const cfg = options as GridConfig;
+    const spliced = withPreviewItem(items, {
+      insertId,
+      ...(insertIndex !== undefined ? { insertIndex } : {}),
+      ...(insertItem ? { insertItem } : {}),
+    });
+    const projected = projectGridDrop(spliced, { insertId, ...(cell ? { cell } : {}) });
+    // A rejected drop still lays out the current grid, so the host can show
+    // the rejection overlay against it.
+    const accepted =
+      (reorder ?? items.some((item) => item.id === insertId)) || fitsCapacity(cfg, projected);
+    return { ...layoutGrid(accepted ? projected : items, container, cfg, true), accepted };
+  },
+  layout({ items, container, options, preview }): LayoutResult<string> {
+    const laid = preview ? projectGridDrop(items, preview) : items;
+    const result = layoutGrid(laid, container, options as GridConfig, preview !== undefined);
+    if (preview) result.isPreview = true;
+    return result;
+  },
+
+  cellAt({ items, container, options, point, sourceId, insertItem }) {
+    // Tracks come from the grid on screen; only occupancy forgets the source,
+    // so it can drop onto a cell of its own.
+    const geom = gridGeometry(items, container, options as GridConfig);
+    const col = trackAt(geom.x, point.x);
+    const row = trackAt(geom.y, point.y);
+    if (col === undefined || row === undefined) return undefined;
+    const source = items.find((item) => item.id === sourceId) ?? insertItem;
+    const span = source
+      ? clampSpan(
+          source,
+          geom.cols - col,
+          geom.rowCap === undefined ? undefined : geom.rowCap - row,
+        )
+      : { cols: 1, rows: 1 };
+    for (const [id, c] of geom.cells) {
+      if (id === sourceId) continue;
+      if (
+        col < c.col + c.cols &&
+        c.col < col + span.cols &&
+        row < c.row + c.rows &&
+        c.row < row + span.rows
+      ) {
+        return undefined;
+      }
+    }
+    return { col, row };
+  },
+
+  dispatchAffordance: dispatchGrid,
+};

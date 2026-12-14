@@ -5,7 +5,7 @@ import { PRESETS } from '../nuts/grid-scenarios.js';
 import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { checkStrategyConfig } from './config-check.js';
-import { gridStrategy, gridTiling } from './grid.js';
+import { gridStrategy, gridTiling } from './grid/index.js';
 
 type Cell = { col: number; row: number };
 type Span = { cols?: number; rows?: number };

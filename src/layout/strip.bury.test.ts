@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Affordance, LayoutItem } from '../layout-types.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 
 const items: LayoutItem[] = [
   { id: 'a', hints: { minSize: { w: 80, h: 0 } } },

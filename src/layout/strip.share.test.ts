@@ -5,7 +5,7 @@ import type { LayoutItem } from '../layout-types.js';
 import { Store } from '../store/index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 
 type Placement = NonNullable<LayoutItem['placement']>;
 

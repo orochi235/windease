@@ -1,0 +1,226 @@
+import type { LayoutItem } from '../../layout-types.js';
+import { trace } from '../../trace.js';
+import { PACK_EPSILON } from '../pack.js';
+import { clampExplicitSizes } from '../resize.js';
+import type { StripConfig } from './config.js';
+import {
+  collapseOf,
+  effectiveMaxAxis,
+  effectiveMinAxis,
+  requestedAxis,
+  shareAxis,
+} from './extent.js';
+import { preferredAxis } from './shape.js';
+import { stepOf, stepped } from './step.js';
+
+/** The main-axis extent every placed item receives. `layout` writes these into
+ *  the rects and `dispatchAffordance` resizes from them; computing the row
+ *  twice is how a seam came to advertise a base its pane never rendered at. */
+export function mainSizes(
+  placedItems: LayoutItem[],
+  cfg: StripConfig,
+  axis: 'x' | 'y',
+  usableMain: number,
+): number[] {
+  const { sizes } = resolveRow(placedItems, cfg, axis, usableMain);
+  const step = stepOf(cfg);
+  return step === undefined ? sizes : stepped(placedItems, sizes, axis, step);
+}
+
+/** `mainSizes`, plus the extent the pixel-sized panes leave, which is what a
+ *  share is a fraction of. */
+export function resolveRow(
+  placedItems: LayoutItem[],
+  cfg: StripConfig,
+  axis: 'x' | 'y',
+  usableMain: number,
+): { sizes: number[]; shareSpace: number } {
+  // Under `scroll` the row is laid out against what it asked for rather than
+  // what it has, so nothing scales and the excess is reported instead. A
+  // measured pane holds at its measurement for the same reason an explicit
+  // one does: it is what the pane asked for.
+  const hinted = sizedByHints(placedItems, axis);
+  const intrinsicMain = placedItems.reduce(
+    (sum, it) => sum + intrinsicAxis(it, axis, cfg, hinted),
+    0,
+  );
+  // `overlap` shortens the step rather than the panes, so like `scroll` it
+  // sizes against what the row asked for.
+  const asked =
+    cfg.overflowMode === 'scroll' ||
+    cfg.overflowMode === 'overlap' ||
+    (cfg.overflowMode === 'unplaced' && cfg.oversize === 'overflow');
+  const budget = asked ? Math.max(usableMain, intrinsicMain) : usableMain;
+
+  // Once any child states a size, every child without one shares the rest and
+  // preferredSize is not consulted; otherwise preferredSize (or, under
+  // `fill: false`, defaultItemSize) is what each child states.
+  const clamp = clampExplicitSizes({
+    available: budget,
+    items: placedItems.map((it) => ({
+      id: it.id,
+      explicit: hinted ? hintedAxis(it, axis, cfg) : requestedAxis(it, axis),
+      share: hinted ? undefined : shareAxis(it, axis),
+      min: effectiveMinAxis(it, axis),
+      max: effectiveMaxAxis(it, axis),
+    })),
+  });
+  const sizes = placedItems.map((it) => clamp.get(it.id) ?? 0);
+  if (
+    cfg.overflowMode === 'unplaced' &&
+    cfg.oversize !== 'overflow' &&
+    placedItems.length === 1 &&
+    collapseOf(placedItems[0]!) === undefined
+  ) {
+    sizes[0] = Math.min(sizes[0]!, Math.max(0, usableMain));
+  }
+  const pixels = placedItems.reduce(
+    (sum, it, i) => sum + (requestedAxis(it, axis) !== undefined ? (sizes[i] ?? 0) : 0),
+    0,
+  );
+  return { sizes, shareSpace: Math.max(0, budget - pixels) };
+}
+
+/** Whether the row is sized by hints, because no child states a size. A
+ *  collapsed child states none: its extent is the policy's, and must not move
+ *  its siblings off their preferredSize. */
+export function sizedByHints(items: LayoutItem[], axis: 'x' | 'y'): boolean {
+  return !items.some(
+    (it) =>
+      collapseOf(it) === undefined &&
+      (requestedAxis(it, axis) !== undefined || shareAxis(it, axis) !== undefined),
+  );
+}
+
+/** What a child of a hint-sized row asks for: its preferredSize, else the
+ *  row's defaultItemSize under `fill: false`, floored at its min. Undefined for
+ *  a child that shares whatever the others leave. */
+function hintedAxis(item: LayoutItem, axis: 'x' | 'y', cfg: StripConfig): number | undefined {
+  const held = collapseOf(item);
+  if (held !== undefined) return held;
+  const fallback = (cfg.fill ?? false) ? undefined : (cfg.defaultItemSize ?? 0);
+  const v = preferredAxis(item, axis) ?? fallback;
+  return v === undefined ? undefined : Math.max(v, effectiveMinAxis(item, axis));
+}
+
+/** What this item asks to occupy on the main axis when nothing compresses it. */
+export function intrinsicAxis(
+  item: LayoutItem,
+  axis: 'x' | 'y',
+  cfg: StripConfig,
+  hinted: boolean,
+): number {
+  const v =
+    requestedAxis(item, axis) ??
+    (hinted ? hintedAxis(item, axis, cfg) : undefined) ??
+    effectiveMinAxis(item, axis);
+  const max = effectiveMaxAxis(item, axis);
+  return max !== undefined && v > max ? max : v;
+}
+
+/** The offset of the first pane and the step between panes once `justify`
+ *  has placed `free` pixels of unused main axis. */
+export function justified(
+  cfg: StripConfig,
+  free: number,
+  gap: number,
+  count: number,
+): { lead: number; spacing: number } {
+  if (!(free > 0)) return { lead: 0, spacing: gap };
+  switch (cfg.justify) {
+    case 'center':
+      return { lead: free / 2, spacing: gap };
+    case 'end':
+      return { lead: free, spacing: gap };
+    case 'between':
+      return { lead: 0, spacing: count > 1 ? gap + free / (count - 1) : gap };
+    default:
+      return { lead: 0, spacing: gap };
+  }
+}
+
+/** Whether a seam resizes the pane after it. An `end` row with room to spare
+ *  is anchored at its trailing edge, so a pane's own size cannot move the seam
+ *  on that edge: only the panes after it can. */
+export function resizesTrailing(cfg: StripConfig, free: number): boolean {
+  return cfg.justify === 'end' && cfg.resizeMode !== 'neighbor' && free > PACK_EPSILON;
+}
+
+/** The fraction of the row's free space `justify` places before the seam after
+ *  pane `index`: how far that seam falls back for each pixel its pane takes
+ *  from the free space, or gains for each pixel the pane gives back. */
+export function leadShare(cfg: StripConfig, index: number, count: number): number {
+  switch (cfg.justify) {
+    case 'center':
+      return 1 / 2;
+    case 'end':
+      return 1;
+    case 'between':
+      return count > 1 ? index / (count - 1) : 0;
+    default:
+      return 0;
+  }
+}
+
+/** The main axis `items` leave unused once laid out. */
+export function freeOf(
+  items: LayoutItem[],
+  cfg: StripConfig,
+  axis: 'x' | 'y',
+  usableMain: number,
+): number {
+  return usableMain - mainSizes(items, cfg, axis, usableMain).reduce((s, v) => s + v, 0);
+}
+
+/** The default px of a covered pane left showing under `overflowMode: 'overlap'`. */
+const DEFAULT_PEEK = 24;
+
+/**
+ * The step `overflowMode: 'overlap'` puts between panes so `sizes` fit `main`,
+ * or undefined when the row already fits and nothing needs to slide.
+ *
+ * The floor is per pane rather than per row — a pane must keep `peek` of
+ * itself showing, and the tightest pane is the one that binds.
+ */
+export function overlapSpacing(
+  cfg: StripConfig,
+  sizes: number[],
+  usableMain: number,
+): number | undefined {
+  if (cfg.overflowMode !== 'overlap' || sizes.length < 2) return undefined;
+  const total = sizes.reduce((sum, v) => sum + v, 0);
+  if (total <= usableMain + PACK_EPSILON) return undefined;
+  // The last pane is never covered, so only the first n-1 steps can shrink.
+  const fit = (cfg.gap ?? 0) + (usableMain - total) / (sizes.length - 1);
+  const smallest = Math.min(...sizes.slice(0, -1));
+  const asked = cfg.peek;
+  const peek =
+    typeof asked === 'number' && Number.isFinite(asked) && asked > 0 && asked <= smallest
+      ? asked
+      : DEFAULT_PEEK;
+  const floor = Math.min(peek, smallest) - smallest;
+  trace(
+    'layout',
+    `strip: overlap ${sizes.length} panes, step ${Math.max(fit, floor).toFixed(1)}, peek ${peek}${fit < floor ? ' (floored)' : ''}`,
+  );
+  return Math.max(fit, floor);
+}
+
+/** Where pane `index` starts along the row, inside the padding, once panes of
+ *  `sizes` are laid out. */
+export function paneStart(
+  cfg: StripConfig,
+  sizes: number[],
+  index: number,
+  usableMain: number,
+): number {
+  const overlapped = overlapSpacing(cfg, sizes, usableMain);
+  const free = overlapped === undefined ? usableMain - sizes.reduce((s, v) => s + v, 0) : 0;
+  const { lead, spacing } =
+    overlapped === undefined
+      ? justified(cfg, free, cfg.gap ?? 0, sizes.length)
+      : { lead: 0, spacing: overlapped };
+  let start = lead;
+  for (let i = 0; i < index; i++) start += (sizes[i] ?? 0) + spacing;
+  return start;
+}
