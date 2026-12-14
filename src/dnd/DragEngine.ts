@@ -991,10 +991,12 @@ export class DragEngine {
     const size = this.tornSize(draggingId);
     try {
       const extent = scale ? toLayoutDelta(box.w, box.h, scale) : { dx: box.w, dy: box.h };
+      const from = this.sourceFloatStrategy(draggingId, targetId);
       floatNode(this.store, strategy, draggingId, targetId, {
         at,
         container: { w: extent.dx, h: extent.dy },
         ...(size ? { size } : {}),
+        ...(from ? { from } : {}),
       });
       trace('dnd', `drop: tear ${draggingId} → ${targetId} at (${at.x}, ${at.y})`);
     } catch (err) {
@@ -1045,11 +1047,14 @@ export class DragEngine {
     const config = this.store.getNode(targetId)?.container?.config as
       | { tear?: unknown }
       | undefined;
-    if (config?.tear !== 'float' || !this.getStrategy) return undefined;
-    const parentId = this.store.getNode(draggingId)?.membership?.parentId;
+    return config?.tear === 'float' ? this.sourceFloatStrategy(draggingId, targetId) : undefined;
+  }
+
+  private sourceFloatStrategy(draggingId: NodeId, targetId: NodeId) {
+    const parentId = this.store.getNodeTruth(draggingId)?.membership?.parentId;
     if (parentId === undefined || parentId === targetId) return undefined;
-    const strategyId = this.store.getNode(parentId)?.container?.strategyId;
-    const strategy = strategyId ? this.getStrategy(strategyId) : undefined;
+    const strategyId = this.store.getNodeTruth(parentId)?.container?.strategyId;
+    const strategy = strategyId ? this.getStrategy?.(strategyId) : undefined;
     return strategy?.float ? strategy : undefined;
   }
 

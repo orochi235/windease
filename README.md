@@ -1513,8 +1513,11 @@ To make the floating container take tear-outs and nothing else, set
 moves from host code, for a button or a keyboard command:
 
 ```ts
-floatNode(store, registry.get('studio-floating'), tabId, studioId, { at: { x: 40, y: 40 } });
-dockNode(store, tabId, stackId, { from: registry.get('studio-floating') });
+const floating = registry.get('studio-floating');
+if (floating) {
+  floatNode(store, floating, tabId, studioId, { at: { x: 40, y: 40 } });
+  dockNode(store, tabId, stackId, { from: floating });
+}
 ```
 
 A strategy of your own floats children by carrying a `float` hook: the placement

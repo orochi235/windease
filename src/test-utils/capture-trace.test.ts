@@ -30,6 +30,32 @@ describe('captureTrace', () => {
     ]);
   });
 
+  it('keeps the inner capture alive when the outer capture stops first', () => {
+    const original = console.log;
+    configureTrace('history');
+    const outer = captureTrace('store');
+    const inner = captureTrace('layout');
+    outer.stop();
+    trace('layout', 'inner active');
+    expect(inner.lines).toEqual(['[windease:layout] inner active']);
+    expect(outer.lines).toEqual([]);
+    inner.stop();
+    expect(console.log).toBe(original);
+    expect(isTraceEnabled('history')).toBe(true);
+    configureTrace(null);
+  });
+
+  it('checks every line independently with reused stateful patterns', () => {
+    const cap = captureTrace('store');
+    trace('store', 'first removed');
+    trace('store', 'second removed');
+    const re = /removed$/g;
+    re.lastIndex = 5;
+    expect(cap.matching(re)).toEqual(cap.lines);
+    expect(cap.matching(re)).toEqual(cap.lines);
+    expect(re.lastIndex).toBe(5);
+  });
+
   it('restores the previous trace configuration on stop()', () => {
     configureTrace('history');
     const cap = captureTrace('throttle');

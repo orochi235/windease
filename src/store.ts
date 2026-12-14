@@ -1115,7 +1115,12 @@ export class Store {
     this.patchPlacement(id, { [key]: value }, opts);
   }
 
-  patchPlacement(id: NodeId, patch: Record<string, unknown>, opts?: MutateOptions): void {
+  /** @internal Validate before a multi-step mutation writes anything. */
+  assertPlacementPatch(
+    id: NodeId,
+    patch: Record<string, unknown>,
+    opts?: MutateOptions,
+  ): MembershipCap {
     const node = this.requireNode(id);
     if (!node.membership) {
       throw new CapabilityMissingError(id, 'membership', 'patchPlacement');
@@ -1134,7 +1139,11 @@ export class Store {
         { id },
       );
     }
-    const prev = node.membership.placement;
+    return node.membership;
+  }
+
+  patchPlacement(id: NodeId, patch: Record<string, unknown>, opts?: MutateOptions): void {
+    const prev = this.assertPlacementPatch(id, patch, opts).placement;
     const changes: Record<string, { from: unknown; to: unknown }> = {};
     const next: Record<string, unknown> = { ...prev };
     for (const [k, v] of Object.entries(patch)) {
