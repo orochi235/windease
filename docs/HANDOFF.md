@@ -33,25 +33,14 @@ where. The largest non-test source file is now `src/layout/warp.ts` (776 lines),
 (725), `layout-types.ts` (687), `store/store.ts` (602: the `Store` class, whose doc comments must stay on its
 members) and `react/Container.tsx` (599). Splitting further was not asked.
 
-## In flight: hybrid drives by default, in skulkr (2026-12-14)
+## Hybrid drives by default, in skulkr (2026-12-14)
 
-Mike, ~15:10: "it looks like codex is running drives with just one area at a time; they should be hybrid by
-default", then "you build it". The single-area drives (runs 82–84) came from Codex app-server threads told "do more
-drives", each opening `scour drive <area>`; the hybrid picker lived only in weasel's `examples/weasel/guided/hybrid.mjs`.
-
-Approved design: the picker moves to skulkr `src/scourHybrid.mjs` (target ~16 open, at most 10 areas, small = under
-13 open, floor 12, grouped by family prefix); `scour drive` with no area opens the next hybrid group, else the top
-drivable single area; `scour drive <small area>` widens to its family's small unheld siblings, `--solo` opts out;
-big areas and every other `drive` subform are unchanged; the open output names the pooled areas; weasel's
-`hybrid.mjs` calls the core picker; `docs/scour.md` "Guided groups" says hybrid is the default.
-
-**Built: `skulkr@57b0aaf` on branch `hybrid-drive-default`**, worktree `~/src/skulkr/.worktrees/hybrid-default`, not
-merged. 68 tests across 8 files and the typecheck passed on the fleet. Choices the builder made, for Mike to confirm:
-`--experiment` keeps a drive to one area; bare `drive` widens a small top area too; a hybrid group goes before a big
-area. weasel's `hybrid.mjs` now imports the core picker but was not run against weasel's real queue. Landing waits for the Codex session's uncommitted skulkr edits
-(`saturate.mjs` usage line, `docs/scour.md`, `scourGuide*.mjs`, its `drive commit` subcommand) to be committed;
-then rebase and resolve the expected conflicts (`saturate.mjs`: the `SATURATE_USAGE` line, the `SATURATE_FLAGS`
-lines, and `saturateArgsOf`'s return, keeping both `message` and `solo`; `scourGuide.mjs`: `GUIDE_USAGE`), fast-forward `main`, remove the worktree.
+Mike: "codex is running drives with just one area at a time; they should be hybrid by default". Landed as
+`skulkr@57b0aaf` on skulkr `main` (unpushed): bare `scour drive` opens the next hybrid group, and
+`scour drive <small area>` pools its family's small unheld siblings (`--solo` opts out). Choices to confirm with
+Mike: `--experiment` keeps a drive to one area; bare `drive` widens a small top area too; a hybrid group goes before
+a big area. The Codex session's uncommitted `drive commit` work in skulkr was carried across the merge with its
+usage-line conflicts resolved to keep both.
 
 Also owed in skulkr `docs/scour.md` once that file is free: one sentence under Carry's "A receiver with no ledger"
 saying a file a donor lists that a live ledger carrying its defects or passes also lists is that ledger's
