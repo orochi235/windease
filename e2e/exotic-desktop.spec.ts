@@ -272,11 +272,14 @@ test.describe('unplugged second monitor', () => {
 
   test('a window dragged past the edge stops there', async ({ page }) => {
     await pick(page, 'unplugged-second-monitor', 'laptop-display');
+    const grip = hit(page, 'desktop:drag:mon-terminal');
+    await grip.scrollIntoViewIfNeeded();
     const screen = await settledBox(root(page, 'laptop-display'));
     // Terminal is the front window, pulled back to the bottom-right corner.
-    const bar = await settledBox(page.getByTestId('bar-mon-terminal'));
+    const bar = await settledBox(grip);
     const from = { x: bar.x + 40, y: bar.y + bar.h / 2 };
-    await dragMouse(page, from, { x: from.x - 1200, y: from.y - 800 });
+    // Move past the layout edge without leaving the browser's pointer viewport.
+    await dragMouse(page, from, { x: Math.max(1, screen.x - 15), y: Math.max(1, screen.y - 15) });
     await expectBoxSoon(node(page, 'mon-terminal'), { x: screen.x, y: screen.y });
   });
 });
