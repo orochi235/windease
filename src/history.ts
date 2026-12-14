@@ -73,14 +73,15 @@ export class HistoryController<TSnapshot> {
 
   private visit(index: number, restore?: (snapshot: TSnapshot) => void): TSnapshot {
     const previous = this.cursor;
-    const snapshot = this.stack[index] as TSnapshot;
+    const stack = this.stack;
+    const snapshot = stack[index] as TSnapshot;
     this.cursor = index;
     if (!restore) return snapshot;
     this.applying = true;
     try {
       restore(snapshot);
     } catch (error) {
-      this.cursor = previous;
+      if (this.stack === stack) this.cursor = previous;
       throw error;
     } finally {
       this.applying = false;
@@ -89,11 +90,11 @@ export class HistoryController<TSnapshot> {
   }
 
   canUndo(): boolean {
-    return this.cursor > 0;
+    return !this.applying && this.cursor > 0;
   }
 
   canRedo(): boolean {
-    return this.cursor < this.stack.length - 1;
+    return !this.applying && this.cursor < this.stack.length - 1;
   }
 
   beginTransaction(): void {

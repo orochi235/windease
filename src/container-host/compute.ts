@@ -1,21 +1,11 @@
 import { checkStrategyConfig } from '../layout/config-check.js';
-import { splitPreviewPlacements } from '../layout/split-preview.js';
-import { childToLayoutItem } from '../layout-node-adapter.js';
-import type {
-  Affordance,
-  LayoutPreview,
-  LayoutStrategy,
-  PlacedRect,
-  StickyInset,
-} from '../layout-types.js';
+import type { Affordance, LayoutStrategy, PlacedRect, StickyInset } from '../layout-types.js';
 import type { NodeId } from '../node.js';
-import { SPLIT_STRATEGY_ID } from '../store/index.js';
 import { trace } from '../trace.js';
 import { IDENTITY_VIEW } from '../view.js';
 import { collapseKey } from './inputs.js';
 import { affectsResizeLocked } from './placement.js';
 import {
-  currentState,
   type HostState,
   incomingLayoutItem,
   NO_SCROLL,
@@ -56,45 +46,6 @@ function checkConfig(
 }
 
 /**
- * Replace the onto-child's slot with the two halves the prospective split
- * would produce. Mutates `placements` and reports whether it could: a
- * registry with no split strategy, or an onto-child the parent did not
- * place, leaves the un-split layout alone rather than a half-applied one.
- */
-function applySplitPreview(
-  s: HostState,
-  placements: Map<NodeId, PlacedRect>,
-  sourceId: string,
-  split: NonNullable<LayoutPreview['split']>,
-): boolean {
-  const slot = placements.get(split.ontoId as NodeId);
-  if (!slot) {
-    trace('layout', `split preview: ${split.ontoId} unplaced, showing the un-split layout`);
-    return false;
-  }
-  const strategy = s.registry.get(SPLIT_STRATEGY_ID);
-  if (!strategy) {
-    trace('layout', `split preview: no '${SPLIT_STRATEGY_ID}' strategy registered`);
-    return false;
-  }
-  const children = [sourceId, split.ontoId].flatMap((id) => {
-    const node = s.store.getNodeTruth(id as NodeId);
-    return node ? [childToLayoutItem(s.store, node, s.drag ?? undefined, s.natural)] : [];
-  });
-  const halves = splitPreviewPlacements(
-    slot,
-    sourceId,
-    split,
-    strategy as LayoutStrategy<never, string, unknown>,
-    children,
-  );
-  if (!halves) return false;
-  for (const [id, rect] of halves) placements.set(id as NodeId, rect);
-  trace('layout', `split preview: ${sourceId} into ${split.ontoId} ${split.axis}/${split.edge}`);
-  return true;
-}
-
-/**
  * Suppress affordances the lock forbids so a gutter the user can see but
  * not drag never renders. Complements the dispatch guard, which also covers
  * a custom affordance renderer bypassing this path.
@@ -108,7 +59,7 @@ function permitted(s: HostState, affordances: Affordance[]): Affordance[] {
 export function compute(s: HostState): ContainerLayout {
   s.collapsed = collapseKey(s);
   s.cachedChildren = new Set(s.store.getChildren(s.parentId).map((c) => c.id));
-  const node = s.store.getNodeTruth(s.parentId);
+  const node = s.store.getNode(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;
   // A flow container needs no measurement or strategy result.
@@ -134,7 +85,8 @@ export function compute(s: HostState): ContainerLayout {
   const preview = projected && incoming ? { ...projected, insertItem: incoming } : projected;
   const items = visibleItems(s);
   const options = (container.config ?? {}) as Record<string, unknown>;
-  const state = currentState(s, strategy, items, options);
+  const state =
+    container.state === undefined ? strategy.initialState?.(items, options) : container.state;
   if (preview && !preview.split && strategy.getDropPreview) {
     // A cell drop patches an existing child in place and appends an arrival.
     const from = preview.cell ? items.findIndex((item) => item.id === preview.insertId) : -1;
@@ -170,17 +122,13 @@ export function compute(s: HostState): ContainerLayout {
     }
   }
 
-  let result = runStrategy(s, viewport, strategy, state, preview ?? undefined);
-  const split = preview?.split
-    ? applySplitPreview(s, result.placements, preview.insertId, preview.split)
-    : true;
-  if (!split) result = runStrategy(s, viewport, strategy, state);
+  const result = runStrategy(s, viewport, strategy, state, preview ?? undefined);
   const out: ContainerLayout = {
     placements: result.placements,
     affordances: permitted(s, result.affordances),
     unplaced: result.unplaced ?? [],
     viewport,
-    isPreview: preview?.split ? split : (result.isPreview ?? false),
+    isPreview: result.isPreview ?? false,
     mode: 'placed',
     scroll: s.scroll,
     view: s.view,

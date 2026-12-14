@@ -16,7 +16,7 @@ export function cellAt(
   point: { x: number; y: number },
   sourceId?: NodeId,
 ): { col: number; row: number } | undefined {
-  const node = s.store.getNodeTruth(s.parentId);
+  const node = s.store.getNode(s.parentId);
   const container = node?.container;
   const viewport = s.viewport;
   if (!container || !viewport || node.hints?.render === 'flow') return undefined;
@@ -30,7 +30,7 @@ export function cellAt(
     point,
     ...(sourceId !== undefined ? { sourceId } : {}),
     ...(incoming ? { insertItem: incoming } : {}),
-    state: s.store.getContainerState(s.parentId),
+    state: container.state,
   });
 }
 

@@ -27,6 +27,8 @@ export class Machine<S extends string, E extends string = string> {
   state: S;
   private readonly def: MachineDef<S, E>;
   private readonly subs = new Set<MachineSubscriber<S, E>>();
+  private readonly pending: { next: S; prev: S; event: E }[] = [];
+  private delivering = false;
 
   constructor(def: MachineDef<S, E>) {
     this.def = def;
@@ -42,17 +44,34 @@ export class Machine<S extends string, E extends string = string> {
     if (next === undefined) return false;
     const prev = this.state;
     this.state = next;
-    if (this.def.onEnter && Object.hasOwn(this.def.onEnter, next)) {
-      this.def.onEnter[next]?.(this);
-    }
-    for (const fn of [...this.subs]) {
-      try {
-        fn(next, prev, event);
-      } catch (error) {
-        trace('store', `machine subscriber threw after ${prev} → ${next}`, error);
+    this.pending.push({ next, prev, event });
+    const outermost = !this.delivering;
+    this.delivering = true;
+    try {
+      if (this.def.onEnter && Object.hasOwn(this.def.onEnter, next)) {
+        this.def.onEnter[next]?.(this);
       }
+    } finally {
+      if (outermost) this.deliver();
     }
     return true;
+  }
+
+  private deliver(): void {
+    try {
+      for (const { next, prev, event } of this.pending) {
+        for (const fn of [...this.subs]) {
+          try {
+            fn(next, prev, event);
+          } catch (error) {
+            trace('store', `machine subscriber threw after ${prev} → ${next}`, error);
+          }
+        }
+      }
+    } finally {
+      this.pending.length = 0;
+      this.delivering = false;
+    }
   }
 
   private next(event: E): S | undefined {
@@ -62,9 +81,10 @@ export class Machine<S extends string, E extends string = string> {
   }
 
   subscribe(fn: MachineSubscriber<S, E>): () => void {
-    this.subs.add(fn);
+    const subscriber: MachineSubscriber<S, E> = (next, prev, event) => fn(next, prev, event);
+    this.subs.add(subscriber);
     return () => {
-      this.subs.delete(fn);
+      this.subs.delete(subscriber);
     };
   }
 }

@@ -40,12 +40,12 @@ export type CollapsePolicy = (input: CollapseInput) => CollapseAnswer | null | u
 
 /** Whether `id` is a container none of whose children would reach layout. */
 export function isEmptyContainer(store: Store, id: NodeId): boolean {
-  const container = store.getNodeTruth(id)?.container;
+  const container = store.getNode(id)?.container;
   if (!container) return false;
   // Runs for every target under the cursor on each hover sample, so it stops
   // at the first shown child rather than building the child list.
   for (const cid of container.childOrder) {
-    if (store.getNodeTruth(cid)?.lifecycle.state === 'visible') return false;
+    if (store.getNode(cid)?.lifecycle.state === 'visible') return false;
   }
   return true;
 }

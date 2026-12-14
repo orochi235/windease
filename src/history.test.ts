@@ -5,6 +5,22 @@ import { deserialize, type SerializedStore, Store, serialize } from './index.js'
 import { asNodeId } from './node.js';
 
 describe('HistoryController', () => {
+  it('preserves a clear performed by a failed restore', () => {
+    const h = new HistoryController<number>();
+    for (const entry of [1, 2, 3]) h.push(entry);
+    expect(() =>
+      h.undo(() => {
+        expect(h.canUndo()).toBe(false);
+        expect(h.canRedo()).toBe(false);
+        h.clear();
+        throw new Error('switched documents');
+      }),
+    ).toThrow('switched documents');
+    expect(h.current()).toBeUndefined();
+    expect(h.canUndo()).toBe(false);
+    expect(h.canRedo()).toBe(false);
+  });
+
   it('push then undo returns the prior snapshot; canRedo becomes true', () => {
     const h = new HistoryController<number>();
     h.push(1);

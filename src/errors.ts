@@ -68,8 +68,8 @@ export class NodeNotFoundError extends WindeaseError {
 }
 
 /**
- * An id already in the store was added again. Hydrating a snapshot into a
- * non-empty store is the usual cause.
+ * A node ID was repeated during registration or grafting, or appeared more
+ * than once in an incoming snapshot.
  * @group Errors
  */
 export class DuplicateNodeError extends WindeaseError {
