@@ -143,6 +143,9 @@ export function usePublishGeometry(
       }
       childrenWritten.current.clear();
       if (changed) registry.commit();
+      // Restore any entries shared with a surviving renderer once this
+      // element's measurement registration has been torn down.
+      if (changed) queueMicrotask(() => registry.refreshFlowGeometry());
     };
   }, [enabled, registry]);
 

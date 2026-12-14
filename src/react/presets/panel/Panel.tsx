@@ -26,8 +26,8 @@ export interface PanelProps extends CommonBindingProps, PresentationalProps, Aff
    *  capability added directly to this node also supports nested presets.
    *  `config` reconciles the way `<Zone config>` does. */
   container?: { strategyId: string; config?: unknown };
-  /** When true, wraps the panel's rendered content in a DragHandle so the
-   *  user can drag this panel to another acceptsDrops target. */
+  /** When true, the panel's own shell is a grip for dragging it to another
+   *  acceptsDrops target. */
   draggable?: boolean;
   /**
    * Makes this panel's placement controlled: a seam drag hands the bag it
