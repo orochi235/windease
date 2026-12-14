@@ -94,6 +94,39 @@
    "at": "2026-12-14T20:43:52.182Z",
    "matcher": "claude-opus-5-5",
    "findings": 11
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4484766,
+   "minutes": 2.7102333333333335,
+   "at": "2026-12-14T21:29:17.926Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.45014259999999995,
+   "minutes": 2.7647999999999997,
+   "at": "2026-12-14T21:32:06.406Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.44722130000000004,
+   "minutes": 2.6864333333333335,
+   "at": "2026-12-14T21:34:48.784Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
   }
  ],
  "defects": [
@@ -162,7 +195,9 @@
     2,
     3,
     6,
-    8
+    8,
+    9,
+    11
    ],
    "sources": {
     "codex": [
@@ -170,7 +205,9 @@
      2,
      3,
      6,
-     8
+     8,
+     9,
+     11
     ]
    },
    "fix": [
@@ -289,7 +326,10 @@
     3,
     5,
     6,
-    7
+    7,
+    9,
+    10,
+    11
    ],
    "sources": {
     "codex": [
@@ -298,7 +338,10 @@
      3,
      5,
      6,
-     7
+     7,
+     9,
+     10,
+     11
     ]
    }
   },
@@ -461,7 +504,8 @@
    "fix": [
     "src/split.ts",
     "src/layout/grid.ts",
-    "src/split-fit.ts"
+    "src/split-fit.ts",
+    "src/layout/grid/geometry.ts"
    ],
    "size": "design",
    "cause": "preflight assumes the available extent determines cell size",
@@ -474,7 +518,10 @@
     5,
     6,
     7,
-    8
+    8,
+    9,
+    10,
+    11
    ],
    "sources": {
     "codex": [
@@ -484,7 +531,10 @@
      5,
      6,
      7,
-     8
+     8,
+     9,
+     10,
+     11
     ]
    }
   },
@@ -991,13 +1041,15 @@
    "sightings": [
     6,
     7,
-    8
+    8,
+    10
    ],
    "sources": {
     "codex": [
      6,
      7,
-     8
+     8,
+     10
     ]
    }
   },
@@ -1040,12 +1092,18 @@
    "firstOccasion": 7,
    "sightings": [
     7,
-    8
+    8,
+    9,
+    10,
+    11
    ],
    "sources": {
     "codex": [
      7,
-     8
+     8,
+     9,
+     10,
+     11
     ]
    }
   },
@@ -1138,12 +1196,249 @@
      8
     ]
    }
+  },
+  {
+   "id": "D44",
+   "claim": "Strict grid reconfiguration accepts a spanning pane that the grid layout will then discard",
+   "where": "src/split.ts:455 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "Reconfigure a root with one visible child whose placement spans two rows and whose minimum height is 100px. Add a pane with a two-column grid in overflowMode 'unplaced', giving it 120px of height and no gap. Tiling reserves both children and the checker allows two 50px rows. The layout computes a 100px floor per row, keeps one row, and discards the spanning child. Strict admission should reject a split that will discard that child.",
+   "fix": [
+    "src/split-fit.ts"
+   ],
+   "size": "function",
+   "cause": "admission checks cell reservations before pixel overflow filtering",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Strict strip admission approves a pane that the strip's pixel-overflow handling then withholds",
+   "where": "src/split.ts:516 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "Wrap an existing pane with preferred width 120px in a 150px-wide x split using overflowMode 'unplaced', with a strict width floor of 50px per pane. The floor check approves 100px, but strip admits the first pane at 120px and withholds the new 50px pane. Flattening into the same overflow mode or splitting into a new strip with splitInto likewise budgets floors without checking which panes the strip will admit.",
+   "size": "function",
+   "cause": "floor sum ignores the strip's intrinsic-size admission",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Strict strip split can draw a shaped pane below its cross-axis floor",
+   "where": "src/split.ts:516 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "Wrap a pane with aspect 4 in a 200px by 100px x split, with crossAlign 'center' and strict minimum size 80px by 60px. The row check approves it and the equal-width layout gives the original pane 100px of width, but its aspect produces a height of 25px. Strict admission should refuse when the resulting cross-axis size undershoots the floor.",
+   "size": "function",
+   "cause": "cross-axis admission assumes every pane stretches",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A registration listener can interrupt a split after its first mutation, leaving the tree partly changed",
+   "where": "src/split.ts:556 (splitNode)",
+   "severity": "medium",
+   "scenario": "A host removes a newly registered group in a synchronous node.registered listener, for example when it no longer has a renderer for that group. During a strict wrap, the split has already raised the target's hints and permits the listener's unregister. applyWrap then calls showNode on the absent group and throws, leaving the raised hints behind. The split should protect its in-flight structural changes from synchronous listener mutations as moveNode does.",
+   "fix": [
+    "src/store/store.ts"
+   ],
+   "size": "function",
+   "cause": "structural guard checks entry without covering the composite operation",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Strict root split budgets retained fixed panes at their uncapped width instead of their capped width",
+   "where": "src/split.ts:349 (retainedFloors)",
+   "severity": "medium",
+   "scenario": "A retained strip child has placement.size.w of 200px and hints.maxSize.w of 100px. Reconfigure its 180px-wide root with one new pane whose strict width floor is 80px. The checker budgets 280px and refuses, although strip caps the retained extent at 100px and leaves 80px for the new pane.",
+   "size": "line",
+   "cause": "fixed extent is budgeted before applying the pane's ceiling",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Dissolving a group that holds a zoomed stack tab loses the stack's zoom",
+   "where": "src/split.ts:678 (selectedSlot)",
+   "severity": "medium",
+   "scenario": "In a stack with tabs A and B, set both `activeId` and `zoom` to A and split A into a wrapper. The wrapper becomes active but zoom still names A, which is now a grandchild. The stack returns to its ordinary header/body layout. The wrapper should inherit zoom, and a sole survivor of a zoomed wrapper should receive it on unsplit. The existing `splitInto` path transfers both keys.",
+   "size": "function",
+   "cause": "stack slot transfer records only activeId",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Strict grid split assumes every tiled pane survives the grid's pixel row cap, so it accepts panes that the cap then drops",
+   "where": "src/split.ts:448 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "A one-column root grid has a pane in row 0 spanning two rows, with a 100px minimum height. Split the root to append a new pane under `overflowMode: 'unplaced'` with a 150px-high slot and no gap. Tiling puts the new pane in row 2, and the split check divides the old pane's floor across its span, so 3 × 50px fits. Grid applies its 100px minimum to each row and prunes the rows, leaving the new pane unplaced. Strict admission should account for that second capacity pass.",
+   "fix": [
+    "src/split-fit.ts"
+   ],
+   "size": "function",
+   "cause": "the fit check stops at tiling and uses a different row floor",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Strict root strip split budgets fixed panes at their full size, so it rejects splits that would fit once the strip shrinks those panes",
+   "where": "src/split.ts:349 (retainedFloors)",
+   "severity": "medium",
+   "scenario": "A 200px-wide root strip contains a pane with `placement.size.w = 180` and `hints.minSize.w = 50`. Strictly add a pane with an 80px floor. Admission treats 180px as a hard floor and refuses a 260px requirement, but the strip's ordinary sizing compresses the existing pane to 120px and gives the new pane 80px. Both floors fit and the operation should succeed.",
+   "size": "function",
+   "cause": "requested pixel extent is counted as a hard minimum",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Unsplit can leave the sole surviving pane on the wrong page",
+   "where": "src/split.ts:794 (unsplitNode)",
+   "severity": "medium",
+   "scenario": "In a headless assigned-page container, a nested group uses the default page 0. Its sole child has `placement.page: 1` in the nested group. Dissolve the group. The placement merge keeps the child's old page because the outer group had no explicit `page` key, and the survivor disappears from the page where the group was visible. The survivor should inherit the outer slot's default page 0.",
+   "size": "function",
+   "cause": "slot restoration clears only size, share and span",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Flatten silently ignores the split config the caller supplies",
+   "where": "src/split-types.ts:32 (SplitInput)",
+   "severity": "low",
+   "scenario": "Request an x split with `config: { gap: 12 }` under an x strip with zero gap. The new panel flattens into that strip and the gap stays zero. The same request under a y strip creates a wrapper and applies the gap. The declared options should express whether the caller requires a wrapper to apply its config.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "design",
+   "cause": "config applies only when the implicit mode writes a container",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Switching a capped root strip to a row-capped grid can install an invalid layout",
+   "where": "src/split.ts:195 (becomeContainer)",
+   "severity": "medium",
+   "scenario": "Start with a root strip configured with `maxItems: 6`. Split it into a grid with `config: { maxRows: 2 }`. Each strategy's supplied config is valid on its own. The non-strict split changes the strategy and merges the old cap into the new config, so every subsequent grid layout throws invalid-grid-config. The strict path encounters the same incompatible combination before mutation.",
+   "size": "function",
+   "cause": "strategy-specific caps survive reconfiguration through config merge",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1531,
- "reviewAt": "969181d067caa69cb6b713f20f014d8d5827cd22",
+ "reviewAt": "c370d59e14403b0ddf57b42aaed003189a138cb1",
  "fixMoves": [
   {
    "run": 13,
@@ -1157,6 +1452,13 @@
    "after": 6,
    "from": "beeccba3bbd0202985adae715c593299ed34b6c7",
    "to": "ae5146bb5d230424aa5087cf32a5926a2023b637",
+   "changed": true
+  },
+  {
+   "run": 105,
+   "after": 8,
+   "from": "969181d067caa69cb6b713f20f014d8d5827cd22",
+   "to": "901abb43d6c674b4184e196cc54da3bf32509563",
    "changed": true
   }
  ],
@@ -1195,6 +1497,24 @@
    "after": 8,
    "from": "969181d067caa69cb6b713f20f014d8d5827cd22",
    "to": "969181d067caa69cb6b713f20f014d8d5827cd22",
+   "changed": false
+  },
+  {
+   "id": "D15",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "901abb43d6c674b4184e196cc54da3bf32509563",
+   "to": "c370d59e14403b0ddf57b42aaed003189a138cb1",
+   "changed": false
+  },
+  {
+   "id": "D39",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "c370d59e14403b0ddf57b42aaed003189a138cb1",
+   "to": "c370d59e14403b0ddf57b42aaed003189a138cb1",
    "changed": false
   }
  ]

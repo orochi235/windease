@@ -1,0 +1,173 @@
+{
+ "run": 130,
+ "areas": [
+  {
+   "area": "core.split-snapshot",
+   "ledgerCommit": "47810625ac05fef20515efa92473d53c0495aa56",
+   "size": 10,
+   "batches": [
+    {
+     "n": 1,
+     "on": "c370d59e14403b0ddf57b42aaed003189a138cb1",
+     "defects": [
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/split-fit.ts"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/split-fit.ts"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/store/store.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] (scour): fixed b1ed5ffaac (guided)",
+       "sha": "b1ed5ffaac"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] (scour): fixed b1ed5ffaac (guided)",
+       "sha": "b1ed5ffaac"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] (scour): fixed b1ed5ffaac (guided)",
+       "sha": "b1ed5ffaac"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] (scour): fixed b1ed5ffaac (guided)",
+       "sha": "b1ed5ffaac"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] (scour): fixed b1ed5ffaac (guided)",
+       "sha": "b1ed5ffaac"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] (scour): fixed b1ed5ffaac (guided)",
+       "sha": "b1ed5ffaac"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] (scour): fixed b1ed5ffaac (guided)",
+       "sha": "b1ed5ffaac"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] (scour): fixed b1ed5ffaac (guided)",
+       "sha": "b1ed5ffaac"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] (scour): fixed b1ed5ffaac (guided)",
+       "sha": "b1ed5ffaac"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] (scour): fixed b1ed5ffaac (guided)",
+       "sha": "b1ed5ffaac"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour130-core.split-snapshot-b1",
+     "verify": {
+      "ok": true,
+      "files": 6,
+      "testFiles": {
+       "failed": 0,
+       "passed": 169,
+       "total": 169
+      },
+      "tip": "aebdcd0666f6db2ff480f92ec68b35a87dccda15"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 5.151783333333333,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "c370d59e14403b0ddf57b42aaed003189a138cb1",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T21:36:06.582Z"
+}
