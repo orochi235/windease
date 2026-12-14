@@ -49,7 +49,7 @@ const PIXEL_APPS = [
  * Launcher3 divides the workspace into cells rather than fixing their size,
  * so these grids do too. The hotseat takes apps only.
  */
-function pixelHome(page: PresetNode[]): Halves {
+function pixelHome(page: PresetNode[], weather = { cols: 4, rows: 2 }): Halves {
   return {
     mechanics: {
       id: 'launcher',
@@ -60,7 +60,7 @@ function pixelHome(page: PresetNode[]): Halves {
           id: 'page',
           kind: 'group',
           strategy: 'grid',
-          config: { cols: 4, maxRows: 5, gap: 8, reorder: true },
+          config: { cols: 4, maxRows: 5, fill: false, gap: 8, reorder: true },
           item: APP,
         },
         {
@@ -90,7 +90,15 @@ function pixelHome(page: PresetNode[]): Halves {
       children: {
         page,
         hotseat: icons('dock', 4, ['Phone', 'Messages', 'Chrome', 'Camera']),
-        picker: [widget('widget-weather', 4, 2, 'Weather 4×2'), tile('new-app', 1, 1, 'Recorder')],
+        picker: [
+          widget(
+            'widget-weather',
+            weather.cols,
+            weather.rows,
+            `Weather ${weather.cols}×${weather.rows}`,
+          ),
+          tile('new-app', 1, 1, 'Recorder'),
+        ],
       },
     },
   };
@@ -160,7 +168,7 @@ export const PIXEL_PRESETS: Preset[] = [
       description:
         'A Pixel Launcher home screen, four columns by five rows, with an app icon in every one of its 20 cells and the four-app hotseat below. Users long-press an icon to drag it around, and dropping one icon on another makes a folder.',
       viewport: { w: 412, h: 915 },
-      ...pixelHome(placed(icons('app', 20, PIXEL_APPS), 4)),
+      ...pixelHome(icons('app', 20, PIXEL_APPS)),
     },
     PIXEL_CSS,
     { 'widget-weather': 'px-widget', picker: 'px-picker' },
@@ -174,10 +182,10 @@ export const PIXEL_PRESETS: Preset[] = [
       description:
         'A Pixel Launcher home screen, four columns by five rows, with three app icons along the top row and a clock widget two rows tall across the full width beneath them. A new widget needs an empty rectangle of cells in its own shape, not just enough empty cells, and widgets can be resized after they are placed.',
       viewport: { w: 412, h: 915 },
-      ...pixelHome([
-        ...placed(icons('app', 3, PIXEL_APPS), 4),
-        at(widget('clock-4x2', 4, 2, 'Clock'), 0, 1),
-      ]),
+      ...pixelHome(
+        [...placed(icons('app', 3, PIXEL_APPS), 4), at(widget('clock-4x2', 4, 2, 'Clock'), 0, 1)],
+        { cols: 3, rows: 3 },
+      ),
     },
     PIXEL_CSS,
     { 'clock-4x2': 'px-widget', 'widget-weather': 'px-widget', picker: 'px-picker' },

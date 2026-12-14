@@ -3,7 +3,8 @@ import { pageStrategy } from '../../../layout/page.js';
 import { stripStrategy } from '../../../layout/strip/index.js';
 import type { LayoutStrategy } from '../../../layout-types.js';
 import type { Scenario } from '../../invariants.js';
-import { type Preset, presetNodes, presetScenario } from '../../preset.js';
+import { type Preset, presetNodes, presetScenario, presetToStore } from '../../preset.js';
+import { layoutTree } from '../../tree-scenarios/layout-tree.js';
 import { EXCEL_PRESETS } from './excel.js';
 import { GRAFANA_PRESETS } from './grafana.js';
 import { IOS_PRESETS } from './ios.js';
@@ -43,7 +44,18 @@ export function gridContainerIds(preset: Preset): string[] {
     .map(({ node }) => node.id);
 }
 
-/** Every grid container of every preset, flattened to a strategy scenario. */
+/** Each placed grid container of every preset at the size its parent gives it. */
 export function presetGridScenarios(): Scenario[] {
-  return PRESETS.flatMap((p) => gridContainerIds(p).map((id) => presetScenario(p, id)));
+  return PRESETS.flatMap((preset) => {
+    const grids = new Set(gridContainerIds(preset));
+    const { passes } = layoutTree(
+      presetToStore(preset),
+      preset.mechanics.id,
+      preset.viewport,
+      GRID_STRATEGIES,
+    );
+    return passes
+      .filter(({ id }) => grids.has(id))
+      .map(({ id, box }) => presetScenario(preset, id, { w: box.w, h: box.h }));
+  });
 }
