@@ -44,6 +44,8 @@ section below.
   off sticky panes. Reveal handles keep their visible grips accessible and
   check live workspace resize locks before opening a root.
 
+- Controlled insert proposals include `ChildOrderChange.clearsCell` when the
+  host needs to release a pane’s fixed grid cell alongside its new order.
 - Reveal handles use the current threshold on release, and frozen panes keep
   their hit targets clear of padded seams. Keyboard navigation follows current
   pane positions and preserves focus inside shadow roots.

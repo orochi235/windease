@@ -236,13 +236,15 @@ it *would* have produced and writes nothing:
 <Container
   parentId={zoneId}
   chrome={chrome}
-  onChildOrderChange={(next, { movedId, fromParentId, toParentId }) => {
+  onChildOrderChange={(next, { movedId, clearsCell }) => {
     myStore.setWorkspaceOrder(next); // your state, your persistence
+    if (clearsCell) myStore.clearWorkspaceCell(movedId);
   }}
 />
 ```
 
-Commit it and re-render; the binding reconciles to whatever you declare next.
+Commit the order and any grid cell change, then re-render. `clearsCell` asks
+you to remove `placement.cell` so the pane follows the new order.
 Two things to know:
 
 - **Controlled means the store is not written at all.** If either side of a

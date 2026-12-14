@@ -84,6 +84,25 @@ describe('controlled child order', () => {
     expect(orderOf(s, Z1)).toEqual(['a', 'b', 'c']);
   });
 
+  it('asks the host to release a fixed cell without writing the store', async () => {
+    const s = buildStore();
+    const moved = asNodeId('c');
+    const cell = { col: 1, row: 1 };
+    s.patchPlacement(moved, { cell });
+    const c = new DragController(s);
+    const commit = vi.fn();
+    c.registerOrderControl(Z1, commit);
+    await dropOnto(c, moved, Z1, 0);
+    expect(commit).toHaveBeenCalledExactlyOnceWith(['c', 'a', 'b'], {
+      movedId: moved,
+      fromParentId: Z1,
+      toParentId: Z1,
+      clearsCell: true,
+    });
+    expect(s.getPlacement(moved).cell).toEqual(cell);
+    expect(orderOf(s, Z1)).toEqual(['a', 'b', 'c']);
+  });
+
   it('still commits normally for an uncontrolled parent', async () => {
     const s = buildStore();
     const c = new DragController(s);

@@ -2,6 +2,7 @@ import { createNode } from '../constructors.js';
 import { readDropConfig, type WrapConfig } from '../container-config.js';
 import type { NodeId } from '../node.js';
 import { STACK_STRATEGY_ID, type Store } from '../store/index.js';
+import { FILL_NEW_WRAPPER, type WrapperMoveOptions } from '../store/options.js';
 import { trace } from '../trace.js';
 
 /** Container keys a split drop's new group takes from the container it splits. */
@@ -84,7 +85,7 @@ function wrapInPlace(store: Store, nodeId: NodeId, id: NodeId, wrap: WrapConfig)
   const parentId = node?.membership?.parentId;
   if (parentId === undefined) return;
   const at = store.getNodeTruth(parentId)?.container?.childOrder.indexOf(nodeId) ?? -1;
-  const { minSize, maxSize, preferredSize, aspect, turn } = node?.hints ?? {};
+  const { minSize, maxSize, preferredSize, aspect } = node?.hints ?? {};
   store.registerNode(
     createNode({
       id,
@@ -95,7 +96,6 @@ function wrapInPlace(store: Store, nodeId: NodeId, id: NodeId, wrap: WrapConfig)
         ...(maxSize ? { maxSize } : {}),
         ...(preferredSize ? { preferredSize } : {}),
         ...(aspect !== undefined ? { aspect } : {}),
-        ...(turn !== undefined ? { turn } : {}),
       },
       container: {
         strategyId: wrap.strategyId,
@@ -111,6 +111,7 @@ function wrapInPlace(store: Store, nodeId: NodeId, id: NodeId, wrap: WrapConfig)
   );
   store.showNode(id);
   if (at >= 0) store.reorderInParent(id, at);
-  store.moveNode(nodeId, id);
+  const fill: WrapperMoveOptions = { [FILL_NEW_WRAPPER]: id };
+  store.moveNode(nodeId, id, undefined, fill);
   trace('dnd', `drop: wrapped ${nodeId} in ${wrap.strategyId} ${id}`);
 }

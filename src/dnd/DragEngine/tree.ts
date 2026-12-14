@@ -93,22 +93,21 @@ export function landingIndexFor(
   world: DropWorld,
   dragging: NodeId | undefined,
   targetId: NodeId,
-  seam: number,
-): number {
+  seam: number | undefined,
+): number | undefined {
   const { store } = world;
   const order = store.getNodeTruth(targetId)?.container?.childOrder;
   if (dragging === undefined || !order) return seam;
   const pinnedIndexOf = (id: NodeId) => store.getPinnedIndex(id);
   if (!order.some((id) => id !== dragging && pinnedIndexOf(id) !== null)) return seam;
   const spliced = order.filter((id) => id !== dragging);
-  const at = Math.max(
-    0,
-    Math.min(orderIndexOfSeam(store, targetId, dragging, seam), spliced.length),
-  );
+  const asked =
+    seam === undefined ? spliced.length : orderIndexOfSeam(store, targetId, dragging, seam);
+  const at = Math.max(0, Math.min(asked, spliced.length));
   spliced.splice(at, 0, dragging);
   const landed = placeRespectingPins(spliced, dragging, at, pinnedIndexOf).indexOf(dragging);
   const back = landed === at ? seam : seamOfOrderIndex(store, targetId, dragging, landed);
-  if (back !== seam) trace('dnd', `hover ${targetId}: index ${seam} → ${back} (pinned)`);
+  if (back !== seam) trace('dnd', `hover ${targetId}: ${seam ?? 'append'} → ${back} (pinned)`);
   return back;
 }
 

@@ -237,7 +237,8 @@ interface StoreContainerProps extends ContainerBoxProps {
   /**
    * Take ownership of this container's child order. When set, a drop that
    * would change the order calls this with the order it *would* have produced
-   * instead of writing it — commit it to your own store and re-render.
+   * instead of writing it — commit it to your own store and re-render. A
+   * proposal with `clearsCell` also releases the moved pane’s fixed grid cell.
    *
    * The controlled counterpart to `preserveStoreOrder`, which keeps a drop
    * without telling the host about it. Only library-mediated gestures are

@@ -349,6 +349,24 @@ describe('DragEngine', () => {
     });
   });
 
+  it('ignores a retained target when its deeper store node has been removed', () => {
+    const s = buildStore();
+    const outer = asNodeId('z2');
+    const inner = asNodeId('inner');
+    s.registerNode(
+      createNode({ id: inner, parentId: outer, container: { strategyId: 'strip', config: {} } }),
+    );
+    const e = new DragEngine(s);
+    e.addDropTarget(outer, at(SQUARE));
+    e.addDropTarget(inner, at(SQUARE, { depth: () => 1 }));
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.targetId).toBe(inner);
+    s.unregisterNode(inner);
+    e.updateHoverByPoint(51, 51);
+    expect(e.state()?.hover).toMatchObject({ targetId: outer, accepted: true });
+  });
+
   it('unregistering a target takes it out of the hit test', () => {
     const s = buildStore();
     const e = new DragEngine(s);
@@ -588,7 +606,8 @@ describe('DragEngine — auto-scroll', () => {
     expect(by).toHaveBeenCalledWith(0, 8);
     by.mockClear();
     e.updateHoverByPoint(105, 105);
-    expect(by).not.toHaveBeenCalled();
+    expect(by).toHaveBeenCalledWith(8, 8);
+    by.mockClear();
     e.updateHoverByPoint(50, 150);
     e.updateHoverByPoint(50, 105);
     expect(by).not.toHaveBeenCalled();

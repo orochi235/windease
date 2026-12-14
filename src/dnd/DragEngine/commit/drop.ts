@@ -1,5 +1,6 @@
 import type { NodeId } from '../../../node.js';
 import type { Store } from '../../../store/index.js';
+import { stackKeepsDestination } from '../../../store/wrap.js';
 import { dockNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { commitControlled } from '../../controlledOrder.js';
@@ -53,6 +54,7 @@ export function commitDrop(
     if (parent !== undefined && from) {
       try {
         store.transact(() => {
+          if (!stackKeepsDestination(store, draggingId, parent)) return;
           dockNode(store, draggingId, parent, { from });
           store.setActiveChild(parent, draggingId);
         }, 'dockStack');

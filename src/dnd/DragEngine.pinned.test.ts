@@ -25,6 +25,7 @@ function build(): Store {
     ['b', Z2],
   ] as const) {
     s.registerNode(createNode({ kind: 'panel', id: asNodeId(id), parentId: parent }));
+    s.showNode(asNodeId(id));
   }
   s.setPinned(asNodeId('head'), 0);
   return s;
@@ -73,6 +74,29 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
 
   it('leaves an index no pin holds as the pointer gave it', () => {
     expect(hoverAt(build(), 'p', 2).state()?.hover?.insertIndex).toBe(2);
+  });
+
+  it('previews implicit append in front of a pinned last pane', () => {
+    const s = build();
+    s.setPinned(asNodeId('head'), 2);
+    const e = new DragEngine(s);
+    e.addDropTarget(Z2, { bounds: () => SQUARE, getDropIntent: () => undefined });
+    e.tryBegin(asNodeId('a'));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover).toMatchObject({ insertIndex: 1, accepted: true });
+    e.drop();
+    expect(s.getNodeTruth(Z2)?.container?.childOrder).toEqual(['b', 'a', 'head']);
+  });
+
+  it('reports the only visible seam when the target has only a hidden pin', () => {
+    const s = build();
+    s.unregisterNode(asNodeId('a'));
+    s.unregisterNode(asNodeId('b'));
+    s.hideNode(asNodeId('head'));
+    const e = hoverAt(s, 'p', 0);
+    expect(e.state()?.hover).toMatchObject({ insertIndex: 0, intent: { index: 0 } });
+    e.drop();
+    expect(s.getNodeTruth(Z2)?.container?.childOrder).toEqual(['head', 'p']);
   });
 
   it('lets the pinned child itself be dragged to any slot', () => {
