@@ -109,9 +109,10 @@ function ceilingOf(read: Read, id: NodeId, axis: 'x' | 'y'): number {
 
 /** A seam moves both roots' edges, so a `lock.resize` on either freezes it. */
 function resizeLocked(
+  read: Read,
   seam: WorkspaceSeam,
-  seams: readonly WorkspaceSeam[],
-  locked: (id: NodeId) => boolean,
+  seams: readonly WorkspaceSeam[] = [seam],
+  locked = (id: NodeId) => read(id)?.lock?.resize === true,
 ): boolean {
   const sized = sizedOf(seam);
   return seams.some(
@@ -207,9 +208,9 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
       axis.hiddenNeighbor = true;
       continue;
     }
-    axis.visibleNeighbor = true;
     const g = resolveSeam(input, seam, read);
     if (!g) continue;
+    axis.visibleNeighbor = true;
     geometries.set(seam, g);
     const sizesAfter = seam.sizes === 'after';
     axis.min = Math.max(axis.min, sizesAfter ? g.total - g.max : g.min);
@@ -360,7 +361,7 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
   for (const seam of input.seams) {
     const g = geometries.get(seam);
     const axis = limits.get(sizedOf(seam))?.[seam.axis];
-    const locked = resizeLocked(seam, input.seams, (id) => read(id)?.lock?.resize === true);
+    const locked = resizeLocked(read, seam, input.seams);
     const constrained = g && axis && constrainSeam(g, axis, read);
     if (constrained && !locked) affordances.push(seamAffordance(input, constrained, read));
     const reveal = g || locked ? undefined : revealAffordance(input, seam, read);
@@ -414,7 +415,9 @@ export function dispatchWorkspaceSeam(
   const read: Read = (id) => input.store.getNodeTruth(id);
   if (event.kind !== 'drag' || zoomedOf(input, read) !== undefined) return;
   const seam = input.seams.find((s) => seamId(s) === event.affordanceId);
-  if (!seam || resizeLocked(seam, input.seams, (id) => input.store.isLocked(id, 'resize'))) return;
+  if (!seam || resizeLocked(read, seam, input.seams, (id) => input.store.isLocked(id, 'resize'))) {
+    return;
+  }
   const { limits, geometries } = workspaceSizing(input, read);
   const raw = geometries.get(seam);
   const axis = limits.get(sizedOf(seam))?.[seam.axis];

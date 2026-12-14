@@ -487,7 +487,7 @@ describe('arrangeWorkspace — a sized root whose neighbor is hidden', () => {
     });
   });
 
-  it.each([true, false])('lets fill override another seam sizing the same axis (%s)', (flip) => {
+  it.each([true, false])('fills when the other seam has no measured overlap (%s)', (flip) => {
     const store = build();
     store.setHints(MAIN, { size: { w: 300 } });
     store.hideNode(SIDE);
