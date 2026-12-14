@@ -22,15 +22,14 @@ export type MachineSubscriber<S extends string, E extends string> = (
   event: E,
 ) => void;
 
-const SEND_OBSERVED = Symbol('sendObserved');
+const OBSERVE_TRANSITIONS = Symbol('observeTransitions');
 
-/** Report a transition immediately after the state changes, before subscribers. */
-export function sendObserved<S extends string, E extends string>(
+/** Observe an accepted transition before its entry callback and public subscribers. */
+export function observeTransitions<S extends string, E extends string>(
   machine: Machine<S, E>,
-  event: E,
-  observe: MachineSubscriber<S, E>,
-): boolean {
-  return machine[SEND_OBSERVED](event, observe);
+  observer: MachineSubscriber<S, E>,
+): () => void {
+  return machine[OBSERVE_TRANSITIONS](observer);
 }
 
 /**
@@ -44,6 +43,7 @@ export class Machine<S extends string, E extends string = string> {
   #state: S;
   private readonly def: MachineDef<S, E>;
   private readonly subs = new Set<MachineSubscriber<S, E>>();
+  private readonly observers = new Set<MachineSubscriber<S, E>>();
   private readonly pending: {
     next: S;
     prev: S;
@@ -66,10 +66,6 @@ export class Machine<S extends string, E extends string = string> {
   }
 
   send(event: E): boolean {
-    return this[SEND_OBSERVED](event);
-  }
-
-  [SEND_OBSERVED](event: E, observe?: MachineSubscriber<S, E>): boolean {
     const next = this.next(event);
     if (next === undefined) return false;
     const prev = this.state;
@@ -78,7 +74,15 @@ export class Machine<S extends string, E extends string = string> {
     const outermost = !this.delivering;
     this.delivering = true;
     try {
-      observe?.(next, prev, event);
+      for (const observer of [...this.observers]) {
+        const report = (error: unknown) =>
+          trace('store', `machine observer threw after ${prev} → ${next}`, error);
+        try {
+          catchRejection(observer(next, prev, event), report);
+        } catch (error) {
+          report(error);
+        }
+      }
       if (this.def.onEnter && Object.hasOwn(this.def.onEnter, next)) {
         catchRejection(this.def.onEnter[next]?.(this), (error) =>
           trace('store', `machine entry callback rejected after ${prev} → ${next}`, error),
@@ -114,6 +118,11 @@ export class Machine<S extends string, E extends string = string> {
     if (!Object.hasOwn(this.def.transitions, this.state)) return undefined;
     const row = this.def.transitions[this.state];
     return row && Object.hasOwn(row, event) ? row[event] : undefined;
+  }
+
+  [OBSERVE_TRANSITIONS](observer: MachineSubscriber<S, E>): () => void {
+    this.observers.add(observer);
+    return () => this.observers.delete(observer);
   }
 
   /** @internal Observe a transition before consumers, even if they subscribed first. */
@@ -156,8 +165,8 @@ class MachineView<S extends string, E extends string> extends Machine<S, E> {
     return this.#live.send(event);
   }
 
-  override [SEND_OBSERVED](event: E, observe?: MachineSubscriber<S, E>): boolean {
-    return this.#live[SEND_OBSERVED](event, observe);
+  override [OBSERVE_TRANSITIONS](observer: MachineSubscriber<S, E>): () => void {
+    return this.#live[OBSERVE_TRANSITIONS](observer);
   }
 
   override subscribeFirst(fn: MachineSubscriber<S, E>): () => void {

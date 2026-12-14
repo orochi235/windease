@@ -77,7 +77,18 @@ export function patchPlacement(
   patch: Record<string, unknown>,
   opts?: MutateOptions,
 ): void {
-  const prev = assertPlacementPatch(c, id, patch, opts).placement;
+  assertPlacementPatch(c, id, patch, opts);
+  applyPlacementPatch(c, id, patch);
+}
+
+/** Finish a prevalidated structural edit with the membership as it stands now. */
+export function applyPlacementPatch(
+  c: StoreCore,
+  id: NodeId,
+  patch: Record<string, unknown>,
+): void {
+  const prev = c.nodes.get(id)?.membership?.placement;
+  if (!prev) return;
   const { next, changes } = mergeFields(prev, patch);
   if (Object.keys(changes).length === 0) return;
   replaceMembership(c, id, (s) => ({ ...s, placement: next }));
