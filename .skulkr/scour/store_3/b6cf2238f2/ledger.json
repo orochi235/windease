@@ -1,0 +1,926 @@
+{
+ "area": "store_3",
+ "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+ "files": [
+  "src/store/store.ts",
+  "src/store/turn.ts",
+  "src/store/wrap.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.5188751,
+   "minutes": 2.9645833333333336,
+   "at": "2026-12-14T19:36:04.906Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.4616153,
+   "minutes": 2.2881,
+   "at": "2026-12-14T19:38:22.606Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.44381099999999996,
+   "minutes": 2.09,
+   "at": "2026-12-14T19:40:28.150Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Splitting onto a sibling pinned in the final slot throws after moving both panes",
+   "where": "src/store.ts:2124 (splitInto)",
+   "severity": "high",
+   "scenario": "A root has children [source, onto], with onto pinned at index 1. Split source onto onto. Both now belong to the new strip, the root has one child, and setPinned throws because index 1 is out of range. The transaction retains the new strip and both moves. The inherited pin should follow the replacement into the remaining slot.",
+   "size": "function",
+   "cause": "reuses the pre-split index after removing a sibling",
+   "confidence": "sure",
+   "fix": [
+    "src/store.split-into.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D1",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D1",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Splitting a pane onto its auto-pruning parent can leave a partial split",
+   "where": "src/store.ts:2070 (splitInto)",
+   "severity": "high",
+   "scenario": "A nested autoPrune container onto has one child source. Call splitInto(source, onto, { axis: 'x', edge: 'start', id: freshId }). The first move empties and prunes onto. The second move throws NodeNotFoundError after registering the strip and moving source. This input needs to be handled or refused before changing the tree.",
+   "size": "design",
+   "cause": "unchecked reverse ancestry across a move that coalesces its source",
+   "confidence": "sure",
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   },
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D2",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D2",
+     "sightings": [
+      1,
+      3
+     ]
+    }
+   },
+   "firstOccasion": 2
+  },
+  {
+   "id": "D3",
+   "claim": "Stacking a pane onto its auto-pruning parent deletes the onto pane",
+   "where": "src/store.ts:2018 (stackNodes)",
+   "severity": "medium",
+   "scenario": "A nested non-stack autoPrune container onto holds only source. Stack source onto onto. The operation moves onto into the new stack, then moves source out of onto. That second move prunes onto and can immediately unsplit the new stack, so the call returns without the promised two tabs and deletes one of the inputs.",
+   "size": "function",
+   "cause": "wrapping permits a source inside the target that prunes when emptied",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D3",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D3",
+     "sightings": [
+      1
+     ]
+    }
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Stacking onto a pinned pane displaces a neighboring pinned pane",
+   "where": "src/store.ts:1996 (stackNodes)",
+   "severity": "medium",
+   "scenario": "A parent has [onto, neighbor, other], with onto pinned at 0 and neighbor pinned at 1. Stack a source from another parent onto onto. The wrapper is routed past both pins into index 2. Removing onto shifts neighbor to 0 and the wrapper to 1, then clampPins records those swapped slots. The wrapper should take slot 0 and neighbor should retain slot 1.",
+   "size": "function",
+   "cause": "the retiring pane's pin still participates in wrapper insertion",
+   "confidence": "sure",
+   "fix": [
+    "src/store.stack.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D4",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D4",
+     "sightings": [
+      1,
+      2
+     ]
+    }
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Splitting or stacking a celled pane can drop the wrapper's grid cell",
+   "where": "src/store.ts:2017 (stackNodes), src/store.ts:2107 (splitInto)",
+   "severity": "medium",
+   "scenario": "A grid child with placement.cell occupies an explicit cell and appears before another child in childOrder. Stack or split a pane from another parent onto it. The wrapper starts with the cell copied, but reordering it from the tail to the onto index calls releaseCell. The wrapper then auto-places in the grid instead of inheriting the occupied cell.",
+   "size": "function",
+   "cause": "wrapper insertion uses public reordering that clears grid placement",
+   "confidence": "sure",
+   "fix": [
+    "src/store.split-into.test.ts",
+    "src/store.stack.test.ts"
+   ],
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D5",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D5",
+     "sightings": [
+      1,
+      2
+     ]
+    }
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D6",
+   "claim": "Split validation and layout can use different axes",
+   "where": "src/store.ts:2099 (splitInto)",
+   "severity": "medium",
+   "scenario": "Call splitInto with axis 'x', config { axis: 'y' }, and strict size { w: 300, h: 120 } for two panes whose minimum widths and heights are each 80. The strict horizontal calculation fits, then config overrides the new strip to vertical, where the two 80px height floors cannot fit. The rendered split must use the axis checked by strict.",
+   "size": "design",
+   "cause": "config spread overrides the explicit validated axis",
+   "confidence": "sure",
+   "fix": [
+    "src/store.split-into.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D6",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D6",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "A turn chained from its final angle update is canceled",
+   "where": "src/store.ts:1210 (tick)",
+   "severity": "medium",
+   "scenario": "An animation listener sees node.hintsChanged reach 90 degrees and calls turnTo on the same card for a return to 0. turnTo replaces the pending entry and emits turn.started. The original tick then calls endTurn by id, deleting the newly scheduled return and reporting no pending animation.",
+   "size": "function",
+   "cause": "completion deletes the current entry after synchronous callbacks can replace it",
+   "confidence": "sure",
+   "fix": [
+    "src/turn.store.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D8",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D16",
+     "sightings": [
+      1,
+      2
+     ]
+    }
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "The unsplit API comment denies the automatic collapse the store performs",
+   "where": "src/store.ts:1923 (unsplit)",
+   "severity": "low",
+   "scenario": "A host follows the API comment and calls unsplit explicitly after moving a child out of a two-child group created by splitInto. The move has already invoked unsplit through coalesceParent, so the documented follow-up call fails with NodeNotFoundError. The comment needs to describe the autoUnsplit flag and its trigger.",
+   "size": "line",
+   "cause": "API documentation predates automatic coalescing",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D9",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D18",
+     "sightings": [
+      1,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Splitting onto a pinned target can move a different pinned sibling out of its slot",
+   "where": "src/store.ts:2124 (splitInto)",
+   "severity": "medium",
+   "scenario": "Parent order is [A, B, C, D], with B pinned at 1 and C pinned at 2. Split a pane from another parent onto B. The temporary strip is routed to slot 3, then removing B shifts and re-pins C at 1. The final setPinned call routes the strip around C's new pin and leaves [A, C, strip, D]. Replacing B should leave C's pin at 2.",
+   "fix": [
+    "src/store.split-into.test.ts"
+   ],
+   "size": "function",
+   "cause": "sibling pins clamped before the replacement slot is finalized",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D11",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D20",
+     "sightings": [
+      2
+     ]
+    }
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "One subscriber that throws can leave throttled changes unpublished",
+   "where": "src/store.ts:204 (Store constructor)",
+   "severity": "medium",
+   "scenario": "In a throttled store, hide a node with lifecycle dwell while another node has an eligible change. A subscriber throws during the mixed flush. Later subscribers miss the eligible change, and Publisher.flush exits before scheduling the withheld node's next wave. The hidden node can remain published as visible indefinitely if there are no more mutations.",
+   "fix": [
+    "src/throttle.ts"
+   ],
+   "size": "function",
+   "cause": "subscriber exceptions escape the publish callback",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D12",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D21",
+     "sightings": [
+      2
+     ]
+    }
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Overlapping turns are recorded as a single undo step",
+   "where": "src/store.ts:1178 (turnTo)",
+   "severity": "medium",
+   "scenario": "Wire HistoryController to the transaction events as documented, start an animated turn on card A, then start one on card B before A finishes. The second begin nests inside the first, and history commits only after both ends, so one undo reverses both user actions. Each turn is documented to record one undo step.",
+   "fix": [
+    "src/history.ts",
+    "src/turn.store.test.ts"
+   ],
+   "size": "design",
+   "cause": "independent animations share one nesting-based history bracket",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D13",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D23",
+     "sightings": [
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Dropping onto an existing stack silently discards the supplied stack configuration",
+   "where": "src/store.ts:1966 (stackNodes)",
+   "severity": "low",
+   "scenario": "Call stackNodes(A, B, { id: G, config: { headerSize: 28 } }). The config takes effect when B is outside a stack. When B is already in a stack, A arrives and activates but headerSize is ignored. The shared options type accepts the configuration in both cases and gives a caller no way to distinguish the paths.",
+   "size": "design",
+   "cause": "one options shape advertises config for both stacking paths but only the constructor consumes it",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D15",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D26",
+     "sightings": [
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "A direct hint update can be overwritten by a turn that started earlier",
+   "where": "src/store/turn.ts:43 (tick)",
+   "severity": "medium",
+   "scenario": "Start turnTo(id, 90, { ms: 300 }), advance one frame, then call setHints(id, { turn: 30 }) to apply a new angle. The next tick interpolates from the old turn's endpoints and eventually commits 90. The newer angle should supersede the pending animation, and history should record the angle actually being replaced.",
+   "fix": [
+    "src/store/patches.ts"
+   ],
+   "size": "function",
+   "cause": "direct angle writes leave pending turns active",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D17",
+    "sightings": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Wrapping reverses the order of a neighboring group that dissolves",
+   "where": "src/store/wrap.ts:274 (restoreWrappedSlot)",
+   "severity": "medium",
+   "scenario": "A parent contains [G, T]. G is an autoUnsplit group containing [source, survivor]. Stack or split source onto T. Moving source out dissolves G and places survivor ahead of the wrapper, but restoreWrappedSlot counts only surviving original IDs before T. G no longer exists, so it places the wrapper at index zero and produces [wrapper, survivor]. The wrapper should replace T after the survivor that inherited G's slot.",
+   "size": "function",
+   "cause": "original slot reconstruction ignores automatic replacements",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D18",
+    "sightings": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Disposing one store subscription removes another registration of the same callback",
+   "where": "src/store/store.ts:483 (subscribe)",
+   "severity": "low",
+   "scenario": "Two independently mounted consumers register the same shared refresh function and keep their respective cleanup callbacks. One consumer unmounts and calls its cleanup. The subscriber set removes the shared function, so the second consumer stops receiving changes despite still being subscribed.",
+   "size": "function",
+   "cause": "subscriptions keyed by callback rather than registration",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D20",
+    "sightings": [
+     1,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Transactions accept async callbacks but end before the awaited mutations run",
+   "where": "src/store/store.ts:508 (transact)",
+   "severity": "medium",
+   "scenario": "A host calls store.transact(async () => { store.hideNode(a); await savePreferences(); store.hideNode(b); }) to record one undo step. TypeScript accepts the callback. transaction.end fires when the callback returns its promise, so hiding b is a separate undo step. A rejection after the await also bypasses the transaction's threw flag. The synchronous API should reject promise-returning callbacks in its type.",
+   "size": "design",
+   "cause": "void callback type accepts promises",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D22",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Stacking into an existing stack can dissolve it before activation and throw after the source has moved",
+   "where": "src/store/wrap.ts:108 (stackNodes)",
+   "severity": "medium",
+   "scenario": "A nested autoUnsplit stack P has one tab G, an autoPrune container whose only child is S. Call stackNodes(S, G, …). Moving S into P empties and prunes G, then autoUnsplit lifts S out of P and destroys P. The following activeId write throws for missing P after the move and both removals. The composite should account for coalescing before it mutates.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "existing-stack path assumes the destination survives settle",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D23",
+    "sightings": [
+     2
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D18",
+   "claim": "A pin clamped from a deleted slot can take the wrapper's inherited slot",
+   "where": "src/store/wrap.ts:275 (restoreWrappedSlot)",
+   "severity": "medium",
+   "scenario": "The outer order is [source, free, onto, tail], with onto pinned at 2 and tail pinned at 3. Stack or split source onto onto. While the wrapper is still unpinned, the final removal shrinks the outer order to three and clamps tail to 2. The wrapper is then routed around tail and pinned at 1, even though onto's held slot 2 still exists and the operation promises to transfer that slot to the wrapper.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "design",
+   "cause": "wrapper takes its pin after intermediate removal settlement",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D25",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "withLocksSuspended accepts an async callback and restores locks at the first await",
+   "where": "src/store/store.ts:396 (withLocksSuspended)",
+   "severity": "medium",
+   "scenario": "An async editor command mutates one pane, awaits a host confirmation or load, and mutates a second pane inside store.transact(async () => …). The signature accepts it, but transaction.end fires before the second mutation and the caller receives no promise to await. Likewise, an async withLocksSuspended callback attempting a forced move after awaiting has already lost the override. The synchronous callback types should reject promise-returning callbacks.",
+   "size": "design",
+   "cause": "callback return types allow promises in synchronous scopes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D26",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Wrap validation refuses a safe wrap whenever an inner group could dissolve",
+   "where": "src/store/wrap.ts:244 (assertWrapKeepsTarget)",
+   "severity": "medium",
+   "scenario": "A non-stack parent contains target, and target contains an autoUnsplit group with source and survivor. Stack source onto target. Moving source would lift survivor one level into target and leave target in the new stack. Preflight refuses the whole operation because it treats dissolution anywhere inside target as dissolution of target itself. The same refusal applies to splitInto.",
+   "size": "function",
+   "cause": "preflight tests ancestry without distinguishing a surviving ancestor from the group being removed",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D30",
+    "sightings": [
+     3,
+     4
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D21",
+   "claim": "An immediate turn skips the history transaction its documentation promises",
+   "where": "src/store/turn.ts:28 (turnTo)",
+   "severity": "medium",
+   "scenario": "Use the documented transaction event pairing to capture undo entries, then call `turnTo(id, 90)` with no running turn. The hints event fires, but no transaction ends and no undo entry is captured. Supplying a duration, or making the same call during a running turn, brackets the update as documented.",
+   "size": "line",
+   "cause": "the idle immediate path bypasses the turn commit transaction",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D31",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A batch reorder can split a run of nodes even when consecutive slots are free",
+   "where": "src/store/store.ts:227 (moveNodes)",
+   "severity": "medium",
+   "scenario": "In one container, use order `[A, B, pin1, C, pin2, D]` with pins at 2 and 4. Call `moveNodes([A, B], parent, 3)`. The result puts A and B at 3 and 5 on opposite sides of pin2, even though slots 0 and 1 can hold them together. The advertised consecutive run can be preserved here without moving either pin.",
+   "fix": [
+    "src/pinning.ts"
+   ],
+   "size": "function",
+   "cause": "placement falls back to separated slots before searching earlier consecutive slots",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D32",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "StoreEvents describes synchronous truth transitions as published events",
+   "where": "src/store.ts:44 (StoreEvents)",
+   "severity": "low",
+   "scenario": "With lifecycle dwell configured, subscribe to node.transitioned to read the newly published node on a visibility change as the interface documentation suggests. The event fires during showNode or hideNode and getNode can still return the old lifecycle. The throttling design and story rely on the events being synchronous truth notifications.",
+   "size": "line",
+   "cause": "the event interface documents the wrong timeline",
+   "confidence": "sure",
+   "fix": [
+    "src/guide/09-03-hydrating-in-place.stories.mdx"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D34",
+    "sightings": [],
+    "from": {
+     "area": "store_1",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D9",
+     "sightings": [],
+     "from": {
+      "area": "core.store",
+      "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+      "id": "D17",
+      "sightings": [
+       1,
+       2,
+       3
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Splitting a zoomed pane can throw after the split has already been applied",
+   "where": "src/store/wrap.ts:254 (splitInto)",
+   "severity": "high",
+   "scenario": "A nested autoUnsplit strip contains exactly two children and its zoom names the onto-child. Split one child onto the other. The new wrapper temporarily becomes the third child, then moving both panes into it leaves the wrapper as the sole child and dissolves the old strip. The final zoom update addresses the deleted strip and throws after the moves. The active-tab update has the same failure when the dissolved parent is a stack.",
+   "size": "function",
+   "cause": "configuration writes use the pre-move parent after coalescing",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Wrapping a zoomed pane in a stack or split silently exits zoom",
+   "where": "src/store/wrap.ts:175 (stackNodes), src/store/wrap.ts:222 (splitInto)",
+   "severity": "medium",
+   "scenario": "Stack a panel onto the zoomed pane of a strip with another surviving sibling. The strip still names the old pane, now nested in the new stack, so it shows its other children again. The split operation preserves zoom on a strip but makes the same mistake when splitting a zoomed tab in a stack.",
+   "size": "function",
+   "cause": "replacement wrapper does not inherit the parent's zoom reference on both paths",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "A registration observer can leave an empty wrapper behind when a stack or split fails",
+   "where": "src/store/wrap.ts:169 (stackNodes), src/store/wrap.ts:240 (splitInto)",
+   "severity": "medium",
+   "scenario": "A host applies its group permissions in a node.registered listener and sets arrange on each new group. Wrapping two unlocked panes registers and shows the wrapper, then setAutoUnsplit throws LockedError against the newly locked wrapper. Both panes keep their old parents and the empty visible group remains, changing the layout after the rejected call.",
+   "size": "design",
+   "cause": "generated wrapper is exposed before its required setup completes",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/store/store.ts"
+   ]
+  },
+  {
+   "id": "D27",
+   "claim": "The first animation frame can resize an upright pane before its angle changes",
+   "where": "src/store/turn.ts:59 (tick)",
+   "severity": "low",
+   "scenario": "In a strip with crossAlign: 'center', a card with preferredSize 86 by 120 and no turn fills a 200px cross axis. Start a 90-degree turn and tick once with the default easing. Progress and rotation are still zero, but the tick writes an explicit turn of 0. crossOf treats this as a declared shape and immediately shrinks the card to at most 120px and centers it, even though the very first frame is supposed to start from the card's current pose.",
+   "fix": [
+    "src/layout/strip/shape.ts"
+   ],
+   "size": "design",
+   "cause": "implicit upright and declared zero-angle layouts have different footprints",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "reorderInParent accepts a placement option but never applies it",
+   "where": "src/store/store.ts:253 (reorderInParent)",
+   "severity": "low",
+   "scenario": "A grid caller wants an indexed reorder with a new cell and passes { arrivalPlacement: { cell: { col: 2, row: 0 } } }. The call typechecks, but reorderInParent ignores the patch and can clear the old cell, while moveNode to the same parent applies the patch. The reorder options should reject arrivalPlacement unless reorder implements it.",
+   "fix": [
+    "src/store/options.ts",
+    "src/store/move/reorder.ts"
+   ],
+   "size": "design",
+   "cause": "move and reorder share an options type",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A callback that resubscribes while being notified can hang publication",
+   "where": "src/store/store.ts:85 (Store constructor)",
+   "severity": "medium",
+   "scenario": "A subscriber listens once for a store change, unsubscribes in its callback and immediately re-arms for the next change. Each subscription creates a new Set entry, and the live Set iterator visits that entry during the same notification. The callback runs indefinitely for one change. A replacement subscription should first see the next notification.",
+   "size": "line",
+   "cause": "live subscriber iteration",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "A skipped tick reports that a turn still in progress has finished",
+   "where": "src/store/turn.ts:46 (tick)",
+   "severity": "low",
+   "scenario": "The existing turn test feeds tick(Number.NaN) between valid ticks during an animation. A driver using the documented tick return value to schedule its next call would stop after that skipped sample and leave the turn pending. Skipping an invalid timestamp should still report the active turn so the driver can deliver the next valid sample.",
+   "size": "line",
+   "cause": "invalid time shares the idle return",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "A backward wall-clock adjustment during a running turn makes tick rewind the turn's progress",
+   "where": "src/store/turn.ts:52 (tick)",
+   "severity": "low",
+   "scenario": "A host drives tick with Date.now(), consistent with the method's wall-clock description. A linear 1-second turn is 600 ms in when the system clock is corrected backward by 500 ms. The next tick writes the angle for about 100 ms of progress, moving the pane backward, and the turn takes about 500 ms longer. Animation progress should advance with monotonic time.",
+   "fix": [
+    "src/store/store.ts"
+   ],
+   "size": "function",
+   "cause": "elapsed progress can decrease between ticks",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "store",
+ "carried": {
+  "area": "store_2",
+  "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.47485960000000005,
+    "minutes": 2.6703666666666668,
+    "at": "2026-12-14T13:52:31.688Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.5050680000000001,
+    "minutes": 2.8775333333333335,
+    "at": "2026-12-14T13:55:24.513Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.5442971999999999,
+    "minutes": 2.9102166666666665,
+    "at": "2026-12-14T13:58:19.230Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.5173644,
+    "minutes": 3.3226833333333334,
+    "at": "2026-12-14T14:01:38.699Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   }
+  ],
+  "after": 4,
+  "lines": 1509
+ },
+ "lines": 1085
+}
