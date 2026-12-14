@@ -55,3 +55,25 @@ test('the readout shows a truth-only lifecycle change before it publishes', asyn
   await expect(first.getByRole('cell')).toHaveText(['tvp-1', 'hidden', 'visible']);
   await expect(first.getByRole('cell')).toHaveText(['tvp-1', 'hidden', 'hidden']);
 });
+
+test('reset publishes an empty flood before IDs can be registered again', async ({ page }) => {
+  await openStory(
+    page,
+    'throttling--cold-start-flood&arg-notifyMs=200&arg-staggerBatch=1&arg-staggerMs=25',
+  );
+  const count = page.getByText(/published visible:/);
+  const flood = page.getByRole('button', { name: 'Register 24 panels' });
+  const reset = page.getByRole('button', { name: 'Reset', exact: true });
+  await flood.click();
+  await expect(count).toHaveText(/24 \/ 24/);
+
+  const now = new Date();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(new Date(now.getTime() + 1000));
+  await reset.click();
+  await expect(count).toHaveText(/0 \/ 24/);
+  await flood.click();
+  await expect(count).toHaveText(/0 \/ 24/);
+  await page.clock.resume();
+  await expect(count).toHaveText(/24 \/ 24/);
+});

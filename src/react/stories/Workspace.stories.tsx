@@ -113,7 +113,6 @@ function Toggle({ store, id, label }: { store: Store; id: NodeId; label: string 
     <button
       type="button"
       data-testid={`ws-toggle-${id}`}
-      aria-pressed={!hidden}
       onClick={() => (hidden ? store.showNode(id) : store.hideNode(id))}
     >
       {hidden ? `Show ${label}` : `Hide ${label}`}
@@ -299,6 +298,7 @@ function WorktreeColumn({ store, id, rehome }: { store: Store; id: NodeId; rehom
           <button
             type="button"
             data-testid={`wz-remove-${id}`}
+            aria-label={`Remove ${title}`}
             onClick={() => store.unregisterNode(id, rehome ? { rehome: HOME } : undefined)}
           >
             Remove

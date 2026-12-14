@@ -54,11 +54,13 @@ interface BounceArgs {
 type RowStatus = 'pending' | 'published' | 'suppressed';
 
 interface BounceRow {
+  id: number;
   truth: string;
   status: RowStatus;
   detail: string;
 }
 
+const BOUNCE_LOG_LIMIT = 64;
 const BOUNCE_ZONE = asNodeId('bounce-zone');
 const BOUNCE_PANEL = asNodeId('bounce-panel');
 
@@ -121,6 +123,10 @@ function resolveRows(
   });
 }
 
+function useDrainStoryStore(store: Store) {
+  useEffect(() => () => store.flushNow(), [store]);
+}
+
 function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) {
   const renders = useRef(0);
   renders.current += 1;
@@ -131,6 +137,7 @@ function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) 
   const [running, setRunning] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [rows, setRows] = useState<BounceRow[]>([]);
+  const nextRow = useRef(0);
   const [opensIn, setOpensIn] = useState<number | null>(null);
   const withheld = opensIn !== null;
   const updateCountdown = useCallback(() => {
@@ -141,7 +148,13 @@ function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) 
   useEffect(() => {
     const offTruth = store.events.on('node.transitioned', (payload) => {
       if (payload.id !== BOUNCE_PANEL || payload.machine !== 'lifecycle') return;
-      setRows((prev) => [...prev, { truth: payload.to, status: 'pending', detail: '' }]);
+      const row: BounceRow = {
+        id: nextRow.current++,
+        truth: payload.to,
+        status: 'pending',
+        detail: '',
+      };
+      setRows((prev) => [...prev.slice(1 - BOUNCE_LOG_LIMIT), row]);
       updateCountdown();
     });
     // Passthrough stores have no throttle events. The store notification
@@ -171,6 +184,8 @@ function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) 
     },
     [],
   );
+
+  useDrainStoryStore(store);
 
   const bounce = useCallback(() => {
     if (timer.current !== null) return;
@@ -208,12 +223,11 @@ function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) 
     <div className="throttling-demo">
       <p className="throttling-caption">
         Click <strong>Bounce</strong>: the panel is shown, hidden, and shown again within ~80ms. A
-        replay first hides the visible panel for one beat. With dwell at 150ms all three truth
-        transitions collapse into a single publish — only the last <code>visible</code> row reaches
-        the published view; the first <code>visible</code> and the intermediate <code>hidden</code>{' '}
-        are both marked <em>suppressed</em>. The row that did land reports how long it was held and
-        how many earlier rows were suppressed. Set <strong>dwellMs</strong> to 0 and click{' '}
-        <strong>Bounce</strong> again: now every truth transition publishes on its own.
+        replay first hides the visible panel for one beat, giving four truth transitions instead of
+        three. With dwell at 150ms, only the final <code>visible</code> row reaches the published
+        view. Earlier transitions are marked <em>suppressed</em>. The row that did land reports how
+        long it was held and how many earlier rows were suppressed. Set <strong>dwellMs</strong> to
+        0 and click <strong>Bounce</strong> again: now every truth transition publishes on its own.
       </p>
       <p className="throttling-caption">
         The two knobs are not the same lever. <strong>dwellMs</strong> at 0 keeps the throttle
@@ -258,9 +272,8 @@ function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) 
               </td>
             </tr>
           ) : (
-            rows.map((row, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: rows are an append-only log, index is a stable identity for this render's position
-              <tr key={i} className={`is-${row.status}`}>
+            rows.map((row) => (
+              <tr key={row.id} className={`is-${row.status}`}>
                 <td>{row.truth}</td>
                 <td>{row.status === 'published' ? row.truth : '—'}</td>
                 <td>{row.detail}</td>
@@ -349,6 +362,7 @@ function FloodDemo({ store }: { store: Store }) {
   renders.current += 1;
 
   const children = useChildren(FLOOD_ZONE);
+  useDrainStoryStore(store);
   const visibleCount = children.filter((n) => n.lifecycle.state === 'visible').length;
 
   const flood = useCallback(() => {
@@ -373,6 +387,7 @@ function FloodDemo({ store }: { store: Store }) {
       const id = floodPanelId(i);
       if (store.getNodeTruth(id)) store.unregisterNode(id);
     }
+    store.flushNow();
   }, [store]);
 
   return (
@@ -530,6 +545,7 @@ function TvpDemo({ store, churnMs }: { store: Store; churnMs: number }) {
     },
     () => readoutSnapshot(store, TVP_PANEL_IDS),
   );
+  useDrainStoryStore(store);
   const rows = snapshot.split('|').map((entry) => {
     const [id, truth, published] = entry.split(':');
     return { id, truth, published, diverged: truth !== published };

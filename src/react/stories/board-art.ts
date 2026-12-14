@@ -8,6 +8,8 @@
  * consumer fill them, stroke them, or both.
  */
 
+import { pluralizeNoun } from './board-cards/generators.js';
+
 export interface Motif {
   /** Silhouette paths, drawn in the scene's ink color. */
   ink: string[];
@@ -129,10 +131,10 @@ export const MOTIFS: Record<string, Motif> = {
   },
 
   level: {
-    ink: ['M 6 44 L 94 44 L 94 62 L 6 62 Z'],
+    ink: ['M 6 82 L 94 82 L 94 100 L 6 100 Z'],
     cut: [
-      'M 36 48 L 64 48 L 64 58 L 36 58 Z',
-      'M 14 50 L 24 50 L 24 56 L 14 56 Z M 76 50 L 86 50 L 86 56 L 76 56 Z',
+      'M 36 86 L 64 86 L 64 96 L 36 96 Z',
+      'M 14 88 L 24 88 L 24 94 L 14 94 Z M 76 88 L 86 88 L 86 94 L 76 94 Z',
     ],
   },
 
@@ -175,10 +177,10 @@ export const MOTIFS: Record<string, Motif> = {
 
   pin: {
     ink: [
-      'M 26 44 L 74 44 L 74 68 L 26 68 Z',
-      'M 6 50 L 26 50 L 26 62 L 6 62 Z M 74 50 L 94 50 L 94 62 L 74 62 Z',
+      'M 26 76 L 74 76 L 74 100 L 26 100 Z',
+      'M 6 82 L 26 82 L 26 94 L 6 94 Z M 74 82 L 94 82 L 94 94 L 74 94 Z',
     ],
-    cut: ['M 32 50 L 68 50 L 68 54 L 32 54 Z'],
+    cut: ['M 32 82 L 68 82 L 68 86 L 32 86 Z'],
   },
 
   fan: {
@@ -627,6 +629,7 @@ export const NOUN_ART: Record<string, string> = {
   'Shoe Horn': 'hook',
   'Letter Rack': 'rack',
   'Napkin Ring': 'ring',
+  'The Unbroken Ring': 'ring',
   Lampshade: 'lampshade',
   'Mop Bucket': 'bucket',
   'Drying Rack': 'rack',
@@ -710,17 +713,26 @@ export const NOUN_ART: Record<string, string> = {
   'Turnip Field': 'turnip',
 };
 
-/** Longest first, so 'Dish Towel' wins over 'Dish Rack' and 'Artifact Sentinel' over 'Sentinel'. */
-const NOUNS_BY_LENGTH = Object.keys(NOUN_ART).sort((a, b) => b.length - a.length);
+const nounVariants = new Map<string, string>();
+for (const [noun, motif] of Object.entries(NOUN_ART)) {
+  nounVariants.set(noun.toLowerCase(), motif);
+  nounVariants.set(pluralizeNoun(noun).toLowerCase(), motif);
+}
+
+// The engine finds the first noun, trying longer forms first at the same position.
+const nounPattern = new RegExp(
+  `\\b(?:${[...nounVariants.keys()].sort((a, b) => b.length - a.length).join('|')})\\b`,
+  'i',
+);
 
 const GENERIC = 'sigil';
 const GENERIC_LAND = 'furrows';
 
 /** The motif a card wears: its noun if the name carries one, else its type. */
 export function motifFor(name: string, type: string, land: boolean): Motif | undefined {
-  for (const noun of NOUNS_BY_LENGTH) {
-    if (name.includes(noun)) return MOTIFS[NOUN_ART[noun]!];
-  }
+  const noun = nounPattern.exec(name)?.[0].toLowerCase();
+  const byName = noun && nounVariants.get(noun);
+  if (byName) return MOTIFS[byName];
   if (!land) {
     const byType = NOUN_ART[type];
     if (byType) return MOTIFS[byType];

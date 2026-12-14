@@ -1,7 +1,15 @@
 export default { title: 'Tear out' };
 
 import type { Story } from '@ladle/react';
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   asNodeId,
   createNode,
@@ -100,11 +108,15 @@ const titleOf = (node: Node) => String(node.meta?.title ?? node.id);
 
 function Tab({
   id,
+  tabId,
+  panelId,
   title,
   active,
   onPick,
 }: {
   id: NodeId;
+  tabId: string;
+  panelId: string;
   title: string;
   active: boolean;
   onPick: () => void;
@@ -114,6 +126,8 @@ function Tab({
     <button
       type="button"
       role="tab"
+      id={tabId}
+      aria-controls={panelId}
       className="to-tab"
       data-tab={id}
       data-testid={`tab-${id}`}
@@ -128,8 +142,26 @@ function Tab({
 }
 
 /** The stack's chrome: a tab strip over the body, which the stack's own `headerSize` leaves room for. */
-function PanelStack({ node, chrome }: { node: Node; chrome: ChromeMap }) {
+function PanelStack({ node }: { node: Node }) {
   const { tabs, activeId, activate } = useStack(node.id);
+  const stackId = useId();
+  const panelId = `${stackId}-panel`;
+  const tabChrome: ChromeMap = useMemo(
+    () => ({
+      tab: ({ node: tab }) => (
+        <div
+          className="to-page"
+          data-testid={`page-${tab.id}`}
+          id={panelId}
+          role="tabpanel"
+          aria-labelledby={`${stackId}-${tab.id}`}
+        >
+          {titleOf(tab)}
+        </div>
+      ),
+    }),
+    [panelId, stackId],
+  );
   const stripRef = useRef<HTMLDivElement | null>(null);
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -178,13 +210,15 @@ function PanelStack({ node, chrome }: { node: Node; chrome: ChromeMap }) {
           <Tab
             key={tab.id}
             id={tab.id}
+            tabId={`${stackId}-${tab.id}`}
+            panelId={panelId}
             title={tab.title}
             active={tab.id === activeId}
             onPick={() => activate(tab.id)}
           />
         ))}
       </div>
-      <Container parentId={node.id} chrome={chrome} dropIntent={dropIntent} settleMs={0} />
+      <Container parentId={node.id} chrome={tabChrome} dropIntent={dropIntent} settleMs={0} />
     </div>
   );
 }
@@ -239,15 +273,8 @@ export const TearOut: Story<{ size: Size }> = ({ size }) => {
           {titleOf(node)}
         </div>
       ),
-      tabs: ({ node }) => <PanelStack node={node} chrome={map} />,
-      tab: ({ node }) =>
-        isFloating(node) ? (
-          <Palette node={node} />
-        ) : (
-          <div className="to-page" data-testid={`page-${node.id}`}>
-            {titleOf(node)}
-          </div>
-        ),
+      tabs: ({ node }) => <PanelStack node={node} />,
+      tab: ({ node }) => <Palette node={node} />,
     };
     return map;
   }, []);

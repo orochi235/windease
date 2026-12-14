@@ -50,7 +50,11 @@ test.describe('tear-out', () => {
     await page.keyboard.press('ArrowRight');
     await expect(channels).toBeFocused();
     await expect(channels).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByTestId('page-channels')).toBeVisible();
+    const panel = page.getByRole('tabpanel', { name: 'Channels' });
+    await expect(panel).toBeVisible();
+    const panelId = await panel.getAttribute('id');
+    expect(panelId).toBeTruthy();
+    await expect(channels).toHaveAttribute('aria-controls', panelId!);
     await page.keyboard.press('End');
     await expect(paths).toBeFocused();
     await page.keyboard.press('ArrowRight');
