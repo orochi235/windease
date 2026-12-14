@@ -34,6 +34,64 @@ function seeded(): Store {
 }
 
 describe('Store — moveNodes', () => {
+  it.each(['moveNode', 'moveNodes'] as const)(
+    'finishes an accepted %s when a transit observer starts a resize lock',
+    (method) => {
+      const store = new Store();
+      const source = asNodeId('source');
+      const target = asNodeId('target');
+      const id = asNodeId('pane');
+      for (const parent of [source, target]) {
+        store.registerNode(
+          createNode({ id: parent, container: { strategyId: 'strip', config: {} } }),
+        );
+      }
+      const node = createNode({ id, parentId: source });
+      store.registerNode(node);
+      const moved: unknown[] = [];
+      store.events.on('node.moved', (event) => moved.push(event));
+      node.membership?.transit.subscribe((state) => {
+        if (state === 'releasing') store.setLock(id, { resize: true });
+      });
+      const size = { w: 200, h: 60 };
+      const options = { arrivalPlacement: { size } };
+      if (method === 'moveNode') store.moveNode(id, target, 0, options);
+      else store.moveNodes([id], target, 0, options);
+      expect(store.getNodeTruth(id)?.membership?.transit.state).toBe('idle');
+      expect(store.getNodeTruth(id)?.membership).toMatchObject({
+        parentId: target,
+        placement: { size },
+      });
+      expect(store.isLocked(id, 'resize')).toBe(true);
+      expect(moved).toHaveLength(1);
+    },
+  );
+
+  it('finishes a pinned reorder when an observer starts a resize lock', () => {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const pinned = asNodeId('pinned');
+    store.registerNode(
+      createNode({
+        id: parent,
+        container: { strategyId: 'strip', config: {}, allowsPinning: true },
+      }),
+    );
+    store.registerNode(createNode({ id: pinned, parentId: parent }));
+    store.registerNode(createNode({ id: asNodeId('other'), parentId: parent }));
+    store.setPinned(pinned, 0);
+    const reordered: unknown[] = [];
+    store.events.on('node.reordered', (event) => reordered.push(event));
+    store.events.on('node.pinnedChanged', ({ id }) => {
+      if (id === pinned) store.setLock(id, { resize: true });
+    });
+    const size = { w: 190, h: 60 };
+    store.reorderInParent(pinned, 1, { arrivalPlacement: { size } });
+    expect(store.getPinnedIndex(pinned)).toBe(1);
+    expect(store.getPlacement(pinned)?.size).toEqual(size);
+    expect(reordered).toHaveLength(1);
+  });
+
   it('applies arrival placement to every node before reporting arrivals and reorders', () => {
     const s = seeded();
     const a = id('a');

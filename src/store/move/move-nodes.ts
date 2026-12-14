@@ -16,7 +16,7 @@ import {
 } from '../core.js';
 import { emitReordered } from '../events.js';
 import type { MoveOptions } from '../options.js';
-import { assertPlacementPatch, patchPlacement, releaseCell } from '../patches.js';
+import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { fallback, settle, showArrival } from './settle.js';
 
 /** See `Store.moveNodes`. */
@@ -67,7 +67,7 @@ export function moveNodes(
     }
     sourceOf.set(id, fromParentId);
   }
-  const arrival = opts?.arrivalPlacement;
+  const arrival = opts?.arrivalPlacement && { ...opts.arrivalPlacement };
   const assertMoveAllowed = () => {
     assertUnlocked(c, toParentId, 'accept', 'moveNodes', opts);
     for (const id of run) {
@@ -159,7 +159,7 @@ export function moveNodes(
       ) {
         releaseCell(c, id);
       }
-      if (arrival) patchPlacement(c, id, arrival, opts);
+      if (arrival) applyPlacementPatch(c, id, arrival);
     }
     for (const id of ordered) {
       const from = sourceOf.get(id) as NodeId;
