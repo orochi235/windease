@@ -2,6 +2,7 @@ import type {
   Affordance,
   LayoutEvent,
   LayoutItem,
+  LayoutPlacement,
   LayoutResult,
   LayoutStrategy,
   Rect,
@@ -325,6 +326,9 @@ function flipAffordance(a: Affordance, m: Mirror | null, c: Size): Affordance {
   if (!m) return a;
   const out = { ...a, rect: flipRect(a.rect, m, c) };
   if (a.sticky) out.sticky = flipSticky(a.sticky, m);
+  if (a.reveal && (a.kind === 'resize-x' ? m.x : m.y)) {
+    out.reveal = { ...a.reveal, direction: a.reveal.direction === 1 ? -1 : 1 };
+  }
   const b = a.bounds;
   if (b && (b.orientation === 'horizontal' ? m.x : m.y)) {
     out.bounds = {
@@ -381,6 +385,10 @@ function flipEvent(e: LayoutEvent, m: Mirror | null, c: Size): LayoutEvent {
 interface Layers {
   icons: LayoutItem[];
   windows: LayoutItem[];
+}
+
+function isIcon(placement: LayoutPlacement | undefined, config: DesktopConfig): boolean {
+  return placement?.icon === true || (config.minimize === 'icon' && placement?.minimized === true);
 }
 
 function layers(
@@ -533,7 +541,12 @@ function resizeWindow(ctx: DispatchContext, windows: readonly LayoutItem[]): voi
   if (next.h !== rect.h) size.h = next.h;
   // A resized window is no longer the zoomed rect, so it has nothing to restore.
   const patch: Record<string, unknown> = { size, [ZOOM_RECORD_KEY]: undefined };
-  if (next.x !== rect.x || next.y !== rect.y) {
+  const wanted = itemWant(item);
+  if (
+    next.x !== rect.x ||
+    next.y !== rect.y ||
+    (cfg.clamp && wanted && (wanted.x !== rect.x || wanted.y !== rect.y))
+  ) {
     patch.x = next.x;
     patch.y = next.y;
   }
@@ -547,8 +560,8 @@ function resizeWindow(ctx: DispatchContext, windows: readonly LayoutItem[]): voi
 /**
  * Lays windows out the way a desktop does: each at the `x` / `y` its placement
  * carries, overlapping freely, stacked in item order — later is nearer, `z`
- * counting up from 1 — and shaded or iconified when `minimized`. Items marked
- * `icon` are tiled underneath at `z` 0 by `inner`.
+ * counting up above the icon layer — and shaded or iconified when
+ * `minimized`. Items marked `icon` are tiled underneath by `inner`.
  *
  * Nothing is dragged and nothing is kept: every position is the host's to
  * write, and raising a window is moving it to the end of `childOrder`.
@@ -590,6 +603,7 @@ export function desktopStrategy<TInner>(
       options,
       preview,
       hidden,
+      pointer,
     }: LayoutInput<DesktopState<TInner | undefined>>,
     run: RunInner<TInner>,
   ): LayoutResult<string> => {
@@ -599,26 +613,19 @@ export function desktopStrategy<TInner>(
 
     const mirror = mirrorOf(cfg);
     const localHidden =
-      hidden &&
-      innerHidden(
-        hidden,
-        items,
-        icons,
-        (item) =>
-          item.placement?.icon === true ||
-          (cfg.minimize === 'icon' && item.placement?.minimized === true),
-      );
+      hidden && innerHidden(hidden, items, icons, (item) => isIcon(item.placement, cfg));
     const innerInput = {
       items: icons,
       container,
       state: state.inner as TInner,
       options: innerConfig(options, true),
       ...(localHidden?.length ? { hidden: localHidden } : {}),
+      ...(pointer ? { pointer: flipPoint(pointer, mirror, container) } : {}),
     };
-    const innerPreview = preview && {
-      ...preview,
-      cursor: flipPoint(preview.cursor, mirror, container),
-    };
+    const innerPreview =
+      preview && icons.some((icon) => icon.id === preview.insertId)
+        ? { ...preview, cursor: flipPoint(preview.cursor, mirror, container) }
+        : undefined;
     const result: LayoutResult<string> = inner
       ? flipResult(
           run(innerPreview ? { ...innerInput, preview: innerPreview } : innerInput),
@@ -627,6 +634,12 @@ export function desktopStrategy<TInner>(
         )
       : { placements: new Map(), affordances: [] };
 
+    // Keep the inner stack's relative order below every window, including
+    // sticky icons that the inner strategy placed at a positive depth.
+    let topIcon = 0;
+    for (const rect of result.placements.values()) topIcon = Math.max(topIcon, rect.z);
+    for (const affordance of result.affordances) topIcon = Math.max(topIcon, affordance.rect.z);
+    const windowLayer = Math.ceil(topIcon);
     const placements = new Map(result.placements);
     const projected = new Set(
       icons.filter((icon) => placementOf(icon).icon !== true).map((icon) => icon.id),
@@ -640,7 +653,8 @@ export function desktopStrategy<TInner>(
           ),
       )
       .map((a) => scopedAffordance(a, isOwnAffordance));
-    const unplaced = [...(result.unplaced ?? [])];
+    const shaded = new Set([...projected].filter((id) => !placements.has(id)));
+    const unplaced = (result.unplaced ?? []).filter((id) => !shaded.has(id));
     if (!inner) for (const icon of icons) unplaced.push(icon.id);
     for (const icon of icons) {
       const flags = placementOf(icon);
@@ -655,13 +669,20 @@ export function desktopStrategy<TInner>(
     }
 
     const edgeSize = cfg.edgeSize ?? DEFAULT_EDGE_SIZE;
-    const placed = placeWindows(windows, cfg, container);
+    const placed = placeWindows(
+      shaded.size === 0
+        ? windows
+        : items.filter((item) => shaded.has(item.id) || windows.includes(item)),
+      cfg,
+      container,
+    );
     unplaced.push(...placed.unplaced);
     let overW = result.overflow?.w ?? 0;
     let overH = result.overflow?.h ?? 0;
     let overLeft = result.overflow?.left ?? 0;
     let overTop = result.overflow?.top ?? 0;
-    for (const { item, rect, minimized } of placed.windows) {
+    for (const { item, rect: geometry, minimized } of placed.windows) {
+      const rect = windowLayer === 0 ? geometry : { ...geometry, z: geometry.z + windowLayer };
       placements.set(item.id, rect);
       const axes = dragAxes(item, cfg);
       if (axes) {
@@ -678,7 +699,14 @@ export function desktopStrategy<TInner>(
       if (!minimized && resizable(item, cfg)) {
         affordances.push(...resizeAffordances(item, rect, container, edgeSize));
       }
-      affordances.push(...controlAffordances(item, rect, minimized, cfg, handleSize));
+      const controls = controlAffordances(item, rect, minimized, cfg, handleSize);
+      // With no icon slot the window stays shaded, so its configured restore
+      // control is still available. It belongs to the outer desktop.
+      affordances.push(
+        ...(shaded.has(item.id)
+          ? controls.filter((control) => parseControl(control.id)?.control !== 'zoom')
+          : controls),
+      );
       overW = Math.max(overW, rect.x + rect.w - container.w);
       overH = Math.max(overH, rect.y + rect.h - container.h);
       overLeft = Math.max(overLeft, -rect.x);
@@ -742,6 +770,25 @@ export function desktopStrategy<TInner>(
     ...forwardPreview(inner, compose, initialState),
 
     ...fwd,
+
+    land(ctx) {
+      if (!fwd.land) return ctx.state;
+      const icons = new Set(layers(ctx.items, ctx.options, hasInner).icons.map((item) => item.id));
+      const ids = ctx.ids.filter((id) => icons.has(id));
+      return ids.length > 0 ? fwd.land({ ...ctx, ids }) : ctx.state;
+    },
+
+    canAccept(items, options, context) {
+      const source = items.find((item) => item.id === context?.sourceId);
+      if (source && !isIcon(placementOf(source), options as DesktopConfig)) return true;
+      return fwd.canAccept?.(items, options, context) ?? true;
+    },
+
+    cellAt(input) {
+      const source = input.insertItem ?? input.items.find((item) => item.id === input.sourceId);
+      if (source && !isIcon(placementOf(source), input.options as DesktopConfig)) return undefined;
+      return fwd.cellAt?.(input);
+    },
 
     dispatchAffordance(ctx) {
       const { event, affordance, store } = ctx;

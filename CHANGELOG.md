@@ -38,6 +38,9 @@ section below.
   sizes. Minimized icons retain hide locks and nested controls dispatch to
   the strategy that drew them. Mirrored sticky icons and handles follow the
   corresponding edge, and mirrored seams arm the pane on the displayed side.
+  Windows stay above the icon layer and can be restored when the icon layer
+  is full. Regular window drops leave icon capacity, cells, and pages alone.
+  The icon layer receives live pointer coordinates and mirrored reveal handles.
 - Masonry keeps panes in their reserved runs when column gaps consume the
   viewport and finds the lowest run in one scan per orientation. Grid
   occupancy probes roll back their reservations, and strategy config
