@@ -67,7 +67,8 @@ export function writePlacement(
     s.store.patchPlacement(id, patch);
     return;
   }
-  const next = patchedPlacement(s.store.getNodeTruth(id)?.membership?.placement ?? {}, patch);
+  const { placement } = s.store.assertPlacementPatch(id, patch);
+  const next = patchedPlacement(placement, patch);
   trace('layout', `placement write diverted to host: ${id} (${affordanceId})`);
   commit(next, { affordanceId, parentId: s.parentId });
 }

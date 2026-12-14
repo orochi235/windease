@@ -24,7 +24,7 @@ import {
 } from './state.js';
 import type { ContainerLayout } from './types.js';
 
-const EMPTY: ContainerLayout = {
+const emptyLayout = (): ContainerLayout => ({
   placements: new Map(),
   affordances: [],
   unplaced: [],
@@ -33,7 +33,7 @@ const EMPTY: ContainerLayout = {
   mode: 'placed',
   scroll: NO_SCROLL,
   view: IDENTITY_VIEW,
-};
+});
 
 /** Report config problems once per distinct config, not once per layout —
  *  `compute` runs on every viewport change and every store notification. */
@@ -117,7 +117,7 @@ export function compute(s: HostState): ContainerLayout {
     container && viewport && !isFlow ? s.registry.get(container.strategyId) : undefined;
   if (!container || !viewport || !strategy) {
     return {
-      ...EMPTY,
+      ...emptyLayout(),
       viewport,
       mode: container && isFlow ? 'flow' : 'placed',
       scroll: s.scroll,

@@ -9,6 +9,10 @@ export function wire(s: HostState): void {
   const store = s.store;
   s.containerRef = store.getNode(s.parentId)?.container;
   let publishedChild = false;
+  let wired = true;
+  s.unsubs.push(() => {
+    wired = false;
+  });
 
   // Mirrors what the React hook watched: the parent node's container
   // reference, plus two events whose effects that reference cannot show.
@@ -94,7 +98,12 @@ export function wire(s: HostState): void {
   s.unsubs.push(
     store.events.on('node.moved', (e) => {
       if (e.fromParentId === s.parentId && e.toParentId !== s.parentId) {
-        forgetNatural(s, e.id);
+        // A move out and back can settle before the measurement element unmounts.
+        queueMicrotask(() => {
+          if (wired && store.getNodeTruth(e.id)?.membership?.parentId !== s.parentId) {
+            forgetNatural(s, e.id);
+          }
+        });
         s.placementControls.delete(e.id);
         depart(s, e.id);
       }

@@ -59,6 +59,23 @@ describe('ContainerHost content sizing', () => {
     expect(h.layout().placements.get(P1)?.h).toBe(200);
   });
 
+  it('keeps a measurement when a pane returns before its element unmounts', async () => {
+    const store = build();
+    const other = asNodeId('other');
+    store.registerNode(createNode({ id: other, container: { strategyId: 'stack', config: {} } }));
+    const h = host(store);
+    h.setNaturalSize(P1, { w: 200, h: 120 });
+
+    store.transact(() => {
+      store.moveNode(P1, other);
+      store.moveNode(P1, Z, 0);
+    });
+    await Promise.resolve();
+
+    expect(h.layout().placements.get(P1)?.h).toBe(120);
+    h.destroy();
+  });
+
   it('forgets a measurement when a child id is removed and reused', () => {
     const store = build();
     const h = host(store);

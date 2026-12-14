@@ -47,6 +47,18 @@ function drag(h: ContainerHost, dy: number): void {
 }
 
 describe('controlled placement', () => {
+  it('validates controlled direct writes before calling their owner', () => {
+    const s = build();
+    const h = host(s);
+    const commit = vi.fn();
+    h.registerPlacementControl(P1, commit);
+    expect(() => h.writePlacement(P1, { pinned: 0 }, 'custom')).toThrow(/pinned/);
+    s.setLock(P1, { resize: true });
+    expect(() => h.writePlacement(P1, { size: { h: 40 } }, 'custom')).toThrow();
+    expect(commit).not.toHaveBeenCalled();
+    h.destroy();
+  });
+
   it('keeps the latest registration when an identical earlier one tears down', () => {
     const s = build();
     const h = host(s);

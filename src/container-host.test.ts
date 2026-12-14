@@ -40,6 +40,24 @@ function host(store: Store): ContainerHost {
 }
 
 describe('ContainerHost', () => {
+  it('updates detached layout inputs without notifying', () => {
+    const h = new ContainerHost(build(), Z, REGISTRY, { detached: true });
+    const another = new ContainerHost(build(), Z, REGISTRY, { detached: true });
+    let changes = 0;
+    h.subscribe(() => {
+      changes += 1;
+    });
+    const empty = h.layout();
+    empty.placements.set(asNodeId('fallback'), { x: 0, y: 0, z: 0, w: 1, h: 1 });
+    expect(another.layout().placements.size).toBe(0);
+
+    h.setViewport({ w: 200, h: 400 });
+    h.setScroll({ x: 0, y: 10 });
+    expect(h.layout().viewport).toEqual({ w: 200, h: 400 });
+    expect(h.layout().scroll).toEqual({ x: 0, y: 10 });
+    expect(changes).toBe(0);
+  });
+
   it('only notifies after a layout snapshot has been read', () => {
     const h = new ContainerHost(build(), Z, REGISTRY);
     let changes = 0;
