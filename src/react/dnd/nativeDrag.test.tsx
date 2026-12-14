@@ -46,7 +46,9 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
   it('lets native drags bubble through a locked grip', () => {
     const store = new Store();
     const id = asNodeId('p');
-    store.registerNode(createNode({ kind: 'panel', id, lock: { move: true } }));
+    store.registerNode(createNode({ id: Z, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ kind: 'panel', id, parentId: Z, lock: { move: true } }));
+    expect(store.isLocked(id, 'move')).toBe(true);
     const { getByTestId } = render(
       <Provider store={store}>
         <DragProvider>
