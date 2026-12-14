@@ -8,7 +8,7 @@ import type { Node, NodeHints, NodeId } from './node.js';
 /**
  * Input to {@link createNode}. Which capabilities the node ends up with is
  * decided here and is fixed for its lifetime: `parentId` grants `membership`,
- * `container` grants `container`, `focus` grants `focus`.
+ * `container` grants `container`, `focus` grants `focus`. Placement requires a parent.
  */
 export type CreateNodeInput = {
   id: NodeId;
@@ -33,10 +33,8 @@ export type CreateNodeInput = {
   /** See `Node.order`. */
   order?: number | undefined;
   lock?: boolean | LockSet | undefined;
-} & /** A child has membership and can keep placement in its parent. */
-(
+} & (
   | { parentId: NodeId; placement?: Record<string, unknown> | undefined }
-  /** A root, or a child whose placement starts empty. */
   | { parentId?: NodeId | undefined; placement?: undefined }
 );
 
