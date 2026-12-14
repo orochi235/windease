@@ -8,6 +8,15 @@ section below.
 
 ## Unreleased
 
+### Layout fixes
+
+- Paged layouts preserve child order across flowed pages, keep assigned drop
+  previews on the shown page, and pass page-local coordinates to the wrapped
+  strategy. Batch arrivals use the page displayed before those panes arrived.
+- Packing strategies fall back to usable preferred sizes, and pocket spill
+  honors the selected overflow mode. Wrapped strategies report conflicting
+  configuration keys.
+
 ### Added
 
 - **`Gesture` and `useGesture` are public**, so a seam drawn by a function

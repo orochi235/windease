@@ -14,7 +14,7 @@ import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { readCount } from './capacity.js';
 import { forwardInner, forwardPreview, type LayoutInput, type RunInner } from './forward.js';
-import { innerConfig } from './inner-config.js';
+import { innerConfig, nestedConfigConflicts } from './inner-config.js';
 import { placementOf } from './placement-of.js';
 
 /** Where a child's page comes from: its own `placement.page`, or the order
@@ -112,10 +112,17 @@ function shownWithSource(
   page: number | undefined,
   sourceId: string | undefined,
 ): LayoutItem[] {
-  const staying = sourceId === undefined ? items : items.filter((i) => i.id !== sourceId);
-  const pages = assignedPages(staying, cfg);
-  const onPage = pages[clampPage(page ?? 0, pages.length)] ?? [];
-  const source = sourceId === undefined ? undefined : items.find((i) => i.id === sourceId);
+  const indexed = items.map((item) => ({
+    item,
+    page: item.id === sourceId ? undefined : assignedPage(item),
+  }));
+  const count = indexed.reduce(
+    (n, entry) => Math.max(n, (entry.page ?? -1) + 1),
+    readCount(cfg.pages) ?? 1,
+  );
+  const shown = clampPage(page ?? 0, count);
+  const onPage = indexed.filter((entry) => entry.page === shown).map((entry) => entry.item);
+  const source = indexed.find((entry) => entry.page === undefined)?.item;
   return source ? [...onPage, source] : onPage;
 }
 
@@ -127,60 +134,58 @@ function paginate<TInner>(
   options: Record<string, unknown>,
   run: RunInner<TInner> = (input) => inner.layout(input),
   preview?: LayoutPreview,
+  pointer?: { x: number; y: number },
 ): Paged {
   const cfg = options as PageConfig;
   const innerOpts = innerOptions(options);
   if (cfg.mode === 'flowed') {
     const flowOpts = { ...innerOpts, overflowMode: 'unplaced' };
     const pages: LayoutItem[][] = [];
-    const results: LayoutResult<string>[] = [];
-    let remaining = items;
+    const flowed =
+      preview && !preview.split
+        ? items.map((item) => {
+            if (item.id !== preview.insertId || placementOf(item).cell === undefined) return item;
+            const { cell: _cell, ...placement } = placementOf(item);
+            return { ...item, placement, meta: placement };
+          })
+        : items;
+    let remaining = flowed;
     while (remaining.length > 0) {
-      let result = inner.layout({
+      const result = inner.layout({
         items: remaining,
         container: size,
         state: state.inner,
         options: flowOpts,
       });
       const spilled = new Set(result.unplaced ?? []);
-      let onPage = remaining.filter((i) => !spilled.has(i.id));
-      if (onPage.length === 0) {
+      const firstSpill = remaining.findIndex((item) => spilled.has(item.id));
+      const count = firstSpill === -1 ? remaining.length : Math.max(1, firstSpill);
+      if (firstSpill === 0) {
         // Too big for an empty page: give it one of its own so the loop ends.
-        onPage = remaining.slice(0, 1);
-        trace('layout', `page: ${onPage[0]?.id} fits no page, given page ${pages.length} alone`);
-        result = inner.layout({
-          items: onPage,
-          container: size,
-          state: state.inner,
-          options: flowOpts,
-        });
+        trace('layout', `page: ${remaining[0]?.id} fits no page, given page ${pages.length} alone`);
       }
-      const taken = new Set(onPage.map((i) => i.id));
-      pages.push(onPage);
-      results.push(result);
-      remaining = remaining.filter((i) => !taken.has(i.id));
+      pages.push(remaining.slice(0, count));
+      remaining = remaining.slice(count);
     }
     if (pages.length === 0) pages.push([]);
     const shown = clampPage(state.page, pages.length);
-    const result =
-      results[shown] ??
-      inner.layout({
-        items: [],
-        container: size,
-        state: state.inner,
-        options: flowOpts,
-      });
+    const result = inner.layout({
+      items: pages[shown] ?? [],
+      container: size,
+      state: state.inner,
+      options: flowOpts,
+    });
     return { pages, shown, result };
   }
 
   // The dragged child previews on the page shown, where `land` will pin it.
   const ghost = preview?.insertId;
-  const pages = assignedPages(
-    ghost === undefined ? items : items.filter((i) => i.id !== ghost),
-    cfg,
-  );
+  const pages = assignedPages(items, cfg);
   const shown = clampPage(state.page, pages.length);
   if (ghost !== undefined) {
+    const source = items.find((item) => item.id === ghost);
+    const former = source ? assignedPage(source) : shown;
+    if (former !== shown) pages[former] = (pages[former] ?? []).filter((item) => item.id !== ghost);
     const onPage = new Set(pages[shown]);
     pages[shown] = items.filter((i) => i.id === ghost || onPage.has(i));
   }
@@ -189,8 +194,14 @@ function paginate<TInner>(
     container: size,
     state: state.inner,
     options: innerOpts,
+    ...(pointer ? { pointer } : {}),
   };
-  const result = run(preview ? { ...input, preview } : input);
+  const localIndex = input.items.findIndex((item) => item.id === ghost);
+  const result = run(
+    preview && localIndex >= 0
+      ? { ...input, preview: { ...preview, insertIndex: localIndex } }
+      : input,
+  );
   return { pages, shown, result };
 }
 
@@ -332,13 +343,24 @@ export function pageStrategy<TInner>(
   ): PageState<TInner> => ({ page: 0, inner: initialInner(items, options) });
 
   const compose = (
-    { items, container, state, options, preview }: LayoutInput<PageState<TInner>>,
+    { items, container, state, options, preview, pointer }: LayoutInput<PageState<TInner>>,
     run: RunInner<TInner>,
   ): LayoutResult<string> => {
     const cfg = options as PageConfig;
     const { size, dy } = areaOf(container, cfg);
     const safe = state ?? { page: 0, inner: initialInner(items, options) };
-    const { pages, shown, result } = paginate(inner, items, size, safe, options, run, preview);
+    const localPoint = (point: { x: number; y: number }) => ({ x: point.x, y: point.y - dy });
+    const localPreview = preview ? { ...preview, cursor: localPoint(preview.cursor) } : undefined;
+    const { pages, shown, result } = paginate(
+      inner,
+      items,
+      size,
+      safe,
+      options,
+      run,
+      localPreview,
+      pointer && localPoint(pointer),
+    );
 
     const placements = new Map<string, Rect>();
     for (const [id, rect] of result.placements) placements.set(id, shift(rect, dy));
@@ -379,6 +401,7 @@ export function pageStrategy<TInner>(
       barSide: BAR_SIDES,
       inner: inner.configSpec ?? 'object',
     },
+    configConflicts: nestedConfigConflicts(inner.configConflicts),
 
     initialState,
 
@@ -447,7 +470,7 @@ export function pageStrategy<TInner>(
             if (cfg.mode === 'flowed') return undefined;
             const { size, dy } = areaOf(container, cfg);
             return inner.cellAt?.call(inner, {
-              items: shownWithSource(items, cfg, state?.page, sourceId),
+              items: shownWithSource(items, cfg, state?.page, undefined),
               container: size,
               options: innerOptions(options),
               point: { x: point.x, y: point.y - dy },

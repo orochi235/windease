@@ -1,6 +1,15 @@
 import type { LayoutStrategy } from '../layout-types.js';
 import type { ConfigConflict, ConfigSpec } from './config-check.js';
 
+export function nestedConfigConflicts(conflicts: readonly ConfigConflict[] = []): ConfigConflict[] {
+  const nested = (key: string) => `inner.${key}`;
+  return conflicts.map((conflict) =>
+    conflict.kind === 'exclusive'
+      ? { kind: 'exclusive', keys: conflict.keys.map(nested) }
+      : { kind: 'ignored', key: nested(conflict.key), when: conflict.when.map(nested) },
+  );
+}
+
 /**
  * The config a composite hands the strategy it wraps: `config.inner` when that
  * is an object. Without it, `flat` decides: the composite's own config, which
@@ -23,13 +32,19 @@ export function innerConfig(options: unknown, flat: boolean): Record<string, unk
  */
 export function compositeSpec(
   own: ConfigSpec,
-  inner: Pick<LayoutStrategy<unknown, string, unknown>, 'configSpec'> | undefined,
+  inner:
+    | Pick<LayoutStrategy<unknown, string, unknown>, 'configSpec' | 'configConflicts'>
+    | undefined,
 ): { configSpec: ConfigSpec; configConflicts: ConfigConflict[] } {
   if (!inner) return { configSpec: own, configConflicts: [] };
   const innerSpec = inner.configSpec ?? {};
   const flatOnly = Object.keys(innerSpec).filter((k) => !(k in own));
   return {
     configSpec: { ...innerSpec, ...own, inner: inner.configSpec ?? 'object' },
-    configConflicts: flatOnly.map((key) => ({ kind: 'ignored', key, when: ['inner'] })),
+    configConflicts: [
+      ...flatOnly.map((key) => ({ kind: 'ignored' as const, key, when: ['inner'] })),
+      ...(inner.configConflicts ?? []),
+      ...nestedConfigConflicts(inner.configConflicts),
+    ],
   };
 }
