@@ -356,6 +356,7 @@ export function forwardPreview<TState, TInner>(
       if (result.unplaced) out.unplaced = result.unplaced;
       if (result.overflow) out.overflow = result.overflow;
       if (result.channels) out.channels = result.channels;
+      if (result.channelRects) out.channelRects = result.channelRects;
       if (result.sticky) out.sticky = result.sticky;
       return out;
     },

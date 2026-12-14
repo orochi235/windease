@@ -1,6 +1,11 @@
 import type { Affordance, LayoutItem, Rect, Size } from '../../layout-types.js';
 import { placementOf } from '../placement-of.js';
-import { DESKTOP_RESIZE_PREFIX, type DesktopConfig } from './config.js';
+import {
+  DEFAULT_EDGE_SIZE,
+  DEFAULT_HANDLE_SIZE,
+  DESKTOP_RESIZE_PREFIX,
+  type DesktopConfig,
+} from './config.js';
 
 export const EDGES = ['n', 's', 'w', 'e', 'nw', 'ne', 'sw', 'se'] as const;
 export type Edge = (typeof EDGES)[number];
@@ -46,8 +51,9 @@ export function edgeRange(
   rect: Rect,
   item: LayoutItem,
   container: Size,
-  edgeSize: number,
+  cfg: DesktopConfig,
 ): EdgeRange {
+  const edgeSize = cfg.edgeSize ?? DEFAULT_EDGE_SIZE;
   const horizontal = side === 'w' || side === 'e';
   const start = horizontal ? rect.x : rect.y;
   const extent = horizontal ? rect.w : rect.h;
@@ -62,7 +68,17 @@ export function edgeRange(
     return { now: end, min: Math.min(start + lo, end), max: Math.max(max, end) };
   }
   const min = Math.max(end - hi, Math.min(0, start));
-  return { now: start, min: Math.min(min, start), max: Math.max(end - lo, start) };
+  let max = end - lo;
+  // A leading edge can only move while placement can still leave the far
+  // edge anchored. A bar-clamped window only needs its title band to fit.
+  if (cfg.clamp && end > limit) {
+    const lastStart =
+      side === 'n' && cfg.clamp === 'bar'
+        ? Math.max(0, limit - (cfg.handleSize ?? DEFAULT_HANDLE_SIZE))
+        : 0;
+    max = Math.min(max, lastStart);
+  }
+  return { now: start, min: Math.min(min, start), max: Math.max(max, start) };
 }
 
 function edgeRect(edge: Edge, rect: Rect, edgeSize: number): Rect | null {
@@ -97,9 +113,10 @@ export function resizeAffordances(
   item: LayoutItem,
   rect: Rect,
   container: Size,
-  edgeSize: number,
+  cfg: DesktopConfig,
   edges: readonly Edge[],
 ): Affordance[] {
+  const edgeSize = cfg.edgeSize ?? DEFAULT_EDGE_SIZE;
   const out: Affordance[] = [];
   for (const edge of edges) {
     const at = edgeRect(edge, rect, edgeSize);
@@ -119,7 +136,7 @@ export function resizeAffordances(
     };
     const side = x ?? y;
     if (side && !(x && y)) {
-      const r = edgeRange(side, rect, item, container, edgeSize);
+      const r = edgeRange(side, rect, item, container, cfg);
       aff.bounds = {
         orientation: x ? 'horizontal' : 'vertical',
         valueNow: r.now,

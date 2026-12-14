@@ -25,7 +25,7 @@ import {
   isOwnAffordance,
 } from './config.js';
 import { dispatchDesktop } from './dispatch.js';
-import { composeDesktop } from './layout.js';
+import { composeDesktop, desktopGeometry } from './layout.js';
 import { flipAffordance, flipEvent, flipPoint, mirrorOf, OPPOSITE } from './mirror.js';
 import { isIcon, layers } from './place.js';
 import { EDGES } from './resize.js';
@@ -115,7 +115,16 @@ export function desktopStrategy<TInner>(
       if (!isOwnAffordance(ctx.event.affordanceId)) {
         return fwd.dispatchAffordance?.(ctx);
       }
-      return dispatchDesktop(ctx, hasInner);
+      return dispatchDesktop(ctx, hasInner, () => {
+        const { items, options, container } = ctx;
+        const state = ctx.state ?? initialState(items, options);
+        const pointer = ctx.event.layoutPointer;
+        return desktopGeometry(
+          inner,
+          { items, options, container, state, ...(pointer ? { pointer } : {}) },
+          (input) => inner!.layout(input),
+        ).placed.windows;
+      });
     },
 
     float: {
@@ -145,7 +154,9 @@ export function desktopStrategy<TInner>(
     strategy.cellAt = (input) => {
       const source = input.insertItem ?? input.items.find((item) => item.id === input.sourceId);
       if (source && !isIcon(placementOf(source), input.options as DesktopConfig)) return undefined;
-      return cellAt(input);
+      const insertItem =
+        input.insertItem && layers([input.insertItem], input.options, hasInner).icons[0];
+      return cellAt(insertItem ? { ...input, insertItem } : input);
     };
   }
   return strategy;

@@ -1194,9 +1194,11 @@ covers the same area centered on the same point, so it writes an `angle` and
 leaves the rect alone.
 
 The channel keys are `scale` and `keystone` from `tilt`, `focus` and `lift` from
-`swell`, and `angle` (in degrees) from `bow`. Nothing in the library reads them:
-`LayoutResult.channels` commits to the transport and not to a vocabulary, so
-mapping them onto a transform is yours to write, and it is short:
+`swell`, and `angle` (in degrees) from `bow`. Map those values to styles in the
+host. A strategy can also declare groups of four rectangle keys in
+`LayoutResult.channelRects`. Desktop mirroring and warp transform those
+coordinates into the same space as the placements. Stack declares its band
+and tab coordinates this way.
 
 ```tsx
 const channels = useChannelsForSelf(node.id);

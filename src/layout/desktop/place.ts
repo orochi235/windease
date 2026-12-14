@@ -56,16 +56,14 @@ export function layers(
     if (placementOf(item).icon === true) out.icons.push(item);
     else if (iconify && placementOf(item).minimized === true) {
       // Its own size is the window's; only the icon size applies down there.
-      const asIcon: LayoutItem = { id: item.id, natural: icon };
+      const asIcon: LayoutItem = {
+        id: item.id,
+        natural: icon,
+        hints: { sizing: { w: 'content', h: 'content' } },
+      };
       if (item.lock) asIcon.lock = item.lock;
       if (item.placement || item.meta) {
-        const {
-          size: _size,
-          span: _span,
-          share: _share,
-          cell: _cell,
-          ...flags
-        } = placementOf(item);
+        const { size: _size, span: _span, share: _share, ...flags } = placementOf(item);
         asIcon.placement = flags;
       }
       out.icons.push(asIcon);

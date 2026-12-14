@@ -6,6 +6,7 @@ import type {
   Size,
   StickyInset,
 } from '../../layout-types.js';
+import { mapChannelRects } from '../channel-rects.js';
 import type { DesktopConfig } from './config.js';
 import type { Point } from './place.js';
 
@@ -84,6 +85,8 @@ export function flipResult(
     placements: new Map([...r.placements].map(([id, rect]) => [id, flipRect(rect, m, c)])),
     affordances: r.affordances.map((a) => flipAffordance(a, m, c)),
   };
+  const channels = mapChannelRects(r, (rect) => flipRect(rect, m, c));
+  if (channels) out.channels = channels;
   if (r.sticky) {
     out.sticky = new Map([...r.sticky].map(([id, inset]) => [id, flipSticky(inset, m)]));
   }
@@ -100,10 +103,32 @@ export function flipResult(
 
 export function flipEvent(e: LayoutEvent, m: Mirror | null, c: Size): LayoutEvent {
   if (!m) return e;
-  const { dx, dy, point } = e.payload;
-  const payload: LayoutEvent['payload'] = {};
-  if (dx !== undefined) payload.dx = m.x ? -dx : dx;
-  if (dy !== undefined) payload.dy = m.y ? -dy : dy;
-  if (point) payload.point = flipPoint(point, m, c);
-  return { ...e, payload };
+  const { dx, dy, point, grabOffset, grabRatio } = e.payload;
+  const payload = {
+    ...e.payload,
+    ...(dx !== undefined ? { dx: m.x ? -dx : dx } : {}),
+    ...(dy !== undefined ? { dy: m.y ? -dy : dy } : {}),
+    ...(point ? { point: flipPoint(point, m, c) } : {}),
+    ...(grabOffset
+      ? {
+          grabOffset: {
+            x: m.x ? -grabOffset.x : grabOffset.x,
+            y: m.y ? -grabOffset.y : grabOffset.y,
+          },
+        }
+      : {}),
+    ...(grabRatio
+      ? {
+          grabRatio: {
+            x: m.x ? 1 - grabRatio.x : grabRatio.x,
+            y: m.y ? 1 - grabRatio.y : grabRatio.y,
+          },
+        }
+      : {}),
+  };
+  return {
+    ...e,
+    payload,
+    ...(e.layoutPointer ? { layoutPointer: flipPoint(e.layoutPointer, m, c) } : {}),
+  };
 }

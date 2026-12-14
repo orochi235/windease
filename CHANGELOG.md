@@ -46,6 +46,13 @@ section below.
 
 ### Layout fixes
 
+- Desktop resizing keeps the opposite edge anchored and uses the visible
+  cascade position when shaded windows share the desktop. Minimized icons
+  keep their assigned cells and get a visible restore control in a strip.
+- Layout strategies can declare rectangle channel keys with `channelRects`.
+  Desktop mirroring and warp map those keys with the placements, including
+  stack band and tab coordinates.
+
 - Floating panes keep their position when hidden and release it when removed
   or moved to another container.
 - Justified packing respects `overflowMode: 'unplaced'` and reports items in

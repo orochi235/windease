@@ -24,6 +24,7 @@ import type {
   StickyInset,
 } from '../layout-types.js';
 import { trace } from '../trace.js';
+import { mapChannelRects } from './channel-rects.js';
 import type { ConfigSpec } from './config-check.js';
 import { forwardInner, forwardPreview, type LayoutInput, type RunInner } from './forward.js';
 
@@ -155,7 +156,9 @@ function mapResult(
   });
   const next: LayoutResult<string> = { ...result, placements, affordances };
   if (sticky) next.sticky = sticky;
-  if (emitted.size > 0) next.channels = mergeChannels(result.channels, emitted);
+  const channels = mapChannelRects(result, (rect, id) => map(rect, id).rect);
+  if (emitted.size > 0) next.channels = mergeChannels(channels, emitted);
+  else if (channels) next.channels = channels;
   return next;
 }
 

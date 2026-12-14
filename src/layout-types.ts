@@ -376,6 +376,14 @@ export interface Overflow {
  * what didn't fit. An item absent from `placements` is not rendered, so a
  * strategy that drops an item should also report it in `unplaced`.
  */
+/** The four numeric channel keys that encode a rectangle in layout space. */
+export interface RectChannelKeys {
+  x: string;
+  y: string;
+  w: string;
+  h: string;
+}
+
 export interface LayoutResult<TId extends string = string, TMeta = unknown> {
   placements: Map<TId, PlacedRect>;
   affordances: Affordance<TMeta>[];
@@ -395,13 +403,13 @@ export interface LayoutResult<TId extends string = string, TMeta = unknown> {
    */
   overflow?: Overflow;
   /**
-   * Per-placement values the core carries to the host and never reads —
-   * opacity, a rotation, an LOD tier. Untyped on purpose: the library commits
-   * to the transport, not to a vocabulary it has no predicate over. Every
-   * value is a `number` so a host can interpolate two results without knowing
-   * what any key means.
+   * Numeric values carried to the host, such as opacity, rotation and
+   * level of detail. Rectangles declared in `channelRects` are transformed
+   * by layout wrappers that change the coordinate space.
    */
   channels?: Map<TId, Record<string, number>>;
+  /** Rectangle channel definitions shared by the entries in `channels`. */
+  channelRects?: readonly RectChannelKeys[];
   /**
    * Placements that stay in view while the container scrolls, like Firefox's
    * pinned tabs. `placements` stay unscrolled, as always; a host shows a
@@ -424,7 +432,7 @@ export interface LayoutResult<TId extends string = string, TMeta = unknown> {
  */
 export type DropPreview<TId extends string = string, TMeta = unknown> = Pick<
   LayoutResult<TId, TMeta>,
-  'placements' | 'unplaced' | 'overflow' | 'channels' | 'sticky'
+  'placements' | 'unplaced' | 'overflow' | 'channels' | 'channelRects' | 'sticky'
 > & { accepted: boolean; affordances?: Affordance<TMeta>[] };
 
 /**

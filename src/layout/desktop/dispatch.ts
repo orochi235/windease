@@ -1,4 +1,4 @@
-import type { LayoutItem, LayoutStrategy } from '../../layout-types.js';
+import type { LayoutStrategy } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import {
@@ -11,23 +11,23 @@ import { dragDelta, itemSize, itemWant } from '../item-place.js';
 import { onTopLayer } from '../layer.js';
 import { placementOf } from '../placement-of.js';
 import {
-  DEFAULT_EDGE_SIZE,
   DEFAULT_HANDLE_SIZE,
   DEFAULT_SHADE_HEIGHT,
   DESKTOP_DRAG_PREFIX,
   DESKTOP_RESIZE_PREFIX,
   type DesktopConfig,
 } from './config.js';
-import { clampWindow, layers, placeWindows } from './place.js';
+import { clampWindow, layers, type placeWindows } from './place.js';
 import { EDGES, type Edge, edgeRange, resizeEdges, sidesOf } from './resize.js';
 
 type Dispatch = NonNullable<LayoutStrategy['dispatchAffordance']>;
 type DispatchContext = Omit<Parameters<Dispatch>[0], 'state'>;
 type DispatchResult = ReturnType<Dispatch>;
+type PlacedWindows = ReturnType<typeof placeWindows>['windows'];
 
 /** Moves one or two sides of a window within {@link edgeRange}, writing
  *  `placement.size` and, for the left and top sides, `x` / `y`. */
-function resizeWindow(ctx: DispatchContext, windows: readonly LayoutItem[]) {
+function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
   const { event, store, container } = ctx;
   const rest = event.affordanceId.slice(DESKTOP_RESIZE_PREFIX.length);
   const cut = rest.indexOf(':');
@@ -39,10 +39,9 @@ function resizeWindow(ctx: DispatchContext, windows: readonly LayoutItem[]) {
     return;
   }
   const cfg = ctx.options as DesktopConfig;
-  const shown = placeWindows(windows, cfg, container).windows.find((p) => p.item.id === id);
+  const shown = windows.find((p) => p.item.id === id);
   if (!shown || shown.minimized || !resizeEdges(shown.item, cfg).includes(edge)) return;
   const { item, rect } = shown;
-  const edgeSize = cfg.edgeSize ?? DEFAULT_EDGE_SIZE;
   const moveLocked = store.isLocked(id, 'move');
   const delta = dragDelta(`desktop: ${id} resize`, event.payload);
   const sides = sidesOf(edge);
@@ -56,7 +55,7 @@ function resizeWindow(ctx: DispatchContext, windows: readonly LayoutItem[]) {
     const horizontal = side === 'w' || side === 'e';
     const raw = horizontal ? delta.dx : delta.dy;
     if (raw === 0) continue;
-    const r = edgeRange(side, rect, item, container, edgeSize);
+    const r = edgeRange(side, rect, item, container, cfg);
     const to = Math.max(r.min, Math.min(r.max, r.now + raw));
     if (side === 'e') next.w = to - rect.x;
     else if (side === 's') next.h = to - rect.y;
@@ -69,16 +68,18 @@ function resizeWindow(ctx: DispatchContext, windows: readonly LayoutItem[]) {
     }
   }
   if (next.w === rect.w && next.h === rect.h) return;
-  const size = { ...(item.placement?.size ?? {}) };
+  const size = { ...placementOf(item).size };
   if (next.w !== rect.w) size.w = next.w;
   if (next.h !== rect.h) size.h = next.h;
   // A resized window is no longer the zoomed rect, so it has nothing to restore.
   const patch: Record<string, unknown> = { size, [ZOOM_RECORD_KEY]: undefined };
   const wanted = itemWant(item);
   if (
-    next.x !== rect.x ||
-    next.y !== rect.y ||
-    (cfg.clamp && wanted && (wanted.x !== rect.x || wanted.y !== rect.y))
+    !moveLocked &&
+    (!wanted ||
+      next.x !== rect.x ||
+      next.y !== rect.y ||
+      (cfg.clamp && (wanted.x !== rect.x || wanted.y !== rect.y)))
   ) {
     patch.x = next.x;
     patch.y = next.y;
@@ -92,7 +93,11 @@ function resizeWindow(ctx: DispatchContext, windows: readonly LayoutItem[]) {
 
 /** `desktopStrategy.dispatchAffordance` for the desktop's own affordances: a
  *  control click, an edge resize, or a title-band drag. */
-export function dispatchDesktop(ctx: DispatchContext, hasInner: boolean): DispatchResult {
+export function dispatchDesktop(
+  ctx: DispatchContext,
+  hasInner: boolean,
+  shownWindows: () => PlacedWindows,
+): DispatchResult {
   const { event, affordance, store } = ctx;
   const control = parseControl(event.affordanceId);
   if (control) {
@@ -119,15 +124,12 @@ export function dispatchDesktop(ctx: DispatchContext, hasInner: boolean): Dispat
       if (index >= 0) store.reorderInParent(id, index);
       return;
     }
-    const shown = (id: string) =>
-      placeWindows(windows, ctx.options as DesktopConfig, ctx.container).windows.find(
-        (p) => p.item.id === id,
-      )?.rect;
+    const shown = (id: string) => shownWindows().find((p) => p.item.id === id)?.rect;
     return dispatchControl(store, event.affordanceId, shown, ctx.container);
   }
   if (event.kind !== 'drag') return;
   if (event.affordanceId.startsWith(DESKTOP_RESIZE_PREFIX)) {
-    return resizeWindow(ctx, layers(ctx.items, ctx.options, hasInner).windows);
+    return resizeWindow(ctx, shownWindows());
   }
   const id = asNodeId(event.affordanceId.slice(DESKTOP_DRAG_PREFIX.length));
   if (store.isLocked(id, 'move')) {
