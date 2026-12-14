@@ -14,6 +14,7 @@ import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { desktopStrategy } from './desktop/index.js';
 import { gridStrategy } from './grid/index.js';
+import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
 import { bow, mergeChannels, type Pass, type Point, swell, tilt, warp } from './warp.js';
 
@@ -657,5 +658,169 @@ describe('warp uses the geometry that is drawn', () => {
     const pane = result.placements.get('a')!;
     const seam = result.affordances.find((a) => a.childId === 'a')!.rect;
     expect(seam.x + seam.w / 2).toBeCloseTo(pane.x + pane.w);
+  });
+});
+
+describe('warp preserves strategy geometry', () => {
+  it('keeps a trailing sticky seam anchored to its grown pane', () => {
+    const layout = resultOf({ a: rect(300, 0, 100, 100) });
+    layout.sticky = new Map([['a', { x: 0, trailingX: true }]]);
+    layout.affordances = [
+      {
+        id: 'seam',
+        kind: 'resize-x',
+        childId: 'a',
+        rect: rect(298, 0, 4, 100),
+        sticky: { x: 98, trailingX: true },
+      },
+    ];
+    const result = swell({ gain: 2, reach: 100 }).apply(
+      layout,
+      args({ pointer: { x: 300, y: 50 } }),
+    );
+    const pane = result.placements.get('a')!;
+    const seam = result.affordances[0]!;
+    expect(seam.sticky?.trailingX).toBe(true);
+    expect(seam.sticky!.x! + seam.rect.w / 2).toBeCloseTo(pane.w);
+  });
+
+  it('uses one column of growth before the next sticky column and moves its seam', () => {
+    const input = {
+      items: [
+        {
+          id: 'heading',
+          placement: { cell: { col: 0, row: 0 }, span: { cols: 2 }, sticky: 'x' as const },
+        },
+        { id: 'left', placement: { cell: { col: 0, row: 1 }, sticky: 'x' as const } },
+        { id: 'right', placement: { cell: { col: 1, row: 1 }, sticky: 'x' as const } },
+      ],
+      options: { tracks: { cols: [100, 100] }, cell: { w: 100, h: 100 }, overflowMode: 'scroll' },
+      container: { w: 200, h: 200 },
+      state: undefined,
+      pointer: { x: 100, y: 100 },
+    };
+    const layout = warp(gridStrategy, [swell({ gain: 2, reach: 100 })]).layout(input);
+    expect(layout.sticky?.get('right')?.x).toBeCloseTo(150);
+    expect(layout.affordances.find((seam) => seam.id === 'track-x-0')?.sticky?.x).toBeCloseTo(147);
+  });
+
+  it('deforms a reveal affordance even with no placements', () => {
+    const layout = resultOf({});
+    layout.affordances = [{ id: 'reveal', kind: 'resize-x', rect: rect(10, 30, 8, 45) }];
+    const result = swell({ gain: 2 }).apply(layout, args({ pointer: { x: 10, y: 30 } }));
+    expect(result.affordances[0]!.rect.w).toBeGreaterThan(8);
+  });
+
+  it('only adds extent created by the passes and matches a flat chain', () => {
+    const clipped = fixedStrategy({ a: rect(350, 15, 100, 50) });
+    const camera = tilt({ tilt: 1 });
+    const bulge = swell({ reach: 40, gain: 2 });
+    const input = { ...args(), state: undefined, pointer: { x: 380, y: 20 } };
+    const nest = warp(warp(clipped, [camera]), [bulge]).layout(input);
+    const flat = warp(clipped, [camera, bulge]).layout(input);
+    expect(flat.overflow?.w).toBeCloseTo(20);
+    expect(nest.overflow).toEqual(flat.overflow);
+    const remote = warp(clipped, [swell({ gain: 2, lift: 20, axis: 'y', reach: 10 })]).layout({
+      ...input,
+      pointer: { x: 0, y: 200 },
+    });
+    expect(remote.overflow).toBeUndefined();
+  });
+
+  it('keeps the pass list it validated', () => {
+    const passes = [bow(0.4)];
+    const composed = warp(fixedStrategy({ a: rect(100, 0, 50, 30) }), passes);
+    passes.push(swell({ gain: 2 }));
+    const layout = composed.layout({ ...args(), state: undefined, pointer: { x: 120, y: 40 } });
+    expect(layout.placements.get('a')).toEqual(rect(100, 0, 50, 30));
+  });
+
+  it('uses perspective along the depth axis for a vertical resize', () => {
+    const base = fixedStrategy({});
+    const camera = tilt({ tilt: 1 });
+    const affordance = { id: 'seam', kind: 'resize-y', rect: rect(0, 98, 400, 4) };
+    const strategy = warp(
+      { ...base, layout: () => ({ ...resultOf({}), affordances: [affordance] }) },
+      [camera],
+    );
+    const layout = strategy.layout({ ...args(), state: undefined });
+    const warped = layout.affordances[0]!;
+    const at = warped.rect.y + warped.rect.h / 2;
+    strategy.reduce?.(
+      undefined,
+      {
+        affordanceId: warped.id,
+        kind: 'drag',
+        payload: { point: { x: 200, y: at + 10 }, dy: 10 },
+      },
+      { ...args(), affordance: warped },
+    );
+    const point = base.seen[0]!.payload.point!;
+    const delta = forward(camera, { x: 200, y: point.y }).y - forward(camera, { x: 200, y: 100 }).y;
+    expect(delta).toBeCloseTo(10);
+  });
+
+  it('maps stacked tabs in the same perspective frame as their band', () => {
+    const value = warp(stackStrategy, [tilt({ tilt: 1, horizon: 0.5 })]).layout({
+      ...args(),
+      items: [item('a'), item('b')],
+      state: undefined,
+      options: { tabs: 'stacked', headerSize: 120, tabSize: 60 },
+    });
+    const a = value.channels!.get('a')!;
+    const b = value.channels!.get('b')!;
+    expect(a.tabY! + a.tabH!).toBeCloseTo(b.tabY!);
+    expect(a.tabX).toBeCloseTo(b.tabX!);
+    expect(a.tabW).toBeCloseTo(a.bandW!);
+    expect(b.tabY! + b.tabH!).toBeCloseTo(b.bandY! + b.bandH!);
+  });
+
+  it('hits the top grid pane when rounded depths tie', () => {
+    const strategy = warp(gridStrategy, [tilt({ tilt: 1 })]);
+    const items = [
+      { id: 'left', placement: { cell: { col: 0, row: 0 }, span: { rows: 3 } } },
+      { id: 'right', placement: { cell: { col: 1, row: 0 }, span: { rows: 4 } } },
+    ];
+    expect(
+      strategy.cellAt?.({
+        items,
+        container: { w: 400, h: 400 },
+        options: { cols: 4, cell: { w: 100, h: 100 } },
+        sourceId: 'right',
+        point: { x: 110, y: 100 },
+      }),
+    ).toEqual({ col: 1, row: 1 });
+  });
+
+  it('rejects a drop that only the fallback placed inside a lifted cell', () => {
+    const strategy = warp(gridStrategy, [swell({ reach: 120, lift: 40 })]);
+    const point = { x: 1, y: 65 };
+    expect(
+      strategy.cellAt?.({
+        items: [{ id: 'drag', placement: { cell: { col: 0, row: 1 } } }],
+        container: { w: 100, h: 200 },
+        options: { cols: 1, cell: { w: 100, h: 100 } },
+        sourceId: 'drag',
+        point,
+        pointer: point,
+      }),
+    ).toBeUndefined();
+  });
+
+  it('aligns each tilted track seam with its row divider', () => {
+    const strategy = warp(gridStrategy, [tilt({ tilt: 1 })]);
+    const result = strategy.layout({
+      items: ['a', 'b', 'c', 'd'].map(item),
+      container: { w: 400, h: 400 },
+      state: undefined,
+      options: { tracks: { cols: [100, 100] }, cell: { w: 100, h: 100 } },
+    });
+    const segments = result.affordances.filter((seam) => seam.id.startsWith('track-x-0:row-'));
+    expect(segments).toHaveLength(2);
+    for (const [index, id] of ['a', 'c'].entries()) {
+      const seam = segments[index]!.rect;
+      const pane = result.placements.get(id)!;
+      expect(seam.x + seam.w / 2).toBeCloseTo(pane.x + pane.w);
+    }
   });
 });

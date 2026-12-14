@@ -22,6 +22,18 @@ describe('strip zoom', () => {
     expect(r.placements.get('b')).toEqual({ x: 5, y: 5, z: 0, w: 590, h: 290 });
   });
 
+  it('keeps a quarter turn inside the full reserved zoom box', () => {
+    const result = strip({ zoom: 'b', padding: 5 }, [{ id: 'b', hints: { turn: 90 } }]);
+    expect(result.placements.get('b')).toEqual({
+      x: 5,
+      y: 5,
+      z: 0,
+      w: 590,
+      h: 290,
+      turn: { deg: 90, w: 290, h: 590 },
+    });
+  });
+
   it('withholds the rest as unplaced, in order', () => {
     const r = strip({ zoom: 'b', fill: true });
     expect([...r.placements.keys()]).toEqual(['b']);

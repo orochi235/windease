@@ -14,7 +14,7 @@ import type { StripConfig } from './config.js';
 import { buryFor, revealHandles, stickTo } from './handles.js';
 import { placedOf, seamed } from './placed.js';
 import { justified, mainSizes, overlapSpacing, resizesTrailing } from './row.js';
-import { crossOf, placedRect } from './shape.js';
+import { crossOf, placedRect, zoomedStripRect } from './shape.js';
 import { EPS, stepOf, stepUp } from './step.js';
 
 /** `stripStrategy.layout`: places the row's panes and emits a seam between each pair. */
@@ -50,7 +50,9 @@ export function layoutStrip({
 
   const zoomed = zoomedOf(items, cfg.zoom);
   if (zoomed) {
-    const result = zoomLayout(items, zoomed, container, padding);
+    const result = zoomLayout(items, zoomed, container, padding, (rect) =>
+      zoomedStripRect(zoomed, rect),
+    );
     if (preview) result.isPreview = true;
     return result;
   }

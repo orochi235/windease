@@ -75,3 +75,16 @@ export function placedRect(item: LayoutItem, rect: Rect): PlacedRect {
   const scale = Math.min(1, rect.w / drawn.w, rect.h / drawn.h);
   return { ...rect, turn: { deg, w: box.w * scale, h: box.h * scale } };
 }
+
+/** Zoom controls the reserved box. Preserve the pane's rotation while
+ *  fitting its drawn dimensions inside that box. */
+export function zoomedStripRect(item: LayoutItem, rect: Rect): PlacedRect {
+  const deg = turnOf(item);
+  if (deg === undefined) return rect;
+  if (rect.w === 0 || rect.h === 0) return { ...rect, turn: { deg, w: 0, h: 0 } };
+  if (Math.abs(deg % 180) === 90) return { ...rect, turn: { deg, w: rect.h, h: rect.w } };
+  const box = drawnBox(item) ?? rect;
+  const turned = turnedExtent(box.w, box.h, deg);
+  const scale = Math.min(rect.w / turned.w, rect.h / turned.h);
+  return { ...rect, turn: { deg, w: box.w * scale, h: box.h * scale } };
+}

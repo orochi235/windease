@@ -1193,8 +1193,8 @@ child sitting on `y = container.h` comes back untouched.
 `swell(options)` reads the [`pointer` input](#feeding-the-pointer-to-a-layout)
 and magnifies and parts the run around the cursor. `reach` is the falloff radius
 in px (default 120), `gain` the peak scale, and `lift` a cross-axis displacement
-at the peak. Displacement sums to zero across a symmetric run, and the cursor is
-a fixed point, so the child under the pointer stays under it. With no pointer
+at the peak. The cursor fixes the main-axis coordinate as the run parts.
+Lift can move a pane clear of the pointer on the cross axis. With no pointer
 the pass is the identity, which is what a keyboard-only session sees.
 
 `bow(amount, axis)` bends a run onto a curve. `amount` is a fraction of a

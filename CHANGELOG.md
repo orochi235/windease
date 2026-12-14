@@ -24,6 +24,9 @@ section below.
   on commit. Flow Zones honor pan and fit, and overflowing Zones let their
   scrolling wrapper reach the extra panes.
 
+- Tilted grids draw each column resize seam in row-sized segments that follow
+  the projected track edges.
+
 ## 2.6.0
 
 - Workspace seams that size the same root share their resize limits and locks.

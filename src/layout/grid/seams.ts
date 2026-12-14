@@ -1,4 +1,4 @@
-import type { Affordance, LayoutEvent } from '../../layout-types.js';
+import type { Affordance, LayoutEvent, Rect } from '../../layout-types.js';
 import { activeGaps, usedCols } from './axis.js';
 import type { GridConfig, TrackSize } from './config.js';
 import type { GridGeometry } from './geometry.js';
@@ -124,6 +124,12 @@ function fixedTotal(tracks: Track[], held: readonly (number | undefined)[] | und
   return tracks.reduce((sum, track, i) => sum + (held[i] ?? ('px' in track ? track.px : 0)), 0);
 }
 
+/** The flat bands a perspective pass can project separately. */
+export const GRID_SEAM_BANDS = Symbol('gridSeamBands');
+export interface GridSeam extends Affordance {
+  [GRID_SEAM_BANDS]?: Array<Pick<Rect, 'y' | 'h'>>;
+}
+
 /** The seams of a tracked axis, one after each track that has one. */
 export function trackSeams(
   geom: GridGeometry,
@@ -142,7 +148,11 @@ export function trackSeams(
   const pxTotal = fixedTotal(tracks, held);
   const lo = across.start(0);
   const extent = Math.max(0, across.length(0, across.count));
-  const out: Affordance[] = [];
+  const out: GridSeam[] = [];
+  const bands =
+    axis === 'cols'
+      ? Array.from({ length: across.count }, (_, i) => ({ y: across.start(i), h: across.size(i) }))
+      : undefined;
   for (let i = 0; i < tracks.length; i++) {
     // A held track's extent is the policy's, so a drag on either side of it
     // would store a size nothing reads.
@@ -160,6 +170,7 @@ export function trackSeams(
     }
     const cols = axis === 'cols';
     out.push({
+      ...(bands ? { [GRID_SEAM_BANDS]: bands } : {}),
       id: `track-${cols ? 'x' : 'y'}-${i}`,
       kind: cols ? 'resize-x' : 'resize-y',
       rect: cols
