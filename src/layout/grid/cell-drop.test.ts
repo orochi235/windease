@@ -74,6 +74,38 @@ describe('gridStrategy.cellAt', () => {
     expect(out?.placements.get('drag')?.w).toBe(210);
   });
 
+  it('refuses an incoming span that would cross the pixel row cutoff', () => {
+    const items: LayoutItem[] = [{ id: 'held', placement: { cell: { col: 0, row: 0 } } }];
+    const hit = gridStrategy.cellAt?.({
+      items,
+      container: { w: 200, h: 100 },
+      options: { cols: 2, cell: { h: 60 }, overflowMode: 'unplaced' },
+      point: { x: 150, y: 30 },
+      sourceId: 'incoming',
+      insertItem: { id: 'incoming', placement: { span: { rows: 2 } } },
+    });
+    expect(hit).toBeUndefined();
+  });
+
+  it('keeps a same-grid cell preview in the child order used by the commit', () => {
+    const items: LayoutItem[] = [
+      { id: 'a', placement: { cell: { col: 0, row: 0 }, span: { cols: 2 } } },
+      { id: 'b', placement: { cell: { col: 1, row: 0 }, span: { cols: 2 } } },
+    ];
+    const opts = { cols: 3 };
+    const out = gridStrategy.getDropPreview?.({
+      items,
+      container: { w: 300, h: 100 },
+      options: opts,
+      insertId: 'a',
+      cursor: { x: 250, y: 30 },
+      cell: { col: 2, row: 0 },
+    });
+    expect(out?.accepted).toBe(true);
+    expect(out?.placements.get('a')).toMatchObject({ x: 200, w: 100 });
+    expect(out?.unplaced).toEqual(['b']);
+  });
+
   it('counts a gap as the cell before it', () => {
     expect(cellAt([low], { x: 105, y: 20 })).toEqual({ col: 0, row: 0 });
   });

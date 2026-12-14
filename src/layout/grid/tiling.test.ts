@@ -29,6 +29,20 @@ describe('gridTiling', () => {
     expect(gridTiling(units(6), { cols: 3 })).toEqual({ cols: 3, rows: 2 });
   });
 
+  it('excludes a cell beyond the row cap from column reach', () => {
+    const items = [{ id: 'visible' }, { id: 'outside', placement: { cell: { col: 11, row: 3 } } }];
+    const options = { rows: 2 };
+    expect(gridTiling(items, options)).toEqual({ cols: 1, rows: 1 });
+    const result = gridStrategy.layout({
+      items,
+      state: undefined,
+      options,
+      container: { w: 300, h: 100 },
+    });
+    expect(result.placements.get('visible')?.w).toBe(300);
+    expect(result.unplaced).toEqual(['outside']);
+  });
+
   it('tiles an empty grid to nothing, so a content-sized host gets zero height', () => {
     expect(gridTiling([], { cols: 3 })).toEqual({ cols: 0, rows: 0 });
   });
