@@ -490,7 +490,10 @@ function placeWindows(
   return { windows: out, unplaced };
 }
 
-type DispatchContext = Parameters<NonNullable<LayoutStrategy['dispatchAffordance']>>[0];
+type DispatchContext = Pick<
+  Parameters<NonNullable<LayoutStrategy['dispatchAffordance']>>[0],
+  'event' | 'store' | 'container'
+>;
 
 /** Moves one or two sides of a window within {@link edgeRange}, writing
  *  `placement.size` and, for the left and top sides, `x` / `y`. */
