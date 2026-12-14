@@ -2,7 +2,6 @@ import { type RefObject, useCallback, useEffect, useMemo, useRef } from 'react';
 import { childRectsForContainer } from '../../dnd/insertionIndex.js';
 import { elementScale, type NodeId, type Rect, type View } from '../../index.js';
 import { useNode } from '../hooks.js';
-import { useLayoutContext } from '../LayoutContext.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { useGeometryRegistry } from './useGeometrySource.js';
 
@@ -24,11 +23,11 @@ export function useFlowGeometry(
   elementRef: RefObject<Element | null>,
   enabled: boolean,
   view?: View,
+  parentPlacesShell = false,
 ): void {
   const registry = useGeometryRegistry();
   const node = useNode(nodeId);
   const isRoot = node !== undefined && node.membership === undefined;
-  const { mode: parentMode } = useLayoutContext();
   const published = useRef(new Map<string, Rect>());
   const composedAgainst = useRef<Rect | null>(null);
   const viewX = view?.x ?? 0;
@@ -39,7 +38,7 @@ export function useFlowGeometry(
     const el = elementRef.current;
     if (!el || !registry) return;
     const self = el.getBoundingClientRect();
-    const selfOrigin = parentMode === 'placed' ? registry.rects.get(String(nodeId)) : undefined;
+    const selfOrigin = parentPlacesShell ? registry.rects.get(String(nodeId)) : undefined;
     composedAgainst.current = selfOrigin ?? null;
     const ownScale = elementScale(el);
     const shiftX = (viewX * ownScale.x) / viewScale;
@@ -68,7 +67,7 @@ export function useFlowGeometry(
     }
     published.current = current;
     registry.commit();
-  }, [elementRef, registry, nodeId, isRoot, parentMode, viewX, viewY, viewScale]);
+  }, [elementRef, registry, nodeId, isRoot, parentPlacesShell, viewX, viewY, viewScale]);
 
   const observeFlow = useMemo(() => {
     if (!enabled || !registry) return null;
@@ -127,14 +126,14 @@ export function useFlowGeometry(
   // there yet, and nothing re-renders us when it arrives. Re-measure when it
   // moves. Safe against a loop: our own commit leaves this origin untouched.
   useEffect(() => {
-    if (!enabled || !registry || parentMode !== 'placed') return;
+    if (!enabled || !registry || !parentPlacesShell) return;
     return registry.subscribe(() => {
       const now = registry.rects.get(String(nodeId));
       const was = composedAgainst.current;
       if (now?.x === was?.x && now?.y === was?.y) return;
       measure();
     });
-  }, [enabled, registry, nodeId, parentMode, measure]);
+  }, [enabled, registry, nodeId, parentPlacesShell, measure]);
 
   // A class toggle can move a pane without resizing anything, which no
   // observer reports. Re-measuring per commit covers every such change that

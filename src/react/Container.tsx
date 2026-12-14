@@ -38,7 +38,7 @@ import { useFocusBinding } from './focus/FocusProvider.js';
 import { useFlowGeometry } from './focus/useFlowGeometry.js';
 import { usePublishGeometry } from './focus/usePublishGeometry.js';
 import { useChildren, useFocusedNode, useNode } from './hooks.js';
-import { type LayoutInfo, LayoutScope } from './LayoutContext.js';
+import { type LayoutInfo, LayoutScope, useLayoutContext } from './LayoutContext.js';
 import { MeasuredContent } from './measure.js';
 import { type Chrome, NodeRenderer } from './NodeRenderer.js';
 import { ParentScope } from './ParentContext.js';
@@ -398,7 +398,8 @@ function StoreContainer({
   usePublishGeometry(parentId, ref, layout, scrollRef);
 
   const isFlow = layout.mode === 'flow';
-  useFlowGeometry(parentId, ref, isFlow, layout.view);
+  const parentLayout = useLayoutContext();
+  useFlowGeometry(parentId, ref, isFlow, layout.view, parentLayout.mode === 'placed');
 
   useScrollOffset(scrollRef, layout.observeScroll);
 
