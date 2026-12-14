@@ -1,37 +1,57 @@
 import { useId, useInsertionEffect, useLayoutEffect, useReducer, useRef } from 'react';
-import { type Node, type NodeId, type Store, trace } from '../index.js';
+import { type Node, type NodeId, reconcilePinned, type Store, trace } from '../index.js';
 import { useChildRegistryFromContext, useParentId } from './ParentContext.js';
 import { useStore } from './Provider.js';
 import { releaseHeld, writeDuringRender } from './renderWrites.js';
 
-/** Children waiting to register until their committed JSX parent registers. */
-const waitingByStore = new WeakMap<Store, Map<NodeId, Set<() => void>>>();
+type Register = () => (() => void) | undefined;
 
-function waitForParent(store: Store, parentId: NodeId, restore: () => void): () => void {
-  let byParent = waitingByStore.get(store);
-  if (!byParent) {
-    byParent = new Map();
-    waitingByStore.set(store, byParent);
+interface BindingScope {
+  parents: Map<NodeId, Set<Register>>;
+  owners: Map<NodeId, Set<Register>>;
+  mounted: Map<NodeId, { owner: string; recover: () => void }>;
+}
+
+const bindingsByStore = new WeakMap<Store, BindingScope>();
+
+function scopeFor(store: Store): BindingScope {
+  let scope = bindingsByStore.get(store);
+  if (!scope) {
+    scope = { parents: new Map(), owners: new Map(), mounted: new Map() };
+    bindingsByStore.set(store, scope);
   }
-  let waiting = byParent.get(parentId);
-  if (!waiting) {
-    waiting = new Set();
-    byParent.set(parentId, waiting);
-  }
-  waiting.add(restore);
-  const set = waiting;
+  return scope;
+}
+
+function waitFor(waiters: BindingScope['parents'], id: NodeId, register: Register): () => void {
+  const group = waiters.get(id) ?? new Set();
+  waiters.set(id, group);
+  group.add(register);
   return () => {
-    set.delete(restore);
-    if (set.size === 0 && byParent.get(parentId) === set) byParent.delete(parentId);
+    group.delete(register);
+    if (group.size === 0 && waiters.get(id) === group) waiters.delete(id);
   };
 }
 
-function restoreWaitingChildren(store: Store, parentId: NodeId): void {
-  const byParent = waitingByStore.get(store);
-  const waiting = byParent?.get(parentId);
-  if (!waiting) return;
-  byParent?.delete(parentId);
-  for (const restore of waiting) restore();
+function ready(waiters: BindingScope['parents'], id: NodeId): void {
+  const group = waiters.get(id);
+  if (!group) return;
+  waiters.delete(id);
+  // Register every sibling before applying recovered pins, which count slots.
+  const after = [...group].map((register) => register());
+  for (const finish of after) finish?.();
+}
+
+function ownedDescendants(store: Store, scope: BindingScope, node: Node): NodeId[] {
+  const owned: NodeId[] = [];
+  const pending = [...(node.container?.childOrder ?? [])];
+  for (const id of pending) {
+    const child = store.getNodeTruth(id);
+    const binding = scope.mounted.get(id);
+    if (binding && child?.meta?.[JSX_OWNER_META_KEY] === binding.owner) owned.push(id);
+    for (const nested of child?.container?.childOrder ?? []) pending.push(nested);
+  }
+  return owned;
 }
 
 /** `rehome` when it can take `id`'s children: an unmount must not throw, so a
@@ -52,6 +72,8 @@ export interface NodeBindingOptions {
   parentId?: NodeId;
   /** Sort key reported to the parent's ChildRegistry. */
   order?: number;
+  /** Applied after registration so a numeric slot can count all siblings. */
+  pinned?: boolean | number;
   /** Build the initial Node to register. Called exactly once per id. */
   factory: (id: NodeId, parentId: NodeId | null) => Node;
   /** Apply prop-derived state to the registered node after each commit. */
@@ -97,9 +119,13 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   lastIdRef.current = id;
 
   const ownerToken = `jsx:${reactId}`;
-  const rehome = useRef(opts.rehome);
+  const latest = useRef({ opts, parentId });
+  useInsertionEffect(() => {
+    latest.current = { opts, parentId };
+  });
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const mounted = useRef(false);
+  const waiting = useRef<'parent' | 'owner' | null>(null);
   const registrationError = useRef<{ error: unknown } | null>(null);
   const imperativeCollision = () =>
     new Error(
@@ -111,75 +137,109 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const existing = mounted.current ? undefined : store.getNodeTruth(id);
   if (existing && existing.meta?.[JSX_OWNER_META_KEY] == null) throw imperativeCollision();
 
-  // Insertion effects are child-first. A child whose parent has not reached
-  // its insertion effect waits for that parent's registration. Hold React
-  // subscriptions until layout effects can safely schedule updates.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the factory, initial parent and owner belong to this mount.
+  const duplicate = () =>
+    new Error(
+      `windease: node "${id}" is already mounted by another ${opts.kindHintForAutoId ?? 'preset'}; ids must be unique within a Provider.`,
+    );
+
+  // Insertion effects are child-first. Wait until the parent is registered,
+  // or until a JSX node in a later branch finishes its teardown. During
+  // insertion, hold React subscriptions until layout can schedule updates.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: live committed options are read through latest.
   useInsertionEffect(() => {
+    const scope = scopeFor(store);
     let cancelWait: (() => void) | undefined;
-    const register = () => {
+    let live = true;
+    const attempt = (recovery: boolean): (() => void) | undefined => {
+      cancelWait?.();
+      cancelWait = undefined;
+      if (!live) return;
+      const { opts: current, parentId: parent } = latest.current;
+      const again = () => attempt(recovery);
       try {
         const existing = store.getNodeTruth(id);
         if (existing) {
           if (existing.meta?.[JSX_OWNER_META_KEY] == null) throw imperativeCollision();
-          throw new Error(
-            `windease: node "${id}" is already mounted by another ${opts.kindHintForAutoId ?? 'preset'}; ids must be unique within a Provider.`,
-          );
+          waiting.current = 'owner';
+          cancelWait = waitFor(scope.owners, id, again);
+          return;
+        }
+        if (parent !== null && !store.getNodeTruth(parent)) {
+          waiting.current = 'parent';
+          cancelWait = waitFor(scope.parents, parent, again);
+          return;
         }
 
-        const node = opts.factory(id, parentId);
+        waiting.current = null;
+        const node = current.factory(id, parent);
         store.registerNode({ ...node, meta: { ...node.meta, [JSX_OWNER_META_KEY]: ownerToken } });
         mounted.current = true;
-        // Parent props such as arrange locks need to apply before any child's
-        // first reconcile, just as they do on later renders.
-        opts.reconcile?.(store, id);
+        scope.mounted.set(id, {
+          owner: ownerToken,
+          recover: () => attempt(true)?.(),
+        });
+        // Arrange locks must be in place before any declared child reconciles.
+        current.reconcile?.(store, id);
       } catch (error) {
-        // Surface the error from this child's layout effect. A parent draining
-        // its waiting children must still install its own cleanup.
         registrationError.current = { error };
         return;
       }
-      restoreWaitingChildren(store, id);
+      ready(scope.parents, id);
+      if (recovery) {
+        return () => {
+          try {
+            if (current.pinned !== undefined) reconcilePinned(store, id, current.pinned);
+            current.lifecycle?.(store, id);
+          } catch (error) {
+            registrationError.current = { error };
+          }
+        };
+      }
     };
-    if (parentId !== null && !store.getNodeTruth(parentId)) {
-      cancelWait = waitForParent(store, parentId, register);
-    } else {
-      writeDuringRender(register);
-    }
+
+    writeDuringRender(() => attempt(false));
     return () => {
+      live = false;
       cancelWait?.();
+      if (scope.mounted.get(id)?.owner === ownerToken) scope.mounted.delete(id);
       const node = store.getNodeTruth(id);
-      if (!mounted.current || node?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
-      const to = rehomeTarget(store, id, rehome.current);
+      if (node?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
+      const to = rehomeTarget(store, id, latest.current.opts.rehome);
+      const descendants = ownedDescendants(store, scope, node);
       // Forced teardown belongs to JSX even when the host locks user removal.
-      writeDuringRender(() =>
-        store.unregisterNode(id, to === undefined ? { force: true } : { force: true, rehome: to }),
-      );
+      writeDuringRender(() => {
+        store.unregisterNode(id, to === undefined ? { force: true } : { force: true, rehome: to });
+        for (const child of descendants) {
+          if (!store.getNodeTruth(child)) scope.mounted.get(child)?.recover();
+        }
+        ready(scope.owners, id);
+      });
     };
   }, [id, store]);
 
   const registry = useChildRegistryFromContext();
-  registry.report({ id, order: opts.order });
+  registry.observe(id);
   useLayoutEffect(() => {
     registry.report({ id, order: opts.order });
-    return () => registry.forget(id);
-  }, [registry, id, opts.order]);
+  });
+  useLayoutEffect(() => () => registry.forget(id), [registry, id]);
 
   const didLayout = useRef(false);
   useLayoutEffect(() => {
     releaseHeld();
-    rehome.current = opts.rehome;
     if (registrationError.current) throw registrationError.current.error;
     if (!mounted.current) {
+      if (waiting.current === 'owner') throw duplicate();
       throw new Error(`windease: cannot register node "${id}" with missing parent "${parentId}".`);
     }
     const before = store.getNodeTruth(id);
     if (before?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
     opts.reconcile?.(store, id);
+    if (opts.pinned !== undefined) reconcilePinned(store, id, opts.pinned);
     opts.lifecycle?.(store, id);
     // The initial render had no store record for this preset even if its
     // lifecycle and options left the factory record untouched.
-    if (!didLayout.current || store.getNode(id) !== before) rerender();
+    if (!didLayout.current || store.getNodeTruth(id) !== before) rerender();
     didLayout.current = true;
   });
 

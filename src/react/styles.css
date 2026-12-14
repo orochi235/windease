@@ -139,8 +139,17 @@
   }
 }
 
+@scope ([data-windease-reorder="handle"][data-windease-touch-scroll="hold"]) to (
+  [data-windease-reorder]
+) {
+  [data-windease-handle] {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
 [data-windease-reorder="true"][data-windease-touch-scroll="hold"],
-[data-windease-reorder="handle"][data-windease-touch-scroll="hold"] [data-windease-handle],
 [data-windease-drag-handle][data-windease-touch-scroll="hold"] {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -183,6 +192,8 @@
   inset: 0;
   width: auto;
   height: auto;
+  min-width: 0;
+  min-height: 0;
   max-width: none;
   max-height: none;
 }
@@ -195,12 +206,12 @@
  * would report the unwrapped line length.
  */
 .windease-measure {
-  inline-size: 100%;
-  block-size: auto;
+  width: 100%;
+  height: auto;
 }
 
 .windease-measure.windease-measure--w {
-  inline-size: max-content;
+  width: max-content;
 }
 
 /*

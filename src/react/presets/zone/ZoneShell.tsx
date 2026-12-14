@@ -90,18 +90,19 @@ export function ZoneShell(props: ZoneShellProps) {
   // wrapper div is the absolute box and PresetShell's div needs to fill it
   // and serve as the positioned ancestor for descendants. When the Zone is
   // a root, the viewport prop (or style) sets its size.
+  const extent = placesChildren ? scrollExtentStyle(layout, props.fit) : undefined;
   const zoneStyle: CSSProperties = placesChildren
     ? {
         position: 'relative',
         ...(props.fit ? FITTED_BOX : null),
         ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
         ...(props.fit && props.unclipped ? { overflow: 'visible' } : null),
-        ...scrollExtentStyle(layout, props.fit),
+        ...extent,
         ...viewStyle(layout.view),
         ...props.style,
       }
     : composeZoneStyle(props);
-  useOverflowOrigin(props.scrollRef, zoneStyle);
+  useOverflowOrigin(props.scrollRef, extent, props.style);
 
   // Render store-only (imperative) children if the consumer provided a
   // renderer. We subscribe to children here AND in PresetShell (the latter

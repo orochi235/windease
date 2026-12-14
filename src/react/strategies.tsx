@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useRef } from 'react';
+import { createContext, type ReactNode, useContext, useInsertionEffect, useRef } from 'react';
 import type { LayoutStrategy, StrategyRegistry } from '../index.js';
 
 export type { StrategyRegistry };
@@ -34,11 +34,14 @@ export function StrategyRegistryProvider({ strategies, children }: StrategyRegis
   // passes a literal, so identity changes on every render — which rebuilds
   // every ContainerHost below, dropping its layout cache and re-running its
   // subscriptions while rendering correctly the whole time.
-  const ref = useRef<StrategyRegistry | null>(null);
-  if (ref.current === null || !sameEntries(ref.current, strategies)) {
-    ref.current = new Map(Object.entries(strategies));
-  }
-  const registry = ref.current;
+  const committed = useRef<StrategyRegistry | null>(null);
+  const registry =
+    committed.current && sameEntries(committed.current, strategies)
+      ? committed.current
+      : new Map(Object.entries(strategies));
+  useInsertionEffect(() => {
+    committed.current = registry;
+  }, [registry]);
   return (
     <StrategyRegistryContext.Provider value={registry}>{children}</StrategyRegistryContext.Provider>
   );
