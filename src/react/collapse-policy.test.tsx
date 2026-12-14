@@ -58,8 +58,10 @@ async function mount(policy: CollapsePolicy) {
     store.patchPlacement(SIDE, { size: { w: 240 } });
   });
   // A preset's shell fills the box its parent's layout placed it in.
-  const boxOf = (id: string) =>
-    view.container.querySelector(`[data-node="${id}"]`)?.parentElement?.style;
+  const boxOf = (id: string) => {
+    const frame = view.container.querySelector(`[data-node="${id}"]`)?.parentElement;
+    return frame?.style.display === 'contents' ? frame.parentElement?.style : frame?.style;
+  };
   const widthOf = (id: string) => boxOf(id)?.width;
   return { store, widthOf, boxOf, controller: captured.controller as DragController };
 }

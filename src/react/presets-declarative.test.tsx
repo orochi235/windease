@@ -1,4 +1,4 @@
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, gridStrategy, Store, stripStrategy } from '../index.js';
 import { useNode } from './hooks.js';
@@ -100,7 +100,7 @@ describe('declarative presets', () => {
     expect(editor.value).toBe('draft');
   });
 
-  it('reacts when the store changes a zone to a registered strategy', () => {
+  it('reacts when the store changes a zone to a registered strategy', async () => {
     const store = new Store();
     const root = asNodeId('reactive');
     const { getByTestId } = render(
@@ -116,7 +116,7 @@ describe('declarative presets', () => {
     expect(pane.parentElement?.style.display).toBe('contents');
     act(() => store.setStrategy(root, 'grid'));
     expect(getByTestId('pane')).toBe(pane);
-    expect(pane.parentElement?.style.position).toBe('absolute');
+    await waitFor(() => expect(pane.parentElement?.style.position).toBe('absolute'));
   });
 
   it('Zone registers as container and propagates parent context', () => {
