@@ -2773,6 +2773,11 @@ in flow. Replace direct-child selectors such as `.dock-grid > .windease-panel`
 and `.dock-grid > .windease-zone` with selectors that match the pane through
 its wrapper. See [Letting CSS do the layout](#letting-css-do-the-layout).
 
+Every store-driven `<Container>` also has a frame div around the element that
+receives `className`. Without fitting, the frame uses `display: contents`.
+Update selectors such as `.dashboard > .dashboard-grid` to match through the
+frame, for example `.dashboard > div > .dashboard-grid`.
+
 ### 2.6.0 — Declarative Container props
 
 A `<Container>` with JSX children accepts `parentId`, `viewport`, `className`,

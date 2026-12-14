@@ -1,4 +1,4 @@
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { type RefObject, useRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, type NodeHints, Store, stripStrategy } from '../index.js';
@@ -102,6 +102,43 @@ describe('<Container> — flow mode', () => {
     await act(async () => store.setHints(Z, { render: 'flow' }));
     expect(getByRole('textbox', { name: 'a' })).toBe(input);
     expect(input.ownerDocument.activeElement).toBe(input);
+  });
+
+  it('preserves a pane editor when its parent supplies a fresh inline chrome callback', () => {
+    const store = makeStore();
+    function Editor({ id, revision }: { id: string; revision: number }) {
+      const [draft, setDraft] = useState('');
+      return (
+        <input
+          aria-label={id}
+          data-revision={revision}
+          value={draft}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+        />
+      );
+    }
+    function Parent() {
+      const [revision, setRevision] = useState(0);
+      return (
+        <>
+          <button type="button" onClick={() => setRevision((n) => n + 1)}>
+            Refresh chrome
+          </button>
+          {tree(store, ({ node }) => (
+            <Editor id={node.id} revision={revision} />
+          ))}
+        </>
+      );
+    }
+    const { getByRole } = render(<Parent />);
+    const draft = getByRole('textbox', { name: 'a' }) as HTMLInputElement;
+    draft.focus();
+    fireEvent.change(draft, { target: { value: 'unsaved edit' } });
+    fireEvent.click(getByRole('button', { name: 'Refresh chrome' }));
+    expect(getByRole('textbox', { name: 'a' })).toBe(draft);
+    expect(draft.value).toBe('unsaved edit');
+    expect(draft.dataset.revision).toBe('1');
+    expect(document.activeElement).toBe(draft);
   });
 
   it('the placed default still positions absolutely', () => {

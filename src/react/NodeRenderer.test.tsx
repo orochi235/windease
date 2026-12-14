@@ -42,6 +42,29 @@ describe('Root', () => {
     expect(view.queryByText('hook-owned pane')).toBeNull();
   });
 
+  it('gives different kind handlers their own hook slots', () => {
+    const store = new Store();
+    const id = asNodeId('pane');
+    store.registerNode(createNode({ id, kind: 'first' }));
+    store.showNode(id);
+    function First() {
+      const [label] = useState('first handler');
+      return <span>{label}</span>;
+    }
+    function Second() {
+      const [prefix] = useState('second');
+      const [suffix] = useState('handler');
+      return <span>{`${prefix} ${suffix}`}</span>;
+    }
+    const view = render(<Root store={store} chrome={{ first: First, second: Second }} />);
+    expect(view.getByText('first handler')).toBeTruthy();
+    act(() => {
+      store.setKind(id, 'second');
+      store.flushNow();
+    });
+    expect(view.getByText('second handler')).toBeTruthy();
+  });
+
   it('renders a replacement document store on rerender', () => {
     const first = new Store();
     const second = new Store();
