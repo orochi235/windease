@@ -57,9 +57,8 @@ test('the readout shows a truth-only lifecycle change before it publishes', asyn
 });
 
 test('reset publishes an empty flood before IDs can be registered again', async ({ page }) => {
-  await openStory(
-    page,
-    'throttling--cold-start-flood&arg-notifyMs=200&arg-staggerBatch=1&arg-staggerMs=25',
+  await page.goto(
+    '/?story=throttling--cold-start-flood&arg-notifyMs=200&arg-staggerBatch=1&arg-staggerMs=25',
   );
   const count = page.getByText(/published visible:/);
   const flood = page.getByRole('button', { name: 'Register 24 panels' });
@@ -70,9 +69,9 @@ test('reset publishes an empty flood before IDs can be registered again', async 
   const now = new Date();
   await page.clock.install({ time: now });
   await page.clock.pauseAt(new Date(now.getTime() + 1000));
-  await reset.click();
+  await reset.dispatchEvent('click');
   await expect(count).toHaveText(/0 \/ 24/);
-  await flood.click();
+  await flood.dispatchEvent('click');
   await expect(count).toHaveText(/0 \/ 24/);
   await page.clock.resume();
   await expect(count).toHaveText(/24 \/ 24/);
