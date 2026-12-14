@@ -134,6 +134,23 @@ describe('navigableLeaves', () => {
       expect(navigableLeaves(withSide(collapse()), stale)).toEqual([id('a')]);
     });
 
+    it('includes a focusable rail once its last child is hidden', () => {
+      const s = withSide(collapse({ to: 24 }));
+      s.registerNode(createNode({ id: id('child'), parentId: id('side'), focus: true }));
+      s.showNode(id('child'));
+      s.hideNode(id('child'));
+      expect(navigableLeaves(s, stale)).toEqual([id('a'), id('side')]);
+    });
+
+    it('includes an empty target opened by the active drag', () => {
+      const s = withSide(collapse({ dragTo: 32 }));
+      const geometry = {
+        ...stale,
+        activeDrag: () => ({ ids: [id('a')], accepts: (target: NodeId) => target === id('side') }),
+      };
+      expect(navigableLeaves(s, geometry)).toEqual([id('a'), id('side')]);
+    });
+
     it('keeps a container collapsed to a rail', () => {
       expect(navigableLeaves(withSide(collapse({ to: 24 })), stale)).toEqual([id('a'), id('side')]);
     });

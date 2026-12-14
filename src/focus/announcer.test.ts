@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { bindAnnouncer } from './announcer.js';
 import type { FocusAdapter } from './types.js';
 
@@ -126,6 +127,78 @@ describe('bindAnnouncer', () => {
     s.focusNode(id('p'));
     s.moveNode(id('g'), id('y'));
     expect(adapter.spoken).toEqual(['group 1 moved to zone 2, position 1 of 1']);
+  });
+
+  it('uses current focus and positions while publication is throttled', () => {
+    const s = row(
+      'z',
+      ['a', 'b'],
+      new Store({
+        throttle: { notifyMs: 100, dwell: { focus: 100 } },
+        clock: new FakeClock(),
+      }),
+    );
+    row('y', ['c'], s);
+    s.setMeta(id('b'), { title: 'Editor' });
+    s.setMeta(id('y'), { title: 'Sidebar' });
+    s.focusNode(id('a'));
+    s.flushNow();
+    const adapter = spyAdapter();
+    bindAnnouncer(s, adapter);
+    s.focusNode(id('b'));
+    expect(s.focusedId).toBe(id('a'));
+    s.moveNode(id('b'), id('y'));
+    expect(adapter.spoken).toEqual(['Editor moved to Sidebar, position 2 of 2']);
+    s.reorderInParent(id('b'), 0);
+    expect(adapter.spoken.at(-1)).toBe('Editor moved to position 1 of 2');
+  });
+
+  it('uses measurable sibling geometry when the binding supplies it', () => {
+    const s = row('z', ['a', 'b', 'c']);
+    const adapter = spyAdapter();
+    bindAnnouncer(s, adapter, {
+      rectOf: (id) => (id === 'a' ? { x: 0, y: 0, z: 0, w: 100, h: 100 } : null),
+    });
+    s.focusNode(id('a'));
+    s.reorderInParent(id('a'), 2);
+    expect(adapter.spoken).toEqual(['panel 3 moved to position 1 of 1']);
+  });
+
+  it('announces a close without claiming an explicit focus refusal emptied the layout', () => {
+    const s = row('z', ['a', 'b'], new Store({ successorPolicy: () => null }));
+    const adapter = spyAdapter();
+    bindAnnouncer(s, adapter);
+    s.focusNode(id('a'));
+    s.unregisterNode(id('a'));
+    expect(adapter.spoken).toEqual(['panel 1 closed']);
+    expect(s.focusedIdTruth).toBeNull();
+  });
+
+  it('ignores an unchanged pinned reorder and the raise that comes with focus', () => {
+    const s = row('z', ['a', 'b', 'c']);
+    const adapter = spyAdapter();
+    bindAnnouncer(s, adapter);
+    s.setPinned(id('a'));
+    s.focusNode(id('a'));
+    s.reorderInParent(id('a'), 0);
+    s.updateContainerConfig(id('z'), { raise: 'focus' });
+    s.focusNode(id('b'));
+    expect(adapter.spoken).toEqual([]);
+    expect(s.getContainerView(id('z'))?.childOrder).toEqual(['a', 'c', 'b']);
+  });
+
+  it('announces the focused pane moving through a bulk reorder', () => {
+    const s = row('z', ['a', 'b']);
+    const adapter = spyAdapter();
+    bindAnnouncer(s, adapter);
+    s.focusNode(id('a'));
+    const events: string[] = [];
+    s.events.on('node.reordered', ({ id, fromIndex, toIndex }) =>
+      events.push(`${id}:${fromIndex}:${toIndex}`),
+    );
+    s.setChildOrder(id('z'), [id('b'), id('a')]);
+    expect(events).toEqual(['b:1:0', 'a:0:1']);
+    expect(adapter.spoken).toEqual(['panel 2 moved to position 2 of 2']);
   });
 
   it('stays silent for a node focus is not inside', () => {

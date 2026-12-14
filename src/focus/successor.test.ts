@@ -3,6 +3,7 @@ import { createNode } from '../constructors.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { recordEvents } from '../test-utils/record-events.js';
+import { chooseSuccessor } from './successor.js';
 
 function id(s: string): NodeId {
   return asNodeId(s);
@@ -89,6 +90,52 @@ describe('focus successor', () => {
     rec.stop();
   });
 
+  it.each(['hide', 'close'])('focuses the shown stack tab after %s', (operation) => {
+    const s = row(['a', 'b', 'c']);
+    s.setStrategy(id('z'), 'stack');
+    s.updateContainerConfig(id('z'), { activeId: 'b', fallback: 'prev' });
+    s.focusNode(id('b'));
+    if (operation === 'hide') s.hideNode(id('b'));
+    else s.unregisterNode(id('b'));
+    expect(s.getContainerView(id('z'))?.config).toMatchObject({ activeId: 'a' });
+    expect(s.focusedIdTruth).toBe(id('a'));
+  });
+
+  it('will not select a still-visible pane inside a hidden group', () => {
+    const s = nested({ successorPolicy: () => id('g2') });
+    s.hideNode(id('g'));
+    s.focusNode(id('a'));
+    s.unregisterNode(id('a'));
+    expect(s.focusedIdTruth).toBe(id('c'));
+  });
+
+  it('ignores a remembered pane that has already moved to another branch', () => {
+    const s = row(['peer']);
+    const group = id('group');
+    const remembered = id('remembered');
+    const departing = id('departing');
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: id('z'),
+        focus: true,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    s.showNode(group);
+    for (const child of [remembered, departing]) {
+      s.registerNode(createNode({ id: child, parentId: group, focus: true }));
+      s.showNode(child);
+    }
+    s.focusNode(remembered);
+    s.focusNode(id('peer'));
+    const answers: (NodeId | null)[] = [];
+    // The synchronous move event precedes cleanup of the old parent's memory.
+    s.events.on('node.moved', () => answers.push(chooseSuccessor(s, departing)));
+    s.moveNode(remembered, id('z'));
+    expect(answers).toEqual([group]);
+  });
+
   it('does not fire on an explicit focusNode', () => {
     const s = row(['a', 'b']);
     const rec = recordEvents(s, 'focus.successor');
@@ -162,6 +209,18 @@ describe('focus successor when a container holding focus departs', () => {
 });
 
 describe('focus successor fallback to the first leaf', () => {
+  it('can focus an empty visible container in another root', () => {
+    const s = row(['old']);
+    const dock = id('dock');
+    s.registerNode(
+      createNode({ id: dock, focus: true, container: { strategyId: 'strip', config: {} } }),
+    );
+    s.showNode(dock);
+    s.focusNode(id('old'));
+    s.unregisterNode(id('old'));
+    expect(s.focusedIdTruth).toBe(dock);
+  });
+
   it('descends into a root that was never shown, as navigation does', () => {
     const s = new Store();
     s.registerNode(

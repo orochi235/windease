@@ -40,7 +40,12 @@ function succeedFocus(
   const to = chosen === undefined ? chooseSuccessor(store, scope) : chosen;
   store.blurAll();
   if (to) store.focusNode(to);
-  store.events.emit('focus.successor', { from, to, reason });
+  store.events.emit('focus.successor', {
+    from,
+    to,
+    reason,
+    ...(chosen === null ? { refused: true } : {}),
+  });
   trace('store', `focus successor: ${from} → ${to ?? 'none'} (${reason})`);
 }
 

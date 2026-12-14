@@ -205,14 +205,18 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     adapter.present(request.id);
   }, [presentSeq, store, adapter]);
 
-  useEffect(() => {
-    if (!announce) return;
-    return bindAnnouncer(store, adapter);
-  }, [store, adapter, announce]);
-
-  const geometry = useGeometrySource();
+  const rects = useGeometrySource();
+  const geometry = useMemo(
+    () => (drag ? { ...rects, activeDrag: () => drag.collapseDrag() } : rects),
+    [rects, drag],
+  );
   const registry = useGeometryRegistry();
   const strategies = useStrategyRegistry();
+
+  useEffect(() => {
+    if (!announce) return;
+    return bindAnnouncer(store, adapter, registry ? geometry : undefined);
+  }, [store, adapter, announce, geometry, registry]);
 
   useEffect(() => {
     const recompute = () => {

@@ -83,6 +83,7 @@ export function setChildOrder(
       { parentId, orderedIds: [...orderedIds], current: [...current] },
     );
   }
+  const previousIndices = new Map(current.map((id, index) => [id, index] as const));
   const seen = new Set<NodeId>();
   for (const id of orderedIds) {
     if (seen.has(id)) {
@@ -93,7 +94,7 @@ export function setChildOrder(
       );
     }
     seen.add(id);
-    if (!current.includes(id)) {
+    if (!previousIndices.has(id)) {
       throw new InvariantViolationError(
         'reorder-not-permutation',
         `setChildOrder requires a permutation; id ${id} is not a child of ${parentId}`,
@@ -114,6 +115,12 @@ export function setChildOrder(
   replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: [...orderedIds] }));
   c.publisher.markDirty(parentId, { bypass: true });
   clampPins(c, parentId);
+  orderedIds.forEach((id, toIndex) => {
+    const fromIndex = previousIndices.get(id);
+    if (fromIndex !== undefined && fromIndex !== toIndex) {
+      c.store.events.emit('node.reordered', { parentId, id, fromIndex, toIndex });
+    }
+  });
   trace('store', `setChildOrder: ${parentId} → [${orderedIds.join(', ')}]`);
   scheduleNotify(c);
 }

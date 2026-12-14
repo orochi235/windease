@@ -175,6 +175,11 @@ function assertRehome(
 }
 
 function unregisterNodeInner(c: StoreCore, id: NodeId, node: Node): void {
+  const parentId = node.membership?.parentId;
+  if (parentId) {
+    const siblings = c.nodes.get(parentId)?.container?.childOrder ?? [];
+    fallback(c, parentId, id, siblings, 'unregistered');
+  }
   // Before the cascade, so the successor is chosen outside a subtree that still exists.
   succeedFocusLeaving(c, id, 'destroyed');
   const descendantIds: NodeId[] = [];
@@ -190,13 +195,8 @@ function unregisterNodeInner(c: StoreCore, id: NodeId, node: Node): void {
     trace('store', `destroy cascade: ${id} → ${descendantIds.length} descendants`);
   }
 
-  const parentId = node.membership?.parentId;
-  const siblings = parentId ? c.nodes.get(parentId)?.container?.childOrder : undefined;
   detachAndRemove(c, id);
-  if (parentId) {
-    clampPins(c, parentId, true);
-    fallback(c, parentId, id, siblings ?? [], 'unregistered');
-  }
+  if (parentId) clampPins(c, parentId, true);
   c.store.events.emit('node.unregistered', { id });
   trace('store', `unregister: ${id}`);
   scheduleNotify(c);

@@ -96,6 +96,23 @@ describe('resolveNavigation — consumer policy', () => {
     expect(depth).toBe(1);
   });
 
+  it('consults another store policy during an ongoing lookup', () => {
+    const outside = scene(() => null);
+    const inside = scene(({ from, intent }) => resolveNavigation({ ...outside, from, intent }));
+    expect(resolveNavigation({ ...inside, from: id('a'), intent: 'right' })).toBeNull();
+  });
+
+  it('rejects a policy selection inside a hidden ancestor', () => {
+    const { store, geometry } = scene(() => id('hidden'));
+    const group = id('group');
+    store.registerNode(createNode({ id: group, container: { strategyId: 'strip', config: {} } }));
+    store.showNode(group);
+    store.registerNode(createNode({ id: id('hidden'), parentId: group, focus: true }));
+    store.showNode(id('hidden'));
+    store.hideNode(group);
+    expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBe(id('b'));
+  });
+
   it('the flag resets after a policy throws, so the next call is consulted', () => {
     let calls = 0;
     const { store, geometry } = scene(() => {

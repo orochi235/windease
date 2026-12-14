@@ -65,6 +65,33 @@ describe('resolveNavigation — strategy override', () => {
     );
   });
 
+  it('does not send the strategy hidden children', () => {
+    const { store, geometry, strategies } = scene(({ items }) => {
+      expect(items.map(({ id }) => id)).toEqual(['a', 'c', 'nofocus']);
+      return 'c';
+    });
+    store.hideNode(id('b'));
+    store.registerNode(createNode({ id: id('c'), parentId: id('z'), focus: true }));
+    store.showNode(id('c'));
+    const measured = {
+      rectOf: (id: NodeId) =>
+        id === 'c' ? { x: 0, y: 110, z: 0, w: 100, h: 100 } : geometry.rectOf(id),
+    };
+    store.reorderInParent(id('c'), 2);
+    expect(
+      resolveNavigation({ store, from: id('a'), intent: 'right', geometry: measured, strategies }),
+    ).toBe(id('c'));
+  });
+
+  it('uses geometry when an override chose a focusable but unplaced pane', () => {
+    const { store, geometry, strategies } = scene(() => 'c');
+    store.registerNode(createNode({ id: id('c'), parentId: id('z'), focus: true }));
+    store.showNode(id('c'));
+    expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry, strategies })).toBe(
+      id('b'),
+    );
+  });
+
   it('an id naming no node falls through to geometry', () => {
     const { store, geometry, strategies } = scene(() => 'ghost');
     expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry, strategies })).toBe(

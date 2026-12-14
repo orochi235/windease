@@ -27,6 +27,12 @@ describe('accessibleName', () => {
     expect(accessibleName(s, id('b'))).toBe('panel 2');
   });
 
+  it('falls back when a title is entirely whitespace', () => {
+    const s = new Store();
+    s.registerNode(createNode({ kind: 'panel', id: id('p'), meta: { title: '  	 ' } }));
+    expect(accessibleName(s, id('p'))).toBe('panel 1');
+  });
+
   it('falls back to the id when there is no kind', () => {
     const s = new Store();
     s.registerNode(createNode({ focus: true, id: id('solo') }));

@@ -1,9 +1,9 @@
-import { nodeToLayoutItem } from '../layout-node-adapter.js';
+import { getPublishedChildren, nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
-import { navigableLeaves } from './navigable.js';
+import { hasNavigableRect, navigableLeaves } from './navigable.js';
 import { isFocusable } from './successor.js';
 import type { GeometrySource, NavDirection, NavIntent } from './types.js';
 
@@ -71,10 +71,23 @@ function siblingsOf(store: Store, from: NodeId, geometry: GeometrySource): NodeI
   const parentId = store.getNode(from)?.membership?.parentId;
   if (!parentId) return [];
   const navigable = new Set(navigableLeaves(store, geometry));
-  return store
-    .getChildren(parentId)
+  return getPublishedChildren(store, parentId)
     .map((c) => c.id)
     .filter((cid) => navigable.has(cid));
+}
+
+/** Independent of stacking order: a raise changes z and childOrder, not x/y. */
+function cycleOrder(store: Store, geometry: GeometrySource): NodeId[] {
+  const created = new Map([...store.nodes.keys()].map((id, index) => [id, index]));
+  return navigableLeaves(store, geometry)
+    .map((id) => ({ id, rect: geometry.rectOf(id), index: created.get(id) ?? 0 }))
+    .sort((a, b) => {
+      if (a.rect && b.rect) {
+        return a.rect.y - b.rect.y || a.rect.x - b.rect.x || a.index - b.index;
+      }
+      return a.index - b.index;
+    })
+    .map(({ id }) => id);
 }
 
 function builtinResolve({
@@ -93,7 +106,9 @@ function builtinResolve({
       const parent = parentId ? store.getNode(parentId) : undefined;
       const strategy = parent?.container ? strategies?.get(parent.container.strategyId) : undefined;
       if (strategy?.navigate && parentId) {
-        const items: LayoutItem[] = store.getChildren(parentId).map((c) => nodeToLayoutItem(c));
+        const items: LayoutItem[] = getPublishedChildren(store, parentId)
+          .filter((child) => child.lifecycle.state === 'visible')
+          .map((child) => nodeToLayoutItem(child));
         let chosen: string | null | undefined;
         try {
           chosen = strategy.navigate({
@@ -108,7 +123,8 @@ function builtinResolve({
         }
         if (chosen === null) return null;
         if (chosen !== undefined) {
-          if (isFocusable(store, chosen as NodeId)) return chosen as NodeId;
+          const id = chosen as NodeId;
+          if (isFocusable(store, id) && hasNavigableRect(geometry, id)) return id;
           trace(
             'workspace',
             `${strategy.name}.navigate returned unusable ${chosen}, using geometry`,
@@ -133,10 +149,10 @@ function builtinResolve({
     }
     case 'cycleNext':
     case 'cyclePrev': {
-      const all = navigableLeaves(store, geometry);
+      const all = cycleOrder(store, geometry);
       if (all.length === 0) return null;
       const at = all.indexOf(from);
-      if (at < 0) return all[0] ?? null;
+      if (at < 0) return (intent === 'cycleNext' ? all[0] : all.at(-1)) ?? null;
       const step = intent === 'cycleNext' ? 1 : -1;
       return all[(at + step + all.length) % all.length] ?? null;
     }
@@ -158,7 +174,7 @@ export type NavigationPolicy = (input: ResolveInput) => NodeId | null | undefine
 
 /** A policy that calls back into `resolveNavigation` would otherwise recurse
  *  forever; the re-entrant call answers from the built-in instead. */
-let consultingPolicy = false;
+const consulting = new WeakSet<Store>();
 
 /**
  * Resolve a navigation intent to the node that should take focus, or `null`
@@ -170,18 +186,18 @@ let consultingPolicy = false;
  * resolution down — navigation degrades rather than breaking.
  */
 export function resolveNavigation(input: ResolveInput): NodeId | null {
-  if (consultingPolicy) return builtinResolve(input);
-  const policy = input.store.navigationPolicy;
-  if (!policy) return builtinResolve(input);
+  const { store } = input;
+  const policy = store.navigationPolicy;
+  if (!policy || consulting.has(store)) return builtinResolve(input);
   let chosen: NodeId | null | undefined;
-  consultingPolicy = true;
+  consulting.add(store);
   try {
     chosen = policy(input);
   } catch (err) {
     trace('workspace', `navigation policy threw, using built-in: ${err}`);
     chosen = undefined;
   } finally {
-    consultingPolicy = false;
+    consulting.delete(store);
   }
   if (chosen && !isFocusable(input.store, chosen)) {
     trace('workspace', `navigation policy returned unusable ${chosen}, using built-in`);

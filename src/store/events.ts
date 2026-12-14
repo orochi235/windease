@@ -83,6 +83,7 @@ export interface StoreEvents {
   'focus.successor': {
     from: NodeId;
     to: NodeId | null;
+    refused?: true;
     reason: 'destroyed' | 'hidden' | 'moved';
   };
   /**

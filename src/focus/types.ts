@@ -1,3 +1,4 @@
+import type { CollapseDrag } from '../collapse.js';
 import type { Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 
@@ -5,12 +6,15 @@ import type { NodeId } from '../node.js';
  *  resolver never measures — a host supplies this. */
 export interface GeometrySource {
   rectOf(id: NodeId): Rect | null;
+  /** The active layout drag, when it can open an empty container. */
+  activeDrag?(): CollapseDrag | null;
 }
 
 /**
- * A requested focus move. `next`/`prev` walk document order and stop at the
- * ends; `cycleNext`/`cyclePrev` wrap; the four directions resolve
- * geometrically.
+ * A requested focus move. `next`/`prev` walk siblings and stop at their
+ * ends; `first`/`last` select the endpoints of that same group.
+ * `cycleNext`/`cyclePrev` wrap across roots in spatial order, breaking
+ * coordinate ties by creation order. The four directions resolve geometrically.
  */
 export type NavIntent =
   | 'next'
