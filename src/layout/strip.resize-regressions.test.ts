@@ -38,6 +38,129 @@ const preferred = (id: string, w: number): LayoutItem => ({
 });
 
 describe('strip resize regressions', () => {
+  it('preserves sibling width when a resize first creates overlap', () => {
+    const row = strip([sized('a', 100, { maxSize: { w: 300, h: 200 } }), sized('b', 100)], 250, {
+      overflowMode: 'overlap',
+    });
+    const { placements } = row.drag(80).layout;
+    expect(placements.get('a')?.w).toBe(180);
+    expect(placements.get('b')).toMatchObject({ x: 150, w: 100 });
+  });
+
+  it('lets an unbounded pane overlap a resize-locked sibling', () => {
+    const b = { ...sized('b', 100), lock: { resize: true } };
+    const row = strip([sized('a', 100), b], 220, { overflowMode: 'overlap' });
+    expect(row.seam?.bounds?.valueMax).toBeGreaterThan(120);
+    const { placements } = row.drag(40).layout;
+    expect(placements.get('a')?.w).toBe(140);
+    expect(placements.get('b')).toMatchObject({ x: 120, w: 100 });
+  });
+
+  it('clamps a pane below its own floor when the only sibling is resize-locked', () => {
+    const a = sized('a', 20, { minSize: { w: 100, h: 0 } });
+    const b = { ...sized('b', 100), lock: { resize: true } };
+    const row = strip([a, b], 120);
+    expect(row.seam?.bounds).toMatchObject({ valueNow: 20, valueMax: 20 });
+    expect(row.drag(20).writes).toEqual([]);
+    expect(row.drag(20).layout.placements.get('b')?.w).toBe(100);
+  });
+
+  it('shares seam-position bounds with overlap drags and their bury endpoints', () => {
+    const row = strip(
+      ['a', 'b', 'c'].map((id) => sized(id, 100)),
+      200,
+      {
+        overflowMode: 'overlap',
+        resizeMode: 'neighbor',
+        overshoot: 'hide',
+      },
+    );
+    const seam = row.layout.affordances.find(({ childId }) => childId === 'b');
+    expect(seam?.bounds).toMatchObject({ valueNow: 150, valueMin: 24 });
+    expect(seam?.bury?.atMin).toBe('b');
+    expect(row.drag(-126, 'b').layout.placements.get('b')).toMatchObject({ x: 24, w: 0 });
+  });
+
+  it('limits both the neighbor endpoint and bury eligibility to admitted extents', () => {
+    const rows: LayoutItem[] = [sized('a', 100), sized('b', 250), sized('c', 100)];
+    const options = { overflowMode: 'unplaced', resizeMode: 'neighbor', overshoot: 'hide' };
+    const row = strip(rows, 300, options);
+    expect(row.seam?.bounds?.valueMin).toBeCloseTo(50, 6);
+    expect(row.seam?.bury?.atMin).toBeUndefined();
+    const moved = row.drag(-150).layout;
+    expect(moved.unplaced).toEqual(['b']);
+    expect(moved.placements.get('a')?.w).toBeCloseTo(50, 6);
+  });
+
+  it('advertises the same last admitted step that End can reach', () => {
+    const a = { ...preferred('a', 150), placement: { share: 1 } };
+    const row = strip([a, sized('b', 150), sized('c', 30)], 300, {
+      overflowMode: 'unplaced',
+      resizeMode: 'neighbor',
+      step: 10,
+    });
+    expect(row.seam?.bounds).toMatchObject({ valueNow: 150, valueMax: 170 });
+    expect(row.drag(20).layout.placements.get('a')?.w).toBe(170);
+    expect(row.drag(20).layout.unplaced).toEqual(['c']);
+  });
+
+  it('retains the displayed panes when a redistribute drag approaches a withheld pane', () => {
+    const rows = [sized('a', 100), sized('b', 250), sized('c', 100)];
+    const row = strip(rows, 300, { overflowMode: 'unplaced' });
+    const moved = row.drag(-60).layout;
+    expect(moved.unplaced).toEqual(['b']);
+    expect(moved.placements.get('a')?.w).toBeCloseTo(50, 6);
+    expect(moved.placements.get('c')?.w).toBe(100);
+  });
+
+  it('accounts for the part of a centered shrink that removes overflow', () => {
+    const row = strip([sized('a', 200), sized('b', 200)], 300, {
+      overflowMode: 'scroll',
+      justify: 'center',
+    });
+    const { placements } = row.drag(-120).layout;
+    expect(placements.get('a')).toMatchObject({ x: 20, w: 60 });
+    expect(placements.get('b')?.w).toBe(200);
+  });
+
+  it('keeps shares when preferred-size panes already consume the rest of the row', () => {
+    const row = strip(
+      [
+        preferred('a', 100),
+        sized('d', 100),
+        ...['b', 'c'].map((id) => ({ id, placement: { share: 0.5 } })),
+      ],
+      400,
+      { overflowMode: 'unplaced', resizeMode: 'neighbor' },
+    );
+    const { writes, layout } = row.drag(20, 'd');
+    expect(writes.find(({ id }) => id === 'b')?.patch).toEqual({ share: { w: 0.4, h: 0.5 } });
+    expect([...layout.placements.values()].map(({ w }) => w)).toEqual([100, 120, 80, 100]);
+  });
+
+  it('uses the configured toolbar size beside a stored pixel extent', () => {
+    const row = strip([sized('a', 100), { id: 'b' }], 400, { fill: false, defaultItemSize: 80 });
+    expect([...row.layout.placements.values()].map(({ w }) => w)).toEqual([100, 80]);
+  });
+
+  it('keeps reveal hit areas clear of every live seam in a packed cluster', () => {
+    const layout = stripStrategy.layout({
+      items: [sized('a', 100), sized('b', 4), sized('c', 100)],
+      container: { w: 204, h: 80 },
+      options: { resizeMode: 'neighbor', overshoot: 'hide' },
+      state: undefined,
+      hidden: [
+        { id: 'first', before: 1 },
+        { id: 'second', before: 1 },
+        { id: 'third', before: 2 },
+      ],
+    });
+    const handles = layout.affordances.map(({ rect }) => rect).sort((a, b) => a.x - b.x);
+    expect(handles).toHaveLength(5);
+    expect(
+      handles.every(({ x, w }, i) => handles[i + 1] === undefined || x + w <= handles[i + 1]!.x),
+    ).toBe(true);
+  });
   it('reports intrinsic scroll limits and resizes past the viewport', () => {
     const row = strip(
       [

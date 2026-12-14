@@ -55,6 +55,17 @@ const sized = (id: string, w: number, min?: number): LayoutItem => ({
 });
 
 describe('strip step: pane sizes', () => {
+  it('keeps an explicit zero closed when siblings leave rounding drift', () => {
+    expect(widths([sized('a', 100), sized('b', 100), sized('c', 0)], { step: 10 }, 185)).toEqual({
+      a: 90,
+      b: 95,
+      c: 0,
+    });
+  });
+
+  it('gives rounding drift to a fill pane beside an off-step stored size', () => {
+    expect(widths([sized('a', 104), { id: 'b' }], { step: 10 }, 156)).toEqual({ a: 100, b: 56 });
+  });
   it('spreads the rounding remainder across panes without breaking their caps', () => {
     const items = ['a', 'b'].map((id) => ({ id, hints: { maxSize: { w: 48, h: 50 } } }));
     expect(widths(items, { step: 20, fill: true }, 95)).toEqual({ a: 47, b: 48 });
@@ -141,6 +152,17 @@ describe('strip step: seam bounds', () => {
 describe('strip step: seam drags', () => {
   const pair = () => [sized('a', 150, 20), sized('b', 150, 20)];
   const neighbor = { step: 10, resizeMode: 'neighbor' };
+
+  it('lets a headless pointer target drive a step without deltas', () => {
+    const out = drag(
+      [sized('a', 100), sized('b', 100)],
+      neighbor,
+      'a',
+      { point: { x: 130, y: 20 } },
+      200,
+    );
+    expect(widths(out, neighbor, 200)).toEqual({ a: 130, b: 70 });
+  });
 
   it('snaps a pointer drag to the step nearest the pointer', () => {
     const out = drag(pair(), neighbor, 'a', { dx: 1, point: { x: 173, y: 10 } }, 300);
