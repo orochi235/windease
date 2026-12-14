@@ -1,7 +1,7 @@
 export default { title: 'Content sizing' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
 import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '../index.js';
 import '../styles.css';
@@ -16,7 +16,10 @@ function makeDock(): Store {
   s.registerNode(
     createNode({
       kind: 'zone',
-      container: { strategyId: 'strip', config: { axis: 'y', gap: 6, padding: 6 } },
+      container: {
+        strategyId: 'strip',
+        config: { axis: 'y', gap: 6, padding: 6, overflowMode: 'scroll' },
+      },
       id: DOCK,
     }),
   );
@@ -54,6 +57,7 @@ function Rows({ id, extra }: { id: string; extra: number }) {
 export const ContentSizedDock: Story = () => {
   const store = useMemo(() => makeDock(), []);
   const [extra, setExtra] = useState(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const chrome: ChromeMap = {
     palette: ({ node }) => (
       <div className="cs-palette">
@@ -75,11 +79,12 @@ export const ContentSizedDock: Story = () => {
         >
           release Palette 1 back to its contents
         </button>
-        <div style={{ width: 260, height: 420 }}>
+        <div ref={scrollRef} className="cs-dock-frame" data-testid="dock-scroll">
           <Container
             parentId={DOCK}
             chrome={chrome}
             viewport={{ w: 260, h: 420 }}
+            scrollRef={scrollRef}
             affordances
             className="windease-zone"
           />

@@ -21,6 +21,11 @@ async function valueNow(page: Page, after: string): Promise<number> {
 }
 
 test.describe('affordanceHitPad', () => {
+  test('negative padding leaves the gutter target intact', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByTestId('hit-pad').fill('-4');
+    await expect.poll(async () => Math.round((await boxOf(seam(page, 'left'))).w)).toBe(GUTTER_W);
+  });
   test('widens the grab area and leaves the drawn line where it was', async ({ page }) => {
     await openStory(page, STORY);
     const narrow = await settledBox(seam(page, 'left'));
@@ -56,6 +61,19 @@ test.describe('affordanceHitPad', () => {
 });
 
 test.describe('affordanceKeyStep', () => {
+  test('zero or cleared steps leave arrow keys usable', async ({ page }) => {
+    await openStory(page, STORY);
+    const target = seam(page, 'left');
+    const before = await valueNow(page, 'left');
+    await page.getByTestId('key-step').fill('0');
+    await target.focus();
+    await target.press('ArrowRight');
+    await expect.poll(() => valueNow(page, 'left')).toBe(before + 1);
+    await page.getByTestId('key-step').fill('');
+    await target.focus();
+    await target.press('ArrowRight');
+    await expect.poll(() => valueNow(page, 'left')).toBe(before + 9);
+  });
   test('an arrow key moves the seam by the configured step', async ({ page }) => {
     await openStory(page, STORY);
     await seam(page, 'left').focus();

@@ -55,7 +55,9 @@ function Card({ id }: { id: NodeId }) {
       style={{ '--channel-opacity': opacity ?? 1 } as never}
       data-testid="card"
     >
-      {opacity === undefined ? 'no channel' : opacity.toFixed(2)}
+      <span className="channels-demo__value">
+        {opacity === undefined ? 'no channel' : opacity.toFixed(2)}
+      </span>
     </div>
   );
 }

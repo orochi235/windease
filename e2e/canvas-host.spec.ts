@@ -1,9 +1,21 @@
 import { expect, type Page, test } from '@playwright/test';
-import { centerOf, openStory, settledBox } from './fixtures.js';
+import { boxOf, centerOf, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'canvas-host--focus-proxies-over-a-canvas';
 const proxy = (page: Page, name: string) => page.locator(`[data-node="view-${name}"]`);
 const scene = (page: Page) => page.getByTestId('scene');
+
+test.describe('a high-density canvas', () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  test('uses two backing pixels per CSS pixel without moving the proxies', async ({ page }) => {
+    await openStory(page, STORY);
+    await expect(scene(page)).toHaveAttribute('width', '1200');
+    await expect(scene(page)).toHaveAttribute('height', '600');
+    await expect.poll(() => boxOf(scene(page))).toMatchObject({ w: 600, h: 300 });
+    expect(Math.round((await settledBox(proxy(page, 'top'))).w)).toBe(288);
+  });
+});
 
 test.describe('a canvas host with focus proxies', () => {
   test('each tile has a named, focusable proxy over where the canvas paints it', async ({

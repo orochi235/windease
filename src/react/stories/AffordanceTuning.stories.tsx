@@ -18,6 +18,13 @@ const STRATEGIES = { strip: stripStrategy as never };
 
 const ZONE = asNodeId('tuning');
 const VIEWPORT = { w: 640, h: 180 };
+const HIT_PAD = { min: 0, max: 24, initial: 4 };
+const KEY_STEP = { min: 1, max: 64, initial: 8 };
+
+function boundedInput(draft: string, { min, max, initial }: typeof HIT_PAD): number {
+  const value = draft === '' ? initial : Number(draft);
+  return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : initial;
+}
 
 const PANES: Array<[NodeId, string]> = [
   [asNodeId('left'), 'Left'],
@@ -88,8 +95,10 @@ function Widths() {
  */
 export const Tuning: Story = () => {
   const store = useMemo(makeStore, []);
-  const [hitPad, setHitPad] = useState(4);
-  const [keyStep, setKeyStep] = useState(8);
+  const [padDraft, setPadDraft] = useState(String(HIT_PAD.initial));
+  const [stepDraft, setStepDraft] = useState(String(KEY_STEP.initial));
+  const hitPad = boundedInput(padDraft, HIT_PAD);
+  const keyStep = boundedInput(stepDraft, KEY_STEP);
   const [tabStops, setTabStops] = useState(true);
   return (
     <Provider store={store}>
@@ -99,22 +108,24 @@ export const Tuning: Story = () => {
             affordanceHitPad{' '}
             <input
               type="number"
-              min={0}
-              max={24}
-              value={hitPad}
+              min={HIT_PAD.min}
+              max={HIT_PAD.max}
+              value={padDraft}
               data-testid="hit-pad"
-              onChange={(e) => setHitPad(Number(e.target.value))}
+              onChange={(e) => setPadDraft(e.target.value)}
+              onBlur={() => setPadDraft(String(hitPad))}
             />
           </label>
           <label>
             affordanceKeyStep{' '}
             <input
               type="number"
-              min={1}
-              max={64}
-              value={keyStep}
+              min={KEY_STEP.min}
+              max={KEY_STEP.max}
+              value={stepDraft}
               data-testid="key-step"
-              onChange={(e) => setKeyStep(Number(e.target.value))}
+              onChange={(e) => setStepDraft(e.target.value)}
+              onBlur={() => setStepDraft(String(keyStep))}
             />
           </label>
           <label>
