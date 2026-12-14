@@ -1447,7 +1447,7 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     }
     if (next === current) return;
 
-    const existing = (store.getNodeTruth(childId as never)?.membership?.placement?.span ?? {}) as {
+    const existing = (placementOf(item).span ?? {}) as {
       cols?: number;
       rows?: number;
     };
