@@ -35,7 +35,9 @@ describe('Store.stackNodes', () => {
     const first = id('first');
     const next = id('next');
     s.stackNodes(a, b, { id: first });
-    s.registerNode(createNode({ id: next, parentId: z, container: { strategyId: 'stack' } }));
+    s.registerNode(
+      createNode({ id: next, parentId: z, container: { strategyId: 'stack', config: {} } }),
+    );
     s.setLock(first, { destroy: true });
     s.events.on('transaction.begin', ({ label }) => {
       if (label === 'stackNodes') s.moveNode(b, next);
@@ -56,14 +58,14 @@ describe('Store.stackNodes', () => {
         id: stack,
         parentId: z,
         lock: { destroy: true },
-        container: { strategyId: 'stack', autoUnsplit: true },
+        container: { strategyId: 'stack', config: {}, autoUnsplit: true },
       }),
     );
     s.registerNode(
       createNode({
         id: group,
         parentId: stack,
-        container: { strategyId: 'strip', autoPrune: true },
+        container: { strategyId: 'strip', config: {}, autoPrune: true },
       }),
     );
     s.moveNode(a, group);

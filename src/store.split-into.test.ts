@@ -53,7 +53,7 @@ describe('Store.splitInto', () => {
         createNode({
           id: group,
           parentId: z,
-          container: { strategyId: 'strip', autoUnsplit: true },
+          container: { strategyId: 'strip', config: {}, autoUnsplit: true },
         }),
       );
       s.moveNodes([a, b], group);
