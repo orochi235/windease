@@ -394,7 +394,8 @@ function StoreContainer({
     true,
     ref,
   );
-  useViewBinding(layout.setView, view, fit, frameRef, viewport);
+  const effectiveFit = viewport ? fit : undefined;
+  useViewBinding(layout.setView, view, effectiveFit, frameRef, viewport);
 
   usePublishGeometry(parentId, ref, layout, scrollRef);
 
@@ -427,7 +428,8 @@ function StoreContainer({
     ...(edgeScroll ? { edgeScroll } : {}),
   });
 
-  const leadingOverflow = !viewport && !scrollRef ? scrollExtentStyle(layout, fit) : undefined;
+  const leadingOverflow =
+    !viewport && !scrollRef ? scrollExtentStyle(layout, effectiveFit) : undefined;
   const {
     settleMs: effectiveSettleMs,
     resizing,
@@ -436,11 +438,11 @@ function StoreContainer({
   } = useSettle(settleMs, layout.viewport);
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
 
-  const extent = viewport || scrollRef ? scrollExtentStyle(layout, fit) : undefined;
+  const extent = viewport || scrollRef ? scrollExtentStyle(layout, effectiveFit) : undefined;
   const containerStyle: CSSProperties = viewport
     ? {
         ...CONTAINER_BASE,
-        ...(fit ? FITTED_BOX : null),
+        ...(effectiveFit ? FITTED_BOX : null),
         width: viewport.w,
         height: viewport.h,
         ...extent,
@@ -458,18 +460,19 @@ function StoreContainer({
         ...style,
       };
   useOverflowOrigin(scrollRef, extent, style);
-  const framed = (box: ReactNode) =>
-    fit ? (
-      <div
-        ref={frameRef}
-        className="windease-view-frame"
-        style={fitFrameStyle(fit, viewport, layout.view, unclipped)}
-      >
-        {box}
-      </div>
-    ) : (
-      box
-    );
+  const framed = (box: ReactNode) => (
+    <div
+      ref={frameRef}
+      className={effectiveFit ? 'windease-view-frame' : undefined}
+      style={
+        effectiveFit
+          ? fitFrameStyle(effectiveFit, viewport, layout.view, unclipped)
+          : { display: 'contents' }
+      }
+    >
+      {box}
+    </div>
+  );
 
   // Children and affordances draw inside the view's transform, in layout pixels.
   const layoutScroll = toLayoutScroll(layout.scroll, layout.view);
@@ -596,16 +599,15 @@ function StoreContainer({
         const placement = layout.placements.get(id);
         const sizing = isReal && chrome ? store.getNode(id)?.hints?.sizing : undefined;
         const chromeContent =
-          sizing && chrome ? (
+          isReal && chrome ? (
             <MeasuredContent
               id={id}
-              widthByContent={sizing.w === 'content'}
-              observe={layout.observeNatural}
+              widthByContent={sizing?.w === 'content'}
+              observe={sizing ? layout.observeNatural : undefined}
+              markContainer={sizing !== undefined}
             >
               <NodeRenderer id={id} chrome={chrome} />
             </MeasuredContent>
-          ) : isReal && chrome ? (
-            <NodeRenderer id={id} chrome={chrome} />
           ) : null;
         if (!placement && !sizing) return null;
         const placed = placement ?? { x: -100000, y: 0, w: 0, h: 0, z: 0 };
@@ -669,6 +671,8 @@ function StoreContainer({
         affordances={layout.affordances}
         dispatch={layout.dispatchAffordance}
         store={store}
+        parentId={parentId}
+        permitsReveal={() => !store.isLocked(parentId, 'arrange')}
         hitPad={affordanceHitPad}
         keyStep={affordanceKeyStep}
         tabStop={affordanceTabStops}

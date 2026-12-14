@@ -1,4 +1,5 @@
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, Store } from '../index.js';
 import { type ChromeMap, Root } from './NodeRenderer.js';
@@ -23,6 +24,24 @@ const chrome: ChromeMap = {
 };
 
 describe('Root', () => {
+  it('mounts hook-using chrome only while its node is visible', () => {
+    const store = new Store();
+    const id = asNodeId('panel');
+    store.registerNode(createNode({ id }));
+    store.showNode(id);
+    function Chrome() {
+      const [label] = useState('hook-owned pane');
+      return <span>{label}</span>;
+    }
+    const view = render(<Root store={store} chrome={Chrome} />);
+    expect(view.getByText('hook-owned pane')).toBeTruthy();
+    act(() => {
+      store.hideNode(id);
+      store.flushNow();
+    });
+    expect(view.queryByText('hook-owned pane')).toBeNull();
+  });
+
   it('renders a replacement document store on rerender', () => {
     const first = new Store();
     const second = new Store();

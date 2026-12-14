@@ -37,6 +37,16 @@ test.describe('grid tracks — spreadsheet', () => {
     expect((await tracks(page)).cols[2]).toBe(136);
   });
 
+  test('a pixel seam grabbed inside its pad preserves the pointer offset', async ({ page }) => {
+    await openStory(page, SHEET);
+    const edge = centerOf(await settledBox(seam(page, 'track-x-2')));
+    await page.mouse.move(edge.x - 5, edge.y);
+    await page.mouse.down();
+    await page.mouse.move(edge.x - 4, edge.y);
+    await page.mouse.up();
+    await expect.poll(async () => (await tracks(page)).cols[2]).toBe(97);
+  });
+
   test('dragging the seam between two share columns trades width between them', async ({
     page,
   }) => {

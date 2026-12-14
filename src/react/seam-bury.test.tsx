@@ -87,7 +87,7 @@ function move(seam: HTMLElement, delta: number, from = 0): number {
 }
 
 /** Travel that takes `a` to its 320px ceiling, leaving the seam pinned. */
-const TO_CLAMP = 145;
+const TO_CLAMP = 120;
 
 function down(seam: HTMLElement, at = 0) {
   fireEvent.pointerDown(seam, { pointerId: 1, clientX: at, clientY: 0 });
@@ -121,9 +121,7 @@ describe('seam bury — arming', () => {
     expect(store.getNode(asNodeId('b'))).toBeDefined();
   });
 
-  // A fast drag asks for far more than the seam can absorb in one move. The
-  // seam was not pinned when the move arrived, so none of it is overshoot.
-  it('a single large move from rest does not arm, however far it travels', () => {
+  it('a single move to the floor without excess does not arm', () => {
     const { container, seam } = mount(store);
     down(seam);
     const x = move(seam, TO_CLAMP);
@@ -131,6 +129,25 @@ describe('seam bury — arming', () => {
     expect(widthOf(store, 'a')).toBe(320);
     up(seam, x);
     expect(store.getNode(asNodeId('b'))).toBeDefined();
+  });
+
+  it('counts the excess when the final sample crosses the floor', () => {
+    const { seam } = mount(store);
+    down(seam);
+    move(seam, TO_CLAMP - 10);
+    up(seam, TO_CLAMP + 30);
+    expect(store.getNodeTruth(asNodeId('b'))).toBeUndefined();
+  });
+
+  it('rechecks the container arrangement lock at release', () => {
+    const { container, seam } = mount(store);
+    const lock = () => store.setLock(asNodeId('root'), { arrange: true });
+    window.addEventListener('pointerup', lock, { capture: true, once: true });
+    down(seam);
+    const x = move(seam, TO_CLAMP + 30);
+    expect(armedPane(container)).toBe('b');
+    up(seam, x);
+    expect(store.getNodeTruth(asNodeId('b'))).toBeDefined();
   });
 
   it('pushing past the floor by more than the threshold arms the victim', () => {

@@ -16,12 +16,14 @@ export function MeasuredContent({
   id,
   widthByContent,
   observe,
+  markContainer = true,
   children,
   includeChrome = false,
 }: {
   id: NodeId;
   widthByContent: boolean;
   observe: ContainerLayout['observeNatural'] | undefined;
+  markContainer?: boolean;
   children: ReactNode;
   includeChrome?: boolean;
 }) {
@@ -35,7 +37,7 @@ export function MeasuredContent({
     <div
       ref={ref}
       style={observe ? undefined : { display: 'contents' }}
-      data-node-container={id}
+      data-node-container={markContainer ? id : undefined}
       className={
         observe
           ? widthByContent

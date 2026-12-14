@@ -53,7 +53,7 @@ function container(store: Store) {
   );
 }
 
-const box = (c: HTMLElement) => c.firstElementChild as HTMLElement;
+const box = (c: HTMLElement) => c.querySelector<HTMLElement>(`[data-node-container="${Z}"]`)!;
 
 describe('scroll-mode extent', () => {
   it('grows the box to the intrinsic extent so a wrapper can scroll it', () => {
@@ -211,7 +211,7 @@ describe('scroll extent past the left and top edges', () => {
 
   it('puts a margin before the box for content at negative coordinates', () => {
     const { getByTestId } = mount(desktopAt(-100, -30));
-    const el = getByTestId('scroller').firstElementChild as HTMLElement;
+    const el = box(getByTestId('scroller'));
     expect(el.style.marginLeft).toBe('100px');
     expect(el.style.marginTop).toBe('30px');
   });
@@ -219,7 +219,7 @@ describe('scroll extent past the left and top edges', () => {
   it('scales leading overflow and its scroll origin with the desktop view', () => {
     const { getByTestId } = mount(desktopAt(-100, -30), { x: 0, y: 0, scale: 2 });
     const scroller = getByTestId('scroller');
-    const el = scroller.firstElementChild as HTMLElement;
+    const el = box(scroller);
     expect(el.style.marginLeft).toBe('200px');
     expect(el.style.marginTop).toBe('60px');
     expect(scroller.scrollLeft).toBe(200);
@@ -269,7 +269,7 @@ describe('overflow origin against a scroller that clamps', () => {
    */
   function clampLikeABrowser(scroller: HTMLElement) {
     let left = 0;
-    const box = () => scroller.firstElementChild as HTMLElement | null;
+    const box = () => scroller.querySelector<HTMLElement>(`[data-node-container="${Z}"]`);
     const extent = () => {
       const b = box();
       if (!b) return CLIENT_W;
@@ -339,8 +339,7 @@ describe('overflow origin against a scroller that clamps', () => {
     scroller.scrollLeft = 150;
     scroller.dispatchEvent(new Event('scroll'));
     const origin = () =>
-      (Number.parseFloat((scroller.firstElementChild as HTMLElement).style.marginLeft) || 0) -
-      scroller.scrollLeft;
+      (Number.parseFloat(box(scroller).style.marginLeft) || 0) - scroller.scrollLeft;
     expect(origin()).toBe(-50);
 
     // The margin goes and the range drops to 50, so the browser has clamped
@@ -353,7 +352,7 @@ describe('overflow origin against a scroller that clamps', () => {
   it('does not scroll for a margin the style prop overrides', () => {
     const store = desktopAt(0, -30);
     const scroller = mount(store, { marginTop: 0 }).getByTestId('scroller');
-    expect((scroller.firstElementChild as HTMLElement).style.marginTop).toBe('0px');
+    expect(box(scroller).style.marginTop).toBe('0px');
     act(() => store.patchPlacement(W, { y: -80 }));
     act(() => store.patchPlacement(W, { y: 0 }));
     expect(topWrites).toEqual([]);
@@ -361,7 +360,7 @@ describe('overflow origin against a scroller that clamps', () => {
   it('does not scroll to hide a consumer margin when overflow also exists', () => {
     const store = desktopAt(-100, -30);
     const scroller = mount(store, { marginLeft: 48, marginTop: 30 }).getByTestId('scroller');
-    const el = scroller.firstElementChild as HTMLElement;
+    const el = box(scroller);
     expect(el.style.marginLeft).toBe('48px');
     expect(el.style.marginTop).toBe('30px');
     expect(scroller.scrollLeft).toBe(0);

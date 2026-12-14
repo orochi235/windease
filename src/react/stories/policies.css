@@ -43,8 +43,10 @@
   overflow: hidden;
 }
 
-/* The provider focuses the layout wrapper, which owns the pane's chrome. */
-.pol-frame [data-node]:focus-within > .pol-pane {
+/* The provider focuses the layout wrapper. Its chrome may sit inside the
+   measurement box that preserves pane state when content sizing changes. */
+.pol-frame [data-node]:focus-within > .pol-pane,
+.pol-frame [data-node]:focus-within > div > .pol-pane {
   outline: 2px solid #2563eb;
   outline-offset: -2px;
 }

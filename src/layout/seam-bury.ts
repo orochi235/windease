@@ -25,9 +25,10 @@ export interface TrackBuryInput {
   overshoot: number;
   /** Main-axis travel this move asked for. */
   delta: number;
-  /** Whether the affordance is pinned at each end, from `bounds`. Only a
-   *  pinned seam accumulates: an unpinned one is still resizing, however fast
-   *  the pointer is moving. */
+  /** Main-axis travel still available in the direction of this move. When
+   *  absent, overshoot starts only once the seam already reports that bound. */
+  travelToEnd?: number;
+  /** Whether the affordance is pinned at each end, from `bounds`. */
   atMin: boolean;
   atMax: boolean;
   /** Whether this node may be destroyed. Injected rather than read from a
@@ -55,10 +56,8 @@ export interface BuryState {
  * something on release, and what.
  *
  * A reducer over one move at a time: the caller keeps the returned `overshoot`
- * and hands it back with the next delta. Travel counts only while the
- * affordance reports itself pinned at the end being pushed toward, which is
- * the one signal that distinguishes pushing against a floor from resizing
- * quickly.
+ * and hands it back with the next delta. The part of a move that crosses
+ * its bound counts as overshoot even when the seam was free at the start.
  *
  * @group Layout
  */
@@ -68,9 +67,11 @@ export function trackBury(input: TrackBuryInput): BuryState {
   // not a push against one, so no move in either direction is overshoot.
   if (input.atMin && input.atMax) return { armed: false, overshoot: 0 };
   const pinned = delta > 0 ? input.atMax : delta < 0 ? input.atMin : false;
+  const remaining = pinned ? 0 : (input.travelToEnd ?? Infinity);
+  const excess = Math.sign(delta) * Math.max(0, Math.abs(delta) - remaining);
   let next: number;
-  if (pinned) {
-    next = overshoot + delta;
+  if (excess !== 0) {
+    next = overshoot + excess;
   } else if (overshoot === 0) {
     next = 0;
   } else {
