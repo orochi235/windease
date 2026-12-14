@@ -16,7 +16,13 @@ import { getPinnedIndex } from '../reads.js';
 import { releaseCell } from './move-node.js';
 import { clampPins } from './settle.js';
 
-export function reorderInParent(c: StoreCore, id: NodeId, at: number, opts?: MoveOptions): void {
+export function reorderInParent(
+  c: StoreCore,
+  id: NodeId,
+  at: number,
+  opts?: MoveOptions,
+  preserveCell = false,
+): void {
   const node = requireNode(c, id);
   if (!node.membership) {
     throw new InvariantViolationError('reorder-unparented', `node ${id} not parented`, { id });
@@ -55,7 +61,7 @@ export function reorderInParent(c: StoreCore, id: NodeId, at: number, opts?: Mov
   c.publisher.markDirty(parentId, { bypass: true });
   const finalIndex = c.nodes.get(parentId)?.container?.childOrder.indexOf(id) ?? targetIndex;
   if (getPinnedIndex(c, id) !== null) changePin(c, id, finalIndex);
-  if (opts?.clearCell || finalIndex !== fromIndex) releaseCell(c, id);
+  if (!preserveCell && (opts?.clearCell || finalIndex !== fromIndex)) releaseCell(c, id);
   c.store.events.emit('node.reordered', { parentId, id, fromIndex, toIndex: finalIndex });
   scheduleNotify(c);
 }

@@ -996,7 +996,7 @@ describe('v4 → v5 split migration', () => {
 
     const z = store.getNode(asNodeId('z'));
     expect(z?.container?.strategyId).toBe('strip');
-    expect(z?.container?.config).toMatchObject({ axis: 'x', fill: true });
+    expect(z?.container?.config).toMatchObject({ axis: 'x', fill: true, gap: 4 });
     expect(store.getContainerState(asNodeId('z'))).toBeUndefined();
   });
 
@@ -1009,7 +1009,7 @@ describe('v4 → v5 split migration', () => {
 
     const inner = store.getNode(top[1] as never);
     expect(inner?.container?.strategyId).toBe('strip');
-    expect(inner?.container?.config).toMatchObject({ axis: 'y' });
+    expect(inner?.container?.config).toMatchObject({ axis: 'y', gap: 4 });
     expect(store.getContainerView(top[1] as never)?.childOrder).toEqual(['b', 'c']);
   });
 
@@ -1052,6 +1052,41 @@ describe('v4 → v5 split migration', () => {
     const z = store.getNode(asNodeId('z'));
     expect(z?.container?.strategyId).toBe('strip');
     expect(z?.container?.config).toMatchObject({ axis: 'x', fill: true });
+  });
+
+  it('keeps legacy direction and explicit gutter settings without a saved tree', () => {
+    const snap = v4WithSplit();
+    const ctr = snap.nodes[0]!.container!;
+    const config: Record<string, unknown> = ctr.config;
+    config.direction = 'vertical';
+    config.gutterSize = 16;
+    delete (ctr as Record<string, unknown>).state;
+    const store = deserialize(snap);
+    expect(store.getContainerView(asNodeId('z'))?.config).toMatchObject({ axis: 'y', gap: 16 });
+  });
+
+  it('translates a legacy pin to its slot in the nested group', () => {
+    const snap = v4WithSplit();
+    const c = snap.nodes.find((node) => node.id === 'c');
+    Object.assign(c!.membership!.placement, { pinned: 2 });
+    const store = deserialize(snap);
+    const cId = asNodeId('c');
+    const group = store.getNodeTruth(cId)!.membership!.parentId;
+    const extra = asNodeId('extra');
+    store.registerNode(createNode({ id: extra, parentId: group }));
+    store.reorderInParent(extra, 1);
+    expect(store.getPinnedIndex(cId)).toBe(1);
+    expect(store.getContainerView(group)?.childOrder).toEqual(['b', 'c', 'extra']);
+  });
+
+  it('rejects a legacy tree whose leaf membership names a different parent', () => {
+    const snap = v4WithSplit();
+    const c = snap.nodes.find((node) => node.id === 'c')!;
+    c.membership!.parentId = 'elsewhere';
+    const target = buildSampleStore();
+    const before = serialize(target);
+    expect(() => deserialize(target, snap)).toThrow(InvariantViolationError);
+    expect(serialize(target)).toEqual(before);
   });
 
   it('does not throw when container.state is malformed, not a legacy split tree', () => {

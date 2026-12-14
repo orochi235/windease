@@ -6,6 +6,7 @@ import type { LockAxis, LockSet } from '../lock.js';
 import type { Node, NodeId } from '../node.js';
 import { splitNode, unsplitNode } from '../split.js';
 import type { SplitInput, SplitStrict } from '../split-types.js';
+import { ORDER_GRAFT_ROOT, RESTORE_REPLACEMENT_SLOT } from '../store-structure.js';
 import {
   type PendingPublish,
   Publisher,
@@ -25,7 +26,7 @@ import * as patches from './patches.js';
 import * as pins from './pins.js';
 import * as reads from './reads.js';
 import * as turn from './turn.js';
-import { splitInto, stackNodes } from './wrap.js';
+import { restoreWrappedSlot, splitInto, stackNodes } from './wrap.js';
 
 /**
  * Store — the unified-node-model store.
@@ -239,6 +240,24 @@ export class Store {
 
   reorderInParent(id: NodeId, at: number, opts?: MoveOptions): void {
     reorderInParent(this.#c, id, at, opts);
+  }
+
+  [ORDER_GRAFT_ROOT](id: NodeId, at: number): void {
+    // Graft has already checked the target parent; the restored move lock
+    // governs moves after the root has reached its initial slot.
+    reorderInParent(this.#c, id, at, { force: true }, true);
+  }
+
+  /** Insert a replacement after its predecessor has left the slot, keeping
+   *  that slot's cell and the remaining pins. */
+  [RESTORE_REPLACEMENT_SLOT](
+    parentId: NodeId,
+    replacementId: NodeId,
+    originalOrder: readonly NodeId[],
+    at: number,
+    inheritedPin: number | null,
+  ): void {
+    restoreWrappedSlot(this.#c, parentId, replacementId, originalOrder, at, inheritedPin);
   }
 
   setChildOrder(parentId: NodeId, orderedIds: readonly NodeId[], opts?: MutateOptions): void {

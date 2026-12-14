@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { NoSpaceError, WindeaseError } from './errors.js';
+import { stripStrategy } from './layout/strip/index.js';
+import { runStrategyForContainer } from './layout-node-adapter.js';
 import { asNodeId, type NodeId } from './node.js';
 import { columnsShortfall, gridShortfall, rowShortfall } from './split-fit.js';
 import { Store } from './store/index.js';
@@ -166,6 +168,91 @@ describe('strict split', () => {
     expect(err).toMatchObject({ axis: 'x', needed: 160, available: 150 });
   });
 
+  it('checks grid options after overrides and counts fixed cell floors', () => {
+    const s = seeded();
+    const inputs = {
+      direction: 'grid' as const,
+      into: 4,
+      cols: 2,
+      groupId: id('g'),
+      newIds: ['1', '2', '3'].map(id),
+    };
+    expect(
+      catchIt(() =>
+        s.split(id('a'), {
+          ...inputs,
+          config: { cols: 4, overflowMode: 'scroll' },
+          strict: { size: { w: 300, h: 300 } },
+        }),
+      ),
+    ).toMatchObject({ axis: 'x', needed: 400, available: 300 });
+    expect(
+      catchIt(() =>
+        s.split(id('a'), {
+          ...inputs,
+          config: { cell: { w: 60 } },
+          strict: { size: { w: 300, h: 300 } },
+        }),
+      ),
+    ).toMatchObject({ axis: 'x', needed: 100, available: 60 });
+  });
+
+  it('uses the configured axis of the wrapping strip', () => {
+    const s = seeded();
+    expect(
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'y',
+          groupId: id('g'),
+          newIds: [id('n')],
+          config: { axis: 'x' },
+          strict: { size: { w: 100, h: 200 }, minSize: { w: 70, h: 70 } },
+        }),
+      ),
+    ).toMatchObject({ axis: 'x', needed: 140 });
+  });
+
+  it('fits overlapping strips through a negative gap', () => {
+    const s = seeded({ axis: 'y' });
+    s.split(id('b'), {
+      direction: 'x',
+      groupId: id('g'),
+      newIds: [id('n')],
+      config: { gap: -10 },
+      strict: { size: { w: 110, h: 100 }, minSize: { w: 60, h: 0 } },
+    });
+    expect(order(s, id('g'))).toEqual([id('b'), id('n')]);
+  });
+
+  it('counts existing visible panes and retained spacing in a root split', () => {
+    const s = seeded({ axis: 'x', padding: 10 });
+    expect(
+      catchIt(() =>
+        s.split(id('z'), {
+          direction: 'x',
+          newIds: [id('n')],
+          strict: { size: { w: 100, h: 100 } },
+        }),
+      ),
+    ).toMatchObject({ axis: 'x', needed: 120, available: 100 });
+  });
+
+  it.each(['flatten', 'wrap'])('retains the new pane floor after %s', (mode) => {
+    const s = seeded({ axis: mode === 'flatten' ? 'x' : 'y', gap: 0, fill: true });
+    s.unregisterNode(id('a'));
+    if (mode === 'flatten') s.patchPlacement(id('b'), { size: { w: 200 } });
+    else s.setHints(id('b'), { preferredSize: { w: 160, h: 0 } });
+    s.split(id('b'), {
+      direction: 'x',
+      groupId: id('g'),
+      newIds: [id('n')],
+      strict: { size: { w: 200, h: 100 }, minSize: { w: 80, h: 0 } },
+    });
+    const parent = mode === 'flatten' ? id('z') : id('g');
+    const result = runStrategyForContainer(s, parent, { w: 200, h: 100 }, stripStrategy, undefined);
+    expect(result.placements.get(id('n'))?.w).toBeGreaterThanOrEqual(80);
+  });
+
   it('checks nothing without strict, as before', () => {
     const s = seeded();
     s.split(id('a'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });
@@ -238,7 +325,7 @@ describe('split-fit', () => {
     const cols = [[{ w: 50, h: 10 }], [{ w: 70, h: 10 }]];
     expect(columnsShortfall({ w: 110, h: 100 }, cols, none)).toMatchObject({
       axis: 'x',
-      needed: 120,
+      needed: 140,
     });
   });
 

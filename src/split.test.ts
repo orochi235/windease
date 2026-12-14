@@ -46,7 +46,94 @@ function seeded(): Store {
   return store;
 }
 
+describe('split slot handoff', () => {
+  const root = asNodeId('z');
+  const pane = asNodeId('p1');
+  const wrapper = asNodeId('wrapper');
+  const first = asNodeId('first');
+  const second = asNodeId('second');
+
+  it('keeps a flattened run in order after a pinned sibling', () => {
+    const s = seeded();
+    const pinned = asNodeId('pinned');
+    const tail = asNodeId('tail');
+    for (const id of [pinned, tail]) s.registerNode(createNode({ id, parentId: root }));
+    s.setPinned(pinned);
+    s.split(pane, { direction: 'x', into: 3, newIds: [first, second] });
+    expect(s.getContainerView(root)?.childOrder).toEqual([pane, pinned, first, second, tail]);
+  });
+
+  it('leaves the outer cell and span on the wrapper alone', () => {
+    const s = seeded();
+    s.setStrategy(root, 'grid');
+    s.registerNode(createNode({ id: second, parentId: root }));
+    const placement = { cell: { col: 2, row: 1 }, span: { cols: 2 } };
+    s.patchPlacement(pane, placement);
+    s.split(pane, { direction: 'grid', cols: 2, into: 2, groupId: wrapper, newIds: [first] });
+    expect(s.getPlacement(wrapper)).toMatchObject(placement);
+    expect(s.getPlacement(pane)).toEqual({});
+  });
+
+  it('keeps the new wrapper selected when splitting an active tab', () => {
+    const s = seeded();
+    s.registerNode(createNode({ id: first, parentId: root }));
+    s.setStrategy(root, 'stack');
+    s.updateContainerConfig(root, { activeId: first });
+    s.split(first, { direction: 'y', groupId: wrapper, newIds: [second] });
+    expect(s.getContainerView(root)?.config).toMatchObject({ activeId: wrapper });
+  });
+
+  it('allows a pinned pane to split when its parent dissolves into a pin-disabled zone', () => {
+    const s = seeded();
+    s.setAllowsPinning(root, false);
+    const group = asNodeId('original');
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: root,
+        container: { strategyId: 'strip', config: { axis: 'x' }, autoUnsplit: true },
+      }),
+    );
+    s.moveNode(pane, group);
+    s.setPinned(pane);
+    s.split(pane, { direction: 'y', groupId: wrapper, newIds: [first] });
+    expect(s.getNodeTruth(wrapper)?.membership?.parentId).toBe(root);
+    expect(s.getPinnedIndex(wrapper)).toBeNull();
+  });
+
+  it('returns a survivor to its group slot, removing the inner size and preserving neighboring pins', () => {
+    const s = seeded();
+    s.registerNode(createNode({ id: second, parentId: root }));
+    s.split(pane, { direction: 'y', groupId: wrapper, newIds: [first] });
+    s.setPinned(wrapper, 0);
+    s.setPinned(second, 1);
+    s.patchPlacement(pane, { size: { w: 120 }, share: { w: 0.5 } });
+    s.unregisterNode(first);
+    s.unsplit(wrapper);
+    expect(s.getContainerView(root)?.childOrder).toEqual([pane, second]);
+    expect(s.getPinnedIndex(pane)).toBe(0);
+    expect(s.getPinnedIndex(second)).toBe(1);
+    expect(s.getPlacement(pane)).toEqual({ pinned: 0 });
+  });
+});
+
 describe('Store.split validation', () => {
+  it('rejects a one-row two-axis split at an empty root before changing it', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    store.registerNode(createNode({ id: root }));
+    expect(() =>
+      store.split(root, {
+        direction: 'both',
+        into: [2, 1],
+        groupIds: ['unused', 'col1', 'col2'].map(asNodeId),
+        newIds: [asNodeId('first')],
+      }),
+    ).toThrow(/use direction 'x'/);
+    expect(store.getNodeTruth(root)?.container).toBeUndefined();
+    expect(store.nodesTruth.size).toBe(1);
+  });
+
   it('throws unknown-node for an absent target', () => {
     const store = seeded();
     expect(() =>

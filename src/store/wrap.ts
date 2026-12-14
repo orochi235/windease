@@ -258,7 +258,7 @@ function assertWrapKeepsTarget(
 
 /** Insert the wrapper after both panes have left their old slots. This
  *  keeps the target's cell and leaves the remaining pins in place. */
-function restoreWrappedSlot(
+export function restoreWrappedSlot(
   c: StoreCore,
   parentId: NodeId,
   wrapperId: NodeId,

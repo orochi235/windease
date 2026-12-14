@@ -58,6 +58,20 @@ describe('serialize with { root }', () => {
     expect(snap.rootPlacement).toEqual({ size: { w: 300 } });
   });
 
+  it('copies nested placement for both whole-store and subtree snapshots', () => {
+    const s = buildTree();
+    const id = asNodeId('a');
+    const whole = serialize(s);
+    const subtree = serialize(s, { root: id });
+    const wholeSize = whole.nodes.find((node) => node.id === id)?.membership?.placement.size as {
+      w: number;
+    };
+    const subtreeSize = subtree.rootPlacement?.size as { w: number };
+    wholeSize.w = 400;
+    subtreeSize.w = 500;
+    expect(s.getPlacement(id)?.size).toEqual({ w: 300 });
+  });
+
   it('keeps descendant membership intact', () => {
     const snap = serialize(buildTree(), { root: asNodeId('a') });
     expect(snap.nodes.find((n) => n.id === 'a1')?.membership?.parentId).toBe('a');
@@ -170,6 +184,21 @@ describe('graft validation', () => {
     expect(s.getNodeTruth(asNodeId('a'))).toBeUndefined();
     expect(s.getNode(asNodeId('z'))?.container?.childOrder.map(String)).toEqual(before);
     expect(graft(s, snap, asNodeId('z'), { at: 0, force: true })).toBe('a');
+  });
+
+  it('grafts a move-locked root into an explicit order index without losing its cell', () => {
+    const s = buildTree();
+    const id = asNodeId('a');
+    const parent = asNodeId('z');
+    s.setStrategy(parent, 'grid');
+    s.patchPlacement(id, { cell: { col: 2, row: 1 } });
+    s.setLock(id, { move: true });
+    const snap = serialize(s, { root: id });
+    s.unregisterNode(id);
+    expect(graft(s, snap, parent, { at: 0 })).toBe(id);
+    expect(s.getContainerView(parent)?.childOrder).toEqual([id, 'b']);
+    expect(s.getPlacement(id)?.cell).toEqual({ col: 2, row: 1 });
+    expect(s.isLocked(id, 'move')).toBe(true);
   });
 
   it('appends into an arrange-locked parent, which only accept governs', () => {

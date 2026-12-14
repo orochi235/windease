@@ -7,8 +7,11 @@ import {
   NodeNotFoundError,
   NoSpaceError,
 } from './errors.js';
+import { gridTiling } from './layout/grid/index.js';
 import type { Size } from './layout-types.js';
-import type { NodeId } from './node.js';
+import type { NodeHints, NodeId } from './node.js';
+import { placeRunRespectingPins } from './pinning.js';
+import { isRecord } from './same-config.js';
 import {
   columnsShortfall,
   gridShortfall,
@@ -17,7 +20,8 @@ import {
   type SplitSpacing,
 } from './split-fit.js';
 import type { SplitInput, SplitStrict } from './split-types.js';
-import type { MutateOptions, Store } from './store/index.js';
+import { type MutateOptions, STACK_STRATEGY_ID, type Store } from './store/index.js';
+import { RESTORE_REPLACEMENT_SLOT } from './store-structure.js';
 import { trace } from './trace.js';
 
 export type SplitMode = 'wrap' | 'flatten' | 'reconfigure';
@@ -71,6 +75,13 @@ export function validateSplit(store: Store, id: NodeId, input: SplitInput): Spli
       );
     }
   }
+  if (input.direction === 'both' && mode === 'reconfigure' && input.into[1] === 1) {
+    throw new InvariantViolationError(
+      'split-arity',
+      "use direction 'x' for a one-row split at a root",
+      { id, into: input.into },
+    );
+  }
   if (total < 2 || !Number.isInteger(total)) {
     throw new InvariantViolationError(
       'split-arity',
@@ -122,6 +133,13 @@ export function validateSplit(store: Store, id: NodeId, input: SplitInput): Spli
 function stripConfig(axis: 'x' | 'y', extra?: Record<string, unknown>): Record<string, unknown> {
   return { axis, fill: true, ...extra };
 }
+
+function columnConfig(axis: 'x' | 'y', extra?: Record<string, unknown>): Record<string, unknown> {
+  return { ...stripConfig(axis, extra), axis };
+}
+
+const strictHints = (strict: SplitStrict | undefined): NodeHints | undefined =>
+  strict?.minSize ? { minSize: { ...strict.minSize } } : undefined;
 
 /** Grid config with the caller's config merged over it; `cols` omitted when unset. */
 function gridConfig(
@@ -185,6 +203,7 @@ function buildColumns(
   newIds: readonly NodeId[],
   rows: number,
   extra: Record<string, unknown> | undefined,
+  hints: NodeHints | undefined,
 ): void {
   let cursor = 0;
   columnIds.forEach((columnId, col) => {
@@ -192,13 +211,13 @@ function buildColumns(
       id: columnId,
       parentId: outerId,
       strategyId: 'strip',
-      config: stripConfig('y', extra),
+      config: columnConfig('y', extra),
     });
     store.showNode(columnId);
     for (let row = 0; row < rows; row += 1) {
       if (col === 0 && row === 0) {
         store.moveNode(id, columnId, 0);
-        store.patchPlacement(id, { size: undefined, share: undefined });
+        store.patchPlacement(id, { size: undefined, share: undefined, span: undefined });
         store.unpin(id);
         continue;
       }
@@ -217,6 +236,7 @@ function buildColumns(
           focus: true,
           id: newId,
           parentId: columnId,
+          hints,
         }),
       );
       store.showNode(newId);
@@ -273,8 +293,12 @@ function floorOf(...sizes: (Partial<Size> | undefined)[]): Size {
 }
 
 function spacingOf(config: Record<string, unknown> | undefined): SplitSpacing {
-  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
-  return { gap: n(config?.gap), padding: n(config?.padding) };
+  const finite = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  return { gap: finite(config?.gap), padding: Math.max(0, finite(config?.padding)) };
+}
+
+function actualAxis(config: Record<string, unknown>): 'x' | 'y' {
+  return config.axis === undefined || config.axis === 'x' ? 'x' : 'y';
 }
 
 /** Throw when a strict split's panes would not fit their floors. */
@@ -285,33 +309,104 @@ function assertSplitFits(
   mode: SplitMode,
   strict: SplitStrict,
 ): void {
+  const node = store.getNodeTruth(id);
+  const retained = mode === 'reconfigure' ? node?.container?.config : undefined;
+  const extra = { ...(isRecord(retained) ? retained : {}), ...input.config };
   const newFloor = floorOf(strict.minSize);
+  const existing =
+    mode === 'reconfigure'
+      ? store.getChildren(id).filter((child) => child.lifecycle.state === 'visible')
+      : node
+        ? [node]
+        : [];
   const floors = [
-    floorOf(store.getNodeTruth(id)?.hints?.minSize, strict.minSize),
+    ...existing.map((child) =>
+      floorOf(child.hints?.minSize, mode === 'reconfigure' ? undefined : strict.minSize),
+    ),
     ...input.newIds.map(() => newFloor),
   ];
   let short: SplitShortfall | null;
   if (input.direction === 'both') {
     const [cols, rows] = input.into;
-    const columns = Array.from({ length: cols }, (_, c) => floors.slice(c * rows, (c + 1) * rows));
-    short = columnsShortfall(strict.size, columns, spacingOf(input.config));
+    const columnFloors = mode === 'reconfigure' ? input.newIds.map(() => newFloor) : floors;
+    const columns = Array.from({ length: cols }, (_, c) =>
+      columnFloors.slice(c * rows, (c + 1) * rows),
+    );
+    short = columnsShortfall(strict.size, columns, spacingOf(extra));
+    if (!short && mode === 'reconfigure' && existing.length > 0) {
+      const widest =
+        Math.max(0, ...columns.flat().map((floor) => floor.w)) + 2 * spacingOf(extra).padding;
+      const tallest =
+        Math.max(
+          0,
+          ...columns.map(
+            (column) =>
+              column.reduce((sum, floor) => sum + floor.h, 0) +
+              spacingOf(extra).gap * Math.max(0, column.length - 1),
+          ),
+        ) +
+        2 * spacingOf(extra).padding;
+      short = rowShortfall(
+        strict.size,
+        'x',
+        [
+          ...existing.map((child) => floorOf(child.hints?.minSize)),
+          ...columns.map(() => ({ w: widest, h: tallest })),
+        ],
+        spacingOf(extra),
+      );
+    }
   } else if (input.direction === 'grid') {
-    const cols = input.cols ?? Math.ceil(Math.sqrt(floors.length));
-    short = gridShortfall(strict.size, cols, floors, spacingOf(input.config));
+    const cfg = gridConfig(input.cols, input.config);
+    const options = { ...(isRecord(retained) ? retained : {}), ...cfg };
+    const items = [
+      ...existing.map((child) => ({
+        id: child.id,
+        ...(mode === 'reconfigure' && child.membership
+          ? { placement: child.membership.placement }
+          : {}),
+      })),
+      ...input.newIds.map((id) => ({ id })),
+    ];
+    const { cols, rows } = gridTiling(items, options, strict.size);
+    const cell = isRecord(options.cell) ? options.cell : {};
+    const positive = (v: unknown): v is number =>
+      typeof v === 'number' && Number.isFinite(v) && v > 0;
+    short = gridShortfall(strict.size, cols, floors, spacingOf(options), {
+      rows,
+      cell: {
+        ...(positive(cell.w) ? { w: cell.w } : {}),
+        ...(positive(cell.h) ? { h: cell.h } : {}),
+      },
+    });
+  } else if (mode === 'flatten') {
+    // New siblings share the original slot. The spacing between them belongs
+    // to the existing parent strip, and the slot has no padding of its own.
+    const parentId = node?.membership?.parentId as NodeId;
+    const parentConfig = store.getNodeTruth(parentId)?.container?.config;
+    const spacing = {
+      gap: spacingOf(isRecord(parentConfig) ? parentConfig : undefined).gap,
+      padding: 0,
+    };
+    const axis = input.direction;
+    short = rowShortfall(strict.size, axis, floors, spacing);
+    const key = axis === 'x' ? 'w' : 'h';
+    const size = node?.membership?.placement.size;
+    const fixed = isRecord(size) ? size[key] : undefined;
+    const floor = floors[0]?.[key] ?? 0;
+    if (
+      !short &&
+      typeof fixed === 'number' &&
+      Number.isFinite(fixed) &&
+      fixed >= 0 &&
+      fixed < floor
+    ) {
+      short = { axis, needed: floor, available: fixed };
+    }
   } else {
-    // Flattened panes join the parent's row, so its gap separates them; the
-    // slot they divide has no padding of its own.
-    const parentId = store.getNodeTruth(id)?.membership?.parentId;
-    const spacing =
-      mode === 'flatten'
-        ? {
-            gap: spacingOf(
-              store.getNodeTruth(parentId as NodeId)?.container?.config as Record<string, unknown>,
-            ).gap,
-            padding: 0,
-          }
-        : spacingOf(input.config);
-    short = rowShortfall(strict.size, input.direction, floors, spacing);
+    const cfg = stripConfig(input.direction, input.config);
+    const options = { ...(isRecord(retained) ? retained : {}), ...cfg };
+    short = rowShortfall(strict.size, actualAxis(options), floors, spacingOf(options));
   }
   if (short) refuse(id, 'split', short);
 }
@@ -373,20 +468,25 @@ function applyFlatten(store: Store, id: NodeId, input: SplitInput): void {
     );
   }
   const order = store.getContainerView(parentId)?.childOrder ?? [];
-  let at = order.indexOf(id);
+  const at = order.indexOf(id);
+  const hints = strictHints(input.strict);
   for (const newId of input.newIds) {
-    at += 1;
     store.registerNode(
       createNode({
         kind: 'panel',
         focus: true,
         id: newId,
         parentId,
+        hints,
       }),
     );
-    store.reorderInParent(newId, at);
-    store.showNode(newId);
   }
+  const withNew = store.getContainerView(parentId)?.childOrder ?? [];
+  const placed = placeRunRespectingPins(withNew, input.newIds, at + 1, (id) =>
+    store.getPinnedIndex(id),
+  );
+  store.setChildOrder(parentId, placed);
+  for (const newId of input.newIds) store.showNode(newId);
   trace(
     'store',
     `split: flatten ${id} → ${parentId}@${order.indexOf(id)} (${input.direction}, +${input.newIds.length})`,
@@ -413,7 +513,7 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
 
   const outerConfig =
     input.direction === 'both'
-      ? stripConfig('x', input.config)
+      ? columnConfig('x', input.config)
       : input.direction === 'grid'
         ? gridConfig(input.cols, input.config)
         : stripConfig(input.direction, input.config);
@@ -426,7 +526,7 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
     placement,
   });
   store.showNode(groupId);
-  store.reorderInParent(groupId, at);
+  const hints = strictHints(input.strict);
 
   if (input.direction === 'both') {
     buildColumns(
@@ -437,10 +537,11 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
       input.newIds,
       input.into[1],
       input.config,
+      hints,
     );
   } else {
     store.moveNode(id, groupId, 0);
-    store.patchPlacement(id, { size: undefined, share: undefined });
+    store.patchPlacement(id, { size: undefined, share: undefined, span: undefined });
     store.unpin(id);
     for (const newId of input.newIds) {
       store.registerNode(
@@ -449,12 +550,14 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
           focus: true,
           id: newId,
           parentId: groupId,
+          hints,
         }),
       );
       store.showNode(newId);
     }
   }
-  if (pinned !== null) store.setPinned(groupId, pinned);
+  store[RESTORE_REPLACEMENT_SLOT](parentId, groupId, order, at, pinned);
+  replaceActiveTab(store, parentId, id, groupId);
 
   trace(
     'store',
@@ -462,9 +565,23 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
   );
 }
 
+function replaceActiveTab(store: Store, parentId: NodeId, oldId: NodeId, newId: NodeId): void {
+  const parent = store.getNodeTruth(parentId)?.container;
+  const config = parent?.config;
+  if (
+    parent?.strategyId === STACK_STRATEGY_ID &&
+    isRecord(config) &&
+    config.activeId === oldId &&
+    store.getNodeTruth(newId)?.membership?.parentId === parentId
+  ) {
+    store.updateContainerConfig(parentId, { activeId: newId });
+  }
+}
+
 function applyReconfigure(store: Store, id: NodeId, input: SplitInput): void {
+  const hints = strictHints(input.strict);
   if (input.direction === 'both') {
-    const config = stripConfig('x', input.config);
+    const config = columnConfig('x', input.config);
     becomeContainer(store, id, 'strip', config);
     let cursor = 0;
     for (const columnId of input.groupIds.slice(1)) {
@@ -472,7 +589,7 @@ function applyReconfigure(store: Store, id: NodeId, input: SplitInput): void {
         id: columnId,
         parentId: id,
         strategyId: 'strip',
-        config: stripConfig('y', input.config),
+        config: columnConfig('y', input.config),
       });
       store.showNode(columnId);
       for (let row = 0; row < input.into[1]; row += 1) {
@@ -485,6 +602,7 @@ function applyReconfigure(store: Store, id: NodeId, input: SplitInput): void {
             focus: true,
             id: newId,
             parentId: columnId,
+            hints,
           }),
         );
         store.showNode(newId);
@@ -507,6 +625,7 @@ function applyReconfigure(store: Store, id: NodeId, input: SplitInput): void {
         focus: true,
         id: newId,
         parentId: id,
+        hints,
       }),
     );
     store.showNode(newId);
@@ -533,7 +652,8 @@ export function unsplitNode(store: Store, groupId: NodeId, opts?: MutateOptions)
   assertUnsplitUnlocked(store, groupId, parentId, opts?.force === true);
 
   const children = [...group.container.childOrder];
-  const at = store.getContainerView(parentId)?.childOrder.indexOf(groupId) ?? 0;
+  const order = store.getContainerView(parentId)?.childOrder ?? [];
+  const at = order.indexOf(groupId);
   const groupPlacement = { ...group.membership.placement };
   const groupPinnedIndex = store.getPinnedIndex(groupId);
 
@@ -549,8 +669,14 @@ export function unsplitNode(store: Store, groupId: NodeId, opts?: MutateOptions)
       if (children.length === 1 && children[0] !== undefined) {
         const childId = children[0];
         const { pinned: _pinned, ...rest } = groupPlacement;
-        if (groupPinnedIndex !== null) store.setPinned(childId, groupPinnedIndex);
-        if (Object.keys(rest).length > 0) store.patchPlacement(childId, rest);
+        store[RESTORE_REPLACEMENT_SLOT](parentId, childId, order, at, groupPinnedIndex);
+        store.patchPlacement(childId, {
+          size: undefined,
+          share: undefined,
+          span: undefined,
+          ...rest,
+        });
+        replaceActiveTab(store, parentId, groupId, childId);
       }
     });
   }, 'unsplit');

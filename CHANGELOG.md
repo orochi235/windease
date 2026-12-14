@@ -45,6 +45,19 @@ section below.
   five rows, let full-page icons reorder, and show the intended widget in
   the fragmented page's picker. Scenario runs preserve explicit null state.
 
+### Split fixes
+
+- Strict splits check retained spacing, existing panes, the configured strip
+  axis and grid cells. New panes keep the requested minimum size.
+- Split wrappers inherit the original pane's grid placement and selected tab
+  slot. Flattened panes keep their supplied order around pins, and unsplitting
+  restores the survivor's outer slot without carrying over inner resize state.
+- A one-row split at a root uses direction `x`. Two-axis requests for that
+  shape are refused before creating an empty column.
+- Saved placements keep independent nested values. Indexed grafts keep the
+  saved cell and lock, and legacy split snapshots retain direction, gutter
+  spacing, and the translated slots of their pinned panes.
+
 ### Added
 
 - `<Zone>` accepts `allowsPinning`, `autoPrune`, and `autoUnsplit`.

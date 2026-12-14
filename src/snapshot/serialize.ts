@@ -35,7 +35,7 @@ function serializeNode(node: Node, turn: number | undefined): SerializedNode {
   if (node.membership) {
     out.membership = {
       parentId: node.membership.parentId,
-      placement: { ...node.membership.placement },
+      placement: structuredClone(node.membership.placement),
     };
   }
   if (node.focus) {

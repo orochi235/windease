@@ -7,6 +7,7 @@ import {
 import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
 import { asNodeId, type NodeId } from '../node.js';
 import type { MutateOptions, Store } from '../store/index.js';
+import { ORDER_GRAFT_ROOT } from '../store-structure.js';
 import { trace } from '../trace.js';
 import { buildNodeFromSerialized } from './build-node.js';
 import { parseSnapshot } from './parse.js';
@@ -91,9 +92,7 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
       }
     };
     visit(rootId);
-    if (opts?.at !== undefined) {
-      store.reorderInParent(rootId, opts.at, { force: opts.force ?? false });
-    }
+    if (opts?.at !== undefined) store[ORDER_GRAFT_ROOT](rootId, opts.at);
     if ((typeof pinned === 'number' || pinned === true) && parent.container?.allowsPinning) {
       store.setPinned(rootId, undefined, { force: true });
     }
