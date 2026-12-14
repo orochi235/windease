@@ -18,11 +18,9 @@ where. The largest non-test source file is now `src/layout/warp.ts` (776 lines),
 (725), `layout-types.ts` (687), `store/store.ts` (602: the `Store` class, whose doc comments must stay on its
 members) and `react/Container.tsx` (599). Splitting further was not asked.
 
-Batch worktrees that edited a split file must re-apply their hunks into its new modules when they land. The largest
-is `audit-scour-fix14`, +196/−130 in the old `src/throttle.ts`. The others are smaller: `batch-2026-12-14-scour13`
-(store, strip, grid), `scour6` (store), `scour11` and `audit-scour-fix21` (container-host, desktop),
-`audit-scour-guide20` (DragEngine, container-host), `audit-scour-fix22` (overlap-, pack-scenarios, desktop), and
-`audit-scour-fix26` (strip-scenarios).
+Fix runs 13, 14, 16, 17, 20, 21, 22, and 26 never landed: their fixer branches (`scour<N>-<area>-b1`/`-b2`,
+1–10 commits each) were cut before the splits, so landing one re-applies its hunks into the new modules. Only one
+of their worktrees is left, `audit-scour-guide20`, with 163 staged files from a fix that never committed.
 
 ## Fleet work left from the same session (onto)
 
