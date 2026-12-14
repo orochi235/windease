@@ -97,6 +97,9 @@ section below.
 - Grid layouts accept `flow: 'column'` to fill down each column before moving
   right. The Windows 8 Start screen story uses it with four fixed rows.
 
+- `Store.removeContainer` removes an empty node's container capability, and
+  `Store.setKind` updates its kind. Panels use the first when their `container`
+  prop is removed, and a Zone's `kind` prop updates its store record.
 - `<Zone>` accepts `allowsPinning`, `autoPrune`, and `autoUnsplit`.
   `<Panel kind>` sets the registered kind used by drop policies and chrome.
 

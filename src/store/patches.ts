@@ -1,6 +1,6 @@
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
 import { type LockAxis, type LockSet, resolveLock } from '../lock.js';
-import type { MembershipCap, Node, NodeHints, NodeId } from '../node.js';
+import type { MembershipCap, Node, NodeHints, NodeId, NodeKind } from '../node.js';
 import { trace } from '../trace.js';
 import {
   assertUnlocked,
@@ -82,6 +82,14 @@ export function patchPlacement(
   if (Object.keys(changes).length === 0) return;
   replaceMembership(c, id, (s) => ({ ...s, placement: next }));
   c.store.events.emit('node.placementChanged', { id, changes });
+  scheduleNotify(c);
+}
+
+export function setKind(c: StoreCore, id: NodeId, kind: NodeKind): void {
+  const from = requireNode(c, id).kind;
+  if (from === kind) return;
+  replaceNode(c, id, (node) => ({ ...node, kind }));
+  c.store.events.emit('node.kindChanged', { id, from, to: kind });
   scheduleNotify(c);
 }
 

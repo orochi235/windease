@@ -6,6 +6,7 @@ import { DragHandle } from '../../dnd/DragHandle.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
 import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
+import { ScrollExtent } from '../../measure.js';
 import { useStore } from '../../Provider.js';
 import { ResizeGestureContext } from '../../resize-gesture.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
@@ -40,6 +41,7 @@ export function PanelShell(props: PanelShellProps) {
       initialStrategy !== undefined &&
       registry?.has(initialStrategy) === true);
   const ref = useRef<HTMLDivElement | null>(null);
+  const measuresOwnBox = props.scrollRef === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
   const layout = useContainerLayout(
     props.id,
@@ -94,7 +96,11 @@ export function PanelShell(props: PanelShellProps) {
         id={props.id}
         initialParentId={props.parentId}
         className={props.className}
-        style={panelStyle}
+        style={
+          measuresOwnBox && extent
+            ? { ...panelStyle, width: props.style?.width, height: props.style?.height }
+            : panelStyle
+        }
         title={props.title}
         testId={props['data-testid']}
         innerRef={ref}
@@ -128,6 +134,7 @@ export function PanelShell(props: PanelShellProps) {
           viewport={layout.viewport}
           writePlacement={layout.writePlacement}
         />
+        {measuresOwnBox && <ScrollExtent extent={extent} />}
       </PresetShell>
     </ResizeGestureContext.Provider>
   );

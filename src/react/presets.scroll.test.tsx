@@ -1,6 +1,6 @@
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { useRef } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
   type DragController,
@@ -19,7 +19,10 @@ import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const Z = asNodeId('z');
 const A = asNodeId('a');
@@ -200,4 +203,42 @@ describe('<Zone scrollRef> — edge scroll', () => {
 
     expect(scroller.scrollTop).toBe(0);
   });
+});
+
+it.each(['zone', 'panel'])('reserves overflow inside a measured %s without resizing it', (kind) => {
+  class RO {
+    constructor(private callback: ResizeObserverCallback) {}
+    observe(el: Element) {
+      this.callback(
+        [{ target: el, contentRect: { width: 200, height: 100 } } as ResizeObserverEntry],
+        this as never,
+      );
+    }
+    disconnect() {}
+  }
+  vi.stubGlobal('ResizeObserver', RO);
+  const children = [A, B].map((id) => <Panel key={id} id={id} placement={{ size: { h: 100 } }} />);
+  const config = { axis: 'y', overflowMode: 'scroll' };
+  const { getByTestId } = render(
+    <Provider store={new Store()}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        {kind === 'zone' ? (
+          <Zone id={Z} data-testid="measured" strategyId="strip" config={config}>
+            {children}
+          </Zone>
+        ) : (
+          <Zone hints={{ render: 'flow' }}>
+            <Panel id={Z} data-testid="measured" container={{ strategyId: 'strip', config }}>
+              {children}
+            </Panel>
+          </Zone>
+        )}
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const viewport = getByTestId('measured');
+  expect(viewport.style.height).toBe('');
+  const spacer = viewport.querySelector<HTMLElement>('[aria-hidden="true"]');
+  expect(spacer?.style.position).toBe('absolute');
+  expect(spacer?.style.height).toBe('200px');
 });

@@ -60,6 +60,7 @@ export interface PanelProps extends CommonBindingProps, PresentationalProps, Aff
 export function Panel(props: PanelProps) {
   const declaredConfig = useRef<unknown>(props.container?.config ?? {});
   const declaredStrategy = useRef(props.container?.strategyId);
+  const declaredContainer = useRef(props.container !== undefined);
   const { reconcile, reconcileLock } = usePresetReconciler(props);
   const { id } = useNodeBinding({
     ...defined({
@@ -114,7 +115,12 @@ export function Panel(props: PanelProps) {
           props.container.config ?? {},
           declaredConfig.current,
         );
+      } else if (declaredContainer.current) {
+        store.removeContainer(id);
+        declaredStrategy.current = undefined;
+        declaredConfig.current = {};
       }
+      declaredContainer.current = props.container !== undefined;
     },
   });
 

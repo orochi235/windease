@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
 import type { NodeId } from '../index.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 
@@ -44,5 +44,23 @@ export function MeasuredContent({
     >
       {children}
     </div>
+  );
+}
+
+/** Reserve scroll room without contributing to the measured viewport size. */
+export function ScrollExtent({ extent }: { extent: CSSProperties | undefined }) {
+  if (extent?.width === undefined && extent?.height === undefined) return null;
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        pointerEvents: 'none',
+        width: extent.width,
+        height: extent.height,
+      }}
+    />
   );
 }

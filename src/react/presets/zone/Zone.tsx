@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, useRef } from 'react';
 import type { ChildSort } from '../../../child-sort.js';
-import type { FitMode, Node, View } from '../../../index.js';
+import type { FitMode, Node, NodeId, View } from '../../../index.js';
 import { createNode, reconcileContainerConfig, reconcileContainerState } from '../../../index.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { useStore } from '../../Provider.js';
@@ -80,6 +80,12 @@ export function Zone(props: ZoneProps) {
   };
   const declaredPolicies = useRef(policies);
   const declaredStrategy = useRef(props.strategyId ?? 'flow');
+  const declaredKind = useRef(props.kind ?? 'zone');
+  const validateStrategy = (id: NodeId) => {
+    if (!props.strategyId && props.hints?.render !== 'flow') {
+      throw new Error(`windease: <Zone id="${id}"> requires a strategyId prop.`);
+    }
+  };
   const { reconcile } = usePresetReconciler(props);
   const { id } = useNodeBinding({
     ...defined({
@@ -92,12 +98,7 @@ export function Zone(props: ZoneProps) {
     kindHintForAutoId: 'zone',
     lifecycle: lifecycleFor(props.hidden),
     factory: (id, parentId) => {
-      // A flow zone never runs a strategy, so demanding an id for one would be
-      // asking the consumer to name something that is then ignored.
-      const flow = props.hints?.render === 'flow';
-      if (!props.strategyId && !flow) {
-        throw new Error(`windease: <Zone id="${id}"> requires a strategyId prop.`);
-      }
+      validateStrategy(id);
       return createNode({
         id,
         kind: props.kind ?? 'zone',
@@ -113,7 +114,13 @@ export function Zone(props: ZoneProps) {
       });
     },
     reconcile: (store, id) => {
+      validateStrategy(id);
       reconcile(store, id);
+      const kind = props.kind ?? 'zone';
+      if (kind !== declaredKind.current) {
+        store.setKind(id, kind);
+        declaredKind.current = kind;
+      }
       declaredStrategy.current = reconcileStrategy(
         store,
         id,

@@ -8,7 +8,7 @@ import { useFocusBinding } from '../../focus/FocusProvider.js';
 import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
 import { useChildren, useFocusedNode } from '../../hooks.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
-import { MeasuredContent } from '../../measure.js';
+import { MeasuredContent, ScrollExtent } from '../../measure.js';
 import { useStore } from '../../Provider.js';
 import { ResizeGestureContext } from '../../resize-gesture.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
@@ -50,6 +50,7 @@ export function ZoneShell(props: ZoneShellProps) {
       registry?.has(initialStrategy) === true);
   const ref = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
+  const measuresOwnBox = props.scrollRef === undefined && props.viewport === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
   const layout = useContainerLayout(
     props.id,
@@ -129,7 +130,9 @@ export function ZoneShell(props: ZoneShellProps) {
       const meta = node.meta as Record<string, unknown> | undefined;
       if (meta?.[JSX_OWNER_META_KEY]) continue;
       const rect = layout.placements.get(node.id);
-      if (!rect) continue;
+      const sizing = node.hints?.sizing;
+      const measureUnplaced = !rect && sizing !== undefined && node.lifecycle.state === 'visible';
+      if (!rect && !measureUnplaced) continue;
       out.push(
         <AbsoluteWrapper
           key={`imp-${node.id}`}
@@ -138,14 +141,15 @@ export function ZoneShell(props: ZoneShellProps) {
           parentId={props.id}
           nodeId={node.id}
           previewSource={layoutInfo.previewSourceId === node.id}
+          measureUnplaced={measureUnplaced}
           clickRaise={clickRaiseHandler(store, props.id, node.id)}
           name={node.focus ? accessibleName(store, node.id) : undefined}
           tabIndex={node.focus ? (rovingId === node.id ? 0 : -1) : undefined}
         >
-          {node.hints?.sizing ? (
+          {sizing ? (
             <MeasuredContent
               id={node.id}
-              widthByContent={node.hints.sizing.w === 'content'}
+              widthByContent={sizing.w === 'content'}
               observe={layout.observeNatural}
             >
               {renderImperative(node)}
@@ -176,7 +180,11 @@ export function ZoneShell(props: ZoneShellProps) {
         id={props.id}
         initialParentId={props.parentId}
         className={props.className}
-        style={zoneStyle}
+        style={
+          measuresOwnBox && extent
+            ? { ...zoneStyle, width: props.style?.width, height: props.style?.height }
+            : zoneStyle
+        }
         title={props.title}
         testId={props['data-testid']}
         sort={props.sort}
@@ -212,6 +220,7 @@ export function ZoneShell(props: ZoneShellProps) {
           viewport={layout.viewport}
           writePlacement={layout.writePlacement}
         />
+        {measuresOwnBox && <ScrollExtent extent={extent} />}
       </PresetShell>
     </ResizeGestureContext.Provider>
   );
