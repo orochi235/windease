@@ -43,6 +43,12 @@ function twoZoneTree(store: Store) {
           <FocusProvider>
             <Container parentId={asNodeId('z1')} chrome={{}} viewport={{ w: 200, h: 100 }} />
             <Container parentId={asNodeId('z2')} chrome={{}} viewport={{ w: 200, h: 100 }} />
+            <hr
+              data-affordance-hit="test-gutter"
+              aria-orientation="vertical"
+              aria-valuenow={100}
+              tabIndex={0}
+            />
           </FocusProvider>
           <button type="button" data-testid="outside">
             outside
@@ -92,6 +98,19 @@ function tree(store: Store) {
 describe('FocusProvider — the caret across a remount', () => {
   const activeNode = () =>
     document.activeElement?.closest('[data-node]')?.getAttribute('data-node') ?? null;
+
+  it('navigates across a focused gutter on the axis the gutter does not resize', async () => {
+    const store = twoZoneStore();
+    const { getByRole } = render(twoZoneTree(store));
+    act(() => store.focusNode(asNodeId('a')));
+    const gutter = getByRole('separator');
+    gutter.focus();
+    act(() => {
+      gutter.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    expect(store.focusedId).toBe('b');
+    await waitFor(() => expect(activeNode()).toBe('b'));
+  });
 
   it('keeps the caret on a node that moves to another parent', async () => {
     const store = twoZoneStore();

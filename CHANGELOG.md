@@ -140,6 +140,8 @@ section below.
 - Zone titles render with the default preset. Preset panes can raise on click,
   show their current accessible names, and draw at their declared rotation.
   Imperative Zone panes participate in keyboard focus.
+- **Breaking**: [Declarative `Container` props](README.md#unreleased--declarative-container-props)
+  now match the props that form uses. Nested presets inherit its `parentId`.
 
 ### Breaking changes
 

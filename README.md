@@ -2704,6 +2704,13 @@ when it carries the node's own `node.meta`, as `LayoutNode.meta` does.
 + if (typeof item.placement?.pinned === 'number') …
 ```
 
+### Unreleased — Declarative Container props
+
+A `<Container>` with JSX children accepts `parentId`, `viewport`, `className`,
+and `style`. Remove strategy and gesture props from that form. To lay out
+store-managed children with those props, use `<Container chrome={...}>`
+without JSX children.
+
 ### 2.4.0 — desktop's `overflow` and `resize` renamed
 
 Desktop's config keys now match strip and grid: `overflow` is `overflowMode`

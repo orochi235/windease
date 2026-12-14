@@ -246,6 +246,34 @@ describe('seam bury — a strip too narrow for its floors', () => {
 });
 
 describe('seam bury — abandoning the gesture', () => {
+  it('ignores secondary buttons and events from another pointer', () => {
+    const store = seed();
+    const { seam } = mount(store);
+    fireEvent.pointerDown(seam, { pointerId: 1, button: 2, clientX: 0, clientY: 0 });
+    move(seam, 60);
+    expect(widthOf(store, 'a')).toBe(200);
+
+    down(seam);
+    fireEvent.pointerDown(seam, { pointerId: 2, clientX: 40, clientY: 0 });
+    fireEvent.pointerMove(seam, { pointerId: 2, clientX: 80, clientY: 0 });
+    fireEvent.pointerUp(seam, { pointerId: 2, clientX: 80, clientY: 0 });
+    expect(widthOf(store, 'a')).toBe(200);
+    up(seam, move(seam, 60));
+    expect(widthOf(store, 'a')).toBe(260);
+  });
+
+  it('rechecks a newly locked armed victim at release', () => {
+    const store = seed();
+    const { container, seam } = mount(store);
+    down(seam);
+    const x = move(seam, 30, move(seam, TO_CLAMP));
+    expect(armedPane(container)).toBe('b');
+    act(() => store.setLock(asNodeId('b'), { destroy: true }));
+    up(seam, x);
+    expect(store.getNode(asNodeId('b'))).toBeDefined();
+    expect(armedPane(container)).toBeNull();
+  });
+
   it('pointercancel while armed does not destroy and clears the marking', () => {
     const store = seed();
     const { container, seam } = mount(store);

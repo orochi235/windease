@@ -68,12 +68,14 @@ export function AffordanceHandle({
   // mid-drag is not something a pointer delta can be reconciled against.
   const scale = useRef<AxisScale>({ x: 1, y: 1 });
   const overshoot = useRef<number | null>(null);
+  const pointer = useRef<{ id: number; target: HTMLDivElement } | null>(null);
   const [dragging, setDragging] = useState(false);
   // What a hiding bury restores. Taken when the gesture begins, before it
   // writes anything.
   const captured = useRef<SeamCapture | null>(null);
   const bury = buryOf(affordance);
   const hides = bury?.action === 'hide';
+  const buryAction = useRef<'hide' | 'destroy' | null>(null);
   const capture = useCallback(() => {
     if (hides && captured.current === null) captured.current = captureSeam(store, affordance);
   }, [hides, store, affordance]);
@@ -83,6 +85,10 @@ export function AffordanceHandle({
     // Hiding destroys nothing, so a destroy lock does not refuse it.
     permits: (id) => (hides ? !store.isLocked(id, 'hide') : destroyBlockedBy(store, id) === null),
     commit: (victim) => {
+      if (!bury || (bury.action ?? 'destroy') !== buryAction.current) return;
+      if (victim !== bury.atMin && victim !== bury.atMax) return;
+      if (!store.getNodeTruth(victim)) return;
+      if (hides ? store.isLocked(victim, 'hide') : destroyBlockedBy(store, victim) !== null) return;
       const write = writePlacement
         ? (id: NodeId, patch: Record<string, unknown>) => writePlacement(id, patch, affordance.id)
         : undefined;
@@ -94,6 +100,7 @@ export function AffordanceHandle({
     onEnd: () => {
       overshoot.current = null;
       captured.current = null;
+      buryAction.current = null;
     },
   });
   // A keyboard gesture begins on its first step; a pointer one on the press.
@@ -124,6 +131,7 @@ export function AffordanceHandle({
         canDestroy: () => true,
       });
       overshoot.current = state.overshoot;
+      buryAction.current = state.armed ? (bury.action ?? 'destroy') : null;
       gesture.offer(state.armed ? ((state.candidateId as NodeId | undefined) ?? null) : null);
     },
     [bury, affordance.bounds, gesture],
@@ -131,6 +139,8 @@ export function AffordanceHandle({
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (e.button > 0 || pointer.current !== null) return;
+      pointer.current = { id: e.pointerId, target: e.currentTarget };
       last.current = { x: e.clientX, y: e.clientY };
       scale.current = elementScale(e.currentTarget);
       const box = e.currentTarget.getBoundingClientRect();
@@ -155,7 +165,7 @@ export function AffordanceHandle({
   );
   const onPointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (!last.current) return;
+      if (!last.current || pointer.current?.id !== e.pointerId) return;
       const sx = e.clientX - last.current.x;
       const sy = e.clientY - last.current.y;
       if (sx === 0 && sy === 0) return;
@@ -192,36 +202,41 @@ export function AffordanceHandle({
     [dispatch, affordance.id, affordance.rect.x, affordance.rect.y, affordance.bounds, advanceBury],
   );
   const finish = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>, commit: boolean) => {
-      const wasDragging = last.current !== null;
+    (id: number, commit: boolean, reason: string) => {
+      const drag = pointer.current;
+      if (!drag || drag.id !== id) return;
+      pointer.current = null;
       last.current = null;
       setDragging(false);
       try {
-        e.currentTarget.releasePointerCapture(e.pointerId);
+        drag.target.releasePointerCapture(id);
       } catch {
         // ignore
       }
-      endGesture(commit, 'pointercancel');
-      if (wasDragging) onActiveChange(false);
+      try {
+        endGesture(commit, reason);
+      } finally {
+        onActiveChange(false);
+      }
     },
     [onActiveChange, endGesture],
   );
   const onPointerUp = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>) => finish(e, true),
+    (e: ReactPointerEvent<HTMLDivElement>) => finish(e.pointerId, true, 'pointerup'),
     [finish],
   );
   // A cancelled gesture must not commit the bury: same shape, opposite verdict.
   const onPointerCancel = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>) => finish(e, false),
+    (e: ReactPointerEvent<HTMLDivElement>) => finish(e.pointerId, false, 'pointercancel'),
     [finish],
   );
   // Capture lost without a pointerup or pointercancel: no release follows, so
-  // the drag ends here, uncommitted. After a normal release `last` is already null.
+  // the drag ends here, uncommitted. A normal release clears the pointer first.
   const onLostPointerCapture = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (!last.current) return;
+      if (pointer.current?.id !== e.pointerId) return;
       trace('dnd', `seam ${affordance.id}: lost pointer capture mid-drag`);
-      finish(e, false);
+      finish(e.pointerId, false, 'lost pointer capture');
     },
     [finish, affordance.id],
   );
@@ -232,8 +247,15 @@ export function AffordanceHandle({
   latestActive.current = onActiveChange;
   useEffect(
     () => () => {
-      if (last.current === null) return;
+      const drag = pointer.current;
+      if (drag === null) return;
+      pointer.current = null;
       last.current = null;
+      try {
+        drag.target.releasePointerCapture(drag.id);
+      } catch {
+        // The browser may have released capture when it detached the handle.
+      }
       latestActive.current(false);
     },
     [],
@@ -242,12 +264,10 @@ export function AffordanceHandle({
   useEffect(() => {
     if (!dragging) return;
     return cancelOnEscape(() => {
-      last.current = null;
-      setDragging(false);
-      endGesture(false, 'escape');
-      onActiveChange(false);
+      const drag = pointer.current;
+      if (drag) finish(drag.id, false, 'escape');
     });
-  }, [dragging, endGesture, onActiveChange]);
+  }, [dragging, finish]);
 
   const bounds = affordance.bounds;
   const padXRef = useRef(0);
@@ -329,7 +349,7 @@ export function AffordanceHandle({
     setMoved(false);
     // A pointer gesture owns its accumulation; focus leaving mid-drag is not
     // the user abandoning it.
-    if (last.current) return;
+    if (pointer.current) return;
     endGesture(false, 'blur');
   }, [endGesture]);
 

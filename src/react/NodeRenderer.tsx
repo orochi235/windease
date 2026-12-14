@@ -37,8 +37,11 @@ export type Chrome = ChromeHandler | ChromeMap;
 
 function resolveChrome(chrome: Chrome, node: Node): ChromeHandler | undefined {
   if (typeof chrome === 'function') return chrome;
-  if (node.kind && chrome[node.kind]) return chrome[node.kind];
-  return chrome.default;
+  if (node.kind !== undefined && Object.hasOwn(chrome, node.kind)) {
+    const handler = chrome[node.kind];
+    if (typeof handler === 'function') return handler;
+  }
+  return Object.hasOwn(chrome, 'default') ? chrome.default : undefined;
 }
 
 /** Props for {@link NodeRenderer}. */

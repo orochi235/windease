@@ -397,8 +397,12 @@ strategy receives.
 **Recursion is mount-time, not strategy-time.** A strategy lays out the
 children it's handed. When a child is itself a container
 (`isContainer: true`), the strategy treats it as any other parented item.
-The React `NodeRenderer` then mounts the child's own strategy inside the
-placement rect. Built-in strategies work unchanged on recursive trees.
+In a store-driven React tree, `NodeRenderer` passes the child and its rendered
+descendants to the chrome handler. To lay those descendants out with the
+child's strategy, the handler mounts a `Container` for that child's ID inside
+the placement rect. Declarative `Zone` and `Panel` presets mount their own
+strategy when configured with one. Built-in strategies work unchanged on
+recursive trees.
 (`split` is not among them — `store.split` is a verb over the node tree, not a
 strategy.)
 

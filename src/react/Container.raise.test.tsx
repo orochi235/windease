@@ -8,7 +8,7 @@ import { StrategyRegistryProvider } from './strategies.js';
 const ZONE = asNodeId('z');
 const CHROME: ChromeMap = { panel: ({ node }) => <div>{String(node.id)}</div> };
 
-function renderDesktop(config: Record<string, unknown>) {
+function renderDesktop(config: Record<string, unknown>, chrome: ChromeMap = CHROME) {
   const store = new Store();
   store.registerNode(
     createNode({ kind: 'zone', id: ZONE, container: { strategyId: 'desktop', config } }),
@@ -28,7 +28,7 @@ function renderDesktop(config: Record<string, unknown>) {
   const { container } = render(
     <Provider store={store}>
       <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
-        <Container parentId={ZONE} chrome={CHROME} viewport={{ w: 200, h: 100 }} affordances />
+        <Container parentId={ZONE} chrome={chrome} viewport={{ w: 200, h: 100 }} affordances />
       </StrategyRegistryProvider>
     </Provider>,
   );
@@ -47,6 +47,22 @@ function renderDesktop(config: Record<string, unknown>) {
 }
 
 describe("Container with config raise: 'click'", () => {
+  it('allows a chrome click to remove the pane before its wrapper raises', async () => {
+    const { store, clickOn } = renderDesktop(
+      { raise: 'click' },
+      {
+        panel: ({ node }) => (
+          <button type="button" onClick={() => store.unregisterNode(node.id)}>
+            Close
+          </button>
+        ),
+      },
+    );
+    await clickOn('[data-node="a"] button');
+    expect(store.getNode(asNodeId('a'))).toBeUndefined();
+    expect(store.getContainerView(ZONE)?.childOrder).toEqual(['b']);
+  });
+
   it('raises a child that has no focus capability when it is clicked', async () => {
     const { store, click } = renderDesktop({ raise: 'click' });
     await click('a');

@@ -172,4 +172,27 @@ describe('Root', () => {
     expect(getByTestId('d-z')).toBeDefined();
     expect(getByTestId('d-a')).toBeDefined();
   });
+
+  it('matches an empty kind and ignores inherited handler names', () => {
+    const store = new Store();
+    for (const [id, kind] of [
+      ['empty', ''],
+      ['constructor-kind', 'constructor'],
+      ['proto-kind', '__proto__'],
+    ] as const) {
+      store.registerNode(createNode({ id: asNodeId(id), kind }));
+    }
+    const result = render(
+      <Root
+        store={store}
+        chrome={{
+          '': ({ node }) => <div>exact {node.id}</div>,
+          default: ({ node }) => <div>fallback {node.id}</div>,
+        }}
+      />,
+    );
+    expect(result.getByText('exact empty')).toBeTruthy();
+    expect(result.getByText('fallback constructor-kind')).toBeTruthy();
+    expect(result.getByText('fallback proto-kind')).toBeTruthy();
+  });
 });

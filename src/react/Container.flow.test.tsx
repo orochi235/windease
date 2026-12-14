@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, type NodeHints, Store, stripStrategy } from '../index.js';
 import { Container } from './Container.js';
+import { DragProvider } from './dnd/DragProvider.js';
 import { GeometryProvider } from './focus/useGeometrySource.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
@@ -11,13 +12,16 @@ import { useContainerLayout } from './useContainerLayout.js';
 
 const Z = asNodeId('z');
 
-function makeStore(hints?: NodeHints): Store {
+function makeStore(hints?: NodeHints, reorder = false): Store {
   const s = new Store();
   s.registerNode(
     createNode({
       kind: 'zone',
       id: Z,
-      container: { strategyId: 'strip', config: { axis: 'x', fill: true, resizable: true } },
+      container: {
+        strategyId: 'strip',
+        config: { axis: 'x', fill: true, resizable: true, reorder },
+      },
       ...(hints ? { hints } : {}),
     }),
   );
@@ -35,7 +39,9 @@ function tree(store: Store) {
     <Provider store={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
         <GeometryProvider>
-          <Container parentId={Z} chrome={{}} viewport={{ w: 200, h: 100 }} />
+          <DragProvider>
+            <Container parentId={Z} chrome={{}} viewport={{ w: 200, h: 100 }} />
+          </DragProvider>
         </GeometryProvider>
       </StrategyRegistryProvider>
     </Provider>
@@ -57,6 +63,12 @@ describe('<Container> — flow mode', () => {
     expect(a.style.position).toBe('');
     expect(a.style.left).toBe('');
     expect(a.style.width).toBe('');
+  });
+
+  it('claims touch drags on reorderable flow panes', () => {
+    const { container } = render(tree(makeStore({ render: 'flow' }, true)));
+    const pane = container.querySelector<HTMLElement>('[data-node="a"]');
+    expect(pane?.style.touchAction).toBe('none');
   });
 
   it('emits no affordances even from a resizable strategy', () => {
