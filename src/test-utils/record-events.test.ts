@@ -20,6 +20,19 @@ const panel = (id: string, parentId: string) =>
   });
 
 describe('recordEvents', () => {
+  it('records an outer emission before emissions from earlier listeners', () => {
+    const store = new Store();
+    store.events.on('node.registered', ({ id }) => store.showNode(id));
+    const first = recordEvents(store, 'node.registered', 'node.transitioned');
+    const second = recordEvents(store, 'node.transitioned');
+    store.registerNode(zone('z'));
+    expect(first.log.map(({ name }) => name)).toEqual(['node.registered', 'node.transitioned']);
+    first.stop();
+    store.registerNode(panel('a', 'z'));
+    expect(first.log).toHaveLength(2);
+    expect(second.of('node.transitioned').map(({ id }) => id)).toEqual(['z', 'a']);
+    second.stop();
+  });
   it('collects payloads for one event in emission order', () => {
     const store = new Store();
     const rec = recordEvents(store, 'node.registered');

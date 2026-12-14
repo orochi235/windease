@@ -23,6 +23,9 @@ section below.
 
 ## 2.6.0
 
+- Workspace seams that size the same root share their resize limits and locks.
+  A visible neighbor keeps its seam even when another neighbor is hidden.
+
 - `Machine.state` is read-only. See [Breaking changes](README.md#breaking-changes).
 - Gesture commits and history restore callbacks must finish synchronously.
   Undo and redo are unavailable while a history transaction is open.

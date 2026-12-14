@@ -44,7 +44,10 @@ describe('fitView', () => {
   });
 
   it('is the identity until the frame has a size', () => {
-    expect(fitView({ w: 1024, h: 768 }, { w: 0, h: 0 })).toBe(IDENTITY_VIEW);
+    const view = fitView({ w: 1024, h: 768 }, { w: 0, h: 0 });
+    expect(view).toEqual(IDENTITY_VIEW);
+    view.x = 10;
+    expect(IDENTITY_VIEW.x).toBe(0);
   });
 });
 
