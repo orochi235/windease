@@ -42,6 +42,12 @@ test.describe('floating panel', () => {
     await expect.poll(() => offsetInZone(page)).toMatchObject({ left: 12, bottom: 12 });
   });
 
+  test('seeds at top right when it is the only enabled corner', async ({ page }) => {
+    await openStory(page, `${BAND_STORY}&arg-bottomLeft=false&arg-bottomRight=false`);
+    await expect(page.locator('.floating-hint')).toContainText('Snapping corners: top-right');
+    await expect.poll(() => offsetInZone(page)).toMatchObject({ top: 12, right: 12 });
+  });
+
   test('arrow keys move the panel from its focused handle', async ({ page }) => {
     await openStory(page, BAND_STORY);
     await expect.poll(() => offsetInZone(page)).toMatchObject({ left: 12, bottom: 12 });

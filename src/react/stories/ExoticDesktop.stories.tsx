@@ -96,16 +96,24 @@ function TabStrip({ node }: { node: Node }) {
   const store = useStore();
   const { tabs, activeId, activate } = useStack(node.id);
   const stripRef = useRef<HTMLDivElement | null>(null);
+  const focusAfterClose = useRef(false);
   useLayoutEffect(() => {
-    if (!activeId) return;
     const strip = stripRef.current;
-    const active = strip?.querySelector('[aria-selected="true"]')?.parentElement;
-    if (!strip || !active) return;
+    if (!strip) return;
+    const label = activeId
+      ? strip.querySelector<HTMLButtonElement>('[aria-selected="true"]')
+      : null;
+    if (focusAfterClose.current && (label || tabs.length === 0)) {
+      focusAfterClose.current = false;
+      (label ?? strip).focus({ preventScroll: true });
+    }
+    const active = label?.parentElement;
+    if (!active) return;
     const frame = strip.getBoundingClientRect();
     const tab = active.getBoundingClientRect();
     if (tab.right > frame.right) strip.scrollLeft += tab.right - frame.right;
     else if (tab.left < frame.left) strip.scrollLeft += tab.left - frame.left;
-  }, [activeId]);
+  }, [activeId, tabs.length]);
   const config = node.container?.config as { headerSize?: number; tear?: string } | undefined;
   const header = config?.headerSize ?? 0;
   const navigate = (id: NodeId, event: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -131,6 +139,7 @@ function TabStrip({ node }: { node: Node }) {
       ref={stripRef}
       className={`xd-tabs ${header >= 30 ? 'xd-tabs--tall' : 'xd-tabs--short'}`}
       role="tablist"
+      tabIndex={tabs.length === 0 ? -1 : undefined}
     >
       {tabs.map((tab) => (
         <div key={tab.id} className="xd-tab" role="presentation">
@@ -148,7 +157,11 @@ function TabStrip({ node }: { node: Node }) {
               className="xd-tab__action"
               data-testid={`close-${tab.id}`}
               aria-label={`Close ${tab.title}`}
-              onClick={() => store.unregisterNode(tab.id)}
+              onClick={(event) => {
+                const button = event.currentTarget;
+                focusAfterClose.current = button.ownerDocument.activeElement === button;
+                store.unregisterNode(tab.id);
+              }}
             >
               ×
             </button>
@@ -259,17 +272,6 @@ function RootFrame({ rootId, children }: { rootId: NodeId; children: ReactNode }
   );
 }
 
-/**
- * A desktop is scaled to the frame's width. Two keep their designed size in a scrolling frame: a
- * preset that asks for its scroll extent (Figma's canvas pans), and a root stack, whose tab strip
- * is drawn outside the container and would not scale with it.
- */
-function fitOf(preset: Preset): 'width' | undefined {
-  const pans =
-    (preset.mechanics.config?.overflowMode ?? preset.mechanics.config?.overflow) === 'scroll';
-  return pans || preset.mechanics.strategy === 'stack' ? undefined : 'width';
-}
-
 function PresetView({ preset }: { preset: Preset }) {
   const store = useMemo(() => presetToStore(preset), [preset]);
   const [top, setTop] = React.useState<NodeId | null>(null);
@@ -285,12 +287,12 @@ function PresetView({ preset }: { preset: Preset }) {
     if (node?.membership?.parentId !== rootId) return;
     store.patchPlacement(id, { minimized: placementOf(node).minimized !== true });
   };
-  const fit = fitOf(preset);
-  const mode = fit
-    ? ' xd-frame--fit'
-    : (preset.mechanics.config?.overflowMode ?? preset.mechanics.config?.overflow) === 'clip'
-      ? ' xd-frame--clip'
-      : '';
+  const overflow = preset.mechanics.config?.overflowMode ?? preset.mechanics.config?.overflow;
+  const pans = overflow === 'scroll';
+  // Scrollable canvases and root stacks keep their designed dimensions.
+  const fit = pans || preset.mechanics.strategy === 'stack' ? undefined : 'width';
+  const mode = fit ? ' xd-frame--fit' : overflow === 'clip' ? ' xd-frame--clip' : '';
+  const zoneClass = `windease-zone xd-root${pans ? ' windease-zone--unclipped' : ''}`;
   return (
     <Provider store={store}>
       <DragProvider>
@@ -312,7 +314,7 @@ function PresetView({ preset }: { preset: Preset }) {
                 <ReportTopWindow placements={placements} report={setTop} />
               )}
               settleMs={0}
-              className="windease-zone xd-root"
+              className={zoneClass}
               {...(fit ? { fit } : { scrollRef: frameRef })}
             />
           </RootFrame>

@@ -79,6 +79,26 @@ test.describe('flow mode', () => {
     const last = await settledBox(page.locator('[data-node="echo"]'));
     expect(last.y).toBeGreaterThan(first.y);
   });
+
+  test('reorders by vertical position when CSS makes one column', async ({ page }) => {
+    await page.setViewportSize({ width: 270, height: 900 });
+    await openStory(page, `${STORY}&mode=preview`);
+    const echo = await settledBox(page.locator('[data-node="echo"]'));
+    const charlie = await settledBox(page.locator('[data-node="charlie"]'));
+    expect(echo.x).toBe(charlie.x);
+    expect(echo.y).toBeGreaterThan(charlie.y);
+    await dragMouse(page, centerOf(echo), {
+      x: charlie.x + charlie.w / 4,
+      y: charlie.y + charlie.h * 0.8,
+    });
+    await expect
+      .poll(() =>
+        page
+          .locator('.cap-flow-grid [data-node]')
+          .evaluateAll((panes) => panes.map((pane) => pane.getAttribute('data-node'))),
+      )
+      .toEqual(['alpha', 'bravo', 'charlie', 'echo', 'delta']);
+  });
 });
 
 test.describe('flow mode on a preset', () => {
