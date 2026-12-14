@@ -6,6 +6,21 @@ Migration steps for breaking changes live in the README under
 repeating them. `scripts/check-changelog.sh` fails a release whose version has no
 section below.
 
+## Unreleased
+
+### Breaking changes
+
+- CSS-flow Zones keep a placement wrapper around every declarative pane so
+  switching to a strategy preserves mounted content. Replace direct-child
+  selectors such as `> .windease-panel` and `> .windease-zone` as described in
+  the [migration notes](README.md#next-release--zone-child-wrappers-in-css-flow).
+
+### Fixed
+
+- Declarative panels update their drop-policy kind and promote to containers
+  on commit. Flow Zones honor pan and fit, and overflowing Zones let their
+  scrolling wrapper reach the extra panes.
+
 ## 2.6.0
 
 - `MoveOptions.arrivalPlacement` lets a move write destination placement before

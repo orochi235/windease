@@ -1,7 +1,8 @@
-import { type CSSProperties, type ReactNode, useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import type { ChildSort } from '../../../child-sort.js';
 import type { FitMode, Node, NodeId, View } from '../../../index.js';
 import { createNode, reconcileContainerConfig, reconcileContainerState } from '../../../index.js';
+import { assertPlacementProp } from '../../../reconcile.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { useStore } from '../../Provider.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
@@ -99,6 +100,7 @@ export function Zone(props: ZoneProps) {
     lifecycle: lifecycleFor(props.hidden),
     factory: (id, parentId) => {
       validateStrategy(id);
+      assertPlacementProp(id, props.placement);
       return createNode({
         id,
         kind: props.kind ?? 'zone',
@@ -109,6 +111,7 @@ export function Zone(props: ZoneProps) {
         },
         parentId: parentId ?? undefined,
         meta: props.meta,
+        placement: parentId === null ? undefined : props.placement,
         hints: props.hints,
         order: props.order,
       });
@@ -163,11 +166,4 @@ export function Zone(props: ZoneProps) {
   // Read the parent's scope here, before the shell provides its own.
   const measure = useMeasure(id, useLayoutContext());
   return <ZoneShell {...props} id={id} measure={measure} placesChildren={canProvideLayout} />;
-}
-
-export function composeZoneStyle(props: ZoneProps): CSSProperties {
-  return {
-    ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
-    ...props.style,
-  };
 }

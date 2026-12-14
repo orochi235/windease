@@ -541,8 +541,9 @@ reports whatever is left over as `LayoutResult.overflow`. This is what the
 strategy has always done.
 
 `'scroll'` lays out at the extent the panes asked for and reports the whole
-excess. `<Container>` / `<Zone>` / `<Panel>` size their box to
-`viewport + overflow`, so all you supply is a wrapper that scrolls:
+excess. Wrap `<Container>`, `<Zone>`, or `<Panel>` in a sized
+`overflow: auto` element. A Zone that measures its own viewport lets overflow
+reach that wrapper while keeping the measured viewport size stable:
 
 ```tsx
 <div className="dock-scroll">           {/* overflow-y: auto */}
@@ -1006,10 +1007,12 @@ and wants the gestures, not the geometry.
 
 `strategyId` is optional on a flow `<Zone>`, since nothing would run it. The
 hint outranks a registered strategy: declaring flow on a zone whose `strategyId`
-is registered still takes the flow path. A strategy-named zone keeps its pane
-wrappers when it switches modes, with `display: contents` in flow so CSS lays
-out the panes themselves. Omit `strategyId` on a flow-only zone whose styles
-need its panes to be direct DOM children.
+is registered still takes the flow path. Every Zone keeps child placement
+wrappers in both modes, preserving mounted content when the strategy changes.
+In flow the wrappers use `display: contents`, so CSS grid and flex still
+arrange the panes. For selectors such as `.dock-grid > .windease-panel`
+and `.dock-grid > .windease-zone`, give the panes a class and use a descendant
+selector such as `.dock-grid .dock-pane`.
 
 **What still works.** Drag and drop, including the insertion index — the
 hit-test measures the DOM and never read placements. Directional keyboard
@@ -2735,6 +2738,14 @@ when it carries the node's own `node.meta`, as `LayoutNode.meta` does.
 - if (typeof item.meta?.pinned === 'number') …
 + if (typeof item.placement?.pinned === 'number') …
 ```
+
+### Next release — Zone child wrappers in CSS flow
+
+All Zones keep placement wrappers around declarative children, including
+flow-only Zones without a `strategyId`. The wrappers use `display: contents`
+in flow. Replace direct-child selectors such as `.dock-grid > .windease-panel`
+and `.dock-grid > .windease-zone` with selectors that match the pane through
+its wrapper. See [Letting CSS do the layout](#letting-css-do-the-layout).
 
 ### 2.6.0 — Declarative Container props
 

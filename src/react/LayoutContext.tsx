@@ -36,8 +36,7 @@ export interface LayoutInfo {
   previewSourceId?: NodeId;
   /** How the container arranges its children: `'placed'` at these rects, or
    *  `'flow'`, by the consumer's CSS. Absent when nothing above hosts a layout
-   *  for them. A preset keeps a placement box around itself only under
-   *  `'placed'`, so its pane stays a direct child of the box CSS arranges. */
+   *  for them. Zones keep each pane's placement box in both modes. */
   mode?: 'placed' | 'flow';
   /** Keep pane wrappers mounted as this preset changes layout mode. */
   preserveChildBoxes?: boolean;

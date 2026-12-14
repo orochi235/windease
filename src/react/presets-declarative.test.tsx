@@ -1,4 +1,5 @@
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { Suspense, startTransition, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, gridStrategy, Store, stripStrategy } from '../index.js';
 import { useNode } from './hooks.js';
@@ -73,6 +74,153 @@ describe('declarative presets', () => {
     expect(getByTestId('editor')).toBe(editor);
     rerender(tree(true));
     expect(store.getNodeTruth(tray)?.container?.childOrder).toEqual([child]);
+  });
+
+  it('promotes before applying a new arrange lock and demotes on unlock', () => {
+    const store = new Store();
+    const tray = asNodeId('tray');
+    const tree = (promote: boolean, locked: boolean) => (
+      <Provider store={store}>
+        <Zone strategyId="grid">
+          <Panel
+            id={tray}
+            kind={promote ? 'document' : 'tool'}
+            lock={{ arrange: locked }}
+            {...(promote ? { container: { strategyId: 'grid' } } : {})}
+          />
+        </Zone>
+      </Provider>
+    );
+    const { rerender } = render(tree(false, false));
+    rerender(tree(true, true));
+    expect(store.getNodeTruth(tray)?.container?.strategyId).toBe('grid');
+    expect(store.getNodeTruth(tray)?.kind).toBe('document');
+    expect(store.isLocked(tray, 'arrange')).toBe(true);
+    rerender(tree(false, true));
+    expect(store.getNodeTruth(tray)?.container?.strategyId).toBe('grid');
+    rerender(tree(false, false));
+    expect(store.getNodeTruth(tray)?.container).toBeUndefined();
+  });
+
+  it('leaves the committed leaf alone while its promotion suspends', async () => {
+    const store = new Store();
+    const id = asNodeId('tray');
+    const suspended = new Promise<never>(() => {});
+    const attempted = vi.fn();
+    function WaitingChild() {
+      attempted();
+      throw suspended;
+    }
+    function App() {
+      const [promoted, setPromoted] = useState(false);
+      return (
+        <Provider store={store}>
+          <button type="button" onClick={() => startTransition(() => setPromoted(true))}>
+            promote
+          </button>
+          <button type="button" onClick={() => setPromoted(false)}>
+            cancel
+          </button>
+          <Suspense fallback={<span>loading</span>}>
+            <Zone strategyId="grid">
+              <Panel
+                id={id}
+                {...(promoted
+                  ? { container: { strategyId: 'grid' }, lock: { arrange: true } }
+                  : {})}
+              >
+                leaf
+                {promoted && <WaitingChild />}
+              </Panel>
+            </Zone>
+          </Suspense>
+        </Provider>
+      );
+    }
+    const view = render(<App />);
+    fireEvent.click(view.getByRole('button', { name: 'promote' }));
+    await waitFor(() => expect(attempted).toHaveBeenCalled());
+    fireEvent.click(view.getByRole('button', { name: 'cancel' }));
+    expect(view.getByText('leaf')).toBeTruthy();
+    expect(store.getNodeTruth(id)?.container).toBeUndefined();
+    expect(store.isLocked(id, 'arrange')).toBe(false);
+  });
+
+  it('reconciles order when only the child with a local order prop updates', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    function LatestFirst() {
+      const [order, setOrder] = useState(2);
+      return (
+        <Panel id={asNodeId('second')} order={order}>
+          <button type="button" onClick={() => setOrder(0)}>
+            move first
+          </button>
+        </Panel>
+      );
+    }
+    const view = render(
+      <Provider store={store}>
+        <Zone id={root} hints={{ render: 'flow' }}>
+          <Panel id={asNodeId('first')} order={1} />
+          <LatestFirst />
+        </Zone>
+      </Provider>,
+    );
+    expect(store.getContainerView(root)?.childOrder).toEqual(['first', 'second']);
+    fireEvent.click(view.getByRole('button', { name: 'move first' }));
+    expect(store.getContainerView(root)?.childOrder).toEqual(['second', 'first']);
+  });
+
+  it('keeps a flow-only Zone’s pane mounted when it gains a strategy', () => {
+    const store = new Store();
+    const tree = (placed: boolean) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ grid: gridStrategy as never }}>
+          <Zone
+            {...(placed ? { strategyId: 'grid' } : { hints: { render: 'flow' as const } })}
+            viewport={{ w: 100, h: 100 }}
+          >
+            <Panel>
+              <input data-testid="editor" defaultValue="initial" />
+            </Panel>
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const view = render(tree(false));
+    const editor = view.getByTestId('editor') as HTMLInputElement;
+    fireEvent.change(editor, { target: { value: 'edited' } });
+    view.rerender(tree(true));
+    expect(view.getByTestId('editor')).toBe(editor);
+    expect(editor.value).toBe('edited');
+  });
+
+  it('publishes a nested Zone’s placement during registration', () => {
+    const store = new Store();
+    const inner = asNodeId('inner');
+    const placements: unknown[] = [];
+    const off = store.events.on('node.registered', ({ id }) => {
+      if (id === inner) placements.push(store.getNodeTruth(id)?.membership?.placement);
+    });
+    render(
+      <Provider store={store}>
+        <Zone strategyId="grid">
+          <Zone id={inner} strategyId="grid" placement={{ size: { w: 160 } }} />
+        </Zone>
+      </Provider>,
+    );
+    off();
+    expect(placements).toEqual([{ size: { w: 160 } }]);
+  });
+
+  it('pans and zooms a Zone whose contents stay in CSS flow', () => {
+    const view = render(
+      <Provider store={new Store()}>
+        <Zone hints={{ render: 'flow' }} view={{ x: 20, y: 0, scale: 2 }} data-testid="flow" />
+      </Provider>,
+    );
+    expect(view.getByTestId('flow').style.transform).toBe('translate(20px, 0px) scale(2)');
   });
 
   it('reconciles a mounted Zone kind with matching wrapper chrome', () => {

@@ -190,7 +190,7 @@ describe('a leaf placed after its first render', () => {
 });
 
 describe('a hidden child of a flow zone', () => {
-  it('stays a direct child of the zone, mounted and not displayed', () => {
+  it('stays in its placement wrapper, mounted and not displayed', () => {
     const store = new Store();
     let mounts = 0;
     function Probe() {
@@ -211,7 +211,9 @@ describe('a hidden child of a flow zone', () => {
       </Provider>
     );
     const view = render(tree(false));
-    expect(view.getByTestId('a').parentElement).toBe(view.getByTestId('z'));
+    const box = view.getByTestId('a').parentElement;
+    expect(box?.style.display).toBe('contents');
+    expect(box?.parentElement).toBe(view.getByTestId('z'));
     view.rerender(tree(true));
     expect(displayed(view.getByTestId('a'))).toBe(false);
     // Out of the DOM harvests, which find panes by data-node.
