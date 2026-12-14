@@ -157,13 +157,13 @@ describe('seam bury — arming', () => {
     store.registerNode(
       createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
     );
-    down(seam);
-    const x = move(seam, TO_CLAMP + 30);
-    expect(armedPane(container)).toBe(victim);
     window.addEventListener('pointerup', () => store.moveNode(victim, destination), {
       capture: true,
       once: true,
     });
+    down(seam);
+    const x = move(seam, TO_CLAMP + 30);
+    expect(armedPane(container)).toBe(victim);
 
     up(seam, x);
 

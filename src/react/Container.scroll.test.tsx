@@ -41,7 +41,12 @@ function Scrolling() {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   return (
     <div ref={scrollRef} data-testid="scroller">
-      <Container parentId={Z} chrome={{}} viewport={{ w: 200, h: 100 }} scrollRef={scrollRef} />
+      <Container
+        parentId={Z}
+        chrome={() => null}
+        viewport={{ w: 200, h: 100 }}
+        scrollRef={scrollRef}
+      />
     </div>
   );
 }
