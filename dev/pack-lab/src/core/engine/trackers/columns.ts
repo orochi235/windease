@@ -45,13 +45,24 @@ export const columnsTracker: TrackerDef = {
         const sums = new Float64Array(count + 1);
         for (let c = 0; c < count; c++) sums[c + 1] = sums[c]! + heights[c]!;
         for (const turn of turns) {
-          const span = Math.min(count, Math.max(1, Math.ceil((turn.w + gap - EPSILON) / pitch)));
-          const x0 = Math.max(0, container.w - turn.w);
+          const span =
+            pitch > 0
+              ? Math.min(count, Math.max(1, Math.ceil((turn.w + gap - EPSILON) / pitch)))
+              : count;
+          const xMax = Math.max(0, container.w - turn.w);
+          const origin = span === count ? Math.min(lead, xMax) : lead;
+          const last = Math.max(
+            0,
+            Math.min(
+              count - span,
+              pitch > 0 ? Math.floor((container.w - turn.w - origin + EPSILON) / pitch) : 0,
+            ),
+          );
           // Sliding-window maximum over `span` columns: `window` holds column indices whose
           // heights decrease, so its head is the tallest in the run.
           const window: number[] = [];
           let head = 0;
-          for (let c = 0; c < count; c++) {
+          for (let c = 0; c < last + span; c++) {
             while (window.length > head && heights[window[window.length - 1]!]! <= heights[c]!) {
               window.pop();
             }
@@ -62,7 +73,7 @@ export const columnsTracker: TrackerDef = {
             const top = heights[window[head]!]!;
             const waste = (top * span - (sums[first + span]! - sums[first]!)) * pitch;
             out.push({
-              x: Math.min(lead + first * pitch, x0),
+              x: Math.min(origin + first * pitch, xMax),
               y: top,
               turn,
               extra: { span, waste, first },

@@ -122,7 +122,8 @@ export const columnStrategy: LayoutStrategy<void, string> = {
           : count;
       // Keep every evaluated x at its reserved run. Clamping each candidate
       // into the viewport can move a pane over the previous run's footprint.
-      const origin = span === count ? Math.min(lead, Math.max(0, container.w - turn.w)) : lead;
+      const xMax = Math.max(0, container.w - turn.w);
+      const origin = span === count ? Math.min(lead, xMax) : lead;
       const last = Math.max(
         0,
         Math.min(
@@ -148,7 +149,8 @@ export const columnStrategy: LayoutStrategy<void, string> = {
           first = start;
         }
       }
-      return { turn, span, first, x: origin + first * pitch, top };
+      // A candidate can exceed the right edge by a rounding epsilon.
+      return { turn, span, first, x: Math.min(origin + first * pitch, xMax), top };
     };
 
     const placed = new Map<string, Rect>();
