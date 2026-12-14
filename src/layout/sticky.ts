@@ -71,22 +71,51 @@ export function clipUnderBand<T extends Rect>(
   own: StickyInset | undefined,
 ): T {
   const band = bands[across];
-  if (!band || !(band.w > 0 && band.h > 0) || own?.[across] !== undefined) return rect;
+  return band ? clipUnderBands(rect, across, [band], own) : rect;
+}
+
+/** Keep the longest uninterrupted stretch of a seam across all overlapping bands. */
+export function clipUnderBands<T extends Rect>(
+  rect: T,
+  across: 'x' | 'y',
+  bands: readonly Rect[],
+  own?: StickyInset,
+): T {
+  if (own?.[across] !== undefined) return rect;
   const along = across === 'x' ? 'y' : 'x';
   const span = across === 'x' ? 'w' : 'h';
   const length = across === 'x' ? 'h' : 'w';
-  const crosses =
-    rect[across] < band[across] + band[span] && band[across] < rect[across] + rect[span];
   const lo = rect[along];
   const hi = lo + rect[length];
-  const bandLo = band[along];
-  const bandHi = bandLo + band[length];
-  if (!crosses || bandHi <= lo || bandLo >= hi) return rect;
-  const before = Math.max(0, bandLo - lo);
-  const after = Math.max(0, hi - bandHi);
-  return before >= after
-    ? { ...rect, [length]: before }
-    : { ...rect, [along]: bandHi, [length]: after };
+  const ordered = bands
+    .filter(
+      (band) =>
+        band.w > 0 &&
+        band.h > 0 &&
+        rect[across] < band[across] + band[span] &&
+        band[across] < rect[across] + rect[span] &&
+        band[along] + band[length] > lo &&
+        band[along] < hi,
+    )
+    .sort((a, b) => a[along] - b[along]);
+  if (ordered.length === 0) return rect;
+
+  let cursor = lo;
+  let start = lo;
+  let longest = 0;
+  for (const band of ordered) {
+    const gap = band[along] - cursor;
+    if (gap > longest) {
+      start = cursor;
+      longest = gap;
+    }
+    cursor = Math.max(cursor, band[along] + band[length]);
+  }
+  if (hi - cursor > longest) {
+    start = cursor;
+    longest = hi - cursor;
+  }
+  return { ...rect, [along]: start, [length]: longest };
 }
 
 function union(a: Rect | undefined, b: Rect): Rect {

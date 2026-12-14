@@ -17,6 +17,7 @@ import {
   type LayoutEvent,
   type NodeId,
   type Rect,
+  type Size,
   type Store,
   type WorkspaceInput,
   type WorkspaceLayout,
@@ -177,7 +178,7 @@ export function Workspace({
   const [rects, setRects] = useState<ReadonlyMap<NodeId, Rect>>(() => new Map());
   const [dragging, setDragging] = useState(false);
   const [armedId, setArmedId] = useState<NodeId | null>(null);
-  const unzoomedHeight = useRef(0);
+  const unzoomedSize = useRef<Size | null>(null);
 
   const register = useCallback<Register>((id, el) => {
     setEls((prev) => {
@@ -227,13 +228,33 @@ export function Workspace({
     const wrapper = wrapperRef.current;
     if (!wrapper || zoomed) return;
     const sizing = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper);
-    const insets =
-      sizing && sizing.boxSizing !== 'border-box'
-        ? [sizing.paddingTop, sizing.paddingBottom, sizing.borderTopWidth, sizing.borderBottomWidth]
-            .map((value) => Number.parseFloat(value) || 0)
-            .reduce((sum, value) => sum + value, 0)
-        : 0;
-    unzoomedHeight.current = Math.max(0, wrapper.offsetHeight - insets);
+    const pixels = (value: string | undefined) => Number.parseFloat(value ?? '') || 0;
+    unzoomedSize.current = {
+      w: Math.max(
+        0,
+        wrapper.offsetWidth -
+          [
+            sizing?.paddingLeft,
+            sizing?.paddingRight,
+            sizing?.borderLeftWidth,
+            sizing?.borderRightWidth,
+          ]
+            .map(pixels)
+            .reduce((sum, value) => sum + value, 0),
+      ),
+      h: Math.max(
+        0,
+        wrapper.offsetHeight -
+          [
+            sizing?.paddingTop,
+            sizing?.paddingBottom,
+            sizing?.borderTopWidth,
+            sizing?.borderBottomWidth,
+          ]
+            .map(pixels)
+            .reduce((sum, value) => sum + value, 0),
+      ),
+    };
   });
 
   const remeasure = useCallback(() => {
@@ -258,8 +279,8 @@ export function Workspace({
   useEffect(() => {
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(remeasure);
-    if (wrapperRef.current) ro.observe(wrapperRef.current);
-    for (const el of els.values()) ro.observe(el);
+    if (wrapperRef.current) ro.observe(wrapperRef.current, { box: 'border-box' });
+    for (const el of els.values()) ro.observe(el, { box: 'border-box' });
     return () => ro.disconnect();
   }, [els, remeasure]);
 
@@ -277,23 +298,12 @@ export function Workspace({
     );
   }, []);
   const shared = useMemo(() => ({ layout, armedId }), [layout, armedId]);
-  const heldHeight = zoomed ? unzoomedHeight.current : 0;
-  const existingMin = style?.minHeight;
-  // Intrinsic keywords and fit-content() cannot participate in CSS math.
-  const combinedMin =
-    typeof existingMin === 'string' &&
-    !/^[a-z-]+$|^fit-content\(/i.test(existingMin.trim()) &&
-    `max(${heldHeight}px, ${existingMin})`;
-  const workspaceStyle =
-    heldHeight > 0
-      ? {
-          ...style,
-          minHeight:
-            combinedMin && globalThis.CSS?.supports?.('min-height', combinedMin)
-              ? combinedMin
-              : Math.max(heldHeight, typeof existingMin === 'number' ? existingMin : 0),
-        }
-      : style;
+  const held = zoomed ? unzoomedSize.current : null;
+  // The absolute zoomed root has no intrinsic footprint. Keep the last one
+  // as an intrinsic size so explicit or responsive CSS can still size the box.
+  const workspaceStyle: CSSProperties | undefined = held
+    ? { ...style, contain: 'size', containIntrinsicSize: `${held.w}px ${held.h}px` }
+    : style;
 
   return (
     <RegisterContext.Provider value={register}>

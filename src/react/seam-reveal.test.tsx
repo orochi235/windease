@@ -6,6 +6,7 @@ import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { type ChromeMap, Container } from './index.js';
 import { Provider } from './Provider.js';
+import { RevealHandle } from './RevealHandle.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
 const SIDE = asNodeId('side');
@@ -73,6 +74,41 @@ const armed = (el: HTMLElement) => el.getAttribute('data-reveal-armed');
 const stateOf = (store: Store, id: typeof SIDE) => store.getNode(id)?.lifecycle.state;
 
 describe('reveal handle — pointer', () => {
+  it('cancels the held reveal when the Store is replaced under the same handle', () => {
+    const first = seed(['side']);
+    const replaced = seed(['side']);
+    const renderHandle = (store: Store) => (
+      <RevealHandle
+        store={store}
+        affordance={{
+          id: 'reveal-x-side',
+          kind: 'resize-x',
+          rect: { x: 0, y: 0, z: 0, w: 4, h: 100 },
+          reveal: { id: SIDE, threshold: 24, direction: 1 },
+        }}
+        hitPad={4}
+        label="Show explorer"
+        tabStop
+        onActiveChange={() => {}}
+      />
+    );
+    const { getByRole, rerender } = render(renderHandle(first));
+    const handle = getByRole('button');
+    down(handle);
+    moveTo(handle, 30);
+    expect(armed(handle)).toBe('true');
+
+    rerender(renderHandle(replaced));
+
+    expect(getByRole('button')).toBe(handle);
+    expect(armed(handle)).toBeNull();
+    up(document.body, 30);
+    expect(stateOf(first, SIDE)).toBe('hidden');
+    expect(stateOf(replaced, SIDE)).toBe('hidden');
+    fireEvent.keyDown(handle, { key: 'Enter' });
+    expect(stateOf(replaced, SIDE)).toBe('visible');
+  });
+
   let store: Store;
   beforeEach(() => {
     store = seed(['side']);

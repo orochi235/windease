@@ -171,6 +171,57 @@ it('leaves the exposed seam between two frozen cells', () => {
   );
 });
 
+it.each([false, true])(
+  'keeps the longest exposed seam across disjoint sticky cells (reversed: %s)',
+  (reversed) => {
+    const first = asNodeId('first');
+    const second = asNodeId('second');
+    const cells = [
+      [first, { x: 0, y: 100, w: 50, h: 10, z: 0 }],
+      [second, { x: 0, y: 190, w: 50, h: 40, z: 0 }],
+    ] as const;
+    const { container } = render(
+      <AffordanceLayer
+        render
+        store={new Store()}
+        dispatch={() => {}}
+        hitPad={4}
+        keyStep={1}
+        tabStop
+        onActiveChange={() => {}}
+        affordances={[
+          {
+            id: 'gutter',
+            kind: 'resize-x',
+            rect: { x: 100, y: 0, w: 4, h: 300, z: 0 },
+            bounds: {
+              orientation: 'horizontal',
+              step: 10,
+              valueMin: 10,
+              valueMax: 200,
+              valueNow: 100,
+              atMin: false,
+              atMax: false,
+            },
+          },
+        ]}
+        scroll={{ x: 75, y: 0 }}
+        placements={new Map(reversed ? [...cells].reverse() : cells)}
+        sticky={
+          new Map([
+            [first, { x: 0 }],
+            [second, { x: 0 }],
+          ])
+        }
+      />,
+    );
+    const hit = container.querySelector<HTMLElement>('[data-affordance-hit="gutter"]');
+    expect(hit?.style.top).toBe('0px');
+    expect(hit?.style.height).toBe('100px');
+    expect(hit?.querySelector<HTMLElement>('[data-affordance]')?.style.height).toBe('100px');
+  },
+);
+
 it('keeps a fully covered reveal available to the focused keyboard user', () => {
   const store = seeded();
   const hidden = asNodeId('a');

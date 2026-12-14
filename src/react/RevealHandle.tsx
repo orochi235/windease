@@ -56,6 +56,7 @@ export function RevealHandle({
   const press = useRef<{
     target: HTMLButtonElement;
     pointerId: number;
+    store: Store;
     kind: string;
     pane: string;
     direction: 1 | -1;
@@ -138,13 +139,14 @@ export function RevealHandle({
     const held = press.current;
     if (
       held &&
-      (held.kind !== affordance.kind ||
+      (held.store !== store ||
+        held.kind !== affordance.kind ||
         held.pane !== reveal?.id ||
         held.direction !== reveal?.direction)
     ) {
-      finish(false, 'reveal geometry changed');
+      finish(false, 'reveal context changed');
     }
-  }, [affordance.kind, reveal?.id, reveal?.direction, finish]);
+  }, [affordance.kind, reveal?.id, reveal?.direction, finish, store]);
 
   const latestActive = useRef(onActiveChange);
   latestActive.current = onActiveChange;
@@ -166,6 +168,7 @@ export function RevealHandle({
       press.current = {
         target: e.currentTarget,
         pointerId: e.pointerId,
+        store,
         kind: affordance.kind,
         pane: reveal.id,
         direction: reveal.direction,
@@ -216,7 +219,7 @@ export function RevealHandle({
       };
       setActive(true);
     },
-    [setActive, finish, affordance.id, affordance.kind, reveal, gesture],
+    [setActive, finish, affordance.id, affordance.kind, reveal, gesture, store],
   );
   const onPointerMove = useCallback(
     (e: ReactPointerEvent<HTMLButtonElement>) => {
