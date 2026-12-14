@@ -21,11 +21,11 @@ members) and `react/Container.tsx` (599). Splitting further was not asked.
 ## Fleet work left from the same session (onto)
 
 - `onto push --all` once no fleet jobs run and nothing is queued. Nodes are on build `1209.1603`;
-  onto `0e0a64f` (one Playwright slice per node at a time) only takes effect on a node after it.
-  The queue-side fixes (`a66093e`) already run here.
+  onto `onto@0e0a64f` (one Playwright slice per node at a time) only takes effect on a node after it.
+  The queue-side fixes (`onto@a66093e`) already run here.
 - Then measure `onto test --spread 0` on windease against unsharded runs (8.8–8.9 min on studio,
   4.4 min on teitou). Its first try spread vitest over 4 nodes; every Playwright slice died
-  `EADDRINUSE :61000`, which `0e0a64f` fixes.
+  `EADDRINUSE :61000`, which `onto@0e0a64f` fixes.
 
 ## Ruling scour defects (2026-12-13)
 
@@ -62,13 +62,13 @@ pass `--config .skulkr/config.mjs` literally.
   keys that mirror and warp map. Additive: `DropTarget.frame()`, `MoveOptions.placement`, a column-first
   `GridConfig` fill, store methods to change a node's kind and remove its container capability; a drop's
   wrapper inherits the pane's size hints.
-- **Delves review with Codex** in every skulkr project (skulkr's default since `5336fe1`);
+- **Delves review with Codex** in every skulkr project (skulkr's default since `skulkr@5336fe1`);
   matchers and fixers still run on Claude. windease's lanes say `codex` too.
 - **windease's scour areas have names** (`.skulkr/scour/names.json`), e.g. `core.store`,
   `layout.grid`, `stories.helpers`, each prefixed with its partition area so tier rules still cover
   it.
 - **`scour cut <areas…>` replaces the delve queue** and starts a drain if none runs. To pause, use
-  `scour pause` (added in skulkr `b68ec66`), not killing processes; killing drops the running areas
+  `scour pause` (added in skulkr `skulkr@b68ec66`), not killing processes; killing drops the running areas
   from the queue.
 - windease is registered in `~/.config/skulkr/tenants.json` **read-only**, so the skulkr service
   never starts a round on its own; making it live is Mike's call. The `stories` areas are on the
