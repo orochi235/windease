@@ -466,6 +466,33 @@ describe('Store publication invariants', () => {
     expect(store.rootIds).toEqual([]);
   });
 
+  it.each(['unregister', 'move one', 'move many'] as const)(
+    'publishes surviving pins with the parent order after %s',
+    (method) => {
+      const clock = new FakeClock();
+      const store = new Store({
+        throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } },
+        clock,
+      });
+      const source = nid('source');
+      const target = nid('target');
+      const leaving = nid('leaving');
+      const pinned = nid('pinned');
+      store.registerNode(zone(source));
+      store.registerNode(zone(target));
+      store.registerNode(panel(leaving, source));
+      store.registerNode(panel(pinned, source));
+      store.setPinned(pinned, 1);
+      store.flushNow();
+      if (method === 'unregister') store.unregisterNode(leaving);
+      if (method === 'move one') store.moveNode(leaving, target);
+      if (method === 'move many') store.moveNodes([leaving], target);
+      clock.advance(10);
+      expect(store.getNode(source)?.container?.childOrder).toEqual([pinned]);
+      expect(store.getNode(pinned)?.membership?.placement.pinned).toBe(0);
+    },
+  );
+
   it('publishes a move and both parent orders even when they exceed the wave size', () => {
     const clock = new FakeClock();
     const store = new Store({ throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } }, clock });

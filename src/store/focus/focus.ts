@@ -135,22 +135,42 @@ function transitionFocus(c: StoreCore, focus: NonNullable<Node['focus']>, event:
   runStoreCallback(c, () => focus.send(event));
 }
 
+/** Reconcile a raw focus transition or a newly registered, already-focused machine. */
+export function adoptFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>): void {
+  if (c.focusedId === id) return;
+  const previous = c.focusedId === null ? undefined : c.nodes.get(c.focusedId)?.focus;
+  c.focusedId = id;
+  if (previous && previous !== focus) transitionFocus(c, previous, 'blur');
+  if (c.focusedId === id) rememberFocus(c, id);
+  c.publisher.markGlobalsDirty();
+}
+
 /** Keep the store's focus index synchronized with both its facade and raw machine sends. */
 export function observeFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>) {
   return observeTransitions(focus, (to, from) => {
-    if (c.nodes.get(id)?.focus !== focus) return;
-    if (to === 'focused') {
-      const previous = c.focusedId === null ? undefined : c.nodes.get(c.focusedId)?.focus;
-      setFocusedId(c, id);
-      if (previous && previous !== focus) transitionFocus(c, previous, 'blur');
-    } else if (c.focusedId === id) {
-      setFocusedId(c, null);
-    }
     const live = c.nodes.get(id);
     if (live?.focus !== focus) return;
     c.nodes.set(id, { ...live });
-    c.store.events.emit('node.transitioned', { id, machine: 'focus', from, to });
-    if (c.nodes.get(id)?.focus === focus) c.publisher.markDirty(id, { machine: 'focus' });
-    scheduleNotify(c);
+
+    const outermost = c.focusNotifications === null;
+    c.focusNotifications ??= [];
+    const notifications = c.focusNotifications;
+    notifications.push(() => {
+      c.store.events.emit('node.transitioned', { id, machine: 'focus', from, to });
+      if (c.nodes.get(id)?.focus === focus) c.publisher.markDirty(id, { machine: 'focus' });
+    });
+    try {
+      if (to === 'focused') adoptFocus(c, id, focus);
+      else if (c.focusedId === id) setFocusedId(c, null);
+    } finally {
+      if (outermost) {
+        try {
+          for (const notify of notifications) notify();
+        } finally {
+          c.focusNotifications = null;
+          scheduleNotify(c);
+        }
+      }
+    }
   });
 }

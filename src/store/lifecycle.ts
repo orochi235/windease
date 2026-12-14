@@ -19,7 +19,7 @@ import {
   type StoreCore,
   scheduleNotify,
 } from './core.js';
-import { observeFocus, restoreFocus } from './focus/focus.js';
+import { adoptFocus, observeFocus } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
 import { clampPins, coalesceParent, fallback, markPopulating, showArrival } from './move/settle.js';
 import { type BindingRehomeOptions, DESTROY_BEFORE_REHOME, type MutateOptions } from './options.js';
@@ -103,10 +103,11 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
     offLifecycle();
     offFocus?.();
   });
-  c.publisher.markRegistration(node.id, node.membership?.parentId);
-  if (c.nodes.get(node.id)?.lifecycle !== node.lifecycle) return;
-  c.store.events.emit('node.registered', { id: node.id });
-  if (focus?.state === 'focused' && c.nodes.get(id)?.focus === focus) restoreFocus(c, id);
+  if (focus?.state === 'focused') adoptFocus(c, id, focus);
+  if (c.nodes.get(id)?.lifecycle !== lifecycle) return;
+  c.publisher.markRegistration(id, c.nodes.get(id)?.membership?.parentId);
+  if (c.nodes.get(id)?.lifecycle !== lifecycle) return;
+  c.store.events.emit('node.registered', { id });
   trace('store', `register: ${node.id} (kind=${node.kind})`);
   if (node.membership) showArrival(c, node.membership.parentId, node.id, 'registered');
   scheduleNotify(c);

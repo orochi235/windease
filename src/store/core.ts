@@ -24,6 +24,8 @@ export interface StoreCore {
   readonly nodes: Map<NodeId, Node>;
   readonly rootIds: NodeId[];
   focusedId: NodeId | null;
+  /** Keep reentrant focus notifications in transition order across machines. */
+  focusNotifications: (() => void)[] | null;
   coalescing: boolean;
   readonly subscribers: Set<() => void>;
   readonly publisher: Publisher;
