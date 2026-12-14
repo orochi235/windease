@@ -19,8 +19,7 @@ interface Win {
   maxSize?: Size;
 }
 
-function desktop(config: Record<string, unknown>, wins: Win[]): Store {
-  const s = new Store();
+function desktop(config: Record<string, unknown>, wins: Win[], s = new Store()): Store {
   s.registerNode(createNode({ kind: 'zone', id: Z, container: { strategyId: 'desktop', config } }));
   for (const { id, placement = {}, maxSize } of wins) {
     const nid = asNodeId(id);
@@ -129,6 +128,44 @@ describe('desktop window controls', () => {
     const close = affordance(s, 'desktop:close:a').rect;
     if (controlsSide === 'start') expect(close.x).toBe(corner.x + corner.w);
     else expect(close.x + close.w).toBe(corner.x);
+  });
+
+  it('moves title controls below the narrow top corners when they consume the full width', () => {
+    const s = desktop({ resizable: true, controls: ['close'] }, [
+      { id: 'a', placement: { size: { w: 24, h: 80 } } },
+    ]);
+    const corner = affordance(s, 'desktop:resize:ne:a').rect;
+    const close = affordance(s, 'desktop:close:a').rect;
+    expect(close.y).toBeGreaterThanOrEqual(corner.y + corner.h);
+    expect(close).toMatchObject({ h: 10, w: 10 });
+  });
+
+  it('leaves the north edge clear when the controls fill its whole width', () => {
+    const s = desktop({ resizable: true, controls: ['close', 'minimize', 'zoom'] }, [
+      { id: 'a', placement: { size: { w: 60, h: 80 } } },
+    ]);
+    const north = affordance(s, 'desktop:resize:n:a').rect;
+    expect(clicks(s)).toHaveLength(3);
+    for (const control of clicks(s))
+      expect(control.rect.y).toBeGreaterThanOrEqual(north.y + north.h);
+  });
+
+  it('preserves an unpublished host resize when the displayed window still looks zoomed', () => {
+    const s = desktop(
+      { controls: ['zoom'], drag: true, clamp: 'all' },
+      [{ id: 'a', placement: { x: 30, y: 40, size: { w: 100, h: 80 } } }],
+      new Store({ throttle: { notifyMs: 250 } }),
+    );
+    s.flushNow();
+    send(s, 'desktop:zoom:a', 'click');
+    s.flushNow();
+    expect(placementOf(s, 'a').size).toEqual(CONTAINER);
+    s.patchPlacement(asNodeId('a'), { size: { w: 200, h: 120 } });
+    expect(placementOf(s, 'a').size).toEqual(CONTAINER);
+    send(s, 'desktop:drag:a', 'drag', { dx: 50, dy: 25 });
+    const actual = s.getNodeTruth(asNodeId('a'))?.membership?.placement;
+    expect(actual).toMatchObject({ x: 50, y: 25, size: { w: 200, h: 120 } });
+    expect(actual?.zoomRecord).toBeUndefined();
   });
 
   it("lets a window's placement.controls override the config, and [] turn them off", () => {

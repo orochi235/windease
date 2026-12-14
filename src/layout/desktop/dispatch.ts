@@ -142,7 +142,9 @@ export function dispatchDesktop(
   // From where it shows, not the stored value: a cascaded window has none.
   let next = { x: affordance.rect.x + dx, y: affordance.rect.y + dy };
   const cfg = ctx.options as DesktopConfig;
-  const item = ctx.items.find((i) => i.id === id);
+  const shownItem = ctx.items.find((i) => i.id === id);
+  const actual = store.getNodeTruth(id)?.membership?.placement;
+  const item = shownItem && actual ? { ...shownItem, placement: actual, meta: actual } : shownItem;
   const point = event.payload.point;
   const pointer = point
     ? {
@@ -160,12 +162,15 @@ export function dispatchDesktop(
     next = clampWindow(next, { w: size.w, h }, ctx.container, cfg.clamp, handleSize);
   }
   trace('layout', `desktop: ${id} dragged to ${next.x},${next.y}`);
-  if (unzoom) return [{ id, patch: { ...unzoom.patch, ...next } }];
+  if (unzoom && Object.hasOwn(unzoom.patch, 'size')) {
+    return [{ id, patch: { ...unzoom.patch, ...next } }];
+  }
   const wanted = item && itemWant(item);
   return [
     {
       id,
       patch: {
+        ...unzoom?.patch,
         ...(!wanted || affordance.kind !== 'drag-y' ? { x: next.x } : {}),
         ...(!wanted || affordance.kind !== 'drag-x' ? { y: next.y } : {}),
       },

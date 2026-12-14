@@ -302,22 +302,49 @@ function checkKeys(
   }
 
   const set = (key: string): boolean => hasValidValue(config, spec, key);
-  const suppressed = new Set<string>();
+  const dependencies = new Map<string, Set<string>>();
   for (const conflict of conflicts ?? []) {
     if (conflict.kind !== 'ignored' || !set(conflict.key)) continue;
-    if (conflict.when.some(set)) suppressed.add(conflict.key);
+    const valid = conflict.when.filter(set);
+    if (valid.length === 0) continue;
+    const blockers = dependencies.get(conflict.key) ?? new Set<string>();
+    for (const key of valid) blockers.add(key);
+    dependencies.set(conflict.key, blockers);
   }
+  // An ignored key cannot suppress another key. Resolve from the active
+  // options inward, leaving precedence cycles without a determined blocker.
+  const resolved = new Map<string, boolean>();
+  const pending = new Set(dependencies.keys());
+  while (pending.size > 0) {
+    const previous = pending.size;
+    for (const key of pending) {
+      const blockers = [...dependencies.get(key)!];
+      if (
+        blockers.some((blocker) => !dependencies.has(blocker) || resolved.get(blocker) === true)
+      ) {
+        resolved.set(key, false);
+      } else if (blockers.every((blocker) => resolved.get(blocker) === false)) {
+        resolved.set(key, true);
+      } else {
+        continue;
+      }
+      pending.delete(key);
+    }
+    if (pending.size === previous) break;
+  }
+  const active = (key: string) =>
+    set(key) && (!dependencies.has(key) || resolved.get(key) === true);
 
   for (const conflict of conflicts ?? []) {
     if (conflict.kind === 'exclusive') {
       const clashing = conflict.keys.filter(set);
-      if (clashing.length > 1 && !clashing.every((key) => suppressed.has(key))) {
+      if (clashing.length > 1 && clashing.some(active)) {
         problems.push(`${strategyName}: config ${list(clashing)} are mutually exclusive — set one`);
       }
       continue;
     }
     if (!set(conflict.key)) continue;
-    const blockers = conflict.when.filter((key) => !suppressed.has(key) && set(key));
+    const blockers = conflict.when.filter(active);
     if (blockers.length > 0) {
       problems.push(
         `${strategyName}: config '${conflict.key}' is ignored when ${list(blockers)} is set`,
