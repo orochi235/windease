@@ -35,7 +35,10 @@ export type ChromeMap = Record<string, ChromeHandler>;
  */
 export type Chrome = ChromeHandler | ChromeMap;
 
-function resolveChrome(chrome: Chrome, node: Node): { key: string; handler: ChromeHandler } | null {
+export function resolveChrome(
+  chrome: Chrome,
+  node: Node,
+): { key: string; handler: ChromeHandler } | null {
   if (typeof chrome === 'function') return { key: 'function', handler: chrome };
   const kind = node.kind;
   if (kind !== undefined && Object.hasOwn(chrome, kind) && typeof chrome[kind] === 'function') {
@@ -79,7 +82,7 @@ export function NodeRenderer({ id, chrome }: NodeRendererProps) {
     : null;
   const resolved = resolveChrome(chrome, node);
   return resolved ? (
-    <ChromeSlot key={resolved.key} handler={resolved.handler} node={node}>
+    <ChromeSlot key={JSON.stringify([id, resolved.key])} handler={resolved.handler} node={node}>
       {subtree}
     </ChromeSlot>
   ) : null;

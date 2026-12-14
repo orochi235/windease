@@ -150,6 +150,26 @@ describe('seam bury — arming', () => {
     expect(store.getNodeTruth(asNodeId('b'))).toBeDefined();
   });
 
+  it('does not destroy an armed pane that moves before release while the old seam is mounted', () => {
+    const { container, seam } = mount(store);
+    const victim = asNodeId('b');
+    const destination = asNodeId('destination');
+    store.registerNode(
+      createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+    );
+    down(seam);
+    const x = move(seam, TO_CLAMP + 30);
+    expect(armedPane(container)).toBe(victim);
+    window.addEventListener('pointerup', () => store.moveNode(victim, destination), {
+      capture: true,
+      once: true,
+    });
+
+    up(seam, x);
+
+    expect(store.getNodeTruth(victim)?.membership?.parentId).toBe(destination);
+  });
+
   it('pushing past the floor by more than the threshold arms the victim', () => {
     const { container, seam } = mount(store);
     down(seam);
