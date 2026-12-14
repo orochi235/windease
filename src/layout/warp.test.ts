@@ -743,7 +743,12 @@ describe('warp preserves strategy geometry', () => {
       { ...base, layout: () => ({ ...resultOf({}), affordances: [affordance] }) },
       [camera],
     );
-    const layout = strategy.layout({ ...args(), state: undefined });
+    const layout = strategy.layout({
+      items: [],
+      container: CONTAINER,
+      options: {},
+      state: undefined,
+    });
     const warped = layout.affordances[0]!;
     const at = warped.rect.y + warped.rect.h / 2;
     strategy.reduce?.(
@@ -762,7 +767,7 @@ describe('warp preserves strategy geometry', () => {
 
   it('maps stacked tabs in the same perspective frame as their band', () => {
     const value = warp(stackStrategy, [tilt({ tilt: 1, horizon: 0.5 })]).layout({
-      ...args(),
+      container: CONTAINER,
       items: [item('a'), item('b')],
       state: undefined,
       options: { tabs: 'stacked', headerSize: 120, tabSize: 60 },
