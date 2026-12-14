@@ -733,7 +733,7 @@ export function desktopStrategy<TInner>(
     return out;
   };
 
-  return {
+  const strategy: StatefulLayoutStrategy<DesktopState<TInner | undefined>, string> = {
     name: inner ? `desktop(${inner.name})` : 'desktop',
 
     ...withControlConflicts(
@@ -770,25 +770,6 @@ export function desktopStrategy<TInner>(
     ...forwardPreview(inner, compose, initialState),
 
     ...fwd,
-
-    land(ctx) {
-      if (!fwd.land) return ctx.state;
-      const icons = new Set(layers(ctx.items, ctx.options, hasInner).icons.map((item) => item.id));
-      const ids = ctx.ids.filter((id) => icons.has(id));
-      return ids.length > 0 ? fwd.land({ ...ctx, ids }) : ctx.state;
-    },
-
-    canAccept(items, options, context) {
-      const source = items.find((item) => item.id === context?.sourceId);
-      if (source && !isIcon(placementOf(source), options as DesktopConfig)) return true;
-      return fwd.canAccept?.(items, options, context) ?? true;
-    },
-
-    cellAt(input) {
-      const source = input.insertItem ?? input.items.find((item) => item.id === input.sourceId);
-      if (source && !isIcon(placementOf(source), input.options as DesktopConfig)) return undefined;
-      return fwd.cellAt?.(input);
-    },
 
     dispatchAffordance(ctx) {
       const { event, affordance, store } = ctx;
@@ -845,4 +826,28 @@ export function desktopStrategy<TInner>(
       place: ({ at }) => ({ placement: { x: at.x, y: at.y } }),
     },
   };
+
+  const { land, canAccept, cellAt } = fwd;
+  if (land) {
+    strategy.land = (ctx) => {
+      const icons = new Set(layers(ctx.items, ctx.options, hasInner).icons.map((item) => item.id));
+      const ids = ctx.ids.filter((id) => icons.has(id));
+      return ids.length > 0 ? land({ ...ctx, ids }) : ctx.state;
+    };
+  }
+  if (canAccept) {
+    strategy.canAccept = (items, options, context) => {
+      const source = items.find((item) => item.id === context?.sourceId);
+      if (source && !isIcon(placementOf(source), options as DesktopConfig)) return true;
+      return canAccept(items, options, context);
+    };
+  }
+  if (cellAt) {
+    strategy.cellAt = (input) => {
+      const source = input.insertItem ?? input.items.find((item) => item.id === input.sourceId);
+      if (source && !isIcon(placementOf(source), input.options as DesktopConfig)) return undefined;
+      return cellAt(input);
+    };
+  }
+  return strategy;
 }
