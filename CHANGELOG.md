@@ -57,6 +57,12 @@ section below.
 
 ### Fixed
 
+- Directional moves use current membership and effective locks. A pin-blocked
+  reorder leaves the key available. Removing declared config preserves
+  gesture-owned keys, and a partial child sort keeps omitted children in
+  store order. Failed pixel-ratio subscriptions release their listeners.
+
+
 - Desktop restores zoomed windows under the original grip and respects
   single-axis dragging. Zoom and resize leave controls reachable at small
   sizes. Minimized icons retain hide locks and nested controls dispatch to

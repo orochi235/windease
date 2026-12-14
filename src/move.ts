@@ -3,6 +3,7 @@ import { isWithin } from './focus/successor.js';
 import type { GeometrySource, NavDirection } from './focus/types.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeId } from './node.js';
+import { placeRespectingPins } from './pinning.js';
 import type { Store } from './store/index.js';
 import { trace } from './trace.js';
 
@@ -34,9 +35,8 @@ export function resolveMove({
   geometry,
   strategies,
 }: ResolveMoveInput): MovePlan | null {
-  const fromParentId = store.getNode(from)?.membership?.parentId;
-  if (!fromParentId) return null;
-  if (store.getLock(from).move) return null;
+  if (store.getNodeTruth(from)?.membership === undefined || store.isLocked(from, 'move'))
+    return null;
 
   const target = resolveNavigation({
     store,
@@ -45,23 +45,27 @@ export function resolveMove({
     geometry,
     ...(strategies ? { strategies } : {}),
   });
-  if (!target) return null;
+  if (target === null) return null;
 
-  const parentId = store.getNode(target)?.membership?.parentId;
-  if (!parentId) return null;
-  const at = store.getNode(parentId)?.container?.childOrder.indexOf(target) ?? -1;
+  const fromParentId = store.getNodeTruth(from)?.membership?.parentId;
+  const parentId = store.getNodeTruth(target)?.membership?.parentId;
+  if (fromParentId === undefined || parentId === undefined) return null;
+  const order = store.getNodeTruth(parentId)?.container?.childOrder;
+  if (!order) return null;
+  const at = order.indexOf(target);
   if (at < 0) return null;
 
   if (parentId === fromParentId) {
     // `reorderInParent` would throw on this; resolved here so the key is inert
     // rather than noisy, like every other refusal above.
-    if (store.getLock(parentId).arrange) return null;
+    if (store.isLocked(parentId, 'arrange')) return null;
+    const next = placeRespectingPins(order, from, at, (child) => store.getPinnedIndex(child));
+    if (next.every((child, index) => child === order[index])) return null;
     trace('workspace', `move ${direction}: ${from} → ${at} in ${parentId}`);
     return { kind: 'reorder', id: from, parentId, at };
   }
 
-  if (store.getLock(parentId).accept) return null;
-  if (store.getLock(fromParentId).dragOut) return null;
+  if (store.isLocked(parentId, 'accept') || store.isLocked(fromParentId, 'dragOut')) return null;
   if (isWithin(store, parentId, from)) return null;
 
   trace('workspace', `move ${direction}: ${from} → ${parentId}@${at}`);

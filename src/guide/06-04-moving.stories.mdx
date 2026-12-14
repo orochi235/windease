@@ -32,8 +32,11 @@ reason `resolveMove` returns `null` rather than throwing.
 **Core**
 
 ```ts
-const plan = resolveMove({ store, from: store.focusedId, direction: 'right', geometry });
-if (plan) applyMove(store, plan);
+const from = store.focusedId;
+if (from !== null) {
+  const plan = resolveMove({ store, from, direction: 'right', geometry });
+  if (plan) applyMove(store, plan);
+}
 ```
 
 Split in two on purpose: a host can show the destination, gray out a menu

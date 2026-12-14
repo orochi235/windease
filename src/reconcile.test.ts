@@ -96,6 +96,21 @@ describe('reconcile decisions, with no binding present', () => {
       expect(config(s)).toEqual({ gap: 1 });
     });
 
+    it('removes only declared keys when config is omitted', () => {
+      const s = build();
+      const declared = reconcileContainerConfig(s, Z, { headerSize: 32 }, {});
+      s.setActiveChild(Z, asNodeId('b'));
+      reconcileContainerConfig(s, Z, undefined, declared);
+      expect(config(s)).toEqual({ activeId: 'b' });
+    });
+
+    it('clears an own config key even when the replacement inherits it', () => {
+      const s = build();
+      const declared = reconcileContainerConfig(s, Z, { constructor: 'square' }, {});
+      reconcileContainerConfig(s, Z, {}, declared);
+      expect(config(s)).toEqual({});
+    });
+
     it('applies a declaration skipped under arrange once the lock lifts', () => {
       const s = build();
       let declared = reconcileContainerConfig(s, Z, { gap: 0 }, {});
@@ -120,6 +135,12 @@ describe('reconcile decisions, with no binding present', () => {
       s.setLock(Z, { arrange: true });
       reconcileChildOrder(s, Z, seen(['c', 'a', 'b']));
       expect(order(s)).toEqual(['a', 'b', 'c']);
+    });
+
+    it('fills omitted observed ids in their relative Store order', () => {
+      const s = build();
+      reconcileChildOrder(s, Z, seen(['c', 'b', 'a']), { sort: () => [asNodeId('b')] });
+      expect(order(s)).toEqual(['b', 'a', 'c']);
     });
 
     it('leaves a pinned child on its exact index', () => {
@@ -170,6 +191,25 @@ describe('reconcile decisions, with no binding present', () => {
       s.setLock(Z, { arrange: true });
       reconcilePinned(s, asNodeId('c'), 0);
       expect(s.getPinnedIndex(asNodeId('c'))).toBeNull();
+    });
+
+    it('uses live membership and policy for a new or relocated pane before publication', () => {
+      const s = new Store({ throttle: { notifyMs: 1000 } });
+      const p = asNodeId('p');
+      const dest = asNodeId('dest');
+      const container = { strategyId: 'strip', config: {} };
+      s.registerNode(createNode({ id: Z, container }));
+      s.registerNode(createNode({ id: dest, container, lock: { arrange: true } }));
+      s.registerNode(createNode({ id: p, parentId: Z }));
+      expect(s.getNode(p)).toBeUndefined();
+      reconcilePinned(s, p, 0);
+      expect(s.getPinnedIndex(p)).toBe(0);
+      s.flushNow();
+      s.moveNode(p, dest);
+      expect(s.getNode(p)?.membership?.parentId).toBe(Z);
+      expect(() => reconcilePinned(s, p, false)).not.toThrow();
+      expect(s.getNodeTruth(p)?.membership?.parentId).toBe(dest);
+      expect(s.getPinnedIndex(p)).toBe(0);
     });
 
     it('false unpins', () => {
