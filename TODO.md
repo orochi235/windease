@@ -7,12 +7,6 @@ them. Tag major items with `[HIGH]`, and ones worth doing but not next with
 
 ## Test-harness gaps
 
-- **`exotic-trees.test.ts` "Emacs side windows" › "shifts the later slots down
-  when a side window is deleted" fails** (2026-12-14, run with
-  `WINDEASE_EXOTIC=1` at `a43e629`, before the store split): it gets
-  `['imenu-list', 'treemacs']` where it expects `['treemacs', 'imenu-list']`.
-  Closes when the slots shift as the test expects, or the test is shown wrong.
-
 - **`declarative-drop.spec.ts` "a stack inside a split renders its tabs and
   can select them by arrow key" flaked once on Firefox** (2026-12-14, spread
   fleet run on `99c2b28`, passed on retry): after the second drop,
@@ -132,22 +126,6 @@ shipped in 0.5.0 via `placement.size`; `resizeMode: 'neighbor'` makes a seam
 behave like a splitter rather than pushing panes down the stack.
 
 Still open:
-
-- **A preset drop draws a split preview — shipped.** `<Zone>` and
-  `<Panel container>` build the same `LayoutPreview` `<Container>` does from the
-  intent their own hit-test resolved, so both the insertion gap and the split
-  halves show under the cursor. `splitPreview` is a preset prop now, with the
-  same three modes. `useDropPreview` (`src/react/dnd/useDropPreview.ts`) is the
-  one place the bag is built; `presets.split-preview.test.tsx` and the preview
-  block in `e2e/declarative-drop.spec.ts` cover it, driving the
-  **Declarative / Drop intent** story's `splitPreview` toggle.
-
-- **The presets edge-scroll — shipped.** `scrollRef` and `edgeScroll` are
-  preset props, so a `<Zone>` reports its wrapper's offset to the geometry
-  registry and registers the scroll bag `DragController` ramps against.
-  `presets.scroll.test.tsx` covers both halves; the
-  **Scrolling / Preset drag to the edge to scroll** story is what
-  `e2e/capabilities.spec.ts` drives.
 
 - **`insertionIndexByMidpoint` and `axisFromRects` stay unreplaceable,
   deliberately.** `dropIntent` subsumes both, because replacing the resolver
@@ -300,30 +278,6 @@ documented in the README.
 
 Keep this section as the note that neither evaluation is a live workstream.
 A third consumer is the thing that would earn a new one.
-
-## Merging adjacent nodes
-
-Filed as one question — "should adjacent nodes be able to merge?" — but it was
-three unrelated features sharing a verb, and separating them was the point.
-Coalescing shipped as `setAutoUnsplit` and seam join as `joinOnOvershoot`, since
-renamed burying, `overshoot: 'destroy'` (2026-10-28);
-tab-stacking is what is left.
-
-- **Tab-stacking two panes into one — shipped.** `<Container stackOnDrop>`
-  turns a drop in the middle of a pane into a tabbed stack. `resolveDropIntent`
-  answers the hit-test, `store.stackNodes` does the wrap, `stackStrategy` shows
-  the active child, and `useStack` is the tab model the consumer draws from.
-  Documented in the README's Drag and drop section; `src/dnd/dropIntent.ts`,
-  `src/layout/stack.ts` and `e2e/tab-stack.spec.ts`.
-
-- **Burying panes by dragging a seam past a neighbor's floor — shipped.** A
-  strip opts in with `overshoot: 'destroy'`; overshooting a floor by `buryThreshold`
-  arms the gesture and releasing there closes the pane, with `lock.destroy` on
-  the pane or any descendant refusing to arm. Documented in the README's Resize
-  section; `src/layout/seam-bury.ts` and `e2e/seam-bury.spec.ts`.
-
-All three have shipped. Drop-on-edge is what the intent hit-test was built for.
-
 
 ## Canvas-host ergonomics
 
