@@ -69,12 +69,12 @@ describe('Root', () => {
       default: ({ node }) => <input aria-label="draft" defaultValue={String(node.meta?.title)} />,
     };
     const { getByRole, rerender } = render(<Root store={first} chrome={chrome} />);
-    const old = getByRole<HTMLInputElement>('textbox');
+    const old = getByRole('textbox') as HTMLInputElement;
     old.value = 'unsaved edit';
     rerender(<Root store={first} chrome={chrome} />);
     expect(getByRole('textbox')).toBe(old);
     rerender(<Root store={second} chrome={chrome} />);
-    expect(getByRole<HTMLInputElement>('textbox').value).toBe('second draft');
+    expect((getByRole('textbox') as HTMLInputElement).value).toBe('second draft');
     expect(getByRole('textbox')).not.toBe(old);
   });
 

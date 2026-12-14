@@ -92,7 +92,7 @@ describe('<Container> — flow mode', () => {
   it('keeps chrome and focus mounted when a placed pane switches from flow and back', async () => {
     const store = makeStore({ render: 'flow' });
     const { getByRole } = render(tree(store, ({ node }) => <input aria-label={node.id} />));
-    const input = getByRole<HTMLInputElement>('textbox', { name: 'a' });
+    const input = getByRole('textbox', { name: 'a' }) as HTMLInputElement;
     input.value = 'draft';
     input.focus();
     await act(async () => store.setHints(Z, { render: undefined }));
