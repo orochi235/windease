@@ -43,6 +43,23 @@ test.describe('successorPolicy', () => {
     await expect(focused(page, 'builtin')).toHaveText('Charlie');
     await expect(focused(page, 'custom')).toHaveText('Charlie');
   });
+
+  test('closing Home demonstrates fallback even when Bravo held focus', async ({ page }) => {
+    await openStory(page, SUCCESSOR);
+    await board(page, 'custom').getByTestId('close-home').click();
+    await expect(focused(page, 'custom')).toHaveText('Alpha');
+    await expect(board(page, 'custom').locator('[data-node="alpha"] .pol-pane')).toHaveCSS(
+      'outline-style',
+      'solid',
+    );
+  });
+
+  test('a hidden Home leaves the next visible sibling in charge', async ({ page }) => {
+    await openStory(page, SUCCESSOR);
+    await board(page, 'custom').getByTestId('hide-home').click();
+    await board(page, 'custom').getByTestId('close-bravo').click();
+    await expect(focused(page, 'custom')).toHaveText('Charlie');
+  });
 });
 
 test.describe('navigationPolicy', () => {

@@ -142,6 +142,18 @@ test.describe('bloomberg four-panel', () => {
   });
 });
 
+test('the Properties map includes the scrollable extent of the Firefox tabs', async ({ page }) => {
+  await openPreset(page, 'firefox-100-tabs');
+  await page.getByRole('tab', { name: 'Properties' }).click();
+  const map = page.getByRole('img', { name: /Layout map/ });
+  await expect
+    .poll(async () => {
+      const viewBox = await map.getAttribute('viewBox');
+      return Number(viewBox?.split(' ')[2] ?? 0);
+    })
+    .toBeGreaterThan(1280);
+});
+
 test.describe('tmux, one pane zoomed', () => {
   test('the zoomed pane fills the window, and unzooming gives every pane its width back', async ({
     page,

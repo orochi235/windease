@@ -61,7 +61,7 @@ function makeStore(successorPolicy?: (ctx: SuccessorInput) => NodeId | null | un
 function homeOnDestroy(ctx: SuccessorInput): NodeId | null | undefined {
   if (ctx.reason !== 'destroyed') return undefined;
   if (ctx.departing === HOME) return undefined;
-  return ctx.store.getNode(HOME) ? HOME : undefined;
+  return ctx.store.canFocus(HOME) ? HOME : undefined;
 }
 
 function Focused() {
@@ -94,7 +94,13 @@ function Pane({ id, title }: { id: NodeId; title: string }) {
             className="pol-pane__close"
             data-testid={`close-${id}`}
             title="destroy (reason: destroyed)"
-            onClick={() => store.unregisterNode(id)}
+            onClick={(e) => {
+              if (store.canFocus(id)) {
+                e.currentTarget.closest<HTMLElement>('[data-node]')?.focus();
+                if (store.focusedId !== id) store.focusNode(id);
+              }
+              store.unregisterNode(id);
+            }}
           >
             ✕
           </button>
