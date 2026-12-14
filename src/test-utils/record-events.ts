@@ -2,10 +2,9 @@ import type { Store, StoreEvents } from '../store/index.js';
 
 export type EventName = keyof StoreEvents;
 
-export interface RecordedEvent<K extends EventName> {
-  name: K;
-  payload: StoreEvents[K];
-}
+type RecordedEvent<K extends EventName> = {
+  [N in K]: { name: N; payload: StoreEvents[N] };
+}[K];
 
 export interface EventRecorder<K extends EventName> {
   /** Every recorded event, in emission order across all recorded names. */
@@ -26,15 +25,15 @@ export interface EventRecorder<K extends EventName> {
  */
 export function recordEvents<K extends EventName>(store: Store, ...names: K[]): EventRecorder<K> {
   const log: RecordedEvent<K>[] = [];
-  const offs = names.map((name) =>
+  const offs = [...new Set(names)].map((name) =>
     store.events.on(name, (payload) => {
-      log.push({ name, payload });
+      log.push({ name, payload } as RecordedEvent<K>);
     }),
   );
   return {
     log,
     of<N extends K>(name: N): readonly StoreEvents[N][] {
-      return log.filter((e): e is RecordedEvent<N> => e.name === name).map((e) => e.payload);
+      return log.filter((e) => e.name === name).map((e) => e.payload as StoreEvents[N]);
     },
     stop() {
       for (const off of offs) off();

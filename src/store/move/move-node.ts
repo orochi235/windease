@@ -95,6 +95,7 @@ export function moveNode(
       childOrder: placeRespectingPins(spliced, id, insertIndex, c.pinnedIndexOf),
     };
   });
+  c.publisher.joinStructuralChanges([id, fromParentId, newParentId]);
   const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
   if (opts?.clearCell || newParentId !== fromParentId || toIndex !== fromIndex) {
     releaseCell(c, id);

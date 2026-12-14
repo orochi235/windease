@@ -62,7 +62,11 @@ export function configureTrace(spec: string | readonly TraceCategory[] | '*' | n
  * expensive trace payload; the `trace` call itself is already cheap when off.
  */
 export function isTraceEnabled(category: TraceCategory): boolean {
-  return enabled.has(category);
+  return (
+    enabled.has(category) ||
+    (category === 'container' && enabled.has('zone')) ||
+    (category === 'zone' && enabled.has('container'))
+  );
 }
 
 /**
@@ -73,7 +77,7 @@ export function isTraceEnabled(category: TraceCategory): boolean {
  * Diagnostics only: user-visible failures throw a `WindeaseError` instead.
  */
 export function trace(category: TraceCategory, message: string, data?: unknown): void {
-  if (!enabled.has(category)) return;
+  if (!isTraceEnabled(category)) return;
   const tag = `[windease:${category}]`;
   // Use console.log (not console.debug) so traces show at the default
   // DevTools level — debug is filtered out unless "Verbose" is enabled.
@@ -104,9 +108,9 @@ function readInitialConfig(): void {
     const g = globalThis as { localStorage?: Storage; WINDEASE_TRACE?: string };
     if (typeof g.WINDEASE_TRACE === 'string') {
       raw = g.WINDEASE_TRACE;
-    } else if (g.localStorage) {
+    } else {
       try {
-        raw = g.localStorage.getItem('windease.trace') ?? undefined;
+        raw = g.localStorage?.getItem('windease.trace') ?? undefined;
       } catch {
         // ignore — some sandboxed contexts deny access
       }

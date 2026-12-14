@@ -4,6 +4,9 @@ import type { ThrottlePendingPayload, ThrottlePublishedPayload } from '../payloa
 import { type MachineName, type ThrottlePolicy, validateThrottlePolicy } from '../policy.js';
 
 export interface DirtyEntry {
+  id: NodeId;
+  /** Other dirty entries changed by the same structural mutation. */
+  group?: ReadonlySet<DirtyEntry>;
   /** clock.now() when this node first went dirty and has stayed dirty. */
   since: number;
   /**
@@ -24,6 +27,12 @@ export interface DirtyEntry {
   /** Dirty-marks that landed while this entry was already pending. */
   coalesced: number;
 }
+
+export type ScheduledFlush = {
+  kind: 'notify' | 'dwell' | 'stagger';
+  at: number;
+  timer: TimerHandle | null;
+};
 
 export interface PublisherDeps {
   /** Live reference to the Store's truth map. Never copied wholesale. */
@@ -51,9 +60,8 @@ export interface PublisherDeps {
  *
  * `publishedNodes` and `dirty` are allocated only for a throttled Publisher.
  * Every read site is reached exclusively via a `!s.passthrough` guard (or, in
- * `flush()`/`scheduleNextWave()`/`scheduleRecheck()`, code that only runs
- * after `flush()`'s own passthrough early-return), so the non-null assertions
- * on them are safe.
+ * `publishWave()`/`scheduleNextWave()`, code that only runs after `flush()`'s
+ * own passthrough early-return), so the non-null assertions on them are safe.
  */
 export interface PublisherState {
   readonly passthrough: boolean;
@@ -70,11 +78,14 @@ export interface PublisherState {
   publishedFocusedId: NodeId | null;
 
   readonly dirty: Map<NodeId, DirtyEntry> | null;
+  /** Registration rank per node, the tie-break for entries dirtied in the same tick. */
+  readonly registrationOrder: Map<NodeId, number> | null;
+  nextRegistration: number;
   globalsDirty: boolean;
-  scheduled: boolean;
-  timer: TimerHandle | null;
+  scheduled: ScheduledFlush | undefined;
+  /** Depth of flushes in progress; a stagger policy defers marks made inside one. */
+  flushing: number;
   readonly maxWaitMs: number;
-  forceFullFlush: boolean;
 }
 
 /** Validates `deps.policy` and builds the state a Publisher starts from. */
@@ -100,11 +111,12 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     publishedRootIds: [],
     publishedFocusedId: null,
     dirty: passthrough ? null : new Map(),
+    registrationOrder: passthrough ? null : new Map(),
+    nextRegistration: 0,
     globalsDirty: false,
-    scheduled: false,
-    timer: null,
+    scheduled: undefined,
+    flushing: 0,
     maxWaitMs: deps.policy?.maxWaitMs ?? largestDwell * 4,
-    forceFullFlush: false,
   };
 }
 

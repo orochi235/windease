@@ -1,26 +1,14 @@
-import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { flush } from './flush.js';
+import { cancelScheduled, flush } from './flush.js';
 import { emitPublished, publishedRecord } from './gate.js';
-import { type DirtyEntry, nodesOf, type PublisherState } from './state.js';
-
-function cancelTimer(s: PublisherState): void {
-  if (s.timer !== null) {
-    s.clock.clearTimeout(s.timer);
-    s.timer = null;
-  }
-}
+import { publishGlobals } from './globals.js';
+import { nodesOf, type PublisherState } from './state.js';
 
 /** Publish everything pending right now, bypassing every gate. */
 export function flushNow(s: PublisherState): void {
-  cancelTimer(s);
-  // A queued microtask can't be cancelled; clearing `scheduled` makes it
-  // a no-op when it lands.
-  s.scheduled = false;
-  const bypassed = s.passthrough ? 0 : (s.dirty as Map<NodeId, DirtyEntry>).size;
-  trace('throttle', `flushNow: bypassing gates for ${bypassed} dirty node(s)`);
-  s.forceFullFlush = true;
-  flush(s);
+  cancelScheduled(s);
+  trace('throttle', `flushNow: bypassing gates for ${s.dirty?.size ?? 0} dirty node(s)`);
+  flush(s, true);
 }
 
 /**
@@ -38,14 +26,13 @@ export function flushNow(s: PublisherState): void {
  * should prevent.
  */
 export function reset(s: PublisherState): void {
-  cancelTimer(s);
-  s.scheduled = false;
+  cancelScheduled(s);
 
   // Drain rather than clear: every `throttle.pending` must be balanced
   // by exactly one `throttle.published`, or a consumer tracking
   // withheld nodes leaks across a hydrate.
   //
-  // Snapshot the ids, then sync-delete-emit one at a time — the same
+  // Snapshot the entries, then sync-delete-emit one at a time — the same
   // order `flush()`'s wave loop uses, and for the same reason. A
   // listener that re-dirties an id must either coalesce into an entry
   // still queued to drain, or start a genuinely new episode; clearing
@@ -59,7 +46,11 @@ export function reset(s: PublisherState): void {
   s.globalsDirty = false;
   if (s.publishedNodes) {
     s.publishedNodes.clear();
-    for (const [id, node] of s.truth) s.publishedNodes.set(id, publishedRecord(node));
+    s.registrationOrder?.clear();
+    for (const [id, node] of s.truth) {
+      s.publishedNodes.set(id, publishedRecord(node));
+      s.registrationOrder?.set(id, s.nextRegistration++);
+    }
     const g = s.readGlobals();
     s.publishedRootIds = [...g.rootIds];
     s.publishedFocusedId = g.focusedId;
@@ -68,11 +59,9 @@ export function reset(s: PublisherState): void {
   const dirty = s.dirty;
   if (dirty !== null && dirty.size > 0) {
     const drainedAt = s.clock.now();
-    for (const id of [...dirty.keys()]) {
-      const entry = dirty.get(id);
-      // A nested reset() or a flush() from a listener may already have
-      // drained this id.
-      if (entry === undefined) continue;
+    for (const [id, entry] of [...dirty]) {
+      // A nested reset or flush may have drained the original episode.
+      if (dirty.get(id) !== entry) continue;
       // The wholesale resync above already ran, so it can't see a truth
       // mutation a listener makes for an id still queued at this point —
       // e.g. an onPublished handler for an earlier id in this same drain
@@ -83,6 +72,8 @@ export function reset(s: PublisherState): void {
       if (node === undefined) s.publishedNodes?.delete(id);
       else s.publishedNodes?.set(id, publishedRecord(node));
       dirty.delete(id);
+      if (!node) s.registrationOrder?.delete(id);
+      publishGlobals(s);
       emitPublished(s, id, entry, drainedAt, node === undefined);
     }
   }

@@ -139,6 +139,7 @@ export function moveNodes(
       };
     });
 
+    c.publisher.joinStructuralChanges([...ordered, ...sources, toParentId]);
     const landed = c.nodes.get(toParentId)?.container?.childOrder ?? [];
     for (const id of ordered) {
       const from = sourceOf.get(id) as NodeId;

@@ -45,6 +45,16 @@ describe('recordEvents', () => {
     ]);
   });
 
+  it('records each requested event name once and narrows mixed entries by name', () => {
+    const store = new Store();
+    const rec = recordEvents(store, 'transaction.begin', 'node.registered', 'node.registered');
+    store.transact(() => store.registerNode(zone('z')), 'test');
+    const labels = rec.log.map((entry) =>
+      entry.name === 'node.registered' ? entry.payload.id : entry.payload.label,
+    );
+    expect(labels).toEqual(['test', 'z']);
+  });
+
   it('stops recording once stopped', () => {
     const store = new Store();
     const rec = recordEvents(store, 'node.registered');

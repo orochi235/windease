@@ -239,6 +239,7 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
   if (c.turning.delete(id)) trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
   c.nodes.delete(id);
   c.publisher.markDirty(id, { bypass: true });
+  if (membership) c.publisher.joinStructuralChanges([id, membership.parentId]);
   c.publisher.markGlobalsDirty();
   if (c.focusedId === id) c.focusedId = null;
 }

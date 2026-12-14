@@ -1,135 +1,143 @@
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { eligibleAt, emitPublished, isEligible, publishedRecord } from './gate.js';
-import type { DirtyEntry, PublisherState } from './state.js';
+import { linkedEntries, publishGlobals } from './globals.js';
+import type { DirtyEntry, PublisherState, ScheduledFlush } from './state.js';
 
-/** Arm one flush: on a microtask, or after `notifyMs` when the policy sets one. */
+/**
+ * Arm one flush: on a microtask, or after `notifyMs` when the policy sets one.
+ * A pending dwell wake that lands later than this window is replaced, so an
+ * unrelated update keeps its own notify window.
+ */
 export function schedule(s: PublisherState): void {
-  if (s.scheduled) return;
-  s.scheduled = true;
-  const windowMs = s.policy?.notifyMs;
-  if (windowMs === undefined) {
-    queueMicrotask(() => runFlush(s));
-  } else {
-    s.timer = s.clock.setTimeout(() => runFlush(s), windowMs);
+  if (s.flushing > 0 && s.policy?.stagger) return;
+  const delay = s.policy?.notifyMs;
+  if (s.scheduled) {
+    if (s.scheduled.kind !== 'dwell') return;
+    if (s.clock.now() + (delay ?? 0) >= s.scheduled.at) return;
+    cancelScheduled(s);
   }
+  arm(s, 'notify', delay);
 }
 
-function runFlush(s: PublisherState): void {
-  // flushNow() may have already drained us.
-  if (!s.scheduled) return;
-  s.scheduled = false;
-  s.timer = null;
-  flush(s);
+function arm(s: PublisherState, kind: ScheduledFlush['kind'], delay: number | undefined): void {
+  const scheduled: ScheduledFlush = {
+    kind,
+    at: kind === 'dwell' ? s.clock.now() + (delay ?? 0) : 0,
+    timer: null,
+  };
+  s.scheduled = scheduled;
+  // A queued microtask can't be cancelled; the identity check makes a
+  // superseded one a no-op when it lands.
+  const run = () => {
+    if (s.scheduled !== scheduled) return;
+    s.scheduled = undefined;
+    flush(s, false);
+  };
+  if (kind !== 'notify') trace('throttle', `${kind}: next wave in ${delay ?? 0}ms`);
+  if (delay === undefined) queueMicrotask(run);
+  else scheduled.timer = s.clock.setTimeout(run, delay);
 }
 
-/** Publish the eligible wave, sync globals, notify, and re-arm for what's left. */
-export function flush(s: PublisherState): void {
-  if (s.passthrough) {
+export function cancelScheduled(s: PublisherState): void {
+  if (s.scheduled?.timer != null) s.clock.clearTimeout(s.scheduled.timer);
+  s.scheduled = undefined;
+}
+
+/** Publish the eligible wave (every gate open when `full`), notify, and re-arm for what's left. */
+export function flush(s: PublisherState, full: boolean): void {
+  if (!s.publishedNodes || !s.dirty) {
     s.notify();
     return;
   }
-  const published = s.publishedNodes as Map<NodeId, Node>;
-  const dirty = s.dirty as Map<NodeId, DirtyEntry>;
+  s.flushing++;
+  try {
+    publishWave(s, s.publishedNodes, s.dirty, full);
+  } finally {
+    s.flushing--;
+  }
+}
+
+function publishWave(
+  s: PublisherState,
+  published: Map<NodeId, Node>,
+  dirty: Map<NodeId, DirtyEntry>,
+  full: boolean,
+): void {
   const now = s.clock.now();
-  const full = s.forceFullFlush;
-  s.forceFullFlush = false;
-
-  // Oldest-dirty-first, ties by insertion order, so waves are
+  // Oldest-dirty-first, ties by registration order, so waves are
   // deterministic and reproducible across runs.
-  const eligible: NodeId[] = [];
-  let held = 0;
-  for (const [id, entry] of dirty) {
-    if (!full && !isEligible(s, entry, now)) {
-      held++;
+  const snapshot = new Map(dirty);
+  const rank = (id: NodeId) => s.registrationOrder?.get(id) ?? Infinity;
+  const entries = [...snapshot].sort(([x, a], [y, b]) => a.since - b.since || rank(x) - rank(y));
+  const batch = full ? Infinity : (s.policy?.stagger?.batch ?? Infinity);
+  let publishedCount = 0;
+
+  for (const [id, entry] of entries) {
+    if (publishedCount >= batch) break;
+    // A listener earlier in this wave may have re-entered flushNow/reset and
+    // already drained this episode.
+    if (dirty.get(id) !== entry) continue;
+    const group = linkedEntries(s, id, entry, dirty);
+    if (
+      group.some(
+        ([memberId, member]) =>
+          snapshot.get(memberId) !== member || (!full && !isEligible(s, member, now)),
+      )
+    )
       continue;
+
+    // Commit every member before emitting synchronous events, so a reader
+    // sees a matching parent and child order or a complete focus handoff.
+    const notices = group.map(([memberId, member]) => {
+      const node = s.truth.get(memberId);
+      if (node) published.set(memberId, publishedRecord(node));
+      else {
+        published.delete(memberId);
+        s.registrationOrder?.delete(memberId);
+      }
+      dirty.delete(memberId);
+      return { memberId, member, removed: node === undefined };
+    });
+    publishGlobals(s);
+    publishedCount += notices.length;
+    for (const { memberId, member, removed } of notices) {
+      emitPublished(s, memberId, member, now, removed);
     }
-    eligible.push(id);
-  }
-  eligible.sort((x, y) => {
-    const ex = dirty.get(x) as DirtyEntry;
-    const ey = dirty.get(y) as DirtyEntry;
-    return ex.since - ey.since;
-  });
-
-  const batch = full ? eligible.length : (s.policy?.stagger?.batch ?? eligible.length);
-  const wave = eligible.slice(0, batch);
-  const deferred = eligible.length - wave.length;
-
-  for (const id of wave) {
-    const entry = dirty.get(id);
-    // A listener on an earlier event in this same wave may have
-    // re-entered flush() (flushNow/reset) and already drained this id.
-    // Skipping is also pairing-correct: that flush already emitted for
-    // it, so it still gets exactly one published per pending.
-    if (entry === undefined) continue;
-    const node = s.truth.get(id);
-    if (node === undefined) published.delete(id);
-    else published.set(id, publishedRecord(node));
-    dirty.delete(id);
-    // Emitted after the published view is updated and before notify(),
-    // so a listener that reads getNode(id) here already sees the new
-    // value for this id — a listener reading a different id later in
-    // the same wave still sees the stale value until its own turn — and
-    // subscribers still run on a settled world.
-    emitPublished(s, id, entry, now, node === undefined);
   }
 
-  if (s.globalsDirty) {
-    const g = s.readGlobals();
-    s.publishedRootIds = [...g.rootIds];
-    s.publishedFocusedId = g.focusedId;
-    s.globalsDirty = false;
-  }
-
-  if (wave.length > 0 || (held === 0 && deferred === 0)) {
-    trace('throttle', `flush: published ${wave.length}, deferred ${deferred}, held ${held}`);
+  publishGlobals(s);
+  if (publishedCount > 0 || dirty.size === 0) {
+    trace('throttle', `flush: published ${publishedCount}, still held ${dirty.size}`);
     s.notify();
   }
-
-  if (dirty.size > 0) scheduleNextWave(s, deferred > 0, now);
+  if (dirty.size > 0) scheduleNextWave(s, publishedCount >= batch);
 }
 
 /**
- * Re-arm after a partial flush. A stagger-deferred remainder waits the
- * configured wave interval; a dwell-held remainder wakes when it becomes
- * eligible.
+ * Wake for the next stagger wave or the first group whose dwell settles.
  *
- * Neither branch may re-arm via `schedule()` — see `scheduleRecheck` for
- * why that busy-spins.
+ * Never re-arm via `schedule()` here: that would wake at the notify window —
+ * or on a microtask — and re-check a dwelling node over and over without
+ * publishing, busy-spinning for the whole dwell.
  */
-function scheduleNextWave(s: PublisherState, staggered: boolean, now: number): void {
-  if (s.scheduled) return;
+function scheduleNextWave(s: PublisherState, staggered: boolean): void {
+  if (s.scheduled || !s.dirty) return;
   const waveMs = s.policy?.stagger?.ms;
   if (staggered && waveMs !== undefined) {
-    s.scheduled = true;
-    trace('throttle', `scheduleNextWave: next wave in ${waveMs}ms`);
-    s.timer = s.clock.setTimeout(() => runFlush(s), waveMs);
+    arm(s, 'stagger', waveMs);
     return;
   }
-  scheduleRecheck(s, now);
-}
-
-/**
- * Re-arm for nodes held back by dwell, waking at the earliest moment any
- * held entry becomes eligible.
- *
- * Do NOT re-arm via `schedule()` here. That would reschedule at the notify
- * window — or, when `notifyMs` is undefined, on a microtask — and a node
- * held by dwell would then be re-checked over and over without publishing,
- * busy-spinning for the entire dwell duration. On the microtask path that
- * starves the event loop outright.
- */
-function scheduleRecheck(s: PublisherState, now: number): void {
-  if (s.scheduled) return;
-  const dirty = s.dirty as Map<NodeId, DirtyEntry>;
-  let earliest = Number.POSITIVE_INFINITY;
-  for (const entry of dirty.values()) {
-    earliest = Math.min(earliest, eligibleAt(s, entry));
+  let earliest = Infinity;
+  const checked = new Set<NodeId>();
+  for (const [id, entry] of s.dirty) {
+    if (checked.has(id)) continue;
+    let due = 0;
+    for (const [memberId, member] of linkedEntries(s, id, entry, s.dirty)) {
+      checked.add(memberId);
+      due = Math.max(due, eligibleAt(s, member));
+    }
+    earliest = Math.min(earliest, due);
   }
-  if (earliest === Number.POSITIVE_INFINITY) return;
-  s.scheduled = true;
-  const delay = Math.max(0, earliest - now);
-  trace('throttle', `scheduleRecheck: waking in ${delay}ms for ${dirty.size} held node(s)`);
-  s.timer = s.clock.setTimeout(() => runFlush(s), delay);
+  if (Number.isFinite(earliest)) arm(s, 'dwell', Math.max(0, earliest - s.clock.now()));
 }

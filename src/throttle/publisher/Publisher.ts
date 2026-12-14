@@ -3,7 +3,12 @@ import type { PendingPublish } from '../payloads.js';
 import type { MachineName } from '../policy.js';
 import { reset as drainAll, flushNow as drainNow } from './drain.js';
 import { schedule as scheduleFlush } from './flush.js';
-import { markGlobalsDirty as markGlobals, markDirty as markNode, pendingOf } from './mark.js';
+import {
+  joinStructuralChanges as joinChanges,
+  markGlobalsDirty as markGlobals,
+  markDirty as markNode,
+  pendingOf,
+} from './mark.js';
 import { createPublisherState, nodesOf, type PublisherDeps, type PublisherState } from './state.js';
 
 /**
@@ -50,6 +55,11 @@ export class Publisher {
   /** Marks `id` for the next publish; see `mark.ts` for when the debounce restarts. */
   markDirty(id: NodeId, opts?: { machine?: MachineName; bypass?: boolean }): void {
     markNode(this.state, id, opts);
+  }
+
+  /** Publish the already-marked records of one structural mutation together. */
+  joinStructuralChanges(ids: readonly NodeId[]): void {
+    joinChanges(this.state, ids);
   }
 
   markGlobalsDirty(): void {

@@ -45,6 +45,9 @@ export function markDirty(
 ): void {
   if (!s.passthrough) {
     const dirty = s.dirty as Map<NodeId, DirtyEntry>;
+    if (s.truth.has(id) && !s.registrationOrder?.has(id)) {
+      s.registrationOrder?.set(id, s.nextRegistration++);
+    }
     const now = s.clock.now();
     const dwellForMachine = opts?.machine ? (s.policy?.dwell?.[opts.machine] ?? 0) : 0;
     const restartsDebounce = dwellForMachine > 0;
@@ -64,6 +67,7 @@ export function markDirty(
       if (opts?.bypass) existing.bypass = true;
     } else {
       const entry: DirtyEntry = {
+        id,
         since: now,
         touched: now,
         dwellMs: dwellForMachine,
@@ -85,6 +89,19 @@ export function markDirty(
     }
   }
   schedule(s);
+}
+
+/** Publish the already-marked records of one structural mutation together. */
+export function joinStructuralChanges(s: PublisherState, ids: readonly NodeId[]): void {
+  if (!s.dirty) return;
+  const entries = new Set<DirtyEntry>();
+  for (const id of ids) {
+    const entry = s.dirty.get(id);
+    if (!entry) continue;
+    entries.add(entry);
+    for (const member of entry.group ?? []) entries.add(member);
+  }
+  for (const entry of entries) entry.group = entries;
 }
 
 export function markGlobalsDirty(s: PublisherState): void {
