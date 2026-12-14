@@ -13,6 +13,14 @@ them. Tag major items with `[HIGH]`, and ones worth doing but not next with
   `['imenu-list', 'treemacs']` where it expects `['treemacs', 'imenu-list']`.
   Closes when the slots shift as the test expects, or the test is shown wrong.
 
+- **`declarative-drop.spec.ts` "a stack inside a split renders its tabs and
+  can select them by arrow key" flaked once on Firefox** (2026-12-14, spread
+  fleet run on `99c2b28`, passed on retry): after the second drop,
+  `tab-bravo` never appeared within 5s. The drop aims at a `settledBox` of
+  `alpha` read right after the first drop, so it may land before the new
+  split's layout arrives. Closes when its trace is read and the test waits
+  for the split, or it is shown to be load.
+
 - **A geometry read outside a poll can catch a layout that is still arriving.**
   Panes render in flow until their container has measured itself, and animate
   between placements after that, so a box read the instant a story opens or a

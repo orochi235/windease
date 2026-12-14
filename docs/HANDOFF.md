@@ -26,12 +26,6 @@ Done: grid's helper modules and 14 test files live in `src/layout/grid/`. The mo
 Fix runs 17 and 22 (`nuts.trees`, `nuts.overlap-pack`) had landed by hand; their run records were marked
 landed by hand (originals saved as `landingBefore`).
 
-## Duplicates in `react.presets` (2026-12-14)
-
-The carry moved `react.presets-hooks`' 23 `presets.tsx` defects into `react.presets` as D29–D51, after that area's
-own first delve filed D1–D28 over the same code. Some of each likely describe the same fault: rule the repeats in the
-next ruling round (dismiss one, "duplicate of react.presets Dn").
-
 ## Splitting the large source files: done (2026-12-14)
 
 All 14 files Mike listed are folders now (`git log main --oneline --grep '^split '`); each commit body says what went
@@ -39,14 +33,12 @@ where. The largest non-test source file is now `src/layout/warp.ts` (776 lines),
 (725), `layout-types.ts` (687), `store/store.ts` (602: the `Store` class, whose doc comments must stay on its
 members) and `react/Container.tsx` (599). Splitting further was not asked.
 
-## Fleet work left from the same session (onto)
+## Spread fleet runs (2026-12-14)
 
-- `onto push --all` once no fleet jobs run and nothing is queued. Nodes are on build `1209.1603`;
-  onto `onto@0e0a64f` (one Playwright slice per node at a time) only takes effect on a node after it.
-  The queue-side fixes (`onto@a66093e`) already run here.
-- Then measure `onto test --spread 0` on windease against unsharded runs (8.8–8.9 min on studio,
-  4.4 min on teitou). Its first try spread vitest over 4 nodes; every Playwright slice died
-  `EADDRINUSE :61000`, which `onto@0e0a64f` fixes.
+The nodes run onto build `1213.2350` (`onto@0e0a64f`, one Playwright slice per node). `onto test --spread 0` on
+`99c2b28` took 6.3 min wall (measured once, with studio and keiei also working other jobs): vitest in 15 slices
+and Playwright in 8, each across 4 nodes, all green but one Firefox flake (filed in `TODO.md`). Unsharded, the
+suite took 8.8–8.9 min on studio and 4.4 min on teitou alone, so spreading beats studio but not teitou.
 
 ## Ruling scour defects (2026-12-13)
 
@@ -64,8 +56,10 @@ Record each `fix`/`dismiss`/`fixed` line with `node $S scour rule <area> <ids…
 with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
 fix, say "batch with <area> Dn" in its why.
 
-Six rounds are done; the sixth (2026-12-14, after 2.6.0 was cut but not published) ruled 31 defects.
-Next round: whatever delves have filed since. A `$C`-style unquoted flag variable doesn't split in zsh, so
+Seven rounds are done. The seventh (2026-12-14) ruled 15 defects and dismissed two `react.presets` repeats
+(D24 of D2, D51 of D3) left by the carry. Mike ruled dnd_2 D38: a controlled drop's `ChildOrderChange` gains an
+optional flag telling the host to clear the dragged child's cell (additive). Next round: whatever delves have filed
+since (dnd_2, layout.column-desktop, layout.desktop, and layout.strip had new defects when the seventh ended). A `$C`-style unquoted flag variable doesn't split in zsh, so
 pass `--config .skulkr/config.mjs` literally.
 
 ## Decided in conversation, not in the code
@@ -75,7 +69,8 @@ pass `--config .skulkr/config.mjs` literally.
   `LayoutStrategy.dispatchAffordance` returns proposed placements instead of writing;
   `ContainerProps` becomes a union for the `children` form. The rulings' whys say what each needs
   (README/CHANGELOG notes). Additive, from the third round: `ZoneProps` gains `allowsPinning`,
-  `autoPrune`, and `autoUnsplit`; `PanelProps` gains `kind`; keyboard moves honor accept policies.
+  `autoPrune`, and `autoUnsplit`; `PanelProps` gains `kind`; from the seventh, `ChildOrderChange` gains a
+  clear-the-cell flag; keyboard moves honor accept policies.
   The rest of his calls change visible behavior without breaking types. Fourth round (2026-12-14), breaking:
   a listener that registers, unregisters, or moves a node while a move or unregister cascade is in flight
   throws; `transact` and `withLocksSuspended` refuse async callbacks (type and runtime); `lock.resize` lets a
