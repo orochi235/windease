@@ -149,6 +149,39 @@
    "at": "2026-12-14T20:11:14.266Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.4231162,
+   "minutes": 2.908233333333333,
+   "at": "2026-12-14T20:58:36.933Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.3795875,
+   "minutes": 1.8657666666666668,
+   "at": "2026-12-14T21:00:29.149Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.4014546,
+   "minutes": 2.2997166666666664,
+   "at": "2026-12-14T21:02:47.679Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -508,7 +541,10 @@
     10,
     11,
     12,
-    13
+    13,
+    14,
+    15,
+    16
    ],
    "sources": {
     "codex": [
@@ -521,7 +557,10 @@
      10,
      11,
      12,
-     13
+     13,
+     14,
+     15,
+     16
     ]
    }
   },
@@ -970,12 +1009,14 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    7
+    7,
+    15
    ],
    "sources": {
     "codex": [
      4,
-     7
+     7,
+     15
     ]
    }
   },
@@ -990,11 +1031,13 @@
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
-    4
+    4,
+    15
    ],
    "sources": {
     "codex": [
-     4
+     4,
+     15
     ]
    }
   },
@@ -1316,15 +1359,21 @@
    "sightings": [
     10,
     11,
-    12
+    12,
+    14
    ],
    "sources": {
     "codex": [
      10,
      11,
-     12
+     12,
+     14
     ]
-   }
+   },
+   "fix": [
+    "src/layout-types.ts",
+    "src/layout/desktop/layout.ts"
+   ]
   },
   {
    "id": "D49",
@@ -1413,12 +1462,18 @@
    "firstOccasion": 10,
    "sightings": [
     10,
-    12
+    12,
+    14,
+    15,
+    16
    ],
    "sources": {
     "codex": [
      10,
-     12
+     12,
+     14,
+     15,
+     16
     ]
    }
   },
@@ -1598,11 +1653,125 @@
    "confidence": "sure",
    "firstOccasion": 13,
    "sightings": [
-    13
+    13,
+    16
    ],
    "sources": {
     "codex": [
-     13
+     13,
+     16
+    ]
+   },
+   "fix": [
+    "src/layout/grid/sticky.ts",
+    "src/layout-types.ts"
+   ]
+  },
+  {
+   "id": "D62",
+   "claim": "A tilted grid's divider is drawn through a pane that spans two rows instead of stopping at its edge",
+   "where": "src/layout/warp.ts:304 (splitGridSeams)",
+   "severity": "medium",
+   "scenario": "In a gapless 400×400 grid with 100px tracks, place a two-row pane in column 1 next to two single-row panes in column 0, and apply tilt({ tilt: 1 }). The first segment of the column divider at flat x=100 projects to x≈142.9 using the first row's bottom at y=100. The spanning pane's left edge projects to x≈133.3 using its bottom at y=200. The first divider segment overlaps the spanning pane by about 9.5px instead of staying on the boundary. The discrepancy grows away from the vanishing X.",
+   "fix": [
+    "src/layout/grid/seams.ts"
+   ],
+   "size": "design",
+   "cause": "seam bands use track depth while spanning panes use their own bottom edge",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Resizing a swelled column divider moves the divider past the pointer",
+   "where": "src/layout/warp.ts:606 (swell, invertAffordance)",
+   "severity": "medium",
+   "scenario": "Wrap a resizable, gapless grid with two 100px pixel columns and spare horizontal room in swell({ gain: 2, reach: 100 }). Start at the center of the first divider at x=100, then drag to x=150 with layoutPointer also at x=150 and a zero grab offset. The current divider is drawn at x=62.5 with local scale 1.5, so the affine inverse reports flat x≈158.3. The grid writes 158px and the next layout draws the divider near x=165.7. The main-axis swell fixes the cursor coordinate, so the resize should write 150px and keep the divider under the pointer.",
+   "size": "function",
+   "cause": "a local affine approximation used to invert nonlinear divider travel",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "When a vertical swell is nested inside a tilt, the outer tilt maps divider bands from before the swell ran",
+   "where": "src/layout/warp.ts:152 (mapResult)",
+   "severity": "medium",
+   "scenario": "In a 400×400 grid with two 100px rows and a tracked column divider, compose warp(warp(gridStrategy, [swell({ axis: 'y', gain: 2, reach: 100 })]), [tilt({ tilt: 1 })]) with pointer y=100. The inner swell moves the first row's top to y=-50 and keeps its bottom at y=100, but copies the divider's original band metadata y=0, h=100. The outer tilt splits the divider from that stale metadata, so the first segment starts at screen y≈42.9 while the row starts at y≈14.3. The divider should follow the row through both passes.",
+   "fix": [
+    "src/layout/grid/seams.ts"
+   ],
+   "size": "design",
+   "cause": "row band metadata copied without mapping its coordinates",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "Swell maps a grid resize handle away from the divider it controls",
+   "where": "src/layout/warp.ts:177 (mapResult)",
+   "severity": "medium",
+   "scenario": "Swell a grid with two adjacent 100 × 100 cells and a resizable column divider at x=100. Set the pointer to x=100, reach to 100, lift to 40 and leave gain at 1. Both cells lift 20 px because their centers are 50 px from the pointer, so their common edge runs from y=-20 to y=80. The childless column affordance lifts 40 px because its own center sits under the pointer. Its rect runs from y=-40 to y=60 and leaves the bottom of the visible divider without a resize handle.",
+   "fix": [
+    "src/layout/grid/seams.ts"
+   ],
+   "size": "design",
+   "cause": "childless divider deformed independently of the adjacent cells",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Under tilt, a purely vertical title-bar drag moves the desktop window sideways",
+   "where": "src/layout/warp.ts:450 (tilt.invertAffordance)",
+   "severity": "medium",
+   "scenario": "Enable title-bar dragging on a tilted 400 × 400 desktop with strength 1. Start a vertical drag on a 100 × 100 window at layout position (0, 100), with the grab near the center of its title bar. The old frame gives the base desktop dx=0 and converts a 40 px pointer movement to 60 layout pixels of dy. Drawing at the resulting depth expands the pane away from the vanishing point and shifts the grabbed point sideways by about 11 px even though the pointer never moved sideways.",
+   "size": "function",
+   "cause": "drag inverse holds the old depth scale fixed",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
     ]
    }
   }
@@ -1610,7 +1779,7 @@
  "target": 1600,
  "parent": "layout",
  "lines": 2167,
- "reviewAt": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
+ "reviewAt": "901abb43d6c674b4184e196cc54da3bf32509563",
  "fixMoves": [
   {
    "run": 9,
@@ -1631,6 +1800,13 @@
    "after": 9,
    "from": "a657e359ec707e18084482dcee39c1f1667ee1ef",
    "to": "088f76e6989076b6db8f9b9e749fa9f8e6fad05e",
+   "changed": true
+  },
+  {
+   "run": 86,
+   "after": 13,
+   "from": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
+   "to": "f57ce1ddfb62b559c67d5a66f04442f10184363a",
    "changed": true
   }
  ],
@@ -1669,6 +1845,15 @@
    "after": 13,
    "from": "088f76e6989076b6db8f9b9e749fa9f8e6fad05e",
    "to": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
+   "changed": false
+  },
+  {
+   "id": "D52",
+   "run": null,
+   "verdict": "fixed",
+   "after": 16,
+   "from": "f57ce1ddfb62b559c67d5a66f04442f10184363a",
+   "to": "901abb43d6c674b4184e196cc54da3bf32509563",
    "changed": false
   }
  ]

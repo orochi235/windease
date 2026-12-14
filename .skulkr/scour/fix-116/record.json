@@ -1,0 +1,69 @@
+{
+ "run": 116,
+ "areas": [
+  {
+   "area": "layout.strip-zoom",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 2,
+   "batches": [
+    {
+     "n": 1,
+     "on": "901abb43d6c674b4184e196cc54da3bf32509563",
+     "defects": [
+      {
+       "id": "D66",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D63",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D66",
+       "verdict": "fixed",
+       "line": "[D66] (scour): fixed 1ba478c458 (guided)",
+       "sha": "1ba478c458"
+      },
+      {
+       "id": "D63",
+       "verdict": "fixed",
+       "line": "[D63] (scour): fixed 1ba478c458 (guided)",
+       "sha": "1ba478c458"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour116-layout.strip-zoom-b1",
+     "verify": {
+      "ok": true,
+      "files": 2,
+      "testFiles": {
+       "failed": 0,
+       "passed": 116,
+       "total": 116
+      },
+      "tip": "1ba478c458812592468e06c9199a78356264999f"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 3.883566666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "901abb43d6c674b4184e196cc54da3bf32509563",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T21:07:09.789Z"
+}
