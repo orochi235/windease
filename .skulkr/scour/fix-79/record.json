@@ -1,0 +1,69 @@
+{
+ "run": 79,
+ "areas": [
+  {
+   "area": "layout.column-desktop",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 2,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
+     "defects": [
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/store/patches.ts"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/place.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] (scour): fixed fed90c8c5b (guided)",
+       "sha": "fed90c8c5b"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] (scour): fixed fed90c8c5b (guided)",
+       "sha": "fed90c8c5b"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour79-layout.column-desktop-b1",
+     "verify": {
+      "ok": true,
+      "files": 3,
+      "testFiles": {
+       "failed": 0,
+       "passed": 125,
+       "total": 125
+      },
+      "tip": "fed90c8c5bc33d4eceaeeddc45fceeb4a4b14831"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 1.4846333333333332,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:07:30.216Z"
+}
