@@ -14,6 +14,8 @@ describe('DOM view measurements', () => {
   it('measures an SVG handle through its nearest HTML ancestor', () => {
     const frame = document.createElement('div');
     frame.style.cssText = 'width: 40px; height: 20px;';
+    vi.spyOn(frame, 'offsetWidth', 'get').mockReturnValue(40);
+    vi.spyOn(frame, 'offsetHeight', 'get').mockReturnValue(20);
     vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 80, 30));
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     const handle = document.createElementNS(svg.namespaceURI, 'rect');

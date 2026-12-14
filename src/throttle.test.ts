@@ -305,6 +305,8 @@ describe('Publisher — notifyMs window', () => {
 
   it('projects rootIds only on flush', () => {
     const h = throttledHarness({ notifyMs: 32 });
+    h.truth.set(nid('a'), makeNode('a'));
+    h.pub.markDirty(nid('a'));
     h.setRootIds([nid('a')]);
     h.pub.markGlobalsDirty();
     expect(h.pub.rootIds).toEqual([]);

@@ -22,6 +22,8 @@ export function elementScale(el: Element): AxisScale {
     if (!box.parentElement) return UNSCALED;
     box = box.parentElement;
   }
+  const { offsetWidth, offsetHeight } = box;
+  if (!(offsetWidth > 0) && !(offsetHeight > 0)) return UNSCALED;
   const style = view.getComputedStyle(box);
   const length = (measure: string, fallback: number, sides: string[]): number => {
     const cssSize = pixels(measure);
@@ -29,13 +31,13 @@ export function elementScale(el: Element): AxisScale {
     const decoration = sides.reduce((sum, side) => sum + (pixels(side) || 0), 0);
     return style.boxSizing === 'border-box' ? cssSize : cssSize + decoration;
   };
-  const ow = length(style.width, box.offsetWidth, [
+  const ow = length(style.width, offsetWidth, [
     style.paddingLeft,
     style.paddingRight,
     style.borderLeftWidth,
     style.borderRightWidth,
   ]);
-  const oh = length(style.height, box.offsetHeight, [
+  const oh = length(style.height, offsetHeight, [
     style.paddingTop,
     style.paddingBottom,
     style.borderTopWidth,
