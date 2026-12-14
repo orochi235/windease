@@ -96,7 +96,6 @@ export function composeDesktop<TInner>(
   let topIcon = 0;
   for (const rect of result.placements.values()) topIcon = Math.max(topIcon, rect.z);
   for (const affordance of result.affordances) topIcon = Math.max(topIcon, affordance.rect.z);
-  const windowLayer = Math.ceil(topIcon);
   const placements = new Map(result.placements);
   const affordances = result.affordances
     .filter(
@@ -105,6 +104,8 @@ export function composeDesktop<TInner>(
         ![...(a.affects ?? []), ...(a.childId ? [a.childId] : [])].some((id) => projected.has(id)),
     )
     .map((a) => scopedAffordance(a, isOwnAffordance));
+  // Icon handles can occupy the first hit layer even at rect.z = 0.
+  const windowLayer = Math.max(Math.ceil(topIcon), affordances.length > 0 ? 1 : 0);
   const unplaced = (result.unplaced ?? []).filter((id) => !shaded.has(id));
   if (!inner) for (const icon of icons) unplaced.push(icon.id);
   for (const icon of icons) {

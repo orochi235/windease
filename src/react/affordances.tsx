@@ -206,6 +206,7 @@ export function AffordanceLayer({
             )
           : rect;
         const aff = shown === placed.rect ? placed : { ...placed, rect: shown };
+        const reveal = aff.reveal;
         // A frozen handle shifts on screen; its strategy still sees the unscrolled track.
         const offsetX = rect.x - placed.rect.x;
         const offsetY = rect.y - placed.rect.y;
@@ -264,14 +265,18 @@ export function AffordanceLayer({
             tabStop={tabStop}
             label={affordanceLabel(store, aff)}
           />
-        ) : aff.reveal ? (
+        ) : reveal ? (
           <RevealHandle
             key={aff.id}
             affordance={aff}
             store={store}
             hitPad={hitPad}
             clipHitArea={clipHitArea}
-            canCommit={permitsReveal ? () => permitsReveal(aff) : undefined}
+            canCommit={() =>
+              (parentId === undefined ||
+                store.getNodeTruth(reveal.id as NodeId)?.membership?.parentId === parentId) &&
+              (permitsReveal?.(aff) ?? true)
+            }
             tabStop={tabStop}
             label={affordanceLabel(store, aff)}
             onActiveChange={(active) => reportActive(aff.id, active)}

@@ -17,6 +17,9 @@ section below.
 
 ### Fixed
 
+- Desktop windows sit above the icon layer's resize handles. Window
+  `rect.z` starts at 2 or higher when the desktop passes through icon handles.
+
 - Strip seam drags leave resize-locked panes at their rendered extent, keep
   proportional shares, and assign step remainders to the pane that stores them.
 
