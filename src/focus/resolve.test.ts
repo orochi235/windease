@@ -89,6 +89,27 @@ describe('resolveNavigation — ordinal and cycle', () => {
     );
   });
 
+  it('cycles every pane backwards while each focus raises it', () => {
+    const { store, geometry } = grid();
+    store.updateContainerConfig(id('z'), { raise: 'focus' });
+    store.focusNode(id('c'));
+    const seen: NodeId[] = [];
+    for (let i = 0; i < 3; i++) {
+      const from = store.focusedIdTruth!;
+      const to = resolveNavigation({ store, from, intent: 'cyclePrev', geometry })!;
+      seen.push(to);
+      store.focusNode(to);
+    }
+    expect(seen).toEqual(['b', 'a', 'c']);
+  });
+
+  it('enters at the last pane when cycling backwards from outside the ring', () => {
+    const { store, geometry } = grid();
+    expect(resolveNavigation({ store, from: id('z'), intent: 'cyclePrev', geometry })).toBe(
+      id('c'),
+    );
+  });
+
   it('cyclePrev wraps backwards', () => {
     const { store, geometry } = grid();
     expect(resolveNavigation({ store, from: id('a'), intent: 'cyclePrev', geometry })).toBe(

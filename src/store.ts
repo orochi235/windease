@@ -425,6 +425,11 @@ export class Store {
   }
 
   #unregisterNodeInner(id: NodeId, node: Node): void {
+    const parentId = node.membership?.parentId;
+    if (parentId) {
+      const siblings = this.nodesMap.get(parentId)?.container?.childOrder ?? [];
+      this.#fallback(parentId, id, siblings, 'unregistered');
+    }
     // Before the cascade, so the successor is chosen outside a subtree that still exists.
     this.#succeedFocusLeaving(id, 'destroyed');
     const descendantIds: NodeId[] = [];
@@ -440,13 +445,8 @@ export class Store {
       trace('store', `destroy cascade: ${id} → ${descendantIds.length} descendants`);
     }
 
-    const parentId = node.membership?.parentId;
-    const siblings = parentId ? this.nodesMap.get(parentId)?.container?.childOrder : undefined;
     this.detachAndRemove(id);
-    if (parentId) {
-      this.clampPins(parentId, true);
-      this.#fallback(parentId, id, siblings ?? [], 'unregistered');
-    }
+    if (parentId) this.clampPins(parentId, true);
     this.events.emit('node.unregistered', { id });
     trace('store', `unregister: ${id}`);
     this.scheduleNotify();

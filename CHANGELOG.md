@@ -128,6 +128,12 @@ section below.
   focusable rail when its children are hidden or a drag opens it.
 - Blank pane titles fall back to a kind and position or an ID.
 
+- Focus cycling uses stable pane positions and creation order for ties.
+  Reverse cycling enters at the last pane when no leaf is selected.
+- Focus overrides ignore hidden subtrees and strategy navigation skips
+  unplaced targets. Focus succession follows the shown stack pane and can
+  land on a visible, empty focusable container.
+
 ### Changed
 
 - Floating window and drag-band `rect.z` values now increase in window order.

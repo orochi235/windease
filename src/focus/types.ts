@@ -11,9 +11,10 @@ export interface GeometrySource {
 }
 
 /**
- * A requested focus move. `next`/`prev` walk document order and stop at the
- * ends; `cycleNext`/`cyclePrev` wrap; the four directions resolve
- * geometrically.
+ * A requested focus move. `next`/`prev` walk siblings and stop at their
+ * ends; `first`/`last` select the endpoints of that same group.
+ * `cycleNext`/`cyclePrev` wrap across roots in spatial order, breaking
+ * coordinate ties by creation order. The four directions resolve geometrically.
  */
 export type NavIntent =
   | 'next'
