@@ -17,7 +17,7 @@ import {
   type PackerId,
   type PackStrategyId,
   packScenario,
-} from '../nuts/pack-scenarios.js';
+} from '../nuts/pack-scenarios/index.js';
 import type { Preset } from '../nuts/preset.js';
 import { skylineStrategy } from './skyline.js';
 

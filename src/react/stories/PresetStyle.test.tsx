@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Node } from '../../node.js';
 import { PRESETS as GRID } from '../../nuts/grid-scenarios/index.js';
 import { PRESETS as OVERLAP } from '../../nuts/overlap-scenarios/index.js';
-import { STORY_PRESETS as PACK } from '../../nuts/pack-scenarios.js';
+import { STORY_PRESETS as PACK } from '../../nuts/pack-scenarios/index.js';
 import type { Preset } from '../../nuts/preset.js';
 import { PRESETS as STRIP } from '../../nuts/strip-scenarios/index.js';
 import { PRESETS as TREES } from '../../nuts/tree-scenarios/index.js';

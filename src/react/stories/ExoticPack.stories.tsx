@@ -12,7 +12,7 @@ import {
   packScenario,
   STORY_PRESETS,
   withStrategy,
-} from '../../nuts/pack-scenarios.js';
+} from '../../nuts/pack-scenarios/index.js';
 import { presetToStore } from '../../nuts/preset.js';
 import {
   type ChromeMap,

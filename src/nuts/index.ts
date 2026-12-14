@@ -15,7 +15,7 @@
 
 import { PRESETS as GRID_PRESETS } from './grid-scenarios/index.js';
 import { PRESETS as OVERLAP_PRESETS } from './overlap-scenarios/index.js';
-import { PRESETS as PACK_PRESETS } from './pack-scenarios.js';
+import { PRESETS as PACK_PRESETS } from './pack-scenarios/index.js';
 import type { Preset } from './preset.js';
 import { PRESETS as STRIP_PRESETS } from './strip-scenarios/index.js';
 import { PRESETS as TREE_PRESETS } from './tree-scenarios/index.js';
@@ -39,7 +39,7 @@ export {
   packItemCount,
   packScenario,
   withStrategy,
-} from './pack-scenarios.js';
+} from './pack-scenarios/index.js';
 export {
   type Preset,
   type PresetData,
@@ -82,7 +82,7 @@ export {
   HEAVY_PRESETS as PACK_HEAVY_PRESETS,
   PACK_STRATEGIES,
   PATHOLOGY_PRESETS as PACK_PATHOLOGY_PRESETS,
-} from './pack-scenarios.js';
+} from './pack-scenarios/index.js';
 export { PATHOLOGICAL as STRIP_PATHOLOGY } from './strip-scenarios/index.js';
 
 export {

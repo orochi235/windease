@@ -8,7 +8,7 @@ import {
   ownStrategy,
   PACKERS,
   packScenario,
-} from '#windease/nuts/pack-scenarios.js';
+} from '#windease/nuts/pack-scenarios/index.js';
 import windease from '../../../datasets/windease.json';
 import { datasetsFromCapture } from '../capture.js';
 import { STORY_BOXES } from '../sample.js';
