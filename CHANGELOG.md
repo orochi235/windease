@@ -32,6 +32,8 @@ section below.
 - Drag release checks the current pointer position and target. Stack and
   split drops honor the actual destination's locks and order control, and
   an armed touch hold leaves other touches free to scroll.
+- Strip drop previews use the positions of raised panes to find the
+  insertion seam.
 
 ## 2.5.0
 
