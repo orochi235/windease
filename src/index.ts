@@ -307,7 +307,7 @@ export {
   type SerializedStore,
   type SerializeOptions,
   serialize,
-} from './snapshot.js';
+} from './snapshot/index.js';
 export type { SplitInput, SplitStrict } from './split-types.js';
 export {
   type Ease,

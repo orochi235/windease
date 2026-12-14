@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { asNodeId, LockedError, type NodeId, Store } from './index.js';
-import { deserialize, serialize } from './snapshot.js';
+import { deserialize, serialize } from './snapshot/index.js';
 import { recordEvents } from './test-utils/record-events.js';
 
 const id = (s: string) => asNodeId(s);

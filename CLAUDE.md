@@ -34,7 +34,7 @@ Common naming-trap rules:
 - **`pinned` ≠ `locked`, and they are not the same kind of thing.** Pinned is
   `placement.pinned`, the index a node holds in its parent's `childOrder`.
   Locked is `node.lock`, a per-axis permission set, node-intrinsic like `meta`.
-  `placement.locked` is a v3 key with no live readers — `snapshot.ts` folds it
+  `placement.locked` is a v3 key with no live readers — `snapshot/migrate/v4.ts` folds it
   into `node.lock` on hydrate and drops it.
 - **`canAccept(items, options)` is a hot path.** It runs on every drag
   pointermove. Keep it O(items.length) or smaller; defer expensive checks

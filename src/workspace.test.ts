@@ -3,7 +3,7 @@ import { createNode } from './constructors.js';
 import { captureSeam, commitBury, commitReveal } from './layout/seam-bury.js';
 import type { Rect } from './layout-types.js';
 import { asNodeId, type NodeHints, type NodeId } from './node.js';
-import { deserialize, serialize } from './snapshot.js';
+import { deserialize, serialize } from './snapshot/index.js';
 import { Store } from './store/index.js';
 import {
   arrangeWorkspace,

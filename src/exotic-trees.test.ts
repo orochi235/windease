@@ -26,7 +26,7 @@ import {
   TRADING_DESK_PRESET,
   TREE_STRATEGIES,
 } from './nuts/tree-scenarios/index.js';
-import { deserialize, serialize } from './snapshot.js';
+import { deserialize, serialize } from './snapshot/index.js';
 import type { Store } from './store/index.js';
 
 const id = (s: string) => asNodeId(s);

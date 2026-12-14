@@ -6,7 +6,7 @@ import { gridStrategy } from './layout/grid/index.js';
 import { type PageState, pageStrategy } from './layout/page.js';
 import type { StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
-import { deserialize, serialize } from './snapshot.js';
+import { deserialize, serialize } from './snapshot/index.js';
 import { Store } from './store/index.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 

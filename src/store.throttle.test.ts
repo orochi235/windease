@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { HistoryController } from './history.js';
 import { asNodeId } from './node.js';
-import { deserialize, type SerializedStore, serialize } from './snapshot.js';
+import { deserialize, type SerializedStore, serialize } from './snapshot/index.js';
 import { Store } from './store/index.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 import { recordEvents } from './test-utils/record-events.js';

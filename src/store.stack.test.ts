@@ -8,7 +8,7 @@ import {
   type NodeId,
   Store,
 } from './index.js';
-import { serialize } from './snapshot.js';
+import { serialize } from './snapshot/index.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 import { recordEvents } from './test-utils/record-events.js';
 

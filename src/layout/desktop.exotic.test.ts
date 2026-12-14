@@ -524,7 +524,7 @@ describe('unplugged second monitor', () => {
   });
 
   it('survives a snapshot round trip with the off-screen positions intact', async () => {
-    const { serialize, deserialize } = await import('../snapshot.js');
+    const { serialize, deserialize } = await import('../snapshot/index.js');
     const store = presetToStore(UNPLUGGED_MONITOR);
     const back = deserialize(JSON.parse(JSON.stringify(serialize(store))));
     expect(savedAt(back, 'mon-xcode')).toEqual({ x: -1800, y: 40 });

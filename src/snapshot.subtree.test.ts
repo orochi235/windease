@@ -7,7 +7,7 @@ import {
   NodeNotFoundError,
 } from './errors.js';
 import { asNodeId } from './node.js';
-import { deserialize, graft, serialize } from './snapshot.js';
+import { deserialize, graft, serialize } from './snapshot/index.js';
 import { Store } from './store/index.js';
 import { recordEvents } from './test-utils/record-events.js';
 

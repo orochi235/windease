@@ -55,7 +55,7 @@ describe('setHints', () => {
   });
 
   it('survives a snapshot round trip', async () => {
-    const { serialize, deserialize } = await import('./snapshot.js');
+    const { serialize, deserialize } = await import('./snapshot/index.js');
     const s = build();
     s.setHints(A, { sizing: { h: 'content' } });
     const back = deserialize(JSON.parse(JSON.stringify(serialize(s))));

@@ -3,7 +3,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import type { LayoutResult, LayoutStrategy } from './layout-types.js';
 import { asNodeId } from './node.js';
-import { serialize } from './snapshot.js';
+import { serialize } from './snapshot/index.js';
 import { Store } from './store/index.js';
 
 /** Reports the pointer it was handed as the first child's position, so a test
