@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { WindeaseError } from '../errors.js';
+import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type {
   LayoutEvent,
   LayoutItem,
@@ -12,6 +13,7 @@ import type {
 } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { desktopStrategy } from './desktop/index.js';
 import { gridStrategy } from './grid/index.js';
 import { stackStrategy } from './stack.js';
@@ -852,5 +854,95 @@ describe('warp preserves strategy geometry', () => {
       event: { affordanceId: affordance.id, kind: 'drag', payload: { dx: 8 } },
     });
     expect(dispatched).toEqual(['track-x-0', 'track-x-0']);
+  });
+});
+
+describe('warp inverts the motion of an affordance', () => {
+  it('keeps a vertically dragged tilted title bar under a stationary screen x', () => {
+    const store = new Store();
+    const parentId = asNodeId('desktop');
+    const pane = asNodeId('window');
+    const options = { drag: true };
+    const desktop = desktopStrategy();
+    const strategy = warp(desktop, [tilt({ tilt: 1 })]);
+    const container = { w: 400, h: 400 };
+    store.registerNode(
+      createNode({
+        id: parentId,
+        kind: 'zone',
+        container: { strategyId: 'desktop', config: options },
+      }),
+    );
+    store.registerNode(
+      createNode({
+        id: pane,
+        parentId,
+        kind: 'window',
+        placement: { x: 0, y: 100, size: { w: 100, h: 100 } },
+      }),
+    );
+    store.showNode(pane);
+    const input = () => {
+      const items = [nodeToLayoutItem(store.getNodeTruth(pane)!)];
+      return { items, container, options, state: desktop.initialState(items, options) };
+    };
+    const band = () => strategy.layout(input()).affordances.find(({ kind }) => kind === 'drag-xy')!;
+    const atGrab = (r: Rect) => ({ x: r.x + r.w * 0.63, y: r.y + r.h * 0.4 });
+    const start = atGrab(band().rect);
+    for (const dy of [40, 40, -20]) {
+      const affordance = band();
+      const from = atGrab(affordance.rect);
+      const point = { x: start.x, y: from.y + dy };
+      dispatchStrategyAffordance(strategy, {
+        ...input(),
+        store,
+        parentId,
+        affordance,
+        event: { kind: 'drag', affordanceId: affordance.id, payload: { point, dx: 0, dy } },
+      });
+      const next = atGrab(band().rect);
+      expect(next.x).toBeCloseTo(start.x);
+      expect(next.y).toBeCloseTo(point.y);
+    }
+  });
+
+  it('keeps a swelled grid track divider underneath its main-axis cursor', () => {
+    const parentId = asNodeId('grid');
+    const store = new Store();
+    const options = { resizable: true, tracks: { cols: [100, 100] }, cell: { w: 100, h: 100 } };
+    store.registerNode(
+      createNode({
+        id: parentId,
+        kind: 'zone',
+        container: { strategyId: 'grid', config: options },
+      }),
+    );
+    const strategy = warp(gridStrategy, [swell({ gain: 2, reach: 100 })]);
+    const pointer = { x: 150, y: 25 };
+    const input = {
+      items: [item('a'), item('b')],
+      container: { w: 400, h: 100 },
+      state: undefined,
+      options,
+      pointer,
+    };
+    const affordance = strategy.layout(input).affordances.find(({ id }) => id === 'track-x-0')!;
+    dispatchStrategyAffordance(strategy, {
+      ...input,
+      store,
+      parentId,
+      affordance,
+      event: {
+        affordanceId: affordance.id,
+        kind: 'drag',
+        payload: { point: pointer, dx: 50, grabOffset: { x: 0, y: 0 } },
+        layoutPointer: pointer,
+      },
+    });
+    const nextOptions = store.getNodeTruth(parentId)?.container?.config;
+    expect(nextOptions).toMatchObject({ tracks: { cols: [150, 100] } });
+    const next = strategy.layout({ ...input, options: nextOptions as Record<string, unknown> });
+    const seam = next.affordances.find(({ id }) => id === 'track-x-0')!.rect;
+    expect(seam.x + seam.w / 2).toBeCloseTo(pointer.x);
   });
 });

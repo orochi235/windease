@@ -294,7 +294,11 @@ export interface Camera {
 
 const SPLIT_GRID_SEAMS = Symbol('splitGridSeams');
 const FLAT_TRACK_SEAM = Symbol('flatTrackSeam');
-interface TiltPass extends Pass {
+const INVERT_TRANSLATION = Symbol('invertTranslation');
+interface TranslatingPass extends Pass {
+  [INVERT_TRANSLATION](point: Point, previous: Point, pane: Rect, args: PassArgs): Point;
+}
+interface TiltPass extends TranslatingPass {
   [SPLIT_GRID_SEAMS](args: PassArgs): boolean;
 }
 interface TrackBand extends Affordance {
@@ -371,16 +375,18 @@ function project(point: Point, lens: Lens): Point & { s: number; d: number } {
  *
  * Inverting `y' = vy + s(y)·(y − vy)` with `s(y) = H / (H + c·(H − y))` gives
  * `y = (H(1+c)(y' − vy) + H·vy) / (H + c(y' − vy))`, and `x` follows from the
- * scale at the recovered depth.
+ * scale at the recovered depth. A dragged point above the pane's near edge
+ * uses that edge's depth, offset by its unscaled distance `below`.
  */
-function unproject(point: Point, lens: Lens): Point {
+function unproject(point: Point, lens: Lens, below = 0): Point {
   const { h, c, vx, vy } = lens;
-  if (h <= 0 || c === 0 || point.y >= h) return { x: point.x, y: point.y };
-  const denominator = h + c * (point.y - vy);
+  if (h <= 0 || c === 0 || point.y + below >= h) return { x: point.x, y: point.y };
+  const aboveHorizon = point.y - vy;
+  const denominator = h + c * aboveHorizon;
   // The one point with no preimage: the horizon's own vanishing line.
   if (denominator <= 1e-9) return { x: point.x, y: point.y };
-  const y = (h * (1 + c) * (point.y - vy) + h * vy) / denominator;
-  const s = scaleAt(depthOf(y, lens), lens);
+  const y = ((h * (1 + c) - c * below) * aboveHorizon + h * vy) / denominator;
+  const s = scaleAt(depthOf(y + below, lens), lens);
   return { x: vx + (point.x - vx) / s, y };
 }
 
@@ -444,6 +450,11 @@ export function tilt(camera: Camera = {}): Pass {
     },
     invert(point, args) {
       return unproject(point, lensOf(camera, args));
+    },
+    [INVERT_TRANSLATION](point, previous, pane, args) {
+      // The grab travels with the pane, so it scales at the relocated pane's
+      // near edge. Its distance from that edge is unchanged by translation.
+      return unproject(point, lensOf(camera, args), pane.y + pane.h - previous.y);
     },
     invertAffordance(point, original, shown, args, affordance) {
       const affine = invertInFrame(point, original, shown);
@@ -603,7 +614,16 @@ export function swell(options: SwellOptions = {}): Pass {
       const cross = (field.axis === 'x' ? point.y : point.x) + field.lift * focus;
       return field.axis === 'x' ? { x: main, y: cross } : { x: cross, y: main };
     },
-    invertAffordance: invertInFrame,
+    invertAffordance(point, original, shown, args, affordance) {
+      const affine = invertInFrame(point, original, shown);
+      const field = args && fieldOf(options, args);
+      if (
+        !field ||
+        (affordance?.kind !== `resize-${field.axis}` && affordance?.kind !== 'resize-xy')
+      )
+        return affine;
+      return { ...affine, [field.axis]: swellMainInverse(at(point, field), field) };
+    },
   };
 }
 
@@ -692,22 +712,27 @@ function invertPoint(
   args: PassArgs,
   frames?: Rect[],
   affordance?: Affordance,
+  translation?: { previous: Point; panes: readonly (Rect | undefined)[] },
 ): Point {
   const pointers = pointersFor(passes, args.pointer, args);
   let at = point;
+  let previous = translation?.previous;
   for (let i = passes.length - 1; i >= 0; i--) {
     const pass = passes[i];
     const original = frames?.[i];
     const shown = frames?.[i + 1];
-    if (pass?.invertAffordance && original && shown)
-      at = pass.invertAffordance(
-        at,
-        original,
-        shown,
-        { ...args, pointer: pointers[i + 1] },
-        affordance,
-      );
-    else if (pass?.invert) at = pass.invert(at, { ...args, pointer: pointers[i + 1] });
+    const passArgs = { ...args, pointer: pointers[i + 1] };
+    const invert = (p: Point) =>
+      pass?.invertAffordance && original && shown
+        ? pass.invertAffordance(p, original, shown, passArgs, affordance)
+        : (pass?.invert?.(p, passArgs) ?? p);
+    if (previous) previous = invert(previous);
+    const pane = translation?.panes[i];
+    const invertTranslation = (pass as Partial<TranslatingPass> | undefined)?.[INVERT_TRANSLATION];
+    at =
+      pane && previous && invertTranslation
+        ? invertTranslation(at, previous, pane, passArgs)
+        : invert(at);
   }
   return at;
 }
@@ -724,7 +749,7 @@ function invertEvent(
   passes: readonly Pass[],
   event: LayoutEvent,
   args: PassArgs,
-  frames?: Rect[],
+  mapped?: WarpFrames,
   affordance?: Affordance,
 ): LayoutEvent {
   const { point, dx, dy, grabOffset } = event.payload;
@@ -732,7 +757,20 @@ function invertEvent(
   const innerPointer = pointersFor(passes, at.pointer, at)[0];
   const forwarded = innerPointer ? { ...event, layoutPointer: innerPointer } : event;
   if (!point) return forwarded;
-  const to = invertPoint(passes, point, at, frames, affordance);
+  const frames = mapped?.frames;
+  const previous =
+    dx !== undefined || dy !== undefined
+      ? { x: point.x - (dx ?? 0), y: point.y - (dy ?? 0) }
+      : undefined;
+  const panes = mapped?.panes;
+  const to = invertPoint(
+    passes,
+    point,
+    at,
+    frames,
+    affordance,
+    previous && panes ? { previous, panes } : undefined,
+  );
   const payload: LayoutEvent['payload'] = { ...event.payload, point: to };
   if (grabOffset) {
     const center = invertPoint(
@@ -744,14 +782,8 @@ function invertEvent(
     );
     payload.grabOffset = { x: to.x - center.x, y: to.y - center.y };
   }
-  if (dx !== undefined || dy !== undefined) {
-    const from = invertPoint(
-      passes,
-      { x: point.x - (dx ?? 0), y: point.y - (dy ?? 0) },
-      at,
-      frames,
-      affordance,
-    );
+  if (previous) {
+    const from = invertPoint(passes, previous, at, frames, affordance);
     if (dx !== undefined || Math.abs(to.x - from.x) > 1e-9) payload.dx = to.x - from.x;
     if (dy !== undefined || Math.abs(to.y - from.y) > 1e-9) payload.dy = to.y - from.y;
   }
@@ -759,8 +791,13 @@ function invertEvent(
 }
 
 const WARPED_AFFORDANCE = Symbol('warpedAffordance');
+interface WarpFrames {
+  original: Affordance;
+  frames: Rect[];
+  panes?: (Rect | undefined)[];
+}
 interface WarpedAffordance extends Affordance {
-  [WARPED_AFFORDANCE]?: { original: Affordance; frames: Rect[] };
+  [WARPED_AFFORDANCE]?: WarpFrames;
 }
 
 const WARP_CONTENT = Symbol('warpContent');
@@ -866,12 +903,15 @@ export function warp<TState, TMeta = unknown>(
     );
     if (splitsGridSeams) result = splitGridSeams(result);
     const unsplitIds = new Set(base.affordances.map(({ id }) => id));
-    const frames = new Map(
+    const frames = new Map<string, WarpFrames>(
       result.affordances.map((a) => [
         a.id,
         {
           original: unsplitIds.has(a.id) ? a : ((a as TrackBand)[FLAT_TRACK_SEAM] ?? a),
           frames: [a.rect],
+          ...(a.childId !== undefined && (a.kind === 'drag-xy' || a.kind === 'drag-y')
+            ? { panes: [result.placements.get(a.childId)] }
+            : {}),
         },
       ]),
     );
@@ -881,8 +921,13 @@ export function warp<TState, TMeta = unknown>(
       if (pass.moves && result !== mapped) moved = true;
       result = mapped;
       seeFrame?.(result.placements);
-      for (const affordance of result.affordances)
-        frames.get(affordance.id)?.frames.push(affordance.rect);
+      for (const affordance of result.affordances) {
+        const recorded = frames.get(affordance.id);
+        recorded?.frames.push(affordance.rect);
+        recorded?.panes?.push(
+          affordance.childId === undefined ? undefined : result.placements.get(affordance.childId),
+        );
+      }
     });
     if (moved && frames.size > 0) {
       result = {
@@ -999,7 +1044,7 @@ export function warp<TState, TMeta = unknown>(
             passes,
             event,
             { items, container, state, options },
-            mapped?.frames,
+            mapped,
             affordance,
           );
         },
