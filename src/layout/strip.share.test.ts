@@ -287,7 +287,7 @@ describe('a redistribute drag beside a resize-locked pane', () => {
   it('routes the whole delta through unlocked panes even when the seam lands', () => {
     const { after, patches } = dragAndRelayout(rows, 'a', 20, {}, 300);
     expect(after).toEqual({ a: 120, b: 100, c: 80 });
-    expect(patches.get('b')).toEqual({ size: { w: 100 } });
+    expect(patches.get('c')).toEqual({ size: { w: 80 } });
   });
 
   it('stops growing at the space left by the locked pane and the other floor', () => {

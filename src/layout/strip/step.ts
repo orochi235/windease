@@ -77,7 +77,10 @@ export function stepped(
   const offStep = new Set(
     explicit.filter((index) => {
       const stored = explicitAxis(items[index]!, axis);
-      return stored !== undefined && Math.abs(stored - Math.round(stored / step) * step) > EPS;
+      if (stored === undefined) return false;
+      const nearest = Math.round(stored / step) * step;
+      // Keep a step that had to move farther to honor a floor or cap.
+      return Math.abs(stored - nearest) > EPS && Math.abs(out[index]! - nearest) <= EPS;
     }),
   );
   for (const index of [
