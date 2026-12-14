@@ -41,7 +41,7 @@ export function useStack(containerId: NodeId): StackModel {
   const children = useChildren(containerId);
   const config = node?.container?.config as { activeId?: string; zoom?: string } | undefined;
 
-  const { channels } = useLayoutContext();
+  const { channels, placements, previewSourceId } = useLayoutContext();
   const tabs = useMemo(
     () =>
       children
@@ -56,9 +56,12 @@ export function useStack(containerId: NodeId): StackModel {
   );
   const band = tabs[0] && rectOf(channels?.get(tabs[0].id), 'band');
 
-  // The strategy falls back to the first child for an activeId naming one that
-  // has left, so the model has to report the same tab the body is showing.
+  // A preview can reorder the fallback tab without changing the store's
+  // order. In the stack's layout scope, the single placed tab is the body.
+  const previewTab =
+    previewSourceId === undefined ? undefined : tabs.find((tab) => placements.has(tab.id));
   const activeId =
+    previewTab?.id ??
     tabs.find((tab) => tab.id === config?.zoom)?.id ??
     tabs.find((tab) => tab.id === config?.activeId)?.id ??
     tabs[0]?.id;

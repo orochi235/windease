@@ -2,9 +2,11 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
-import { asNodeId, Store, stripStrategy, type View } from '../index.js';
+import { asNodeId, type DragController, Store, stripStrategy, type View } from '../index.js';
 import { AffordanceLayer } from './affordances.js';
 import { Container } from './Container.js';
+import { DragProvider, useDragController } from './dnd/DragProvider.js';
+import { splitPreviewStyle } from './dnd/useDropPreview.js';
 import { GeometryProvider, useGeometryRegistry } from './focus/useGeometrySource.js';
 import type { ChromeMap } from './NodeRenderer.js';
 import { Provider } from './Provider.js';
@@ -226,6 +228,71 @@ describe('<Container> sticky placements', () => {
     scrollTo(getByTestId('scroller'), 120);
     expect(left(container, '[data-node="p"]')).toBe('246px');
     expect(left(container, '[data-affordance-hit="resize-x-p"]')).toBe(`${240 + 6 + 40 - 2 - 4}px`);
+  });
+
+  it('shades the half of a sticky split target that is visible after scrolling', async () => {
+    let controller!: DragController;
+    const store = seeded();
+    const ontoId = asNodeId('p');
+    function Probe() {
+      controller = useDragController();
+      return null;
+    }
+    function Frame() {
+      const scrollRef = useRef<HTMLDivElement>(null);
+      return (
+        <div ref={scrollRef} data-testid="scroller">
+          <Container
+            parentId={Z}
+            chrome={chrome}
+            viewport={{ w: 300, h: 30 }}
+            scrollRef={scrollRef}
+            edgeScroll={{ maxRate: 0 }}
+            splitPreview="element"
+            dropIntent={() => ({ kind: 'split', ontoId, axis: 'y', edge: 'start' })}
+          />
+        </div>
+      );
+    }
+    const { container, getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <DragProvider dragOverlay={null}>
+            <Probe />
+            <Frame />
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const scroller = getByTestId('scroller');
+    const box = scroller.querySelector('[data-node-container="z"]');
+    if (!box) throw new Error('Expected a strip layout');
+    box.getBoundingClientRect = () => new DOMRect(-scroller.scrollLeft, 0, 460, 30);
+    scroller.getBoundingClientRect = () => new DOMRect(0, 0, 300, 30);
+    scrollTo(scroller, 120);
+    await act(async () => {
+      expect(controller.tryBegin(asNodeId('b'))).toBe(true);
+      controller.updateHoverByPoint(10, 5);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+    expect(left(container, '.windease-split-preview')).toBe('126px');
+  });
+
+  it('adjusts the shaded laid-out source by its projected sticky inset', () => {
+    const sourceId = asNodeId('source');
+    const rect = { x: 6, y: 0, w: 40, h: 18, z: 0 };
+    expect(
+      splitPreviewStyle(
+        new Map([[sourceId, rect]]),
+        {
+          sourceId,
+          laidOut: true,
+          preview: undefined,
+          drawSplit: { ontoId: 'p', axis: 'y', edge: 'start' },
+        },
+        { sticky: new Map([[sourceId, { x: 6 }]]), scroll: { x: 120, y: 0 } },
+      ),
+    ).toMatchObject({ left: 126, top: 0, width: 40, height: 18 });
   });
 
   it('carries the sticky pane’s seam with it', () => {

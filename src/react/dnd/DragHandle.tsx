@@ -41,7 +41,6 @@ export function DragHandle({
       className={className}
       style={enabled ? gripStyle : { display: 'contents', ...style }}
       data-node-container={ownsChildren ? nodeId : undefined}
-      data-windease-touch-scroll={enabled && touchScroll === 'hold' ? 'hold' : undefined}
       {...handlers}
     >
       {children}
