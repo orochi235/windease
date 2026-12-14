@@ -47,6 +47,28 @@
    "at": "2026-12-14T03:32:22.788Z",
    "matcher": "claude-opus-5-5",
    "findings": 18
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.6024712,
+   "minutes": 3.001433333333333,
+   "at": "2026-12-14T18:48:25.949Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.6611800000000001,
+   "minutes": 3.7226,
+   "at": "2026-12-14T19:01:14.223Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 18
   }
  ],
  "defects": [
@@ -391,20 +413,24 @@
    "fix": [
     "src/react/dnd/useDropTarget.ts"
    ],
-   "size": "function",
+   "size": "design",
    "cause": "registration only observes the ref object",
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
     1,
     2,
-    3
+    3,
+    4,
+    5
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4,
+     5
     ]
    }
   },
@@ -541,12 +567,14 @@
    "firstOccasion": 2,
    "sightings": [
     2,
-    3
+    3,
+    5
    ],
    "sources": {
     "codex": [
      2,
-     3
+     3,
+     5
     ]
    },
    "fix": [
@@ -559,22 +587,26 @@
    "where": "src/react/dnd/useDropIntentTarget.ts:103 (useDropIntentTarget)",
    "severity": "medium",
    "scenario": "A component keeps one useRef and one node id while toggling the drop surface from a bare div to a section → the effect dependencies stay equal, so hit-testing still measures the detached div. A surface mounted conditionally after the initial effect similarly stays unregistered until another dependency changes.",
-   "size": "function",
+   "size": "design",
    "cause": "registration follows ref identity rather than the element it holds",
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
     2,
-    3
+    3,
+    4
    ],
    "sources": {
     "codex": [
      2,
-     3
+     3,
+     4
     ]
    },
    "fix": [
-    "src/react/dnd/useDropIntentTarget.ts"
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/react/dnd/useDropTarget.ts",
+    "src/dnd/DragController.ts"
    ]
   },
   {
@@ -704,8 +736,454 @@
      3
     ]
    }
+  },
+  {
+   "id": "D28",
+   "claim": "Rendering a container with reorder bindings on the server throws",
+   "where": "src/react/dnd/useReorderSources.ts:72 (useReorderSources)",
+   "severity": "high",
+   "scenario": "Render a normal Container or preset with React DOM's server renderer → its unconditional reorder hook calls useSyncExternalStore without getServerSnapshot, so rendering throws even when reorder is disabled. Server rendering should produce the container markup.",
+   "size": "function",
+   "cause": "missing server snapshot callbacks on both config subscriptions",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A parent grip captures a drag meant for an implicit child grip",
+   "where": "src/react/dnd/useDragHandle.ts:80 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Put a reorderable list inside a panel whose explicit DragHandle wraps its contents (including the whole-pane preset grip) → pressing an implicit child reorder grip starts both trackers, since the parent checks only explicit grips. The first tracker to begin wins outright, but if the child uses hold-to-drag the parent's ordinary touch threshold wins before the child's hold can arm. The innermost grip should own the press.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "function",
+   "cause": "explicit grips recognize only nested explicit grips",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Changing inline drop configuration cancels an in-progress drag",
+   "where": "src/react/dnd/DragProvider.tsx:86 (DragProvider)",
+   "severity": "medium",
+   "scenario": "A parent uses stackConfig={{ headerSize: 30 }} and rerenders while dragging, for example when a live selection or counter changes → the same configuration creates a new controller and the old controller's effect cleanup cancels the drag. An unrelated render with the same drop settings should preserve the gesture.",
+   "size": "design",
+   "cause": "controller lifetime keyed to config object identity",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Rerendering a target can reverse which registration supplies its policy",
+   "where": "src/react/dnd/useDropTarget.ts:18 (useDropRegistration)",
+   "severity": "medium",
+   "scenario": "A host layers useDropTarget with an acceptPolicy that refuses on top of a Container whose own acceptPolicy allows. The override registers last and wins. A later Container render recreates its inline policy and therefore its register function → the hook removes and appends the base registration, which now wins over the untouched override. Updating the base policy should preserve the override's priority.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/dnd/DragController.ts",
+    "src/dnd/DragEngine.ts"
+   ],
+   "size": "design",
+   "cause": "callback changes replace registrations and alter layer order",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Re-registering a live preview target makes release resolve against displaced panes",
+   "where": "src/react/dnd/useDropIntentTarget.ts:126 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Hover the first half of a strip's first pane to preview insertion at the start. While the preview is displayed, rerender with a newly allocated inline dropIntent or acceptPolicy callback. That replaces the registration and discards the cached pre-preview rectangles → its next hit-test (including release) measures the displaced panes as if they were the originals. A split or stack band can turn into an insert or a different target; the original geometry should survive option updates during the preview.",
+   "fix": [
+    "src/react/dnd/useDropTarget.ts"
+   ],
+   "size": "design",
+   "cause": "preview baseline lifetime tied to registration callback identity",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A two-item horizontal flow list uses a vertical axis during same-parent reorder",
+   "where": "src/react/dnd/useDropIntentTarget.ts:153 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Render two panes side by side in a CSS flow container and drag the left pane to the right half of the other at a y coordinate above its center → the source is filtered out before axis inference, axisFromRects falls back to y, and the insertion remains before the other pane. The row should use horizontal midpoints while the drag is in flight.",
+   "size": "line",
+   "cause": "axis inference loses the source rectangle",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "A configured split axis makes the layout preview disagree with the drop",
+   "where": "src/react/dnd/useDropPreview.ts:70 (useDropPreview)",
+   "severity": "medium",
+   "scenario": "Set DragProvider splitConfig={{ axis: 'x' }} with an x-axis parent and the default layout preview. Hover its top split band → splitPreviewPlacements spreads the config after the y-axis intent and previews a left/right split, but store.splitInto applies the intent axis after spreading config and commits a top/bottom split. The preview and commit should use the same effective axis. The DragProvider prop documentation currently promises that config overrides the axis.",
+   "fix": [
+    "src/layout/split-preview.ts",
+    "src/store.ts",
+    "src/react/dnd/DragProvider.tsx"
+   ],
+   "size": "line",
+   "cause": "opposite spread order for the preview and committed split axis",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "During an insert preview the selected tab disagrees with the pane shown",
+   "where": "src/react/dnd/useStack.ts:61 (useStack)",
+   "severity": "medium",
+   "scenario": "Give a two-tab stack no explicit activeId, then drag its second tab to an insertion seam before the first. The preview puts the dragged tab first in the strategy's item list and the strategy shows it, while useStack still reports the first child in committed order as active. The tab model and body should agree during the preview.",
+   "fix": [
+    "src/react/dnd/useDropPreview.ts"
+   ],
+   "size": "function",
+   "cause": "tab selection uses committed order while the strategy uses preview order",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Canceling an active drag with Escape lets the release click activate the grip",
+   "where": "src/react/dnd/pointerDrag.ts:89 (trackPress)",
+   "severity": "medium",
+   "scenario": "Put useDragHandle on a button with an onClick action, move 5 pixels while staying inside the button, press Escape, then release over the same button → the controller subscription removes the release handler before it can swallow the browser click, so the action fires after the user canceled a drag. Once the threshold was crossed, release should stay consumed even after cancellation.",
+   "size": "function",
+   "cause": "cancellation removes post-drag click suppression",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "An interrupted mouse press can later start or resume a drag with no button held",
+   "where": "src/react/dnd/pointerDrag.ts:113 (trackPress)",
+   "severity": "medium",
+   "scenario": "Press a grip, switch windows before releasing, release in the other window, then return and move the mouse. The tracker only listens for pointer release or cancel in the original window, and accepts moves with buttons=0, so the drag can start or follow the mouse after the original press is over. The interrupted press should be discarded.",
+   "size": "function",
+   "cause": "no blur teardown or pressed-button check on movement",
+   "confidence": "likely",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Scrolling during a preview shifts the cached hit box of a frozen pane",
+   "where": "src/react/dnd/useDropIntentTarget.ts:135 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "In a scrolling grid with a frozen header row and split or stack drops enabled, create an insert preview and scroll while remaining over the grid. The target translates every cached child rect by the box's scroll displacement, including the headers that stuckRect keeps on screen → the next sample can miss a visible header or resolve against a body pane behind it. The frozen header's hit box should track its displayed position.",
+   "size": "design",
+   "cause": "uniform scroll displacement applied to sticky and ordinary panes",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Escape does not cancel a pending press, so it can still cross the threshold and start a drag",
+   "where": "src/react/dnd/pointerDrag.ts:160 (trackPress)",
+   "severity": "medium",
+   "scenario": "Press a handle, hit Escape while still holding the mouse button below the threshold, then move four pixels → a drag starts and can commit on release. The pending press only watches movement and pointer release, and the controller installs its Escape handler only after the drag starts. Escape should abort the pending gesture too.",
+   "size": "function",
+   "cause": "Escape only watched after begin",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "One pending gesture's cleanup removes the selection or context-menu guard another gesture still needs",
+   "where": "src/react/dnd/pointerDrag.ts:108 (trackPress)",
+   "severity": "low",
+   "scenario": "Put two fingers on different hold-to-drag handles. When one hold arms and the other is released, moves out of slop or is refused, the second press's cleanup removes the shared window context-menu callback still needed by the first. A pending mouse or pen press similarly removes the active drag's selection callback despite never having installed it. Each press should release only its own suppression.",
+   "size": "function",
+   "cause": "DOM listener deduplication with shared callback identity",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "A replaced scroll wrapper leaves edge scrolling bound to the detached wrapper",
+   "where": "src/react/dnd/useDropIntentTarget.ts:99 (useDropIntentTarget)",
+   "severity": "low",
+   "scenario": "Keep a drop container under two mounted wrappers. On a responsive breakpoint, switch overflow and the stable `scrollRef` from the inner wrapper to the outer one. The target keeps scrolling the old wrapper even across rerenders, so dragging at the new wrapper's edge fails to scroll it.",
+   "fix": [
+    "src/react/dnd/useDropTarget.ts"
+   ],
+   "size": "function",
+   "cause": "scroll element captured without observing ref retargeting",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "The element split preview ignores the target pane's sticky position",
+   "where": "src/react/dnd/useDropPreview.ts:122 (splitPreviewStyle)",
+   "severity": "medium",
+   "scenario": "Enable `splitPreview=\"element\"` on a scrolling strip with a sticky leading pane. Scroll until the pane is held at the inset, then hover a split band over it → the highlight uses the original unscrolled placement and scrolls away with the content, while the target itself remains pinned. The highlight should cover the half of the pane that is currently drawn.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/shell/SplitPreview.tsx",
+    "src/react/presets/panel/PanelShell.tsx",
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "function",
+   "cause": "uses layout placement without sticky offset",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A hold grip built with the hook misses the shipped long-press styles",
+   "where": "src/react/dnd/useDragHandle.ts:99 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Spread `useDragHandle(id, { touchScroll: 'hold' })` onto a text or image grip as shown in the README. The hook supplies the drag-handle marker but omits the `data-windease-touch-scroll=\"hold\"` marker that the shipped stylesheet requires to disable selection and the WebKit callout. A held finger can invoke the browser's text selection or callout on that grip even though the equivalent `<DragHandle>` gets the styles.",
+   "fix": [
+    "src/react/dnd/DragHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "hold marker emitted only by the component",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A child can treat grip markup inside a nested pane as its own reorder grip",
+   "where": "src/react/dnd/useReorderSources.ts:56 (isReorderGrip)",
+   "severity": "low",
+   "scenario": "Configure the outer row with `reorder: 'handle'` and give a nested row a `data-windease-handle` grip. If the inner row has reorder disabled while the outer row stays enabled, dragging that inner grip moves the enclosing pane. The ancestor search checks containment in the outer wrapper, so the inner grip becomes the outer pane's handle without the outer pane claiming it.",
+   "size": "function",
+   "cause": "handle lookup crosses nested pane ownership",
+   "confidence": "likely",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "The overlay context type omits the tab-tear state that renderers receive",
+   "where": "src/react/dnd/defaultDragOverlay.tsx:10 (DragOverlayContext)",
+   "severity": "low",
+   "scenario": "Supply a typed custom overlay to distinguish a tab tearing onto a desktop from a normal append with no insertion index. Both otherwise have the same exposed hover fields, and `hover.tear` is supplied at runtime but cannot be accessed through the renderer's declared type. The context should expose the discriminator already provided by `DragState`.",
+   "size": "line",
+   "cause": "duplicated hover type omits tear",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "The public getInsertionIndex docs describe the wrong index for a paged target",
+   "where": "src/react/dnd/useDropTarget.ts:43 (UseDropTargetOptions.getInsertionIndex)",
+   "severity": "medium",
+   "scenario": "Register a paged target directly and follow the documented contract by returning index 0 before the first drawn child on the second page. The engine reads that as index 0 among all lifecycle-visible children and inserts before the first page's children. The public contract needs to distinguish the rendered subset from the actual index space, as the container resolver does with `visibleIndex`.",
+   "size": "line",
+   "cause": "rendered and lifecycle-visible children treated as equivalent",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Losing the browser window (blur) mid-drag strands the active drag with no release",
+   "where": "src/react/dnd/pointerDrag.ts:160 (trackPress)",
+   "severity": "medium",
+   "scenario": "Start a mouse drag, switch applications while still holding the button, then release in the other application. If the original window receives blur without a pointer release or cancel, both window release listeners keep waiting. Returning to the page leaves the ghost and selection guard active and the next drag is refused. The gesture should end when its window loses the interaction.",
+   "size": "function",
+   "cause": "no teardown path for window blur",
+   "confidence": "likely",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
   }
  ],
  "target": 1600,
- "lines": 1096
+ "lines": 1096,
+ "reviewAt": "ee538fa110ce85c316ef70133badd5ebc567bb7f",
+ "fixMoves": [
+  {
+   "run": 7,
+   "after": 3,
+   "from": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "to": "04c222e490b18f01177da72a43fa140c44378c03",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D14",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "04c222e490b18f01177da72a43fa140c44378c03",
+   "to": "ee538fa110ce85c316ef70133badd5ebc567bb7f",
+   "changed": true
+  }
+ ]
 }
