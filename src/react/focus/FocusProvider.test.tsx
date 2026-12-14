@@ -1,4 +1,4 @@
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { type ReactNode, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
@@ -47,7 +47,7 @@ function twoZoneTree(store: Store) {
             <Container parentId={asNodeId('z2')} chrome={{}} viewport={{ w: 200, h: 100 }} />
             <hr
               data-affordance-hit="test-gutter"
-              aria-orientation="vertical"
+              aria-orientation="horizontal"
               aria-valuenow={100}
               tabIndex={0}
             />
@@ -262,6 +262,27 @@ describe('FocusProvider', () => {
     replacement.focusNode(id);
     rerender(twoZoneTree(replacement));
     expect(document.activeElement).toBe(outside);
+  });
+
+  it('presents the replacement store selection while the caret is inside the layout', async () => {
+    const store = twoZoneStore();
+    store.focusNode(asNodeId('a'));
+    const { rerender, container } = render(twoZoneTree(store));
+    const replacement = twoZoneStore();
+    replacement.focusNode(asNodeId('b'));
+    rerender(twoZoneTree(replacement));
+    await waitFor(() => {
+      expect(document.activeElement).toBe(container.querySelector('[data-node="b"]'));
+    });
+  });
+
+  it('starts cycling from a separator when no pane has been focused', async () => {
+    const store = twoZoneStore();
+    const { container } = render(twoZoneTree(store));
+    const separator = container.querySelector<HTMLElement>('[data-affordance-hit="test-gutter"]')!;
+    separator.focus();
+    fireEvent.keyDown(separator, { key: 'F6' });
+    await waitFor(() => expect(store.focusedId).toBe(asNodeId('a')));
   });
 
   it('releases DOM focus when model focus is cleared', async () => {

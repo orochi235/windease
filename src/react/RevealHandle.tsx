@@ -9,11 +9,11 @@ import {
 import { cancelOnEscape, watchRelease } from '../gesture-dom.js';
 import {
   type Affordance,
-  type AxisScale,
   accessibleName,
   commitReveal,
   elementScale,
   type NodeId,
+  type Rect,
   toLayoutDelta,
   trace,
   trackReveal,
@@ -27,6 +27,8 @@ export interface RevealHandleProps {
   affordance: Affordance;
   store: Store;
   hitPad: number;
+  clipHitArea?: ((hit: Rect) => Rect) | undefined;
+  canCommit?: (() => boolean) | undefined;
   tabStop: boolean;
   label: string | undefined;
   onActiveChange: (active: boolean) => void;
@@ -43,6 +45,8 @@ export function RevealHandle({
   affordance,
   store,
   hitPad,
+  clipHitArea,
+  canCommit,
   tabStop,
   label,
   onActiveChange,
@@ -56,12 +60,15 @@ export function RevealHandle({
     pane: string;
     direction: 1 | -1;
   } | null>(null);
-  const scale = useRef<AxisScale>({ x: 1, y: 1 });
   const travel = useRef(0);
   const name = reveal ? accessibleName(store, reveal.id as NodeId) : '';
+  const show = useCallback(() => {
+    if (canCommit?.() ?? true) commitReveal(store, affordance);
+  }, [store, affordance, canCommit]);
   const [gesture, { armed, message }] = useGesture<string>({
     name: `reveal ${affordance.id}`,
-    commit: () => commitReveal(store, affordance),
+    permits: () => canCommit?.() ?? true,
+    commit: show,
     describe: () => `${name} will show. Release to confirm, Escape to cancel.`,
     onEnd: () => {
       travel.current = 0;
@@ -79,11 +86,12 @@ export function RevealHandle({
 
   const step = useCallback(
     (clientX: number, clientY: number) => {
-      if (!last.current || !reveal) return;
+      const held = press.current;
+      if (!last.current || !reveal || !held) return;
       const sx = clientX - last.current.x;
       const sy = clientY - last.current.y;
       last.current = { x: clientX, y: clientY };
-      const { dx, dy } = toLayoutDelta(sx, sy, scale.current);
+      const { dx, dy } = toLayoutDelta(sx, sy, elementScale(held.target));
       const state = trackReveal({
         reveal,
         travel: travel.current,
@@ -163,7 +171,6 @@ export function RevealHandle({
         direction: reveal.direction,
       };
       last.current = { x: e.clientX, y: e.clientY };
-      scale.current = elementScale(e.currentTarget);
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
@@ -212,12 +219,12 @@ export function RevealHandle({
     (e: ReactKeyboardEvent<HTMLButtonElement>) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      commitReveal(store, affordance);
+      show();
     },
-    [store, affordance],
+    [show],
   );
 
-  const { outerStyle, innerStyle } = hitArea(affordance, hitPad, reveal?.direction);
+  const { outerStyle, innerStyle } = hitArea(affordance, hitPad, reveal?.direction, clipHitArea);
 
   return (
     <>
@@ -232,7 +239,7 @@ export function RevealHandle({
         draggable={false}
         onDragStart={preventNativeDrag}
         onClick={(event) => {
-          if (event.detail === 0 && !press.current) commitReveal(store, affordance);
+          if (event.detail === 0 && !press.current) show();
         }}
         onKeyDown={onKeyDown}
         tabIndex={tabStop ? 0 : -1}

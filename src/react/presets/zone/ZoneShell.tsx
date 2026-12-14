@@ -131,7 +131,7 @@ export function ZoneShell(props: ZoneShellProps) {
   usePublishGeometry(props.id, ref, { ...layout, placements }, props.scrollRef);
   const focusBinding = useFocusBinding();
   const focusedId = useFocusedNode()?.id;
-  const rovingId = focusBinding?.entryId ?? focusedId;
+  const rovingId = focusBinding?.entryId === undefined ? focusedId : focusBinding.entryId;
   const imperativeRenders = useMemo(() => {
     if (!renderImperative) return null;
     const out: ReactNode[] = [];

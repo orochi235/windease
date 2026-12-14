@@ -37,6 +37,10 @@ section below.
 
 ### Drag input fixes
 
+- Custom affordance renderers can use `clipHitArea` to keep padded hit targets
+  off sticky panes. Reveal handles keep their visible grips accessible and
+  check live workspace resize locks before opening a root.
+
 - Reveal handles use the current threshold on release, and frozen panes keep
   their hit targets clear of padded seams. Keyboard navigation follows current
   pane positions and preserves focus inside shadow roots.

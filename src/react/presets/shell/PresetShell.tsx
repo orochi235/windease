@@ -100,7 +100,7 @@ export function PresetShell({
   // one either. Only a node declaring `focus` is a candidate.
   const focusBinding = useFocusBinding();
   const focusedId = useFocusedNode()?.id ?? null;
-  const rovingId = focusBinding?.entryId ?? focusedId;
+  const rovingId = focusBinding?.entryId === undefined ? focusedId : focusBinding.entryId;
   const focusable = store.getNode(id)?.focus !== undefined;
 
   // Subscribe to the resolved label even when none of the shell's layout or

@@ -77,7 +77,7 @@ function siblingsOf(store: Store, from: NodeId, geometry: GeometrySource): NodeI
 }
 
 /** Independent of stacking order: a raise changes z and childOrder, not x/y. */
-function cycleOrder(store: Store, geometry: GeometrySource): NodeId[] {
+export function cycleOrder(store: Store, geometry: GeometrySource): NodeId[] {
   const created = new Map([...store.nodes.keys()].map((id, index) => [id, index]));
   return navigableLeaves(store, geometry)
     .map((id) => ({ id, rect: geometry.rectOf(id), index: created.get(id) ?? 0 }))

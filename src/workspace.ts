@@ -112,6 +112,16 @@ function resizeLocked(read: Read, seam: WorkspaceSeam): boolean {
   return read(seam.before)?.lock?.resize === true || read(seam.after)?.lock?.resize === true;
 }
 
+/** @internal Revalidate the seam shown by a reveal against the live roots. */
+export function canCommitWorkspaceReveal(store: Store, seam: WorkspaceSeam): boolean {
+  const read: Read = (id) => store.getNodeTruth(id);
+  const before = read(seam.before);
+  const after = read(seam.after);
+  return Boolean(
+    before && after && !before.membership && !after.membership && !resizeLocked(read, seam),
+  );
+}
+
 /** One seam resolved against the measured boxes of the roots beside it. */
 interface SeamGeometry {
   seam: WorkspaceSeam;
@@ -222,7 +232,11 @@ function revealAffordance(
   seam: WorkspaceSeam,
   read: Read,
 ): Affordance | undefined {
-  if (seam.overshoot !== 'hide' || !read(seam.before) || !read(seam.after)) return undefined;
+  const before = read(seam.before);
+  const after = read(seam.after);
+  if (seam.overshoot !== 'hide' || !before || !after || before.membership || after.membership) {
+    return undefined;
+  }
   const beforeHidden = isHidden(read, seam.before);
   if (beforeHidden === isHidden(read, seam.after)) return undefined;
   const hiddenId = beforeHidden ? seam.before : seam.after;
@@ -241,6 +255,7 @@ function revealAffordance(
     label: 'show',
     childId: hiddenId,
     affects: [hiddenId],
+    meta: seam,
     reveal: {
       id: hiddenId,
       threshold: thresholdOf(input),
