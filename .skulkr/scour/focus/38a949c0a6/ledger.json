@@ -1,0 +1,564 @@
+{
+ "area": "focus",
+ "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+ "files": [
+  "src/focus/announcer.ts",
+  "src/focus/name.ts",
+  "src/focus/navigable.ts",
+  "src/focus/nullAdapter.ts",
+  "src/focus/resolve.ts",
+  "src/focus/successor.ts",
+  "src/focus/types.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.32714879999999996,
+   "minutes": 1.6770333333333334,
+   "at": "2026-12-14T02:00:48.691Z",
+   "findings": 14
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.4737524,
+   "minutes": 2.0482833333333335,
+   "at": "2026-12-14T02:02:51.720Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 15
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.45808360000000004,
+   "minutes": 1.9850833333333333,
+   "at": "2026-12-14T02:04:50.962Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 15
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Throttled moves announce a position from before the move",
+   "where": "src/focus/announcer.ts:22 (positionIn)",
+   "severity": "medium",
+   "scenario": "Enable notify throttling, focus Editor and let it publish, then move it into Sidebar alongside one pane. The synchronous move listener reads Sidebar's published order, which still omits Editor, and announces \"position 0 of 1\" instead of the committed position among two panes. A reorder likewise announces the old position.",
+   "fix": [
+    "src/focus/name.ts",
+    "src/focus/announcer.ts"
+   ],
+   "size": "function",
+   "cause": "synchronous mutation listener reads published records",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "A pending focus change misattributes structural announcements",
+   "where": "src/focus/announcer.ts:16 (isFocusInside)",
+   "severity": "medium",
+   "scenario": "With focus dwell enabled, let A publish as focused, then focus B and immediately reorder B before the focus update publishes. Truth already focuses B, but its move is silent because the listener checks A. Reordering A in the same interval instead announces a move for a pane the model has already blurred.",
+   "size": "line",
+   "cause": "published focus mixed with truth ancestry",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "An explicit successor-policy refusal is spoken as an empty layout",
+   "where": "src/focus/announcer.ts:50 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "With two visible panels and the documented successor policy that returns null to leave focus unset, close the focused panel. The announcer says \"Nothing left to focus\" even though the other panel remains available.",
+   "size": "design",
+   "cause": "null successor conflates refusal and exhaustion",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/focus/announcer.ts",
+    "src/store.ts"
+   ]
+  },
+  {
+   "id": "D4",
+   "claim": "An empty focusable container is skipped by successor fallback",
+   "where": "src/focus/successor.ts:28 (firstLeafDepthFirst)",
+   "severity": "medium",
+   "scenario": "Close the focused pane in one root when the only remaining focus target is a visible panel with a container capability, no children and a usable rect in another root. It belongs to navigableLeaves, but succession returns null and drops focus because fallback excludes every container.",
+   "size": "line",
+   "cause": "container capability used in place of child presence",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/focus/successor.ts"
+   ]
+  },
+  {
+   "id": "D5",
+   "claim": "A moved remembered pane can take focus from an unrelated branch",
+   "where": "src/focus/successor.ts:64 (chooseSuccessor)",
+   "severity": "low",
+   "scenario": "Focus A in focusable group G, move focus elsewhere, then move A out of G while it is blurred. The store's settle path only repairs memories for the currently focused node. Call the exported chooseSuccessor to preview removal of G's remaining child group, which has no eligible siblings. It picks A in its new branch ahead of G itself because the remembered id is never checked for membership in G.",
+   "fix": [
+    "src/store.ts"
+   ],
+   "size": "function",
+   "cause": "stale remembered focus accepted outside its owning subtree",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Focus succession can select a tab the stack withholds",
+   "where": "src/focus/successor.ts:55 (chooseSuccessor)",
+   "severity": "medium",
+   "scenario": "In a stack ordered [A, B, C], make B active and focused and configure fallback to prev. Hide B. The store's stack fallback displays A, then chooseSuccessor focuses C because its lifecycle is visible and it comes after B. C has no rendered pane to receive the caret.",
+   "fix": [
+    "src/store.ts",
+    "src/focus/successor.ts"
+   ],
+   "size": "design",
+   "cause": "successor order ignores the stack's selected body",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Focus overrides can land inside a hidden subtree",
+   "where": "src/focus/successor.ts:10 (isFocusable)",
+   "severity": "medium",
+   "scenario": "Hide a group without hiding each child, then have a navigation or successor policy return the id of one of its still-lifecycle-visible children, such as a stale remembered target. The answer passes validation and the store focuses a pane whose wrapper cannot be reached. The navigation resolver's tree walk excludes the same subtree.",
+   "fix": [
+    "src/focus/resolve.ts",
+    "src/store.ts"
+   ],
+   "size": "function",
+   "cause": "local lifecycle checked without ancestor visibility",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "A focusable rail drops out of navigation when its last child is hidden",
+   "where": "src/focus/navigable.ts:39 (navigableLeaves)",
+   "severity": "medium",
+   "scenario": "A focusable panel with a child container collapses to a 24px rail. It is navigable with no registered children. Add a child, then hide it. Layout considers the container empty and returns it to the same rail, but walking the still-registered child causes navigation to skip the rail even though its rect and focus capability are unchanged.",
+   "size": "function",
+   "cause": "raw child count used for navigation leaf detection",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/focus/navigable.ts"
+   ]
+  },
+  {
+   "id": "D9",
+   "claim": "Throttled navigation traverses the new child order before the layout publishes it",
+   "where": "src/focus/navigable.ts:38 (navigableLeaves)",
+   "severity": "medium",
+   "scenario": "Publish a strip showing A, B, C, then reorder B after C while notify throttling holds the update. Before publication, F6 from A uses getChildren's truth order and jumps to C, skipping B in the order still shown. The same traversal mixes published node state and rects with truth membership.",
+   "fix": [
+    "src/focus/resolve.ts"
+   ],
+   "size": "function",
+   "cause": "navigation mixes published and truth child order",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "One store's navigation policy suppresses the policy of another store",
+   "where": "src/focus/resolve.ts:173 (resolveNavigation)",
+   "severity": "low",
+   "scenario": "A host links two independent workspaces and has A's navigation policy delegate to resolveNavigation on workspace B. B's policy deliberately refuses the move, but its policy is skipped and B returns its geometric answer while A's policy is running.",
+   "size": "function",
+   "cause": "global policy recursion guard",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/focus/resolve.ts"
+   ]
+  },
+  {
+   "id": "D11",
+   "claim": "Whitespace-only titles suppress the accessible name fallback",
+   "where": "src/focus/name.ts:13 (accessibleName)",
+   "severity": "low",
+   "scenario": "A pane title supplied by a user is a single space. The React pane wrapper receives a blank aria-label and structural announcements use the blank title, even though the pane has a kind and sibling position to identify it.",
+   "size": "line",
+   "cause": "raw string length used to decide whether a title is present",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/focus/name.ts"
+   ]
+  },
+  {
+   "id": "D12",
+   "claim": "The public NavIntent documentation promises traversal between groups",
+   "where": "src/focus/types.ts:11 (NavIntent)",
+   "severity": "medium",
+   "scenario": "A host follows the documented document-order behavior and binds next to advance from the last pane in one group to the first pane in the next group. The resolver returns null at the sibling boundary, even though there is a next pane in document order. The resolver's tests explicitly expect sibling traversal.",
+   "size": "function",
+   "cause": "public intent documentation describes a wider traversal than implemented",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/focus/resolve.ts"
+   ]
+  },
+  {
+   "id": "D13",
+   "claim": "A strategy override can send keyboard focus to an unplaced pane",
+   "where": "src/focus/resolve.ts:111 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "A strategy with a capacity limit places A and B and leaves C unplaced. Its directional override chooses C by item order. C still has a visible lifecycle and focus capability, so the resolver accepts it and the keyboard binding moves model focus to C. C has no wrapper or geometry to present focus, while a geometric fallback from A can still reach B.",
+   "size": "function",
+   "cause": "override target validation ignores placement",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/focus/successor.ts"
+   ]
+  },
+  {
+   "id": "D14",
+   "claim": "An unchanged reorder is announced as a move",
+   "where": "src/focus/announcer.ts:59 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "Focus a pane pinned at position 2, then request a reorder to its current index. The pinned path in reorderInParent emits node.reordered even when fromIndex and toIndex are equal. The announcer says the pane moved to position 2 although it stayed there.",
+   "size": "line",
+   "cause": "reorder listener ignores the old index",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   },
+   "fix": [
+    "src/focus/announcer.ts"
+   ]
+  },
+  {
+   "id": "D15",
+   "claim": "Reverse focus cycling skips panes when focusing a pane raises it and reorders the ring",
+   "where": "src/focus/resolve.ts:136 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "Put A, B, and C in a desktop with raise: 'focus'. Focus C in order A, B, C and repeatedly press Shift+F6. The first press focuses B and raises it, giving A, C, B. The second focuses C and restores A, B, C. The cycle alternates between B and C indefinitely even though A remains visible.",
+   "fix": [
+    "src/store.ts"
+   ],
+   "size": "design",
+   "cause": "focus cycle order doubles as stacking order",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Backward cycling from a source outside the ring enters at the forward end instead of the last pane",
+   "where": "src/focus/resolve.ts:139 (builtinResolve)",
+   "severity": "low",
+   "scenario": "Focus the wrapper of a recursive panel that contains two navigable leaves A and B. The wrapper itself is absent from the leaf ring. Both F6 and Shift+F6 choose A, even though backward entry should reach the last leaf, B.",
+   "size": "line",
+   "cause": "shared entry index for both directions",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/focus/resolve.ts"
+   ]
+  },
+  {
+   "id": "D17",
+   "claim": "A navigation strategy receives hidden panes among its items",
+   "where": "src/focus/resolve.ts:96 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "A custom grid strategy computes a neighbor from the same item sequence it packs in layout. With child order A, hidden B, C, and D and two columns, layout packs A and C in its first row and D below A. A Down navigation hook recomputes against A, B, C, and D and returns C instead of D. C passes focus validation, so geometry never corrects the decision.",
+   "size": "function",
+   "cause": "navigation bypasses layout's visible-item projection",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/focus/resolve.ts"
+   ]
+  },
+  {
+   "id": "D18",
+   "claim": "Navigation leaves out an empty pane that layout opened for the current drag",
+   "where": "src/focus/navigable.ts:46 (navigableLeaves)",
+   "severity": "low",
+   "scenario": "Use collapse({ dragTo: 32 }) on an empty focusable sidebar that accepts the dragged item. The React ContainerHost receives the active drag and lays out the sidebar at 32 pixels. The navigation walk asks the same policy without the drag and discards the sidebar before checking its current positive geometry.",
+   "fix": [
+    "src/focus/resolve.ts",
+    "src/react/focus/FocusProvider.tsx",
+    "src/focus/navigable.ts"
+   ],
+   "size": "design",
+   "cause": "collapse policy called without the layout's drag input",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "A focus raise is announced as a separate pane move",
+   "where": "src/focus/announcer.ts:59 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "Enable raise: 'focus' on a desktop with several panes and use an arrow key to focus one below the top of the stack. focusNode first changes focus, then emits node.reordered for the raise. The announcer also says the newly focused pane \"moved to position N of N\", even though keyboard navigation changed focus and the pane's screen rect stayed fixed.",
+   "fix": [
+    "src/store.ts"
+   ],
+   "size": "design",
+   "cause": "raise and structural reorder share an indistinguishable event",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Bulk reordering that moves the focused pane produces no announcement",
+   "where": "src/focus/announcer.ts:59 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "Focus A in the order [A, B], then call setChildOrder(parent, [B, A]). The focused pane visibly moves to position 2, but the setter emits no node.reordered event and the live region stays silent. Calling reorderInParent(A, 1) for the equivalent change announces the move.",
+   "fix": [
+    "src/store.ts",
+    "src/focus/announcer.ts"
+   ],
+   "size": "design",
+   "cause": "bulk order changes lack an announcement event",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Move announcements count siblings the layout withholds, so the spoken position and total are wrong",
+   "where": "src/focus/announcer.ts:21 (positionIn)",
+   "severity": "low",
+   "scenario": "Reorder a focused pane in a stack while its activeId stays fixed. The other tabs' panel nodes retain visible lifecycle state but get no placements. The announcement reports the pane's position among all tabs even though the position helper promises to count siblings that pane navigation reaches.",
+   "fix": [
+    "src/focus/announcer.ts",
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "design",
+   "cause": "lifecycle state substitutes for layout visibility",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "lines": 470
+}
