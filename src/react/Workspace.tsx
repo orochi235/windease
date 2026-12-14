@@ -263,11 +263,13 @@ export function Workspace({
     [],
   );
   const onActiveChange = useCallback((id: string | null) => setDragging(id !== null), []);
-  const permitsReveal = useCallback(
-    (affordance: WorkspaceLayout['affordances'][number]) =>
-      canCommitWorkspaceReveal(store, affordance.meta as WorkspaceSeam),
-    [store],
-  );
+  const permitsReveal = useCallback((affordance: WorkspaceLayout['affordances'][number]) => {
+    const held = affordance.meta as WorkspaceSeam | undefined;
+    const id = affordance.reveal?.id as NodeId | undefined;
+    return (
+      held !== undefined && id !== undefined && canCommitWorkspaceReveal(latest.current, held, id)
+    );
+  }, []);
   const shared = useMemo(() => ({ layout, armedId }), [layout, armedId]);
   const heldHeight = zoomed ? unzoomedHeight.current : 0;
   const existingMin = style?.minHeight;

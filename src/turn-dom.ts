@@ -29,8 +29,8 @@ export function driveWithRaf(store: Store): () => void {
     frame = requestAnimationFrame(step);
   };
 
-  const unsubscribe = store.events.on('turn.started', () => schedule());
-  schedule();
+  const unsubscribe = store.events.on('turn.started', schedule);
+  if (store.hasPendingTurns()) schedule();
 
   return () => {
     stopped = true;
