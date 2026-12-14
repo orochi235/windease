@@ -183,6 +183,12 @@ export function useContainerLayout(
     return () => host.destroy();
   }, [host]);
 
+  const dragController = useContext(DragContext);
+  useEffect(() => {
+    if (!host || !dragController) return;
+    return dragController.registerNaturalSizeReader(parentId, (id) => host.naturalSize(id));
+  }, [dragController, host, parentId]);
+
   const fixedW = fixedViewport?.w;
   const fixedH = fixedViewport?.h;
   const fixed = fixedW !== undefined && fixedH !== undefined;
@@ -212,7 +218,6 @@ export function useContainerLayout(
   // A collapse policy may open an empty child for a drag, which only the drag
   // controller knows about. The host compares by identity and the controller
   // holds one object per drag, so the hover samples in between cost nothing.
-  const dragController = useContext(DragContext);
   useEffect(() => {
     if (!host || !dragController || !store.collapsePolicy) return;
     host.setDrag(dragController.collapseDrag());

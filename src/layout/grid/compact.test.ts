@@ -61,6 +61,16 @@ describe("gridStrategy — compact: 'up'", () => {
     expect(r.unplaced).toEqual(['open']);
   });
 
+  it('breaks a compact tie by child order when a later pane is pinned', () => {
+    const items = [
+      at('first', { row: 0, col: 0 }),
+      { id: 'next', placement: { cell: { row: 0, col: 0 }, pinned: 1 } },
+    ];
+    const result = run(items, { ...OPTS, cols: 2, maxRows: 1 });
+    expect([...result.placements.keys()]).toEqual(['first']);
+    expect(result.unplaced).toEqual(['next']);
+  });
+
   it('leaves the rows alone without compact', () => {
     const { compact: _, ...plain } = OPTS;
     expect(cells([at('a', { col: 1, row: 5 })], plain)).toEqual({ a: [1, 5] });

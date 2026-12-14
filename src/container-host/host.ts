@@ -2,6 +2,7 @@ import type { CollapseDrag } from '../collapse.js';
 import type {
   LayoutEvent,
   LayoutPreview,
+  Size,
   StrategyCommand,
   StrategyRegistry,
 } from '../layout-types.js';
@@ -92,6 +93,11 @@ export class ContainerHost {
    */
   setNaturalSize(id: NodeId, size: { w: number; h: number } | null): void {
     writeNatural(this.#s, String(id), size);
+  }
+
+  /** The latest content measurement for this child, in layout pixels. */
+  naturalSize(id: NodeId): Size | undefined {
+    return this.#s.natural.get(String(id));
   }
 
   /**

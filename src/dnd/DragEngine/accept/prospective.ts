@@ -13,7 +13,7 @@ export interface PlacementProjection {
 
 /** The visible children in the order and placement the committed drop would use. */
 export function prospectiveItems(
-  world: Pick<DropWorld, 'store'>,
+  world: Pick<DropWorld, 'store' | 'naturalSizeOf'>,
   targetId: NodeId,
   draggingId: NodeId,
   drop?: DropCandidate,
@@ -45,6 +45,11 @@ export function prospectiveItems(
     if (child?.lifecycle.state !== 'visible') continue;
     const item = nodeToLayoutItem(child) as AcceptItem;
     if (id === draggingId) {
+      const parentId = child.membership?.parentId;
+      if (parentId !== undefined && item.hints?.sizing && !drop?.tear) {
+        const natural = world.naturalSizeOf?.(parentId, id);
+        if (natural) item.natural = natural;
+      }
       const placement = { ...placementOf(item) };
       // Ordinary flow moves release the old grid cell, even in the same parent.
       delete placement.cell;
