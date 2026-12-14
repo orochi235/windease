@@ -8,27 +8,15 @@ section below.
 
 ## Unreleased
 
-### Breaking changes
+### Drag input fixes
 
-- `createNode` requires `parentId` when a placement is supplied. Call
-  `store.setPinned` after registering a child to hold it at an index.
-- Custom strategy affordance handlers return placement patches for the host
-  to apply. Controlled placement proposals never appear in store events.
-
-### Fixed
-
-- Container hosts refresh immediately after strategy changes and release
-  their pointer, scroll, sizing, and placement bindings during teardown.
-- Affordance dispatch reads the same pointer and child data as layout.
-  Resizes leave all children alone when a child they would resize is locked.
-  An unavailable split preview leaves ordinary layout visible, and changes
-  to split options update the preview at a stationary pointer.
-- Close requests respect a pending hide or removal. Registered children
-  waiting to show allow their parent to collapse, and policies can consult
-  independent containers during a collapse lookup.
-- Hosts report pointer positions in layout pixels at any scale, retain scroll
-  while their strategy is unavailable, and run arrival hooks once under React
-  StrictMode. Arrivals use the current strategy even before it publishes.
+- Dragging follows the pointer that began the gesture, cleans up input guards
+  on cancellation, and keeps the final release position. Touch-scroll grips
+  leave scrolling enabled, nested grips keep their own gestures, and custom
+  grips suppress browser-native dragging inside the handle.
+- Drop targets follow replaced elements and use geometry from before the
+  preview, adjusted as the container scrolls. Stack tabs reflect the pane
+  actually shown, including when another pane is hidden or zoomed.
 
 ### Layout fixes
 
@@ -112,6 +100,28 @@ section below.
 - Zone titles render with the default preset. Preset panes can raise on click,
   show their current accessible names, and draw at their declared rotation.
   Imperative Zone panes participate in keyboard focus.
+
+### Breaking changes
+
+- `createNode` requires `parentId` when a placement is supplied. Call
+  `store.setPinned` after registering a child to hold it at an index.
+- Custom strategy affordance handlers return placement patches for the host
+  to apply. Controlled placement proposals never appear in store events.
+
+### Fixed
+
+- Container hosts refresh immediately after strategy changes and release
+  their pointer, scroll, sizing, and placement bindings during teardown.
+- Affordance dispatch reads the same pointer and child data as layout.
+  Resizes leave all children alone when a child they would resize is locked.
+  An unavailable split preview leaves ordinary layout visible, and changes
+  to split options update the preview at a stationary pointer.
+- Close requests respect a pending hide or removal. Registered children
+  waiting to show allow their parent to collapse, and policies can consult
+  independent containers during a collapse lookup.
+- Hosts report pointer positions in layout pixels at any scale, retain scroll
+  while their strategy is unavailable, and run arrival hooks once under React
+  StrictMode. Arrivals use the current strategy even before it publishes.
 
 ## 2.5.0
 

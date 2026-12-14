@@ -191,9 +191,13 @@ describe("touchScroll: 'hold'", () => {
     up();
   });
 
-  it('touchScroll: true keeps the travel threshold, with no hold', () => {
+  it('touchScroll: true leaves touch input to scrolling and keeps the mouse threshold', () => {
     const { getByTestId, controller } = tree(true);
     down(getByTestId('row-a'), 'touch');
+    move(10, 30);
+    expect(controller().state()).toBeNull();
+    up(10, 30);
+    down(getByTestId('row-a'), 'mouse');
     move(10, 30);
     expect(controller().state()?.draggingId).toBe('a');
     up(10, 30);

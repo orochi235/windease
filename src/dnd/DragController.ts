@@ -201,10 +201,11 @@ export class DragController {
 
   /** Start dragging `sourceId`. Pass the `pointerId` of the press that began
    *  it, so another pointer's release elsewhere does not end it. */
-  tryBegin(sourceId: NodeId, options?: { pointerId?: number }): boolean {
+  tryBegin(sourceId: NodeId, options?: { pointerId?: number; cursor?: Point }): boolean {
+    if (this.state()) return false;
     // Set first: the engine notifies subscribers, which bind the safety net, inside tryBegin.
     this.pointerId = options?.pointerId;
-    if (this.engine.tryBegin(sourceId)) return true;
+    if (this.engine.tryBegin(sourceId, options?.cursor)) return true;
     if (!this.state()) this.pointerId = undefined;
     return false;
   }
@@ -254,19 +255,23 @@ export class DragController {
    *  browser edge cases). Without this fallback, a missed pointerup leaves
    *  the controller permanently active — ghost stuck, future drags rejected. */
   private bindWindowUp(): void {
-    this.unbindRelease ??= watchRelease(this.pointerId, {
-      up: (event) => {
-        if (!this.state()) return;
-        trace('dnd', 'window pointerup safety net fired — dispatching drop');
-        this.drop({ x: event.clientX, y: event.clientY });
+    this.unbindRelease ??= watchRelease(
+      this.pointerId,
+      {
+        up: (event) => {
+          if (!this.state()) return;
+          trace('dnd', 'window pointerup safety net fired — dispatching drop');
+          this.drop({ x: event.clientX, y: event.clientY });
+        },
+        // The browser took the pointer away (a scroll, a system gesture), which
+        // the user did not mean as a release, so nothing commits.
+        cancel: () => {
+          if (!this.state()) return;
+          trace('dnd', 'window pointercancel safety net fired — dispatching cancel');
+          this.cancel('outside');
+        },
       },
-      // The browser took the pointer away (a scroll, a system gesture), which
-      // the user did not mean as a release, so nothing commits.
-      cancel: () => {
-        if (!this.state()) return;
-        trace('dnd', 'window pointercancel safety net fired — dispatching cancel');
-        this.cancel('outside');
-      },
-    });
+      { capture: true },
+    );
   }
 }

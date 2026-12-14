@@ -48,10 +48,12 @@ export function trackPress(
   start: PressStart,
   threshold: number,
   options?: TrackPressOptions,
-): void {
-  const hasWindow = typeof window !== 'undefined';
+): () => void {
+  if (typeof window === 'undefined') return () => {};
   let begun = false;
+  let stopped = false;
   let hold: TouchHold | null = null;
+  let unbindState: (() => void) | null = null;
   let releaseGuard: (() => void) | null = null;
   let releaseClaim: (() => void) | null = null;
   let touchId: number | undefined;
@@ -59,7 +61,7 @@ export function trackPress(
   const onTouchStart = (event: TouchEvent) => {
     // Pointer IDs and Touch identifiers are separate. The touch at the
     // initiating press coordinates is the one that may claim its moves.
-    const touch = Array.from(event.changedTouches).find(
+    const touch = Array.from(event.changedTouches ?? []).find(
       (touch) =>
         Math.abs(touch.clientX - start.clientX) < 1 && Math.abs(touch.clientY - start.clientY) < 1,
     );
@@ -70,22 +72,35 @@ export function trackPress(
 
   const same = (e: PointerEvent) =>
     e.pointerId === undefined || start.pointerId === undefined || e.pointerId === start.pointerId;
-  const ours = () => controller.state()?.draggingId === nodeId;
+  const ours = () => !stopped && begun && controller.state()?.draggingId === nodeId;
 
-  const begin = (): boolean => {
-    const options = start.pointerId === undefined ? undefined : { pointerId: start.pointerId };
-    if (!controller.tryBegin(nodeId, options)) return false;
+  const begin = (x: number, y: number): boolean => {
+    const options = {
+      cursor: { x, y },
+      ...(start.pointerId !== undefined ? { pointerId: start.pointerId } : {}),
+    };
+    if (
+      stopped ||
+      !controller.tryBegin(nodeId, options) ||
+      controller.state()?.draggingId !== nodeId
+    )
+      return false;
     begun = true;
-    if (hasWindow) {
-      window.getSelection?.()?.removeAllRanges();
-      window.addEventListener('selectstart', preventDefault);
-    }
+    unbindState = controller.subscribe((state) => {
+      if (!state || state.draggingId !== nodeId) stop('drag ended');
+    });
+    window.getSelection?.()?.removeAllRanges();
+    window.addEventListener('selectstart', preventDefault);
     return true;
   };
 
   let unbindRelease: (() => void) | null = null;
-  const stop = () => {
-    if (!hasWindow) return;
+  const stop = (reason: string) => {
+    if (stopped) return;
+    stopped = true;
+    hold?.cancel(reason);
+    unbindState?.();
+    unbindState = null;
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('touchstart', onTouchStart, true);
     unbindRelease?.();
@@ -99,70 +114,76 @@ export function trackPress(
   };
 
   const onMove = (e: PointerEvent) => {
-    if (!same(e)) return;
+    if (stopped || !same(e)) return;
     if (hold) {
-      if (!hold.move(e.clientX, e.clientY)) stop();
+      if (!hold.move(e.clientX, e.clientY)) stop('left to scroll');
       if (!begun) return;
     } else if (!begun) {
       const traveled = Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY);
       if (traveled < threshold) return;
       trace('dnd', `press on ${nodeId} traveled ${traveled.toFixed(1)}px ≥ ${threshold} — drag`);
-      if (!begin()) {
-        stop();
+      if (!begin(e.clientX, e.clientY)) {
+        stop('drag was refused');
         return;
       }
     }
     // Escape, or anything else, may have ended the drag under us.
     if (!ours()) {
-      stop();
+      stop('drag ended');
       return;
     }
     controller.updateHoverByPoint(e.clientX, e.clientY);
   };
 
   const onUp = (e: PointerEvent) => {
-    stop();
-    hold?.cancel('released before the hold — left as a click');
+    const dragging = ours();
+    stop('released before the hold — left as a click');
     if (!begun) {
       if (!hold) trace('dnd', `press on ${nodeId} released under the threshold — left as a click`);
       return;
     }
-    if (!ours()) return;
+    if (!dragging) return;
     trace('dnd', `pointerUp at (${e.clientX},${e.clientY}) — dispatching drop`);
     controller.drop({ x: e.clientX, y: e.clientY });
     swallowNextClick();
   };
 
   const onCancel = () => {
-    stop();
-    hold?.cancel('pointercancel — the browser scrolled');
-    if (begun && ours()) {
+    const dragging = ours();
+    stop('pointercancel — the browser scrolled');
+    if (dragging) {
       trace('dnd', 'pointerCancel — dispatching cancel');
       controller.cancel('outside');
     }
   };
 
+  window.addEventListener('pointermove', onMove);
+  // Register before even an immediate drag begins, so this handles the
+  // release and consumes the click before the controller's fallback.
+  unbindRelease = watchRelease(start.pointerId, { up: onUp, cancel: onCancel }, { capture: true });
   if (options?.touchHold && start.pointerType === 'touch') {
     hold = startTouchHold(
       start.clientX,
       start.clientY,
       () => {
-        if (!begin()) {
-          stop();
+        if (!begin(start.clientX, start.clientY)) {
+          stop('drag was refused');
           return;
         }
         releaseClaim = claimTouchMoves(touchId);
       },
       { ...options.touchHold, label: String(nodeId) },
     );
-    if (hasWindow) {
-      releaseGuard = retainTouchMoveGuard();
-      window.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
-      // A long press is the browser's context menu gesture too.
-      window.addEventListener('contextmenu', preventDefault);
-    }
-  } else if (threshold <= 0 && !begin()) return;
-  if (!hasWindow) return;
-  window.addEventListener('pointermove', onMove);
-  unbindRelease = watchRelease(start.pointerId, { up: onUp, cancel: onCancel });
+    releaseGuard = retainTouchMoveGuard();
+    window.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
+    // A long press is the browser's context menu gesture too.
+    window.addEventListener('contextmenu', preventDefault);
+  } else if (threshold <= 0 && !begin(start.clientX, start.clientY)) {
+    stop('drag was refused');
+  }
+  return () => {
+    // Once active, the controller owns the drag even if its chrome moves
+    // into a preview and unmounts. Only a pending press belongs to the grip.
+    if (!begun) stop('press owner unmounted');
+  };
 }

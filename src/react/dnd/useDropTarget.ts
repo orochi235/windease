@@ -1,7 +1,32 @@
-import { type RefObject, useContext, useEffect } from 'react';
+import { type RefObject, useCallback, useContext, useEffect, useRef } from 'react';
 import type { AcceptPolicy } from '../../dnd/DragEngine.js';
 import type { DropIntent, NodeId } from '../../index.js';
 import { DragContext } from './DragProvider.js';
+
+/** Track the committed element, even when a stable ref starts pointing to a replacement. */
+export function useDropRegistration(
+  ref: RefObject<Element | null>,
+  register: (el: Element) => (() => void) | undefined,
+): void {
+  const binding = useRef<{
+    element: Element;
+    register: typeof register;
+    dispose: (() => void) | undefined;
+  } | null>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (binding.current?.element === element && binding.current.register === register) return;
+    binding.current?.dispose?.();
+    binding.current = element ? { element, register, dispose: register(element) } : null;
+  });
+  useEffect(
+    () => () => {
+      binding.current?.dispose?.();
+      binding.current = null;
+    },
+    [],
+  );
+}
 
 /** Options for {@link useDropTarget}. */
 export interface UseDropTargetOptions {
@@ -45,21 +70,23 @@ export function useDropTarget(
   if (enabled !== false && !controller) {
     throw new Error('useDropTarget requires a <DragProvider> ancestor');
   }
-  useEffect(() => {
-    if (enabled === false) return;
-    if (!controller) return;
-    const el = ref.current;
-    if (!el) return;
-    return controller.registerDropTarget(
-      nodeId,
-      el,
-      acceptPolicy || getInsertionIndex || getDropIntent
-        ? {
-            ...(acceptPolicy ? { acceptPolicy } : {}),
-            ...(getInsertionIndex ? { getInsertionIndex } : {}),
-            ...(getDropIntent ? { getDropIntent } : {}),
-          }
-        : undefined,
-    );
-  }, [controller, nodeId, ref, enabled, acceptPolicy, getInsertionIndex, getDropIntent]);
+  const register = useCallback(
+    (el: Element) => {
+      if (enabled === false) return;
+      if (!controller) return;
+      return controller.registerDropTarget(
+        nodeId,
+        el,
+        acceptPolicy || getInsertionIndex || getDropIntent
+          ? {
+              ...(acceptPolicy ? { acceptPolicy } : {}),
+              ...(getInsertionIndex ? { getInsertionIndex } : {}),
+              ...(getDropIntent ? { getDropIntent } : {}),
+            }
+          : undefined,
+      );
+    },
+    [controller, nodeId, enabled, acceptPolicy, getInsertionIndex, getDropIntent],
+  );
+  useDropRegistration(ref, register);
 }

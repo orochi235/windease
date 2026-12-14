@@ -10,6 +10,6 @@ import type { DragEvent as ReactDragEvent } from 'react';
  *
  * @internal
  */
-export function preventNativeDrag(event: ReactDragEvent<HTMLElement>): void {
+export function preventNativeDrag(event: ReactDragEvent<Element>): void {
   event.preventDefault();
 }
