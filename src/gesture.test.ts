@@ -301,6 +301,43 @@ describe('Gesture — release', () => {
 });
 
 describe('Gesture — undo', () => {
+  it('checks the refreshed target after the undo transaction opens', () => {
+    const first = { id: 'pane', accepted: true };
+    const refreshed = { ...first };
+    const { g, commit } = make<typeof first>({
+      same: (a, b) => a.id === b.id,
+      permits: (target) => target.accepted,
+      undo: {
+        label: () => 'move pane',
+        transact: (apply) => {
+          g.offer(refreshed);
+          apply();
+        },
+      },
+    });
+    g.begin();
+    g.offer(first);
+    expect(g.release()).toBe(true);
+    expect(commit).toHaveBeenCalledExactlyOnceWith(refreshed);
+  });
+
+  it('cancels when opening the undo step revokes permission', () => {
+    let permitted = true;
+    const { g, commit } = make({
+      permits: () => permitted,
+      undo: {
+        label: () => 'move pane',
+        transact: (apply) => {
+          permitted = false;
+          apply();
+        },
+      },
+    });
+    g.begin();
+    g.offer('pane');
+    expect(g.release()).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+  });
   it('runs the commit inside one labeled transaction', () => {
     const events: string[] = [];
     const transact = (fn: () => void, label?: string) => {

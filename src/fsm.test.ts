@@ -51,6 +51,25 @@ describe('Machine', () => {
     expect(subscriber).toHaveBeenCalledOnce();
   });
 
+  it('delivers only transitions accepted after a subscription in an entry hook', () => {
+    const subscriber = vi.fn();
+    const machine = new Machine<S, E>({
+      ...def,
+      onEnter: {
+        b: (m) => {
+          m.send('go');
+        },
+        c: (m) => {
+          m.subscribe(subscriber);
+        },
+      },
+    });
+    machine.send('go');
+    expect(subscriber).not.toHaveBeenCalled();
+    machine.send('back');
+    expect(subscriber).toHaveBeenCalledWith('b', 'c', 'back');
+  });
+
   it('starts in initial state', () => {
     const m = new Machine<S, E>(def);
     expect(m.state).toBe('a');

@@ -244,6 +244,13 @@ export function splitInto(
     store.unpin(sourceId, force);
     store.unpin(ontoId, force);
     if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
+    const parent = store.getNodeTruth(parentId)?.container;
+    if (
+      parent?.strategyId === 'strip' &&
+      (parent.config as { zoom?: NodeId } | undefined)?.zoom === ontoId
+    ) {
+      store.updateContainerConfig(parentId, { zoom: opts.id }, { force: true });
+    }
   }, 'splitInto');
   trace(
     'store',

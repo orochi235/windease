@@ -8,6 +8,8 @@ section below.
 
 ## 2.6.0
 
+- `Machine.state` is read-only. See [Breaking changes](README.md#breaking-changes).
+
 - `MoveOptions.arrivalPlacement` lets a move write destination placement before
   the destination strategy runs its arrival hook. Cell drops use it to publish
   the destination cell alongside the move.

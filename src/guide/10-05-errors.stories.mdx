@@ -31,7 +31,7 @@ bundling less reliably, and messages are not a contract.
 | `DuplicateNodeError` | `duplicate-id` | id already present; hydrating into a non-empty store |
 | `CapabilityMissingError` | `capability-missing` | needs a capability this node lacks — fix at `createNode` |
 | `CycleError` | `cycle-detected` | a move would make a node its own ancestor |
-| `StrategyRejectionError` | `strategy-rejected` | the target strategy refused via `canAccept` |
+| `StrategyRejectionError` | `strategy-rejected` | available for hosts that choose to throw on a refusal |
 | `LockedError` | `locked` | a `lock` axis forbade it; `axis` names which |
 | `PinIndexError` | `pin-index-out-of-range` | pin index outside the child count |
 | `InvalidThrottlePolicyError` | `invalid-throttle-policy` | bad policy field, at construction |
@@ -57,3 +57,6 @@ Plenty of things decline silently by design: a keyboard move at the edge of the
 tree, `resolveMove` returning `null`, `Machine.send` returning `false`, a policy
 answering `undefined`. Silence is the intended behavior there — do not wrap them
 in try/catch looking for a throw that never comes.
+
+A strategy's `canAccept` refusal is reported as an unsuccessful drop. Read
+the drop result to handle a refused target.

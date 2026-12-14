@@ -64,6 +64,7 @@ export class Gesture<T> {
   private current: GestureState<T> = IDLE;
   private generation = 0;
   private releasing: number | null = null;
+  private reportedArm: T | null = null;
   private readonly listeners = new Set<(state: GestureState<T>) => void>();
 
   constructor(private readonly options: GestureOptions<T>) {}
@@ -86,15 +87,17 @@ export class Gesture<T> {
       trace('dnd', `${name}: begin refused (already active)`);
       return false;
     }
+    const previousGeneration = this.generation;
     const reason = refuse?.() ?? null;
+    if (this.generation !== previousGeneration || this.current.active) return false;
     if (reason !== null) {
       trace('dnd', `${name}: begin refused (${reason})`);
       return false;
     }
     trace('dnd', `${name}: begin`);
-    this.generation++;
+    const generation = ++this.generation;
     this.set({ active: true, armed: null, message: '' });
-    return true;
+    return this.isCurrent(generation);
   }
 
   /** Arm `target`, or disarm with null. Answers whether it is armed now. */
@@ -115,10 +118,17 @@ export class Gesture<T> {
       const offered = { active: true, armed: next, message };
       this.set(offered);
       if (this.current !== offered) return false;
-      if (changed) this.options.onArm?.(next);
-      return this.current === offered && next !== null;
     }
-    return next !== null;
+    const offered = this.current;
+    const reported = this.reportedArm;
+    const reportChanged =
+      next === null || reported === null ? next !== reported : !same(reported, next);
+    if (this.current !== offered) return false;
+    if (reportChanged) {
+      this.reportedArm = next;
+      this.options.onArm?.(next);
+    }
+    return this.current === offered && next !== null;
   }
 
   /** Commit the armed target, if any, and end. Answers whether it committed. */
@@ -130,7 +140,7 @@ export class Gesture<T> {
       this.end('cancel', 'released unarmed');
       return false;
     }
-    const { name, permits, commit, undo } = this.options;
+    const { name, permits, commit, undo, same = Object.is } = this.options;
     let committed = false;
     this.releasing = generation;
     try {
@@ -138,8 +148,13 @@ export class Gesture<T> {
         trace('dnd', `${name}: commit ${this.show(target)}`);
         const label = undo?.label(target);
         const apply = () => {
-          if (!this.isCurrent(generation) || this.current.armed !== target) return;
-          commit(target);
+          const current = this.current;
+          const armed = current.armed;
+          if (!this.isCurrent(generation) || armed === null || !same(target, armed)) return;
+          if (this.current !== current || this.releasing !== generation || committed) return;
+          if (permits && !permits(armed)) return;
+          if (this.current !== current || this.releasing !== generation) return;
+          commit(armed);
           committed = true;
         };
         if (undo && label !== undefined) undo.transact(apply, label);
@@ -176,15 +191,18 @@ export class Gesture<T> {
   }
 
   private end(how: GestureEnd, reason?: string): void {
-    const wasArmed = this.current.armed !== null;
+    const wasArmed = this.current.armed !== null || this.reportedArm !== null;
+    this.reportedArm = null;
+    this.current = IDLE;
+    const generation = this.generation;
     if (how === 'cancel') trace('dnd', `${this.options.name}: cancel (${reason})`);
     try {
-      this.set(IDLE);
+      if (wasArmed) this.options.onArm?.(null);
     } finally {
       try {
-        if (wasArmed) this.options.onArm?.(null);
-      } finally {
         this.options.onEnd?.(how);
+      } finally {
+        if (this.generation === generation) this.notify(IDLE);
       }
     }
   }
@@ -205,6 +223,10 @@ export class Gesture<T> {
 
   private set(next: GestureState<T>): void {
     this.current = next;
+    this.notify(next);
+  }
+
+  private notify(next: GestureState<T>): void {
     for (const fn of [...this.listeners]) {
       if (this.current !== next) break;
       try {

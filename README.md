@@ -500,7 +500,8 @@ be asked again when the toggle flips; for a sidebar the user opens and shuts by
 hand, use [Collapsing a pane](#collapsing-a-pane).
 
 Headless, the drag is an input like any other: `host.setDrag({ ids, accepts })`
-on a `ContainerHost`, or the last argument of `runStrategyForContainer`.
+on a `ContainerHost`, or the argument immediately before the optional split
+strategy in `runStrategyForContainer`.
 
 ## When panes leave room
 
@@ -2719,6 +2720,9 @@ A machine's subscribers see nested transitions in the order the machine
 accepted them, so a `send` from inside a subscriber returns before the
 other subscribers hear about it. Read the machine's state in the subscriber
 rather than after the nested `send`.
+
+`Machine.state` is read-only. Use `machine.send(event)` to change the state
+through its transition table and notify subscribers.
 
 `runStrategyForContainer` projects a split request only when you pass the
 split strategy as its new optional argument. Without it, the request gets

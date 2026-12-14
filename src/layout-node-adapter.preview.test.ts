@@ -7,6 +7,52 @@ import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 
 describe('runStrategyForContainer — preview', () => {
+  it.each(['pinned target', 'pruning source parent'] as const)(
+    'keeps the split preview in the committed slot with a %s',
+    (scenario) => {
+      const store = new Store();
+      const parent = asNodeId('parent');
+      const group = asNodeId('group');
+      const source = asNodeId('source');
+      const target = asNodeId('target');
+      const wrapper = asNodeId('wrapper');
+      const config = { axis: 'x', fill: true, gap: 0 };
+      const pruning = scenario === 'pruning source parent';
+      store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config } }));
+      if (pruning) {
+        store.registerNode(
+          createNode({ id: group, parentId: parent, container: { strategyId: 'strip', config } }),
+        );
+        store.showNode(group);
+        store.setAutoPrune(group, true);
+      }
+      for (const id of [source, target, asNodeId('extra-a'), asNodeId('extra-b')]) {
+        store.registerNode(createNode({ id, parentId: pruning && id === source ? group : parent }));
+        store.showNode(id);
+      }
+      if (!pruning) store.setPinned(target, 1);
+      const split = { ontoId: target, axis: 'y', edge: 'start' } as const;
+      const viewport = { w: 300, h: 100 };
+      const proposed = runStrategyForContainer(
+        store,
+        parent,
+        viewport,
+        stripStrategy,
+        undefined,
+        { insertId: source, cursor: { x: 0, y: 0 }, split },
+        undefined,
+        undefined,
+        undefined,
+        stripStrategy,
+      );
+      store.splitInto(source, target, { ...split, id: wrapper });
+      const committed = runStrategyForContainer(store, parent, viewport, stripStrategy, undefined);
+      const slot = committed.placements.get(wrapper);
+      expect(proposed.isPreview).toBe(true);
+      expect(proposed.placements.has(group)).toBe(false);
+      expect(proposed.placements.get(target)).toMatchObject({ x: slot?.x, w: slot?.w });
+    },
+  );
   it('keeps the ordinary layout when no split strategy is supplied', () => {
     const store = new Store();
     const parent = asNodeId('parent');
