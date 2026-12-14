@@ -1,0 +1,176 @@
+{
+ "run": 75,
+ "areas": [
+  {
+   "area": "core.view-workspace",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 10,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5ebc0de705c87c1f1f44820d0cfa43becf1ef44b",
+     "defects": [
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx",
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/store/store.ts",
+        "src/store/turn.ts"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/view.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] (scour): fixed e65c97b52b (guided)",
+       "sha": "e65c97b52b"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] (scour): fixed e65c97b52b (guided)",
+       "sha": "e65c97b52b"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] (scour): fixed e65c97b52b (guided)",
+       "sha": "e65c97b52b"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] (scour): fixed e65c97b52b (guided)",
+       "sha": "e65c97b52b"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] (scour): fixed e65c97b52b (guided)",
+       "sha": "e65c97b52b"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] (scour): fixed e65c97b52b (guided)",
+       "sha": "e65c97b52b"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] (scour): fixed 57dc5492bb (guided)",
+       "sha": "57dc5492bb"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] (scour): fixed 57dc5492bb (guided)",
+       "sha": "57dc5492bb"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] (scour): fixed e65c97b52b (guided)",
+       "sha": "e65c97b52b"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] (scour): fixed e65c97b52b (guided)",
+       "sha": "e65c97b52b"
+      }
+     ],
+     "commits": 41,
+     "branch": "scour75-core.view-workspace-b1",
+     "verify": {
+      "ok": true,
+      "files": 17,
+      "testFiles": {
+       "failed": 0,
+       "passed": 171,
+       "total": 171
+      },
+      "tip": "211b7f6ab15ef55447cfce3df810fea88aa077c5"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 20.677316666666666,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "5ebc0de705c87c1f1f44820d0cfa43becf1ef44b",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T19:59:11.122Z",
+ "relanded": "2026-12-14T20:19:52.031Z"
+}
