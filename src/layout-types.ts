@@ -644,6 +644,8 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     container: Size;
     options: Record<string, unknown>;
     point: { x: number; y: number };
+    /** The hover point used to draw the layout, when pointer tracking is active. */
+    pointer?: { x: number; y: number };
     sourceId?: string;
     /** Layout data when the dragged child currently belongs to another container. */
     insertItem?: LayoutItem;

@@ -28,6 +28,7 @@ export function cellAt(
     container: viewport,
     options: (container.config ?? {}) as Record<string, unknown>,
     point,
+    ...(s.pointer ? { pointer: s.pointer } : {}),
     ...(sourceId !== undefined ? { sourceId } : {}),
     ...(incoming ? { insertItem: incoming } : {}),
     state: container.state,

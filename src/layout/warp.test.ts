@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { createNode } from '../constructors.js';
+import { ContainerHost } from '../container-host/index.js';
 import { WindeaseError } from '../errors.js';
 import type {
   LayoutEvent,
@@ -8,6 +10,9 @@ import type {
   Rect,
   Size,
 } from '../layout-types.js';
+import { asNodeId } from '../node.js';
+import { Store } from '../store/index.js';
+import { desktopStrategy } from './desktop/index.js';
 import { gridStrategy } from './grid/index.js';
 import { stripStrategy } from './strip/index.js';
 import { bow, mergeChannels, type Pass, type Point, swell, tilt, warp } from './warp.js';
@@ -524,5 +529,133 @@ describe('warp', () => {
     });
     expect(out.placements.size).toBe(0);
     expect(out.affordances).toEqual([]);
+  });
+});
+
+describe('warp uses the geometry that is drawn', () => {
+  it('magnifies a turned drawing with its swell footprint', () => {
+    const strategy = warp(stripStrategy, [swell({ gain: 2 })]);
+    const input = {
+      items: [{ id: 'card', hints: { preferredSize: { w: 100, h: 60 }, turn: 90 } }],
+      container: CONTAINER,
+      state: undefined,
+      options: { crossAlign: 'start' },
+    };
+    const flat = strategy.layout(input).placements.get('card')!;
+    const risen = strategy.layout({ ...input, pointer: { x: 30, y: 50 } }).placements.get('card')!;
+    expect(risen.w).toBeGreaterThan(flat.w);
+    expect(risen.turn!.w).toBeGreaterThan(flat.turn!.w);
+    expect(risen.turn!.h).toBeCloseTo(risen.w);
+  });
+
+  it('inverts a drop against the actual lifted cell rectangle', () => {
+    const strategy = warp(gridStrategy, [swell({ reach: 120, lift: 28 })]);
+    const items = [
+      { id: 'drag', placement: { cell: { col: 0, row: 0 } } },
+      { id: 'other', placement: { cell: { col: 1, row: 1 } } },
+    ];
+    const point = { x: 1, y: 80 };
+    const layout = {
+      items,
+      container: { w: 200, h: 200 },
+      options: { cols: 2, cell: { w: 100, h: 100 } },
+      pointer: point,
+    };
+    const rect = strategy.layout({ ...layout, state: undefined }).placements.get('drag')!;
+    expect(rect.y).toBeLessThan(0);
+    expect(rect.y + rect.h).toBeGreaterThan(80);
+    expect(strategy.cellAt?.({ ...layout, point, sourceId: 'drag' })).toEqual({ col: 0, row: 0 });
+  });
+
+  it('uses the host’s actual hover input instead of the candidate drop point', () => {
+    const zone = asNodeId('zone');
+    const occupied = asNodeId('occupied');
+    const strategy = warp(gridStrategy, [swell({ lift: 40 })]);
+    const store = new Store();
+    store.registerNode(
+      createNode({
+        id: zone,
+        kind: 'zone',
+        container: { strategyId: 'warped-grid', config: { cols: 1, cell: { w: 100, h: 100 } } },
+      }),
+    );
+    store.registerNode(
+      createNode({ id: occupied, parentId: zone, placement: { cell: { col: 0, row: 1 } } }),
+    );
+    store.showNode(occupied);
+    const host = new ContainerHost(store, zone, new Map([['warped-grid', strategy as never]]));
+    host.setViewport({ w: 100, h: 200 });
+    const point = { x: 50, y: 80 };
+    expect(host.cellAt(point)).toEqual({ col: 0, row: 0 });
+    host.setPointer(point);
+    expect(host.cellAt(point)).toBeUndefined();
+    host.destroy();
+  });
+
+  it('does not add scrolling to a clipped desktop while swell is inactive', () => {
+    const desktop = desktopStrategy();
+    const strategy = warp(desktop, [swell({ gain: 2 })]);
+    const items = [{ id: 'window', placement: { x: 350, y: 0, size: { w: 100, h: 80 } } }];
+    const options = { overflowMode: 'clip' };
+    const result = strategy.layout({
+      items,
+      container: CONTAINER,
+      options,
+      state: desktop.initialState(items, options),
+    });
+    expect(result.placements.get('window')).toMatchObject({ x: 350, w: 100 });
+    expect(result.overflow).toBeUndefined();
+  });
+
+  it('applies a desktop window’s tilt transform to its title and resize handles', () => {
+    const desktop = desktopStrategy();
+    const strategy = warp(desktop, [tilt({ tilt: 1 })]);
+    const items = [{ id: 'window', placement: { x: 0, y: 40, size: { w: 100, h: 100 } } }];
+    const options = { drag: true, resizable: true };
+    const result = strategy.layout({
+      items,
+      container: CONTAINER,
+      options,
+      state: desktop.initialState(items, options),
+    });
+    const pane = result.placements.get('window')!;
+    const title = result.affordances.find((a) => a.id === 'desktop:drag:window')!.rect;
+    const east = result.affordances.find((a) => a.id === 'desktop:resize:e:window')!.rect;
+    expect(title.x).toBeCloseTo(pane.x);
+    expect(title.y).toBeCloseTo(pane.y);
+    expect(east.x + east.w).toBeCloseTo(pane.x + pane.w);
+  });
+
+  it('preserves desktop layers regardless of a window’s projected depth', () => {
+    const desktop = desktopStrategy();
+    const strategy = warp(desktop, [tilt({ tilt: 1 })]);
+    const items = [
+      { id: 'top', placement: { layer: 'top', x: 10, y: 60, size: { w: 200, h: 200 } } },
+      { id: 'normal', placement: { x: 0, y: 0, size: { w: 180, h: 100 } } },
+    ];
+    const viewport = { w: 400, h: 400 };
+    const result = strategy.layout({
+      items,
+      container: viewport,
+      options: {},
+      state: desktop.initialState(items),
+    });
+    expect(result.placements.get('top')!.z).toBeGreaterThan(result.placements.get('normal')!.z);
+  });
+
+  it('keeps a strip seam aligned with its shorter tilted pane', () => {
+    const strategy = warp(stripStrategy, [tilt({ tilt: 1 })]);
+    const result = strategy.layout({
+      items: ['a', 'b'].map((id) => ({
+        id,
+        hints: { preferredSize: { w: 100, h: 100 }, aspect: 1 },
+      })),
+      container: CONTAINER,
+      options: { crossAlign: 'start' },
+      state: undefined,
+    });
+    const pane = result.placements.get('a')!;
+    const seam = result.affordances.find((a) => a.childId === 'a')!.rect;
+    expect(seam.x + seam.w / 2).toBeCloseTo(pane.x + pane.w);
   });
 });
