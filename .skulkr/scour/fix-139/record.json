@@ -1,0 +1,57 @@
+{
+ "run": 139,
+ "areas": [
+  {
+   "area": "layout.strip_1",
+   "ledgerCommit": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+   "size": 1,
+   "batches": [
+    {
+     "n": 1,
+     "on": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+     "defects": [
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts",
+        "src/layout/seam-bury.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D53",
+       "verdict": "fixed",
+       "line": "[D53] (scour): fixed 6d52befec1 (guided)",
+       "sha": "6d52befec1"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour139-layout.strip_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "testFiles": {
+       "failed": 0,
+       "passed": 189,
+       "total": 189
+      },
+      "tip": "3026663aafb351aa2d3d75bcf869bb7b78404591"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 4.649583333333333,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T21:54:33.463Z"
+}
