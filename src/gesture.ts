@@ -99,18 +99,25 @@ export class Gesture<T> {
 
   /** Arm `target`, or disarm with null. Answers whether it is armed now. */
   offer(target: T | null): boolean {
-    if (!this.current.active) return false;
+    const initial = this.current;
+    if (!initial.active) return false;
     const { permits, same = Object.is } = this.options;
     const next = target !== null && (permits?.(target) ?? true) ? target : null;
-    const was = this.current.armed;
+    if (this.current !== initial) return false;
+    const was = initial.armed;
     const changed = next === null || was === null ? next !== was : !same(was, next);
-    if (changed) this.trace(next, was);
     const message = this.describe(next);
-    const messageChanged = message !== this.current.message;
+    if (this.current !== initial) return false;
+    if (changed) this.trace(next, was);
+    if (this.current !== initial) return false;
+    const messageChanged = message !== initial.message;
     if (changed || next !== was || messageChanged) {
-      this.set({ active: true, armed: next, message }, changed || messageChanged);
+      const offered = { active: true, armed: next, message };
+      this.set(offered, changed || messageChanged);
+      if (this.current !== offered) return false;
+      if (changed) this.options.onArm?.(next);
+      return this.current === offered && next !== null;
     }
-    if (changed) this.options.onArm?.(next);
     return next !== null;
   }
 
@@ -130,9 +137,13 @@ export class Gesture<T> {
       if ((!permits || permits(target)) && this.isCurrent(generation)) {
         trace('dnd', `${name}: commit ${this.show(target)}`);
         const label = undo?.label(target);
-        if (undo && label !== undefined) undo.transact(() => commit(target), label);
-        else commit(target);
-        committed = true;
+        const apply = () => {
+          if (!this.isCurrent(generation) || this.current.armed !== target) return;
+          commit(target);
+          committed = true;
+        };
+        if (undo && label !== undefined) undo.transact(apply, label);
+        else apply();
       }
     } catch (error) {
       try {
@@ -194,6 +205,14 @@ export class Gesture<T> {
 
   private set(next: GestureState<T>, notify = true): void {
     this.current = next;
-    if (notify) for (const fn of [...this.listeners]) fn(next);
+    if (!notify) return;
+    for (const fn of [...this.listeners]) {
+      if (this.current !== next) break;
+      try {
+        fn(next);
+      } catch (error) {
+        trace('dnd', `${this.options.name}: gesture subscriber threw`, error);
+      }
+    }
   }
 }

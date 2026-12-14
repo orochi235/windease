@@ -16,6 +16,41 @@ describe('Machine', () => {
     },
   };
 
+  it('delivers nested entry-hook and subscriber transitions in order', () => {
+    const m = new Machine<S, E>({
+      ...def,
+      onEnter: {
+        b: (machine) => {
+          machine.send('go');
+        },
+      },
+    });
+    let returned = false;
+    m.subscribe((next) => {
+      if (next === 'c' && !returned) {
+        returned = true;
+        m.send('back');
+      }
+    });
+    const states: S[] = [];
+    m.subscribe((next) => states.push(next));
+    m.send('go');
+    expect(states).toEqual(['b', 'c', 'b', 'c']);
+  });
+
+  it('keeps a replacement subscription after its predecessor unsubscribes again', () => {
+    const machine = new Machine<S, E>(def);
+    const subscriber = vi.fn();
+    const old = machine.subscribe(subscriber);
+    old();
+    machine.subscribe(subscriber);
+    old();
+
+    machine.send('go');
+
+    expect(subscriber).toHaveBeenCalledOnce();
+  });
+
   it('starts in initial state', () => {
     const m = new Machine<S, E>(def);
     expect(m.state).toBe('a');

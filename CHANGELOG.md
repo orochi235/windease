@@ -240,6 +240,11 @@ section below.
   `store.setPinned` after registering a child to hold it at an index.
 - Custom strategy affordance handlers return placement patches for the host
   to apply. Controlled placement proposals never appear in store events.
+- Machine subscribers receive nested transitions in the order they were
+  accepted. A nested `send` returns before its subscribers run.
+- `runStrategyForContainer` takes an optional split strategy to project a
+  split's panes. Without that strategy a split request returns the ordinary layout.
+
 
 ### Fixed
 

@@ -31,6 +31,59 @@ describe('Gesture — begin', () => {
 });
 
 describe('Gesture — arming', () => {
+  it('leaves a canceled permission check idle', () => {
+    const { g, commit } = make({
+      permits: () => {
+        g.cancel('source removed');
+        return true;
+      },
+    });
+    g.begin();
+    expect(g.offer('a')).toBe(false);
+    expect(g.release()).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('leaves a canceled arm unmarked after notifying subscribers', () => {
+    const onArm = vi.fn();
+    const { g } = make({ onArm });
+    g.subscribe((state) => {
+      if (state.armed) g.cancel('source removed');
+    });
+    g.begin();
+
+    expect(g.offer('a')).toBe(false);
+    expect(onArm.mock.calls).toEqual([[null]]);
+  });
+
+  it('honors cancellation by the undo wrapper before committing', () => {
+    const { g, commit } = make({
+      undo: {
+        label: () => 'test',
+        transact: (apply) => {
+          g.cancel('mode changed');
+          apply();
+        },
+      },
+    });
+    g.begin();
+    g.offer('a');
+
+    expect(g.release()).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('continues to notify after a subscriber throws during begin', () => {
+    const { g } = make();
+    const next = vi.fn();
+    g.subscribe(() => {
+      throw new Error('drawing failed');
+    });
+    g.subscribe(next);
+    expect(g.begin()).toBe(true);
+    expect(next).toHaveBeenCalledWith({ active: true, armed: null, message: '' });
+  });
+
   it('arms on an offered target and reports it', () => {
     const { g } = make();
     g.begin();

@@ -21,7 +21,11 @@ export function App() {
   return (
     <Provider>
       <StrategyRegistryProvider strategies={strategies}>
-        <Zone strategyId="strip" config={{ axis: 'x', gap: 8, padding: 8, fill: true }}>
+        <Zone
+          strategyId="strip"
+          config={{ axis: 'x', gap: 8, padding: 8, fill: true }}
+          viewport={{ w: 420, h: 160 }}
+        >
           <Panel id={asNodeId('left')}>left</Panel>
           <Panel id={asNodeId('right')}>right</Panel>
         </Zone>
@@ -42,7 +46,8 @@ container naming a strategy nobody registered lays nothing out** — this is the
 first thing to check when a zone renders empty.
 
 `<Zone>` and `<Panel>` are presets. The JSX owns the tree: declare a panel and it
-is registered and shown, remove it and it is destroyed.
+is registered and shown, remove it and it is destroyed. The viewport gives
+the zone a size to lay out its panes against.
 
 ## The same tree without React
 

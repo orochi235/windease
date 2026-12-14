@@ -1,5 +1,6 @@
 import { type CollapseDrag, resolveCollapse } from './collapse.js';
 import { withPreviewItem } from './layout/preview-items.js';
+import { splitPreviewPlacements } from './layout/split-preview.js';
 import type {
   HiddenItem,
   LayoutItem,
@@ -133,7 +134,8 @@ export function projectContainerChildren(
  * the headless path and behaves as it did before content sizing existed.
  *
  * `drag` describes a drag in flight to the store's collapse policy, which the
- * store cannot know about by itself.
+ * store cannot know about by itself. Pass `splitStrategy` to lay out the two
+ * panes of a split preview. Without it the helper returns ordinary placements.
  */
 export function runStrategyForContainer<TState>(
   store: Store,
@@ -145,26 +147,34 @@ export function runStrategyForContainer<TState>(
   natural?: ReadonlyMap<string, Size>,
   pointer?: { x: number; y: number },
   drag?: CollapseDrag,
+  splitStrategy?: LayoutStrategy<never, string, unknown>,
 ): LayoutResult<NodeId, unknown> {
-  const parent = store.getNodeTruth(parentId);
+  const parent = store.getNode(parentId);
   const config = (parent?.container?.config ?? {}) as Record<string, unknown>;
   const { items: visible, hidden } = projectContainerChildren(store, parentId, natural, drag);
   let items = visible;
   let resolvedPreview = preview;
-  // A split preview inverts an insert's rule: the group takes the onto-child's
-  // slot, so the parent's child count is unchanged, and a same-parent source
-  // is one the drop will move *out*. Splicing it in would narrow every slot.
   if (preview?.split) {
-    const from = items.findIndex((it) => it.id === preview.insertId);
-    if (from !== -1) items.splice(from, 1);
-  }
-  // An incoming child supplies its own hints and placement, minus a cell
-  // reserved in another parent's grid. Explicit preview data takes priority.
-  else if (preview) {
+    resolvedPreview = undefined;
+    if (splitStrategy && visible.some((item) => item.id === preview.split?.ontoId)) {
+      const { ontoId } = preview.split;
+      items = visible
+        .filter((item) => item.id !== preview.insertId)
+        .map((item) =>
+          item.id === ontoId
+            ? {
+                id: ontoId,
+                ...(item.placement ? { placement: item.placement, meta: item.placement } : {}),
+              }
+            : item,
+        );
+      resolvedPreview = preview;
+    }
+  } else if (preview) {
     if (!preview.insertItem && !items.some((item) => item.id === preview.insertId)) {
       const source = store.getNodeTruth(preview.insertId as NodeId);
       if (source && source.membership?.parentId !== parentId) {
-        const insertItem = nodeToLayoutItem(source);
+        const insertItem = childToLayoutItem(store, source, drag, natural);
         if (insertItem.placement) delete insertItem.placement.cell;
         resolvedPreview = { ...preview, insertItem };
       }
@@ -181,9 +191,35 @@ export function runStrategyForContainer<TState>(
     hidden?: HiddenItem[];
   } = { items, container: viewport, state, options: config };
   // A preview moves `items` around, so `before` would count the wrong panes.
-  if (hidden.length > 0 && !preview) input.hidden = hidden;
+  if (hidden.length > 0 && !resolvedPreview) input.hidden = hidden;
   if (resolvedPreview) input.preview = resolvedPreview;
   if (pointer) input.pointer = pointer;
-  const result = strategy.layout(input);
-  return result as LayoutResult<NodeId, unknown>;
+  const result = strategy.layout(input) as LayoutResult<NodeId, unknown>;
+  if (!preview?.split) return result;
+  if (!resolvedPreview || !splitStrategy) return { ...result, isPreview: false };
+
+  const { ontoId } = preview.split;
+  const slot = result.placements.get(ontoId as NodeId);
+  const children = [preview.insertId, ontoId].flatMap((id) => {
+    const node = store.getNodeTruth(id as NodeId);
+    return node ? [childToLayoutItem(store, node, drag, natural)] : [];
+  });
+  const halves =
+    slot && splitPreviewPlacements(slot, preview.insertId, preview.split, splitStrategy, children);
+  if (!halves) {
+    return runStrategyForContainer(
+      store,
+      parentId,
+      viewport,
+      strategy,
+      state,
+      undefined,
+      natural,
+      pointer,
+      drag,
+    );
+  }
+  const placements = new Map(result.placements);
+  for (const [id, rect] of halves) placements.set(id as NodeId, rect);
+  return { ...result, placements, isPreview: true };
 }

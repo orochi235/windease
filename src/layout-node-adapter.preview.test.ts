@@ -2,10 +2,58 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { runStrategyForContainer } from './layout-node-adapter.js';
+import type { LayoutPreview } from './layout-types.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 
 describe('runStrategyForContainer — preview', () => {
+  it('keeps the ordinary layout when no split strategy is supplied', () => {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const source = asNodeId('source');
+    const target = asNodeId('target');
+    store.registerNode(
+      createNode({
+        id: parent,
+        container: { strategyId: 'strip', config: { axis: 'x', fill: true } },
+      }),
+    );
+    for (const id of [target, source]) {
+      store.registerNode(createNode({ id, parentId: parent }));
+      store.showNode(id);
+    }
+    const preview: LayoutPreview = {
+      insertId: source,
+      cursor: { x: 0, y: 0 },
+      split: { ontoId: target, axis: 'y', edge: 'start' },
+    };
+    const result = runStrategyForContainer(
+      store,
+      parent,
+      { w: 200, h: 100 },
+      stripStrategy,
+      undefined,
+      preview,
+    );
+
+    expect(result.isPreview).toBe(false);
+    expect(result.placements.get(source)).toMatchObject({ x: 100, w: 100, h: 100 });
+    const split = runStrategyForContainer(
+      store,
+      parent,
+      { w: 200, h: 100 },
+      stripStrategy,
+      undefined,
+      preview,
+      undefined,
+      undefined,
+      undefined,
+      stripStrategy,
+    );
+    expect(split.isPreview).toBe(true);
+    expect(split.placements.get(source)).toMatchObject({ x: 0, w: 200, h: 50 });
+  });
+
   it('splices the insertId at insertIndex when previewing', () => {
     const store = new Store();
     store.registerNode(

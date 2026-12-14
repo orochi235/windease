@@ -1,3 +1,4 @@
+import { WindeaseError } from '../../errors.js';
 import type { LayoutItem, Size } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import { readCount } from '../capacity.js';
@@ -60,7 +61,10 @@ export function readDims(cfg: GridConfig): GridDims {
     maxItems: read('maxItems'),
   };
   if (dims.maxItems !== undefined && (dims.maxCols !== undefined || dims.maxRows !== undefined)) {
-    throw new Error('gridStrategy: maxItems is mutually exclusive with maxCols/maxRows');
+    throw new WindeaseError(
+      'invalid-grid-config',
+      'gridStrategy: maxItems is mutually exclusive with maxCols/maxRows',
+    );
   }
   return dims;
 }

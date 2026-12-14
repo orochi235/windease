@@ -2,7 +2,6 @@ import type { CollapseDrag } from '../collapse.js';
 import {
   childToLayoutItem,
   getPublishedChildren,
-  nodeToLayoutItem,
   runStrategyForContainer,
 } from '../layout-node-adapter.js';
 import type {
@@ -14,7 +13,7 @@ import type {
   StrategyRegistry,
 } from '../layout-types.js';
 import type { ContainerCap, NodeId } from '../node.js';
-import type { Store } from '../store/index.js';
+import { SPLIT_STRATEGY_ID, type Store } from '../store/index.js';
 import { containerStateFor } from '../tear.js';
 import { IDENTITY_VIEW, type View } from '../view.js';
 import type { ContainerLayout, PlacementCommit } from './types.js';
@@ -122,7 +121,7 @@ export function currentState(
 export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undefined {
   const node = s.store.getNodeTruth(id);
   if (!node || node.membership?.parentId === s.parentId) return undefined;
-  const item = nodeToLayoutItem(node);
+  const item = childToLayoutItem(s.store, node, s.drag ?? undefined, s.natural);
   if (item.placement) delete item.placement.cell;
   return item;
 }
@@ -144,5 +143,6 @@ export function runStrategy(
     s.natural,
     s.pointer ?? undefined,
     s.drag ?? undefined,
+    s.registry.get(SPLIT_STRATEGY_ID),
   );
 }
