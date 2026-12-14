@@ -1,7 +1,7 @@
 export default { title: 'Exotic / Trees' };
 
 import type { Story } from '@ladle/react';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { asNodeId, type NodeId } from '../../index.js';
 import { type Preset, presetToStore } from '../../nuts/preset.js';
 import {
@@ -16,6 +16,7 @@ import {
   DragProvider,
   Provider,
   StrategyRegistryProvider,
+  useDragHandle,
   useStack,
 } from '../index.js';
 import '../styles.css';
@@ -26,22 +27,64 @@ import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
 import { PresetCode } from './presetCode.js';
 import { shareLabel } from './share-label.js';
 
-function TabStrip({ id, stacked }: { id: NodeId; stacked: boolean }) {
-  const { tabs, activeId, activate } = useStack(id);
+function TreeTab({
+  id,
+  title,
+  active,
+  height,
+  onPick,
+}: {
+  id: NodeId;
+  title: string;
+  active: boolean;
+  height: number;
+  onPick: () => void;
+}) {
+  const drag = useDragHandle(id);
   return (
-    <div className={stacked ? 'xt-tabs xt-tabs--stacked' : 'xt-tabs'} role="tablist">
+    <button
+      {...drag}
+      type="button"
+      role="tab"
+      className="xt-tab"
+      style={{ height, touchAction: 'none' }}
+      data-testid={`xt-tab-${id}`}
+      aria-selected={active}
+      onClick={onPick}
+    >
+      {title}
+    </button>
+  );
+}
+
+function TabStrip({
+  id,
+  stacked,
+  headerSize,
+  tabSize,
+}: {
+  id: NodeId;
+  stacked: boolean;
+  headerSize: number;
+  tabSize: number;
+}) {
+  const { tabs, activeId, activate } = useStack(id);
+  const height = stacked ? tabSize : headerSize;
+  return (
+    <div
+      className={stacked ? 'xt-tabs xt-tabs--stacked' : 'xt-tabs'}
+      style={{ height: stacked ? undefined : height }}
+      role="tablist"
+    >
       {tabs.map((tab) => (
-        <button
+        <TreeTab
           key={tab.id}
-          type="button"
-          role="tab"
-          className="xt-tab"
-          data-testid={`xt-tab-${tab.id}`}
-          aria-selected={tab.id === activeId}
-          onClick={() => activate(tab.id)}
-        >
-          {tab.title}
-        </button>
+          id={tab.id}
+          title={tab.title}
+          active={tab.id === activeId}
+          height={height}
+          onPick={() => activate(tab.id)}
+        />
       ))}
     </div>
   );
@@ -50,11 +93,18 @@ function TabStrip({ id, stacked }: { id: NodeId; stacked: boolean }) {
 const chrome: ChromeMap = {
   group: ({ node }) => {
     const stack = node.container?.strategyId === 'stack';
-    const tabs = (node.container?.config as { tabs?: string } | undefined)?.tabs;
+    const cfg = node.container?.config as
+      | { tabs?: string; headerSize?: number; tabSize?: number }
+      | undefined;
     if (stack) {
       return (
         <div className={withMetaClass('xt-stack', node)} data-testid={`xt-group-${node.id}`}>
-          <TabStrip id={node.id} stacked={tabs === 'stacked'} />
+          <TabStrip
+            id={node.id}
+            stacked={cfg?.tabs === 'stacked'}
+            headerSize={cfg?.headerSize ?? 20}
+            tabSize={cfg?.tabSize ?? cfg?.headerSize ?? 20}
+          />
           <Container parentId={node.id} chrome={chrome} className="xt-fill" />
         </div>
       );
@@ -86,20 +136,24 @@ const chrome: ChromeMap = {
 
 function Tree({ preset }: { preset: Preset }) {
   const store = useMemo(() => presetToStore(preset), [preset]);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const savedWorkspace = preset.id === 'trading-desk-4k';
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={TREE_STRATEGIES}>
         <DragProvider>
           <PresetInfo preset={preset} />
           <PresetStyle preset={preset} />
-          <div className={`xt-frame ${presetClass(preset)}`}>
-            {/* No viewport: a tree lays out at whatever size the frame has, its shares
-                scaling with it, where fitting a fixed size would only shrink the text. */}
+          <div
+            ref={frameRef}
+            className={`xt-frame ${presetClass(preset)}${savedWorkspace ? ' xt-frame--saved' : ''}`}
+          >
             <Container
               parentId={asNodeId(preset.mechanics.id)}
               chrome={chrome}
               affordances
               className="windease-zone xt-zone"
+              {...(savedWorkspace ? { viewport: preset.viewport, scrollRef: frameRef } : {})}
             />
           </div>
           <PresetCode preset={preset} />

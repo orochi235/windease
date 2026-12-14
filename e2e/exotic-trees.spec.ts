@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { type Box, boxOf, centerOf, openStory, settledBox } from './fixtures.js';
+import { type Box, boxOf, centerOf, dragMouse, openStory, settledBox } from './fixtures.js';
 
 /**
  * A pane saved with a `placement.share` in one kind of container, dragged
@@ -42,6 +42,37 @@ function expectInside(inner: Box, outer: Box, slack = 2) {
 }
 
 test.describe('exotic trees', () => {
+  test('the Golden Layout tab responds along the bottom of its reserved bar', async ({ page }) => {
+    await openStory(page, GOLDEN);
+    const preview = page.getByTestId('xt-tab-preview');
+    await expect(preview).toHaveCSS('height', '24px');
+    await preview.click({ position: { x: 10, y: 22 } });
+    await expect(preview).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('the saved trading desk scrolls to its order tickets on a laptop', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await openStory(page, 'exotic--trees--presets');
+    await page.getByTestId('preset-picker').selectOption('trading-desk-4k');
+    const ticket = handle(page, 'ticket-cl');
+    await ticket.scrollIntoViewIfNeeded();
+    await expect(ticket).toBeInViewport();
+    const frame = page.locator('.xt-frame--saved');
+    await expect.poll(() => frame.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  });
+
+  test('an inactive Dockview tab label can be dragged to another group', async ({ page }) => {
+    await openStory(page, 'exotic--trees--presets');
+    await page.getByTestId('preset-picker').selectOption('dockview-vscode');
+    const tab = page.getByTestId('xt-tab-main.tsx');
+    await expect(tab).toHaveAttribute('aria-selected', 'false');
+    const terminal = await settledBox(group(page, 'group-3'));
+    await dragMouse(page, centerOf(await settledBox(tab)), centerOf(terminal));
+    await expect(group(page, 'group-3').getByTestId('xt-tab-main.tsx')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
   test('a shared pane from a horizontal split fills a tabbed container', async ({ page }) => {
     await openStory(page, SWAY);
     const tabs = await settledBox(group(page, 'tabbed-0-2'));
