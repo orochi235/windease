@@ -38,6 +38,8 @@ export interface LayoutInfo {
    *  for them. A preset keeps a placement box around itself only under
    *  `'placed'`, so its pane stays a direct child of the box CSS arranges. */
   mode?: 'placed' | 'flow';
+  /** Keep pane wrappers mounted as this preset changes layout mode. */
+  preserveChildBoxes?: boolean;
 }
 
 const EMPTY_LAYOUT: LayoutInfo = { placements: new Map(), unplaced: [], settleMs: 0 };

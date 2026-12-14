@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import {
   elementScale,
   IDENTITY_VIEW,
@@ -11,12 +11,14 @@ import {
   type View,
 } from '../../index.js';
 import { useNode } from '../hooks.js';
+import { useLayoutContext } from '../LayoutContext.js';
 import { useGeometryRegistry } from './useGeometrySource.js';
 
 /** Rounding one of `rect` / `scroll` and not the other — zoom, fractional DPR —
  *  moves a document coordinate by up to half a pixel, which is half of
  *  `MIN_NAVIGABLE_PX` and so cannot change what navigation picks. */
 const ORIGIN_EPSILON_PX = 0.5;
+const NO_SUBSCRIPTION = () => () => {};
 
 function sameOrigin(a: Rect, b: Rect): boolean {
   return (
@@ -51,20 +53,25 @@ export function usePublishGeometry(
   nodeId: NodeId,
   elementRef: RefObject<Element | null>,
   layout: PublishableLayout,
+  scrollRef?: RefObject<Element | null>,
+  enabled = true,
 ): void {
   const registry = useGeometryRegistry();
   const node = useNode(nodeId);
-  const selfRect = registry?.rects.get(String(nodeId));
-  // Ask the store, not the registry: a registry miss is ambiguous during the
-  // first commit, because a child's effects run before its parent's.
+  const { mode: parentMode } = useLayoutContext();
+  const getOrigin = () => (enabled ? registry?.rects.get(String(nodeId)) : undefined);
+  const selfRect = useSyncExternalStore(
+    enabled ? (registry?.subscribe ?? NO_SUBSCRIPTION) : NO_SUBSCRIPTION,
+    getOrigin,
+    getOrigin,
+  );
   const isRoot = node !== undefined && node.membership === undefined;
-  const [, bumpOrigin] = useState(0);
   // Guarding against the registry instead would let two containers sharing one
   // id answer each other's writes forever.
   const written = useRef<Rect | null>(null);
 
   const measureRoot = useCallback(() => {
-    if (!isRoot || !registry) return;
+    if (!enabled || !isRoot || !registry) return;
     const el = elementRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
@@ -86,8 +93,7 @@ export function usePublishGeometry(
     registry.rects.set(key, next);
     trace('zone', `root origin: ${key} at ${next.x},${next.y} ${next.w}x${next.h}`);
     registry.commit();
-    bumpOrigin((n) => n + 1);
-  }, [isRoot, registry, nodeId, elementRef]);
+  }, [enabled, isRoot, registry, nodeId, elementRef]);
 
   // Every commit: a class toggle can move a root without resizing anything,
   // which no observer reports.
@@ -100,7 +106,7 @@ export function usePublishGeometry(
   // otherwise pay a full-registry commit per event.
   const pendingFrame = useRef<number | null>(null);
   useEffect(() => {
-    if (!isRoot) return;
+    if (!enabled || !isRoot || !registry) return;
     const onViewportChange = () => {
       // Same degradation as the viewport observer: measure straight through
       // rather than fail.
@@ -124,24 +130,28 @@ export function usePublishGeometry(
         pendingFrame.current = null;
       }
     };
-  }, [isRoot, measureRoot]);
+  }, [enabled, isRoot, measureRoot, registry]);
 
   useEffect(() => {
-    if (!isRoot || !registry) return;
+    if (!enabled || !isRoot || !registry) return;
     const key = String(nodeId);
     return () => {
+      if (registry.rects.get(key) === written.current) {
+        registry.rects.delete(key);
+        registry.commit();
+      }
       written.current = null;
-      registry.rects.delete(key);
-      registry.commit();
     };
-  }, [isRoot, registry, nodeId]);
+  }, [enabled, isRoot, registry, nodeId]);
 
   const placements = layout.placements;
   const scroll = layout.scroll;
   const view = layout.view ?? IDENTITY_VIEW;
   const sticky = layout.sticky;
   useEffect(() => {
-    if (!registry) return;
+    // A laid-out parent withholds its rectangle for an unplaced child.
+    // Until that child has an origin, none of its descendants can be visible.
+    if (!enabled || !registry || (parentMode === 'placed' && !isRoot && !selfRect)) return;
     // Placements are unscrolled layout pixels; the resolver compares visible
     // screen positions. Each container answers for its own offset and scale,
     // so the composed chain lands placed and flow children in one space.
@@ -154,24 +164,44 @@ export function usePublishGeometry(
     // the slot its parent published, before its own translate.
     const shiftX = isRoot ? 0 : view.x * outer.x;
     const shiftY = isRoot ? 0 : view.y * outer.y;
-    const originX = (selfRect?.x ?? 0) + shiftX - scroll.x * outer.x;
-    const originY = (selfRect?.y ?? 0) + shiftY - scroll.y * outer.y;
+    const scroller = scrollRef?.current;
+    const measuredScroll = isRoot && scroller && scroller !== el && scroller.contains(el);
+    const originX = (selfRect?.x ?? 0) + shiftX - (measuredScroll ? 0 : scroll.x * outer.x);
+    const originY = (selfRect?.y ?? 0) + shiftY - (measuredScroll ? 0 : scroll.y * outer.y);
     // A sticky child is held in layout pixels, so it is stuck before scaling.
     const held = toLayoutScroll(scroll, view);
+    const owned = new Map<string, Rect>();
     for (const [cid, placed] of placements) {
       const r = stuckRect(placed, sticky?.get(cid), held);
-      registry.rects.set(String(cid), {
+      const key = String(cid);
+      const next = {
         x: originX + r.x * own.x,
         y: originY + r.y * own.y,
         z: 0,
         w: r.w * own.x,
         h: r.h * own.y,
-      });
+      };
+      owned.set(key, next);
+      registry.rects.set(key, next);
     }
     registry.commit();
     return () => {
-      for (const cid of placements.keys()) registry.rects.delete(String(cid));
+      for (const [key, rect] of owned) {
+        if (registry.rects.get(key) === rect) registry.rects.delete(key);
+      }
       registry.commit();
     };
-  }, [registry, placements, scroll, sticky, view, isRoot, elementRef, selfRect?.x, selfRect?.y]);
+  }, [
+    enabled,
+    registry,
+    placements,
+    scroll,
+    sticky,
+    view,
+    isRoot,
+    elementRef,
+    parentMode,
+    selfRect,
+    scrollRef,
+  ]);
 }

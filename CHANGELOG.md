@@ -34,6 +34,12 @@ section below.
   an armed touch hold leaves other touches free to scroll.
 - Strip drop previews use the positions of raised panes to find the
   insertion seam.
+- React presets keep their panes mounted across Zone layout mode changes,
+  reconcile strategy changes, and apply deferred pins when a parent unlocks.
+- Preset focus geometry follows moving and scrolling containers and excludes
+  withheld and unrendered panes. React node hooks also support server rendering.
+- Imperative Zone children report their natural sizes and disappear under the
+  drag overlay, just like declarative panes.
 
 ## 2.5.0
 

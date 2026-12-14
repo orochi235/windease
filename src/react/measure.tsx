@@ -20,18 +20,19 @@ export function MeasuredContent({
 }: {
   id: NodeId;
   widthByContent: boolean;
-  observe: ContainerLayout['observeNatural'];
+  observe: ContainerLayout['observeNatural'] | undefined;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || !observe) return;
     return observe(id, el);
   }, [observe, id]);
   return (
     <div
       ref={ref}
+      style={observe ? undefined : { display: 'contents' }}
       className={widthByContent ? 'windease-measure windease-measure--w' : 'windease-measure'}
     >
       {children}

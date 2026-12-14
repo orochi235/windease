@@ -143,6 +143,9 @@ describe('<Zone scrollRef> — geometry under scroll', () => {
     expect(rectOf('a')?.y).toBe(0);
 
     const scroller = getByTestId('scroller');
+    const box = scroller.querySelector<HTMLElement>(`[data-node="${Z}"]`);
+    if (!box) throw new Error('Zone is missing');
+    box.getBoundingClientRect = () => new DOMRect(0, -scroller.scrollTop, 100, 100);
     scroller.scrollTop = 40;
     scroller.dispatchEvent(new Event('scroll'));
 

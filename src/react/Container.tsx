@@ -323,7 +323,7 @@ function StoreContainer({
   const layout = useContainerLayout(parentId, ref, viewport, dropPreview.preview, pointer);
   useViewBinding(layout.setView, view, fit, frameRef, viewport);
 
-  usePublishGeometry(parentId, ref, layout);
+  usePublishGeometry(parentId, ref, layout, scrollRef);
 
   const isFlow = layout.mode === 'flow';
   const childKey = children.map((c) => String(c.id)).join('|');
