@@ -68,7 +68,7 @@ const chrome: ChromeMap = {
 
 function widthOf(store: Store, id: NodeId): string {
   const size = store.getNode(id)?.membership?.placement?.size as { w?: number } | undefined;
-  return size?.w === undefined ? '—' : String(Math.round(size.w));
+  return size?.w === undefined ? '—' : String(size.w);
 }
 
 /** Committed widths, so an arrow-key step is a number rather than an eyeball. */

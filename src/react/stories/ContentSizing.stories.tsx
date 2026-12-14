@@ -83,7 +83,6 @@ export const ContentSizedDock: Story = () => {
           <Container
             parentId={DOCK}
             chrome={chrome}
-            viewport={{ w: 260, h: 420 }}
             scrollRef={scrollRef}
             affordances
             className="windease-zone"

@@ -234,7 +234,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const strategies = useStrategyRegistry();
 
   useEffect(() => {
-    if (!announce) return;
+    if (!announce) {
+      setSpoken(null);
+      return;
+    }
     return bindAnnouncer(store, adapter, registry ? geometry : undefined);
   }, [store, adapter, announce, geometry, registry]);
 
