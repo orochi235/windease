@@ -130,12 +130,20 @@ export function candidateFor(
 export function scrollStepFor(
   target: DropTarget | undefined,
   point: Point,
+  pastEdgeOnly = false,
 ): { scroll: NonNullable<DropTarget['scroll']>; dx: number; dy: number } | null {
   const scroll = target?.scroll;
   if (!scroll) return null;
   const box = scroll.bounds();
   if (!box) return null;
   const d = edgeScrollDelta(box, point, scroll.options);
-  if (d.x === 0 && d.y === 0) return null;
-  return { scroll, dx: d.x, dy: d.y };
+  let { x: dx, y: dy } = d;
+  if (pastEdgeOnly) {
+    const acrossX = point.x >= box.x && point.x <= box.x + box.w;
+    const acrossY = point.y >= box.y && point.y <= box.y + box.h;
+    if (acrossX || !acrossY) dx = 0;
+    if (acrossY || !acrossX) dy = 0;
+  }
+  if (dx === 0 && dy === 0) return null;
+  return { scroll, dx, dy };
 }

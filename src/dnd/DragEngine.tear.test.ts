@@ -181,6 +181,18 @@ describe('DragEngine — tear: float', () => {
     expect(s.getNode(id('b'))?.hints?.preferredSize).toEqual({ w: 240, h: 160 });
   });
 
+  it('uses the configured tear size instead of a carried desktop placement size', () => {
+    const size = { w: 300, h: 200 };
+    const { s, e } = setup({ root: 'desktop', stackConfig: { tear: 'float', tearSize: size } });
+    s.patchPlacement(id('a'), { size: { w: 120, h: 90 } });
+    e.tryBegin(id('a'));
+    e.updateHoverByPoint(400, 200);
+    e.drop();
+
+    expect(s.getPlacement(id('a'))).not.toHaveProperty('size');
+    expect(s.getNode(id('a'))?.hints?.preferredSize).toEqual(size);
+  });
+
   it('a desktop ancestor takes the tab at placement x / y', () => {
     const { s, e } = setup({ root: 'desktop' });
     e.tryBegin(id('a'));

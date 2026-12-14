@@ -61,6 +61,21 @@ describe('DragEngine with a collapse policy', () => {
     expect(engine.collapseDrag()).toBe(drag);
   });
 
+  it('keeps a saved accept callback tied to the drag whose IDs it describes', () => {
+    const { engine, store } = scene(collapse(), { accepts: { kinds: ['panel'] } });
+    const tool = asNodeId('tool');
+    store.registerNode(createNode({ kind: 'tool', id: tool, parentId: MAIN }));
+    store.showNode(tool);
+    engine.tryBegin(DOC);
+    const saved = engine.collapseDrag();
+    engine.cancel();
+    engine.tryBegin(tool);
+
+    expect(saved?.ids).toEqual([DOC]);
+    expect(saved?.accepts(SIDE)).toBe(true);
+    expect(engine.collapseDrag()?.accepts(SIDE)).toBe(false);
+  });
+
   it('says whether a container would take the drag', () => {
     const { engine } = scene(collapse());
     engine.tryBegin(DOC);

@@ -1,6 +1,5 @@
 import { type CollapseDrag, resolveCollapse } from '../../collapse.js';
 import { Gesture } from '../../gesture.js';
-import type { LayoutStrategy } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
 import { trace } from '../../trace.js';
@@ -34,12 +33,14 @@ export class DragEngine {
   private inFlight: CollapseDrag | null = null;
   private readonly listeners = new Set<Listener>();
   private readonly dropTargets = new Map<NodeId, DropTarget>();
-  private targetLayers = new Map<NodeId, DropTarget[]>();
+  private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
   private readonly samples: SampleQueue;
   private readonly world: DropWorld;
   private readonly makers: GroupMakers;
   private autoScrolling = false;
+  private lastSample: Point | null = null;
+  private scrollTargetId: NodeId | undefined;
 
   constructor(
     private readonly store: Store,
@@ -88,26 +89,26 @@ export class DragEngine {
   addDropTarget(id: NodeId, target: DropTarget): () => void {
     const layers = this.targetLayers.get(id) ?? [];
     this.targetLayers.set(id, layers);
-    layers.push(target);
+    const registration = { target };
+    layers.push(registration);
     this.mergeTarget(id);
     trace(
       'dnd',
       `registerDropTarget: ${id}${layers.length > 1 ? ` (over ${layers.length - 1} earlier)` : ''} (total: ${this.dropTargets.size})`,
     );
+    if (this.active?.hover?.targetId === id) this.resample();
     return () => {
-      const at = layers.indexOf(target);
-      if (at >= 0) layers.splice(at, 1);
+      const at = layers.indexOf(registration);
+      if (at === -1) return;
+      layers.splice(at, 1);
       this.mergeTarget(id);
       trace('dnd', `unregisterDropTarget: ${id} (total: ${this.dropTargets.size})`);
-      if (this.active?.hover?.targetId === id && !this.dropTargets.has(id)) {
-        trace('dnd', `hovered target ${id} unregistered mid-drag — re-sampling at the cursor`);
-        this.resample();
-      }
+      if (this.active?.hover?.targetId === id) this.resample();
     };
   }
 
   private mergeTarget(id: NodeId): void {
-    const merged = mergedTarget(this.targetLayers.get(id) ?? []);
+    const merged = mergedTarget(this.targetLayers.get(id)?.map(({ target }) => target) ?? []);
     if (merged) {
       this.dropTargets.set(id, merged);
       return;
@@ -125,10 +126,11 @@ export class DragEngine {
    * by a different component, on its own lifetime.
    */
   registerOrderControl(id: NodeId, commit: ChildOrderCommit): () => void {
-    this.orderControls.set(id, commit);
+    const registration: ChildOrderCommit = (...args) => commit(...args);
+    this.orderControls.set(id, registration);
     trace('dnd', `registerOrderControl: ${id} (total: ${this.orderControls.size})`);
     return () => {
-      if (this.orderControls.get(id) === commit) this.orderControls.delete(id);
+      if (this.orderControls.get(id) === registration) this.orderControls.delete(id);
       trace('dnd', `unregisterOrderControl: ${id} (total: ${this.orderControls.size})`);
     };
   }
@@ -189,9 +191,9 @@ export class DragEngine {
     this.inFlight = {
       ids: [sourceId],
       accepts: (targetId) =>
-        this.checkAccept({
+        checkAccept(this.world, sourceId, {
           targetId,
-          ...(this.tearStrategy(targetId) ? { tear: true } : {}),
+          ...(tearStrategyFor(this.world, sourceId, targetId) ? { tear: true } : {}),
         }),
     };
     trace(
@@ -216,50 +218,66 @@ export class DragEngine {
   }
 
   private sample(x: number, y: number, scrolling = true): void {
-    if (!this.active) return;
-    // Cursor always updates, regardless of hover target. The ghost overlay
-    // follows the cursor even when over no drop target.
-    const hit = hitTargetAt(this.world, x, y, (id) => this.shut(id));
-    if (!hit) {
-      this.gesture?.offer(null);
-      this.setHover(null, { x, y });
-      return;
+    const gesture = this.gesture;
+    if (!this.active || !gesture) return;
+    const cursor = { x, y };
+    this.lastSample = cursor;
+    const hitAtPoint = () => hitTargetAt(this.world, x, y, (id) => this.shut(id));
+    let hit = hitAtPoint();
+    if (hit) this.scrollTargetId = hit.id;
+    const scrollId = this.scrollTargetId;
+    const target =
+      scrollId === undefined || this.shut(scrollId) ? undefined : this.dropTargets.get(scrollId);
+    const scrolled = scrolling && this.autoScroll(target, cursor, hit === null);
+    if (this.gesture !== gesture || !this.active || this.lastSample !== cursor) return;
+    // A scroll step can move both the target edge and the seam inside it.
+    if (scrolled) hit = hitAtPoint();
+    if (hit) {
+      this.scrollTargetId = hit.id;
+      const candidate = candidateFor(
+        this.world,
+        this.active.draggingId,
+        hit,
+        this.dropTargets.get(hit.id),
+        cursor,
+      );
+      this.offer(candidate, cursor);
+    } else {
+      gesture.offer(null);
+      this.setHover(null, cursor);
     }
-    const target = this.dropTargets.get(hit.id);
-    if (scrolling) this.autoScroll(target, x, y);
-    const candidate = candidateFor(this.world, this.active?.draggingId, hit, target, { x, y });
-    this.offer(candidate, { x, y });
+
+    // Publish this frame before scheduling another. An inline scheduler gets
+    // one scroll step for each real sample, while a RAF can keep scrolling.
+    if (scrolled && this.gesture === gesture && this.lastSample === cursor) {
+      this.autoScrolling = true;
+      try {
+        this.samples.pushUnlessQueued(cursor);
+      } finally {
+        this.autoScrolling = false;
+      }
+    }
   }
 
   /** Hover `candidate`, armed if the accept checks let it be dropped there. */
   private offer(candidate: DropCandidate, cursor: Point): void {
-    const accepted = this.gesture?.offer(candidate) ?? false;
-    this.setHover({ ...candidate, accepted }, cursor);
+    const gesture = this.gesture;
+    const accepted = gesture?.offer(candidate) ?? false;
+    if (this.gesture === gesture && this.lastSample === cursor)
+      this.setHover({ ...candidate, accepted }, cursor);
   }
 
-  /**
-   * Scroll the hovered target's box toward a cursor held near its edge, and
-   * ask for another frame so it keeps going while the cursor stays there —
-   * a pointermove alone would scroll one step and stop.
-   *
-   * The re-entrancy guard is what keeps an inline scheduler (the default, and
-   * what the headless tests use) from recursing: it takes one step per real
-   * sample instead of looping.
-   */
-  private autoScroll(target: DropTarget | undefined, x: number, y: number): void {
-    if (this.autoScrolling) return;
-    const step = scrollStepFor(target, { x, y });
-    if (!step) return;
+  /** Take one scroll step and report whether fresh geometry is needed. */
+  private autoScroll(target: DropTarget | undefined, point: Point, pastEdgeOnly: boolean): boolean {
+    if (this.autoScrolling) return false;
+    const step = scrollStepFor(target, point, pastEdgeOnly);
+    if (!step) return false;
     this.autoScrolling = true;
     try {
-      if (step.scroll.by(step.dx, step.dy) !== false) this.updateHoverByPoint(x, y);
+      return step.scroll.by(step.dx, step.dy) !== false;
     } finally {
       this.autoScrolling = false;
     }
-  }
-
-  private tearStrategy(targetId: NodeId): LayoutStrategy<unknown, string, unknown> | undefined {
-    return tearStrategyFor(this.world, this.active?.draggingId, targetId);
   }
 
   private checkAccept(drop: DropCandidate): boolean {
@@ -282,10 +300,14 @@ export class DragEngine {
     const before = this.active.hover?.targetId;
     // Resolve the release even if the cursor stayed still: targets and their
     // intents can change between the last move and the release.
-    const latest =
-      point ?? this.samples.queued() ?? (before === undefined ? null : this.active.cursor);
+    const latest = point ?? this.samples.queued() ?? this.lastSample;
     this.samples.clear();
-    if (latest) this.sample(latest.x, latest.y, false);
+    try {
+      if (latest) this.sample(latest.x, latest.y, false);
+    } catch (error) {
+      if (this.gesture === gesture) this.cancel('rejected');
+      throw error;
+    }
     if (!this.active || this.gesture !== gesture) return;
     const hover = this.active.hover;
     if (!hover || !this.dropTargets.has(hover.targetId)) {
@@ -316,8 +338,10 @@ export class DragEngine {
   private clear(): void {
     this.samples.clear();
     this.active = null;
+    this.lastSample = null;
     this.inFlight = null;
     this.gesture = null;
+    this.scrollTargetId = undefined;
     this.emit();
   }
 
