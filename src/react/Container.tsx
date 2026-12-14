@@ -669,6 +669,7 @@ function StoreContainer({
         dispatch={layout.dispatchAffordance}
         store={store}
         parentId={parentId}
+        permitsReveal={() => !store.isLocked(parentId, 'arrange')}
         hitPad={affordanceHitPad}
         keyStep={affordanceKeyStep}
         tabStop={affordanceTabStops}

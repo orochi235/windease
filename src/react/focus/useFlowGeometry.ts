@@ -43,8 +43,12 @@ export function useFlowGeometry(
     const shiftX = (viewX * ownScale.x) / viewScale;
     const shiftY = (viewY * ownScale.y) / viewScale;
     const window = el.ownerDocument.defaultView;
-    const originX = isRoot || !selfOrigin ? (window?.scrollX ?? 0) : selfOrigin.x + shiftX - self.x;
-    const originY = isRoot || !selfOrigin ? (window?.scrollY ?? 0) : selfOrigin.y + shiftY - self.y;
+    const wrapper = el.closest(`[data-node="${CSS.escape(nodeId)}"]`);
+    const outer = wrapper && wrapper !== el ? wrapper.getBoundingClientRect() : null;
+    const originX =
+      isRoot || !selfOrigin ? (window?.scrollX ?? 0) : selfOrigin.x - (outer?.x ?? self.x - shiftX);
+    const originY =
+      isRoot || !selfOrigin ? (window?.scrollY ?? 0) : selfOrigin.y - (outer?.y ?? self.y - shiftY);
     const current = new Map<string, Rect>();
     for (const child of childRectsForContainer(el)) {
       const rect = {
@@ -83,9 +87,22 @@ export function useFlowGeometry(
       };
       ro?.observe(el);
       const mutations = win?.MutationObserver
-        ? new win.MutationObserver(measureChildren)
+        ? new win.MutationObserver((records) => {
+            if (
+              records.some(
+                (record) => record.type === 'childList' || record.attributeName === 'data-node',
+              )
+            ) {
+              measureChildren();
+            } else measure();
+          })
         : undefined;
-      mutations?.observe(el, { childList: true, subtree: true });
+      mutations?.observe(el, {
+        attributeFilter: ['class', 'style', 'hidden', 'data-node'],
+        attributes: true,
+        childList: true,
+        subtree: true,
+      });
       measureChildren();
       const unregister = registry.registerFlowMeasurement(measure);
       return () => {

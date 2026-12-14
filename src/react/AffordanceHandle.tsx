@@ -80,7 +80,8 @@ export function AffordanceHandle({
   const grabRatio = useRef<{ x: number; y: number } | null>(null);
   const overshoot = useRef<number | null>(null);
   const pointer = useRef<{ id: number; target: HTMLDivElement } | null>(null);
-  const stopListening = useRef<(() => void) | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const stopReleaseWatch = useRef<(() => void) | null>(null);
   // What a hiding bury restores. Taken when the gesture begins, before it
   // writes anything.
   const captured = useRef<{ before: SeamCapture; written: Set<NodeId> } | null>(null);
@@ -188,6 +189,9 @@ export function AffordanceHandle({
         x: affordance.rect.x - padXRef.current + within.x,
         y: affordance.rect.y - padYRef.current + within.y,
       };
+      const bounds = affordance.bounds;
+      const grabAlong =
+        bounds?.orientation === 'vertical' ? grabOffset.current.y : grabOffset.current.x;
       dispatch({
         affordanceId: affordance.id,
         kind: 'drag',
@@ -195,7 +199,9 @@ export function AffordanceHandle({
           dx,
           dy,
           point,
-          grabOffset: grabOffset.current,
+          ...(bounds?.step !== undefined || (bounds && grabAlong !== 0)
+            ? { grabOffset: grabOffset.current }
+            : {}),
           ...(grabRatio.current ? { grabRatio: grabRatio.current } : {}),
         },
       });
@@ -213,8 +219,9 @@ export function AffordanceHandle({
       if (!drag || drag.id !== id) return;
       pointer.current = null;
       last.current = null;
-      stopListening.current?.();
-      stopListening.current = null;
+      stopReleaseWatch.current?.();
+      stopReleaseWatch.current = null;
+      setDragging(false);
       try {
         drag.target.releasePointerCapture(id);
       } catch {
@@ -268,23 +275,20 @@ export function AffordanceHandle({
       gesture.cancel('pressed again');
       gesture.begin();
       capture();
-      const { pointerId } = e;
-      const targetWindow = e.currentTarget.ownerDocument.defaultView;
-      const stopEscape = cancelOnEscape(() => finish(pointerId, false, 'escape'), targetWindow);
-      let stopRelease: (() => void) | undefined;
+      setDragging(true);
       try {
-        e.currentTarget.setPointerCapture(pointerId);
+        e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
-        stopRelease = watchRelease(
+        const { pointerId } = e;
+        stopReleaseWatch.current = watchRelease(
           pointerId,
-          { up: release, cancel: () => finish(pointerId, false, 'pointercancel outside handle') },
-          { capture: true, targetWindow },
+          {
+            up: release,
+            cancel: () => finish(pointerId, false, 'pointercancel outside handle'),
+          },
+          { capture: true, targetWindow: e.currentTarget.ownerDocument.defaultView },
         );
       }
-      stopListening.current = () => {
-        stopEscape();
-        stopRelease?.();
-      };
       onActiveChange(true);
     },
     [onActiveChange, store, affordance, trackRect, childRect, capture, gesture, finish, release],
@@ -315,8 +319,8 @@ export function AffordanceHandle({
       if (drag === null) return;
       pointer.current = null;
       last.current = null;
-      stopListening.current?.();
-      stopListening.current = null;
+      stopReleaseWatch.current?.();
+      stopReleaseWatch.current = null;
       try {
         drag.target.releasePointerCapture(drag.id);
       } catch {
@@ -326,6 +330,15 @@ export function AffordanceHandle({
     },
     [],
   );
+
+  useEffect(() => {
+    const active = pointer.current;
+    if (!dragging || !active) return;
+    return cancelOnEscape(() => {
+      const drag = pointer.current;
+      if (drag) finish(drag.id, false, 'escape');
+    }, active.target.ownerDocument.defaultView);
+  }, [dragging, finish]);
 
   const bounds = affordance.bounds;
   const padXRef = useRef(0);

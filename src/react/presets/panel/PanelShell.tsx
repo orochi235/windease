@@ -124,6 +124,7 @@ export function PanelShell(props: PanelShellProps) {
           dispatch={layout.dispatchAffordance}
           store={store}
           parentId={props.id}
+          permitsReveal={() => !store.isLocked(props.id, 'arrange')}
           hitPad={props.affordanceHitPad ?? 4}
           keyStep={props.affordanceKeyStep ?? 8}
           tabStop={props.affordanceTabStops ?? true}
