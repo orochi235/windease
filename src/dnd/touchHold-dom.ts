@@ -2,10 +2,10 @@ let retained = 0;
 const claims = new Map<number | undefined, number>();
 
 function onTouchMove(e: TouchEvent): void {
-  if (!e.cancelable) return;
+  if (!e.cancelable || claims.size === 0) return;
   if (
     claims.has(undefined) ||
-    Array.from(e.changedTouches).some((touch) => claims.has(touch.identifier))
+    Array.from(e.changedTouches ?? []).some((touch) => claims.has(touch.identifier))
   ) {
     e.preventDefault();
   }
