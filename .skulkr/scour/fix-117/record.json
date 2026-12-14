@@ -1,0 +1,85 @@
+{
+ "run": 117,
+ "areas": [
+  {
+   "area": "dnd_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 3,
+   "batches": [
+    {
+     "n": 1,
+     "on": "901abb43d6c674b4184e196cc54da3bf32509563",
+     "defects": [
+      {
+       "id": "D67",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts",
+        "src/store/wrap.ts",
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D58",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts",
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D57",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/tear.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D67",
+       "verdict": "fixed",
+       "line": "[D67] (scour): fixed 8a2811de51 (guided)",
+       "sha": "8a2811de51"
+      },
+      {
+       "id": "D58",
+       "verdict": "fixed",
+       "line": "[D58] (scour): fixed 8a2811de51 (guided)",
+       "sha": "8a2811de51"
+      },
+      {
+       "id": "D57",
+       "verdict": "fixed",
+       "line": "[D57] (scour): fixed 8a2811de51 (guided)",
+       "sha": "8a2811de51"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour117-dnd_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 10,
+      "testFiles": {
+       "failed": 0,
+       "passed": 169,
+       "total": 169
+      },
+      "tip": "8a2811de51a43acd8b3d3bbdaad4104df5ba8a82"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 4.278133333333333,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "901abb43d6c674b4184e196cc54da3bf32509563",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T21:08:59.986Z"
+}
