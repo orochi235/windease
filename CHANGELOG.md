@@ -10,6 +10,10 @@ section below.
 
 ### Drag input fixes
 
+- Reveal handles use the current threshold on release, and frozen panes keep
+  their hit targets clear of padded seams. Keyboard navigation follows current
+  pane positions and preserves focus inside shadow roots.
+
 - Dragging follows the pointer that began the gesture, cleans up input guards
   on cancellation, and keeps the final release position. Touch-scroll grips
   leave scrolling enabled, nested grips keep their own gestures, and custom
@@ -17,10 +21,6 @@ section below.
 - Drop targets follow replaced elements and use geometry from before the
   preview, adjusted as the container scrolls. Stack tabs reflect the pane
   actually shown, including when another pane is hidden or zoomed.
-- Reveal handles use the current threshold on release, and frozen panes keep
-  their hit targets clear of padded seams. Keyboard navigation follows current
-  pane positions and preserves focus inside shadow roots.
-
 ### Strip fixes
 
 - Stepped strips distribute rounding within pane limits and keep a seam's

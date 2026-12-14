@@ -125,7 +125,7 @@ export function AffordanceLayer({
   keyStep,
   tabStop,
   onActiveChange,
-  onBuryArmChange = noBuryArmChange,
+  onBuryArmChange: publishBuryArm = noBuryArmChange,
   scroll = NO_SCROLL,
   viewport,
   placements,
@@ -157,7 +157,7 @@ export function AffordanceLayer({
   const reportArm = (handle: string, victim: NodeId | null) => {
     armedVictims.current.delete(handle);
     if (victim !== null) armedVictims.current.set(handle, victim);
-    onBuryArmChange([...armedVictims.current.values()].at(-1) ?? null);
+    publishBuryArm([...armedVictims.current.values()].at(-1) ?? null);
   };
   if (!render) return null;
   const frozen: { x: Rect[]; y: Rect[] } = { x: [], y: [] };
@@ -199,14 +199,10 @@ export function AffordanceLayer({
                   payload: { ...event.payload, point: { x: x - offsetX, y: y - offsetY } },
                 });
               };
+        const onBuryArmChange = (victim: NodeId | null) => reportArm(aff.id, victim);
         return typeof render === 'function' ? (
           <Fragment key={aff.id}>
-            {render({
-              affordance: aff,
-              dispatch,
-              hitPad,
-              onArm: (victim) => reportArm(aff.id, victim),
-            })}
+            {render({ affordance: aff, dispatch, hitPad, onArm: onBuryArmChange })}
           </Fragment>
         ) : aff.kind === 'click' ? (
           <ClickAffordance
@@ -238,7 +234,7 @@ export function AffordanceLayer({
             tabStop={tabStop}
             label={affordanceLabel(store, aff)}
             onActiveChange={(active) => reportActive(aff.id, active)}
-            onBuryArmChange={(victim) => reportArm(aff.id, victim)}
+            onBuryArmChange={onBuryArmChange}
             clipHitArea={
               across && placed.sticky?.[across] === undefined && frozen[across].length > 0
                 ? (hit) =>
