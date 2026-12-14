@@ -70,7 +70,7 @@ export interface ZoneProps extends CommonBindingProps, PresentationalProps, Affo
  * Group component.
  * @group Components
  */
-export function Zone(props: ZoneProps) {
+export function Zone({ fit, ...props }: ZoneProps) {
   // The config this component last declared. The factory writes the first one,
   // so the reconcile below sees a change only when the prop itself moves.
   const declaredConfig = useRef<unknown>(props.config ?? {});
@@ -166,5 +166,13 @@ export function Zone(props: ZoneProps) {
   useForceRerenderOnLockChange(store, id, 'parent');
   // Read the parent's scope here, before the shell provides its own.
   const measure = useMeasure(id, useLayoutContext());
-  return <ZoneShell {...props} id={id} measure={measure} placesChildren={canProvideLayout} />;
+  return (
+    <ZoneShell
+      {...props}
+      {...defined({ fit: props.viewport ? fit : undefined })}
+      id={id}
+      measure={measure}
+      placesChildren={canProvideLayout}
+    />
+  );
 }
