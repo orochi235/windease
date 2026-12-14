@@ -1,0 +1,258 @@
+{
+ "run": 57,
+ "areas": [
+  {
+   "area": "react.container",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 15,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a657e359ec707e18084482dcee39c1f1667ee1ef",
+     "defects": [
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx",
+        "src/react/Container.tsx",
+        "src/container-host/strategy-calls.ts",
+        "src/react/presets/zone/ZoneShell.tsx",
+        "src/react/presets/panel/PanelShell.tsx"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx",
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx",
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx",
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx",
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx",
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/react/NodeRenderer.tsx"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/react/ParentContext.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] (scour): fixed 13272fd49c (guided)",
+       "sha": "13272fd49c"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] (scour): fixed 13272fd49c (guided)",
+       "sha": "13272fd49c"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] (scour): fixed 13272fd49c (guided)",
+       "sha": "13272fd49c"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] (scour): fixed 13272fd49c (guided)",
+       "sha": "13272fd49c"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] (scour): fixed 13272fd49c (guided)",
+       "sha": "13272fd49c"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] (scour): fixed 13272fd49c (guided)",
+       "sha": "13272fd49c"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] (scour): fixed 13272fd49c (guided)",
+       "sha": "13272fd49c"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] (scour): fixed 13272fd49c (guided)",
+       "sha": "13272fd49c"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] (scour): fixed 13272fd49c (guided)",
+       "sha": "13272fd49c"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] (scour): fixed 13272fd49c (guided)",
+       "sha": "13272fd49c"
+      },
+      {
+       "id": "D40",
+       "verdict": "not fixed",
+       "line": "[D40] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D53",
+       "verdict": "fixed",
+       "line": "[D53] (scour): fixed 13272fd49c (guided)",
+       "sha": "13272fd49c"
+      },
+      {
+       "id": "D41",
+       "verdict": "not fixed",
+       "line": "[D41] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] (scour): fixed 13272fd49c (guided)",
+       "sha": "13272fd49c"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] (scour): fixed 13272fd49c (guided)",
+       "sha": "13272fd49c"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour57-react.container-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 195,
+       "total": 195
+      },
+      "tip": "d236f9e494dba5917efa5ab358ed2da138a797f9"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 37.47165,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "a657e359ec707e18084482dcee39c1f1667ee1ef",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T19:17:17.095Z",
+ "verifyRefused": "2026-12-14T19:26:56.632Z",
+ "relanded": "2026-12-14T19:54:45.547Z",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 0,
+   "ok": false,
+   "why": "its last gate names no failure of its own",
+   "at": "2026-12-14T19:53:28.625Z"
+  }
+ ]
+}
