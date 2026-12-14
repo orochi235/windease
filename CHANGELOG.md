@@ -40,6 +40,12 @@ section below.
   withheld and unrendered panes. React node hooks also support server rendering.
 - Imperative Zone children report their natural sizes and disappear under the
   drag overlay, just like declarative panes.
+- Presets retain pane content when fit or content sizing is enabled. Panels
+  can become containers on an existing mount, and memoized siblings keep
+  their declared order.
+- Zone titles render with the default preset. Preset panes can raise on click,
+  show their current accessible names, and draw at their declared rotation.
+  Imperative Zone panes participate in keyboard focus.
 
 ## 2.5.0
 

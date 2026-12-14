@@ -347,6 +347,28 @@ export function collapsedStyle(rect: PlacedRect): CSSProperties | undefined {
   return rect.collapsed ? { overflow: 'hidden' } : undefined;
 }
 
+/** Draw a placement in the reserved slot, centered at its own size when turned. */
+export function placedPaneStyle(rect: PlacedRect): CSSProperties {
+  const { turn } = rect;
+  return turn
+    ? {
+        position: 'absolute',
+        left: rect.x + (rect.w - turn.w) / 2,
+        top: rect.y + (rect.h - turn.h) / 2,
+        width: turn.w,
+        height: turn.h,
+        transform: `rotate(${turn.deg}deg)`,
+      }
+    : {
+        position: 'absolute',
+        left: rect.x,
+        top: rect.y,
+        width: rect.w,
+        height: rect.h,
+        ...collapsedStyle(rect),
+      };
+}
+
 /** How long a child takes to move between placements unless `settleMs` says otherwise. */
 export const DEFAULT_SETTLE_MS = 150;
 
