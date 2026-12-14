@@ -2,7 +2,15 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
-import { asNodeId, type DragController, Store, stripStrategy, type View } from '../index.js';
+import {
+  asNodeId,
+  type DragController,
+  type NodeId,
+  type Rect,
+  Store,
+  stripStrategy,
+  type View,
+} from '../index.js';
 import { AffordanceLayer } from './affordances.js';
 import { Container } from './Container.js';
 import { DragProvider, useDragController } from './dnd/DragProvider.js';
@@ -176,10 +184,10 @@ it.each([false, true])(
   (reversed) => {
     const first = asNodeId('first');
     const second = asNodeId('second');
-    const cells = [
+    const cells: Array<[NodeId, Rect]> = [
       [first, { x: 0, y: 100, w: 50, h: 10, z: 0 }],
       [second, { x: 0, y: 190, w: 50, h: 40, z: 0 }],
-    ] as const;
+    ];
     const { container } = render(
       <AffordanceLayer
         render
