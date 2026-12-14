@@ -21,6 +21,9 @@ section below.
   previews use the pane at the pointer after scrolling. Wrapped flow layouts
   use the row or column under the pointer. Structural drops target the top
   pane, and insertion previews and controlled moves preserve pinned slots.
+- A pane wrapped by a split drop keeps its size constraints, matching the
+  preview. Touch drags suppress scrolling even when child chrome consumes
+  the touch move.
 
 ### Strip fixes
 

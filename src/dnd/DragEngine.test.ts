@@ -510,7 +510,7 @@ describe('DragEngine — auto-scroll', () => {
 
     e.updateHoverByPoint(50, 105);
     expect(e.state()?.hover).toBeNull();
-    expect(by).toHaveBeenCalledWith(0, 16);
+    expect(by).toHaveBeenCalledWith(0, 8);
     by.mockClear();
     e.updateHoverByPoint(105, 105);
     expect(by).not.toHaveBeenCalled();

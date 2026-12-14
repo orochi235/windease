@@ -29,8 +29,8 @@ export interface DropIntentContext {
   /** The node being dragged. */
   sourceId: NodeId;
   /** The `insert` index for a drop at `seam`, a seam counted among `rects`
-   *  (0 is before the first). The identity unless the strategy drew fewer
-   *  children than are visible. */
+   *  (0 is before the first). The identity when the drawn order matches the
+   *  visible order. */
   visibleIndex: (seam: number) => number;
 }
 

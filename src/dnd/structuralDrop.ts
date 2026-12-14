@@ -45,14 +45,15 @@ export interface SplitDrop {
 export function dropSplit(store: Store, d: SplitDrop): void {
   // The group takes a slot of the container that split, so its children
   // drag and split the way that container's did.
-  const from = (store.getNode(d.targetId)?.container?.config ?? {}) as Record<string, unknown>;
+  const from = (store.getNodeTruth(d.targetId)?.container?.config ?? {}) as Record<string, unknown>;
   const inherited = Object.fromEntries(
     SPLIT_INHERITS.filter((k) => from[k] !== undefined).map((k) => [k, from[k]]),
   );
   const config = { ...inherited, ...d.splitConfig };
   const wrap = readDropConfig(from).wrap;
   const wraps =
-    wrap !== undefined && store.getNode(d.draggingId)?.container?.strategyId !== wrap.strategyId;
+    wrap !== undefined &&
+    store.getNodeTruth(d.draggingId)?.container?.strategyId !== wrap.strategyId;
   try {
     const wrapper = wraps ? d.wrapId() : undefined;
     if (wrapper !== undefined && (wrapper === d.id || store.getNodeTruth(wrapper))) {
@@ -79,14 +80,23 @@ export function dropSplit(store: Store, d: SplitDrop): void {
 
 /** Put `nodeId` alone in a new `wrap`-shaped container at its own index. */
 function wrapInPlace(store: Store, nodeId: NodeId, id: NodeId, wrap: WrapConfig): void {
-  const parentId = store.getNode(nodeId)?.membership?.parentId;
-  if (!parentId) return;
-  const at = store.getNode(parentId)?.container?.childOrder.indexOf(nodeId) ?? -1;
+  const node = store.getNodeTruth(nodeId);
+  const parentId = node?.membership?.parentId;
+  if (parentId === undefined) return;
+  const at = store.getNodeTruth(parentId)?.container?.childOrder.indexOf(nodeId) ?? -1;
+  const { minSize, maxSize, preferredSize, aspect, turn } = node?.hints ?? {};
   store.registerNode(
     createNode({
       id,
       kind: wrap.kind ?? 'group',
       parentId,
+      hints: {
+        ...(minSize ? { minSize } : {}),
+        ...(maxSize ? { maxSize } : {}),
+        ...(preferredSize ? { preferredSize } : {}),
+        ...(aspect !== undefined ? { aspect } : {}),
+        ...(turn !== undefined ? { turn } : {}),
+      },
       container: {
         strategyId: wrap.strategyId,
         config: {

@@ -6,8 +6,8 @@ const id = asNodeId;
 const STACK = { headerSize: 24, show: 'dropped' };
 
 /** Row `z` with `drop.wrap` holding stack `sa` › `a`, plus panel `p` and stack `sq` › `q` in `other`. */
-function buildStore(wrap: Record<string, unknown> | undefined): Store {
-  const s = new Store();
+function buildStore(wrap: Record<string, unknown> | undefined, throttled = false): Store {
+  const s = new Store(throttled ? { throttle: { notifyMs: 20 } } : undefined);
   s.registerNode(
     createNode({
       kind: 'zone',
@@ -73,6 +73,22 @@ describe('dropSplit under drop.wrap', () => {
       allowsPinning: false,
     });
     expect(w?.lifecycle.state).toBe('visible');
+  });
+
+  it('uses the live split parent and keeps the pane’s size hints on the wrapper', () => {
+    const s = buildStore(wrap, true);
+    s.setHints(id('p'), { minSize: { w: 120, h: 240 }, preferredSize: { w: 160, h: 260 } });
+    s.flushNow();
+    split(s, 'p');
+    s.flushNow();
+
+    expect(order(s, 'g1')).toEqual([id('sa'), id('w1')]);
+    expect(order(s, 'w1')).toEqual([id('p')]);
+    expect(s.getNode(id('w1'))?.hints).toMatchObject({
+      minSize: { w: 120, h: 240 },
+      preferredSize: { w: 160, h: 260 },
+    });
+    expect(order(s, 'other')).toEqual([id('sq')]);
   });
 
   it('places a node that already has the strategy as it is', () => {
