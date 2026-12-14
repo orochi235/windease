@@ -131,7 +131,7 @@ describe('<Container> — flow mode', () => {
       );
     }
     const { getByRole } = render(<Parent />);
-    const draft = getByRole<HTMLInputElement>('textbox', { name: 'a' });
+    const draft = getByRole('textbox', { name: 'a' }) as HTMLInputElement;
     draft.focus();
     fireEvent.change(draft, { target: { value: 'unsaved edit' } });
     fireEvent.click(getByRole('button', { name: 'Refresh chrome' }));
