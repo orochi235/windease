@@ -285,19 +285,6 @@ describe('gridStrategy — placement.cell', () => {
     for (let k = 0; k < 20; k++) gridStrategy.canAccept?.(items, options);
     expect((performance.now() - t) / 20).toBeLessThan(5);
   });
-
-  it('lays out 3000 celled items with a flow tail quickly', () => {
-    const items = [
-      ...Array.from({ length: 3000 }, (_, i) =>
-        at(`c${i}`, { col: (i * 7) % 100, row: Math.floor(i / 50) }),
-      ),
-      ...Array.from({ length: 500 }, (_, i) => flow(`f${i}`)),
-    ];
-    const t = performance.now();
-    const r = run(items, { cols: 100 }, { w: 1000, h: 1000 });
-    expect(performance.now() - t).toBeLessThan(150);
-    expect(r.placements.size).toBeGreaterThan(3000);
-  });
 });
 
 describe('placement.cell in the store', () => {

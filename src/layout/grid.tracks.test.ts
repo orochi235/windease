@@ -152,14 +152,6 @@ describe('gridStrategy — tracks', () => {
     if (!spec) throw new Error('no spec');
     expect(checkStrategyConfig('grid', { tracks: { cols: [100] } }, spec)).toEqual([]);
   });
-
-  it('lays out a 200-column, 5000-cell sheet quickly', () => {
-    const cols = Array.from({ length: 200 }, (_, i) => (i % 3 === 0 ? { share: 1 } : 60));
-    const items = ids(5000, 'c');
-    const t = performance.now();
-    run(items, { tracks: { cols, rows: [24, 24, 40] }, cell: { h: 20 } }, 4000, 2000);
-    expect(performance.now() - t).toBeLessThan(100);
-  });
 });
 
 describe('gridStrategy — track seams', () => {

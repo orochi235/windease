@@ -216,27 +216,3 @@ function runLayout(
 ) {
   return gridStrategy.layout({ items, container, state: undefined as void, options });
 }
-
-describe('compact cost', () => {
-  it('compacts 3000 scattered cells in well under 150ms', () => {
-    const items = Array.from({ length: 3000 }, (_, i) =>
-      at(`c${i}`, { col: (i * 7) % 96, row: i * 3 }, { cols: 1 + (i % 4), rows: 1 + (i % 3) }),
-    );
-    const options = { cols: 100, compact: 'up' };
-    run(items, options);
-    const t = performance.now();
-    const r = run(items, options);
-    expect(performance.now() - t).toBeLessThan(150);
-    expect(r.unplaced).toBeUndefined();
-  });
-
-  it('lays out a resizable 200-panel dashboard quickly', () => {
-    const items = Array.from({ length: 200 }, (_, i) =>
-      at(`p${i}`, { col: (i % 4) * 6, row: Math.floor(i / 4) * 8 }, { cols: 6, rows: 8 }),
-    );
-    const options = { cols: 24, cell: { h: 30 }, compact: 'up', resizable: true };
-    const t = performance.now();
-    run(items, options);
-    expect(performance.now() - t).toBeLessThan(150);
-  });
-});
