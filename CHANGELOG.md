@@ -57,6 +57,13 @@ section below.
 
 ### Fixed
 
+- The desktop stories preserve window state when changing minimization and
+  consume wheel gestures inside pan mode. Custom grips track one primary
+  press, and declarative drop stories keep nested panels and keyboard tabs
+  reachable. Returning board cards land in Now, and keyboard reordering
+  persists in both declarative columns.
+
+
 - Desktop restores zoomed windows under the original grip and respects
   single-axis dragging. Zoom and resize leave controls reachable at small
   sizes. Minimized icons retain hide locks and nested controls dispatch to

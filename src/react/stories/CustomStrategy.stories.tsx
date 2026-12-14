@@ -54,11 +54,7 @@ const lanesStrategy: LayoutStrategy<undefined, string> = {
   },
   canAccept: (items) => items.length <= CAP,
   land({ ids, store, state }) {
-    for (const id of ids) {
-      if (store.getNode(id)?.membership?.placement.lane === undefined) {
-        store.patchPlacement(id, { lane: 'now' });
-      }
-    }
+    for (const id of ids) store.patchPlacement(id, { lane: 'now' });
     return state;
   },
 };

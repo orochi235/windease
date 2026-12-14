@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { boxOf, centerOf, dragMouse, openStory, settledBox } from './fixtures.js';
+import { boxOf, centerOf, dragMouse, expectStill, openStory, settledBox } from './fixtures.js';
 
 const FIT = 'desktop--fit';
 
@@ -66,6 +66,17 @@ test.describe('a desktop fitted into a smaller frame', () => {
     await expect
       .poll(() => orderOnScreen(page, 'fit-strip'))
       .toEqual(['pane-2', 'pane-3', 'pane-1']);
+  });
+
+  test('a pane stays in its strip when dropped on the unrendered desktop space', async ({
+    page,
+  }) => {
+    await openStory(page, FIT);
+    const frame = await settledBox(page.getByTestId('fit-frame'));
+    const handle = centerOf(await settledBox(page.locator('[data-windease-drag-handle="pane-1"]')));
+    await dragMouse(page, handle, { x: frame.x + frame.w - 10, y: frame.y + 15 });
+    await expectStill(page, () => orderOnScreen(page, 'fit-strip'), ['pane-1', 'pane-2', 'pane-3']);
+    await expect(node(page, 'pane-1')).toBeVisible();
   });
 
   test('a pane dropped short of the last midpoint lands before it', async ({ page }) => {

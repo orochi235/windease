@@ -47,10 +47,11 @@
   height: 100%;
 }
 
-/* The stack's body is a full-box container overlapping the header band it
-   reserved, so the strip needs raising or it cannot be clicked. */
+/* The stack layout leaves a header band inside its own full-size box. */
 .dd-tabs {
-  position: relative;
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
   z-index: 1;
   display: flex;
   gap: 4px;

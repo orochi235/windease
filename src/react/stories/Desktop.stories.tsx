@@ -1,14 +1,7 @@
 export default { title: 'Desktop' };
 
 import type { Story } from '@ladle/react';
-import {
-  type WheelEvent as ReactWheelEvent,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   asNodeId,
   createNode,
@@ -52,7 +45,7 @@ interface Args {
 }
 
 function useDesktopStore(minimize: Args['minimize']): Store {
-  return useMemo(() => {
+  const [store] = useState(() => {
     const s = new Store();
     s.registerNode(
       createNode({
@@ -91,7 +84,11 @@ function useDesktopStore(minimize: Args['minimize']): Store {
       s.showNode(asNodeId(id));
     }
     return s;
-  }, [minimize]);
+  });
+  useLayoutEffect(() => {
+    store.updateContainerConfig(ZONE_ID, { minimize });
+  }, [store, minimize]);
+  return store;
 }
 
 /** The desktop's one rule a host has to supply: focus brings a window to the top. */
@@ -289,6 +286,13 @@ function useBehaviorStore(args: BehaviorArgs): Store {
   const patchKey = JSON.stringify(patch);
   // biome-ignore lint/correctness/useExhaustiveDependencies: patchKey is patch's value identity.
   useLayoutEffect(() => {
+    if (patch.minimizable === false) {
+      for (const child of store.getChildren(ZONE_ID)) {
+        if (child.membership?.placement.minimized === true) {
+          store.patchPlacement(child.id, { minimized: undefined });
+        }
+      }
+    }
     store.updateContainerConfig(ZONE_ID, patch);
   }, [store, patchKey]);
   useLayoutEffect(() => {
@@ -501,6 +505,7 @@ function useFitStore(): Store {
       createNode({
         kind: 'zone',
         id: FIT_ZONE,
+        lock: { accept: true },
         container: {
           strategyId: 'desktop',
           config: { drag: true, handleSize: BAR_HEIGHT, raise: 'click' },
@@ -581,18 +586,33 @@ function FitDesktop({ fit, frameWidth }: FitArgs) {
   const store = useFitStore();
   const [view, setView] = useState<View>({ x: 0, y: 0, scale: 0.5 });
   const frameRef = useRef<HTMLDivElement | null>(null);
-  // Wheel pans; with Ctrl or Cmd held — a trackpad pinch arrives that way — it
-  // zooms about the pointer.
-  const onWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
-    if (fit !== 'pan' || !frameRef.current) return;
-    const r = frameRef.current.getBoundingClientRect();
-    if (e.ctrlKey || e.metaKey) {
-      const anchor = { x: e.clientX - r.left, y: e.clientY - r.top };
-      setView((v) => zoomView(v, anchor, Math.exp(-e.deltaY / 200)));
-    } else {
-      setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
-    }
-  };
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (fit !== 'pan' || !frame) return;
+    // The frame handles its wheel gestures without scrolling or scaling the page.
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const mode = event.deltaMode;
+      const line =
+        mode === WheelEvent.DOM_DELTA_LINE
+          ? Number.parseFloat(getComputedStyle(frame).lineHeight) || 16
+          : 1;
+      const dx = event.deltaX * (mode === WheelEvent.DOM_DELTA_PAGE ? frame.clientWidth : line);
+      const dy = event.deltaY * (mode === WheelEvent.DOM_DELTA_PAGE ? frame.clientHeight : line);
+      if (event.ctrlKey || event.metaKey) {
+        const rect = frame.getBoundingClientRect();
+        const anchor = {
+          x: event.clientX - rect.left - frame.clientLeft,
+          y: event.clientY - rect.top - frame.clientTop,
+        };
+        setView((current) => zoomView(current, anchor, Math.exp(-dy / 200)));
+      } else {
+        setView((current) => ({ ...current, x: current.x - dx, y: current.y - dy }));
+      }
+    };
+    frame.addEventListener('wheel', wheel, { passive: false });
+    return () => frame.removeEventListener('wheel', wheel);
+  }, [fit]);
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={FIT_STRATEGIES}>
@@ -602,7 +622,6 @@ function FitDesktop({ fit, frameWidth }: FitArgs) {
             className={`fit-frame fit-frame--${fit}`}
             style={{ width: frameWidth }}
             data-testid="fit-frame"
-            onWheel={onWheel}
           >
             <Container
               parentId={FIT_ZONE}

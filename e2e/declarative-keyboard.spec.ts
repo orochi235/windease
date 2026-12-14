@@ -78,6 +78,30 @@ test.describe('preset-built tree', () => {
     await expect.poll(() => focusedNode(page)).toBe('kb-a');
   });
 
+  test('shift+arrow also preserves the order in the promoted Panel', async ({ page }) => {
+    await openStory(page, STORY);
+    const delta = page.locator('[data-node="kb-d"]');
+    const echo = page.locator('[data-node="kb-e"]');
+    await delta.click();
+    await expect.poll(async () => (await boxOf(delta)).y - (await boxOf(echo)).y).toBeLessThan(0);
+    await page.keyboard.press('Shift+ArrowDown');
+    await expect
+      .poll(async () => (await boxOf(delta)).y - (await boxOf(echo)).y)
+      .toBeGreaterThan(0);
+    await expect.poll(() => focusedNode(page)).toBe('kb-d');
+  });
+
+  test('shift+arrow leaves panes in the column that renders them', async ({ page }) => {
+    await openStory(page, STORY);
+    const alpha = page.locator('[data-node="kb-a"]');
+    await alpha.click();
+    await page.keyboard.press('Shift+ArrowRight');
+    await settleFrames(page);
+    await expect(alpha).toBeVisible();
+    expect(await focusedNode(page)).toBe('kb-a');
+    expect(await leftColumnOrder(page)).toEqual(['kb-a', 'kb-b', 'kb-c']);
+  });
+
   test('an arrow key at the outer edge is inert', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
