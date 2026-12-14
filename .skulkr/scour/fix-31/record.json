@@ -1,0 +1,190 @@
+{
+ "run": 31,
+ "areas": [
+  {
+   "area": "layout.shelf-stack",
+   "ledgerCommit": "00f3b4002fb422358aa1f05e390a1172ceca2896",
+   "size": 11,
+   "batches": [
+    {
+     "n": 1,
+     "on": "86762ac3f550044c2df10d11882c01622327f411",
+     "defects": [
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/container-host.ts",
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/container-host.ts",
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/container-host.ts"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/container-host.ts"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/layout/shelf.ts"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/layout/split-preview.ts"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/layout/stack.ts"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed cd9b249272 (guided)",
+       "sha": "cd9b249272"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] (scour): fixed cd9b249272 (guided)",
+       "sha": "cd9b249272"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] (scour): fixed cd9b249272 (guided)",
+       "sha": "cd9b249272"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] (scour): fixed cd9b249272 (guided)",
+       "sha": "cd9b249272"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] (scour): fixed cd9b249272 (guided)",
+       "sha": "cd9b249272"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] (scour): fixed cd9b249272 (guided)",
+       "sha": "cd9b249272"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] (scour): fixed cd9b249272 (guided)",
+       "sha": "cd9b249272"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] (scour): fixed cd9b249272 (guided)",
+       "sha": "cd9b249272"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] (scour): fixed cd9b249272 (guided)",
+       "sha": "cd9b249272"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] (scour): fixed cd9b249272 (guided)",
+       "sha": "cd9b249272"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] (scour): fixed cd9b249272 (guided)",
+       "sha": "cd9b249272"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour31-layout.shelf-stack-b1",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 158,
+       "total": 158
+      },
+      "tip": "72fc93279e020ee4f8f90e2744886481a998a12f"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 15.808466666666666,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "86762ac3f550044c2df10d11882c01622327f411",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T06:07:16.603Z",
+ "verifyRefused": "2026-12-14T06:20:39.575Z",
+ "relanded": "2026-12-14T06:23:05.266Z"
+}

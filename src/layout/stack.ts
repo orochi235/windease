@@ -83,12 +83,13 @@ export function stackBands(
     h: Math.max(0, container.h - (horizontal ? thickness : 0) - padding * 2),
   };
   if (!stacked) return { band, body };
+  const tabThickness = count > 0 ? thickness / count : 0;
   const bars = Array.from(
     { length: count },
     (_, i): Rect =>
       horizontal
-        ? { x: band.x, y: band.y + i * bar, z: 0, w: band.w, h: bar }
-        : { x: band.x + i * bar, y: band.y, z: 0, w: bar, h: band.h },
+        ? { x: band.x, y: band.y + i * tabThickness, z: 0, w: band.w, h: tabThickness }
+        : { x: band.x + i * tabThickness, y: band.y, z: 0, w: tabThickness, h: band.h },
   );
   return { band, body, bars };
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ALL_NUTS_PRESETS,
   GRID_PRESETS,
@@ -7,12 +7,14 @@ import {
   OVERLAP_STRATEGIES,
   PACK_PRESETS,
   type Preset,
+  presetGridScenarios,
   presetNodes,
   presetToStore,
   STRIP_PRESETS,
   TREE_PRESETS,
   TREE_STRATEGIES,
 } from './index.js';
+import { prng, runScenario } from './invariants.js';
 
 describe('windease/nuts', () => {
   it('carries every corpus', () => {
@@ -32,6 +34,35 @@ describe('windease/nuts', () => {
       PACK_PRESETS.length +
       TREE_PRESETS.length;
     expect(ALL_NUTS_PRESETS.length).toBe(sum);
+  });
+
+  it('flattens nested grids at the size reserved by their parent', () => {
+    const nested = presetGridScenarios().find(
+      (scenario) => scenario.id === 'win10-start-6/productivity',
+    );
+    expect(nested?.container).toEqual({ w: 356, h: 536 });
+  });
+
+  it('passes explicit null strategy state through without initializing it', () => {
+    const initialState = vi.fn(() => 'selected');
+    const layout = vi.fn(() => ({ placements: new Map(), affordances: [] }));
+    runScenario(
+      { name: 'selection', configSpec: {}, initialState, layout },
+      { items: [], container: { w: 100, h: 100 }, options: {}, state: null },
+    );
+    expect(initialState).not.toHaveBeenCalled();
+    expect(layout).toHaveBeenCalledWith(expect.objectContaining({ state: null }));
+  });
+
+  it('keeps generated values within range for negative seeds', () => {
+    const first = prng(-1);
+    const second = prng(-1);
+    for (let sample = 0; sample < 20; sample++) {
+      const value = first(1, 4);
+      expect(value).toBeGreaterThanOrEqual(1);
+      expect(value).toBeLessThanOrEqual(4);
+      expect(value).toBe(second(1, 4));
+    }
   });
 
   it('gives every preset a unique id across the corpora', () => {

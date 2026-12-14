@@ -730,11 +730,11 @@ export function warp<TState, TMeta = unknown>(
         string,
         TMeta
       >,
-    ...forwardPreview(
-      strategy as LayoutStrategy<TState, string, unknown>,
+    ...(forwardPreview(
+      strategy,
       compose,
       (items, options) => strategy.initialState?.(items, options) as TState,
-    ),
+    ) as Pick<LayoutStrategy<TState, string, TMeta>, 'getDropPreview'>),
   };
 
   if (strategy.initialState) {

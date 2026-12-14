@@ -3,8 +3,8 @@ import type { Candidate, TrackerDef, Turn } from '../types.js';
 
 /**
  * Shelf rows: one open row, filled left to right. An item can continue the row — any turn that
- * fits its remaining width without raising it, or upright raising it — or start a new row under
- * the tallest item in this one.
+ * fits its remaining width without raising it. Raising the row prefers the upright
+ * orientation. In a bounded bin a turn can raise the row when upright does not fit.
  *
  * Features: `newRow` (1 when the spot starts a row below a non-empty one), `raise` (1 when it
  * makes the row taller), `rowWidth` (the width it takes from the row; 0 on a new row).
@@ -13,7 +13,8 @@ export const rowsTracker: TrackerDef = {
   id: 'rows',
   features: ['newRow', 'raise', 'rowWidth'],
   configSpec: {},
-  create({ container, gap }) {
+  create({ container, gap, options }) {
+    const bounded = options.overflowMode === 'unplaced';
     let x = 0;
     let y = 0;
     let rowHeight = 0;
@@ -24,8 +25,8 @@ export const rowsTracker: TrackerDef = {
           for (const turn of turns) {
             if (!fitsWithin(x + turn.w, container.w)) continue;
             const raise = fitsWithin(turn.h, rowHeight) ? 0 : 1;
-            if (raise && turn.turned) continue;
-            out.push({ x, y, turn, extra: { newRow: 0, raise, rowWidth: turn.w } });
+            if (raise && turn.turned && !bounded) continue;
+            out.push({ x, y, turn, extra: { newRow: 0, raise, rowWidth: raise ? 0 : turn.w } });
           }
         }
         const top = x > 0 ? y + rowHeight + gap : y;

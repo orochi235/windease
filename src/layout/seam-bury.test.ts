@@ -94,6 +94,13 @@ describe('trackBury — accumulation', () => {
 // A strip squeezed below the sum of its floors reports both ends pinned at
 // rest, with nothing having visibly stopped for the user.
 describe('trackBury — a seam with no range at all', () => {
+  it('clears a previous arm when both ends become pinned', () => {
+    expect(track({ overshoot: 80, delta: 12, atMin: true, atMax: true })).toEqual({
+      armed: false,
+      overshoot: 0,
+    });
+  });
+
   it('does not accumulate travel toward max', () => {
     expect(track({ overshoot: 0, delta: 30, atMin: true, atMax: true })).toEqual({
       armed: false,

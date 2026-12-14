@@ -86,6 +86,15 @@ test.describe('Android home screen (Pixel Launcher 4×5)', () => {
     await expect.poll(() => order(page, 'picker')).toContain('new-app');
   });
 
+  test('reordering icons moves them between cells on a full page', async ({ page }) => {
+    await pick(page, 'android-full-by-count', 'app-1');
+    const first = await settledBox(node(page, 'app-1'));
+    const last = await settledBox(node(page, 'app-20'));
+    await dragMouse(page, centerOf(first), { x: last.x + last.w / 2, y: last.y + last.h * 0.8 });
+    await expect.poll(async () => (await order(page, 'page')).at(-1)).toBe('app-1');
+    await expect.poll(async () => (await boxOf(node(page, 'app-1'))).y).toBeCloseTo(last.y);
+  });
+
   test('a 4×2 widget dropped on a page full by cells is refused', async ({ page }) => {
     await pick(page, 'android-full-by-cells', 'glance');
 
@@ -241,6 +250,9 @@ test.describe('Windows 8.1 Start screen (fixed rows)', () => {
   test('places every tile, growing sideways', async ({ page }) => {
     await pick(page, 'win8-start-screen', 'desktop');
     await expect(unplaced(page, 'start8')).toHaveText('(none)');
+    const scrollsSideways = () =>
+      page.getByTestId('xg-scroller').evaluate((el) => el.scrollWidth > el.clientWidth);
+    await expect.poll(scrollsSideways).toBe(true);
   });
 });
 
@@ -266,6 +278,9 @@ test.describe('Grafana dashboard (24 columns)', () => {
       .poll(async () => (await boxOf(node(page, 'imported-w30'))).y)
       .toBeCloseTo(wide.y + 38, 0);
     await expectStill(page, () => boxOf(node(page, 'mem-basic')), mem);
+    const scrollsVertically = () =>
+      page.getByTestId('xg-scroller').evaluate((el) => el.scrollHeight > el.clientHeight);
+    await expect.poll(scrollsVertically).toBe(true);
   });
 
   test('a w:30 panel is clamped to the dashboard width, and the right-edge panel sits flush', async ({
