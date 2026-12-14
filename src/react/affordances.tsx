@@ -11,6 +11,7 @@ import {
   type Affordance,
   accessibleName,
   clipUnderBand,
+  commitReveal,
   type NodeId,
   type Rect,
   type Size,
@@ -36,6 +37,8 @@ export interface AffordanceRenderArgs {
   hitPad: number;
   /** Clips the padded hit box where a frozen pane covers the handle. */
   clipHitArea?: ((hit: Rect) => Rect) | undefined;
+  /** Reveal a hidden pane after checking the live layout. Only reveal handles expose this. */
+  reveal?: (() => void) | undefined;
   /** Report the pane a release would close, or null once nothing is armed; the
    *  container marks it `data-bury-armed`, as the built-in handle does. Fits
    *  `useGesture`'s `onArm` as it is. */
@@ -78,6 +81,7 @@ export interface AffordanceLayerProps {
    *  with no per-pane element to mark still gets the destroy. */
   onBuryArmChange?: (victimId: NodeId | null) => void;
   permitsReveal?: (affordance: Affordance) => boolean;
+  revealIdentity?: (affordance: Affordance) => string;
   /** The container's scroll in layout pixels (see `toLayoutScroll`), which a
    *  sticky seam is held against. */
   scroll?: { x: number; y: number };
@@ -92,6 +96,11 @@ export interface AffordanceLayerProps {
 }
 
 const NO_SCROLL = { x: 0, y: 0 };
+
+function hitPriority(affordance: Affordance): number {
+  if (affordance.kind === 'click') return 2;
+  return Number(affordance.kind.startsWith('resize-'));
+}
 
 /** The axis a seam drags along, which is the one a frozen pane hides it on. */
 function seamAxis(aff: Affordance): 'x' | 'y' | undefined {
@@ -136,14 +145,15 @@ export function AffordanceLayer({
   onActiveChange,
   onBuryArmChange: publishBuryArm = noBuryArmChange,
   permitsReveal,
+  revealIdentity,
   scroll = NO_SCROLL,
   viewport,
   placements,
   sticky,
   writePlacement,
 }: AffordanceLayerProps) {
-  // Each handle keeps the DOM slot it first rendered in; stacking comes from
-  // its rect's `z`. Following the strategy's order instead would move a
+  // Each handle keeps its committed slot within the same hit priority.
+  // Following the strategy's order instead would move a
   // pressed handle when the press raises its window, dropping the pointer
   // capture the drag runs on.
   const firstSeen = useRef(new Map<string, number>());
@@ -155,10 +165,12 @@ export function AffordanceLayer({
   const seen = firstSeen.current;
   const ordered = [...affordances].sort(
     (a, b) =>
-      Number(a.kind === 'click') - Number(b.kind === 'click') ||
+      hitPriority(a) - hitPriority(b) ||
       (seen.get(a.id) ?? seen.size) - (seen.get(b.id) ?? seen.size),
   );
-  firstSeen.current = new Map(ordered.map((aff, index) => [aff.id, index]));
+  useLayoutEffect(() => {
+    firstSeen.current = new Map(ordered.map((aff, index) => [aff.id, index]));
+  }, [ordered]);
   const reportActive = (id: string, active: boolean) => {
     if (active) activeIds.current.add(id);
     else activeIds.current.delete(id);
@@ -204,6 +216,12 @@ export function AffordanceLayer({
         const shown = across ? clipUnderBands(rect, across, frozen[across], placed.sticky) : rect;
         const aff = shown === placed.rect ? placed : { ...placed, rect: shown };
         const reveal = aff.reveal;
+        const canCommit = () =>
+          reveal !== undefined &&
+          (parentId === undefined ||
+            store.getNodeTruth(reveal.id as NodeId)?.membership?.parentId === parentId) &&
+          (permitsReveal?.(aff) ?? true);
+        const key = reveal && revealIdentity ? revealIdentity(aff) : aff.id;
         // A frozen handle shifts on screen; its strategy still sees the unscrolled track.
         const offsetX = rect.x - placed.rect.x;
         const offsetY = rect.y - placed.rect.y;
@@ -249,18 +267,25 @@ export function AffordanceLayer({
         }
         const onBuryArmChange = (victim: NodeId | null) => reportArm(aff.id, victim);
         return typeof render === 'function' ? (
-          <Fragment key={aff.id}>
+          <Fragment key={key}>
             {render({
               affordance: aff,
               dispatch: dispatchAtTrack,
               hitPad,
               clipHitArea,
+              ...(reveal
+                ? {
+                    reveal: () => {
+                      if (canCommit()) commitReveal(store, aff);
+                    },
+                  }
+                : {}),
               onArm: onBuryArmChange,
             })}
           </Fragment>
         ) : aff.kind === 'click' ? (
           <ClickAffordance
-            key={aff.id}
+            key={key}
             affordance={aff}
             dispatch={dispatch}
             store={store}
@@ -269,16 +294,12 @@ export function AffordanceLayer({
           />
         ) : reveal ? (
           <RevealHandle
-            key={aff.id}
+            key={key}
             affordance={aff}
             store={store}
             hitPad={hitPad}
             clipHitArea={clipHitArea}
-            canCommit={() =>
-              (parentId === undefined ||
-                store.getNodeTruth(reveal.id as NodeId)?.membership?.parentId === parentId) &&
-              (permitsReveal?.(aff) ?? true)
-            }
+            canCommit={canCommit}
             tabStop={tabStop}
             label={affordanceLabel(store, aff)}
             onActiveChange={(active) => reportActive(aff.id, active)}

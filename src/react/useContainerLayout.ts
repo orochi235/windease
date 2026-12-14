@@ -9,8 +9,9 @@ import {
   useRef,
   useSyncExternalStore,
 } from 'react';
-import { layoutBeforePreview } from '../container-host/host.js';
+import { layoutBeforePreview, permitsLiveReveal } from '../container-host/host.js';
 import type {
+  Affordance,
   FitMode,
   LayoutEvent,
   LayoutPreview,
@@ -190,7 +191,11 @@ export function useDropContainerLayout(
   pointer?: boolean,
   enabled = true,
   pointerRef = viewportRef,
-): { layout: ContainerLayout; readBaseLayout: () => HostLayout | undefined } {
+): {
+  layout: ContainerLayout;
+  readBaseLayout: () => HostLayout | undefined;
+  permitsReveal: (affordance: Affordance) => boolean;
+} {
   const store = useStore();
   const registry = useOptionalStrategyRegistry();
   if (enabled && !registry) {
@@ -308,6 +313,10 @@ export function useDropContainerLayout(
     [host],
   );
   const readBaseLayout = useCallback(() => host?.[layoutBeforePreview](), [host]);
+  const permitsReveal = useCallback(
+    (affordance: Affordance) => host?.[permitsLiveReveal](affordance) ?? false,
+    [host],
+  );
 
   return {
     layout: {
@@ -322,6 +331,7 @@ export function useDropContainerLayout(
       cellAt,
     },
     readBaseLayout,
+    permitsReveal,
   };
 }
 

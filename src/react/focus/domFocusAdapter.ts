@@ -12,11 +12,20 @@ export interface DomFocusAdapterOptions {
 /** Find the DOM wrapper for a node inside the bound subtree. */
 export function focusWrapper(root: HTMLElement, id: NodeId): HTMLElement | null {
   // A cross-parent drop preview stamps a placeholder with the source id.
-  const wrapper = root.querySelector(
+  const wrappers = root.querySelectorAll(
     `[data-node="${CSS.escape(String(id))}"]:not([data-preview-source]:not([tabindex]))`,
   );
   const HTMLElementHere = root.ownerDocument.defaultView?.HTMLElement;
-  return HTMLElementHere && wrapper instanceof HTMLElementHere ? wrapper : null;
+  for (const wrapper of wrappers) {
+    if (HTMLElementHere && wrapper instanceof HTMLElementHere && inFocusScope(root, wrapper)) {
+      return wrapper;
+    }
+  }
+  return null;
+}
+
+export function inFocusScope(root: HTMLElement, element: Element | null): element is Element {
+  return element?.closest?.('.windease-focus-root') === root;
 }
 
 export function activeElementFor(root: HTMLElement): Element | null {
@@ -32,8 +41,9 @@ export function focusOwner(
   element: Element | null,
   canFocus: (id: NodeId) => boolean,
 ): NodeId | null {
-  let wrapper = element?.closest('[data-node]');
-  while (wrapper && root.contains(wrapper)) {
+  if (!inFocusScope(root, element)) return null;
+  let wrapper: Element | null | undefined = element.closest('[data-node]');
+  while (wrapper && inFocusScope(root, wrapper)) {
     const raw = wrapper.getAttribute('data-node');
     if (raw !== null && canFocus(asNodeId(raw))) return asNodeId(raw);
     wrapper = wrapper.parentElement?.closest('[data-node]');
@@ -63,8 +73,7 @@ export function createDomFocusAdapter({
           active &&
           'blur' in active &&
           typeof active.blur === 'function' &&
-          el.contains(active) &&
-          active.closest('[data-node]')
+          focusOwner(el, active, canFocus) !== null
         ) {
           active.blur();
         }

@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { asNodeId, createNode, desktopStrategy, Store } from '../index.js';
+import { Suspense, startTransition, useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type Affordance, asNodeId, createNode, desktopStrategy, Store } from '../index.js';
 import { AffordanceLayer } from './affordances.js';
 import { type ChromeMap, Container } from './index.js';
 import { Provider } from './Provider.js';
@@ -62,6 +63,75 @@ describe('desktop affordances in <Container>', () => {
     const { hit } = renderDesktop({ drag: true });
     expect(hit('desktop:drag:a').style.zIndex).toBe('1');
     expect(hit('desktop:drag:b').style.zIndex).toBe('2');
+  });
+
+  it('keeps existing resize edges above a newly enabled drag band', async () => {
+    const { store, hit } = renderDesktop({ drag: false, resize: true });
+    const top = hit('desktop:resize:n:a');
+    expect(top).not.toBeNull();
+    expect(hit('desktop:drag:a')).toBeNull();
+    await act(async () => store.updateContainerConfig(ZONE, { drag: true }));
+    const band = hit('desktop:drag:a');
+    expect(hit('desktop:resize:n:a')).toBe(top);
+    expect(band.compareDocumentPosition(top) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('retains mounted handle order after a suspended removal', async () => {
+    const store = new Store();
+    const handles: Affordance[] = ['first', 'second'].map((id) => ({
+      id,
+      kind: 'drag',
+      rect: { x: 0, y: 0, z: 0, w: 10, h: 10 },
+    }));
+    const attempted = vi.fn();
+    const pending = new Promise<void>(() => {});
+    function Delay({ waiting }: { waiting: boolean }) {
+      if (waiting) {
+        attempted();
+        throw pending;
+      }
+      return null;
+    }
+    function Fixture() {
+      const [mode, setMode] = useState('initial');
+      const affordances =
+        mode === 'suspend' ? handles.slice(1) : mode === 'raise' ? [...handles].reverse() : handles;
+      return (
+        <>
+          <button type="button" onClick={() => startTransition(() => setMode('suspend'))}>
+            Remove in transition
+          </button>
+          <button type="button" onClick={() => setMode('raise')}>
+            Raise
+          </button>
+          <Suspense fallback={null}>
+            <AffordanceLayer
+              render
+              affordances={affordances}
+              dispatch={() => {}}
+              store={store}
+              hitPad={4}
+              keyStep={8}
+              tabStop
+              onActiveChange={() => {}}
+            />
+            <Delay waiting={mode === 'suspend'} />
+          </Suspense>
+        </>
+      );
+    }
+    const view = render(<Fixture />);
+    const order = () =>
+      Array.from(view.container.querySelectorAll('[data-affordance-hit]'), (element) =>
+        element.getAttribute('data-affordance-hit'),
+      );
+    expect(order()).toEqual(['first', 'second']);
+    await act(async () =>
+      fireEvent.click(view.getByRole('button', { name: 'Remove in transition' })),
+    );
+    expect(attempted).toHaveBeenCalled();
+    fireEvent.click(view.getByRole('button', { name: 'Raise' }));
+    expect(order()).toEqual(['first', 'second']);
   });
 
   it('moves a window by a pointer drag on its band', () => {

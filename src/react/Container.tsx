@@ -403,7 +403,7 @@ function StoreContainer({
   // otherwise the container lays out what the store says.
   const dropPreview = useDropPreview(parentId, splitPreview, ref);
 
-  const { layout, readBaseLayout } = useDropContainerLayout(
+  const { layout, readBaseLayout, permitsReveal } = useDropContainerLayout(
     parentId,
     scrollRef ?? ref,
     viewport,
@@ -710,7 +710,7 @@ function StoreContainer({
         dispatch={layout.dispatchAffordance}
         store={store}
         parentId={parentId}
-        permitsReveal={() => !store.isLocked(parentId, 'arrange')}
+        permitsReveal={permitsReveal}
         hitPad={affordanceHitPad}
         keyStep={affordanceKeyStep}
         tabStop={affordanceTabStops}

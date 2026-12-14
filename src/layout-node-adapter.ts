@@ -118,9 +118,18 @@ export function projectContainerChildren(
   natural?: ReadonlyMap<string, Size>,
   drag?: CollapseDrag,
 ): { items: LayoutItem[]; hidden: HiddenItem[] } {
+  return projectLayoutChildren(store, getPublishedChildren(store, parentId), natural, drag);
+}
+
+export function projectLayoutChildren(
+  store: Store,
+  children: readonly Node[],
+  natural?: ReadonlyMap<string, Size>,
+  drag?: CollapseDrag,
+): { items: LayoutItem[]; hidden: HiddenItem[] } {
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
-  for (const child of getPublishedChildren(store, parentId)) {
+  for (const child of children) {
     if (child.lifecycle.state === 'hidden') {
       const placement = child.membership?.placement;
       hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });

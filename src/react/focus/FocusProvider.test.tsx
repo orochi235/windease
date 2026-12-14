@@ -226,6 +226,34 @@ describe('FocusProvider — the caret across a remount', () => {
     expect(container.querySelector('[data-node-container="z2"] [data-node="a"]')).not.toBeNull();
   });
 
+  it('restores caret after an inside pointer press and remount in a shadow root', async () => {
+    const store = twoZoneStore();
+    const id = asNodeId('a');
+    store.focusNode(id);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const container = shadow.appendChild(document.createElement('div'));
+    const { unmount } = render(twoZoneTree(store), { container });
+    try {
+      const pane = container.querySelector<HTMLElement>('[data-node="a"]')!;
+      expect(shadow.activeElement).toBe(pane);
+      await act(async () => {
+        fireEvent.pointerDown(pane, { composed: true, pointerId: 1 });
+        // A drag preview marks the old wrapper while its focus is leaving.
+        pane.setAttribute('data-preview-source', 'true');
+        fireEvent.focusOut(pane, { relatedTarget: null });
+      });
+      await act(async () => store.moveNode(id, asNodeId('z2')));
+      const moved = container.querySelector('[data-node-container="z2"] [data-node="a"]');
+      expect(moved).not.toBeNull();
+      expect(shadow.activeElement).toBe(moved);
+    } finally {
+      unmount();
+      host.remove();
+    }
+  });
+
   it('leaves a caret that was outside the layout alone', async () => {
     const store = twoZoneStore();
     store.focusNode(asNodeId('a'));
@@ -302,6 +330,80 @@ describe('FocusProvider', () => {
     await waitFor(() => expect(document.activeElement).toBe(pane));
     await act(async () => store.blurAll());
     expect(document.activeElement).not.toBe(pane);
+  });
+
+  it('leaves an independent search field focused when model focus clears', async () => {
+    const store = makeStore();
+    store.focusNode(asNodeId('a'));
+    const { getByRole } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <FocusProvider>
+            <div data-node="a" tabIndex={-1} />
+            <div data-node="z">
+              <input aria-label="Search" />
+            </div>
+          </FocusProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const search = getByRole('textbox');
+    search.focus();
+    expect(store.focusedIdTruth).toBe('a');
+    await act(async () => store.blurAll());
+    expect(document.activeElement).toBe(search);
+  });
+
+  it('lets a child React control consume the navigation key', async () => {
+    const store = makeStore();
+    const { getByRole } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <FocusProvider>
+            <div data-node="a">
+              <input onKeyDown={(event) => event.preventDefault()} />
+            </div>
+            <div data-node="b" tabIndex={-1} />
+          </FocusProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const editor = getByRole('textbox');
+    await act(async () => editor.focus());
+    expect(store.focusedIdTruth).toBe('a');
+    fireEvent.keyDown(editor, { key: 'F6' });
+    expect(store.focusedIdTruth).toBe('a');
+    expect(document.activeElement).toBe(editor);
+  });
+
+  it('keeps model and DOM focus inside the appropriate nested provider', async () => {
+    const outer = makeStore();
+    const inner = makeStore();
+    for (const store of [outer, inner]) {
+      const id = asNodeId('editor');
+      store.registerNode(createNode({ kind: 'panel', focus: true, id, parentId: asNodeId('z') }));
+      store.showNode(id);
+    }
+    const { getByTestId } = render(
+      <Provider store={outer}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <FocusProvider>
+            <Provider store={inner}>
+              <FocusProvider>
+                <div data-node="editor" data-testid="inner-editor" tabIndex={-1} />
+              </FocusProvider>
+            </Provider>
+            <div data-node="editor" data-testid="outer-editor" tabIndex={-1} />
+          </FocusProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const innerEditor = getByTestId('inner-editor');
+    await act(async () => innerEditor.focus());
+    expect(inner.focusedIdTruth).toBe('editor');
+    expect(outer.focusedIdTruth).toBeNull();
+    await act(async () => outer.focusNode(asNodeId('editor')));
+    expect(document.activeElement).toBe(getByTestId('outer-editor'));
   });
 
   it('presents model focus on mount and leaves a subsequent explicit blur alone', async () => {

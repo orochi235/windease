@@ -1,5 +1,6 @@
 import type { CollapseDrag } from '../collapse.js';
 import type {
+  Affordance,
   LayoutEvent,
   LayoutPreview,
   Size,
@@ -30,12 +31,14 @@ import {
 } from './inputs.js';
 import { registerPlacementControl, writePlacement } from './placement.js';
 import { createHostState, type HostState, invalidate } from './state.js';
-import { cellAt, command, dispatchAffordance } from './strategy-calls.js';
+import { cellAt, command, dispatchAffordance, hasLiveReveal } from './strategy-calls.js';
 import type { ContainerLayout, PlacementCommit } from './types.js';
 import { wire } from './wire.js';
 
 /** Internal projection for drop hit tests while a preview displaces the DOM. */
 export const layoutBeforePreview = Symbol('layoutBeforePreview');
+/** Internal guard for committing a reveal against live layout inputs. */
+export const permitsLiveReveal = Symbol('permitsLiveReveal');
 
 /**
  * Owns one container's layout: viewport measurement, strategy resolution, the
@@ -211,6 +214,10 @@ export class ContainerHost {
 
   [layoutBeforePreview](): ContainerLayout {
     return this.#s.preview ? compute({ ...this.#s, preview: null }) : this.layout();
+  }
+
+  [permitsLiveReveal](affordance: Affordance): boolean {
+    return hasLiveReveal(this.#s, affordance);
   }
 
   /**
