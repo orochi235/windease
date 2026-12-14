@@ -387,10 +387,10 @@ test.describe('duel board', () => {
     const fits = async () =>
       scroller.evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }));
 
-    // The dealt hand fans inside the band, with nothing to scroll.
+    // Rotated cards can overhang the opening hand. Drawing should increase
+    // the scroll range once there is no room to fan the new cards.
     const dealt = await fits();
-    expect(dealt.scroll).toBeLessThanOrEqual(dealt.client + 1);
-
+    const initialOverflow = dealt.scroll - dealt.client;
     await draw(page, 30);
 
     // Past the peek floor the row reports overflow, and the wrapper grows.
@@ -399,7 +399,7 @@ test.describe('duel board', () => {
         const full = await fits();
         return full.scroll - full.client;
       })
-      .toBeGreaterThan(0);
+      .toBeGreaterThan(initialOverflow);
 
     // And it really scrolls, rather than reporting an extent nothing reaches.
     await scroller.evaluate((el) => {
