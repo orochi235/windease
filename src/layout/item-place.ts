@@ -14,11 +14,13 @@ export function tearSizeOf(item: LayoutItem): Size | undefined {
  *  Null when either side is missing or not a positive finite number. */
 export function itemSize(item: LayoutItem): Size | null {
   const { size } = placementOf(item);
-  const wanted = tearSizeOf(item) ?? item.natural ?? item.hints?.preferredSize;
-  const w = size?.w ?? wanted?.w ?? item.hints?.preferredSize?.w;
-  const h = size?.h ?? wanted?.h ?? item.hints?.preferredSize?.h;
   const usable = (n: number | undefined): n is number =>
     typeof n === 'number' && Number.isFinite(n) && n > 0;
+  const tear = tearSizeOf(item);
+  const preferred = item.hints?.preferredSize;
+  const natural = item.natural;
+  const w = size?.w ?? tear?.w ?? (usable(natural?.w) ? natural.w : preferred?.w);
+  const h = size?.h ?? tear?.h ?? (usable(natural?.h) ? natural.h : preferred?.h);
   return usable(w) && usable(h) ? { w, h } : null;
 }
 

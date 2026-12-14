@@ -103,6 +103,11 @@ function clampPage(page: number, count: number): number {
   return Math.max(0, Math.min(p, count - 1));
 }
 
+function assignedPageCount(items: readonly LayoutItem[], cfg: PageConfig, incumbent?: LayoutItem) {
+  const first = Math.max(readCount(cfg.pages) ?? 1, incumbent ? assignedPage(incumbent) + 1 : 1);
+  return items.reduce((n, item) => Math.max(n, assignedPage(item) + 1), first);
+}
+
 /** Each page's items under `mode: 'assigned'`, with no layout run. */
 function assignedPages(items: LayoutItem[], cfg: PageConfig): LayoutItem[][] {
   const pages: LayoutItem[][] = [];
@@ -198,15 +203,15 @@ function paginate<TInner>(
       );
     const localIndex = preview ? onPage.findIndex((item) => item.id === preview.insertId) : -1;
     const flowPreview =
-      preview && !preview.split
+      preview && !preview.split && localIndex >= 0
         ? {
             insertId: preview.insertId,
             cursor: preview.cursor,
-            ...(localIndex >= 0 ? { insertIndex: localIndex } : {}),
+            insertIndex: localIndex,
             ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
           }
         : undefined;
-    const result = inner.layout({
+    const result = run({
       items: onPage,
       container: size,
       state: state.inner,
@@ -215,7 +220,9 @@ function paginate<TInner>(
       ...(pointer ? { pointer } : {}),
       ...(localHidden?.length ? { hidden: localHidden } : {}),
     });
-    if (preview && !preview.split) return { pages, shown, result: { ...result, isPreview: true } };
+    if (preview && !preview.split) {
+      return { pages, shown, result: { ...result, isPreview: result.isPreview ?? true } };
+    }
     return { pages, shown, result };
   }
 
@@ -255,20 +262,41 @@ function paginate<TInner>(
 }
 
 const shift = (r: Rect, dy: number): Rect => (dy === 0 ? r : { ...r, y: r.y + dy });
-const shiftInset = (inset: StickyInset, dy: number): StickyInset =>
-  dy === 0 || inset.y === undefined ? inset : { ...inset, y: inset.y + dy };
+function shiftInset(inset: StickyInset, leading: number, trailing: number): StickyInset {
+  const dy = inset.trailingY ? trailing : leading;
+  return dy === 0 || inset.y === undefined ? inset : { ...inset, y: inset.y + dy };
+}
 
-function switchers(count: number, shown: number, container: Size, cfg: PageConfig): Affordance[] {
+function switchers(
+  count: number,
+  shown: number,
+  container: Size,
+  cfg: PageConfig,
+  placements: Iterable<Rect>,
+  affordances: readonly Affordance[],
+): Affordance[] {
   const bar = Math.min(barSize(cfg), container.h);
   if (bar === 0) return [];
   const y = cfg.barSide === 'top' ? 0 : container.h - bar;
   const w = container.w / count;
+  const overlapsBar = (r: Rect) =>
+    r.x < container.w && r.x + r.w > 0 && r.y < y + bar && r.y + r.h > y;
+  let z = 0;
+  for (const rect of placements) {
+    if (overlapsBar(rect)) z = Math.max(z, Math.ceil(rect.z) + 1);
+  }
+  for (const affordance of affordances) {
+    if (overlapsBar(affordance.rect)) {
+      const depth = Math.ceil(affordance.rect.z);
+      z = Math.max(z, (affordance.kind === 'click' ? depth : Math.max(1, depth)) + 1);
+    }
+  }
   return Array.from({ length: count }, (_, page) => {
     const meta: PageAffordanceMeta = { page, count, current: page === shown };
     return {
       id: `${PAGE_PREFIX}${page}`,
       kind: 'click',
-      rect: { x: page * w, y, z: 0, w, h: bar },
+      rect: { x: page * w, y, z, w, h: bar },
       name: `Page ${page + 1} of ${count}`,
       ...(meta.current ? { current: 'page' as const } : {}),
       meta,
@@ -287,21 +315,21 @@ function withPage<TInner>(state: PageState<TInner>, page: number): PageState<TIn
 function pageFloat<TInner>(hook: FloatHook<TInner>): FloatHook<PageState<TInner>> {
   const out: FloatHook<PageState<TInner>> = {
     keys: [...hook.keys, 'page'],
-    place({ id, at, state, options, container, items }) {
+    place({ id, at, state, options, container, items, incumbent }) {
       const cfg = options as PageConfig;
       const area = container ? areaOf(container, cfg) : undefined;
       const dy = area?.dy ?? (cfg.barSide === 'top' ? barSize(cfg) : 0);
-      const count = items?.reduce(
-        (n, item) => Math.max(n, assignedPage(item) + 1),
-        readCount(cfg.pages) ?? 1,
-      );
-      const page = count === undefined ? state.page : clampPage(state.page, count);
+      const page =
+        items || incumbent
+          ? clampPage(state.page, assignedPageCount(items ?? [], cfg, incumbent))
+          : state.page;
       const r = hook.place({
         id,
         at: { x: at.x, y: at.y - dy },
         state: state.inner,
         options: innerOptions(options),
         ...(area ? { container: area.size } : {}),
+        ...(incumbent ? { incumbent } : {}),
         ...(items
           ? {
               items:
@@ -361,14 +389,13 @@ export function pageStrategy<TInner>(
     store,
     options,
     items,
-    container,
   }: Parameters<NonNullable<LayoutStrategy<PageState<TInner>, string, unknown>['land']>>[0]) => {
-    if ((options as PageConfig).mode === 'flowed') return state;
-    const size = container ? areaOf(container, options).size : { w: 0, h: 0 };
+    const cfg = options as PageConfig;
+    if (cfg.mode === 'flowed') return state;
     // Count pages without the arrivals: the page they carried is another container's.
     const arriving = new Set<string>(ids);
     const staying = items.filter((i) => !arriving.has(i.id));
-    const { shown } = paginate(inner, staying, size, state, options);
+    const shown = clampPage(state.page, assignedPageCount(staying, cfg));
     for (const id of ids) {
       if (store.getNodeTruth(id)?.membership?.placement.page === shown) continue;
       trace('layout', `page: ${id} landed on page ${shown}`);
@@ -416,6 +443,7 @@ export function pageStrategy<TInner>(
     const { items, container, state, options, preview, pointer, hidden } = input;
     const cfg = options as PageConfig;
     const { size, dy } = areaOf(container, cfg);
+    const trailing = container.h - size.h - dy;
     const safe = state ?? { page: 0, inner: initialInner(items, options) };
     const localPoint = (point: { x: number; y: number }) => ({ x: point.x, y: point.y - dy });
     const localPreview = preview ? { ...preview, cursor: localPoint(preview.cursor) } : undefined;
@@ -438,8 +466,9 @@ export function pageStrategy<TInner>(
     if (
       preview?.reorder === false &&
       !preview.split &&
-      result.isPreview !== true &&
-      !result.placements.has(preview.insertId)
+      (result.isPreview === false ||
+        (!result.placements.has(preview.insertId) &&
+          (result.isPreview !== true || result.unplaced?.includes(preview.insertId))))
     ) {
       const { preview: _rejected, ...current } = input;
       return {
@@ -453,19 +482,18 @@ export function pageStrategy<TInner>(
 
     const placements = new Map<string, Rect>();
     for (const [id, rect] of result.placements) placements.set(id, shift(rect, dy));
-    const affordances: Affordance[] = result.affordances.map((a) =>
-      scopedAffordance(
-        dy === 0
+    const affordances: Affordance[] = result.affordances.map((a) => {
+      const sticky = a.sticky && shiftInset(a.sticky, dy, trailing);
+      return scopedAffordance(
+        dy === 0 && sticky === a.sticky
           ? a
-          : {
-              ...a,
-              rect: shift(a.rect, dy),
-              ...(a.sticky ? { sticky: shiftInset(a.sticky, dy) } : {}),
-            },
+          : { ...a, rect: shift(a.rect, dy), ...(sticky ? { sticky } : {}) },
         isOwn,
-      ),
+      );
+    });
+    affordances.push(
+      ...switchers(pages.length, shown, container, cfg, placements.values(), affordances),
     );
-    affordances.push(...switchers(pages.length, shown, container, cfg));
 
     const unplaced = new Set(result.unplaced ?? []);
     const innerChannels =
@@ -485,8 +513,17 @@ export function pageStrategy<TInner>(
         `${placements.size} placed, ${unplaced.size} withheld`,
     );
     const out: LayoutResult<string> = { ...result, placements, affordances, channels };
-    if (dy !== 0 && result.sticky)
-      out.sticky = new Map(Array.from(result.sticky, ([id, inset]) => [id, shiftInset(inset, dy)]));
+    if ((dy !== 0 || trailing !== 0) && result.sticky) {
+      out.sticky = new Map(
+        Array.from(result.sticky, ([id, inset]) => [id, shiftInset(inset, dy, trailing)]),
+      );
+    }
+    if (dy !== 0 && result.overflow?.top !== undefined) {
+      const { top, ...overflow } = result.overflow;
+      if (top > dy) out.overflow = { ...overflow, top: top - dy };
+      else if (overflow.w || overflow.h || overflow.left) out.overflow = overflow;
+      else delete out.overflow;
+    }
     delete out.unplaced;
     if (unplaced.size > 0) out.unplaced = [...unplaced];
     return out;

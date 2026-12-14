@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
+import { columnStrategy } from './column.js';
 import { checkStrategyConfig } from './config-check.js';
 import { desktopStrategy } from './desktop/index.js';
 import { floatingStrategy } from './floating.js';
@@ -65,6 +66,18 @@ describe('checking a composite config', () => {
   const desk = desktopStrategy(shelfStrategy);
   const check = (config: unknown) =>
     checkStrategyConfig(desk.name, config, desk.configSpec ?? {}, desk.configConflicts);
+
+  it('reports the same conflict once through multiple composite levels', () => {
+    const combined = desktopStrategy(floatingStrategy(columnStrategy));
+    const problems = checkStrategyConfig(
+      combined.name,
+      { inner: { cols: 2, columnWidth: 50 } },
+      combined.configSpec ?? {},
+      combined.configConflicts,
+    );
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('mutually exclusive');
+  });
 
   it('checks keys under inner against the inner strategy, naming the path', () => {
     const [problem] = check({ inner: { gapp: 4 } });

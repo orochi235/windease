@@ -5,10 +5,11 @@ import { HistoryController } from './history.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { type PageState, pageStrategy } from './layout/page.js';
-import type { StrategyRegistry } from './layout-types.js';
+import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { deserialize, serialize } from './snapshot/index.js';
 import { Store } from './store/index.js';
+import { floatNode } from './tear.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
 const REGISTRY: StrategyRegistry = new Map([
@@ -85,6 +86,34 @@ describe('ContainerHost.command', () => {
 });
 
 describe('ContainerHost land', () => {
+  it('assigns an arrival to the current page before the host measures', () => {
+    const store = build();
+    const inner: LayoutStrategy = {
+      name: 'requires-viewport',
+      layout({ container }) {
+        if (!(container.w > 0 && container.h > 0)) throw new Error('viewport required');
+        return { placements: new Map(), affordances: [] };
+      },
+    };
+    const h = new ContainerHost(store, DESK, new Map([['page', pageStrategy(inner) as never]]));
+    try {
+      store.setContainerState(DESK, { page: 1 });
+      store.moveNode(asNodeId('stray'), DESK);
+      expect(store.getNodeTruth(asNodeId('stray'))?.membership?.placement.page).toBe(1);
+    } finally {
+      h.destroy();
+    }
+  });
+
+  it('repositions the only floating window on the currently shown page', () => {
+    const store = build();
+    const strategy = pageStrategy(desktopStrategy());
+    store.updateContainerConfig(DESK, { pages: undefined });
+    store.setContainerState(DESK, { ...strategy.initialState([]), page: 1 });
+    floatNode(store, strategy as never, asNodeId('b'), DESK, { at: { x: 34, y: 45 } });
+    expect(store.getPlacement(asNodeId('b'))).toMatchObject({ page: 1, x: 34, y: 45 });
+  });
+
   it('puts a child moved in from another parent on the page shown', () => {
     const store = build();
     const h = host(store);

@@ -166,6 +166,7 @@ export function floatPlacementFor(
     unknown
   >;
   const state = containerStateFor(store, parentId, strategy);
+  const node = store.getNodeTruth(id);
   const items =
     input.items ??
     store
@@ -178,11 +179,11 @@ export function floatPlacementFor(
     state,
     options,
     items,
+    ...(node?.membership?.parentId === parentId ? { incumbent: nodeToLayoutItem(node) } : {}),
     ...(input.container ? { container: input.container } : {}),
   });
 
   if (!placed) return { patch: {} };
-  const node = store.getNodeTruth(id);
   const placement = node?.membership?.placement ?? {};
   const current = node?.hints?.preferredSize;
   const oldRecord = placement[SIZE_RECORD_KEY] as SizeRecord | undefined;

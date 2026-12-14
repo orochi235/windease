@@ -788,9 +788,9 @@ stretches its cross axis and a grid fills its cells whatever the item's shape.
 that measure; `'none'`, the default, keeps the order given. A list compares by
 each measure in turn: `sort: ['height', 'width']` places the tallest first and,
 among boxes of the same height, the widest, as stb_rect_pack does. Items that
-tie on every measure keep their order. Sorting changes where items land, never
-which ones are placed, and `placements` and `unplaced` still list items in the
-order given.
+tie on every measure keep their order. Sorting can change which items fit
+when `overflowMode: 'unplaced'` bounds the pack. The `placements` and
+`unplaced` results still list items in the original input order.
 
 Sorting usually packs tighter: `shelf` with `sort: 'height'` is the classic
 next-fit decreasing height packing, and `'max-side'` is a common choice for

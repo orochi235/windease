@@ -512,8 +512,8 @@ Built-ins:
   `unplaced`), plus `columnWidth`, `cols` (a fixed count of columns widened to
   fill the container; exclusive with `columnWidth`) and `justify` (`'start'`,
   `'center'` or `'end'` for the width fixed-width columns leave) on `column`.
-  Items with no size go to `unplaced`. Sorting decides placement order only;
-  the result lists items in the order given.
+  Items with no size go to `unplaced`. Sorting can change which items fit
+  in a bounded bin. The result lists items in the original input order.
 - **`justifiedStrategy`** — justified rows, as in Flickr or Google Photos. Each
   item keeps its aspect (`hints.aspect`, else `natural` or `preferredSize`
   width ÷ height) and every row but the last is scaled to fill the width.

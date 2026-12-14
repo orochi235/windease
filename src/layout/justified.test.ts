@@ -23,6 +23,18 @@ function rows(placements: Map<string, Rect>): Rect[][] {
 const right = (row: Rect[]) => row[row.length - 1]!.x + row[row.length - 1]!.w;
 
 describe('justifiedStrategy', () => {
+  it('uses tighter breaks when the preferred rows would leave a bounded page empty', () => {
+    const r = runPack(
+      justifiedStrategy,
+      [shaped('a', 2), shaped('b', 4)],
+      { w: 400, h: 100 },
+      { rowHeight: 100, minRowHeight: 75, gap: 16, overflowMode: 'unplaced' },
+    );
+    expect(r.placements.get('a')).toMatchObject({ x: 0, y: 0, w: 128, h: 64 });
+    expect(r.placements.get('b')).toMatchObject({ x: 144, y: 0, w: 256, h: 64 });
+    expect(r.unplaced).toBeUndefined();
+  });
+
   const aspects = [1.5, 0.67, 1, 2.4, 1.33, 0.75, 4, 1.5, 1, 0.8, 1.78, 1.2, 0.56, 3, 1.5];
   const photos = aspects.map((a, i) => shaped(`p${i}`, a));
 
