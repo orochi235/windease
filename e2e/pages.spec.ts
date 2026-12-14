@@ -28,8 +28,11 @@ test.describe('pages — desktops', () => {
 
   test('a page button switches desktops', async ({ page }) => {
     await openStory(page, DESKTOPS);
+    await expect(pageButton(page, 1, 4)).toHaveAttribute('aria-current', 'page');
     await pageButton(page, 2, 4).click();
     await expect.poll(() => shown(page, 'desk')).toEqual(['music']);
+    await expect(pageButton(page, 2, 4)).toHaveAttribute('aria-current', 'page');
+    await expect(pageButton(page, 1, 4)).not.toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('dot-1')).toHaveAttribute('data-current', 'true');
   });
 
@@ -91,7 +94,7 @@ test.describe('pages — flowed', () => {
     const head = (await shown(page, 'tiles'))[0] as string;
     const from = centerOf(await settledBox(node(page, 'tile-23')));
     const onto = await settledBox(node(page, head));
-    await dragMouse(page, from, dropAt({ x: onto.x + onto.w / 4, y: onto.y + onto.h / 2 }));
+    await dragMouse(page, from, dropAt({ x: onto.x + (3 * onto.w) / 4, y: onto.y + onto.h / 2 }));
     // A seam counted among page 2's tiles alone would put it before tile-1.
     await expect
       .poll(async () => (await shown(page, 'tiles')).slice(0, 2))

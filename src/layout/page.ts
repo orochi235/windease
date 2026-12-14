@@ -246,6 +246,7 @@ function switchers(count: number, shown: number, container: Size, cfg: PageConfi
       kind: 'click',
       rect: { x: page * w, y, z: 0, w, h: bar },
       name: `Page ${page + 1} of ${count}`,
+      ...(meta.current ? { current: 'page' as const } : {}),
       meta,
     };
   });

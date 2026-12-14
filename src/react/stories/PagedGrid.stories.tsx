@@ -44,7 +44,7 @@ function makeBoard(): Store {
           pages: 2,
           bar: 28,
           drop: { cell: true },
-          inner: { cols: 3, rows: 2, maxItems: 6, fill: false, gap: 8, padding: 8 },
+          inner: { maxCols: 3, maxRows: 2, fill: false, gap: 8, padding: 8 },
         },
       },
     }),

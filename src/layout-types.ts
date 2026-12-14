@@ -250,6 +250,8 @@ export interface Affordance<TMeta = unknown> {
    * grid track holding a column of cells.
    */
   name?: string;
+  /** A click target representing the page currently displayed. */
+  current?: 'page';
   meta?: TMeta;
   /**
    * The single child whose stored `placement.size` this affordance mutates

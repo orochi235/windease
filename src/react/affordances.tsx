@@ -208,6 +208,7 @@ function ClickAffordance({ affordance, dispatch, store, tabStop, label }: ClickA
       style={style}
       tabIndex={tabStop ? 0 : -1}
       aria-label={label}
+      aria-current={affordance.current}
       data-affordance-hit={affordance.id}
       data-affordance={affordance.id}
       data-affordance-kind={affordance.kind}

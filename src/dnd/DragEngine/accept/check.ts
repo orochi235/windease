@@ -1,9 +1,9 @@
-import type { NodeId } from '../../../node.js';
+import type { ContainerCap, NodeId } from '../../../node.js';
 import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
 import type { DropIntent } from '../../dropIntent.js';
 import { isWithin } from '../tree.js';
-import type { AcceptItem, DropWorld } from '../types.js';
+import type { AcceptItem, AcceptPolicy, DropWorld } from '../types.js';
 import { checkIntent } from './intent.js';
 import { prospectiveItems } from './prospective.js';
 
@@ -57,13 +57,45 @@ export function checkAccept(
     return false;
   }
 
-  const target = world.dropTargets.get(targetId);
+  return checkTargetPolicy(
+    world,
+    draggingId,
+    targetId,
+    container,
+    parentId === targetId,
+    world.dropTargets.get(targetId)?.acceptPolicy,
+    tear,
+    intent,
+  );
+}
+
+/** Check the same destination policy for a normal cross-container keyboard move. */
+export function checkReparentPolicy(
+  world: Pick<DropWorld, 'store' | 'getStrategy'>,
+  source: NodeId,
+  parent: NodeId,
+  acceptPolicy: AcceptPolicy | undefined,
+): boolean {
+  const container = world.store.getNodeTruth(parent)?.container;
+  return (
+    container !== undefined &&
+    checkTargetPolicy(world, source, parent, container, false, acceptPolicy)
+  );
+}
+
+function checkTargetPolicy(
+  world: Pick<DropWorld, 'store' | 'getStrategy'>,
+  draggingId: NodeId,
+  targetId: NodeId,
+  container: ContainerCap,
+  withinParent: boolean,
+  acceptPolicy: AcceptPolicy | undefined,
+  tear = false,
+  intent?: DropIntent,
+): boolean {
+  const { store } = world;
   const options = (container.config ?? {}) as Record<string, unknown>;
-  // A drop within the source's own parent never adds a child, so it cannot
-  // make a list the container already holds any worse, even one over capacity.
-  const withinParent = parentId === targetId;
-  // Building the prospective child list is O(children) on the pointermove
-  // path, so only pay for it when something will actually read it, and once.
+  // Build the prospective child list at most once, only when a policy needs it.
   let items: AcceptItem[] | undefined;
   const prospective = (): AcceptItem[] => {
     items ??= prospectiveItems(world, targetId, draggingId, tear, intent);
@@ -86,12 +118,12 @@ export function checkAccept(
 
   const strategy = world.getStrategy?.(container.strategyId);
 
-  if (target?.acceptPolicy || strategy?.canAccept) {
+  if (acceptPolicy || strategy?.canAccept) {
     const items = prospective();
 
     let verdict: boolean | undefined;
     try {
-      verdict = target?.acceptPolicy?.({ items, options, sourceId: draggingId });
+      verdict = acceptPolicy?.({ items, options, sourceId: draggingId });
     } catch (err) {
       // A policy that throws must not kill the drag; the strategy decides.
       trace('dnd', `checkAccept ${targetId}: acceptPolicy threw, deferring: ${err}`);

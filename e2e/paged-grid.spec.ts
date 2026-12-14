@@ -44,6 +44,11 @@ test.describe('paged grid — drops', () => {
     await openStory(page, STORY);
     await page.getByRole('button', { name: 'Page 2 of 2' }).click();
     await expect.poll(() => shown(page, 'board')).toEqual(['room-1', 'room-2']);
+    const roomTwo = centerOf(await settledBox(card(page, 'room-2').locator('.pages-window__bar')));
+    const inbox = await settledBox(page.locator('[data-node-container="inbox"]'));
+    await dragMouse(page, roomTwo, dropAt({ x: inbox.x + inbox.w / 2, y: inbox.y + inbox.h - 20 }));
+    await expect.poll(() => shown(page, 'board')).toEqual(['room-1']);
+
     const from = centerOf(await settledBox(card(page, 'new-1').locator('.pages-window__bar')));
     await dragMouse(page, from, await cellCenter(page, 0, 1));
     await expect.poll(() => shown(page, 'board')).toContain('new-1');

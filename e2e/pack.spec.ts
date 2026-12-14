@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { openStory } from './fixtures.js';
+import { openStory, settledBox } from './fixtures.js';
 
 const STORY = 'pack--packed-boxes';
 const ZONE = 'pack';
@@ -79,7 +79,11 @@ test.describe('the Pack story drives the packers from config', () => {
       const readout = page.getByTestId('pack-readout');
       await openStory(page, `${STORY}&arg-strategy=${strategy}&arg-height=200`);
       await expect(readout).toHaveText('14 placed, 0 unplaced');
-      expect(Math.max(...(await placed(page)).map((b) => b.y + b.h))).toBeGreaterThan(200);
+      const contentBottom = Math.max(...(await placed(page)).map((b) => b.y + b.h));
+      expect(contentBottom).toBeGreaterThan(200);
+      const zone = await settledBox(page.locator(`[data-node-container="${ZONE}"]`));
+      const counts = await settledBox(readout);
+      expect(counts.y - zone.y).toBeGreaterThanOrEqual(contentBottom);
 
       await openStory(
         page,

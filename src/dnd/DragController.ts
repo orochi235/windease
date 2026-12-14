@@ -154,6 +154,11 @@ export class DragController {
     return this.engine.subscribe(fn);
   }
 
+  /** Resolve the live layered policy for a destination, including keyboard moves. */
+  acceptPolicyFor(id: NodeId): AcceptPolicy | undefined {
+    return this.engine.acceptPolicyFor(id);
+  }
+
   registerDropTarget(id: NodeId, el: Element, options?: DropTargetOptions): () => void {
     const layers = this.elements.get(id) ?? [];
     const registration = { el };

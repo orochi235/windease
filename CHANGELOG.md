@@ -57,6 +57,9 @@ section below.
 
 ### Fixed
 
+- Keyboard transfers between panes check the destination's drop capacity and
+  acceptance policies before moving a pane.
+
 - Desktop restores zoomed windows under the original grip and respects
   single-axis dragging. Zoom and resize leave controls reachable at small
   sizes. Minimized icons retain hide locks and nested controls dispatch to
