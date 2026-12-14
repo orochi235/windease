@@ -44,8 +44,9 @@ test.describe("grid orientation 'fit'", () => {
     await openStory(page, FITTED);
     const orientation = page.getByTestId('fit-orientation');
     await orientation.selectOption('wide');
-    await page.getByRole('button', { name: 'Toggle controls addon' }).click();
+    await page.getByTestId('addon-control').click();
     await page.locator('input#tileCount').fill('16');
+    await page.getByRole('button', { name: 'Close modal' }).click();
     await expect(tile(page, 16)).toBeVisible();
     await expect(orientation).toHaveValue('wide');
     await expect(page.getByTestId('fit-tiling')).toHaveText('4 × 4');

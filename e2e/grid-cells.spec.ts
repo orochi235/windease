@@ -186,8 +186,9 @@ test.describe('grid fixed cells — dock', () => {
     await dragInto(page, 'mail', 'dock');
     await expect.poll(() => zoneOf(page, 'mail')).toBe('dock');
     const before = await settledBox(element(page, 'phone'));
-    await page.getByRole('button', { name: 'Toggle controls addon' }).click();
+    await page.getByTestId('addon-control').click();
     await page.locator('input[name="justify"][value="start"]').check();
+    await page.getByRole('button', { name: 'Close modal' }).click();
     await expect.poll(async () => (await boxOf(element(page, 'phone'))).x).toBeLessThan(before.x);
     await expect.poll(() => zoneOf(page, 'mail')).toBe('dock');
   });

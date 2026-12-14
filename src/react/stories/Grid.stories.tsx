@@ -334,7 +334,7 @@ export const PeriodicTable: Story = () => {
   const [row, setRow] = useState(0);
 
   return (
-    <Provider store={store}>
+    <Provider key={generation} store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
           <form
@@ -787,7 +787,7 @@ export const FittedGrid: Story<{ tileCount: number; width: number; height: numbe
   };
 
   return (
-    <Provider store={store}>
+    <Provider key={tileCount} store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <FitControls
           orientation={orientation}
