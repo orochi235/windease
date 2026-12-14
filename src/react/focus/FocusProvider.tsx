@@ -164,6 +164,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     // Present an existing selection as soon as its DOM wrapper is mounted.
     lastFocused.current = store.focusedId;
     adapter.present(lastFocused.current);
+    if (lastFocused.current !== null) setPresentSeq((n) => n + 1);
     return store.subscribe(() => {
       const id = store.focusedId;
       const changed = id !== lastFocused.current;

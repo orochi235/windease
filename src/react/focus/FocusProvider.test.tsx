@@ -123,7 +123,7 @@ describe('FocusProvider', () => {
     store.focusNode(id);
     const { container } = render(tree(store));
     const pane = container.querySelector<HTMLElement>('[data-node="b"]')!;
-    expect(document.activeElement).toBe(pane);
+    await waitFor(() => expect(document.activeElement).toBe(pane));
 
     await act(async () => {
       pane.blur();
