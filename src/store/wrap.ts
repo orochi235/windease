@@ -7,7 +7,7 @@ import {
 } from '../errors.js';
 import type { Node, NodeId } from '../node.js';
 import { placeRespectingPins } from '../pinning.js';
-import { assertSplitIntoFits } from '../split.js';
+import { applyStrictFloor, assertSplitIntoFits } from '../split.js';
 import type { SplitStrict } from '../split-types.js';
 import { trace } from '../trace.js';
 import {
@@ -239,6 +239,8 @@ export function splitInto(
     store.showNode(opts.id);
     store.setAutoUnsplit(opts.id, true);
     if (pinned === null) reorderInParent(c, opts.id, at, force, true);
+    applyStrictFloor(store, sourceId, opts.strict);
+    applyStrictFloor(store, ontoId, opts.strict);
     const [first, second] = opts.edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
     store.moveNode(first, opts.id, undefined, force);
     store.moveNode(second, opts.id, undefined, force);
