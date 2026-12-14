@@ -70,6 +70,17 @@ describe('ContainerHost', () => {
     h.destroy();
   });
 
+  it('applies setChildOrder on the very next layout read', () => {
+    const store = build();
+    const container = host(store);
+    const first = asNodeId('p1');
+    const second = asNodeId('p2');
+    expect(container.layout().placements.get(first)?.y).toBe(0);
+    store.setChildOrder(Z, [second, first]);
+    expect(container.layout().placements.get(second)?.y).toBe(0);
+    container.destroy();
+  });
+
   it('returns an identity-stable snapshot until something invalidates it', () => {
     const h = host(build());
     const a = h.layout();

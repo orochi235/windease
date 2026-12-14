@@ -426,10 +426,10 @@ export class Store {
 
   /** Run `fn` with every lock ignored. Used internally by `deserialize`'s
    *  in-place restore; a caller-side history restore should wrap itself the same way. */
-  withLocksSuspended<T>(fn: () => T): T {
+  withLocksSuspended<T>(fn: SynchronousCallback<T>): T {
     this.#c.locksSuspended += 1;
     try {
-      return fn();
+      return runSynchronous('withLocksSuspended', fn);
     } finally {
       this.#c.locksSuspended -= 1;
     }
@@ -538,7 +538,7 @@ export class Store {
    * Does NOT roll back. If `fn` throws, the pair still closes and the throw
    * propagates, but whatever was already mutated stays mutated.
    */
-  transact(fn: () => void, label?: string): void {
+  transact<T>(fn: SynchronousCallback<T>, label?: string): void {
     transact(this.#c, fn, label);
   }
 

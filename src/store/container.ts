@@ -113,9 +113,9 @@ export function ensureContainer(
   config: unknown,
   opts?: MutateOptions,
 ): void {
-  assertUnlocked(c, id, 'arrange', 'ensureContainer', opts);
   const node = requireNode(c, id);
   if (node.container) return;
+  assertUnlocked(c, id, 'arrange', 'ensureContainer', opts);
   c.nodes.set(id, {
     ...node,
     container: { strategyId, config, childOrder: [], allowsPinning: true },
@@ -172,9 +172,15 @@ export function setAllowsPinning(
   const from = node.container.allowsPinning;
   if (from === allows) return;
   replaceContainer(c, id, (cap) => ({ ...cap, allowsPinning: allows }));
-  c.store.events.emit('container.allowsPinningChanged', { id, from, to: allows });
   if (!allows) {
-    for (const cid of node.container.childOrder) changePin(c, cid, null);
+    for (const cid of node.container.childOrder) {
+      // A pin listener can move a later child before we reach it.
+      if (c.nodes.get(id)?.container?.allowsPinning !== false) return;
+      if (c.nodes.get(cid)?.membership?.parentId === id) changePin(c, cid, null);
+    }
+  }
+  if (c.nodes.get(id)?.container?.allowsPinning === allows) {
+    c.store.events.emit('container.allowsPinningChanged', { id, from, to: allows });
   }
   scheduleNotify(c);
 }

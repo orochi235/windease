@@ -35,7 +35,7 @@ export function settle(
   const clampable = new Set([...sources, ...scope.addedTo]);
   for (const p of sources) {
     const up = c.nodes.get(p)?.membership?.parentId;
-    if (up) clampable.add(up);
+    if (up !== undefined) clampable.add(up);
   }
 
   for (const p of sources) clearDepartedFocus(c, p);
@@ -43,7 +43,10 @@ export function settle(
   for (const p of clampable) if (c.nodes.has(p)) clampPins(c, p, sources.includes(p));
 
   const focused = c.focusedId;
-  if (focused && scope.moved.some((id) => id === focused || isDescendantOf(c, focused, id))) {
+  if (
+    focused !== null &&
+    scope.moved.some((id) => id === focused || isDescendantOf(c, focused, id))
+  ) {
     rememberFocus(c, focused);
   }
   scheduleNotify(c);

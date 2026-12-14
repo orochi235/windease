@@ -149,6 +149,27 @@ export function configKey(config: unknown, key: string): unknown {
     : undefined;
 }
 
+/** TypeScript's void callbacks accept promises, so check the inferred return type. */
+export type SynchronousCallback<T> = () => T &
+  (Extract<T, PromiseLike<unknown>> extends never ? unknown : never);
+
+export function runSynchronous<T>(operation: string, callback: () => T): T {
+  const result = callback();
+  if (
+    result !== null &&
+    (typeof result === 'object' || typeof result === 'function') &&
+    'then' in result &&
+    typeof result.then === 'function'
+  ) {
+    throw new InvariantViolationError(
+      'async-store-callback',
+      `${operation} requires a synchronous callback; await outside the operation`,
+      { operation },
+    );
+  }
+  return result;
+}
+
 /** See `Store.transact`. */
 export function transact(c: StoreCore, fn: () => void, label?: string): void {
   const outermost = c.txnDepth === 0;
@@ -159,7 +180,7 @@ export function transact(c: StoreCore, fn: () => void, label?: string): void {
   }
   let threw = false;
   try {
-    fn();
+    runSynchronous('transact', fn);
   } catch (e) {
     threw = true;
     throw e;

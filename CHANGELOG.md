@@ -89,6 +89,10 @@ section below.
 - Focus follows synchronous listener redirects, preserves a pane reopened
   during a hide, and handles empty node IDs. Reorders only announce a pane
   when its position changes.
+- Focus succession rechecks the next pane after blur and follows the tab
+  shown in its stack. Pinning policy changes emit after clearing old pins.
+- **Breaking**: `transact` and `withLocksSuspended` require synchronous
+  callbacks. Await before starting either operation.
 
 - The desktop stories preserve window state when changing minimization and
   consume wheel gestures inside pan mode. Custom grips track one primary

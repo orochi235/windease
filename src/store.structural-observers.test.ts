@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, type NodeId, Store } from './index.js';
+import { asNodeId, createNode, type NodeId, Store, WindeaseError } from './index.js';
 import { recordEvents } from './test-utils/record-events.js';
 
 const id = asNodeId;
@@ -249,5 +249,129 @@ describe('Store structural observers', () => {
     expect(store.focusedId).toBe(replaced.id);
     expect(store.getNode(replaced.id)?.focus?.state).toBe('focused');
     expect(replaced.focus?.state).toBe('blurred');
+  });
+
+  it('rejects a move listener that would create a cycle through its destination', () => {
+    const store = new Store();
+    const root = zone('root');
+    store.registerNode(root);
+    const moving = zone('moving', {}, root.id);
+    const destination = zone('destination', {}, root.id);
+    store.registerNode(moving);
+    store.registerNode(destination);
+    const attempt = vi.fn();
+    moving.membership?.transit.subscribe((state) => {
+      if (state !== 'releasing') return;
+      try {
+        store.moveNode(destination.id, moving.id);
+      } catch (error) {
+        attempt(error);
+      }
+    });
+    store.moveNode(moving.id, destination.id);
+    expect(attempt).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: 'structural-reentrancy' }),
+    );
+    expect(store.getNode(moving.id)?.membership?.parentId).toBe(destination.id);
+    expect(store.getNode(destination.id)?.membership?.parentId).toBe(root.id);
+  });
+
+  it('reports no successor when a blur listener removes the only candidate', () => {
+    const store = new Store();
+    const active = panel(store, 'active');
+    const next = panel(store, 'next');
+    store.focusNode(active.id);
+    const events = recordEvents(store, 'focus.successor');
+    store.events.on('node.transitioned', ({ id: changed, to }) => {
+      if (changed === active.id && to === 'blurred') store.unregisterNode(next.id);
+    });
+    expect(() => store.hideNode(active.id)).not.toThrow();
+    expect(store.focusedId).toBeNull();
+    expect(events.of('focus.successor')).toEqual([{ from: active.id, to: null, reason: 'hidden' }]);
+  });
+
+  it('ignores a policy candidate under a hidden group', () => {
+    const store = new Store({ successorPolicy: () => id('withheld') });
+    const group = zone('group');
+    store.registerNode(group);
+    store.showNode(group.id);
+    panel(store, 'withheld', group.id);
+    const active = panel(store, 'active');
+    const next = panel(store, 'visible');
+    store.focusNode(active.id);
+    store.hideNode(group.id);
+    store.hideNode(active.id);
+    expect(store.focusedId).toBe(next.id);
+  });
+
+  it.each(['hideNode', 'unregisterNode'] as const)(
+    '%s focuses the tab selected by fallback',
+    (depart) => {
+      const store = new Store();
+      const stack = zone('stack', { activeId: 'current', fallback: 'prev' });
+      store.registerNode(stack);
+      const previous = panel(store, 'previous', stack.id);
+      const current = panel(store, 'current', stack.id);
+      panel(store, 'next', stack.id);
+      store.focusNode(current.id);
+      store[depart](current.id);
+      expect(store.getContainerView(stack.id)?.config).toMatchObject({ activeId: previous.id });
+      expect(store.focusedId).toBe(previous.id);
+    },
+  );
+
+  it('does not require an arrange lock to be suspended for ensureContainer to no-op', () => {
+    const store = new Store();
+    const root = zone('root');
+    store.registerNode(root);
+    store.setLock(root.id, { arrange: true });
+    const before = store.getNode(root.id);
+    expect(() => store.ensureContainer(root.id, 'other', { gap: 80 })).not.toThrow();
+    expect(store.getNode(root.id)).toBe(before);
+  });
+
+  it('reports pinning policy after clearing pins and keeps a new pin in the destination', () => {
+    const store = new Store();
+    const from = zone('from');
+    const to = zone('to');
+    store.registerNode(from);
+    store.registerNode(to);
+    const moving = panel(store, 'moving', from.id);
+    const staying = panel(store, 'staying', from.id);
+    store.setPinned(moving.id, 0);
+    store.setPinned(staying.id, 1);
+    const seen = vi.fn();
+    store.events.on('container.allowsPinningChanged', ({ id: changed }) => {
+      if (changed !== from.id) return;
+      seen(store.getPinnedIndex(moving.id), store.getPinnedIndex(staying.id));
+      store.moveNode(moving.id, to.id);
+      store.setPinned(moving.id);
+    });
+    store.setAllowsPinning(from.id, false);
+    expect(seen).toHaveBeenCalledExactlyOnceWith(null, null);
+    expect(store.getNode(moving.id)?.membership?.parentId).toBe(to.id);
+    expect(store.getPinnedIndex(moving.id)).toBe(0);
+  });
+
+  it('rejects thenables and unwinds synchronous transaction and lock scope', () => {
+    const store = new Store();
+    const root = zone('root');
+    store.registerNode(root);
+    store.setLock(root.id, { arrange: true });
+    const events = recordEvents(store, 'transaction.end');
+    const code = expect.objectContaining({ code: 'async-store-callback' });
+    expect(() => {
+      // @ts-expect-error async callbacks are refused by the public signature.
+      store.transact(() => Promise.resolve('result'), 'history');
+    }).toThrow(code);
+    expect(events.of('transaction.end')).toEqual([{ label: 'history', threw: true }]);
+    expect(() => {
+      // @ts-expect-error async callbacks are refused by the public signature.
+      store.withLocksSuspended(() => Promise.resolve('result'));
+    }).toThrow(code);
+    expect(store.isLocked(root.id, 'arrange')).toBe(true);
+    expect(store.withLocksSuspended(() => store.isLocked(root.id, 'arrange'))).toBe(false);
+    const foreignThenable = Object.defineProperty({}, 'then', { value: () => {} });
+    expect(() => store.transact(() => foreignThenable)).toThrow(WindeaseError);
   });
 });
