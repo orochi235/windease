@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.presets` (14 files, 1248 lines) at the
 `72a4b75f23`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.13. `skulkr scour report react.presets` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.28, or 40 occasions have run.
+Stopped: the next occasion's chance of a new finding is under 20% (19.6%). The next defect should cost about $0.16. `skulkr scour report react.presets` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -20,6 +20,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   3 | codex  |       12 |   5 |       23 |  13 |   6 |       32.4 |    9.4 |    24.0% | $0.50 |    $0.06 |     2.3 |
 |   4 | codex  |       10 |   3 |       26 |  13 |   7 |       35.1 |    9.1 |    20.4% | $0.46 |    $0.07 |     2.0 |
 |   5 | codex  |       12 |   2 |       28 |  14 |   3 |       54.1 |   26.1 |    21.4% | $0.59 |    $0.09 |     3.1 |
+|   6 | codex  |        8 |   7 |       35 |  20 |   4 |       76.7 |   41.7 |    27.6% | $0.51 |    $0.09 |     2.3 |
+|   7 | codex  |       10 |   5 |       40 |  20 |   9 |       59.0 |   19.0 |    22.6% | $0.59 |    $0.09 |     2.1 |
+|   8 | codex  |       10 |   3 |       43 |  20 |   8 |       64.9 |   21.9 |    20.6% | $0.58 |    $0.10 |     2.5 |
+|   9 | codex  |       11 |   3 |       46 |  21 |   8 |       70.5 |   24.5 |    19.6% | $0.64 |    $0.10 |     2.8 |
 
 ## Estimates
 
@@ -28,7 +32,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |         5 |       28 |        5.0 |   26.1 |    21.4% |       – |
+| codex       | Chao2     |         4 |       20 |       35.1 |   15.1 |    23.9% |       – |
+| all sources | Chao2     |         9 |       46 |        9.0 |   24.5 |    19.6% |       – |
 
 ## Defects
 
@@ -58,12 +63,12 @@ Each source's column counts the occasions that found the defect.
 | D20 | Content-sized panes in an imperatively laid-out zone never receive their first placement                     | src/react/presets/zone/ZoneShell.tsx:120 (ZoneShell)                |     3 |     2 | medium   |
 | D21 | Presets ignore supplied placements when a custom LayoutScope omits its mode                                  | src/react/presets/shell/PresetShell.tsx:183 (PresetShell)           |     3 |     1 | medium   |
 | D22 | Setting a Panel's container to flow still installs strategy measurement boxes                                | src/react/presets/panel/PanelShell.tsx:58 (PanelShell)              |     3 |     1 | medium   |
-| D23 | Flow-only Zone props are not checked for a required strategy when the zone changes to placed mode            | src/react/presets/zone/Zone.tsx:85 (Zone)                           |     3 |     1 | low      |
+| D23 | Flow-only Zone props are not checked for a required strategy when the zone changes to placed mode            | src/react/presets/zone/Zone.tsx:85 (Zone)                           |     3 |     2 | low      |
 | D24 | Promoting a panel remounts its existing content                                                              | src/react/presets/panel/PanelShell.tsx:80 (PanelShell)              |     4 |     1 | medium   |
 | D25 | Removing the lock prop leaves the old lock permissions in force                                              | src/react/presets/reconcile.ts:36 (makeReconciler)                  |     4 |     1 | medium   |
 | D26 | Click-to-raise keeps using the old parent config                                                             | src/react/presets/shell/PresetShell.tsx:127 (PresetShell)           |     4 |     1 | medium   |
 | D27 | A fitted zone clips overflowing content even when unclipped is true                                          | src/react/presets/zone/ZoneShell.tsx:84 (ZoneShell)                 |     5 |     1 | medium   |
-| D28 | Flow presets still hit-test drops using the inactive strategy's axis                                         | src/react/presets/shell/PresetShell.tsx:69 (PresetShell)            |     5 |     1 | medium   |
+| D28 | Flow presets still hit-test drops using the inactive strategy's axis                                         | src/react/presets/shell/PresetShell.tsx:69 (PresetShell)            |     5 |     2 | medium   |
 | D29 | Presets reserve layout space for a turned pane but never rotate it                                           | src/react/presets.tsx:1116 (AbsoluteWrapper)                        |     – |     0 | medium   |
 | D30 | A Zone pin deferred by its parent's arrange lock can stay unapplied after unlock                             | src/react/presets.tsx:589 (Zone)                                    |     – |     0 | medium   |
 | D31 | Changing a preset strategy prop leaves the old strategy running                                              | src/react/presets.tsx:559 (Zone), src/react/presets.tsx:338 (Panel) |     – |     0 | medium   |
@@ -87,3 +92,21 @@ Each source's column counts the occasions that found the defect.
 | D49 | Imperative children rendered by a Zone never report their natural size                                       | src/react/presets.tsx:704 (ZoneWithLayout)                          |     – |     0 | medium   |
 | D50 | The lock prop's documentation says lock={true} locks hiding, which the code does not do                      | src/react/presets.tsx:140 (CommonBindingProps)                      |     – |     0 | low      |
 | D51 | Toggling fit on a Zone remounts all of its descendants                                                       | src/react/presets.tsx:1027 (PresetShell)                            |     – |     0 | medium   |
+| D52 | Removing an empty Panel's container prop throws while its arrange lock is held                               | src/react/presets/panel/Panel.tsx:119 (Panel)                       |     6 |     4 | medium   |
+| D53 | Updating a mounted Panel's kind leaves its initial drop-policy identity in the store                         | src/react/presets/panel/Panel.tsx:86 (Panel)                        |     6 |     4 | medium   |
+| D54 | A suspended Panel promotion mutates the live store before the render commits                                 | src/react/presets/panel/Panel.tsx:135 (Panel)                       |     6 |     4 | medium   |
+| D55 | Stack and split hit-tests can pick a pane behind the one under the cursor                                    | src/react/presets/shell/AbsoluteWrapper.tsx:77 (AbsoluteWrapper)    |     6 |     4 | medium   |
+| D56 | An unplaced content-sized Zone hides its own measurement box                                                 | src/react/presets/shell/PresetShell.tsx:238 (PresetShell)           |     6 |     3 | medium   |
+| D57 | Element split previews can paint behind the pane they should shade                                           | src/react/presets/shell/SplitPreview.tsx:16 (SplitPreview)          |     6 |     2 | medium   |
+| D58 | An auto-pruned declarative Zone leaves a visible shell in the layout                                         | src/react/presets/shell/PresetShell.tsx:119 (PresetShell)           |     6 |     1 | medium   |
+| D59 | Switching a flow-only zone to a strategy remounts its panes                                                  | src/react/presets/zone/ZoneShell.tsx:79 (ZoneShell)                 |     7 |     3 | medium   |
+| D60 | A non-fitted nested zone breaks direct-child CSS in a flow-only parent zone                                  | src/react/presets/shell/PresetShell.tsx:233 (PresetShell)           |     7 |     2 | medium   |
+| D61 | The README flow example uses unbranded panel IDs                                                             | src/react/presets/props.ts:11 (CommonBindingProps)                  |     7 |     1 | low      |
+| D62 | Flow presets ignore an explicitly given drop axis                                                            | src/react/presets/shell/PresetShell.tsx:75 (PresetShell)            |     7 |     1 | medium   |
+| D63 | A leaf panel can intercept drops meant for its enclosing zone                                                | src/react/presets/shell/PresetShell.tsx:74 (PresetShell)            |     7 |     1 | medium   |
+| D64 | A nested Zone that is still registering exposes an empty placement bag                                       | src/react/presets/zone/Zone.tsx:102 (Zone)                          |     8 |     1 | low      |
+| D65 | A Zone set to flow explicitly ignores its view and fit props                                                 | src/react/presets/zone/Zone.tsx:158 (Zone)                          |     8 |     2 | medium   |
+| D66 | An imperative pane never sees the armed state of its bury gesture                                            | src/react/presets/zone/ZoneShell.tsx:137 (ZoneShell)                |     8 |     1 | low      |
+| D67 | Adding a container prop and an arrange lock to a mounted Panel in the same render throws                     | src/react/presets/panel/Panel.tsx:136 (Panel)                       |     9 |     1 | medium   |
+| D68 | The README's scrolling Zone clips overflow that its wrapper should scroll                                    | src/react/presets/zone/ZoneShell.tsx:184 (ZoneShell)                |     9 |     1 | medium   |
+| D69 | When a child component updates its own order, the update never reaches sibling reconciliation                | src/react/presets/shell/PresetShell.tsx:138 (PresetShell)           |     9 |     1 | medium   |
