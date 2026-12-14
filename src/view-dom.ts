@@ -15,34 +15,39 @@ function pixels(value: string): number {
  * Divide a pointer delta taken against `el` by this to get `el`'s own pixels.
  */
 export function elementScale(el: Element): AxisScale {
-  const view = el.ownerDocument.defaultView;
-  if (!view) return UNSCALED;
-  let box = el;
-  while (!(box instanceof view.HTMLElement)) {
-    if (!box.parentElement) return UNSCALED;
-    box = box.parentElement;
+  const view = el.ownerDocument?.defaultView;
+  let target = el;
+  while (view && !(target instanceof view.HTMLElement)) {
+    if (!target.parentElement) return UNSCALED;
+    target = target.parentElement;
   }
+  // A headless binding may supply box metrics without a document view.
+  const box = target as HTMLElement;
   const { offsetWidth, offsetHeight } = box;
   if (!(offsetWidth > 0) && !(offsetHeight > 0)) return UNSCALED;
-  const style = view.getComputedStyle(box);
+  const style = view?.getComputedStyle(box);
   const length = (measure: string, fallback: number, sides: string[]): number => {
     const cssSize = pixels(measure);
     if (!Number.isFinite(cssSize)) return fallback;
     const decoration = sides.reduce((sum, side) => sum + (pixels(side) || 0), 0);
-    return style.boxSizing === 'border-box' ? cssSize : cssSize + decoration;
+    return style?.boxSizing === 'border-box' ? cssSize : cssSize + decoration;
   };
-  const ow = length(style.width, offsetWidth, [
-    style.paddingLeft,
-    style.paddingRight,
-    style.borderLeftWidth,
-    style.borderRightWidth,
-  ]);
-  const oh = length(style.height, offsetHeight, [
-    style.paddingTop,
-    style.paddingBottom,
-    style.borderTopWidth,
-    style.borderBottomWidth,
-  ]);
+  const ow = style
+    ? length(style.width, offsetWidth, [
+        style.paddingLeft,
+        style.paddingRight,
+        style.borderLeftWidth,
+        style.borderRightWidth,
+      ])
+    : offsetWidth;
+  const oh = style
+    ? length(style.height, offsetHeight, [
+        style.paddingTop,
+        style.paddingBottom,
+        style.borderTopWidth,
+        style.borderBottomWidth,
+      ])
+    : offsetHeight;
   if (!(ow > 0) && !(oh > 0)) return UNSCALED;
   const r = box.getBoundingClientRect();
   const x = ow > 0 && r.width > 0 ? r.width / ow : 1;
