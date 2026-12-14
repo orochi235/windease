@@ -1,0 +1,457 @@
+{
+ "area": "stories.desktop-board",
+ "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+ "files": [
+  "src/react/stories/DesktopControls.stories.tsx",
+  "src/react/stories/DropOnEdge.stories.tsx",
+  "src/react/stories/ExoticBoard.stories.tsx"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.2066508,
+   "minutes": 1.47405,
+   "at": "2026-12-14T03:49:43.824Z",
+   "findings": 10
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.45684,
+   "minutes": 1.72715,
+   "at": "2026-12-14T03:51:27.552Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.5930536000000001,
+   "minutes": 3.2411333333333334,
+   "at": "2026-12-14T03:54:42.123Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 15
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Closing a minimized window in confirm mode hides the confirmation buttons",
+   "where": "src/react/stories/DesktopControls.stories.tsx:115 (chrome)",
+   "severity": "medium",
+   "scenario": "Select Confirm, minimize Mail, then click its close light. The desktop keeps the title-bar controls available on the shaded window, but the confirmation appears in its clipped body. The user has to restore Mail before they can answer the close request.",
+   "size": "function",
+   "cause": "confirmation rendered inside the shaded body",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/DesktopControls.stories.tsx"
+   ]
+  },
+  {
+   "id": "D2",
+   "claim": "Changing the close action can leave an old confirmation on a reopened window",
+   "where": "src/react/stories/DesktopControls.stories.tsx:143 (ControlsDesktop)",
+   "severity": "low",
+   "scenario": "Request a close in Confirm mode, then switch the story control to Hide or Unregister and press the same window's close light again. Reopen the window. Its old confirmation reappears even though the second close already resolved the request.",
+   "size": "line",
+   "cause": "direct close paths leave the pending confirmation ID set",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/DesktopControls.stories.tsx"
+   ]
+  },
+  {
+   "id": "D3",
+   "claim": "Two split preview stories share one native radio group",
+   "where": "src/react/stories/DropOnEdge.stories.tsx:139 (SplitOnDrop)",
+   "severity": "low",
+   "scenario": "Render two SplitOnDrop instances in the same comparison page. Choosing Element in the second instance unchecks the selected radio in the first, whose preview remains in its original mode. Each instance should show its own active mode.",
+   "size": "line",
+   "cause": "shared radio name without separate form ownership",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "The opening deal removes undealt cards from the library",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:186 (deal)",
+   "severity": "medium",
+   "scenario": "Load the board and draw until the library is empty. Cards passed over while matching a row's allowed kinds, or lying between selected opening-hand cards, never appear. The count and draw cursor use the suffix after the last inspected index, so skipped cards are consumed even though the deal says the rest stay in the deck.",
+   "size": "function",
+   "cause": "one cursor tracks both cards inspected and cards removed",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ]
+  },
+  {
+   "id": "D5",
+   "claim": "Costed cards can be played with an empty mana pool",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:1078 (DuelBoard)",
+   "severity": "medium",
+   "scenario": "With zero mana, drop the opening hand's unit into your field, or attach its aura to an eligible unit. Both moves are accepted and the card stays played. The listener calls spend only after the move, when an insufficient balance leaves the pool at zero.",
+   "size": "design",
+   "cause": "affordability is never checked by the drop policies",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ]
+  },
+  {
+   "id": "D6",
+   "claim": "An aura can be played directly into a table row",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:787 (Band)",
+   "severity": "medium",
+   "scenario": "Drag the opening hand's aura onto an unoccupied part of your lands or field. The target accepts it as an ordinary row card even though the board's attachment rule says an aura is played onto a unit.",
+   "size": "function",
+   "cause": "row acceptance checks ownership without checking aura kind",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ]
+  },
+  {
+   "id": "D7",
+   "claim": "Dragging a resting aura tab moves its host unit",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:650 (AuraSlot)",
+   "severity": "medium",
+   "scenario": "Attach an aura, then drag the visible tab toward the hand or another unit. The resting tab has no drag handle and the unit's reorder wrapper receives the press, so the unit becomes the drag source. The hand policy would also reject the aura itself because its direct parent is the unit rather than a player band.",
+   "size": "design",
+   "cause": "resting attachments lack their own drag source and drop ownership is checked only one level up",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ]
+  },
+  {
+   "id": "D8",
+   "claim": "A quick double-click on a land credits mana twice for one turn",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:718 (CardFace)",
+   "severity": "medium",
+   "scenario": "Click one of your untapped lands twice before its 220 ms animation reaches 45 degrees. Both clicks request a turn to 90 degrees and both credit mana. When the card settles there is one tapped land and two mana; turning it back only debits one.",
+   "size": "function",
+   "cause": "game updates use the interpolated angle as the logical tap state",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ]
+  },
+  {
+   "id": "D9",
+   "claim": "Moving tapped lands out of the land row lets their mana be counted repeatedly",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:720 (CardFace)",
+   "severity": "medium",
+   "scenario": "Tap a land in your land row, drag it to your hand, untap it there, then return it to the land row and tap it again. Mana accumulates each cycle because untapping in hand leaves the first credit in the pool.",
+   "size": "design",
+   "cause": "mana credits have no source tracking across moves",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ]
+  },
+  {
+   "id": "D10",
+   "claim": "The lightbox allows keyboard actions on the board behind it",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:1017 (Lightbox)",
+   "severity": "medium",
+   "scenario": "Focus a card, open its lightbox with a context-menu action, and press Enter or Tab. The overlay leaves focus on the board and its controls remain in the tab order, so keyboard input can turn a card or reach other controls through the modal.",
+   "size": "function",
+   "cause": "modal markup has no focus management or background isolation",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ]
+  },
+  {
+   "id": "D11",
+   "claim": "Turning off window controls can leave an already-shaded window stranded with no way to unshade it",
+   "where": "src/react/stories/DesktopControls.stories.tsx:78 (useControlsStore)",
+   "severity": "low",
+   "scenario": "Minimize Notes, then switch off both Minimize and Zoom in the story controls. The config update removes both ways to restore it while leaving its minimized placement intact. The story only offers Reopen for hidden or unregistered windows, so only changing story args again can recover the window without closing it.",
+   "size": "function",
+   "cause": "config changes leave placement dependent on removed controls",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Inside a newly created column, the edge-drop instructions describe the directions backwards",
+   "where": "src/react/stories/DropOnEdge.stories.tsx:103 (SplitOnDrop)",
+   "severity": "low",
+   "scenario": "Split Alpha onto Bravo's top edge, then drag Charlie over the top or bottom edge of a pane inside the new column. Both the pane caption and the story instructions still advertise those edges as split targets. The inner Container resolves drops on its vertical axis, so top and bottom insert, while left and right split.",
+   "size": "function",
+   "cause": "recursive chrome uses instructions fixed to the root axis",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/DropOnEdge.stories.tsx"
+   ]
+  },
+  {
+   "id": "D13",
+   "claim": "Opponent units are highlighted as aura targets but then refuse the drop",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:634 (AuraSlot)",
+   "severity": "low",
+   "scenario": "Begin dragging the opening aura. Opponent units get the same gold live-target border as friendly units because AuraSlot mounts the highlighted target on every unit. Dropping on an opponent unit is refused by unitAccepts despite the identical highlight.",
+   "size": "function",
+   "cause": "target highlight follows dragged kind without checking host eligibility",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx",
+    "src/react/stories/exotic-board.css"
+   ]
+  },
+  {
+   "id": "D14",
+   "claim": "The whole pane body acts as a drag handle, so pointer-down anywhere in a pane starts a drag",
+   "where": "src/react/stories/DropOnEdge.stories.tsx:96 (SplitOnDrop)",
+   "severity": "low",
+   "scenario": "In the story on a touch screen, swipe vertically starting on a pane's body text. The DragHandle covers the whole pane and applies touch-action none, so the swipe starts a pane drag instead of scrolling the page. The story directs users to drag by the header, which should be the part that claims the gesture.",
+   "fix": [
+    "src/react/stories/drop-on-edge.css"
+   ],
+   "size": "function",
+   "cause": "drag handle wraps pane body",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Touch swipes across hand cards start a card drag instead of scrolling the hand",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:343 (makeStore)",
+   "severity": "medium",
+   "scenario": "Draw until the hand has horizontal overflow, then swipe horizontally starting on a card. The hand inherits reorder true with default touch handling, which applies touch-action none to each card wrapper. The ordinary swipe becomes a drag over the hand instead of revealing the offscreen cards.",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "the scrolling hand uses immediate touch dragging",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Units enlarged in the lightbox lose the clearance reserved for their power badge",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:1035 (Lightbox)",
+   "severity": "low",
+   "scenario": "Right-click a unit with rules text extending into the bottom of its rules panel. The enlarged card prints the same absolutely positioned power badge but omits data-kind, which is required by the CSS rule that reserves space below a unit's text. The badge can cover rule text in the view meant for reading it.",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "lightbox omits the card kind used by the printed face's CSS",
+   "confidence": "likely",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "A scrolled hand accepts cards dropped onto the pile rail",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:845 (YourHand)",
+   "severity": "medium",
+   "scenario": "Draw until the hand overflows horizontally and leave it scrolled to the left. Drop an owned field card over the part of the rail alongside the hand dock. The scroller clips the hand content visually, but the hand Container registers its expanded bounding rect, extending across the gap and into the rail. Its deeper target wins and takes the card into the hand. The rail should refuse the drop outside the visible hand.",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "drop target bounds include clipped scroll content",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "stories.part1",
+ "lines": 1521
+}
