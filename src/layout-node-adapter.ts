@@ -121,7 +121,10 @@ export function runStrategyForContainer<TState>(
   let items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
   for (const child of children) {
-    if (child.lifecycle.state === 'hidden') hidden.push({ id: child.id, before: items.length });
+    if (child.lifecycle.state === 'hidden') {
+      const placement = child.membership?.placement;
+      hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });
+    }
     if (child.lifecycle.state !== 'visible') continue;
     items.push(childToLayoutItem(store, child, drag, natural));
   }

@@ -88,24 +88,28 @@ export function clampExplicitSizes(input: ClampInput): Map<string, number> {
   const afterExplicit = Math.max(0, input.available - usedByExplicit);
 
   let usedByShared = 0;
-  if (shared.length > 0) {
+  if (shared.length > 0 && unconstrained.length === 0) {
+    const sizes = shareLeftover(
+      shared.map((item) => ({
+        lo: autoFloor(item),
+        hi: item.max ?? Number.POSITIVE_INFINITY,
+        weight: item.share ?? 0,
+      })),
+      afterExplicit,
+    );
+    shared.forEach((item, index) => {
+      const size = sizes[index] ?? 0;
+      out.set(item.id, size);
+      usedByShared += size;
+    });
+  } else if (shared.length > 0) {
     // Beside an unconstrained item a share is a fixed fraction and that item
-    // takes what a cap frees. With none, the uncapped shares take it.
-    let pool = shared;
-    let space = afterExplicit;
-    while (pool.length > 0) {
-      const total = pool.reduce((s, it) => s + (it.share ?? 0), 0);
-      const denom = unconstrained.length > 0 ? Math.max(1, total) : total;
-      const ask = (it: ClampItem) => (denom > 0 ? ((it.share ?? 0) / denom) * space : 0);
-      const capped = pool.filter((it) => it.max !== undefined && ask(it) > it.max);
-      const settled = capped.length === 0 || unconstrained.length > 0 ? pool : capped;
-      for (const it of settled) {
-        const v = Math.min(ask(it), it.max ?? Number.POSITIVE_INFINITY);
-        requested.set(it.id, Math.max(v, autoFloor(it)));
-      }
-      if (settled === pool) break;
-      for (const it of capped) space -= it.max ?? 0;
-      pool = pool.filter((it) => !capped.includes(it));
+    // takes what a cap frees.
+    const total = shared.reduce((s, item) => s + (item.share ?? 0), 0);
+    for (const item of shared) {
+      const ask = ((item.share ?? 0) / Math.max(1, total)) * afterExplicit;
+      const size = Math.min(ask, item.max ?? Number.POSITIVE_INFINITY);
+      requested.set(item.id, Math.max(size, autoFloor(item)));
     }
     scaleInto(shared, requested, autoFloor, Math.max(0, afterExplicit - unconstrainedMinSum), out);
     for (const it of shared) usedByShared += out.get(it.id) ?? 0;
@@ -183,18 +187,31 @@ function autoFloor(it: ClampItem): number {
  * that stopped it.
  */
 export function shareLeftover(
-  items: readonly { lo: number; hi: number }[],
+  items: readonly { lo: number; hi: number; weight?: number }[],
   total: number,
 ): number[] {
   if (items.length === 0) return [];
-  const clamp = (it: { lo: number; hi: number }, s: number) => Math.min(it.hi, Math.max(it.lo, s));
-  const per = total / items.length;
-  if (items.every((it) => it.lo <= per && per <= it.hi)) return items.map(() => per);
+  const weightOf = (item: (typeof items)[number]) => item.weight ?? 1;
+  const clamp = (it: (typeof items)[number], s: number) =>
+    Math.min(it.hi, Math.max(it.lo, s * weightOf(it)));
+  const weights = items.reduce((sum, item) => sum + weightOf(item), 0);
+  if (weights <= 0) return items.map((item) => item.lo);
+  const per = total / weights;
+  if (items.every((it) => it.lo <= per * weightOf(it) && per * weightOf(it) <= it.hi)) {
+    return items.map((item) => per * weightOf(item));
+  }
 
   // The sum at a common level `s` is piecewise linear in `s`, bending at each
   // bound; find the segment where it crosses `total` and solve inside it.
   const at = (s: number) => items.reduce((sum, it) => sum + clamp(it, s), 0);
-  const points = [...new Set(items.flatMap((it) => [it.lo, it.hi]))]
+  const points = [
+    ...new Set(
+      items.flatMap((it) => {
+        const weight = weightOf(it);
+        return weight > 0 ? [it.lo / weight, it.hi / weight] : [];
+      }),
+    ),
+  ]
     .filter(Number.isFinite)
     .sort((a, b) => a - b);
   let level = points[0] ?? 0;
@@ -209,7 +226,10 @@ export function shareLeftover(
     }
     const next = points[lo];
     const from = points[lo - 1]!;
-    const slope = items.filter((it) => it.lo <= from && it.hi > from).length;
+    const slope = items.reduce((sum, it) => {
+      const weight = weightOf(it);
+      return it.lo <= from * weight && it.hi > from * weight ? sum + weight : sum;
+    }, 0);
     level = slope > 0 ? from + (total - at(from)) / slope : from;
     if (next !== undefined && level > next) level = next;
   }

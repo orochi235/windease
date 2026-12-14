@@ -25,6 +25,23 @@ export function innerConfig(options: unknown, flat: boolean): Record<string, unk
   return flat ? bag : {};
 }
 
+/** Apply a forwarded merge patch to the same config bag the inner reads. */
+export function innerConfigPatch(
+  patch: unknown,
+  options: Record<string, unknown>,
+  flat: boolean,
+): unknown {
+  const inner = innerConfig(options, flat);
+  if (inner === options) return patch;
+  if (typeof patch !== 'object' || patch === null) return { inner: patch };
+  const merged = { ...inner };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) delete merged[key];
+    else merged[key] = value;
+  }
+  return { inner: merged };
+}
+
 /**
  * The `configSpec` and `configConflicts` of a composite whose inner config may
  * sit flat beside its own keys or under `inner`. Flat inner keys stay accepted;

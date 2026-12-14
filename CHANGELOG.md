@@ -16,6 +16,9 @@ section below.
 - Packing strategies fall back to usable preferred sizes, and pocket spill
   honors the selected overflow mode. Wrapped strategies report conflicting
   configuration keys.
+- Paged layouts keep sticky headings below the top bar, expose hidden panes'
+  reveal handles through wrappers, and place floated panes on the shown page.
+  A nested page switcher uses an `inner:` prefix when its ID would collide.
 
 ### Added
 

@@ -1,6 +1,7 @@
 import type {
   Affordance,
   FloatHook,
+  HiddenItem,
   LayoutItem,
   LayoutPreview,
   LayoutResult,
@@ -8,13 +9,21 @@ import type {
   Rect,
   Size,
   StatefulLayoutStrategy,
+  StickyInset,
   StrategyCommand,
 } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { readCount } from './capacity.js';
-import { forwardInner, forwardPreview, type LayoutInput, type RunInner } from './forward.js';
-import { innerConfig, nestedConfigConflicts } from './inner-config.js';
+import {
+  forwardInner,
+  forwardPreview,
+  innerHidden,
+  type LayoutInput,
+  type RunInner,
+  scopedAffordance,
+} from './forward.js';
+import { innerConfig, innerConfigPatch, nestedConfigConflicts } from './inner-config.js';
 import { placementOf } from './placement-of.js';
 
 /** Where a child's page comes from: its own `placement.page`, or the order
@@ -135,6 +144,7 @@ function paginate<TInner>(
   run: RunInner<TInner> = (input) => inner.layout(input),
   preview?: LayoutPreview,
   pointer?: { x: number; y: number },
+  hidden?: HiddenItem[],
 ): Paged {
   const cfg = options as PageConfig;
   const innerOpts = innerOptions(options);
@@ -156,6 +166,7 @@ function paginate<TInner>(
         container: size,
         state: state.inner,
         options: flowOpts,
+        ...(pointer ? { pointer } : {}),
       });
       const spilled = new Set(result.unplaced ?? []);
       const firstSpill = remaining.findIndex((item) => spilled.has(item.id));
@@ -169,12 +180,22 @@ function paginate<TInner>(
     }
     if (pages.length === 0) pages.push([]);
     const shown = clampPage(state.page, pages.length);
+    const onPage = pages[shown] ?? [];
+    const ids = new Set(onPage.map((item) => item.id));
+    const localHidden =
+      hidden &&
+      innerHidden(hidden, items, onPage, (item) =>
+        item.before === 0 ? shown === 0 : ids.has(items[item.before - 1]?.id ?? ''),
+      );
     const result = inner.layout({
-      items: pages[shown] ?? [],
+      items: onPage,
       container: size,
       state: state.inner,
       options: flowOpts,
+      ...(pointer ? { pointer } : {}),
+      ...(localHidden?.length ? { hidden: localHidden } : {}),
     });
+    if (preview && !preview.split) return { pages, shown, result: { ...result, isPreview: true } };
     return { pages, shown, result };
   }
 
@@ -189,12 +210,16 @@ function paginate<TInner>(
     const onPage = new Set(pages[shown]);
     pages[shown] = items.filter((i) => i.id === ghost || onPage.has(i));
   }
+  const onPage = pages[shown] ?? [];
+  const localHidden =
+    hidden && innerHidden(hidden, items, onPage, (item) => assignedPage(item) === shown);
   const input = {
-    items: pages[shown] ?? [],
+    items: onPage,
     container: size,
     state: state.inner,
     options: innerOpts,
     ...(pointer ? { pointer } : {}),
+    ...(localHidden?.length ? { hidden: localHidden } : {}),
   };
   const localIndex = input.items.findIndex((item) => item.id === ghost);
   const result = run(
@@ -206,6 +231,8 @@ function paginate<TInner>(
 }
 
 const shift = (r: Rect, dy: number): Rect => (dy === 0 ? r : { ...r, y: r.y + dy });
+const shiftInset = (inset: StickyInset, dy: number): StickyInset =>
+  dy === 0 || inset.y === undefined ? inset : { ...inset, y: inset.y + dy };
 
 function switchers(count: number, shown: number, container: Size, cfg: PageConfig): Affordance[] {
   const bar = Math.min(barSize(cfg), container.h);
@@ -235,16 +262,29 @@ function withPage<TInner>(state: PageState<TInner>, page: number): PageState<TIn
 function pageFloat<TInner>(hook: FloatHook<TInner>): FloatHook<PageState<TInner>> {
   const out: FloatHook<PageState<TInner>> = {
     keys: [...hook.keys, 'page'],
-    place({ id, at, state, options }) {
+    place({ id, at, state, options, container, items }) {
       const cfg = options as PageConfig;
-      const dy = cfg.barSide === 'top' ? barSize(cfg) : 0;
+      const area = container ? areaOf(container, cfg) : undefined;
+      const dy = area?.dy ?? (cfg.barSide === 'top' ? barSize(cfg) : 0);
+      const count = items?.reduce(
+        (n, item) => Math.max(n, assignedPage(item) + 1),
+        readCount(cfg.pages) ?? 1,
+      );
+      const page = count === undefined ? state.page : clampPage(state.page, count);
       const r = hook.place({
         id,
         at: { x: at.x, y: at.y - dy },
         state: state.inner,
         options: innerOptions(options),
+        ...(area ? { container: area.size } : {}),
+        ...(items
+          ? {
+              items:
+                cfg.mode === 'flowed' ? items : items.filter((item) => assignedPage(item) === page),
+            }
+          : {}),
       });
-      const placement = cfg.mode === 'flowed' ? r.placement : { ...r.placement, page: state.page };
+      const placement = cfg.mode === 'flowed' ? r.placement : { ...r.placement, page };
       return r.state === undefined
         ? { placement }
         : { placement, state: { ...state, inner: r.state } };
@@ -325,6 +365,7 @@ export function pageStrategy<TInner>(
           container ?? { w: 0, h: 0 },
         ),
       options: innerOptions,
+      writeOptions: (patch, options) => innerConfigPatch(patch, options, false),
       container: (c, o) => areaOf(c, o).size,
       point: (p, { container, options }) => ({ x: p.x, y: p.y - areaOf(container, options).dy }),
       affordance: (a, { container, options }) => ({
@@ -332,6 +373,7 @@ export function pageStrategy<TInner>(
         rect: shift(a.rect, -areaOf(container, options).dy),
       }),
       owns: isOwn,
+      scopedAffordances: true,
       state: { inner: (s) => s.inner, wrap: (s, next) => ({ ...s, inner: next }) },
     },
     ['canAccept', 'cellAt'],
@@ -343,7 +385,7 @@ export function pageStrategy<TInner>(
   ): PageState<TInner> => ({ page: 0, inner: initialInner(items, options) });
 
   const compose = (
-    { items, container, state, options, preview, pointer }: LayoutInput<PageState<TInner>>,
+    { items, container, state, options, preview, pointer, hidden }: LayoutInput<PageState<TInner>>,
     run: RunInner<TInner>,
   ): LayoutResult<string> => {
     const cfg = options as PageConfig;
@@ -360,12 +402,22 @@ export function pageStrategy<TInner>(
       run,
       localPreview,
       pointer && localPoint(pointer),
+      hidden,
     );
 
     const placements = new Map<string, Rect>();
     for (const [id, rect] of result.placements) placements.set(id, shift(rect, dy));
     const affordances: Affordance[] = result.affordances.map((a) =>
-      dy === 0 ? a : { ...a, rect: shift(a.rect, dy) },
+      scopedAffordance(
+        dy === 0
+          ? a
+          : {
+              ...a,
+              rect: shift(a.rect, dy),
+              ...(a.sticky ? { sticky: shiftInset(a.sticky, dy) } : {}),
+            },
+        isOwn,
+      ),
     );
     affordances.push(...switchers(pages.length, shown, container, cfg));
 
@@ -385,9 +437,10 @@ export function pageStrategy<TInner>(
         `${placements.size} placed, ${unplaced.size} withheld`,
     );
     const out: LayoutResult<string> = { ...result, placements, affordances, channels };
+    if (dy !== 0 && result.sticky)
+      out.sticky = new Map(Array.from(result.sticky, ([id, inset]) => [id, shiftInset(inset, dy)]));
     delete out.unplaced;
     if (unplaced.size > 0) out.unplaced = [...unplaced];
-    if (cfg.mode === 'flowed') delete out.isPreview;
     return out;
   };
 
@@ -441,7 +494,14 @@ export function pageStrategy<TInner>(
 
     land(ctx) {
       const next = landOnShownPage(ctx);
-      return fwd.land ? fwd.land({ ...ctx, state: next }) : next;
+      if (!fwd.land) return next;
+      const arrivals = new Set<string>(ctx.ids);
+      const items = ctx.items.map((item) => {
+        if (!arrivals.has(item.id)) return item;
+        const placement = ctx.store.getNodeTruth(item.id as NodeId)?.membership?.placement;
+        return placement ? { ...item, placement, meta: placement } : item;
+      });
+      return fwd.land({ ...ctx, items, state: next });
     },
 
     ...(inner.float ? { float: pageFloat(inner.float) } : {}),
