@@ -461,6 +461,52 @@ describe('projected desktop icons', () => {
     expect(layout.placements.get('window')!.z).toBeGreaterThan(layout.placements.get('icon')!.z);
   });
 
+  it('withholds the inner desktop drag handle from a projected icon', () => {
+    const { layoutOf } = harness(desktopStrategy() as Inner);
+    const s = desktop({ minimize: 'icon', inner: { drag: true } }, [
+      { id: 'a', placement: { minimized: true, x: 12, y: 15 } },
+      { id: 'b', placement: { drag: true } },
+    ]);
+    const result = layoutOf(s);
+    expect(result.placements.has('a')).toBe(true);
+    expect(
+      result.affordances.find((a) => a.childId === 'a' && a.kind.startsWith('drag-')),
+    ).toBeUndefined();
+    expect(result.affordances.find((a) => a.childId === 'b' && a.kind === 'drag-xy')).toBeDefined();
+    expect(placementOf(s, 'a')).toMatchObject({ x: 12, y: 15 });
+  });
+
+  it('can zoom a shaded window that could not reserve an icon slot', () => {
+    const { strategy, layoutOf, affordance } = harness(gridStrategy as Inner);
+    const options = {
+      minimize: 'icon',
+      controls: ['minimize', 'zoom'],
+      inner: { maxItems: 1, cols: 1 },
+    };
+    const s = desktop(options, [
+      { id: 'icon', placement: { icon: true } },
+      { id: 'a', placement: { minimized: true, x: 17, y: 27 } },
+    ]);
+    const id = 'desktop:zoom:a';
+    const click = () =>
+      dispatchStrategyAffordance(strategy, {
+        event: { affordanceId: id, kind: 'click', payload: {} },
+        affordance: affordance(s, id),
+        store: s,
+        parentId: Z,
+        container: CONTAINER,
+        options,
+        items: s.getChildren(Z).map((node) => nodeToLayoutItem(node)),
+      });
+
+    expect(layoutOf(s).placements.get('a')).toMatchObject({ x: 17, y: 27, h: 28 });
+    click();
+    expect(layoutOf(s).placements.get('a')).toMatchObject({ x: 0, y: 0, ...CONTAINER });
+    expect(placementOf(s, 'a').minimized).toBeUndefined();
+    click();
+    expect(layoutOf(s).placements.get('a')).toMatchObject({ x: 17, y: 27, h: 80 });
+  });
+
   it('can restore a shaded window that could not reserve an icon slot', () => {
     const { strategy, layoutOf, affordance } = harness(gridStrategy as Inner);
     const options = { minimize: 'icon', controls: ['minimize'], inner: { maxItems: 1, cols: 1 } };
