@@ -48,14 +48,14 @@ describe('a child that throws while rendering', () => {
     const store = new Store();
     expect(() =>
       render(
-        <>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
           <Provider store={store}>
-            <Panel id={asNodeId('shared')} />
+            <Zone id={asNodeId('shared')} strategyId="strip" />
           </Provider>
           <Provider store={store}>
-            <Panel id={asNodeId('shared')} />
+            <Zone id={asNodeId('shared')} strategyId="strip" />
           </Provider>
-        </>,
+        </StrategyRegistryProvider>,
       ),
     ).toThrow(/already mounted by another/);
   });
@@ -73,11 +73,13 @@ describe('a child that throws while rendering', () => {
     const store = new Store();
     const tree = render(
       <Provider store={store}>
-        <Suspense fallback="waiting">
-          <Panel id={asNodeId('pending')}>
-            <Pending />
-          </Panel>
-        </Suspense>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Suspense fallback="waiting">
+            <Zone id={asNodeId('pending')} strategyId="strip">
+              <Pending />
+            </Zone>
+          </Suspense>
+        </StrategyRegistryProvider>
       </Provider>,
     );
     expect(tree.getByText('waiting')).toBeTruthy();

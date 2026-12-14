@@ -226,7 +226,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     let cancelWait: (() => void) | undefined;
     const restore = () => {
       cancelWait = undefined;
-      if (store.getNode(id)) return;
+      if (store.getNodeTruth(id)) return;
       const { factory, reconcile, lifecycle, parentId } = latestRef.current;
       registerWithOwner(factory, parentId);
       committed.set(id, ownerToken);
@@ -234,9 +234,9 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       lifecycle?.(store, id);
       restoreWaitingChildren(store, id);
     };
-    if (!store.getNode(id)) {
+    if (!store.getNodeTruth(id)) {
       const { parentId } = latestRef.current;
-      if (parentId !== null && !store.getNode(parentId)) {
+      if (parentId !== null && !store.getNodeTruth(parentId)) {
         trace('store', `re-register: ${id} waits for missing parent ${parentId}`);
         cancelWait = waitForParent(store, parentId, restore);
       } else {
