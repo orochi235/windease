@@ -323,6 +323,36 @@ describe('DragEngine — docking back', () => {
     expect(s.getParent(id('a'))?.id).toBe(STACK);
   });
 
+  it('refuses docking onto a tab when pruning the source would dissolve its stack', () => {
+    const { s, e } = setup();
+    s.unregisterNode(id('a'));
+    s.unregisterNode(id('b'));
+    s.setAutoUnsplit(STACK, true);
+    const tab = id('desktop-tab');
+    const source = id('window');
+    s.registerNode(
+      createNode({
+        id: tab,
+        parentId: STACK,
+        container: { strategyId: 'desktop', config: {}, autoPrune: true },
+      }),
+    );
+    s.registerNode(createNode({ id: source, parentId: tab, kind: 'window' }));
+    s.showNode(tab);
+    s.showNode(source);
+    e.addDropTarget(STACK, {
+      bounds: () => STACK_BOX,
+      getDropIntent: () => ({ kind: 'stack', ontoId: tab }),
+    });
+    e.tryBegin(source);
+    e.updateHoverByPoint(150, 100);
+    expect(e.state()?.hover).toMatchObject({ targetId: STACK, accepted: false });
+    e.drop();
+    expect(s.getNodeTruth(source)?.membership?.parentId).toBe(tab);
+    expect(s.getNodeTruth(tab)?.membership?.parentId).toBe(STACK);
+    expect(s.getNodeTruth(STACK)?.container?.childOrder).toEqual([tab]);
+  });
+
   it('refuses docking a panel whose saved size cannot be restored', () => {
     const { s, e } = setup();
     s.patchPlacement(id('a'), { size: { w: 90 } });

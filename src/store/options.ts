@@ -24,6 +24,11 @@ export interface MoveOptions extends MutateOptions {
   arrivalPlacement?: Record<string, unknown>;
 }
 
+/** Identifies the destination whose own accept lock cannot block initial filling. */
+export const FILL_NEW_WRAPPER = Symbol('fillNewWrapper');
+
+export type WrapperMoveOptions = MoveOptions & { [FILL_NEW_WRAPPER]?: NodeId };
+
 /** Options for {@link Store.unregisterNode}. */
 export interface UnregisterOptions extends MutateOptions {
   /** Move the node's children here, in the same transaction, instead of

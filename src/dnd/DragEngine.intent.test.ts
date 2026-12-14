@@ -103,6 +103,23 @@ describe('DragEngine — drop intent', () => {
     expect(order(s, 'z')).toEqual([asNodeId('a'), asNodeId('p'), asNodeId('b')]);
   });
 
+  it('uses the drawn seam anchor when the destination order has not published', () => {
+    const s = buildStore(new Store({ throttle: { notifyMs: 1000 } }));
+    const z = asNodeId('z');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    s.flushNow();
+    const e = engineWith(s);
+    e.addDropTarget(z, target({ kind: 'insert', index: 1 }));
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    s.setChildOrder(z, [b, a]);
+    expect(s.getNode(z)?.container?.childOrder).toEqual([a, b]);
+    expect(s.getNodeTruth(z)?.container?.childOrder).toEqual([b, a]);
+    e.drop();
+    expect(s.getNodeTruth(z)?.container?.childOrder).toEqual(['p', 'b', 'a']);
+  });
+
   it('wraps the pair into a stack on a stack intent', () => {
     const s = buildStore();
     const e = engineWith(s);
@@ -512,6 +529,22 @@ describe('DragEngine — an inner target ceding to an enclosing split', () => {
     const hover = setup({ cedes: () => true });
     expect(hover?.targetId).toBe('z');
     expect(hover?.intent).toEqual(SPLIT);
+  });
+
+  it('inherits a headless stack handoff when a newer layer changes its seam resolver', () => {
+    const s = buildStore();
+    const e = engineWith(s);
+    const outer = asNodeId('z');
+    const inner = asNodeId('inner');
+    s.registerNode(
+      createNode({ id: inner, parentId: outer, container: { strategyId: 'stack', config: {} } }),
+    );
+    e.addDropTarget(inner, target({ kind: 'insert', index: 0 }, { cedes: () => true }));
+    e.addDropTarget(inner, { bounds: () => SQUARE, getInsertionIndex: () => 1 });
+    e.addDropTarget(outer, target(SPLIT, { splits: true }));
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover).toMatchObject({ targetId: outer, intent: SPLIT });
   });
 
   it('keeps the hover where the inner target does not cede', () => {

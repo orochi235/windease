@@ -193,7 +193,13 @@ export const ChildOrder: Story = () => {
               className="windease-zone"
               onChildOrderChange={(next, change) => {
                 setProposal(`${change.movedId} → ${next.join(',')}`);
-                if (commit) store.setChildOrder(ORDER_ZONE, next);
+                if (commit) {
+                  store.transact(() => {
+                    store.setChildOrder(ORDER_ZONE, next);
+                    if (change.clearsCell)
+                      store.patchPlacement(change.movedId, { cell: undefined });
+                  }, 'controlled order');
+                }
               }}
             />
           </div>

@@ -351,6 +351,27 @@ describe('DragEngine — the items canAccept sees', () => {
     });
   });
 
+  it('rechecks visible occupancy before committing through deferred publication', () => {
+    const s = spannedStore(new Store({ throttle: { dwell: { lifecycle: 1000 }, notifyMs: 1000 } }));
+    const z2 = asNodeId('z2');
+    const source = asNodeId('p');
+    const hidden = asNodeId('b');
+    s.unregisterNode(asNodeId('a'));
+    s.hideNode(hidden);
+    s.updateContainerConfig(z2, { accepts: { max: 1 } });
+    s.flushNow();
+    const e = new DragEngine(s);
+    e.addDropTarget(z2, at(SQUARE));
+    e.tryBegin(source);
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    s.showNode(hidden);
+    expect(s.getNode(hidden)?.lifecycle.state).toBe('hidden');
+    e.drop();
+    expect(s.getNodeTruth(source)?.membership?.parentId).toBe('z1');
+    expect(s.getNodeTruth(z2)?.container?.childOrder).toEqual([hidden]);
+  });
+
   it('leaves a hidden incoming source out of the destination capacity count', () => {
     const s = fullStore();
     const e = engineWith(s, {});

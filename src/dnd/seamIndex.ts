@@ -9,46 +9,49 @@ import type { Store } from '../store/index.js';
  * removed: the list `moveNode`'s `at` indexes.
  */
 
-/** Positions in that order of the rendered children, or null when every child
- *  is rendered or none is: then the seam already counts the order itself. */
-function renderedAt(store: Store, parentId: NodeId, sourceId: NodeId): number[] | null {
-  const order = store.getNode(parentId)?.container?.childOrder ?? [];
-  const at: number[] = [];
-  let others = 0;
-  for (const id of order) {
-    if (id === sourceId) continue;
-    if (store.getNode(id)?.lifecycle.state === 'visible') at.push(others);
-    others++;
-  }
-  return at.length === 0 || at.length === others ? null : at;
-}
-
-/** The order index a drop at `seam` inserts at: just before the rendered child
- *  the seam precedes, or just after the last one. */
+/** The truth order index immediately before the drawn anchor, or after the
+ * previous surviving anchor when the pane at that seam has since moved away. */
 export function orderIndexOfSeam(
   store: Store,
   parentId: NodeId,
   sourceId: NodeId,
   seam: number,
 ): number {
-  const at = renderedAt(store, parentId, sourceId);
-  if (!at) return seam;
-  const i = Math.max(0, seam);
-  return i < at.length ? (at[i] as number) : (at[at.length - 1] as number) + 1;
+  const visible = (store.getNode(parentId)?.container?.childOrder ?? []).filter(
+    (id) => id !== sourceId && store.getNode(id)?.lifecycle.state === 'visible',
+  );
+  if (visible.length === 0) return seam;
+  const truth = (store.getNodeTruth(parentId)?.container?.childOrder ?? []).filter(
+    (id) => id !== sourceId,
+  );
+  const at = Math.max(0, Math.min(seam, visible.length));
+  const indices = new Map(truth.map((id, index) => [id, index]));
+  for (const id of visible.slice(at)) {
+    const index = indices.get(id);
+    if (index !== undefined) return index;
+  }
+  for (const id of visible.slice(0, at).reverse()) {
+    const index = indices.get(id);
+    if (index !== undefined) return index + 1;
+  }
+  return Math.min(at, truth.length);
 }
 
-/** The seam an insert at order index `index` sits at: how many rendered
- *  children come before it. */
+/** The visible seam an insertion at a truth order index occupies. */
 export function seamOfOrderIndex(
   store: Store,
   parentId: NodeId,
   sourceId: NodeId,
   index: number,
 ): number {
-  const at = renderedAt(store, parentId, sourceId);
-  if (!at) return index;
+  const order = store.getNodeTruth(parentId)?.container?.childOrder ?? [];
   let seam = 0;
-  while (seam < at.length && (at[seam] as number) < index) seam++;
+  let others = 0;
+  for (const id of order) {
+    if (id === sourceId) continue;
+    if (others++ >= index) break;
+    if (store.getNodeTruth(id)?.lifecycle.state === 'visible') seam++;
+  }
   return seam;
 }
 
