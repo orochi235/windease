@@ -12,7 +12,6 @@ import { dropTear } from './tear.js';
 /** How a drop that creates a stack or split names and configures it. */
 export interface GroupMakers {
   makeStackId: () => NodeId;
-  stackConfig: Record<string, unknown> | undefined;
   makeSplitId: () => NodeId;
   splitConfig: Record<string, unknown> | undefined;
 }
@@ -47,11 +46,10 @@ export function commitDrop(
   if (hover.intent?.kind === 'stack') {
     const ontoId = hover.intent.ontoId as NodeId;
     const parent = store.getNodeTruth(ontoId)?.membership?.parentId;
-    const from =
-      parent !== undefined && !wraps(world, hover.intent)
-        ? dockingFromFor(world, draggingId, parent)
-        : undefined;
-    if (parent !== undefined && from) {
+    if (parent === undefined) return;
+    const newStack = wraps(world, hover.intent);
+    const from = dockingFromFor(world, draggingId, parent, newStack);
+    if (!newStack && from) {
       try {
         store.transact(() => {
           if (!stackKeepsDestination(store, draggingId, parent)) return;
@@ -63,7 +61,7 @@ export function commitDrop(
       }
       return;
     }
-    dropStack(store, draggingId, ontoId, makers.makeStackId(), makers.stackConfig);
+    dropStack(store, draggingId, ontoId, makers.makeStackId(), world.newStackConfig, from);
     return;
   }
   if (hover.intent?.kind === 'split') {
@@ -98,9 +96,10 @@ export function commitDrop(
     return;
   }
   const at = orderIndexFor(world, draggingId, hover.targetId, hover.asked);
+  const from = dockingFromFor(world, draggingId, hover.targetId);
+  if (from && world.orderControls.has(hover.targetId)) return;
   if (commitControlled(store, world.orderControls, draggingId, hover.targetId, at)) return;
   try {
-    const from = dockingFromFor(world, draggingId, hover.targetId);
     if (from) {
       dockNode(store, draggingId, hover.targetId, {
         ...(at !== undefined ? { at } : {}),
