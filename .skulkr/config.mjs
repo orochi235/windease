@@ -22,6 +22,9 @@ export default {
         .replace(/\//g, '.'),
   },
 
+  // Give Scour smaller review areas while keeping the nightly audit partition.
+  saturate: { sources: ['codex'], subareas: { arms: [1600] } },
+
   // How a batch of fixes is tested before main moves: lint, typecheck, vitest and Playwright, on the fleet (.onto/tests).
   gate: { name: 'test', command: ['onto', 'test'] },
 
