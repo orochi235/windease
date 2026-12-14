@@ -52,6 +52,7 @@ export function PresetShell({
   testId,
   sort,
   innerRef,
+  grip,
   acceptsDrops,
   drop,
   measure,
@@ -149,7 +150,7 @@ export function PresetShell({
         : (initialParentId ?? contextParent ?? undefined)
       : (publishedParentId ?? undefined);
   const reorderSource = useReorderSources(parentId)(id);
-  const holdRef = reorderSource.ref;
+  const holdRef = grip ? undefined : reorderSource.ref;
   const bindWrapper = useCallback(
     (element: HTMLDivElement | null) => {
       wrapperRef.current = element;
@@ -229,6 +230,7 @@ export function PresetShell({
   const frameOwnsBox = frame && frame.style.display !== 'contents';
   const orderedStyle = order === undefined || frameOwnsBox ? style : { ...style, order };
   const shellStyle = concealed && !boxed ? { ...orderedStyle, display: 'none' } : orderedStyle;
+  const gripStyle = grip ? { ...shellStyle, touchAction: 'none' as const } : shellStyle;
   const frameStyle =
     order === undefined || !frameOwnsBox ? frame?.style : { ...frame.style, order };
 
@@ -240,10 +242,37 @@ export function PresetShell({
         {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label is set only alongside role="group", under the same condition; the rule cannot see through the conditional. */}
         <div
           {...reorderSource}
+          data-windease-drag-handle={grip?.['data-windease-drag-handle']}
+          data-windease-touch-scroll={
+            grip ? undefined : reorderSource['data-windease-touch-scroll']
+          }
+          draggable={grip ? grip.draggable : reorderSource.draggable}
+          onDragStart={grip ? grip.onDragStart : reorderSource.onDragStart}
+          onPointerDown={
+            grip
+              ? (event) => {
+                  const target = event.target;
+                  const ElementType = event.currentTarget.ownerDocument.defaultView?.Element;
+                  if (
+                    ElementType &&
+                    target instanceof ElementType &&
+                    target.closest('[data-affordance], [data-affordance-hit]')
+                  )
+                    return;
+                  grip.onPointerDown(event);
+                }
+              : reorderSource.onPointerDown
+          }
           onClick={onClick}
           ref={bindWrapper}
           className={compose(wrapperClass, className)}
-          style={reorderSource.style ? { ...shellStyle, ...reorderSource.style } : shellStyle}
+          style={
+            grip
+              ? gripStyle
+              : reorderSource.style
+                ? { ...shellStyle, ...reorderSource.style }
+                : shellStyle
+          }
           data-testid={testId}
           data-node={concealed ? undefined : id}
           data-node-container={id}

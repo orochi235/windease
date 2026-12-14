@@ -3,6 +3,7 @@ import type { ChildSort } from '../../../child-sort.js';
 import type { AcceptPolicy } from '../../../dnd/DragEngine/index.js';
 import type { EdgeScrollOptions } from '../../../dnd/edgeScroll.js';
 import type { DropIntent, NodeId, View } from '../../../index.js';
+import type { DragHandleHandlers } from '../../dnd/useDragHandle.js';
 import type { DropIntentContext, DropIntentTargetOptions } from '../../dnd/useDropIntentTarget.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
 import type { ContainerLayout } from '../../useContainerLayout.js';
@@ -20,6 +21,8 @@ export interface PresetShellProps {
   /** Optional ref attached to the wrapper div — used by ZoneWithLayout to
    *  measure the container viewport. */
   innerRef?: RefObject<HTMLDivElement | null> | undefined;
+  /** Drag bindings for a Panel that uses its own shell as the grip. */
+  grip?: DragHandleHandlers | undefined;
   /** When true, registers the wrapper div as a drop target via
    *  `useDropIntentTarget`. The hook is always called (to preserve hook
    *  order); registration is conditional on this flag. */

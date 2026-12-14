@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { NodeId } from '../../../index.js';
 import { stuckRect } from '../../../index.js';
 import { buryArmed } from '../../affordance-hit.js';
@@ -16,6 +16,7 @@ export function AbsoluteWrapper({
   selfId,
   parentId,
   nodeId,
+  flowOrder,
   previewSource,
   hidden,
   measureUnplaced,
@@ -33,6 +34,7 @@ export function AbsoluteWrapper({
    *  which stamps no `data-node` of its own and would be invisible to every
    *  DOM harvest, the drop hit-test included. */
   nodeId?: NodeId | undefined;
+  flowOrder?: number | undefined;
   /** This node is the one in flight, sitting in the rect the drop would give
    *  it. Rendered transparent rather than unmounted: a removed subtree drops
    *  the pointer capture the drag is running on. */
@@ -49,7 +51,7 @@ export function AbsoluteWrapper({
 }) {
   const { settleMs, sticky, scroll, viewport } = useLayoutContext();
   // Only an imperative child's box is its chrome; a preset's shell is its own source.
-  const reorderSource = useReorderSources(nodeId ? parentId : undefined)(selfId);
+  const reorderSource = useReorderSources(nodeId !== undefined ? parentId : undefined)(selfId);
   const stick = sticky?.get(selfId);
   const rect = placed && stick && scroll ? stuckRect(placed, stick, scroll, viewport) : placed;
   // Inline `display` rather than a class: the box exists only to hold the tree
@@ -69,16 +71,16 @@ export function AbsoluteWrapper({
   }
   // Stamped so the DOM harvest still reads the child as its parent's: it
   // checks a pane's immediate parent.
-  if (!rect) {
+  if (!rect && nodeId === undefined) {
     return (
       <div style={{ display: 'contents' }} data-node-container={parentId}>
         {children}
       </div>
     );
   }
-  const style = placedPaneStyle(rect);
-  if (rect.z !== 0) style.zIndex = Math.round(rect.z);
-  if (settleMs > 0) style.transition = settleTransition(settleMs, stick !== undefined);
+  const style: CSSProperties = rect ? placedPaneStyle(rect) : { order: flowOrder };
+  if (rect && rect.z !== 0) style.zIndex = Math.round(rect.z);
+  if (rect && settleMs > 0) style.transition = settleTransition(settleMs, stick !== undefined);
   if (previewSource) style.opacity = 0;
   return (
     // biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label accompanies role="group".

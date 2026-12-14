@@ -209,6 +209,32 @@ test.describe('workspace: roots the host lays out', () => {
       .toEqual([0, 0, 800, 480]);
   });
 
+  test('zoom fills the workspace through an offset positioned row and follows its resize', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1100, height: 1000 });
+    await openStory(page, STORY);
+    await page.addStyleTag({
+      content: '.ws-shell { height: 50vh; } .ws-top { position: relative; left: 28px; top: 18px; }',
+    });
+
+    await page.getByTestId('ws-zoom').click();
+    await expect(root(page, 'main')).toHaveAttribute('data-workspace-state', 'zoomed');
+    const relativeBox = () =>
+      root(page, 'main').evaluate((element) => {
+        const main = element.getBoundingClientRect();
+        const workspace = element.closest('.ws-shell')?.getBoundingClientRect();
+        if (!workspace) throw new Error('Workspace parent is missing');
+        return [main.x - workspace.x, main.y - workspace.y, main.width, main.height].map(
+          Math.round,
+        );
+      });
+    await expect.poll(relativeBox).toEqual([0, 0, 800, 500]);
+
+    await page.setViewportSize({ width: 1100, height: 720 });
+    await expect.poll(relativeBox).toEqual([0, 0, 800, 360]);
+  });
+
   test('a zoomed root fits the workspace despite stylesheet minimum sizes', async ({ page }) => {
     await openStory(page, STORY);
     await page.addStyleTag({ content: '.min-root-probe { min-width: 900px; min-height: 600px; }' });
