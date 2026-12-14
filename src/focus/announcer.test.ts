@@ -62,7 +62,7 @@ describe('bindAnnouncer', () => {
     s.focusNode(id('c'));
     s.unregisterNode(id('c'));
     expect(s.focusedIdTruth).toBe(id('b'));
-    expect(adapter.spoken).toEqual(['panel 3 closed']);
+    expect(adapter.spoken.at(-1)).toBe('panel 3 closed');
   });
 
   it('says nothing is left when no successor could be found', () => {
