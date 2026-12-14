@@ -2,6 +2,7 @@ import { act, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, gridStrategy, Store, stripStrategy } from '../index.js';
 import { type ChromeMap, Container, Panel } from './index.js';
+import { useLayoutContext } from './LayoutContext.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
@@ -46,6 +47,22 @@ function withProviders(store: Store, strategies: Record<string, unknown>, ui: Re
     </Provider>
   );
 }
+
+it('draws an overlay without chrome inside its own layout scope', () => {
+  const store = makeGridStore();
+  const Overlay = () => (
+    <span data-testid="overlay-count">{useLayoutContext().placements.size}</span>
+  );
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ grid: gridStrategy as never }}>
+        <Container parentId={asNodeId('z')} viewport={{ w: 200, h: 200 }} overlay={Overlay} />
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+
+  expect(Number(getByTestId('overlay-count').textContent)).toBeGreaterThan(0);
+});
 
 describe('Container — overlay callback', () => {
   it('overlay function receives live layout (placements + viewport)', () => {

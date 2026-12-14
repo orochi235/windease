@@ -48,7 +48,7 @@ describe('affordances in the declarative path', () => {
     const { container } = render(tree(new Store()));
     const g = gutter(container);
     expect(g).not.toBeNull();
-    expect(g.getAttribute('aria-orientation')).toBe('vertical');
+    expect(g.getAttribute('aria-orientation')).toBe('horizontal');
     expect(g.getAttribute('aria-valuenow')).toBe('200');
   });
 

@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { cancelOnEscape } from '../gesture-dom.js';
+import { cancelOnEscape, watchRelease } from '../gesture-dom.js';
 import {
   type Affordance,
   type AxisScale,
@@ -74,6 +74,7 @@ export function AffordanceHandle({
   const overshoot = useRef<number | null>(null);
   const pointer = useRef<{ id: number; target: HTMLDivElement } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const stopReleaseWatch = useRef<(() => void) | null>(null);
   // What a hiding bury restores. Taken when the gesture begins, before it
   // writes anything.
   const captured = useRef<{ before: SeamCapture; written: Set<NodeId> } | null>(null);
@@ -148,52 +149,6 @@ export function AffordanceHandle({
     [bury, affordance.bounds, gesture],
   );
 
-  const onPointerDown = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (e.button > 0 || pointer.current !== null) return;
-      pointer.current = { id: e.pointerId, target: e.currentTarget };
-      last.current = { x: e.clientX, y: e.clientY };
-      scale.current = elementScale(e.currentTarget);
-      const box = e.currentTarget.getBoundingClientRect();
-      grabOffset.current = toLocalPoint(
-        { x: e.clientX, y: e.clientY },
-        { x: box.left + box.width / 2, y: box.top + box.height / 2 },
-        scale.current,
-      );
-      const rect = affordance.rect;
-      grabRatio.current =
-        childRect && childRect.w > 0 && childRect.h > 0
-          ? {
-              x:
-                (rect.x -
-                  padXRef.current +
-                  box.width / (2 * scale.current.x) +
-                  grabOffset.current.x -
-                  childRect.x) /
-                childRect.w,
-              y:
-                (rect.y -
-                  padYRef.current +
-                  box.height / (2 * scale.current.y) +
-                  grabOffset.current.y -
-                  childRect.y) /
-                childRect.h,
-            }
-          : null;
-      raiseOnPress(store, affordance);
-      gesture.cancel('pressed again');
-      gesture.begin();
-      capture();
-      setDragging(true);
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // jsdom or unsupported — ignore.
-      }
-      onActiveChange(true);
-    },
-    [onActiveChange, store, affordance, childRect, capture, gesture],
-  );
   const onPointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       if (!last.current || pointer.current?.id !== e.pointerId) return;
@@ -239,6 +194,8 @@ export function AffordanceHandle({
       if (!drag || drag.id !== id) return;
       pointer.current = null;
       last.current = null;
+      stopReleaseWatch.current?.();
+      stopReleaseWatch.current = null;
       setDragging(false);
       try {
         drag.target.releasePointerCapture(id);
@@ -252,6 +209,60 @@ export function AffordanceHandle({
       }
     },
     [onActiveChange, endGesture],
+  );
+  const onPointerDown = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (e.button > 0 || pointer.current !== null) return;
+      pointer.current = { id: e.pointerId, target: e.currentTarget };
+      last.current = { x: e.clientX, y: e.clientY };
+      scale.current = elementScale(e.currentTarget);
+      const box = e.currentTarget.getBoundingClientRect();
+      grabOffset.current = toLocalPoint(
+        { x: e.clientX, y: e.clientY },
+        { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+        scale.current,
+      );
+      const rect = affordance.rect;
+      grabRatio.current =
+        childRect && childRect.w > 0 && childRect.h > 0
+          ? {
+              x:
+                (rect.x -
+                  padXRef.current +
+                  box.width / (2 * scale.current.x) +
+                  grabOffset.current.x -
+                  childRect.x) /
+                childRect.w,
+              y:
+                (rect.y -
+                  padYRef.current +
+                  box.height / (2 * scale.current.y) +
+                  grabOffset.current.y -
+                  childRect.y) /
+                childRect.h,
+            }
+          : null;
+      raiseOnPress(store, affordance);
+      gesture.cancel('pressed again');
+      gesture.begin();
+      capture();
+      setDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        const { pointerId } = e;
+        stopReleaseWatch.current = watchRelease(
+          pointerId,
+          {
+            up: () => finish(pointerId, true, 'pointerup outside handle'),
+            cancel: () => finish(pointerId, false, 'pointercancel outside handle'),
+          },
+          { capture: true },
+        );
+      }
+      onActiveChange(true);
+    },
+    [onActiveChange, store, affordance, childRect, capture, gesture, finish],
   );
   const onPointerUp = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => finish(e.pointerId, true, 'pointerup'),
@@ -283,6 +294,8 @@ export function AffordanceHandle({
       if (drag === null) return;
       pointer.current = null;
       last.current = null;
+      stopReleaseWatch.current?.();
+      stopReleaseWatch.current = null;
       try {
         drag.target.releasePointerCapture(drag.id);
       } catch {
@@ -308,6 +321,7 @@ export function AffordanceHandle({
   const [moved, setMoved] = useState(false);
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>) => {
+      if (pointer.current) return;
       if (travel) {
         const step = travel.step ?? keyStep;
         const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
@@ -416,7 +430,9 @@ export function AffordanceHandle({
         tabIndex={(bounds || travel) && tabStop ? 0 : undefined}
         aria-roledescription={travel ? 'move handle' : undefined}
         aria-keyshortcuts={travel ? travelKeys(travel) : undefined}
-        aria-orientation={bounds?.orientation}
+        aria-orientation={
+          bounds ? (bounds.orientation === 'horizontal' ? 'vertical' : 'horizontal') : undefined
+        }
         aria-valuenow={bounds ? Math.round(bounds.valueNow) : undefined}
         aria-valuemin={bounds ? Math.round(bounds.valueMin) : undefined}
         aria-valuemax={bounds ? Math.round(bounds.valueMax) : undefined}
