@@ -12,6 +12,7 @@ export function useDragState(): DragState | null {
   return useSyncExternalStore(
     (cb) => controller.subscribe(cb),
     () => controller.state(),
+    () => null,
   );
 }
 

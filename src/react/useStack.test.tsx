@@ -63,6 +63,19 @@ describe('useStack', () => {
     expect(mount(seeded({ activeId: 'b' })).current?.activeId).toBe(id('b'));
   });
 
+  it('uses the next visible tab and its band when the first child is hidden', () => {
+    const store = seeded({ activeId: 'a' });
+    store.hideNode(id('a'));
+    const state = mount(store, new Map([[id('b'), band]])).current;
+    expect(state?.tabs.map((tab) => tab.id)).toEqual([id('b')]);
+    expect(state?.activeId).toBe(id('b'));
+    expect(state?.band?.h).toBe(24);
+  });
+
+  it('reports the zoomed tab while the stack shows it', () => {
+    expect(mount(seeded({ activeId: 'a', zoom: 'b' })).current?.activeId).toBe(id('b'));
+  });
+
   it('reports the first child when activeId names one that has left', () => {
     // Matches the strategy's own fallback, so the model and the body agree.
     expect(mount(seeded({ activeId: 'gone' })).current?.activeId).toBe(id('a'));

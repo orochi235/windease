@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useSyncExternalStore,
 } from 'react';
 import { readReorderConfig, readTouchScroll } from '../../container-config.js';
@@ -40,6 +41,21 @@ function within(target: Element, selector: string, wrapper: Element): boolean {
   return hit !== null && wrapper.contains(hit);
 }
 
+function isReorderGrip(
+  target: EventTarget,
+  wrapper: Element,
+  mode: true | 'handle' | undefined,
+): boolean {
+  if (!(target instanceof Element) || target.closest('[data-windease-reorder]') !== wrapper)
+    return false;
+  if (
+    within(target, '[data-affordance], [data-affordance-hit], [data-windease-drag-handle]', wrapper)
+  )
+    return false;
+  if (within(target, EDITABLE, wrapper)) return false;
+  return mode === true || (mode === 'handle' && within(target, '[data-windease-handle]', wrapper));
+}
+
 /**
  * The props that make each child of `parentId` a drag source when its config
  * declares `reorder`. Returns a per-child builder so `<Container>`, which
@@ -68,8 +84,17 @@ export function useReorderSources(
         : readTouchScroll(store.getNode(parentId)?.container?.config),
   );
   const holds = Boolean(mode && controller && touchScroll === 'hold');
+  const dispose = useRef<(() => void) | null>(null);
 
   useEffect(() => (holds ? retainTouchMoveGuard() : undefined), [holds]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: changes to the reorder owner dispose its outstanding press.
+  useEffect(
+    () => () => {
+      dispose.current?.();
+      dispose.current = null;
+    },
+    [controller, parentId, mode],
+  );
 
   useEffect(() => {
     if (mode && !controller) {
@@ -79,18 +104,12 @@ export function useReorderSources(
 
   const onPress = useCallback(
     (childId: NodeId) => (e: ReactPointerEvent<HTMLElement>) => {
-      if (!controller || e.button > 0) return;
-      const wrapper = e.currentTarget;
-      const target = e.target;
-      if (!(target instanceof Element)) return;
-      // A nested source's wrapper is the one the press belongs to.
-      if (target.closest('[data-windease-reorder]') !== wrapper) return;
-      if (within(target, '[data-affordance], [data-affordance-hit]', wrapper)) return;
-      if (within(target, '[data-windease-drag-handle]', wrapper)) return;
-      if (within(target, EDITABLE, wrapper)) return;
-      if (mode === 'handle' && !within(target, '[data-windease-handle]', wrapper)) return;
+      if (!controller || controller.state() || e.button > 0) return;
+      if (touchScroll === true && e.pointerType === 'touch') return;
+      if (!isReorderGrip(e.target, e.currentTarget, mode)) return;
       trace('dnd', `pointerDown on reorder child ${childId} at (${e.clientX},${e.clientY})`);
-      trackPress(
+      dispose.current?.();
+      dispose.current = trackPress(
         controller,
         childId,
         e,
@@ -107,7 +126,9 @@ export function useReorderSources(
         ? {
             onPointerDown: onPress(childId),
             draggable: false,
-            onDragStart: preventNativeDrag,
+            onDragStart: (event) => {
+              if (isReorderGrip(event.target, event.currentTarget, mode)) preventNativeDrag(event);
+            },
             'data-windease-reorder': mode === true ? 'true' : 'handle',
             ...(touchScroll
               ? { 'data-windease-touch-scroll': touchScroll === true ? 'true' : 'hold' }

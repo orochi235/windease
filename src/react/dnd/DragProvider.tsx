@@ -1,4 +1,12 @@
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { DragController, type DragState } from '../../dnd/DragController.js';
 import type { TouchHoldOptions } from '../../dnd/touchHold.js';
@@ -87,8 +95,12 @@ export function DragProvider({
     return timing;
   }, [delay, slop]);
 
-  const [state, setState] = useState<DragState | null>(null);
-  useEffect(() => controller.subscribe(setState), [controller]);
+  const state = useSyncExternalStore(
+    useCallback((changed) => controller.subscribe(changed), [controller]),
+    useCallback(() => controller.state(), [controller]),
+    () => null,
+  );
+  useEffect(() => () => controller.cancel(), [controller]);
 
   return (
     <DragContext.Provider value={controller}>

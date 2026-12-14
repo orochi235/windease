@@ -1,13 +1,14 @@
-import { type RefObject, useContext, useEffect, useRef } from 'react';
+import { type RefObject, useCallback, useContext } from 'react';
 import type { AcceptPolicy, Point } from '../../dnd/DragEngine.js';
 import { type DropIntent, resolveDropIntent } from '../../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { axisFromRects, childRectsForContainer } from '../../dnd/insertionIndex.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
 import { type NodeId, type Rect, trace } from '../../index.js';
-import { layoutPointIn } from '../../view-dom.js';
+import { elementScale, layoutPointIn } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { DragContext } from './DragProvider.js';
+import { useDropRegistration } from './useDropTarget.js';
 
 /** What a `dropIntent` callback is handed. The container has already measured
  *  and inferred the axis; the callback only decides what the drop means. */
@@ -91,90 +92,108 @@ export function useDropIntentTarget(
   } = opts;
   const controller = useContext(DragContext);
   const store = useStore();
-  // The last harvest taken while nothing was displacing children. A split
-  // preview moves a child that is *not* the source, so hit-testing the live
-  // DOM would resolve the intent against geometry the preview itself
-  // produced — cross into a pane's top band, the pane shrinks out from under
-  // the cursor, and the next pointermove reads the drop as an insert.
-  // Filtering the source (below) covers an insertion preview; nothing covered
-  // this one.
-  const undisplaced = useRef<{ id: string; rect: DOMRect }[] | null>(null);
-  useEffect(() => {
-    if (enabled === false) return;
-    if (!controller) return;
-    const el = ref.current;
-    if (!el) return;
-    return controller.registerDropTarget(parentId, el, {
-      scrollEl: scrollRef?.current ?? null,
-      ...(acceptPolicy ? { acceptPolicy } : {}),
-      ...(edgeScroll ? { edgeScroll } : {}),
-      ...(splitOnDrop ? { splits: true } : {}),
-      // Over its shown pane, rather than its tab band, a stack lets an
-      // enclosing split claim the drop. Other containers keep their seams.
-      cedes: (point) =>
-        strategyId === 'stack' &&
-        !splitOnDrop &&
-        childRectsForContainer(el).some(
-          ({ rect: r }) =>
-            point.x >= r.left && point.x <= r.right && point.y >= r.top && point.y <= r.bottom,
-        ),
-      getDropIntent: (point) => {
-        const live = childRectsForContainer(el);
-        const displaced = el.getAttribute('data-split-preview') === 'true';
-        if (!displaced) undisplaced.current = live;
-        const rects = displaced ? (undisplaced.current ?? live) : live;
-        // Skip the source itself for same-parent previews.
-        const sourceId = controller.state()?.draggingId;
-        if (cellAt && sourceId && !dropIntent) {
-          const cell = cellAt(layoutPointIn(point, el), sourceId);
-          if (cell) return { kind: 'cell', cell };
-        }
-        if (rects.length === 0) return { kind: 'insert', index: 0 };
-        const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;
-        // A flow container has no strategy to infer an axis from and no reason
-        // to have set one, so read it off the arrangement CSS produced.
-        const axis: 'x' | 'y' =
-          declaredAxis ?? (isFlow ? axisFromRects(filtered) : strategyId === 'strip' ? 'x' : 'y');
-        const mapped = filtered.map((r) => ({ id: r.id, rect: domRectToRect(r.rect) }));
-        // Strip children keep their DOM order through a raise, while layout
-        // places them in the new order. Midpoint scanning needs that order.
-        if (strategyId === 'strip' && !dropIntent) {
-          mapped.sort((a, b) => a.rect[axis] - b.rect[axis]);
-        }
-        const drawn = mapped.map((r) => r.id);
-        const visibleIndex = (seam: number): number => {
-          const index = visibleSeamOf(store, parentId, sourceId, drawn, seam);
-          if (index !== seam)
-            trace('dnd', `drop ${parentId}: seam ${seam} among drawn → ${index} among visible`);
-          return index;
-        };
-        if (dropIntent && sourceId) {
-          return dropIntent({ rects: mapped, point, axis, sourceId, visibleIndex });
-        }
-        const intent = resolveDropIntent(mapped, point, axis, {
-          ...(stackOnDrop ? { stack: true } : {}),
-          ...(splitOnDrop ? { split: true } : {}),
-        });
-        if (intent.kind !== 'insert') return intent;
-        const index = visibleIndex(intent.index);
-        return index === intent.index ? intent : { ...intent, index };
-      },
-    });
-  }, [
-    controller,
-    store,
-    parentId,
-    ref,
-    enabled,
-    declaredAxis,
-    strategyId,
-    isFlow,
-    stackOnDrop,
-    splitOnDrop,
-    dropIntent,
-    cellAt,
-    scrollRef,
-    acceptPolicy,
-    edgeScroll,
-  ]);
+  const register = useCallback(
+    (el: Element) => {
+      if (enabled === false) return;
+      if (!controller) return;
+      const scroll = scrollRef?.current ?? null;
+      let original: { anchor: Point; children: { id: string; rect: Rect }[] } | undefined;
+      return controller.registerDropTarget(parentId, el, {
+        scrollEl: scroll,
+        ...(acceptPolicy ? { acceptPolicy } : {}),
+        ...(edgeScroll ? { edgeScroll } : {}),
+        ...(splitOnDrop ? { splits: true } : {}),
+        // Over its shown pane, rather than its tab band, a stack lets an
+        // enclosing split claim the drop. Other containers keep their seams.
+        cedes: (point) =>
+          strategyId === 'stack' &&
+          !splitOnDrop &&
+          childRectsForContainer(el).some(
+            ({ rect: r }) =>
+              point.x >= r.left && point.x <= r.right && point.y >= r.top && point.y <= r.bottom,
+          ),
+        getDropIntent: (point) => {
+          const box = el.getBoundingClientRect();
+          const localScroll = scroll === null || scroll === el;
+          const scale = localScroll ? elementScale(el) : { x: 1, y: 1 };
+          const anchor = {
+            x: box.left - (localScroll ? (el.scrollLeft ?? 0) * scale.x : 0),
+            y: box.top - (localScroll ? (el.scrollTop ?? 0) * scale.y : 0),
+          };
+          const displaced =
+            el.getAttribute('data-preview') === 'true' ||
+            el.getAttribute('data-split-preview') === 'true';
+          if (!displaced || !original) {
+            original = {
+              anchor,
+              children: childRectsForContainer(el).map((child) => ({
+                id: child.id,
+                rect: domRectToRect(child.rect),
+              })),
+            };
+          }
+          const dx = anchor.x - original.anchor.x;
+          const dy = anchor.y - original.anchor.y;
+          const rects =
+            dx === 0 && dy === 0
+              ? original.children
+              : original.children.map(({ id, rect }) => ({
+                  id,
+                  rect: { ...rect, x: rect.x + dx, y: rect.y + dy },
+                }));
+          // Skip the source itself for same-parent previews.
+          const sourceId = controller.state()?.draggingId;
+          if (cellAt && sourceId && !dropIntent) {
+            const cell = cellAt(layoutPointIn(point, el), sourceId);
+            if (cell) return { kind: 'cell', cell };
+          }
+          const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;
+          // A flow container has no strategy to infer an axis from and no reason
+          // to have set one, so read it off the arrangement CSS produced.
+          const axis: 'x' | 'y' =
+            declaredAxis ?? (isFlow ? axisFromRects(filtered) : strategyId === 'strip' ? 'x' : 'y');
+          const mapped = [...filtered];
+          // Strip children keep their DOM order through a raise, while layout
+          // places them in the new order. Midpoint scanning needs that order.
+          if (strategyId === 'strip' && !dropIntent) {
+            mapped.sort((a, b) => a.rect[axis] - b.rect[axis]);
+          }
+          const drawn = mapped.map((r) => r.id);
+          const visibleIndex = (seam: number): number => {
+            const index = visibleSeamOf(store, parentId, sourceId, drawn, seam);
+            if (index !== seam)
+              trace('dnd', `drop ${parentId}: seam ${seam} among drawn → ${index} among visible`);
+            return index;
+          };
+          if (dropIntent && sourceId) {
+            return dropIntent({ rects: mapped, point, axis, sourceId, visibleIndex });
+          }
+          const intent = resolveDropIntent(mapped, point, axis, {
+            ...(stackOnDrop ? { stack: true } : {}),
+            ...(splitOnDrop ? { split: true } : {}),
+          });
+          if (intent.kind !== 'insert') return intent;
+          const index = visibleIndex(intent.index);
+          return index === intent.index ? intent : { ...intent, index };
+        },
+      });
+    },
+    [
+      controller,
+      store,
+      parentId,
+      enabled,
+      declaredAxis,
+      strategyId,
+      isFlow,
+      stackOnDrop,
+      splitOnDrop,
+      dropIntent,
+      cellAt,
+      scrollRef,
+      acceptPolicy,
+      edgeScroll,
+    ],
+  );
+  useDropRegistration(ref, register);
 }
