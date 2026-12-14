@@ -79,7 +79,7 @@ export function PanelShell(props: PanelShellProps) {
   return (
     <ResizeGestureContext.Provider value={resizing}>
       <PresetShell
-        provide={layoutInfo}
+        provide={props.container ? layoutInfo : undefined}
         kind="panel"
         id={props.id}
         className={props.className}
