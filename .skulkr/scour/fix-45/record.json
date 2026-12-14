@@ -1,0 +1,137 @@
+{
+ "run": 45,
+ "areas": [
+  {
+   "area": "layout.strip-zoom",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 7,
+   "batches": [
+    {
+     "n": 1,
+     "on": "69985380af022fe3cce91cc8ff014c96e18faf35",
+     "defects": [
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts",
+        "src/layout/grid.ts"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip.ts",
+        "src/react/affordances.tsx",
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip.ts"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/layout/turn.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] (scour): fixed efed4c015e (guided)",
+       "sha": "efed4c015e"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] (scour): fixed efed4c015e (guided)",
+       "sha": "efed4c015e"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] (scour): fixed efed4c015e (guided)",
+       "sha": "efed4c015e"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] (scour): fixed efed4c015e (guided)",
+       "sha": "efed4c015e"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] (scour): fixed efed4c015e (guided)",
+       "sha": "efed4c015e"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] (scour): fixed efed4c015e (guided)",
+       "sha": "efed4c015e"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] (scour): fixed efed4c015e (guided)",
+       "sha": "efed4c015e"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour45-layout.strip-zoom-b1",
+     "verify": {
+      "ok": true,
+      "files": 7,
+      "testFiles": {
+       "failed": 0,
+       "passed": 150,
+       "total": 150
+      },
+      "tip": "6166b409cafda854926973d5852c36756090209b"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 3.6935166666666666,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "69985380af022fe3cce91cc8ff014c96e18faf35",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T15:24:35.432Z"
+}
