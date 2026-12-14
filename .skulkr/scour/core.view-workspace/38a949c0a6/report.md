@@ -1,0 +1,61 @@
+# core.view-workspace: saturation
+
+Repeated blind reviews of the area `core.view-workspace` (7 files, 1450 lines) at the frozen commit
+`38a949c0a6`, with no fixes between them, from `codex`.
+Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
+defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
+finds something new falls under 20%, the next defect would cost over $0.35, or 40 occasions have run.
+Stopped: the next occasion's chance of a new finding is under 20% (8.2%). The next defect should cost about $0.22. `skulkr scour report core.view-workspace` rewrites this file from the ledger.
+
+## Yield by occasion
+
+The estimates on each row are Chao2 over every occasion up to it. "Unseen" is the estimated number of defects no
+occasion has found; "next-new" is the chance the next occasion's finding is one of them. "$/defect" is what every
+occasion up to the row has cost, divided by the distinct defects found so far.
+
+|   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
+|----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
+|   1 | codex  |       21 |  21 |       21 |  21 |   0 |          – |      – |        – | $0.26 |    $0.01 |     2.2 |
+|   2 | codex  |       16 |   1 |       22 |   7 |  15 |       22.8 |    0.8 |     3.6% | $0.37 |    $0.03 |     1.5 |
+|   3 | codex  |       17 |   2 |       24 |   7 |   4 |       28.1 |    4.1 |     8.2% | $0.36 |    $0.04 |     1.7 |
+
+## Estimates
+
+Chao2 over one source is a floor for what that reviewer can find: its reviews resemble each other, so it misses
+the same things every time. Chapman between two sources is better while they find different kinds of defect.
+
+| over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
+|-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
+| codex       | Chao2     |         3 |       24 |       28.1 |    4.1 |     8.2% |       – |
+| all sources | Chao2     |         3 |       24 |        3.0 |    4.1 |     8.2% |       – |
+
+## Defects
+
+Each source's column counts the occasions that found the defect.
+
+| id  | defect                                                                                        | where                                                                       | first | codex | severity |
+|-----|-----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|------:|------:|----------|
+| D1  | Browser tracing can break core imports when storage access is denied                          | src/trace.ts:107 (readInitialConfig)                                        |     1 |     3 | high     |
+| D2  | A dwell wakeup delays unrelated updates beyond their notify window                            | src/throttle.ts:473 (Publisher.schedule)                                    |     1 |     3 | medium   |
+| D3  | Published focus points to a node whose published machine is still blurred                     | src/throttle.ts:628 (Publisher.flush)                                       |     1 |     3 | medium   |
+| D4  | Stagger waves publish root IDs before the matching records                                    | src/throttle.ts:628 (Publisher.flush)                                       |     1 |     3 | medium   |
+| D5  | A published-event handler can restart dwell on a node that still publishes in the same wave   | src/throttle.ts:609 (Publisher.flush)                                       |     1 |     3 | medium   |
+| D6  | An old flush can publish a new episode after a nested flush drains its original entry         | src/throttle.ts:609 (Publisher.flush)                                       |     1 |     2 | medium   |
+| D7  | Workspace seam IDs collide for ordinary hyphenated root names                                 | src/workspace.ts:79 (seamId)                                                |     1 |     3 | medium   |
+| D8  | A workspace seam can dispatch to a root that has already been removed                         | src/workspace.ts:132 (resolveSeam)                                          |     1 |     2 | medium   |
+| D9  | A seam can hide the opposite root when only the growing root reaches its ceiling              | src/workspace.ts:174 (buryFor)                                              |     1 |     1 | medium   |
+| D10 | A seam can produce negative sizes when its measured roots cannot fit their minima             | src/workspace.ts:152 (resolveSeam)                                          |     1 |     3 | medium   |
+| D11 | Stagger can publish a moved child's parent link before either parent's child order            | src/throttle.ts:605 (Publisher.flush)                                       |     1 |     3 | medium   |
+| D12 | A mutation from a published-event handler can skip the stagger interval                       | src/throttle.ts:669 (Publisher.scheduleNextWave)                            |     1 |     3 | medium   |
+| D13 | A drained microtask can consume a later update's scheduled flush                              | src/throttle.ts:571 (Publisher.runFlush)                                    |     1 |     3 | low      |
+| D14 | A hidden workspace root can be revealed through a resize-locked seam                          | src/workspace.ts:205 (revealAffordance)                                     |     1 |     1 | medium   |
+| D15 | Workspace render reads unpublished locks and can keep a seam hidden after the lock is cleared | src/workspace.ts:133 (resolveSeam)                                          |     1 |     2 | medium   |
+| D16 | Narrow fractional-width handles measure a false scale                                         | src/view-dom.ts:19 (elementScale)                                           |     1 |     3 | medium   |
+| D17 | elementScale silently ignores scaling for SVG elements                                        | src/view-dom.ts:14 (elementScale)                                           |     1 |     1 | medium   |
+| D18 | The documented zone trace alias misses traces under the other spelling                        | src/trace.ts:64 (isTraceEnabled)                                            |     1 |     3 | low      |
+| D19 | Overlapping event lists record the same emission twice                                        | src/test-utils/record-events.ts:29 (recordEvents)                           |     1 |     1 | low      |
+| D20 | observeFit switches box models after the initial report                                       | src/view-dom.ts:53 (observeFit)                                             |     1 |     3 | medium   |
+| D21 | Workspace layout reports both a fixed size and fill for the same axis                         | src/workspace.ts:294 (arrangeWorkspace)                                     |     1 |     2 | medium   |
+| D22 | RecordedEvent's event name does not narrow the type of the recorded payload                   | src/test-utils/record-events.ts:5 (RecordedEvent)                           |     2 |     1 | low      |
+| D23 | Stagger publishes changes from the same tick in mutation order, not registration order        | src/throttle.ts:588 (flush)                                                 |     3 |     1 | low      |
+| D24 | Locking a workspace seam can change the size the seam was holding                             | src/workspace.ts:131 (resolveSeam), src/workspace.ts:303 (arrangeWorkspace) |     3 |     1 | medium   |
