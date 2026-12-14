@@ -273,8 +273,9 @@ test.describe('workspace: a sized root whose neighbor is hidden', () => {
     const from = centerOf(await settledBox(seam(page, 'side', 'main')));
     await dragMouse(page, from, dropAt({ x: from.x + 120, y: from.y }));
     await expect.poll(widthOf(page, 'side')).toBe(320);
+    // The narrower row cannot fit both floors. Keep the sidebar at its own floor.
     const style = await page.addStyleTag({ content: '.ws-row { width: 250px }' });
-    await expect.poll(widthOf(page, 'side')).toBe(250);
+    await expect.poll(widthOf(page, 'side')).toBe(120);
     await style.evaluate((el) => el.parentNode?.removeChild(el));
     await expect.poll(widthOf(page, 'side')).toBe(320);
   });
