@@ -17,12 +17,12 @@ section below.
 
 ### Fixed
 
-- CSS-flow Zones with reordering or raising enabled display panes in store
-  order in flex and grid layouts while preserving pane DOM identity.
-
 - Declarative panels update their drop-policy kind and promote to containers
   on commit. Flow Zones honor pan and fit, and overflowing Zones let their
   scrolling wrapper reach the extra panes.
+
+- CSS-flow Zones with reordering or raising enabled display panes in store
+  order in flex and grid layouts while preserving pane DOM identity.
 
 ## 2.6.0
 
