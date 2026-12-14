@@ -99,7 +99,12 @@ export function setStrategy(
   const priorState = node.container.state;
   replaceContainer(c, id, (cap) => ({ ...cap, strategyId, state: undefined }));
   c.store.events.emit('container.strategyChanged', { id, from, to: strategyId });
-  if (priorState !== undefined) {
+  const current = c.nodes.get(id)?.container;
+  if (
+    priorState !== undefined &&
+    current?.strategyId === strategyId &&
+    current.state === undefined
+  ) {
     c.store.events.emit('container.stateChanged', { id, from: priorState, to: undefined });
   }
   trace('store', `strategy: ${id} ${from} → ${strategyId} (state cleared)`);

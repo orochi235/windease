@@ -311,9 +311,11 @@ describe('Store stagger', () => {
     const first = visible();
     expect(first).toBeGreaterThan(0);
     expect(first).toBeLessThan(9);
+    expect(store.getNode(nid('z'))?.container?.childOrder).toHaveLength(first);
 
     clock.advance(200);
     expect(visible()).toBe(9);
+    expect(store.getNode(nid('z'))?.container?.childOrder).toHaveLength(9);
   });
 });
 
@@ -560,6 +562,32 @@ describe('Store.getPending', () => {
 });
 
 describe('Store throttle.pending event', () => {
+  it('does not leave a parent link when a pending observer removes a new child', () => {
+    const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    store.registerNode(zone('z'));
+    store.flushNow();
+    const events = recordEvents(store, 'node.registered');
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id === nid('p')) store.unregisterNode(id);
+    });
+    store.registerNode(panel('p', 'z'));
+    store.flushNow();
+    expect(store.getNode(nid('p'))).toBeUndefined();
+    expect(store.getNode(nid('z'))?.container?.childOrder).toEqual([]);
+    expect(events.of('node.registered')).toEqual([]);
+  });
+
+  it('publishes a staggered registration with its parent', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } }, clock });
+    store.registerNode(zone('z'));
+    store.flushNow();
+    store.updateContainerConfig(nid('z'), { cols: 4 });
+    store.registerNode(panel('p', 'z'));
+    clock.advance(10);
+    expect(store.getNode(nid('z'))?.container?.childOrder).toEqual([nid('p')]);
+    expect(store.getNode(nid('p'))?.membership?.parentId).toBe(nid('z'));
+  });
   it('is emitted on store.events when a node is withheld', () => {
     const clock = new FakeClock();
     const store = new Store({ throttle: { dwell: { lifecycle: 150 } }, clock });

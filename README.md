@@ -107,12 +107,22 @@ For server-loaded layouts, programmatically generated nodes, or anything
 that can't be expressed as static JSX, use the store directly:
 
 ```tsx
-import { Store, createNode, asNodeId } from 'windease';
+import { asNodeId, createNode, Store, stripStrategy } from 'windease';
+import { Container, Provider, StrategyRegistryProvider } from 'windease/react';
 
+const root = asNodeId('root');
+const pane = asNodeId('p1');
 const store = new Store();
-store.registerNode(createNode({ id: asNodeId('p1'), parentId: asNodeId('root'), focus: true }));
+store.registerNode(createNode({ id: root, container: { strategyId: 'strip', config: {} } }));
+store.registerNode(createNode({ id: pane, parentId: root, focus: true }));
+store.showNode(root);
+store.showNode(pane);
 
-<Provider store={store}>{/* ... */}</Provider>
+<Provider store={store}>
+  <StrategyRegistryProvider strategies={{ strip: stripStrategy }}>
+    <Container parentId={root} viewport={{ w: 720, h: 480 }} />
+  </StrategyRegistryProvider>
+</Provider>
 ```
 
 Imperative and declarative nodes coexist under the same parent. JSX-owned

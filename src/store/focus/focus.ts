@@ -34,7 +34,10 @@ export function focusNode(c: StoreCore, id: NodeId): void {
       if (c.focusedId !== id) break;
       if (c.nodes.get(childId)?.membership?.parentId !== parentId) continue;
       if (childId !== id && !isDescendantOf(c, id, childId)) continue;
-      if (!c.store.isLocked(parentId, 'arrange')) raiseIn(c, parentId, childId);
+      const mode = configKey(c.nodes.get(parentId)?.container?.config, 'raise');
+      if ((mode === 'focus' || mode === 'click') && !c.store.isLocked(parentId, 'arrange')) {
+        raiseIn(c, parentId, childId);
+      }
     }
   }, 'raise');
 }
@@ -111,6 +114,7 @@ function focusInner(c: StoreCore, id: NodeId): void {
   rememberFocus(c, id);
   c.publisher.markGlobalsDirty();
   runStoreCallback(c, () => focus.send('focus'));
+  if (c.focusedId !== id || c.nodes.get(id)?.focus !== focus || focus.state !== 'focused') return;
   replaceNode(c, id);
   c.publisher.markDirty(id, { machine: 'focus' });
   c.store.events.emit('node.transitioned', {
@@ -130,14 +134,20 @@ export function blurAll(c: StoreCore): void {
   if (node?.focus) {
     const focus = node.focus;
     runStoreCallback(c, () => focus.send('blur'));
-    replaceNode(c, node.id);
-    c.publisher.markDirty(node.id, { machine: 'focus' });
-    c.store.events.emit('node.transitioned', {
-      id: node.id,
-      machine: 'focus',
-      from: 'focused',
-      to: 'blurred',
-    });
+    if (
+      c.focusedId !== node.id &&
+      c.nodes.get(node.id)?.focus === focus &&
+      focus.state === 'blurred'
+    ) {
+      replaceNode(c, node.id);
+      c.publisher.markDirty(node.id, { machine: 'focus' });
+      c.store.events.emit('node.transitioned', {
+        id: node.id,
+        machine: 'focus',
+        from: 'focused',
+        to: 'blurred',
+      });
+    }
   }
   scheduleNotify(c);
 }

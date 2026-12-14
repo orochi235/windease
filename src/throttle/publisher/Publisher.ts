@@ -1,5 +1,5 @@
 import type { Node, NodeId } from '../../node.js';
-import type { PendingPublish } from '../payloads.js';
+import type { PendingPublish, ThrottlePendingPayload } from '../payloads.js';
 import type { MachineName } from '../policy.js';
 import { reset as drainAll, flushNow as drainNow } from './drain.js';
 import { schedule as scheduleFlush } from './flush.js';
@@ -55,6 +55,22 @@ export class Publisher {
   /** Marks `id` for the next publish; see `mark.ts` for when the debounce restarts. */
   markDirty(id: NodeId, opts?: { machine?: MachineName; bypass?: boolean }): void {
     markNode(this.state, id, opts);
+  }
+
+  /** Link a registration and its parent before notifying pending observers. */
+  markRegistration(id: NodeId, parentId: NodeId | undefined): void {
+    const state = this.state;
+    const pending: ThrottlePendingPayload[] = [];
+    const defer = (event: ThrottlePendingPayload) => pending.push(event);
+    markNode(state, id, { bypass: true }, defer);
+    if (parentId === undefined) {
+      markGlobals(state);
+    } else {
+      markNode(state, parentId, { bypass: true }, defer);
+      // A burst into one parent still staggers after the first linked child.
+      if (!state.dirty?.get(parentId)?.group) joinChanges(state, [id, parentId]);
+    }
+    for (const event of pending) state.onPending?.(event);
   }
 
   /** Publish the already-marked records of one structural mutation together. */

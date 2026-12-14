@@ -4,6 +4,26 @@ import { eligibleAt, emitPublished, isEligible, publishedRecord } from './gate.j
 import { linkedEntries, publishGlobals } from './globals.js';
 import type { DirtyEntry, PublisherState, ScheduledFlush } from './state.js';
 
+/** Full intended child orders for parent records with withheld children. */
+const withheldOrders = new WeakMap<Node, readonly NodeId[]>();
+
+function projectPublishedOrder(published: Map<NodeId, Node>, id: NodeId): void {
+  const node = published.get(id);
+  if (!node?.container) return;
+  const current = node.container.childOrder;
+  const order = withheldOrders.get(node) ?? current;
+  const present = order.filter((childId) => published.get(childId)?.membership?.parentId === id);
+  if (
+    present.length === current.length &&
+    present.every((childId, at) => childId === current[at])
+  ) {
+    return;
+  }
+  const record = { ...node, container: { ...node.container, childOrder: present } };
+  if (present.length < order.length) withheldOrders.set(record, order);
+  published.set(id, record);
+}
+
 /**
  * Arm one flush: on a microtask, or after `notifyMs` when the policy sets one.
  * A pending dwell wake that lands later than this window is replaced, so an
@@ -89,8 +109,14 @@ function publishWave(
 
     // Commit every member before emitting synchronous events, so a reader
     // sees a matching parent and child order or a complete focus handoff.
+    const affectedOrders = new Set<NodeId>();
     const notices = group.map(([memberId, member]) => {
       const node = s.truth.get(memberId);
+      const priorParent = published.get(memberId)?.membership?.parentId;
+      if (priorParent !== undefined) affectedOrders.add(priorParent);
+      const parent = node?.membership?.parentId;
+      if (parent !== undefined) affectedOrders.add(parent);
+      if (node?.container) affectedOrders.add(memberId);
       if (node) published.set(memberId, publishedRecord(node));
       else {
         published.delete(memberId);
@@ -99,6 +125,7 @@ function publishWave(
       dirty.delete(memberId);
       return { memberId, member, removed: node === undefined };
     });
+    for (const parentId of affectedOrders) projectPublishedOrder(published, parentId);
     publishGlobals(s);
     publishedCount += notices.length;
     for (const { memberId, member, removed } of notices) {

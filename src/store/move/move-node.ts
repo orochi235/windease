@@ -14,7 +14,8 @@ import {
   type StoreCore,
 } from '../core.js';
 import type { MoveOptions, MutateOptions } from '../options.js';
-import { assertPlacementPatch, patchPlacement } from '../patches.js';
+import { assertPlacementPatch, patchPlacement, releaseCell } from '../patches.js';
+import { reorderInParent } from './reorder.js';
 import { fallback, settle, showArrival } from './settle.js';
 
 export function moveNode(
@@ -70,6 +71,19 @@ function moveOne(
   }
   const arrival = opts?.arrivalPlacement;
   if (arrival) assertPlacementPatch(c, id, arrival, opts);
+  if (fromParentId === newParentId) {
+    // Same-parent moves keep their existing move permissions.
+    const index = at ?? fromContainer.childOrder.length - 1;
+    reorderInParent(
+      c,
+      id,
+      index,
+      { ...opts, force: true },
+      arrival !== undefined && 'cell' in arrival,
+    );
+    if (arrival) patchPlacement(c, id, arrival, opts);
+    return;
+  }
   const fromIndex = fromContainer.childOrder.indexOf(id);
   const events = c.store.events;
 
@@ -117,17 +131,10 @@ function moveOne(
   });
   c.publisher.joinStructuralChanges([id, fromParentId, newParentId]);
   const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
-  if (
-    !(arrival && 'cell' in arrival) &&
-    (opts?.clearCell || newParentId !== fromParentId || toIndex !== fromIndex)
-  ) {
-    releaseCell(c, id);
-  }
+  if (!(arrival && 'cell' in arrival)) releaseCell(c, id);
   if (arrival) patchPlacement(c, id, arrival, opts);
 
-  if (fromParentId !== newParentId || fromIndex !== toIndex) {
-    events.emit('node.moved', { id, fromParentId, toParentId: newParentId, fromIndex, toIndex });
-  }
+  events.emit('node.moved', { id, fromParentId, toParentId: newParentId, fromIndex, toIndex });
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
 
   // Transit: claiming → idle
@@ -141,13 +148,9 @@ function moveOne(
     to: transit.state,
   });
 
-  if (fromParentId !== newParentId) {
-    fallback(c, fromParentId, id, fromContainer.childOrder, 'moved');
-  }
-  // A move within one parent removes nothing from it, so nothing there coalesces.
-  const removedFrom = fromParentId === newParentId ? [] : [fromParentId];
-  settle(c, { removedFrom, addedTo: [newParentId], moved: [id] });
-  if (fromParentId !== newParentId) showArrival(c, newParentId, id);
+  fallback(c, fromParentId, id, fromContainer.childOrder, 'moved');
+  settle(c, { removedFrom: [fromParentId], addedTo: [newParentId], moved: [id] });
+  showArrival(c, newParentId, id);
 }
 
 /** The locks `moveNode` honors. Not the parent's `arrange`, even within one
@@ -163,21 +166,4 @@ export function assertMoveUnlocked(
   assertUnlocked(c, id, 'move', operation, opts);
   assertUnlocked(c, toParentId, 'accept', operation, opts);
   assertUnlocked(c, fromParentId, 'dragOut', operation, opts);
-}
-
-/**
- * Drops grid's `placement.cell`. A move or reorder commits an index, and a
- * cell would override it, so a dragged celled child would otherwise not
- * move at all; across parents the cell also names a cell in the old grid.
- */
-export function releaseCell(c: StoreCore, id: NodeId): void {
-  const placement = c.nodes.get(id)?.membership?.placement;
-  if (!placement || !('cell' in placement)) return;
-  const { cell, ...rest } = placement;
-  replaceMembership(c, id, (m) => ({ ...m, placement: rest }));
-  c.store.events.emit('node.placementChanged', {
-    id,
-    changes: { cell: { from: cell, to: undefined } },
-  });
-  trace('store', `move: ${id} released cell ${JSON.stringify(cell)}, flows from its index`);
 }

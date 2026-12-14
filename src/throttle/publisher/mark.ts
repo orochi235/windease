@@ -42,6 +42,7 @@ export function markDirty(
   s: PublisherState,
   id: NodeId,
   opts?: { machine?: MachineName; bypass?: boolean },
+  onPending = s.onPending,
 ): void {
   if (!s.passthrough) {
     const dirty = s.dirty as Map<NodeId, DirtyEntry>;
@@ -85,7 +86,7 @@ export function markDirty(
         'throttle',
         `pending: ${id} withheld from ${now} (mark: ${opts?.machine ?? 'untagged'}${opts?.bypass ? ', bypass' : ''})`,
       );
-      s.onPending?.({ id, since: now });
+      onPending?.({ id, since: now });
     }
   }
   schedule(s);
