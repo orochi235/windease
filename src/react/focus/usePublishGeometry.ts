@@ -80,12 +80,14 @@ export function usePublishGeometry(
   // Guarding against the registry instead would let two containers sharing one
   // id answer each other's writes forever.
   const written = useRef<Rect | null>(null);
+  const rootBox = useRef<DOMRect | null>(null);
 
   const measureRoot = useCallback(() => {
     if (!enabled || !isRoot || !registry) return;
     const el = elementRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
+    rootBox.current = r;
     const win = el.ownerDocument.defaultView;
     const next = {
       x: r.x + (win?.scrollX ?? 0),
@@ -156,6 +158,7 @@ export function usePublishGeometry(
         registry.commit();
       }
       written.current = null;
+      rootBox.current = null;
     };
   }, [enabled, isRoot, registry, nodeId]);
 
@@ -176,7 +179,7 @@ export function usePublishGeometry(
     const el = elementRef.current;
     const win = el?.ownerDocument.defaultView;
     const view = layout.view ?? IDENTITY_VIEW;
-    const measured = el?.getBoundingClientRect();
+    const measured = (isRoot ? rootBox.current : undefined) ?? el?.getBoundingClientRect();
     const project = el ? elementTransform(el, measured) : { a: 1, b: 0, c: 0, d: 1, x: 0, y: 0 };
     const placedByParent = !isRoot && parentMode === 'placed';
     const scroller = scrollRef?.current;

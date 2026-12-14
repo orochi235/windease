@@ -1,8 +1,9 @@
-import { type RefObject, useCallback, useEffect, useRef } from 'react';
+import { type RefObject, useCallback, useEffect, useMemo, useRef } from 'react';
 import { childRectsForContainer } from '../../dnd/insertionIndex.js';
 import { elementScale, type NodeId, type Rect, type View } from '../../index.js';
 import { useNode } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
+import { useElementBinding } from '../useContainerLayout.js';
 import { useGeometryRegistry } from './useGeometrySource.js';
 
 /**
@@ -44,8 +45,12 @@ export function useFlowGeometry(
     const shiftX = (viewX * ownScale.x) / viewScale;
     const shiftY = (viewY * ownScale.y) / viewScale;
     const window = el.ownerDocument.defaultView;
-    const originX = isRoot || !selfOrigin ? (window?.scrollX ?? 0) : selfOrigin.x + shiftX - self.x;
-    const originY = isRoot || !selfOrigin ? (window?.scrollY ?? 0) : selfOrigin.y + shiftY - self.y;
+    const wrapper = el.closest(`[data-node="${CSS.escape(nodeId)}"]`);
+    const outer = wrapper && wrapper !== el ? wrapper.getBoundingClientRect() : null;
+    const originX =
+      isRoot || !selfOrigin ? (window?.scrollX ?? 0) : selfOrigin.x - (outer?.x ?? self.x - shiftX);
+    const originY =
+      isRoot || !selfOrigin ? (window?.scrollY ?? 0) : selfOrigin.y - (outer?.y ?? self.y - shiftY);
     const current = new Map<string, Rect>();
     for (const child of childRectsForContainer(el)) {
       const rect = {
@@ -63,43 +68,59 @@ export function useFlowGeometry(
     }
     published.current = current;
     registry.commit();
-  }, [elementRef, registry, nodeId, isRoot, viewX, viewY, viewScale, parentMode]);
+  }, [elementRef, registry, nodeId, isRoot, parentMode, viewX, viewY, viewScale]);
 
-  useEffect(() => {
-    if (!enabled || !registry) return;
-    const el = elementRef.current;
-    if (!el) return;
-    el.addEventListener('scroll', measure, true);
-    const win = el.ownerDocument.defaultView;
-    const ro = win?.ResizeObserver ? new win.ResizeObserver(measure) : undefined;
-    const observed = new Set<Element>();
-    const measureChildren = () => {
-      if (ro) {
-        const children = new Set(el.querySelectorAll('[data-node]'));
-        for (const child of observed) if (!children.has(child)) ro.unobserve(child);
-        for (const child of children) if (!observed.has(child)) ro.observe(child);
-        observed.clear();
-        for (const child of children) observed.add(child);
-      }
-      measure();
+  const observeFlow = useMemo(() => {
+    if (!enabled || !registry) return null;
+    return (el: Element) => {
+      el.addEventListener('scroll', measure, true);
+      const win = el.ownerDocument.defaultView;
+      const ro = win?.ResizeObserver ? new win.ResizeObserver(measure) : undefined;
+      const observed = new Set<Element>();
+      const measureChildren = () => {
+        if (ro) {
+          const children = new Set(el.querySelectorAll('[data-node]'));
+          for (const child of observed) if (!children.has(child)) ro.unobserve(child);
+          for (const child of children) if (!observed.has(child)) ro.observe(child);
+          observed.clear();
+          for (const child of children) observed.add(child);
+        }
+        measure();
+      };
+      ro?.observe(el);
+      const mutations = win?.MutationObserver
+        ? new win.MutationObserver((records) => {
+            if (
+              records.some(
+                (record) => record.type === 'childList' || record.attributeName === 'data-node',
+              )
+            ) {
+              measureChildren();
+            } else measure();
+          })
+        : undefined;
+      mutations?.observe(el, {
+        attributeFilter: ['class', 'style', 'hidden', 'data-node'],
+        attributes: true,
+        childList: true,
+        subtree: true,
+      });
+      measureChildren();
+      const unregister = registry.registerFlowMeasurement(measure);
+      return () => {
+        unregister();
+        ro?.disconnect();
+        mutations?.disconnect();
+        el.removeEventListener('scroll', measure, true);
+        for (const [id, rect] of published.current) {
+          if (registry.rects.get(id) === rect) registry.rects.delete(id);
+        }
+        published.current.clear();
+        registry.commit();
+      };
     };
-    ro?.observe(el);
-    const mutations = win?.MutationObserver ? new win.MutationObserver(measureChildren) : undefined;
-    mutations?.observe(el, { childList: true, subtree: true });
-    measureChildren();
-    const unregister = registry.registerFlowMeasurement(measure);
-    return () => {
-      unregister();
-      ro?.disconnect();
-      mutations?.disconnect();
-      el.removeEventListener('scroll', measure, true);
-      for (const [id, rect] of published.current) {
-        if (registry.rects.get(id) === rect) registry.rects.delete(id);
-      }
-      published.current.clear();
-      registry.commit();
-    };
-  }, [enabled, registry, measure, elementRef]);
+  }, [enabled, registry, measure]);
+  useElementBinding(elementRef, observeFlow);
 
   // Our own rect is written by whoever places us, whose effects run after
   // ours — so the first measurement composes against an origin that is not
@@ -113,7 +134,7 @@ export function useFlowGeometry(
       if (now?.x === was?.x && now?.y === was?.y) return;
       measure();
     });
-  }, [enabled, registry, nodeId, measure, parentMode]);
+  }, [enabled, registry, nodeId, parentMode, measure]);
 
   // A class toggle can move a pane without resizing anything, which no
   // observer reports. Re-measuring per commit covers every such change that
