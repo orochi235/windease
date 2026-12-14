@@ -5,7 +5,7 @@ Repeated blind reviews of the area `layout.desktop` (8 files, 952 lines) at the 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.29, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (17.5%). The next defect should cost about $0.19. `skulkr scour report layout.desktop` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.17. `skulkr scour report layout.desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -21,6 +21,8 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   4 | codex  |        9 |   7 |       21 |  12 |   4 |       34.5 |   13.5 |    28.1% | $0.50 |    $0.10 |     3.0 |
 |   5 | codex  |        9 |   3 |       24 |  10 |   8 |       29.0 |    5.0 |    16.2% | $0.43 |    $0.10 |     2.2 |
 |   6 | codex  |        8 |   3 |       27 |  11 |   7 |       34.2 |    7.2 |    16.9% | $0.44 |    $0.11 |     2.3 |
+|   7 | codex  |       10 |   8 |       35 |  18 |   8 |       52.4 |   17.4 |    25.3% | $0.54 |    $0.10 |     3.5 |
+|   8 | codex  |       10 |   3 |       39 |  17 |  13 |       48.7 |    9.7 |    19.4% | $0.49 |    $0.10 |     3.1 |
 
 ## Estimates
 
@@ -29,8 +31,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |       15 |       18.3 |    3.3 |    15.7% |       – |
-| all sources | Chao2     |        10 |       42 |        6.0 |   10.0 |    17.5% |       – |
+| codex       | Chao2     |         2 |       15 |       20.0 |    5.0 |    25.0% |       – |
+| all sources | Chao2     |        12 |       53 |        8.0 |   12.3 |    18.6% |       – |
 
 ## Defects
 
@@ -45,7 +47,7 @@ Each source's column counts the occasions that found the defect.
 | D5  | Inner icon depth can put an icon above a desktop window                                                                 | src/layout/desktop.ts:578 (compose)                                                                    |     – |     0 | medium   |
 | D6  | Iconifying a window drops its hide lock from strip seam policy                                                          | src/layout/desktop.ts:371 (layers)                                                                     |     – |     0 | low      |
 | D7  | The icon layer writes its page assignment to arriving desktop windows                                                   | src/layout/desktop.ts:529 (desktopStrategy)                                                            |     – |     0 | low      |
-| D8  | A full icon layer can reject an unrelated desktop window drop                                                           | src/layout/desktop.ts:529 (desktopStrategy)                                                            |     – |     0 | medium   |
+| D8  | A full icon layer can reject an unrelated desktop window drop                                                           | src/layout/desktop.ts:529 (desktopStrategy)                                                            |     8 |     1 | medium   |
 | D9  | Resizing a minimized icon can resize the underlying window instead                                                      | src/layout/desktop.ts:371 (layers)                                                                     |     – |     0 | medium   |
 | D10 | Resizing a grid track in the nested icon config writes to the wrong config bag                                          | src/layout/desktop.ts:683 (desktopStrategy.dispatchAffordance)                                         |     – |     0 | medium   |
 | D11 | A regular window can reserve a phantom icon cell during a drop preview                                                  | src/layout/desktop.ts:572 (desktopStrategy compose)                                                    |     – |     0 | medium   |
@@ -54,7 +56,7 @@ Each source's column counts the occasions that found the defect.
 | D14 | The outer desktop intercepts affordance controls that belong to a nested inner desktop                                  | src/layout/desktop.ts:144 (isOwnAffordance)                                                            |     – |     0 | low      |
 | D15 | Mirroring a strip seam can arm the wrong pane for destruction                                                           | src/layout/desktop.ts:305 (flipAffordance)                                                             |     – |     0 | high     |
 | D16 | An icon strip can hide an icon without drawing its reveal handle                                                        | src/layout/desktop.ts:560 (compose)                                                                    |     – |     0 | medium   |
-| D17 | A flat icon overflow option works but is diagnosed as invalid                                                           | src/layout/desktop.ts:657 (desktopStrategy)                                                            |     4 |     1 | low      |
+| D17 | A flat icon overflow option works but is diagnosed as invalid                                                           | src/layout/desktop.ts:657 (desktopStrategy)                                                            |     4 |     2 | low      |
 | D18 | A minimized window with no icon slot changes where other windows resize and restore                                     | src/layout/desktop/dispatch.ts:41 (resizeWindow), src/layout/desktop/dispatch.ts:100 (dispatchDesktop) |     1 |     3 | medium   |
 | D19 | Shrinking a wrapped cascade window can move it to a different slot                                                      | src/layout/desktop/dispatch.ts:77 (resizeWindow)                                                       |     1 |     3 | medium   |
 | D20 | Icons arriving through ContainerHost never reach the wrapped strategy's landing hook                                    | src/layout/desktop/strategy.ts:129 (desktopStrategy.land)                                              |     1 |     1 | medium   |
@@ -64,7 +66,7 @@ Each source's column counts the occasions that found the defect.
 | D24 | Mirroring a stack moves its body but leaves its tab coordinates unmirrored                                              | src/layout/desktop/mirror.ts:82 (flipResult)                                                           |     1 |     3 | medium   |
 | D25 | A west-edge resize can move the east edge of an oversized clamped window                                                | src/layout/desktop/resize.ts:42 (edgeRange)                                                            |     1 |     2 | medium   |
 | D26 | Under the default strip, a minimized window becomes a zero-width icon and disappears                                    | src/layout/desktop/place.ts:59 (layers), src/layout/desktop/layout.ts:93 (composeDesktop)              |     1 |     1 | medium   |
-| D27 | Resizing a window that has lock.move can still move the window                                                          | src/layout/desktop/dispatch.ts:80 (resizeWindow)                                                       |     2 |     3 | medium   |
+| D27 | Resizing a window that has lock.move can still move the window                                                          | src/layout/desktop/dispatch.ts:80 (resizeWindow)                                                       |     2 |     5 | medium   |
 | D28 | A cell drop on the minimized-icon layer shows the target cell in the preview but loses it once the drop commits         | src/layout/desktop/place.ts:66 (layers)                                                                |     2 |     2 | medium   |
 | D29 | Resizing from the north edge moves the opposite (south) edge when the title band clamps the window                      | src/layout/desktop/resize.ts:62 (edgeRange)                                                            |     3 |     1 | medium   |
 | D30 | Mirrored icon seams lose the pointer's grab offset                                                                      | src/layout/desktop.ts:375 (flipEvent)                                                                  |     – |     0 | medium   |
@@ -79,10 +81,21 @@ Each source's column counts the occasions that found the defect.
 | D39 | Mirrored diagonal resize handles show the cursor for the opposite diagonal                                              | src/layout/desktop/mirror.ts:50 (flipAffordance)                                                       |     4 |     2 | low      |
 | D40 | Icon previews forward the desktop's item index into the filtered icon item list                                         | src/layout/desktop/layout.ts:57 (desktopGeometry)                                                      |     4 |     1 | low      |
 | D41 | The public DesktopConfig type rejects the documented nested icon options                                                | src/layout/desktop/config.ts:20 (DesktopConfig)                                                        |     4 |     3 | low      |
-| D42 | Dragging on one axis overwrites the saved coordinate on the other axis                                                  | src/layout/desktop/dispatch.ts:164 (dispatchDesktop)                                                   |     4 |     1 | medium   |
+| D42 | Dragging on one axis overwrites the saved coordinate on the other axis                                                  | src/layout/desktop/dispatch.ts:164 (dispatchDesktop)                                                   |     4 |     2 | medium   |
 | D43 | A scoped depth button raises its window before deciding which way to toggle, so the toggle direction is decided wrongly | src/layout/desktop/layout.ts:107 (composeDesktop)                                                      |     5 |     2 | medium   |
 | D44 | A window with no rendered rectangle can block a depth toggle on a visible window                                        | src/layout/desktop/dispatch.ts:118 (dispatchDesktop)                                                   |     5 |     1 | medium   |
 | D45 | The depth control treats a window's move lock as if it were a stacking lock                                             | src/layout/desktop/dispatch.ts:114 (dispatchDesktop)                                                   |     5 |     2 | medium   |
 | D46 | A single shaded-fallback window makes desktop layout quadratic in the number of open windows                            | src/layout/desktop/layout.ts:76 (desktopGeometry)                                                      |     6 |     1 | low      |
 | D47 | The front window cannot be sent behind a pinned peer even when a free slot exists                                       | src/layout/desktop/dispatch.ts:122 (dispatchDesktop)                                                   |     6 |     1 | medium   |
 | D48 | Resizing on one axis erases the window's saved position on the other axis                                               | src/layout/desktop/dispatch.ts:76 (resizeWindow)                                                       |     6 |     1 | medium   |
+| D49 | A grid-backed desktop rejects the drop preview of an ordinary window that it would accept on drop                       | src/layout/desktop/layout.ts:58 (desktopGeometry)                                                      |     7 |     2 | medium   |
+| D50 | A depth toggle moves windows with implicit positions on both axes                                                       | src/layout/desktop/dispatch.ts:123 (dispatchDesktop)                                                   |     7 |     2 | medium   |
+| D51 | Invisible resize corners still cover the title controls of resize-locked windows                                        | src/layout/desktop/layout.ts:144 (composeDesktop)                                                      |     7 |     2 | medium   |
+| D52 | Mirroring a legacy join affordance leaves its victim on the wrong end                                                   | src/layout/desktop/mirror.ts:67 (flipAffordance)                                                       |     7 |     1 | medium   |
+| D53 | Turning on clipping for desktop overflow changes how the nested icon grid sizes icons                                   | src/layout/desktop/layout.ts:54 (desktopGeometry)                                                      |     7 |     1 | medium   |
+| D54 | The desktop's resize edge list turns on resize handles in the nested icon grid                                          | src/layout/desktop/layout.ts:54 (desktopGeometry)                                                      |     7 |     1 | medium   |
+| D55 | Typed DesktopConfig literals reject the documented raise option                                                         | src/layout/desktop/config.ts:20 (DesktopConfig)                                                        |     7 |     2 | low      |
+| D56 | The depth values the desktop emits differ from the ranks promised to custom renderers                                   | src/layout/desktop/layout.ts:130 (composeDesktop)                                                      |     7 |     1 | low      |
+| D57 | Toggling a window's depth clears its saved icon cell                                                                    | src/layout/desktop/dispatch.ts:123 (dispatchDesktop)                                                   |     8 |     1 | medium   |
+| D58 | The desktop strategy's API comment wrongly says the strategy cannot drag windows                                        | src/layout/desktop/strategy.ts:39 (desktopStrategy)                                                    |     8 |     1 | low      |
+| D59 | A full icon layer is traced as a missing icon layer, which misleads diagnosis                                           | src/layout/desktop/place.ts:103 (placeWindows)                                                         |     8 |     1 | low      |

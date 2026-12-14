@@ -5,7 +5,7 @@ Repeated blind reviews of the area `layout.pack-page` (10 files, 1408 lines) at 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.29, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.15. `skulkr scour report layout.pack-page` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.14. `skulkr scour report layout.pack-page` rewrites this file from the ledger.
 
 ## Yield by occasion
 

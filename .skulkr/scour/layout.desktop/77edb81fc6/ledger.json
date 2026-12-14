@@ -77,6 +77,28 @@
    "at": "2026-12-14T20:38:28.752Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.5390011,
+   "minutes": 3.5460666666666665,
+   "at": "2026-12-14T21:18:11.263Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4876752,
+   "minutes": 3.14595,
+   "at": "2026-12-14T21:21:23.584Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
   }
  ],
  "defects": [
@@ -261,8 +283,14 @@
    "size": "function",
    "cause": "icon capacity gates arrivals in the window layer",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   },
    "carried": {
     "area": "layout.column-desktop",
     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
@@ -270,7 +298,11 @@
     "sightings": [
      1
     ]
-   }
+   },
+   "firstOccasion": 8,
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ]
   },
   {
    "id": "D9",
@@ -464,11 +496,13 @@
    "cause": "flat config field collision replaces the inner validator",
    "confidence": "sure",
    "sightings": [
-    4
+    4,
+    8
    ],
    "sources": {
     "codex": [
-     4
+     4,
+     8
     ]
    },
    "carried": {
@@ -725,13 +759,17 @@
    "sightings": [
     2,
     4,
-    5
+    5,
+    7,
+    8
    ],
    "sources": {
     "codex": [
      2,
      4,
-     5
+     5,
+     7,
+     8
     ]
    }
   },
@@ -1049,13 +1087,18 @@
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
-    4
+    4,
+    7
    ],
    "sources": {
     "codex": [
-     4
+     4,
+     7
     ]
-   }
+   },
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ]
   },
   {
    "id": "D43",
@@ -1182,6 +1225,258 @@
      6
     ]
    }
+  },
+  {
+   "id": "D49",
+   "claim": "A grid-backed desktop rejects the drop preview of an ordinary window that it would accept on drop",
+   "where": "src/layout/desktop/layout.ts:58 (desktopGeometry)",
+   "severity": "medium",
+   "scenario": "Drag an ordinary sized window into desktopStrategy(gridStrategy). Desktop canAccept explicitly admits it and the wrapper splices it into the draft window layer. Because the window is absent from the icon list, the grid gets no preview and returns no isPreview flag. The wrapper returns the projected window placement with accepted=false, so Container skips its accepted layout-preview treatment even though the drop is accepted.",
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "function",
+   "cause": "desktop preview status depends solely on the icon layer",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "A depth toggle moves windows with implicit positions on both axes",
+   "where": "src/layout/desktop/dispatch.ts:123 (dispatchDesktop)",
+   "severity": "medium",
+   "scenario": "Two unpositioned windows cascade at (0,0) and (24,24). Enable the depth control and lock.move on the front window. Clicking its depth control sends it behind its peer by swapping their order. On the next layout, both windows swap positions too. The depth operation should change stacking while keeping the move-locked window where it was.",
+   "fix": [
+    "src/layout/desktop/place.ts",
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "design",
+   "cause": "cascade positioning and depth use the same order",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Invisible resize corners still cover the title controls of resize-locked windows",
+   "where": "src/layout/desktop/layout.ts:144 (composeDesktop)",
+   "severity": "medium",
+   "scenario": "Render a 24px-wide, 40px-high window with resizable:true, controls:['minimize'], default 6px edges and lock.resize. Its two 12px top corners take the entire width in the control layout, so the minimize button disappears. The host suppresses both resize corners under the lock, leaving the whole title band unused even though minimize is allowed.",
+   "fix": [
+    "src/layout/desktop/layout.ts",
+    "src/layout/desktop/resize.ts"
+   ],
+   "size": "line",
+   "cause": "control spacing counts resize-locked corners",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Mirroring a legacy join affordance leaves its victim on the wrong end",
+   "where": "src/layout/desktop/mirror.ts:67 (flipAffordance)",
+   "severity": "medium",
+   "scenario": "Wrap an icon strategy that still emits the supported join field with atMin and atMax victims. Set iconFrom:'top-right'. The desktop flips the horizontal seam, delta and bounds, but leaves join.atMin and join.atMax in their original order. Overshooting the mirrored seam can then arm the opposite child from the one that shrinks on screen.",
+   "fix": [
+    "src/layout/desktop/mirror.ts"
+   ],
+   "size": "function",
+   "cause": "mirror only transforms the renamed bury field",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Turning on clipping for desktop overflow changes how the nested icon grid sizes icons",
+   "where": "src/layout/desktop/layout.ts:54 (desktopGeometry)",
+   "severity": "medium",
+   "scenario": "Use desktopStrategy(gridStrategy) with flat config { cols: 2, overflowMode: 'clip' }. In a 100px-wide desktop, an icon with minSize.w=80 occupies an 80px grid track instead of the default 50px track. Desktop's 'clip' leaks into grid's overflowMode, where it is treated as a mode other than 'squeeze' and enables size floors. Setting the desktop overflow reporting policy should leave the grid's default sizing in effect.",
+   "fix": [
+    "src/layout/desktop/strategy.ts",
+    "src/layout/inner-config.ts"
+   ],
+   "size": "design",
+   "cause": "flat forwarding reuses an option name with incompatible meanings",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "The desktop's resize edge list turns on resize handles in the nested icon grid",
+   "where": "src/layout/desktop/layout.ts:54 (desktopGeometry)",
+   "severity": "medium",
+   "scenario": "Use desktopStrategy(gridStrategy) with flat { cols: 2, resizable: ['e'] }, a normal window and a disk marked icon:true that can span the second cell. The window gets only its east handle, but the disk also gets a grid resize handle because the desktop's edge list is truthy in the grid's boolean resizable setting. The edge list only describes desktop window edges and cannot express a grid setting.",
+   "fix": [
+    "src/layout/desktop/strategy.ts",
+    "src/layout/inner-config.ts"
+   ],
+   "size": "design",
+   "cause": "flat forwarding sends window-only edge lists to a boolean icon option",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Typed DesktopConfig literals reject the documented raise option",
+   "where": "src/layout/desktop/config.ts:20 (DesktopConfig)",
+   "severity": "low",
+   "scenario": "Assign { raise: 'click', drag: true } to a variable declared DesktopConfig. TypeScript rejects the literal because the exported config interface omits raise, although the desktop config spec and store support it.",
+   "fix": [
+    "src/layout/desktop/config.ts"
+   ],
+   "size": "line",
+   "cause": "public config interface omits a supported key",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "The depth values the desktop emits differ from the ranks promised to custom renderers",
+   "where": "src/layout/desktop/layout.ts:130 (composeDesktop)",
+   "severity": "low",
+   "scenario": "Put a resize-enabled grid icon below one window. The icon's handle adds a reserved layer, so the first window receives z=2. A sticky strip icon can itself have positive depth. The desktop README tells a 3D host reading z as depth that the first window is at 1 and icons sit at 0.",
+   "fix": [
+    "README.md",
+    "docs/concepts.md"
+   ],
+   "size": "line",
+   "cause": "documentation omits the inner strategy's depth and handle layers",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "Toggling a window's depth clears its saved icon cell",
+   "where": "src/layout/desktop/dispatch.ts:123 (dispatchDesktop)",
+   "severity": "medium",
+   "scenario": "In a desktop with a grid icon layer, assign a minimized window a grid cell and restore it to a window. Click depth while another window is present. The reorder clears the carried cell, and the next minimization flows the icon into a different cell. The depth action should preserve the icon's saved placement.",
+   "fix": [
+    "src/store/store.ts"
+   ],
+   "size": "line",
+   "cause": "depth uses ordinary reorder with cell clearing",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "The desktop strategy's API comment wrongly says the strategy cannot drag windows",
+   "where": "src/layout/desktop/strategy.ts:39 (desktopStrategy)",
+   "severity": "low",
+   "scenario": "A caller reading the exported factory's API comment is told that every position must be written by the host. With drag: true and affordances enabled, the strategy emits title-band handles and dispatch proposes x and y patches itself.",
+   "size": "line",
+   "cause": "API comment predates desktop gesture support",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "A full icon layer is traced as a missing icon layer, which misleads diagnosis",
+   "where": "src/layout/desktop/place.ts:103 (placeWindows)",
+   "severity": "low",
+   "scenario": "Set minimize to icon and cap the inner grid at one item. With an existing explicit icon, minimizing another window makes it a shade and emits the trace saying there is no icon layer. The layer exists and still displays its icon, so the trace gives the wrong reason for the shade.",
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "line",
+   "cause": "distinct shade fallback reasons share one trace",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1237,7 +1532,7 @@
   "lines": 1642
  },
  "lines": 952,
- "reviewAt": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
+ "reviewAt": "3dad506c4f90dafa007440d8e70a1acfa78f652e",
  "fixMoves": [
   {
    "run": 47,
@@ -1252,6 +1547,24 @@
    "from": "5860a6127cbbf80470be5cf83d24db35027ad8b8",
    "to": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
    "changed": true
+  },
+  {
+   "run": 101,
+   "after": 6,
+   "from": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
+   "to": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D27",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
+   "to": "3dad506c4f90dafa007440d8e70a1acfa78f652e",
+   "changed": false
   }
  ]
 }
