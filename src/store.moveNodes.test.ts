@@ -34,6 +34,31 @@ function seeded(): Store {
 }
 
 describe('Store — moveNodes', () => {
+  it.each(['single', 'batch'] as const)(
+    'emits idle to the transit machine only after a %s move arrives',
+    (mode) => {
+      const store = new Store();
+      const left = asNodeId('left');
+      const right = asNodeId('right');
+      const id = asNodeId('child');
+      for (const root of [left, right]) {
+        store.registerNode(
+          createNode({ id: root, container: { strategyId: 'strip', config: {} } }),
+        );
+      }
+      const node = createNode({ id, parentId: left });
+      store.registerNode(node);
+      const observed: string[] = [];
+      node.membership?.transit.subscribe((state) => {
+        observed.push(state);
+        if (state === 'idle') observed.push(store.getParent(id)?.id ?? 'missing');
+      });
+      if (mode === 'single') store.moveNode(id, right);
+      else store.moveNodes([id], right);
+      expect(observed).toEqual(['releasing', 'claiming', 'idle', right]);
+    },
+  );
+
   it.each(['moveNode', 'moveNodes'] as const)(
     'finishes an accepted %s when a transit observer starts a resize lock',
     (method) => {

@@ -1,11 +1,10 @@
 import { checkReparentPolicy } from './dnd/DragEngine/accept/check.js';
-import type { AcceptPolicy } from './dnd/DragEngine/types.js';
+import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
 import { resolveNavigation } from './focus/resolve.js';
 import { isWithin } from './focus/successor.js';
 import type { GeometrySource, NavDirection } from './focus/types.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeId } from './node.js';
-import { placeRespectingPins } from './pinning.js';
 import type { Store } from './store/index.js';
 import { trace } from './trace.js';
 
@@ -19,6 +18,7 @@ export interface MoveAcceptance {
   strategies?: ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
   /** Resolve the host's current drop policy, if one is registered. */
   acceptPolicyFor?: (parentId: NodeId) => AcceptPolicy | undefined;
+  naturalSizeOf?: DropWorld['naturalSizeOf'];
 }
 
 /** Input to `resolveMove`: the node to move, the direction, and the geometry
@@ -43,6 +43,7 @@ export function resolveMove({
   geometry,
   strategies,
   acceptPolicyFor,
+  naturalSizeOf,
 }: ResolveMoveInput): MovePlan | null {
   if (store.getNodeTruth(from)?.membership === undefined || store.isLocked(from, 'move'))
     return null;
@@ -75,17 +76,32 @@ export function resolveMove({
     // `reorderInParent` would throw on this; resolved here so the key is inert
     // rather than noisy, like every other refusal above.
     if (store.isLocked(parentId, 'arrange')) return null;
-    const next = placeRespectingPins(order, from, at, (child) => store.getPinnedIndex(child));
-    if (next.every((child, index) => child === order[index])) return null;
-    trace('workspace', `move ${direction}: ${from} → ${at} in ${parentId}`);
-    return { kind: 'reorder', id: from, parentId, at };
+    const fromIndex = order.indexOf(from);
+    if (fromIndex < 0 || fromIndex === at) return null;
+    const step = at > fromIndex ? 1 : -1;
+    const held = new Set(order.filter((id) => id !== from).map((id) => store.getPinnedIndex(id)));
+    let slot = at;
+    while (slot >= 0 && slot < order.length && held.has(slot)) slot += step;
+    if (slot < 0 || slot >= order.length) {
+      slot = at - step;
+      while (slot !== fromIndex && held.has(slot)) slot -= step;
+    }
+    if (slot === fromIndex) return null;
+    trace('workspace', `move ${direction}: ${from} → ${slot} in ${parentId}`);
+    return { kind: 'reorder', id: from, parentId, at: slot };
   }
 
   if (store.isLocked(parentId, 'accept') || store.isLocked(fromParentId, 'dragOut')) return null;
   if (isWithin(store, parentId, from)) return null;
   const getStrategy = strategies ? (id: string) => strategies.get(id) : undefined;
   if (
-    !checkReparentPolicy({ store, getStrategy }, from, parentId, at, acceptPolicyFor?.(parentId))
+    !checkReparentPolicy(
+      { store, getStrategy, naturalSizeOf },
+      from,
+      parentId,
+      at,
+      acceptPolicyFor?.(parentId),
+    )
   ) {
     return null;
   }
@@ -104,22 +120,36 @@ export function resolveMove({
 export function applyMove(
   store: Store,
   plan: MovePlan,
-  { strategies, acceptPolicyFor }: MoveAcceptance = {},
+  { strategies, acceptPolicyFor, naturalSizeOf }: MoveAcceptance = {},
 ): void {
   if (plan.kind === 'reorder') {
-    store.reorderInParent(plan.id, plan.at);
+    if (
+      store.getNodeTruth(plan.id)?.membership?.parentId === plan.parentId &&
+      !store.isLocked(plan.id, 'move') &&
+      !store.isLocked(plan.parentId, 'arrange')
+    ) {
+      store.reorderInParent(plan.id, plan.at);
+    }
     return;
   }
-  if (store.getNodeTruth(plan.id)?.membership?.parentId !== plan.fromParentId) return;
+  const canTransfer = () =>
+    store.getNodeTruth(plan.id)?.membership?.parentId === plan.fromParentId &&
+    store.getNodeTruth(plan.parentId)?.container !== undefined &&
+    !store.isLocked(plan.id, 'move') &&
+    !store.isLocked(plan.fromParentId, 'dragOut') &&
+    !store.isLocked(plan.parentId, 'accept') &&
+    !isWithin(store, plan.parentId, plan.id);
+  if (!canTransfer()) return;
   const getStrategy = strategies ? (id: string) => strategies.get(id) : undefined;
   if (
     checkReparentPolicy(
-      { store, getStrategy },
+      { store, getStrategy, naturalSizeOf },
       plan.id,
       plan.parentId,
       plan.at,
       acceptPolicyFor?.(plan.parentId),
-    )
+    ) &&
+    canTransfer()
   ) {
     store.moveNode(plan.id, plan.parentId, plan.at);
   }

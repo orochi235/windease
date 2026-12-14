@@ -14,6 +14,7 @@ import {
   type StoreCore,
 } from '../core.js';
 import {
+  APPLY_DOCK_METADATA,
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
   type WrapperMoveOptions,
@@ -79,6 +80,7 @@ function moveOne(
     // Same-parent moves keep their existing move permissions.
     const index = at ?? fromContainer.childOrder.length - 1;
     reorderInParent(c, id, index, { ...opts, force: true });
+    opts?.[APPLY_DOCK_METADATA]?.(id);
     return;
   }
   const events = c.store.events;
@@ -104,7 +106,6 @@ function moveOne(
   }));
 
   // Transit: releasing → claiming
-  runStoreCallback(c, () => transit.send('settle'));
   runStoreCallback(c, () => transit.send('beginClaim'));
   replaceNode(c, id);
   events.emit('node.transitioned', {
@@ -131,6 +132,7 @@ function moveOne(
   const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
   if (!(arrival && 'cell' in arrival)) releaseCell(c, id);
   if (arrival) applyPlacementPatch(c, id, arrival);
+  opts?.[APPLY_DOCK_METADATA]?.(id);
 
   events.emit('node.moved', { id, fromParentId, toParentId: newParentId, fromIndex, toIndex });
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);

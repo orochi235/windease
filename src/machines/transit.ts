@@ -13,7 +13,7 @@ export function createTransitMachine(): Machine<TransitState, TransitEvent> {
     transitions: {
       idle: { beginClaim: 'claiming', beginRelease: 'releasing' },
       claiming: { settle: 'idle' },
-      releasing: { settle: 'idle' },
+      releasing: { beginClaim: 'claiming', settle: 'idle' },
     },
   });
 }
