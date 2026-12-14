@@ -17,7 +17,8 @@ export function checkAccept(
   drop: DropCandidate,
 ): boolean {
   const { intent, tear = false } = drop;
-  let { targetId } = drop;
+  const hoveredId = drop.targetId;
+  let targetId = hoveredId;
   if (draggingId === undefined) return false;
   const { store, orderControls } = world;
   const parentId = store.getNodeTruth(draggingId)?.membership?.parentId;
@@ -66,8 +67,8 @@ export function checkAccept(
       const strategy = tearStrategyFor(world, draggingId, targetId);
       const input = tearInputAt(world, draggingId, targetId, drop.cursor);
       if (!strategy || !input) return false;
-      const { patch } = floatPlacementFor(store, strategy, draggingId, targetId, input);
-      projection = { patch, ...(input.size ? { preferredSize: input.size } : {}) };
+      const { patch, state } = floatPlacementFor(store, strategy, draggingId, targetId, input);
+      projection = { patch, state, ...(input.size ? { preferredSize: input.size } : {}) };
     } else if (!intent || intent.kind === 'insert' || intent.kind === 'stack') {
       const newStack = intent?.kind === 'stack' && wraps(world, intent);
       const from = dockingFromFor(world, draggingId, targetId, newStack);
@@ -85,6 +86,18 @@ export function checkAccept(
   } catch (error) {
     trace('dnd', `checkAccept ${targetId}: REJECT (${error})`);
     return false;
+  }
+
+  if (hoveredId !== targetId) {
+    const policy = world.dropTargets.get(hoveredId)?.acceptPolicy;
+    if (policy) {
+      const hovered = store.getNodeTruth(hoveredId)?.container;
+      const options = (hovered?.config ?? {}) as Record<string, unknown>;
+      const items = prospectiveItems(world, hoveredId, draggingId, drop, projection, targetId);
+      if (policyVerdict(policy, hoveredId, { items, options, sourceId: draggingId }) === false) {
+        return false;
+      }
+    }
   }
 
   return checkTargetPolicy(
@@ -155,14 +168,7 @@ function checkTargetPolicy(
   if (acceptPolicy || strategy?.canAccept) {
     const items = prospective();
 
-    let verdict: boolean | undefined;
-    try {
-      verdict = acceptPolicy?.({ items, options, sourceId: draggingId });
-    } catch (err) {
-      // A policy that throws must not kill the drag; the strategy decides.
-      trace('dnd', `checkAccept ${targetId}: acceptPolicy threw, deferring: ${err}`);
-      verdict = undefined;
-    }
+    const verdict = policyVerdict(acceptPolicy, targetId, { items, options, sourceId: draggingId });
     if (verdict === false) {
       trace('dnd', `checkAccept ${targetId}: REJECT (acceptPolicy said no)`);
       return false;
@@ -172,7 +178,8 @@ function checkTargetPolicy(
       (!withinParent || drop?.intent?.kind === 'cell') &&
       strategy?.canAccept &&
       !strategy.canAccept(items, options, {
-        state: store.getContainerState(targetId),
+        state:
+          projection?.state !== undefined ? projection.state : store.getContainerState(targetId),
         sourceId: draggingId,
       })
     ) {
@@ -188,4 +195,17 @@ function checkTargetPolicy(
   }
 
   return true;
+}
+
+function policyVerdict(
+  policy: AcceptPolicy | undefined,
+  targetId: NodeId,
+  context: Parameters<AcceptPolicy>[0],
+): boolean | undefined {
+  try {
+    return policy?.(context);
+  } catch (err) {
+    trace('dnd', `checkAccept ${targetId}: acceptPolicy threw, deferring: ${err}`);
+    return undefined;
+  }
 }

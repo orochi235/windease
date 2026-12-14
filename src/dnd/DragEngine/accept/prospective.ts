@@ -9,6 +9,7 @@ import type { AcceptItem, DropCandidate, DropWorld } from '../types.js';
 export interface PlacementProjection {
   patch: Record<string, unknown>;
   preferredSize?: Size | null;
+  state?: unknown;
 }
 
 /** The visible children in the order and placement the committed drop would use. */
@@ -18,6 +19,7 @@ export function prospectiveItems(
   draggingId: NodeId,
   drop?: DropCandidate,
   projection?: PlacementProjection,
+  destination = targetId,
 ): AcceptItem[] {
   const { store } = world;
   const container = store.getNodeTruth(targetId)?.container;
@@ -27,7 +29,7 @@ export function prospectiveItems(
   const currentIndex = order.indexOf(draggingId);
   if (currentIndex !== -1) order.splice(currentIndex, 1);
   let projected = order;
-  if (!wrap) {
+  if (!wrap && destination === targetId) {
     const requested =
       intent?.kind === 'cell' && currentIndex !== -1
         ? currentIndex
@@ -39,17 +41,19 @@ export function prospectiveItems(
     }
   }
 
+  const pruned = prunedChild(store, targetId, destination, draggingId);
   const items: AcceptItem[] = [];
   for (const [index, id] of projected.entries()) {
+    if (id === pruned) continue;
     const child = store.getNodeTruth(id);
     if (child?.lifecycle.state !== 'visible') continue;
     const item = nodeToLayoutItem(child) as AcceptItem;
+    const parentId = child.membership?.parentId;
+    if (parentId !== undefined && item.hints?.sizing && (id !== draggingId || !drop?.tear)) {
+      const natural = world.naturalSizeOf?.(parentId, id);
+      if (natural) item.natural = natural;
+    }
     if (id === draggingId) {
-      const parentId = child.membership?.parentId;
-      if (parentId !== undefined && item.hints?.sizing && !drop?.tear) {
-        const natural = world.naturalSizeOf?.(parentId, id);
-        if (natural) item.natural = natural;
-      }
       const placement = { ...placementOf(item) };
       // Ordinary flow moves release the old grid cell, even in the same parent.
       delete placement.cell;
@@ -78,4 +82,32 @@ export function prospectiveItems(
     items.push(item);
   }
   return items;
+}
+
+/** Follow the chain of auto-prune containers that become empty after the source leaves. */
+function prunedChild(
+  store: DropWorld['store'],
+  target: NodeId,
+  destination: NodeId,
+  source: NodeId,
+): NodeId | undefined {
+  let leaving = source;
+  let parent = store.getNodeTruth(leaving)?.membership?.parentId;
+  while (parent !== undefined && parent !== destination && parent !== target) {
+    const node = store.getNodeTruth(parent);
+    const container = node?.container;
+    if (
+      !container?.autoPrune ||
+      container.childOrder.length !== 1 ||
+      container.childOrder[0] !== leaving ||
+      store.isLocked(parent, 'destroy')
+    ) {
+      return undefined;
+    }
+    const up = node?.membership?.parentId;
+    if (up === target) return parent;
+    leaving = parent;
+    parent = up;
+  }
+  return undefined;
 }
