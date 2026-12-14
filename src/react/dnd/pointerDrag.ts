@@ -128,7 +128,7 @@ export function trackPress(
     hold?.cancel(reason);
     unbindState?.();
     unbindState = null;
-    targetWindow.removeEventListener('pointermove', onMove);
+    targetWindow.removeEventListener('pointermove', onMove, true);
     targetWindow.removeEventListener('touchstart', onTouchStart, true);
     unbindRelease?.();
     unbindRelease = null;
@@ -178,8 +178,8 @@ export function trackPress(
     }
     if (!dragging) return;
     trace('dnd', `pointerUp at (${e.clientX},${e.clientY}) — dispatching drop`);
-    controller.drop({ x: e.clientX, y: e.clientY });
     swallowNextClick(targetWindow);
+    controller.drop({ x: e.clientX, y: e.clientY });
   };
 
   const cancelPress = (reason: string, consumeRelease = false) => {
@@ -192,7 +192,7 @@ export function trackPress(
   const unbindEscape = cancelOnEscape(() => cancelPress('escape', true), targetWindow);
   targetWindow.addEventListener('blur', onBlur);
 
-  targetWindow.addEventListener('pointermove', onMove);
+  targetWindow.addEventListener('pointermove', onMove, true);
   // Register before even an immediate drag begins, so this handles the
   // release and consumes the click before the controller's fallback.
   unbindRelease = watchRelease(

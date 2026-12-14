@@ -7,7 +7,7 @@ import {
 } from 'react';
 import type { LayoutPreview, NodeId, Rect } from '../../index.js';
 import { stuckRect } from '../../index.js';
-import { layoutPointIn } from '../../view-dom.js';
+import { layoutContentPointIn } from '../../view-dom.js';
 import type { LayoutInfo } from '../LayoutContext.js';
 import { DragContext } from './DragProvider.js';
 
@@ -97,7 +97,7 @@ export function useDropPreview(
  * under a view those differ by the box's offset and scale.
  */
 function localCursor(cursor: { x: number; y: number }, box: Element | null) {
-  return box ? layoutPointIn(cursor, box) : cursor;
+  return box ? layoutContentPointIn(cursor, box) : cursor;
 }
 
 const CHILD_BASE: CSSProperties = { position: 'absolute' };
@@ -123,7 +123,14 @@ export function splitPreviewStyle(
     const rect = layout?.scroll
       ? stuckRect(half, layout.sticky?.get(sourceId), layout.scroll, layout.viewport)
       : half;
-    return { ...CHILD_BASE, left: rect.x, top: rect.y, width: rect.w, height: rect.h };
+    return {
+      ...CHILD_BASE,
+      zIndex: Math.round(rect.z),
+      left: rect.x,
+      top: rect.y,
+      width: rect.w,
+      height: rect.h,
+    };
   }
   const ontoId = drawSplit.ontoId as NodeId;
   const placed = placements.get(ontoId);

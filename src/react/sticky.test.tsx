@@ -280,7 +280,7 @@ describe('<Container> sticky placements', () => {
 
   it('adjusts the shaded laid-out source by its projected sticky inset', () => {
     const sourceId = asNodeId('source');
-    const rect = { x: 6, y: 0, w: 40, h: 18, z: 0 };
+    const rect = { x: 6, y: 0, w: 40, h: 18, z: 7 };
     expect(
       splitPreviewStyle(
         new Map([[sourceId, rect]]),
@@ -292,7 +292,7 @@ describe('<Container> sticky placements', () => {
         },
         { sticky: new Map([[sourceId, { x: 6 }]]), scroll: { x: 120, y: 0 } },
       ),
-    ).toMatchObject({ left: 126, top: 0, width: 40, height: 18 });
+    ).toMatchObject({ left: 126, top: 0, width: 40, height: 18, zIndex: 7 });
   });
 
   it('carries the sticky pane’s seam with it', () => {

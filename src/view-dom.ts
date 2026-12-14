@@ -126,6 +126,15 @@ export function layoutPointIn(
   return { x: local.x - (el.clientLeft ?? 0), y: local.y - (el.clientTop ?? 0) };
 }
 
+/** Convert a screen point to layout pixels within the box’s scrolled content. */
+export function layoutContentPointIn(
+  point: { x: number; y: number },
+  el: Element,
+): { x: number; y: number } {
+  const local = layoutPointIn(point, el);
+  return { x: local.x + (el.scrollLeft ?? 0), y: local.y + (el.scrollTop ?? 0) };
+}
+
 /**
  * Measure `frame` and report the view that fits `viewport` into it, now and on
  * every resize. Returns a teardown. The DOM convenience over `fitView`.

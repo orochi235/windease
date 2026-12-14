@@ -333,12 +333,13 @@ describe('Container — getDropPreview fast path', () => {
         y: 0,
         toJSON: () => ({}),
       }) as DOMRect;
+    (tgtElPre as HTMLElement).scrollTop = 100;
     await act(async () => {
       controller!.tryBegin(asNodeId('src'));
       controller!.updateHoverByPoint(50, 50);
       await new Promise((r) => setTimeout(r, 20));
     });
-    expect(spy).toHaveBeenCalled();
+    expect(spy.mock.lastCall?.[0].cursor).toEqual({ x: 50, y: 150 });
     spy.mockRestore();
   });
 });
