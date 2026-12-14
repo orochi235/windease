@@ -8,6 +8,20 @@ section below.
 
 ## Unreleased
 
+### Changed
+
+- Floating window and drag-band `rect.z` values now increase in window order.
+  Top-layer windows stay above all ordinary windows.
+
+### Fixed
+
+- Reveal handles keep their initiating pointer, release pointer capture on
+  Escape, and support keyboard and assistive button activation.
+- Focus starts on the pane selected in the store and respects an explicit
+  blur. Flow navigation tracks pan and scrolling and drops stale pane bounds.
+- Covered restore buttons no longer intercept clicks meant for the window
+  above them.
+
 ### Added
 
 - **`Gesture` and `useGesture` are public**, so a seam drawn by a function

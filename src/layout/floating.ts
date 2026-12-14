@@ -323,6 +323,8 @@ export function floatingStrategy<TInner>(
     const panes = cfg.snapToPanes || cfg.snap === 'fill' ? result.placements : undefined;
     const affordances: Affordance[] = [...result.affordances];
     const unplaced = [...(result.unplaced ?? [])];
+    const baseOfTop = Math.max(1, floating.filter((item) => !onTopLayer(item)).length);
+    let normalRank = 0;
     let topRank = 0;
     for (const item of floating) {
       const size = sizeOf(item);
@@ -334,8 +336,7 @@ export function floatingStrategy<TInner>(
         continue;
       }
       const rect = rectOf(item, state.at[item.id] ?? seed(options), container, inset, panes);
-      // From 2: a host draws every drag band at 1 or above, the others' included.
-      if (onTopLayer(item)) rect.z = 1 + ++topRank;
+      rect.z = onTopLayer(item) ? baseOfTop + ++topRank : ++normalRank;
       placements.set(item.id, rect);
       affordances.push({
         id: `${FLOATING_DRAG_PREFIX}${item.id}`,

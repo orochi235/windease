@@ -21,9 +21,9 @@ export const AFFORDANCE_BASE: CSSProperties = {
 export function raiseOnPress(store: Store, affordance: Affordance): void {
   const id = affordance.childId as NodeId | undefined;
   if (!id) return;
-  const parentId = store.getNode(id)?.membership?.parentId;
+  const parentId = store.getNodeTruth(id)?.membership?.parentId;
   if (!parentId) return;
-  const raise = (store.getNode(parentId)?.container?.config as { raise?: string } | undefined)
+  const raise = (store.getNodeTruth(parentId)?.container?.config as { raise?: string } | undefined)
     ?.raise;
   if (raise !== 'click' && raise !== 'focus') return;
   if (store.isLocked(parentId, 'arrange')) return;

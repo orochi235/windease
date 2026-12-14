@@ -109,8 +109,10 @@ export function AffordanceLayer({
   // capture the drag runs on.
   const firstSeen = useRef(new Map<string, number>());
   const seen = firstSeen.current;
-  for (const aff of affordances) if (!seen.has(aff.id)) seen.set(aff.id, seen.size);
-  const ordered = [...affordances].sort((a, b) => (seen.get(a.id) ?? 0) - (seen.get(b.id) ?? 0));
+  const ordered = [...affordances].sort(
+    (a, b) => (seen.get(a.id) ?? seen.size) - (seen.get(b.id) ?? seen.size),
+  );
+  firstSeen.current = new Map(ordered.map((aff, index) => [aff.id, index]));
   if (!render) return null;
   const bands = placements && sticky ? frozenBands(placements, sticky, scroll) : undefined;
   return (
@@ -187,7 +189,7 @@ function ClickAffordance({ affordance, dispatch, store, tabStop, label }: ClickA
     width: rect.w,
     height: rect.h,
   };
-  if (rect.z > 1) style.zIndex = Math.round(rect.z);
+  style.zIndex = Math.round(rect.z);
   if (affordance.cursor) style.cursor = affordance.cursor;
   return (
     <button

@@ -327,7 +327,7 @@ function StoreContainer({
 
   const isFlow = layout.mode === 'flow';
   const childKey = children.map((c) => String(c.id)).join('|');
-  useFlowGeometry(parentId, ref, isFlow, childKey);
+  useFlowGeometry(parentId, ref, isFlow, childKey, layout.view);
 
   useScrollOffset(scrollRef, layout.observeScroll);
 

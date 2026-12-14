@@ -117,6 +117,21 @@ describe('FocusProvider — the caret across a remount', () => {
 });
 
 describe('FocusProvider', () => {
+  it('presents model focus on mount and leaves a subsequent explicit blur alone', async () => {
+    const store = makeStore();
+    const id = asNodeId('b');
+    store.focusNode(id);
+    const { container } = render(tree(store));
+    const pane = container.querySelector<HTMLElement>('[data-node="b"]')!;
+    expect(document.activeElement).toBe(pane);
+
+    await act(async () => {
+      pane.blur();
+      store.setMeta(id, { title: 'Renamed' });
+    });
+    expect(document.activeElement).not.toBe(pane);
+  });
+
   it('gives exactly one wrapper tabIndex 0', async () => {
     const store = makeStore();
     store.focusNode(asNodeId('b'));

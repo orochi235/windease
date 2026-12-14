@@ -84,14 +84,18 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (!el) return;
     const onFocusIn = (e: FocusEvent) => {
       if (applying.current) return;
-      const target = e.target as Element | null;
-      const wrapper = target?.closest('[data-node]');
-      const raw = wrapper?.getAttribute('data-node');
-      if (!raw) return;
-      const id = asNodeId(raw) as NodeId;
-      if (store.focusedId === id) return;
-      if (!store.canFocus(id)) return;
-      store.focusNode(id);
+      let target = e.target as Element | null;
+      while (target) {
+        const wrapper = target.closest('[data-node]');
+        const raw = wrapper?.getAttribute('data-node');
+        if (!raw || !el.contains(wrapper)) return;
+        const id = asNodeId(raw);
+        if (store.canFocus(id)) {
+          if (store.focusedId !== id) store.focusNode(id);
+          return;
+        }
+        target = wrapper?.parentElement ?? null;
+      }
     };
     el.addEventListener('focusin', onFocusIn);
     return () => el.removeEventListener('focusin', onFocusIn);
@@ -99,6 +103,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
 
   const lastFocused = useRef<NodeId | null>(null);
   const caretOurs = useRef(false);
+  const pendingBlur = useRef<Node | null>(null);
   const [presentSeq, setPresentSeq] = useState(0);
 
   // Whether the caret belongs to this layout, tracked across the gesture
@@ -120,30 +125,45 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     };
     const onIn = () => {
       caretOurs.current = true;
+      pendingBlur.current = null;
       aimedOutside.current = false;
     };
     const onOut = (e: FocusEvent) => {
       const next = e.relatedTarget as Node | null;
       if (next) {
+        pendingBlur.current = null;
         caretOurs.current = el.contains(next);
         return;
       }
-      if (aimedOutside.current) caretOurs.current = false;
+      if (aimedOutside.current) {
+        caretOurs.current = false;
+        return;
+      }
+      const blurred = e.target as Node | null;
+      pendingBlur.current = blurred;
+      // A removing element may still be connected when focusout fires.
+      // If it remains after the event, this was an explicit blur.
+      queueMicrotask(() => {
+        if (!blurred || pendingBlur.current !== blurred) return;
+        pendingBlur.current = null;
+        if (el.contains(blurred)) caretOurs.current = false;
+      });
     };
-    document.addEventListener('pointerdown', onPointerDown, true);
+    el.ownerDocument.addEventListener('pointerdown', onPointerDown, true);
     el.addEventListener('focusin', onIn);
     el.addEventListener('focusout', onOut);
     return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true);
+      el.ownerDocument.removeEventListener('pointerdown', onPointerDown, true);
       el.removeEventListener('focusin', onIn);
       el.removeEventListener('focusout', onOut);
+      pendingBlur.current = null;
     };
   }, []);
 
   useEffect(() => {
-    // Seeded here, not at declaration, so swapping the store does not read as
-    // a focus change and pull the caret in.
+    // Present an existing selection as soon as its DOM wrapper is mounted.
     lastFocused.current = store.focusedId;
+    adapter.present(lastFocused.current);
     return store.subscribe(() => {
       const id = store.focusedId;
       const changed = id !== lastFocused.current;
@@ -151,7 +171,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       // An explicit focus move commands the caret. Any other store change may
       // only put back a caret the layout already had — a host that focused
       // something of its own keeps it.
-      if (!changed && !caretOurs.current) return;
+      if (!changed && (!caretOurs.current || rootRef.current?.contains(pendingBlur.current)))
+        return;
       adapter.present(id);
       if (caretOurs.current) setPresentSeq((n) => n + 1);
     });

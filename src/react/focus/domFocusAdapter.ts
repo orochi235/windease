@@ -24,8 +24,10 @@ export function createDomFocusAdapter({
       const el = root.current;
       if (!el || !id) return;
       const wrapper = el.querySelector(`[data-node="${CSS.escape(String(id))}"]`);
-      if (!(wrapper instanceof HTMLElement)) return;
-      if (document.activeElement === wrapper || wrapper.contains(document.activeElement)) return;
+      const HTMLElementHere = el.ownerDocument.defaultView?.HTMLElement;
+      if (!HTMLElementHere || !(wrapper instanceof HTMLElementHere)) return;
+      const active = el.ownerDocument.activeElement;
+      if (wrapper === active || wrapper.contains(active)) return;
       applying.current = true;
       try {
         wrapper.focus();
