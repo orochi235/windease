@@ -352,7 +352,7 @@ export function runStrategyForContainer<TState>(
       if (incoming) return { ...result, isPreview: placed };
       if (reordered && placed && drop) {
         // Some strategies ignore the tentative order. Only report an inferred
-        // same-parent preview once a rendered pane actually changes.
+        // same-parent preview once a rendered pane changes position or extent.
         const { preview: _preview, hidden: _hidden, ...ordinaryInput } = input;
         const baseline = strategy.layout({
           ...ordinaryInput,
@@ -369,7 +369,6 @@ export function runStrategyForContainer<TState>(
               rect.y !== prior.y ||
               rect.w !== prior.w ||
               rect.h !== prior.h ||
-              rect.z !== prior.z ||
               rect.turn?.deg !== prior.turn?.deg ||
               rect.turn?.w !== prior.turn?.w ||
               rect.turn?.h !== prior.turn?.h
