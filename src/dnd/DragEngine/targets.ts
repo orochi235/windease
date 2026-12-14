@@ -102,7 +102,12 @@ export function candidateFor(
 ): DropCandidate {
   if (tearStrategyFor(world, draggingId, hit.id))
     return { targetId: hit.id, tear: true, cursor: point };
-  const intent = hit.ceded ?? target?.getDropIntent?.(point);
+  const resolved = hit.ceded ?? target?.getDropIntent?.(point);
+  // Resolvers can reuse their own mutable data. The candidate owns this sample.
+  const intent =
+    resolved?.kind === 'cell'
+      ? { ...resolved, cell: { ...resolved.cell } }
+      : resolved && { ...resolved };
   // An intent that names a seam is the authority on the index too, so the
   // two answers cannot disagree about where the drop lands.
   const asked =

@@ -247,26 +247,30 @@ function assertWrapKeepsTarget(
   }
 }
 
-/** Whether wrapping onto an ancestor keeps the source container intact. */
+/** Whether removing the source leaves the onto-child available to wrap. */
 export function wrapKeepsTarget(store: Store, sourceId: NodeId, ontoId: NodeId): boolean {
-  const fromId = store.getNodeTruth(sourceId)?.membership?.parentId;
-  if (fromId === undefined) return true;
-  let cursor: NodeId | undefined = fromId;
-  while (cursor !== undefined && cursor !== ontoId) {
-    cursor = store.getNodeTruth(cursor)?.membership?.parentId;
-  }
-  if (cursor === undefined) return true;
+  let cursor = store.getNodeTruth(sourceId)?.membership?.parentId;
+  while (cursor !== undefined) {
+    const node = store.getNodeTruth(cursor);
+    const container = node?.container;
+    if (!container || !node.membership || store.isLocked(cursor, 'destroy')) return true;
 
-  const from = store.getNodeTruth(fromId);
-  const container = from?.container;
-  if (!container || !from.membership || store.isLocked(fromId, 'destroy')) return true;
-  const prunes = container.autoPrune && container.childOrder.length === 1;
-  const dissolves =
-    container.autoUnsplit &&
-    container.childOrder.length === 2 &&
-    !store.isLocked(fromId, 'dragOut') &&
-    (fromId === ontoId || !store.isLocked(from.membership.parentId, 'arrange'));
-  return !prunes && !dissolves;
+    // Empty auto-pruning groups remove a child from their own parent, which
+    // can in turn prune or dissolve. Unsplit replaces its slot with the
+    // survivor, so it can only remove the target when the group is the target.
+    if (container.autoPrune && container.childOrder.length === 1) {
+      if (cursor === ontoId) return false;
+      cursor = node.membership.parentId;
+      continue;
+    }
+    return (
+      cursor !== ontoId ||
+      !container.autoUnsplit ||
+      container.childOrder.length !== 2 ||
+      store.isLocked(cursor, 'dragOut')
+    );
+  }
+  return true;
 }
 
 /** Insert the wrapper after both panes have left their old slots. This
