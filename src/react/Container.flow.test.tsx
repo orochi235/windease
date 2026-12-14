@@ -5,6 +5,7 @@ import { asNodeId, createNode, type NodeHints, Store, stripStrategy } from '../i
 import { Container } from './Container.js';
 import { DragProvider } from './dnd/DragProvider.js';
 import { GeometryProvider } from './focus/useGeometrySource.js';
+import type { Chrome } from './NodeRenderer.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -34,13 +35,13 @@ function makeStore(hints?: NodeHints, reorder = false): Store {
   return s;
 }
 
-function tree(store: Store) {
+function tree(store: Store, chrome: Chrome = {}) {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
         <GeometryProvider>
           <DragProvider>
-            <Container parentId={Z} chrome={{}} viewport={{ w: 200, h: 100 }} />
+            <Container parentId={Z} chrome={chrome} viewport={{ w: 200, h: 100 }} />
           </DragProvider>
         </GeometryProvider>
       </StrategyRegistryProvider>
@@ -86,6 +87,21 @@ describe('<Container> — flow mode', () => {
   it('keeps the container element the drop target', () => {
     const { container } = render(tree(makeStore({ render: 'flow' })));
     expect(container.querySelector('[data-node-container="z"]')).not.toBeNull();
+  });
+
+  it('keeps chrome and focus mounted when a placed pane switches from flow and back', async () => {
+    const store = makeStore({ render: 'flow' });
+    const { getByRole } = render(tree(store, ({ node }) => <input aria-label={node.id} />));
+    const input = getByRole<HTMLInputElement>('textbox', { name: 'a' });
+    input.value = 'draft';
+    input.focus();
+    await act(async () => store.setHints(Z, { render: undefined }));
+    expect(getByRole('textbox', { name: 'a' })).toBe(input);
+    expect(input.value).toBe('draft');
+    expect(input.ownerDocument.activeElement).toBe(input);
+    await act(async () => store.setHints(Z, { render: 'flow' }));
+    expect(getByRole('textbox', { name: 'a' })).toBe(input);
+    expect(input.ownerDocument.activeElement).toBe(input);
   });
 
   it('the placed default still positions absolutely', () => {

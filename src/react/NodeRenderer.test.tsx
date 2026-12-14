@@ -57,6 +57,27 @@ describe('Root', () => {
     expect(queryByText('second')).not.toBeNull();
   });
 
+  it('resets chrome local state when replacement documents share a node id', () => {
+    function document(title: string) {
+      const store = new Store();
+      store.registerNode(createNode({ id: asNodeId('editor'), meta: { title } }));
+      return store;
+    }
+    const first = document('first draft');
+    const second = document('second draft');
+    const chrome: ChromeMap = {
+      default: ({ node }) => <input aria-label="draft" defaultValue={String(node.meta?.title)} />,
+    };
+    const { getByRole, rerender } = render(<Root store={first} chrome={chrome} />);
+    const old = getByRole<HTMLInputElement>('textbox');
+    old.value = 'unsaved edit';
+    rerender(<Root store={first} chrome={chrome} />);
+    expect(getByRole('textbox')).toBe(old);
+    rerender(<Root store={second} chrome={chrome} />);
+    expect(getByRole<HTMLInputElement>('textbox').value).toBe('second draft');
+    expect(getByRole('textbox')).not.toBe(old);
+  });
+
   it('renders a zone with two panels via chrome dispatch', () => {
     const store = new Store();
     store.registerNode(

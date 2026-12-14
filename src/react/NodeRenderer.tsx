@@ -73,6 +73,19 @@ export function NodeRenderer({ id, chrome }: NodeRendererProps) {
   return Handler ? <Handler node={node}>{subtree}</Handler> : null;
 }
 
+// Chrome keys are unique inside one document. Give each store its own root key
+// so matching node IDs in replacement documents receive fresh chrome.
+const storeKeys = new WeakMap<Store, number>();
+let nextStoreKey = 0;
+
+function keyOf(store: Store): number {
+  const key = storeKeys.get(store);
+  if (key !== undefined) return key;
+  const created = nextStoreKey++;
+  storeKeys.set(store, created);
+  return created;
+}
+
 /** Props for {@link Root}. */
 export interface RootProps {
   store: Store;
@@ -87,7 +100,7 @@ export interface RootProps {
 export function Root({ store, chrome }: RootProps) {
   return (
     <Context.Provider value={store}>
-      <RootList chrome={chrome} />
+      <RootList key={keyOf(store)} chrome={chrome} />
     </Context.Provider>
   );
 }

@@ -25,6 +25,8 @@ section below.
   scrolling wrapper reach the extra panes.
 - Restoring a zoomed desktop window returns it to the cascade and gives its
   siblings their original cascade slots.
+- Store-driven Container chrome stays mounted when changing layout modes. Its
+  measurement wrapper uses `display: contents` in flow mode.
 
 ## 2.6.0
 

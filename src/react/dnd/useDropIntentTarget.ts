@@ -172,6 +172,7 @@ export function useDropIntentTarget(
         // enclosing split claim the drop. Other containers keep their seams.
         cedes: (point) =>
           latest.current.strategyId === 'stack' &&
+          !latest.current.isFlow &&
           !splits &&
           childRectsForContainer(el).some(
             ({ rect: r }) =>
