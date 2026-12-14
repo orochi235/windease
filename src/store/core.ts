@@ -40,6 +40,8 @@ export interface StoreCore {
    *  nothing has written since: a child registered into one is part of the
    *  build, not an arrival, so `show: 'dropped'` leaves the declared tab. */
   readonly populating: Set<NodeId>;
+  /** The lifecycle listeners attached to the store's registered nodes. */
+  readonly lifecycleSubscriptions: Map<NodeId, () => void>;
   readonly successorPolicy: SuccessorPolicy | undefined;
   /** `getPinnedIndex` bound once, for the pin-routing helpers in `pinning.ts`. */
   readonly pinnedIndexOf: (id: NodeId) => number | null;

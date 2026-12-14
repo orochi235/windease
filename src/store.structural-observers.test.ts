@@ -238,6 +238,43 @@ describe('Store structural observers', () => {
     ]);
   });
 
+  it.each(['show', 'hide'] as const)(
+    'delivers lifecycle events in order through a reentrant %s',
+    (action) => {
+      const store = new Store();
+      const node = createNode({ id: id('pane') });
+      const next = action === 'show' ? 'visible' : 'hidden';
+      const calls: string[] = [];
+      let armed = false;
+      node.lifecycle.subscribe((state) => {
+        if (!armed) return;
+        calls.push(`machine ${state}`);
+        if (state !== next) return;
+        if (action === 'show') store.hideNode(node.id);
+        else store.showNode(node.id);
+      });
+      store.registerNode(node);
+      store.showNode(node.id);
+      if (action === 'show') store.hideNode(node.id);
+      store.events.on('node.transitioned', ({ id, machine, from, to }) => {
+        if (id === node.id && machine === 'lifecycle') calls.push(`${from} → ${to}`);
+      });
+      armed = true;
+
+      if (action === 'show') store.showNode(node.id);
+      else store.hideNode(node.id);
+
+      const original = action === 'show' ? 'hidden' : 'visible';
+      expect(calls).toEqual([
+        `${original} → ${next}`,
+        `machine ${next}`,
+        `${next} → ${original}`,
+        `machine ${original}`,
+      ]);
+      expect(store.getNodeTruth(node.id)?.lifecycle.state).toBe(original);
+    },
+  );
+
   it('keeps focus and stack selection when a hide listener reopens the pane', () => {
     const store = new Store();
     const stack = zone('', { activeId: 'b', fallback: 'next' });

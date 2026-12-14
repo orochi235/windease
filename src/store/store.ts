@@ -101,6 +101,7 @@ export class Store {
       pendingStructuralFlush: false,
       turning: new Map(),
       populating: new Set(),
+      lifecycleSubscriptions: new Map(),
       successorPolicy: options.successorPolicy ?? options.chooseSuccessor,
       pinnedIndexOf: (id) => this.getPinnedIndex(id),
     };
