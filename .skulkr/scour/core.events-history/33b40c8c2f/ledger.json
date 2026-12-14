@@ -201,6 +201,17 @@
    "at": "2026-12-14T19:37:19.095Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5101726,
+   "minutes": 2.8552333333333335,
+   "at": "2026-12-14T20:57:42.485Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -427,7 +438,8 @@
     14,
     15,
     16,
-    17
+    17,
+    18
    ],
    "sources": {
     "codex": [
@@ -444,7 +456,8 @@
      14,
      15,
      16,
-     17
+     17,
+     18
     ]
    },
    "fix": [
@@ -1592,14 +1605,16 @@
     11,
     14,
     15,
-    16
+    16,
+    18
    ],
    "sources": {
     "codex": [
      11,
      14,
      15,
-     16
+     16,
+     18
     ]
    }
   },
@@ -2108,13 +2123,79 @@
      17
     ]
    }
+  },
+  {
+   "id": "D81",
+   "claim": "An insert preview places the dragged pane past its anchor when the drop will prune the source group",
+   "where": "src/layout-node-adapter.ts:304 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A strip contains an autoPrune group with sole child X, then panes B and C. Drag X to the seam before B. The engine reports visible seam 1 from the current outer order. The preview removes the emptied group and splices at 1, drawing B, X, C. The commit inserts X before B and then prunes the group, leaving X, B, C.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "the insertion seam is applied after its preceding slot was removed",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "An insertion preview draws a trailing hidden pane's reveal handle on the wrong side of the inserted pane",
+   "where": "src/layout-node-adapter.ts:308 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A strip with resizeMode 'neighbor' and overshoot 'hide' contains visible A followed by hidden H. Drag X from another container onto the explicit seam after A. The commit translates that seam to immediately after A and produces A, X, H. The preview keeps H at visible slot 1 because the insertion ties its old gap, drawing its reveal handle between A and X instead of after X.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "a visible gap alone loses the underlying child-order anchor",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "A preview within the same container can move panes while the host reports that no preview is active",
+   "where": "src/layout-node-adapter.ts:327 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "Reorder two panes with known sizes in a shelf using its default input order. The adapter splices the dragged pane before calling the strategy, so the shelf draws the new order. Shelf supplies no isPreview flag and the adapter only infers it for incoming panes. ContainerHost consequently reports false, and React omits its active preview and source markers even though the preview moved the panes.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "line",
+   "cause": "fallback preview flag is gated on crossing a container boundary",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1359,
  "firstArea": "core_2",
- "reviewAt": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
+ "reviewAt": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
  "fixMoves": [
   {
    "run": 19,
@@ -2142,6 +2223,13 @@
    "after": 17,
    "from": "bfd5c159017ed7519e9ef5b01de83bb9e141ab8a",
    "to": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
+   "changed": true
+  },
+  {
+   "run": 88,
+   "after": 17,
+   "from": "185a78fb9f948a4f7895a0141eeb9c0e0ef1fbd2",
+   "to": "f57ce1ddfb62b559c67d5a66f04442f10184363a",
    "changed": true
   }
  ],
@@ -2189,6 +2277,51 @@
    "after": 12,
    "from": "bfd5c159017ed7519e9ef5b01de83bb9e141ab8a",
    "to": "bfd5c159017ed7519e9ef5b01de83bb9e141ab8a",
+   "changed": false
+  },
+  {
+   "id": "D64",
+   "run": null,
+   "verdict": "fixed",
+   "after": 17,
+   "from": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
+   "to": "185a78fb9f948a4f7895a0141eeb9c0e0ef1fbd2",
+   "changed": true
+  },
+  {
+   "id": "D65",
+   "run": null,
+   "verdict": "fixed",
+   "after": 17,
+   "from": "185a78fb9f948a4f7895a0141eeb9c0e0ef1fbd2",
+   "to": "185a78fb9f948a4f7895a0141eeb9c0e0ef1fbd2",
+   "changed": false
+  },
+  {
+   "id": "D69",
+   "run": null,
+   "verdict": "fixed",
+   "after": 17,
+   "from": "185a78fb9f948a4f7895a0141eeb9c0e0ef1fbd2",
+   "to": "185a78fb9f948a4f7895a0141eeb9c0e0ef1fbd2",
+   "changed": false
+  },
+  {
+   "id": "D8",
+   "run": null,
+   "verdict": "fixed",
+   "after": 18,
+   "from": "f57ce1ddfb62b559c67d5a66f04442f10184363a",
+   "to": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
+   "changed": false
+  },
+  {
+   "id": "D58",
+   "run": null,
+   "verdict": "fixed",
+   "after": 18,
+   "from": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
+   "to": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
    "changed": false
   }
  ]
