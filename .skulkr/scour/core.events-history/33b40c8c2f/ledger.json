@@ -1,0 +1,615 @@
+{
+ "area": "core.events-history",
+ "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+ "files": [
+  "src/errors.ts",
+  "src/events.ts",
+  "src/fsm.ts",
+  "src/gesture-dom.ts",
+  "src/gesture.ts",
+  "src/guide/Draft.tsx",
+  "src/guide/demos.css",
+  "src/guide/demos.tsx",
+  "src/guide/draft.css",
+  "src/history.ts",
+  "src/index.ts",
+  "src/layout-node-adapter.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "claude",
+   "kind": "review",
+   "file": "reviews/01-claude.md",
+   "costUsd": 0.6887682,
+   "minutes": 1.0864,
+   "at": "2026-12-14T01:27:16.771Z",
+   "findings": 2
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.39943019999999996,
+   "minutes": 1.7017166666666665,
+   "at": "2026-12-14T01:32:06.248Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.4085052,
+   "minutes": 1.8499333333333334,
+   "at": "2026-12-14T01:33:57.357Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.4115784,
+   "minutes": 1.9740833333333332,
+   "at": "2026-12-14T01:37:45.782Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 14
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.4215774,
+   "minutes": 1.7932333333333335,
+   "at": "2026-12-14T01:39:33.501Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 15
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "The documented serialize/deserialize pairing makes undo stick on one step and kills redo",
+   "where": "src/history.ts:12 (HistoryController class doc; `commit`)",
+   "severity": "high",
+   "scenario": "the class doc says \"pair it with `serialize`/`deserialize` to get history over a `Store`\", and the guide (src/guide/09-05-undo.stories.mdx) wires it as `store.subscribe(() => history.push(serialize(store)))` plus `undo() { deserialize(store, history.undo()) }`. `deserialize(store, snap)` hydrates in place through `unregisterNode`/`registerNode` (src/snapshot.ts:721-736), which notifies subscribers, so the subscriber pushes the restored snapshot. With stack [A,B,C] at cursor 2: undo → cursor 1, returns B; hydrate → push(B') truncates the redo tail → stack [A,B,B'], cursor 2. The next undo returns B again, forever. Redo is never possible. Expected: undo walks back to A, and redo works. HistoryController has no way to tell a restore apart from a user edit (no suppress/\"applying\" flag), and the doc doesn't warn about it.",
+   "fix": [
+    "src/history.ts",
+    "src/guide/09-05-undo.stories.mdx"
+   ],
+   "size": "function",
+   "cause": "restore re-enters push; no reentrancy guard or documented suppression",
+   "confidence": "likely",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "claude": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Gesture.release reports `onEnd('commit')` when the commit threw",
+   "where": "src/gesture.ts:121-128 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "`commit(target)` throws, for example a `store.split` that raises `NoSpaceError`/`LockedError`, or a move the strategy rejects. The `finally` runs `this.end('commit')`, so `onEnd` gets `'commit'` and the trace has no cancel line. A host that uses `onEnd('commit')` to announce success or clear state treats a failed drop as committed. Under `undo.transact`, the store's `transaction.end` carries `threw: true`, but the gesture's own end doesn't. Expected: a throw ends the gesture as `'cancel'` (or with a distinct outcome) and still rethrows.",
+   "size": "function",
+   "cause": "finally hard-codes 'commit'",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "claude": [
+     1
+    ],
+    "codex": [
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "src/gesture.ts"
+   ]
+  },
+  {
+   "id": "D3",
+   "claim": "Sending an event named \"constructor\" that no state configures resolves through the prototype chain and can corrupt the machine's state",
+   "where": "src/fsm.ts:39 (Machine.send)",
+   "severity": "medium",
+   "scenario": "Define an ordinary two-state machine with an event union containing 'constructor' and leave that event unconfigured in the initial state's object-literal row. Machine.can('constructor') erroneously answers true and send('constructor') sets state to the inherited Object constructor. An unconfigured event should return false and leave the state alone.",
+   "size": "function",
+   "cause": "transition lookup accepts inherited properties",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "src/fsm.ts"
+   ]
+  },
+  {
+   "id": "D4",
+   "claim": "The emitter keeps an empty listener bucket for every event name after its last listener unsubscribes, so memory grows without bound",
+   "where": "src/events.ts:22 (TypedEmitter.on)",
+   "severity": "medium",
+   "scenario": "Use the default string-keyed emitter for per-document change events on a long-lived host. Open and close documents with distinct identifiers, unsubscribing when each closes. The emitter keeps each distinct event name and empty Set indefinitely. It should reclaim the bucket when its last listener leaves.",
+   "size": "function",
+   "cause": "unsubscribe removes the callback but keeps its map entry",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "src/events.ts"
+   ]
+  },
+  {
+   "id": "D5",
+   "claim": "Replacing a listener while an emission is running can call that listener more than once in the same emission",
+   "where": "src/events.ts:30 (TypedEmitter.emit)",
+   "severity": "medium",
+   "scenario": "A one-shot change callback unsubscribes itself and re-registers the same callback to wait for another change. The live Set iterator visits the re-added callback again during the same emit. Repeating that subscription pattern hangs dispatch. A subscription added during dispatch should wait for a later emission.",
+   "size": "function",
+   "cause": "dispatch iterates subscriptions as they are mutated",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "src/events.ts"
+   ]
+  },
+  {
+   "id": "D6",
+   "claim": "Release commits the target even when its permission was revoked after the gesture armed, because the check is not repeated at release",
+   "where": "src/gesture.ts:114 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A seam arms a pane while it can be closed. The application adds a destroy lock before the user releases, with no intervening pointermove. The built-in affordance's permits callback would now refuse the pane, but release invokes commitBury and reaches a LockedError from the store. Release should recheck the armed target before invoking the commit.",
+   "size": "function",
+   "cause": "release trusts the permission verdict from the last offer",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/gesture.ts",
+    "src/layout/seam-bury.ts"
+   ]
+  },
+  {
+   "id": "D7",
+   "claim": "Canceling synchronously inside the commit fires onEnd twice",
+   "where": "src/gesture.ts:127 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A host's commit unregisters the target and a synchronous node.unregistered listener cancels any active gesture that targeted that node. The commit is still active, so cancel emits onEnd('cancel'). Release then emits onEnd('commit') for the same gesture. The callback contract promises one end per gesture.",
+   "size": "design",
+   "cause": "release finalizes unconditionally after a callback that can end the gesture",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "src/gesture.ts"
+   ]
+  },
+  {
+   "id": "D8",
+   "claim": "A pointer event whose propagation was stopped never reaches the window-level release fallback, so the gesture never releases",
+   "where": "src/gesture-dom.ts:41 (watchRelease)",
+   "severity": "medium",
+   "scenario": "After losing pointer capture, a drag ends over an app widget whose pointerup handler stops propagation. DragController and pointerDrag use watchRelease with its default bubbling listener, so the release never reaches either the source element or the fallback and the session remains active.",
+   "size": "function",
+   "cause": "the fallback listens after descendant event handlers",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/gesture-dom.ts",
+    "src/react/dnd/pointerDrag.ts"
+   ]
+  },
+  {
+   "id": "D9",
+   "claim": "Pressing Escape inside a focused widget can leave the gesture active instead of canceling it",
+   "where": "src/gesture-dom.ts:16 (cancelOnEscape)",
+   "severity": "medium",
+   "scenario": "A drag is active while focus remains in an editor that consumes Escape with stopPropagation. The window bubbling listener never sees Escape, despite the documented guarantee that cancellation works wherever focus is.",
+   "size": "line",
+   "cause": "Escape listener runs in the bubble phase",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "A store transaction that makes no changes still pushes a duplicate undo step and clears the redo stack",
+   "where": "src/history.ts:80 (HistoryController.endTransaction)",
+   "severity": "medium",
+   "scenario": "Wire history to transaction.begin and transaction.end as in src/store.policies.test.ts, undo an edit, then run a transaction whose guarded callback returns without changing anything. endTransaction commits an identical snapshot, immediately discarding the redo entry and recording an undo step with no visible effect.",
+   "size": "design",
+   "cause": "transaction end commits without detecting whether the snapshot changed",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "src/history.ts",
+    "src/guide/09-05-undo.stories.mdx",
+    "docs/concepts.md"
+   ]
+  },
+  {
+   "id": "D11",
+   "claim": "The first-tree demo hides type errors in the copyable example shown beside it",
+   "where": "src/guide/demos.tsx:8 (FirstTree)",
+   "severity": "medium",
+   "scenario": "Paste the chapter's displayed App into a TypeScript project. Its Panel ids are plain strings, while CommonBindingProps requires NodeId. The demo uses asNodeId for both ids and therefore renders without exposing the snippet's type error.",
+   "fix": [
+    "src/guide/01-02-first-tree.stories.mdx",
+    "src/guide/demos.tsx"
+   ],
+   "size": "function",
+   "cause": "rendered demo and displayed source are maintained separately",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "The preview of a pane moving into another container drops that pane's sizing hints",
+   "where": "src/layout-node-adapter.ts:136 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Preview moving a pane with hints.preferredSize from another container onto a shelf with space. The adapter passes only the destination's children to withPreviewItem, which inserts a ghost with only an id. The shelf reports the pane unplaced and previews the old layout. After dropping, it places the pane using its carried preferred size and can reflow the rest of the shelf.",
+   "fix": [
+    "src/layout/preview-items.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "the adapter synthesizes an id-only item for a source already available in the store",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Calling one subscription's unsubscribe can remove a different event subscription",
+   "where": "src/events.ts:21 (TypedEmitter.on)",
+   "severity": "medium",
+   "scenario": "Two owners subscribe the same shared callback to an event. Disposing one owner deletes the Set entry, so the other owner stops receiving events despite still holding an active subscription. An old disposer can also delete that callback after it is subscribed again.",
+   "fix": [
+    "src/events.ts"
+   ],
+   "size": "design",
+   "cause": "registration lifetime is keyed by callback identity",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "A transit subscriber that throws can leave a node detached between its old and new parent",
+   "where": "src/fsm.ts:44 (Machine.send)",
+   "severity": "high",
+   "scenario": "Subscribe to a node's transit machine to update another component, and have the callback throw when it sees 'claiming'. During moveNode the old parent has already lost the child when this notification runs. The throw stops the move before membership or the destination order is updated, leaving the child pointing at a parent that no longer lists it.",
+   "fix": [
+    "src/fsm.ts"
+   ],
+   "size": "function",
+   "cause": "observer exceptions escape after a transition mutates state",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Undo/redo return undefined both for a stored undefined snapshot and for exhausted history, so callers cannot tell them apart",
+   "where": "src/history.ts:47 (HistoryController.undo and redo)",
+   "severity": "low",
+   "scenario": "An editor stores the selected item as HistoryController<string | undefined>, where undefined means no selection. After pushing undefined and then an item ID, undo advances to the deselected entry but returns the same sentinel as an unavailable undo. A consumer using the return result to decide whether to restore leaves the item selected while the history cursor has advanced.",
+   "fix": [
+    "src/history.ts"
+   ],
+   "size": "design",
+   "cause": "a valid snapshot value doubles as the absence sentinel",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "InvariantViolationError's documentation classifies rejected caller input as an invariant violation",
+   "where": "src/errors.ts:220 (InvariantViolationError)",
+   "severity": "low",
+   "scenario": "A caller passes a placement patch containing pinned, which the public record type permits. patchPlacement rejects it with InvariantViolationError and code pinned-reserved before any invariant is broken. An error handler following this class's documentation would report a library fault for an invalid caller operation.",
+   "fix": [
+    "src/errors.ts"
+   ],
+   "size": "line",
+   "cause": "the class documentation describes only internal invariant failures",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Offering an equivalent target changes the announcement without notifying subscribers",
+   "where": "src/gesture.ts:106 (Gesture.offer)",
+   "severity": "medium",
+   "scenario": "A custom drop target uses same to compare destination IDs and describe to announce the destination plus the insertion position. Moving within the same destination offers a new target value and changes Gesture.state().message, but the useGesture subscriber never receives the change. React continues to announce the old position until the target identity changes or the gesture ends.",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "size": "function",
+   "cause": "state notifications are suppressed based solely on target identity",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Capability errors tell hosts to recreate nodes that could be promoted in place",
+   "where": "src/errors.ts:87 (CapabilityMissingError)",
+   "severity": "low",
+   "scenario": "A host tries to attach children to an existing leaf and checks the public error documentation after the container capability check fails. The documentation says the capabilities are fixed at construction and directs the host to createNode. Store.ensureContainer supports promoting that existing node while preserving its ID and position.",
+   "fix": [
+    "src/errors.ts"
+   ],
+   "size": "line",
+   "cause": "the error documentation predates container promotion",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "A disarm callback that throws can stop gesture cleanup from running",
+   "where": "src/gesture.ts:141 (Gesture.end)",
+   "severity": "medium",
+   "scenario": "A custom seam uses onArm to update the pane marker and onEnd to remove its window pointer and Escape listeners. The host's disarm callback throws when updating a pane already removed during commit. Gesture.end has already made the gesture idle but skips onEnd, leaving the window listeners installed. Calling cancel afterwards does nothing because the gesture is idle.",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "size": "function",
+   "cause": "teardown callbacks run without guaranteeing onEnd",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "The window-level release fallback misses the release when pointer capture is lost, so the gesture never ends",
+   "where": "src/gesture-dom.ts:43 (watchRelease)",
+   "severity": "medium",
+   "scenario": "A drag starts, its source element loses capture during a rerender, and the user releases over a widget that stops pointerup propagation. Both DragController's safety net and pointerDrag's window watcher use the default bubble phase. Neither sees the release, leaving the drag active and blocking a new one. The fallback should see the watched pointer's release before the widget handles it.",
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "release watchers depend on bubbling",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "CapabilityMissingError's documentation names the wrong error for a parent that is not a container",
+   "where": "src/errors.ts:85 (CapabilityMissingError)",
+   "severity": "low",
+   "scenario": "A host follows the exported class documentation and catches CapabilityMissingError when adding a child to an existing leaf. Store.registerNode throws InvariantViolationError with code \"parent-not-container\", so the host's documented catch misses the expected user error. The documented example and the thrown error should agree.",
+   "size": "line",
+   "cause": "class documentation names a path using another error class",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "core",
+ "lines": 1359,
+ "firstArea": "core_2"
+}

@@ -1,0 +1,345 @@
+{
+ "run": 19,
+ "areas": [
+  {
+   "area": "core.events-history",
+   "ledgerCommit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+   "size": 20,
+   "batches": [
+    {
+     "n": 1,
+     "on": "98bf8254011f09811459814788726cfc3bcb78f0",
+     "defects": [
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts",
+        "src/layout/seam-bury.ts"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": true,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/errors.ts"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/errors.ts"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/errors.ts"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/events.ts"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/events.ts"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/events.ts"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts",
+        "src/gesture-dom.ts",
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts",
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/fsm.ts"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/fsm.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed 6534a730b7 (guided)",
+       "sha": "6534a730b7"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] (scour): fixed 6534a730b7 (guided)",
+       "sha": "6534a730b7"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] (scour): fixed 6534a730b7 (guided)",
+       "sha": "6534a730b7"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] (scour): fixed 6534a730b7 (guided)",
+       "sha": "6534a730b7"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed 6534a730b7 (guided)",
+       "sha": "6534a730b7"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed 6534a730b7 (guided)",
+       "sha": "6534a730b7"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] (scour): fixed 6534a730b7 (guided)",
+       "sha": "6534a730b7"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] (scour): fixed 6534a730b7 (guided)",
+       "sha": "6534a730b7"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] (scour): fixed 6534a730b7 (guided)",
+       "sha": "6534a730b7"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] (scour): fixed 6534a730b7 (guided)",
+       "sha": "6534a730b7"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] (scour): fixed 6534a730b7 (guided)",
+       "sha": "6534a730b7"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed 6534a730b7 (guided)",
+       "sha": "6534a730b7"
+      },
+      {
+       "id": "D8",
+       "verdict": "not fixed",
+       "line": "[D8] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D20",
+       "verdict": "not fixed",
+       "line": "[D20] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] (scour): fixed 6534a730b7 (guided)",
+       "sha": "6534a730b7"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed 6534a730b7 (guided)",
+       "sha": "6534a730b7"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour19-core.events-history-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 5.3288,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "86c6b052d48615b0880b755d52fb4fe89147cdc0",
+     "defects": [
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/history.ts",
+        "src/guide/09-05-undo.stories.mdx"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/history.ts",
+        "src/guide/09-05-undo.stories.mdx",
+        "docs/concepts.md"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/guide/01-02-first-tree.stories.mdx",
+        "src/guide/demos.tsx"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/layout/preview-items.ts",
+        "src/layout-node-adapter.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] (scour): fixed dbc089a7b7 (guided)",
+       "sha": "dbc089a7b7"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] (scour): fixed dbc089a7b7 (guided)",
+       "sha": "dbc089a7b7"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] (scour): fixed dbc089a7b7 (guided)",
+       "sha": "dbc089a7b7"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] (scour): fixed dbc089a7b7 (guided)",
+       "sha": "dbc089a7b7"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour19-core.events-history-b2",
+     "verify": {
+      "ok": true,
+      "files": 17,
+      "testFiles": {
+       "failed": 0,
+       "passed": 177,
+       "total": 177
+      },
+      "tip": "b010b8ee62e02cf7e79ea7aa0246d2df99d89121"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 105.42581666666666,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "98bf8254011f09811459814788726cfc3bcb78f0",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-14T05:36:06.433Z"
+ },
+ "started": "2026-12-14T05:30:46.682Z",
+ "relanded": "2026-12-14T07:21:32.064Z",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 0,
+   "ok": false,
+   "why": "its last gate names no failure of its own",
+   "at": "2026-12-14T06:39:44.511Z"
+  },
+  {
+   "attempt": 1,
+   "failures": 0,
+   "ok": false,
+   "why": "its last gate names no failure of its own",
+   "at": "2026-12-14T07:20:33.477Z"
+  }
+ ]
+}
