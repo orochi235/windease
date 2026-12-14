@@ -1,6 +1,7 @@
-import { render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
+import { FakeClock } from '../../test-utils/fake-clock.js';
 import { Container } from '../Container.js';
 import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
@@ -15,8 +16,7 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-function makeStore(): Store {
-  const s = new Store();
+function makeStore(s = new Store(), panels = ['a', 'b']): Store {
   const z = asNodeId('z');
   s.registerNode(
     createNode({
@@ -26,7 +26,7 @@ function makeStore(): Store {
     }),
   );
   s.showNode(z);
-  for (const c of ['a', 'b']) {
+  for (const c of panels) {
     const nid = asNodeId(c);
     s.registerNode(createNode({ kind: 'panel', focus: true, id: nid, parentId: z }));
     s.showNode(nid);
@@ -40,6 +40,7 @@ function tree(store: Store) {
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
         <GeometryProvider>
           <FocusProvider>
+            <button type="button">Workspace toolbar</button>
             <Container parentId={asNodeId('z')} chrome={{}} viewport={{ w: 200, h: 100 }} />
           </FocusProvider>
         </GeometryProvider>
@@ -49,6 +50,59 @@ function tree(store: Store) {
 }
 
 describe('keymap', () => {
+  it('starts keyboard navigation from the focused wrapper during publication dwell', () => {
+    const clock = new FakeClock();
+    const store = makeStore(
+      new Store({ clock, throttle: { notifyMs: 10, dwell: { focus: 150 } } }),
+      ['a', 'b', 'c'],
+    );
+    store.focusNode(asNodeId('a'));
+    store.flushNow();
+    const { container } = render(tree(store));
+    const second = container.querySelector<HTMLElement>('[data-node="b"]')!;
+    act(() => second.focus());
+    expect(store.focusedId).toBe(asNodeId('a'));
+    expect(store.focusedIdTruth).toBe(asNodeId('b'));
+    fireEvent.keyDown(second, { key: 'ArrowRight' });
+    expect(store.focusedIdTruth).toBe(asNodeId('c'));
+  });
+
+  it('ignores Shift+Arrow on a nonfocusable wrapper', () => {
+    const store = makeStore();
+    const group = asNodeId('group');
+    const zone = asNodeId('z');
+    store.registerNode(createNode({ kind: 'group', id: group, parentId: zone }));
+    store.showNode(group);
+    store.focusNode(asNodeId('a'));
+    const { container } = render(tree(store));
+    const wrapper = container.querySelector<HTMLElement>('[data-node="group"]')!;
+    act(() => wrapper.focus());
+    fireEvent.keyDown(wrapper, { key: 'ArrowRight', shiftKey: true });
+    expect(store.getNodeTruth(zone)?.container?.childOrder).toEqual(['a', 'b', 'group']);
+    expect(store.focusedIdTruth).toBe(asNodeId('a'));
+  });
+
+  it('leaves a workspace toolbar focused after an unrelated store update', async () => {
+    const store = makeStore();
+    store.focusNode(asNodeId('a'));
+    const { getByRole } = render(tree(store));
+    const toolbar = getByRole('button', { name: 'Workspace toolbar' });
+    act(() => toolbar.focus());
+    await act(async () => store.setMeta(asNodeId('b'), { title: 'Renamed' }));
+    expect(document.activeElement).toBe(toolbar);
+  });
+
+  it('moves focus from content to its wrapper when F6 has only one destination', () => {
+    const store = makeStore(new Store(), ['a']);
+    store.focusNode(asNodeId('a'));
+    const { container } = render(tree(store));
+    const wrapper = container.querySelector<HTMLElement>('[data-node="a"]')!;
+    const input = wrapper.appendChild(document.createElement('input'));
+    act(() => input.focus());
+    fireEvent.keyDown(input, { key: 'F6' });
+    expect(document.activeElement).toBe(wrapper);
+  });
+
   it('ArrowRight on a wrapper moves focus', async () => {
     const store = makeStore();
     store.focusNode(asNodeId('a'));

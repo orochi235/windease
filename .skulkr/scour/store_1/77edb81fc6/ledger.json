@@ -196,6 +196,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D35"
    }
   },
   {
@@ -228,7 +232,11 @@
      1
     ]
    },
-   "firstOccasion": 2
+   "firstOccasion": 2,
+   "movedTo": {
+    "area": "store_2",
+    "id": "D36"
+   }
   },
   {
    "id": "D6",
@@ -344,6 +352,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D37"
    }
   },
   {
@@ -364,6 +376,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D38"
    }
   },
   {
@@ -624,6 +640,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D39"
    }
   },
   {
@@ -647,6 +667,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D40"
    }
   },
   {
@@ -666,6 +690,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D41"
    }
   },
   {
@@ -691,6 +719,10 @@
      2,
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D42"
    }
   },
   {
@@ -714,6 +746,10 @@
     "codex": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D43"
    }
   },
   {
@@ -779,6 +815,10 @@
      3,
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D44"
    }
   },
   {
@@ -864,6 +904,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D45"
    }
   },
   {
@@ -959,7 +1003,11 @@
    "fix": [
     "src/store/move/move-nodes.ts",
     "src/store/move/reorder.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "store_2",
+    "id": "D46"
+   }
   },
   {
    "id": "D38",
@@ -1078,6 +1126,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D47"
    }
   },
   {
@@ -1104,6 +1156,10 @@
      6,
      7
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D48"
    }
   },
   {
@@ -1126,6 +1182,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D49"
    }
   },
   {
@@ -1315,6 +1375,10 @@
      6,
      7
     ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D50"
    }
   }
  ],
@@ -1361,13 +1425,20 @@
   "lines": 2244
  },
  "lines": 1383,
- "reviewAt": "9e227dea9460d494aef85508c58163d23734ad69",
+ "reviewAt": "90852c4d5382e9c067cf88867d2568106c7fe6db",
  "fixMoves": [
   {
    "run": 36,
    "after": 4,
    "from": "77edb81fc61138432414a376b43f93d82123aabf",
    "to": "9e227dea9460d494aef85508c58163d23734ad69",
+   "changed": true
+  },
+  {
+   "run": 58,
+   "after": 7,
+   "from": "9e227dea9460d494aef85508c58163d23734ad69",
+   "to": "90852c4d5382e9c067cf88867d2568106c7fe6db",
    "changed": true
   }
  ]

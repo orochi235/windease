@@ -17,7 +17,6 @@ import { childRectsForContainer } from '../dnd/insertionIndex.js';
 import {
   accessibleName,
   type ChildOrderCommit,
-  elementScale,
   type FitMode,
   type NodeId,
   type Rect,
@@ -28,6 +27,7 @@ import {
 
 export type { DropIntentContext } from './dnd/useDropIntentTarget.js';
 
+import { contentRectMapper } from '../view-dom.js';
 import { buryArmed, clickRaiseHandler } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
 import { DragContext } from './dnd/DragProvider.js';

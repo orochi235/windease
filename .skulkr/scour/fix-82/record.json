@@ -1,0 +1,160 @@
+{
+ "run": 82,
+ "areas": [
+  {
+   "area": "react.gesture-binding",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 9,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
+     "defects": [
+      {
+       "id": "D75",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D76",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D77",
+       "recurrent": false,
+       "files": [
+        "src/react/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/domFocusAdapter.ts"
+       ]
+      },
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      },
+      {
+       "id": "D85",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D75",
+       "verdict": "fixed",
+       "line": "[D75] (scour): fixed cdc9363ce9 (guided)",
+       "sha": "cdc9363ce9"
+      },
+      {
+       "id": "D76",
+       "verdict": "fixed",
+       "line": "[D76] (scour): fixed cdc9363ce9 (guided)",
+       "sha": "cdc9363ce9"
+      },
+      {
+       "id": "D77",
+       "verdict": "fixed",
+       "line": "[D77] (scour): fixed cdc9363ce9 (guided)",
+       "sha": "cdc9363ce9"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] (scour): fixed cdc9363ce9 (guided)",
+       "sha": "cdc9363ce9"
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] (scour): fixed cdc9363ce9 (guided)",
+       "sha": "cdc9363ce9"
+      },
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "[D81] (scour): fixed cdc9363ce9 (guided)",
+       "sha": "cdc9363ce9"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] (scour): fixed cdc9363ce9 (guided)",
+       "sha": "cdc9363ce9"
+      },
+      {
+       "id": "D85",
+       "verdict": "fixed",
+       "line": "[D85] (scour): fixed cdc9363ce9 (guided)",
+       "sha": "cdc9363ce9"
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] (scour): fixed cdc9363ce9 (guided)",
+       "sha": "cdc9363ce9"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour82-react.gesture-binding-b1",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "testFiles": {
+       "failed": 0,
+       "passed": 59,
+       "total": 59
+      },
+      "tip": "60c3735d6c71cc5b4f4ca5a77eda5adc107bd92b"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 4.547783333333333,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:11:26.090Z"
+}

@@ -17,7 +17,8 @@ import { useCommittedOptions, useDropRegistration } from './useDropTarget.js';
 /** What a `dropIntent` callback is handed. The container has already measured
  *  and inferred the axis; the callback only decides what the drop means. */
 export interface DropIntentContext {
-  /** Direct children in DOM order, with the dragged node removed. A strategy
+  /** Direct children with the dragged node removed, in the order used for
+   *  insertion. An order-managed flow Zone uses store order. A strategy
    *  that withholds children (other pages, hidden tabs) draws fewer than are
    *  visible, while an `insert` index counts every visible child: pass a seam
    *  counted among these through `visibleIndex`. */
@@ -46,6 +47,8 @@ export interface DropIntentTargetOptions {
   /** No strategy places these children — CSS does — so the axis is read off
    *  the arrangement produced. */
   isFlow?: boolean | undefined;
+  /** Store order when a flow Zone uses CSS order without moving DOM nodes. */
+  flowOrder?: ReadonlyMap<NodeId, number> | undefined;
   stackOnDrop?: boolean | undefined;
   splitOnDrop?: boolean | undefined;
   dropIntent?: ((ctx: DropIntentContext) => DropIntent | undefined) | undefined;
@@ -187,6 +190,7 @@ export function useDropIntentTarget(
             dropIntent,
             cellAt,
             sticky,
+            flowOrder,
           } = latest.current;
           const box = el.getBoundingClientRect();
           const scale = elementScale(el);
@@ -223,7 +227,7 @@ export function useDropIntentTarget(
                     .map(({ id, element }) => [id, measuredChild(element, false)]),
                 )
               : undefined;
-          const rects = transformed
+          const measured = transformed
             ? original.children.map(({ id, rect }) => {
                 const live = liveSticky?.get(id);
                 const inset = sticky?.get(id as NodeId);
@@ -245,6 +249,13 @@ export function useDropIntentTarget(
                 };
               })
             : original.children;
+          const rects = flowOrder
+            ? [...measured].sort(
+                (a, b) =>
+                  (flowOrder.get(a.id as NodeId) ?? Infinity) -
+                  (flowOrder.get(b.id as NodeId) ?? Infinity),
+              )
+            : measured;
           // Skip the source itself for same-parent previews.
           const sourceId = controller.state()?.draggingId;
           if (cellAt && sourceId && !dropIntent) {

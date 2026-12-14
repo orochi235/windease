@@ -98,8 +98,10 @@ export class Store {
       txnDepth: 0,
       callbackDepth: 0,
       structuralCallbackDepth: null,
+      pendingStructuralFlush: false,
       turning: new Map(),
       populating: new Set(),
+      lifecycleSubscriptions: new Map(),
       successorPolicy: options.successorPolicy ?? options.chooseSuccessor,
       pinnedIndexOf: (id) => this.getPinnedIndex(id),
     };
@@ -345,6 +347,11 @@ export class Store {
     return turn.tick(this.#c, now);
   }
 
+  /** @internal Whether a turn driver has a frame to schedule. */
+  hasPendingTurns(): boolean {
+    return this.#c.turning.size > 0;
+  }
+
   /** @internal Read the settled hint for a history snapshot. */
   getCommittedTurn(id: NodeId): number | undefined {
     return turn.getCommittedTurn(this.#c, id);
@@ -541,12 +548,18 @@ export class Store {
 
   /**
    * Publish every pending change synchronously, bypassing `notifyMs`,
-   * dwell, and stagger alike. Subscribers are notified before this returns.
+   * dwell, and stagger alike. During a move or unregister, a flush requested
+   * by a synchronous observer waits until the enclosing structural change
+   * finishes. Otherwise subscribers are notified before this returns.
    *
    * Use at a synchronization point where pending latency is unwanted — an
    * explicit user gesture that must feel immediate, or a test assertion.
    */
   flushNow(): void {
+    if (this.#c.structuralCallbackDepth !== null) {
+      this.#c.pendingStructuralFlush = true;
+      return;
+    }
     this.#c.publisher.flushNow();
   }
 

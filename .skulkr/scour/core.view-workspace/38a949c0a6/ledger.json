@@ -75,6 +75,39 @@
    "at": "2026-12-14T19:12:41.179Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4262102,
+   "minutes": 1.8141500000000002,
+   "at": "2026-12-14T19:53:26.424Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4063799,
+   "minutes": 1.5376666666666667,
+   "at": "2026-12-14T19:54:58.897Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.44631070000000006,
+   "minutes": 1.7884833333333334,
+   "at": "2026-12-14T19:56:46.350Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -100,7 +133,10 @@
     3,
     4,
     5,
-    6
+    6,
+    7,
+    8,
+    9
    ],
    "sources": {
     "codex": [
@@ -109,7 +145,10 @@
      3,
      4,
      5,
-     6
+     6,
+     7,
+     8,
+     9
     ]
    }
   },
@@ -300,13 +339,15 @@
    "sightings": [
     1,
     3,
-    6
+    6,
+    7
    ],
    "sources": {
     "codex": [
      1,
      3,
-     6
+     6,
+     7
     ]
    },
    "fix": [
@@ -842,18 +883,21 @@
    "severity": "low",
    "scenario": "A host obtains an initial view from `fitView` while its frame is still zero-sized, then updates `view.x` to pan. The assignment typechecks, but throws in a module because the empty-frame result is the frozen identity object. The same assignment works after measurement. Likewise, assigning to the result of `elementScale(el)` throws at unit scale and works at ordinary non-unit scales.",
    "fix": [
-    "src/view-dom.ts"
+    "src/view-dom.ts",
+    "src/view.ts"
    ],
    "size": "design",
    "cause": "frozen objects asserted as mutable types",
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5
+    5,
+    9
    ],
    "sources": {
     "codex": [
-     5
+     5,
+     9
     ]
    }
   },
@@ -938,13 +982,20 @@
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6
+    6,
+    8,
+    9
    ],
    "sources": {
     "codex": [
-     6
+     6,
+     8,
+     9
     ]
-   }
+   },
+   "fix": [
+    "src/workspace.ts"
+   ]
   },
   {
    "id": "D36",
@@ -983,18 +1034,240 @@
      6
     ]
    }
+  },
+  {
+   "id": "D38",
+   "claim": "An idle store schedules an animation frame as soon as its turn driver is attached",
+   "where": "src/turn-dom.ts:33 (driveWithRaf)",
+   "severity": "low",
+   "scenario": "Attach the driver in a mount effect to a fresh store with no turns → it requests a frame and calls tick on that frame despite the driver's documented idle behavior. The initial request is needed only for stores that already have a live turn.",
+   "fix": [
+    "src/store/store.ts",
+    "src/store/turn.ts"
+   ],
+   "size": "function",
+   "cause": "unconditional frame request on attachment",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "layoutPointIn drops the layout element's own scroll offset, so pointer coordinates are wrong when that element scrolls",
+   "where": "src/view-dom.ts:67 (layoutPointIn)",
+   "severity": "medium",
+   "scenario": "Bind the documented ContainerHost.observePointer(el) to a scrolling layout element. After scrolling down 120 layout pixels, a pointer 20 pixels below the inner top edge reaches a strategy at y=20 instead of y=140. Grid cell targeting and preview cursors use the same conversion when their measured box is the scroller.",
+   "size": "function",
+   "cause": "conversion stops at the padding edge of the scrollport",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "src/view-dom.ts"
+   ]
+  },
+  {
+   "id": "D40",
+   "claim": "A reveal that has gone stale can still commit and resize a root through a resize lock on another seam on the same axis",
+   "where": "src/workspace.ts:127 (canCommitWorkspaceReveal)",
+   "severity": "medium",
+   "scenario": "Give a sidebar two horizontal seams, each sizing the sidebar, with the upper neighbor hidden and its reveal handle showing. Lock the lower neighbor's resize while the store holds publication and release the visible reveal handle. Layout would suppress the handle with the live lock because it checks the whole seam group. The release checks only the upper seam and shows the upper root anyway.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/workspace.ts"
+   ],
+   "size": "function",
+   "cause": "commit guard checks a single seam instead of the live group",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "A reveal that has gone stale can still commit and show a root after both sides of the seam have been hidden",
+   "where": "src/workspace.ts:127 (canCommitWorkspaceReveal)",
+   "severity": "medium",
+   "scenario": "Start revealing a hidden sidebar from its visible neighbor, then hide that neighbor while a lifecycle dwell keeps its published record visible. Releasing the handle shows the sidebar even though the seam has no live visible anchor. Layout emits a reveal only when exactly one endpoint is hidden.",
+   "size": "function",
+   "cause": "commit guard omits the visibility condition used by layout",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A visible root loses its saved width while another neighbor has not been measured yet",
+   "where": "src/workspace.ts:223 (workspaceSizing)",
+   "severity": "medium",
+   "scenario": "A sidebar has a saved width and two horizontal seams, one to a hidden upper pane and one to a shown lower pane. When the lower pane has no measurement yet, arrangeWorkspace sets fill.w and drops the sidebar's saved width as if both neighbors were gone. The sidebar jumps back to its saved width when the lower pane is measured, even though that pane's lifecycle never changed.",
+   "size": "line",
+   "cause": "visible neighbor flag depends on resolved geometry",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A hidden root that is resize-locked disables an unrelated visible seam",
+   "where": "src/workspace.ts:117 (resizeLocked)",
+   "severity": "medium",
+   "scenario": "Give a sidebar two horizontal seams that both size it, one beside an upper pane and one beside a lower pane. Lock the upper pane's resize and hide it. The sidebar and lower pane still share a visible seam, but the hidden upper pane's lock suppresses its handle and rejects its drags. Resizing the visible pair cannot move an edge of the hidden pane.",
+   "size": "function",
+   "cause": "group lock checks include seams with hidden neighbors even for a visible resize",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "An explicit size ceiling of zero is treated as no ceiling at all",
+   "where": "src/workspace.ts:107 (ceilingOf)",
+   "severity": "low",
+   "scenario": "A host temporarily sets a sidebar's maxSize.w to 0 to keep it collapsed without hiding it. Dragging the workspace seam can expand it to a positive width. Zero is a valid explicit ceiling in the strip sizing path and should cap workspace resizing too.",
+   "size": "line",
+   "cause": "positive-only check on a nonnegative size limit",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "elementScale ignores reflection (a negative scale), so pointer movement in a mirrored container maps in the wrong direction",
+   "where": "src/view-dom.ts:51 (elementScale)",
+   "severity": "low",
+   "scenario": "Apply an axis-aligned CSS scaleX(-1) to a container. A pointer moving right moves toward smaller local x coordinates, but the bounding-width ratio is positive. Affordance dragging receives a positive x delta and layoutPointIn also reports x from the wrong edge.",
+   "size": "function",
+   "cause": "unsigned bounds ratio loses reflection",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Width fitting falls back to the identity view for a frame whose width was measured",
+   "where": "src/view.ts:33 (fitScale), src/view.ts:42 (fitView)",
+   "severity": "medium",
+   "scenario": "Call observeFit with width mode on a 400px-wide empty auto-height host and an 800×600 viewport, or pass those dimensions to fitView directly → the frame's zero height forces scale 1 and an 800px box. Width mode should use the available width and return scale 0.5 at the top edge.",
+   "fix": [
+    "src/view.ts"
+   ],
+   "size": "function",
+   "cause": "width mode shares contain mode's height guard",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A seam drag can move a pane in the direction opposite to the pointer",
+   "where": "src/workspace.ts:237 (constrainSeam), src/workspace.ts:446 (dispatchWorkspaceSeam)",
+   "severity": "medium",
+   "scenario": "A sidebar starts from a 200px CSS width with no saved hints.size, and the main pane's floor leaves at most 150px for the sidebar in the current window. Move the seam 1px toward widening the sidebar → dispatch clamps 201px to 150px and shrinks it by 50px. A drag outward from beyond the ceiling should leave the seam in place. The reverse case occurs below a floor.",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "size": "function",
+   "cause": "drag clamps the final position without accounting for an out-of-range start",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1450,
- "reviewAt": "f3ca269c58cc15621038c8d5c6a384ca889569a3",
+ "reviewAt": "ae5146bb5d230424aa5087cf32a5926a2023b637",
  "fixMoves": [
   {
    "run": 14,
    "after": 3,
    "from": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
    "to": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+   "changed": true
+  },
+  {
+   "run": 65,
+   "after": 6,
+   "from": "f3ca269c58cc15621038c8d5c6a384ca889569a3",
+   "to": "ae5146bb5d230424aa5087cf32a5926a2023b637",
    "changed": true
   }
  ],

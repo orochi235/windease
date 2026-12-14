@@ -1,0 +1,87 @@
+{
+ "run": 84,
+ "areas": [
+  {
+   "area": "react.dnd",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 3,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
+     "defects": [
+      {
+       "id": "D56",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx",
+        "src/dnd/DragController.ts",
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/dnd/touchHold-dom.ts",
+        "src/react/dnd/pointerDrag.ts",
+        "src/react/dnd/useDragHandle.ts",
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D62",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragHandle.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D56",
+       "verdict": "fixed",
+       "line": "[D56] (scour): fixed fc99b22784 (guided)",
+       "sha": "fc99b22784"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] (scour): fixed fc99b22784 (guided)",
+       "sha": "fc99b22784"
+      },
+      {
+       "id": "D62",
+       "verdict": "fixed",
+       "line": "[D62] (scour): fixed fc99b22784 (guided)",
+       "sha": "fc99b22784"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour84-react.dnd-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "testFiles": {
+       "failed": 0,
+       "passed": 112,
+       "total": 112
+      },
+      "tip": "fc99b227847ca5c306a58d241475506fb232788b"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 2.708266666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:11:52.461Z"
+}

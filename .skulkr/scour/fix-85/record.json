@@ -1,0 +1,56 @@
+{
+ "run": 85,
+ "areas": [
+  {
+   "area": "store_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 1,
+   "batches": [
+    {
+     "n": 1,
+     "on": "dc8f44cc28369437e80bf30a3bfb4738ab198ac7",
+     "defects": [
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] (scour): fixed 55d1520ce5 (guided)",
+       "sha": "55d1520ce5"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour85-store_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 5,
+      "testFiles": {
+       "failed": 0,
+       "passed": 177,
+       "total": 177
+      },
+      "tip": "55d1520ce5636e4a2c91342bcbac403584b3cc1f"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 2.0575833333333335,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "dc8f44cc28369437e80bf30a3bfb4738ab198ac7",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:14:27.365Z"
+}

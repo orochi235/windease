@@ -1373,6 +1373,9 @@ config: { axis: 'y', reorder: true, touchScroll: true }
 Under `true`, a touch scrolls and only a mouse or pen drags. `'hold'` keeps
 touch drags: a swipe scrolls, and a finger held still on a source for 450ms
 (drifting no more than 8px) picks it up, the way a phone's lists reorder.
+A nested `<DragHandle touchScroll>` also needs a surrounding `reorder: true`
+pane to opt into touch scrolling. The pane's `touch-action` applies to its
+descendants.
 `<DragProvider touchHold={{ delay, slop }}>` changes either for its subtree.
 Carried to the edge of a container with a `scrollRef`, the held row scrolls the
 list as a mouse drag does (see
@@ -1386,7 +1389,7 @@ useDragHandle(id, { touchScroll: 'hold' })
 
 A hold source leaves the page's `touch-action` alone, and the shipped
 stylesheet turns off its long-press callout and text selection. While one is
-mounted, a non-passive `touchmove` listener sits on `window`, canceling moves
+mounted, a non-passive `touchmove` listener sits on its own window, canceling moves
 only once a hold has armed. `TOUCH_HOLD_DELAY`, `TOUCH_HOLD_SLOP`, and the
 DOM-free `startTouchHold` are exported for a host driving `DragController`
 itself. See the **Reorder / Touch Hold** story.

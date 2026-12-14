@@ -81,6 +81,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D1"
    }
   },
   {
@@ -102,6 +106,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D2"
    }
   },
   {
@@ -122,6 +130,10 @@
     "sightings": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D3"
    }
   },
   {
@@ -146,6 +158,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D4"
    }
   },
   {
@@ -171,6 +187,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D5"
    }
   },
   {
@@ -196,6 +216,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D6"
    }
   },
   {
@@ -245,6 +269,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D7"
    }
   },
   {
@@ -266,6 +294,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D8"
    }
   },
   {
@@ -313,6 +345,10 @@
     "sightings": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D9"
    }
   },
   {
@@ -336,6 +372,10 @@
     "sightings": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D10"
    }
   },
   {
@@ -361,6 +401,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D11"
    }
   },
   {
@@ -401,6 +445,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D12"
    }
   },
   {
@@ -450,6 +498,10 @@
      3,
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D13"
    }
   },
   {
@@ -475,6 +527,10 @@
      3,
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D14"
    }
   },
   {
@@ -518,6 +574,10 @@
      1,
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D15"
    }
   },
   {
@@ -562,6 +622,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D16"
    }
   },
   {
@@ -584,6 +648,10 @@
     "codex": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D17"
    }
   },
   {
@@ -627,6 +695,10 @@
     "codex": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D18"
    }
   },
   {
@@ -646,6 +718,10 @@
     "codex": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D19"
    }
   },
   {
@@ -736,6 +812,10 @@
      3,
      4
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D20"
    }
   },
   {
@@ -755,6 +835,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D21"
    }
   },
   {
@@ -777,6 +861,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D22"
    }
   },
   {
@@ -799,6 +887,444 @@
    "sources": {
     "codex": [
      4
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "StoreEvents describes synchronous truth transitions as published events",
+   "where": "src/store.ts:44 (StoreEvents)",
+   "severity": "low",
+   "scenario": "With lifecycle dwell configured, subscribe to node.transitioned to read the newly published node on a visibility change as the interface documentation suggests. The event fires during showNode or hideNode and getNode can still return the old lifecycle. The throttling design and story rely on the events being synchronous truth notifications.",
+   "size": "line",
+   "cause": "the event interface documents the wrong timeline",
+   "confidence": "sure",
+   "fix": [
+    "src/guide/09-03-hydrating-in-place.stories.mdx"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D9",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D17",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D23"
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A grid drop at the same child-order index leaves the old cell in place",
+   "where": "src/store.ts:560 (moveNode), src/store.ts:791 (moveNodes), src/store.ts:954 (reorderInParent)",
+   "severity": "medium",
+   "scenario": "A one-child grid has its pane explicitly celled at column 2. Drop it into the grid's ordinary insertion flow at index 0. Its child-order index remains 0, so no cell is cleared and the pane remains at column 2 instead of flowing from the first cell as documented.",
+   "size": "function",
+   "cause": "equates an unchanged order index with an unchanged grid placement",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D4",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D11",
+     "sightings": [
+      1,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A batch can straddle a pin even when a contiguous run fits after it",
+   "where": "src/store.ts:782 (moveNodes)",
+   "severity": "medium",
+   "scenario": "The destination has [a, b, pin, c], with pin held at index 2. Move two panes in from another parent at index 1. The helper takes free indices 1 and 3, so the pin splits the batch, even though consecutive slots 3 and 4 are available at or after the requested index. moveNodes promises a consecutive run.",
+   "fix": [
+    "src/pinning.ts"
+   ],
+   "size": "function",
+   "cause": "slices the list of free slots without checking adjacency",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D5",
+    "sightings": [
+     2,
+     3
+    ],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D12",
+     "sightings": [
+      1
+     ]
+    }
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Structural moves publish a child's new membership before a dwelling parent publishes its updated order",
+   "where": "src/store.ts:550 (moveNode)",
+   "severity": "medium",
+   "scenario": "With lifecycle dwell enabled, start showing a hidden destination and move A into it before the dwell expires. A's new membership bypasses dwell, but the destination's new childOrder inherits its pending lifecycle dwell and can remain stale. The published tree temporarily names the destination as A's parent without listing A as its child. The same issue affects moveNodes, and removal from a dwelling parent can leave a stale child id there.",
+   "fix": [
+    "src/throttle.test.ts"
+   ],
+   "size": "function",
+   "cause": "structural bypass applies to the moved or removed record but omits affected parent records",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D10",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D22",
+     "sightings": [
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Reordering a pinned child changes its pin without emitting the pin event",
+   "where": "src/store.ts:962 (reorderInParent)",
+   "severity": "medium",
+   "scenario": "Pin A at index 0 in [A, B], then call reorderInParent(A, 1). The pin becomes 1, but a host listening to node.pinnedChanged to track held indices gets no event for A. Moving the same pin with setPinned emits that event.",
+   "size": "function",
+   "cause": "writePin updates the pin without announcing it, and the direct reorder path never reports it",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D11",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D25",
+     "sightings": [
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "A transit listener can invalidate a move's cycle check",
+   "where": "src/store/move/move-node.ts:61 (moveNode)",
+   "severity": "medium",
+   "scenario": "Containers A and B are siblings. While A is releasing on its way into B, a synchronous transit listener moves B into A. That nested move passes validation because A still belongs to its original parent. The outer move then puts A into B using its earlier validation, creating a cycle that can hang ancestor walks. The batch path has the same unprotected interval before it assigns new parents.",
+   "fix": [
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "design",
+   "cause": "synchronous transit callbacks run between cycle validation and structural commit",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D22",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "A batch move that leaves the pane in its original slot announces that it moved",
+   "where": "src/store/move/move-nodes.ts:148 (moveNodes)",
+   "severity": "low",
+   "scenario": "A host sends a focused pane that is already first in the dock to index zero again using the documented multi-pane command. The pane has no explicit grid cell and neither its parent nor position changes, yet node.reordered fires with equal indexes and bindAnnouncer says it moved. The single-node move and the pinned or pin-routed paths through reorderInParent can emit the same false notification.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/reorder.ts"
+   ],
+   "size": "function",
+   "cause": "move notifications are emitted without checking the resulting position",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D23",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Replacing the full child order skips the focused pane's reorder announcement",
+   "where": "src/store/move/reorder.ts:114 (setChildOrder)",
+   "severity": "low",
+   "scenario": "A host using FocusProvider sorts two visible panes by calling setChildOrder, swapping the currently focused pane with its sibling. With no pins there is no order-specific event from this call, so the announcer stays silent even though the focused pane changed position. Changing the same order with reorderInParent triggers the announcement described in the README.",
+   "size": "function",
+   "cause": "full-order replacement emits no reorder event",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D24",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A synchronous move observer that moves the node again lets the outer move finish against a stale parent, leaving the node in two containers",
+   "where": "src/store/move/move-node.ts:61 (moveNode)",
+   "severity": "high",
+   "scenario": "Move a panel from A to B. A listener for the panel's releasing transition redirects it to C with moveNode. The nested move puts it in C and changes its membership, but the original move resumes with its saved source A and inserts it into B as well. Both child orders retain the panel while membership points only to B. The in-flight move must prevent or safely serialize a second move of that panel.",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/move/move-node.ts"
+   ],
+   "size": "design",
+   "cause": "synchronous transit observers can reenter an in-flight move",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D25",
+    "sightings": [
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A batch move can insert a tab that was deleted mid-batch into the destination's child order",
+   "where": "src/store/move/move-nodes.ts:100 (moveNodes)",
+   "severity": "high",
+   "scenario": "Move two tabs from A to B and let a releasing listener close one tab through unregisterNode. moveNodes still splices its saved ordered array into B after unregisterNode deletes the record. B then contains an ID absent from the store. The batch must reject or account for structural changes to its participants before publishing the target order.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "batch continues with saved participants after synchronous mutation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D26",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A direct child-order replacement leaves a warmed layout stale until the change is published",
+   "where": "src/store/move/reorder.ts:114 (setChildOrder)",
+   "severity": "medium",
+   "scenario": "Read a ContainerHost layout for an unpinned strip containing A then B, call setChildOrder with B then A, and immediately read the host again. The order setter emits no synchronous event, so the host's invalidation path only sees it on a later store subscription tick and returns the old positions in the meantime. reorderInParent synchronously invalidates the same host through node.reordered.",
+   "fix": [
+    "src/store/events.ts",
+    "src/container-host/wire.ts"
+   ],
+   "size": "function",
+   "cause": "bulk reorder omits a synchronous change event",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D29",
+    "sightings": [
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Removing the destination during a move's release leaves moved children parented to a missing node",
+   "where": "src/store/move/move-node.ts:62 (moveNode), src/store/move/move-nodes.ts:100 (moveNodes)",
+   "severity": "medium",
+   "scenario": "While moving panels into a temporary dock, a transit-release listener closes that dock. The outer move continues from preflight, removes the panels from their source order, writes the deleted dock's ID into their memberships, and emits node.moved. Destination insertion silently skips the missing container, so the panels become unreachable from the tree.",
+   "fix": [
+    "src/store/core.ts"
+   ],
+   "size": "design",
+   "cause": "mutable tree exposed to callbacks between validation and commit",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D33",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "A transaction-begin listener can invalidate a batch move's source, leaving a child listed twice",
+   "where": "src/store/move/move-nodes.ts:93 (moveNodes)",
+   "severity": "medium",
+   "scenario": "A host's transaction.begin listener flushes a pending store update that moves P from A to C. The pending moveNodes([P], B) already captured A as P's source, so after the listener returns it removes P from A and B, changes P's parent to B and inserts it there, leaving C still listing P. The batch should validate its sources after begin callbacks or prevent conflicting writes while its plan is outstanding.",
+   "size": "design",
+   "cause": "batch topology captured before synchronous transaction.begin",
+   "confidence": "sure",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/move/reorder.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D37",
+    "sightings": [
+     4,
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A single move within the same parent is reported as a cross-parent move and runs transit",
+   "where": "src/store/move/move-node.ts:105 (moveNode)",
+   "severity": "medium",
+   "scenario": "Starting with siblings A and B, compare moveNode(A, parent, 1) with moveNodes([A], parent, 1). The single move emits node.moved with equal parent IDs and transitions through releasing and claiming. The batch reaches the same order and emits node.reordered with no transit. Consumers of node.reordered miss the single-node drag reorder, and transit observers see a parent release that never occurs.",
+   "fix": [
+    "src/store/move/move-node.ts"
+   ],
+   "size": "function",
+   "cause": "same-parent moves use the reparent path",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D42",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "A nested reorder during pin clamping can leave a pin at the wrong index",
+   "where": "src/store/move/reorder.ts:125 (setChildOrder)",
+   "severity": "medium",
+   "scenario": "Start with [A,B,C] and A and B pinned at 0 and 1. Call setChildOrder(parent,[B,C,A]). On B's pin change to 0, a listener restores [A,B,C] with another setChildOrder call. The outer clamp resumes with its captured [B,C,A] and writes A's pin as 2 even though A is back at 0. The next unrelated insertion routes around the wrong slot.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "pin updates resume against an obsolete order",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D43",
+    "sightings": [
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "A batch move ignores a destination lock that its transaction-begin listener sets",
+   "where": "src/store/move/move-nodes.ts:94 (moveNodes)",
+   "severity": "medium",
+   "scenario": "A transaction.begin listener locks the batch's destination with setLock(destination,{accept:true}) when a moveNodes transaction starts. The lock is set before any node enters transit, but the entire batch still lands because permissions were checked before emitting begin. Landing should respect the new permission or the operation should defer the intervening permission change.",
+   "fix": [
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "lock preflight precedes synchronous begin listeners",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D44",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Flushing during a transit callback publishes a pane that is in neither parent's order",
+   "where": "src/store/move/move-node.ts:73 (moveNode)",
+   "severity": "medium",
+   "scenario": "A throttled host calls flushNow in a node.transitioned listener for claiming to synchronize the view for its animation. The move has already removed the pane from the source order, but has not changed its parentId or inserted it at the destination. flushNow publishes the pane and source at that intermediate point and calls subscribers. A subscriber sees a pane still reporting its old parent but absent from both parents' orders, despite the atomic reparenting contract. moveNodes exposes the same window for its crossing panes.",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/store.ts"
+   ],
+   "size": "design",
+   "cause": "publication can flush before structural updates are joined and committed",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D52",
+    "sightings": [
+     6,
+     7
     ]
    }
   }
@@ -845,5 +1371,15 @@
   "after": 3,
   "lines": 2244
  },
- "lines": 1509
+ "lines": 1509,
+ "reviewAt": "673e54609db2140bbbfd7eadeba60417782839b8",
+ "fixMoves": [
+  {
+   "run": 40,
+   "after": 4,
+   "from": "77edb81fc61138432414a376b43f93d82123aabf",
+   "to": "673e54609db2140bbbfd7eadeba60417782839b8",
+   "changed": true
+  }
+ ]
 }

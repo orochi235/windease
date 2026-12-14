@@ -171,6 +171,43 @@ it('leaves the exposed seam between two frozen cells', () => {
   );
 });
 
+it('keeps a fully covered reveal available to the focused keyboard user', () => {
+  const store = seeded();
+  const hidden = asNodeId('a');
+  const frozen = asNodeId('p');
+  store.hideNode(hidden);
+  const tree = (scrollX: number) => (
+    <AffordanceLayer
+      render
+      store={store}
+      dispatch={() => {}}
+      hitPad={4}
+      keyStep={1}
+      tabStop
+      onActiveChange={() => {}}
+      affordances={[
+        {
+          id: 'reveal-a',
+          kind: 'resize-x',
+          rect: { x: 70, y: 0, w: 4, h: 30, z: 0 },
+          reveal: { id: hidden, threshold: 15, direction: 1 },
+        },
+      ]}
+      scroll={{ x: scrollX, y: 0 }}
+      placements={new Map([[frozen, { x: 0, y: 0, w: 50, h: 30, z: 2 }]])}
+      sticky={new Map([[frozen, { x: 0 }]])}
+    />
+  );
+  const { getByRole, rerender } = render(tree(0));
+  const button = getByRole('button');
+  button.focus();
+  rerender(tree(40));
+  expect(document.activeElement).toBe(button);
+  expect([button.style.width, button.style.height]).toEqual(['0px', '0px']);
+  fireEvent.keyDown(button, { key: 'Enter' });
+  expect(store.getNodeTruth(hidden)?.lifecycle.state).toBe('visible');
+});
+
 it('forwards a custom sticky seam drag with its write set and unscrolled coordinates', () => {
   const dispatch = vi.fn();
   const written = new Set([asNodeId('pane')]);

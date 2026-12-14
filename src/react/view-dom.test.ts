@@ -1,5 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
-import { elementScale, elementTransform, observeFit, transformedBounds } from '../view-dom.js';
+import { toLayoutDelta } from '../view.js';
+import {
+  contentRectMapper,
+  elementScale,
+  elementTransform,
+  layoutPointIn,
+  observeFit,
+  transformedBounds,
+} from '../view-dom.js';
+
+class Matrix {
+  readonly a: number;
+  readonly b: number;
+  readonly c: number;
+  readonly d: number;
+  constructor(css: string) {
+    [this.a = 1, this.b = 0, this.c = 0, this.d = 1] = (css.match(/-?[0-9.]+/g) ?? []).map(Number);
+  }
+}
 
 describe('DOM view measurements', () => {
   it('keeps fractional widths when comparing rendered and CSS dimensions', () => {
@@ -34,17 +52,6 @@ describe('DOM view measurements', () => {
   });
 
   it('composes a parent turn with a child scale and maps an offset pane', () => {
-    class Matrix {
-      readonly a: number;
-      readonly b: number;
-      readonly c: number;
-      readonly d: number;
-      constructor(css: string) {
-        [this.a = 1, this.b = 0, this.c = 0, this.d = 1] = (css.match(/-?[0-9.]+/g) ?? []).map(
-          Number,
-        );
-      }
-    }
     vi.stubGlobal('DOMMatrixReadOnly', Matrix);
     try {
       const parent = document.createElement('div');
@@ -62,6 +69,31 @@ describe('DOM view measurements', () => {
         y: 80,
         w: 60,
         h: 80,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('preserves the sign of an ancestor reflection for pointer and rect mapping', () => {
+    vi.stubGlobal('DOMMatrixReadOnly', Matrix);
+    try {
+      const parent = document.createElement('div');
+      const layout = document.createElement('div');
+      parent.style.transform = 'matrix(-2, 0, 0, 1, 0, 0)';
+      parent.append(layout);
+      vi.spyOn(layout, 'offsetWidth', 'get').mockReturnValue(100);
+      vi.spyOn(layout, 'offsetHeight', 'get').mockReturnValue(40);
+      vi.spyOn(layout, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 200, 40));
+      const scale = elementScale(layout);
+      expect(scale).toEqual({ x: -2, y: 1 });
+      expect(toLayoutDelta(20, 4, scale)).toEqual({ dx: -10, dy: 4 });
+      expect(layoutPointIn({ x: 170, y: 25 }, layout)).toEqual({ x: 20, y: 5 });
+      expect(contentRectMapper(layout)(new DOMRect(130, 25, 40, 10))).toEqual({
+        x: 20,
+        y: 5,
+        w: 20,
+        h: 10,
       });
     } finally {
       vi.unstubAllGlobals();

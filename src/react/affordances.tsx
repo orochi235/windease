@@ -227,7 +227,10 @@ export function AffordanceLayer({
                 );
               };
         let clipHitArea: AffordanceRenderArgs['clipHitArea'];
-        if (across) {
+        if (aff.reveal && (shown.w <= 0 || shown.h <= 0)) {
+          // Preserve the button's keyboard action after all pointer geometry is covered.
+          clipHitArea = (hit) => ({ ...hit, w: 0, h: 0 });
+        } else if (across) {
           const covers = placed.sticky?.[across] === undefined ? [...frozen[across]] : [];
           if (aff.reveal) {
             for (const other of ordered) {
@@ -241,7 +244,6 @@ export function AffordanceLayer({
               covers.reduce((r, band) => clipFrozenHit(r, shown, across, band), hit);
           }
         }
-        if (aff.reveal && (shown.w <= 0 || shown.h <= 0)) return null;
         const onBuryArmChange = (victim: NodeId | null) => reportArm(aff.id, victim);
         return typeof render === 'function' ? (
           <Fragment key={aff.id}>

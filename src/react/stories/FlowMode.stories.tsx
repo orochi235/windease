@@ -187,3 +187,29 @@ export const PresetFlowColumn: Story = () => {
     </Provider>
   );
 };
+
+export const ReorderFlowZone: Story = () => {
+  const [store] = useState(() => new Store());
+  return (
+    <Provider store={store}>
+      <DragProvider dragOverlay={defaultDragOverlay}>
+        <Zone
+          id={asNodeId('flow-reorder-zone')}
+          hints={{ render: 'flow' }}
+          acceptsDrops
+          config={{ axis: 'x', reorder: true }}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 120px)',
+            gap: 8,
+            width: 'max-content',
+          }}
+        >
+          {['first', 'second', 'third'].map((id) => (
+            <Panel key={id} id={asNodeId(id)} title={id} className="cap-pane" />
+          ))}
+        </Zone>
+      </DragProvider>
+    </Provider>
+  );
+};

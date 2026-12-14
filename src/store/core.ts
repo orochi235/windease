@@ -31,6 +31,8 @@ export interface StoreCore {
   txnDepth: number;
   callbackDepth: number;
   structuralCallbackDepth: number | null;
+  /** A synchronous observer requested a flush during a structural change. */
+  pendingStructuralFlush: boolean;
   /** Turns `turnTo` registered and `tick` has not finished. Transient: never
    *  snapshotted, because a half-finished turn is not state worth restoring. */
   readonly turning: Map<NodeId, PendingTurn>;
@@ -38,6 +40,8 @@ export interface StoreCore {
    *  nothing has written since: a child registered into one is part of the
    *  build, not an arrival, so `show: 'dropped'` leaves the declared tab. */
   readonly populating: Set<NodeId>;
+  /** The lifecycle listeners attached to the store's registered nodes. */
+  readonly lifecycleSubscriptions: Map<NodeId, () => void>;
   readonly successorPolicy: SuccessorPolicy | undefined;
   /** `getPinnedIndex` bound once, for the pin-routing helpers in `pinning.ts`. */
   readonly pinnedIndexOf: (id: NodeId) => number | null;
@@ -72,6 +76,10 @@ export function runStructuralChange(c: StoreCore, operation: string, change: () 
     change();
   } finally {
     c.structuralCallbackDepth = previous;
+    if (previous === null && c.pendingStructuralFlush) {
+      c.pendingStructuralFlush = false;
+      c.publisher.flushNow();
+    }
   }
 }
 

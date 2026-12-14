@@ -1,5 +1,5 @@
 import type { NodeId } from '../node.js';
-import { layoutPointIn } from '../view-dom.js';
+import { layoutContentPointIn } from '../view-dom.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, NO_SCROLL } from './state.js';
 
@@ -116,15 +116,25 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
   const previous = dom.pointerTeardown;
   dom.pointerTeardown = null;
   previous?.();
+  let pointer: { x: number; y: number } | null = null;
+  const read = () => {
+    setPointer(s, pointer && layoutContentPointIn(pointer, el));
+  };
   const move = (e: Event) => {
     const ev = e as PointerEvent;
-    setPointer(s, layoutPointIn({ x: ev.clientX, y: ev.clientY }, el));
+    pointer = { x: ev.clientX, y: ev.clientY };
+    read();
   };
-  const leave = () => setPointer(s, null);
+  const leave = () => {
+    pointer = null;
+    read();
+  };
+  el.addEventListener('scroll', read, { passive: true });
   el.addEventListener('pointermove', move);
   el.addEventListener('pointerleave', leave);
   el.addEventListener('pointercancel', leave);
   const off = () => {
+    el.removeEventListener('scroll', read);
     el.removeEventListener('pointermove', move);
     el.removeEventListener('pointerleave', leave);
     el.removeEventListener('pointercancel', leave);

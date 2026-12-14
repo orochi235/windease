@@ -26,6 +26,7 @@ import {
 } from '../index.js';
 import { buryOf } from '../layout/seam-bury.js';
 import type { Store } from '../store/index.js';
+import { layoutOrigin } from '../view-dom.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
 import type { ContainerLayout } from './useContainerLayout.js';
@@ -182,7 +183,7 @@ export function AffordanceHandle({
       const box = grab.target.getBoundingClientRect();
       const within = toLocalPoint(
         { x: clientX, y: clientY },
-        { x: box.left, y: box.top },
+        layoutOrigin(box, scale.current),
         scale.current,
       );
       const point = {
@@ -256,7 +257,7 @@ export function AffordanceHandle({
       const box = e.currentTarget.getBoundingClientRect();
       const within = toLocalPoint(
         { x: e.clientX, y: e.clientY },
-        { x: box.left, y: box.top },
+        layoutOrigin(box, scale.current),
         scale.current,
       );
       const point = {

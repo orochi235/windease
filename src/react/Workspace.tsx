@@ -14,16 +14,15 @@ import {
 import {
   arrangeWorkspace,
   dispatchWorkspaceSeam,
-  elementScale,
   type LayoutEvent,
   type NodeId,
   type Rect,
   type Store,
-  toLocalPoint,
   type WorkspaceInput,
   type WorkspaceLayout,
   type WorkspaceSeam,
 } from '../index.js';
+import { contentRectMapper } from '../view-dom.js';
 import { canCommitWorkspaceReveal } from '../workspace.js';
 import { buryArmed } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
@@ -98,22 +97,13 @@ function measure(
   wrapper: HTMLElement,
   els: ReadonlyMap<NodeId, HTMLElement>,
 ): ReadonlyMap<NodeId, Rect> {
-  const scale = elementScale(wrapper);
-  const frame = wrapper.getBoundingClientRect();
-  const origin = { x: frame.left, y: frame.top };
+  const mapRect = contentRectMapper(wrapper);
   const out = new Map<NodeId, Rect>();
   for (const [id, el] of els) {
     const r = el.getBoundingClientRect();
     // A root out of view has no box; a seam must not be drawn against one.
     if (r.width === 0 && r.height === 0) continue;
-    const at = toLocalPoint({ x: r.left, y: r.top }, origin, scale);
-    out.set(id, {
-      x: at.x - wrapper.clientLeft + wrapper.scrollLeft,
-      y: at.y - wrapper.clientTop + wrapper.scrollTop,
-      z: 0,
-      w: r.width / scale.x,
-      h: r.height / scale.y,
-    });
+    out.set(id, { ...mapRect(r), z: 0 });
   }
   return out;
 }
@@ -214,20 +204,29 @@ export function Workspace({
     ...(seamSize !== undefined ? { seamSize } : {}),
     ...(buryThreshold !== undefined ? { buryThreshold } : {}),
   };
-  // A drag event must resolve against what is on screen now, not against the
-  // render that created the handler.
+  // Events use the last committed options while a transition renders.
   const latest = useRef(input);
-  latest.current = input;
+  useLayoutEffect(() => {
+    latest.current = input;
+  });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for the store fields the arrangement reads.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `input`'s fields are listed individually; `key` tracks the store fields the arrangement reads.
   const layout = useMemo(
-    () => arrangeWorkspace(latest.current),
+    () => arrangeWorkspace(input),
     [store, roots, seams, rects, zoom, seamSize, buryThreshold, key],
   );
   const zoomed = [...layout.roots.values()].some((root) => root.state === 'zoomed');
   useLayoutEffect(() => {
     const wrapper = wrapperRef.current;
-    if (wrapper && !zoomed) unzoomedHeight.current = wrapper.offsetHeight;
+    if (!wrapper || zoomed) return;
+    const sizing = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper);
+    const insets =
+      sizing && sizing.boxSizing !== 'border-box'
+        ? [sizing.paddingTop, sizing.paddingBottom, sizing.borderTopWidth, sizing.borderBottomWidth]
+            .map((value) => Number.parseFloat(value) || 0)
+            .reduce((sum, value) => sum + value, 0)
+        : 0;
+    unzoomedHeight.current = Math.max(0, wrapper.offsetHeight - insets);
   });
 
   const remeasure = useCallback(() => {
@@ -263,21 +262,28 @@ export function Workspace({
     [],
   );
   const onActiveChange = useCallback((id: string | null) => setDragging(id !== null), []);
-  const permitsReveal = useCallback(
-    (affordance: WorkspaceLayout['affordances'][number]) =>
-      canCommitWorkspaceReveal(store, affordance.meta as WorkspaceSeam),
-    [store],
-  );
+  const permitsReveal = useCallback((affordance: WorkspaceLayout['affordances'][number]) => {
+    const held = affordance.meta as WorkspaceSeam | undefined;
+    const id = affordance.reveal?.id as NodeId | undefined;
+    return (
+      held !== undefined && id !== undefined && canCommitWorkspaceReveal(latest.current, held, id)
+    );
+  }, []);
   const shared = useMemo(() => ({ layout, armedId }), [layout, armedId]);
   const heldHeight = zoomed ? unzoomedHeight.current : 0;
   const existingMin = style?.minHeight;
+  // Intrinsic keywords and fit-content() cannot participate in CSS math.
+  const combinedMin =
+    typeof existingMin === 'string' &&
+    !/^[a-z-]+$|^fit-content\(/i.test(existingMin.trim()) &&
+    `max(${heldHeight}px, ${existingMin})`;
   const workspaceStyle =
     heldHeight > 0
       ? {
           ...style,
           minHeight:
-            typeof existingMin === 'string' && existingMin !== 'auto'
-              ? `max(${heldHeight}px, ${existingMin})`
+            combinedMin && globalThis.CSS?.supports?.('min-height', combinedMin)
+              ? combinedMin
               : Math.max(heldHeight, typeof existingMin === 'number' ? existingMin : 0),
         }
       : style;
