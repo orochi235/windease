@@ -11,47 +11,18 @@ The carry moved `react.presets-hooks`' 23 `presets.tsx` defects into `react.pres
 own first delve filed D1–D28 over the same code. Some of each likely describe the same fault: rule the repeats in the
 next ruling round (dismiss one, "duplicate of react.presets Dn").
 
-## Splitting the large source files (2026-12-14)
+## Splitting the large source files: done (2026-12-14)
 
-Mike's ask, 2026-12-14 ~00:00: "ok, each of those needs to be split. let's take them in order."
-"Those" is this list, in this order (non-test, non-story source past ~700 lines):
+All 14 files Mike listed are folders now (`git log main --oneline --grep '^split '`); each commit body says what went
+where. The largest non-test source file is now `src/layout/warp.ts` (776 lines), then `react/stories/board-art.ts`
+(725), `layout-types.ts` (687), `store/store.ts` (602: the `Store` class, whose doc comments must stay on its
+members) and `react/Container.tsx` (599). Splitting further was not asked.
 
-`src/store.ts`, `src/layout/strip.ts`, `src/layout/grid.ts`, `src/nuts/grid-scenarios.ts`,
-`src/dnd/DragEngine.ts`, `src/nuts/tree-scenarios.ts`, `src/container-host.ts`,
-`src/react/stories/board-cards.ts`, `src/nuts/strip-scenarios.ts`,
-`src/nuts/overlap-scenarios.ts`, `src/nuts/pack-scenarios.ts`, `src/snapshot.ts`,
-`src/layout/desktop.ts`, `src/throttle.ts`.
-
-The number this moves: the largest of them, recomputed with
-`git ls-files 'src/*.ts' 'src/*.tsx' | grep -vE '\.(test|spec)\.tsx?$|\.stories\.tsx$' | xargs wc -l | sort -rn | head`.
-One file per commit, in order; each split leaves no file in its folder past a few hundred lines.
-
-**In progress (2026-12-14, overnight, Mike: "get all the splits done. pass the baton as necessary"):** each split runs
-as one background agent at a time in worktree `.worktrees/splits` (branch `splits`), briefed by
-`/private/tmp/claude-501/s/216542599118/scratchpad/split-brief.md` plus "Your file: <path>". After each, the
-orchestrating session checks the commit, merges `splits` into `main`, and starts `onto test` in the background.
-Progress: see `git log main --oneline --grep '^split '`.
-
-The pattern is `4bf2f1c`, which split `src/react/presets.tsx` (Mike asked to "spread it out
-further. we can do another layer of subdirs if it helps"):
-
-- The file becomes a folder of the same name, subfolders where a part has several pieces
-  (`presets/panel/`, `presets/zone/`, `presets/shell/`), and an `index.ts` re-exporting exactly
-  what the old file exported. Public surface unchanged, so no CHANGELOG entry.
-- Importers name `<folder>/index.js` (the resolution here needs it); rewrite them with sed.
-- Move code mechanically: a script cutting top-level declarations by line, giving each new file
-  the whole old import block, then `npx biome lint --write --unsafe --only=correctness/noUnusedImports`
-  and `npx biome check --write` on the folder. The presets script is the model (gone with its
-  scratchpad; it cut chunks at `^(export )?(function|const|interface|type|class) NAME`, kept the
-  comment lines above each, added `export` to anything another file used).
-- Replace the old path in `.skulkr/partition.json` with the new files.
-- A hook refuses `npm run typecheck` on this machine. Verify on the fleet:
-  `onto do --kind typecheck --task <name> --about "<why>" --expect 3m -- bash -c 'npm run typecheck && npx biome check . && npx vitest run <dirs>'`.
-
-Trap: skulkr batches in `.worktrees/` edit these files. Before splitting one, check
-`git -C .worktrees/<w> diff main...HEAD --stat -- <file>` for each; a batch touching it will have to
-re-apply its hunk in the new file when it merges. `batch/2026-12-14-scour2` edits `rovingId` in what
-is now `presets/shell/PresetShell.tsx`.
+Batch worktrees that edited a split file must re-apply their hunks into its new modules when they land. The largest
+is `audit-scour-fix14`, +196/−130 in the old `src/throttle.ts`. The others are smaller: `batch-2026-12-14-scour13`
+(store, strip, grid), `scour6` (store), `scour11` and `audit-scour-fix21` (container-host, desktop),
+`audit-scour-guide20` (DragEngine, container-host), `audit-scour-fix22` (overlap-, pack-scenarios, desktop), and
+`audit-scour-fix26` (strip-scenarios).
 
 ## Fleet work left from the same session (onto)
 

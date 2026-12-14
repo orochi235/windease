@@ -2,7 +2,7 @@ import { LockedError, NodeNotFoundError } from '../errors.js';
 import type { SuccessorPolicy } from '../focus/successor.js';
 import type { LockAxis } from '../lock.js';
 import type { ContainerCap, MembershipCap, Node, NodeId } from '../node.js';
-import type { Publisher } from '../throttle.js';
+import type { Publisher } from '../throttle/index.js';
 import { trace } from '../trace.js';
 import type { MutateOptions } from './options.js';
 import type { Store } from './store.js';

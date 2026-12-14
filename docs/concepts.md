@@ -316,7 +316,7 @@ updated synchronously by every mutation — it's what `Machine.send()`
 always acts on. **Published** is the projection subscribers and the React
 layer actually observe; with a `throttle` policy configured it can lag
 truth by up to `dwellMs`/`notifyMs`, gated by the `Publisher` (see
-`src/throttle.ts`). With no policy, published *is* truth by object
+`src/throttle/`). With no policy, published *is* truth by object
 identity — a hard requirement, not an optimization, so an unthrottled
 `Store` pays no cost.
 

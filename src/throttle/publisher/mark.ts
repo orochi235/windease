@@ -1,0 +1,93 @@
+import type { NodeId } from '../../node.js';
+import { trace } from '../../trace.js';
+import type { PendingPublish } from '../payloads.js';
+import type { MachineName } from '../policy.js';
+import { schedule } from './flush.js';
+import { eligibleAt } from './gate.js';
+import type { DirtyEntry, PublisherState } from './state.js';
+
+/**
+ * What is currently being withheld for `id`, or `null` if nothing is —
+ * either the node is clean, or this Publisher is in passthrough, which
+ * tracks nothing and so can never withhold anything. Covers node
+ * updates only — withheld global state (`rootIds`, `focusedId`) is
+ * tracked separately and is not reflected here.
+ */
+export function pendingOf(s: PublisherState, id: NodeId): PendingPublish | null {
+  if (s.passthrough) return null;
+  const entry = (s.dirty as Map<NodeId, DirtyEntry>).get(id);
+  if (entry === undefined) return null;
+  return {
+    since: entry.since,
+    touched: entry.touched,
+    dwellMs: entry.dwellMs,
+    machine: entry.machine,
+    bypass: entry.bypass,
+    coalesced: entry.coalesced,
+    eligibleAt: eligibleAt(s, entry),
+  };
+}
+
+/**
+ * Only a dwell-gated FSM transition restarts the debounce clock
+ * (`touched`). A call with no `machine` tag — or one whose machine has no
+ * configured dwell — still marks the node dirty (so it publishes on the
+ * usual window/dwell schedule) but must NOT push the deadline out, or a
+ * dwelling node fed a steady stream of ordinary field writes (activity,
+ * placement, meta) would never go quiet and would ride `maxWaitMs`
+ * instead of `dwellMs`. `since` (which drives `maxWaitMs`) is never
+ * touched here either way.
+ */
+export function markDirty(
+  s: PublisherState,
+  id: NodeId,
+  opts?: { machine?: MachineName; bypass?: boolean },
+): void {
+  if (!s.passthrough) {
+    const dirty = s.dirty as Map<NodeId, DirtyEntry>;
+    const now = s.clock.now();
+    const dwellForMachine = opts?.machine ? (s.policy?.dwell?.[opts.machine] ?? 0) : 0;
+    const restartsDebounce = dwellForMachine > 0;
+    const existing = dirty.get(id);
+    if (existing) {
+      existing.coalesced++;
+      if (restartsDebounce) existing.touched = now;
+      // A node dwells for the longest gate that applies to it. The
+      // `?? null` here is unreachable: `dwellForMachine > 0` is only
+      // true when `opts.machine` produced it, so `opts?.machine` is
+      // always set on this branch — `machine` never gets cleared by a
+      // winning dwell.
+      if (dwellForMachine > existing.dwellMs) {
+        existing.dwellMs = dwellForMachine;
+        existing.machine = opts?.machine ?? null;
+      }
+      if (opts?.bypass) existing.bypass = true;
+    } else {
+      const entry: DirtyEntry = {
+        since: now,
+        touched: now,
+        dwellMs: dwellForMachine,
+        // Same invariant as above: dwellForMachine > 0 implies opts.machine is set.
+        machine: dwellForMachine > 0 ? (opts?.machine ?? null) : null,
+        bypass: opts?.bypass ?? false,
+        coalesced: 0,
+      };
+      dirty.set(id, entry);
+      // No dwell in the message: this fires on entry creation, and the
+      // gate is raised by a later mark in the same mutation. The mark
+      // that created the entry is named instead — usually 'untagged',
+      // since that's the mark that typically wins the race.
+      trace(
+        'throttle',
+        `pending: ${id} withheld from ${now} (mark: ${opts?.machine ?? 'untagged'}${opts?.bypass ? ', bypass' : ''})`,
+      );
+      s.onPending?.({ id, since: now });
+    }
+  }
+  schedule(s);
+}
+
+export function markGlobalsDirty(s: PublisherState): void {
+  if (!s.passthrough) s.globalsDirty = true;
+  schedule(s);
+}

@@ -11,7 +11,7 @@ import {
   type ThrottlePendingPayload,
   type ThrottlePolicy,
   type ThrottlePublishedPayload,
-} from './throttle.js';
+} from './throttle/index.js';
 
 describe('systemClock', () => {
   it('reports a monotonic-ish now()', () => {
@@ -596,8 +596,8 @@ function buildPublisher(policy: ThrottlePolicy): Publisher {
 
 describe('Publisher — policy validation', () => {
   // Fix 1 regression coverage: `stagger.batch: 0` (or any value below 1)
-  // makes the batch computed at src/throttle.ts:254 —
-  // `full ? eligible.length : (this.policy?.stagger?.batch ?? eligible.length)`
+  // makes the batch computed in src/throttle/publisher/flush.ts —
+  // `full ? eligible.length : (s.policy?.stagger?.batch ?? eligible.length)`
   // — evaluate to 0 on every flush, forever, because `??` only catches
   // `undefined`. A dirty node then never becomes eligible for a wave and a
   // recheck timer keeps re-arming indefinitely. Construction must reject

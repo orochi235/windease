@@ -1,4 +1,4 @@
-import { type Clock, systemClock } from '../throttle.js';
+import { type Clock, systemClock } from '../throttle/index.js';
 import { trace } from '../trace.js';
 
 /** Milliseconds a finger holds still before a `touchScroll: 'hold'` press becomes a drag. */
