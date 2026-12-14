@@ -413,12 +413,11 @@ export function fromGoldenLayout(
     };
 
     if (item.type === 'component') {
-      if (!parentAxis) return leaf(item);
       const panel = leaf(item);
       return slot(
         {
           id: mint(`stack-${panel.id}`),
-          kind: 'group',
+          kind: parentAxis ? 'group' : 'zone',
           strategy: 'stack',
           allowsPinning: false,
           autoPrune: true,
@@ -638,7 +637,16 @@ export function fromDockview(
   meta: { id: string; source: string; stress: string; description: string },
 ): Preset {
   const flip = (o: 'HORIZONTAL' | 'VERTICAL') => (o === 'HORIZONTAL' ? 'VERTICAL' : 'HORIZONTAL');
-  const nodes: PresetNodeData = {};
+  const nodes: PresetNodeData = Object.create(null);
+  // Dockview gives panels and groups distinct namespaces. Only generated
+  // container ids need suffixes, so saved panel references stay intact.
+  const viewIds = new Set<string>();
+  const collectViews = (node: DockviewGridNode): void => {
+    if (node.type === 'leaf') for (const id of node.data.views) viewIds.add(id);
+    else node.data.forEach(collectViews);
+  };
+  collectViews(layout.grid.root);
+  const mint = idMint(viewIds, (id) => id);
   let initialFocus: string | undefined;
   const walk = (
     node: DockviewGridNode,
@@ -657,16 +665,18 @@ export function fromDockview(
         : { share: orientation === 'VERTICAL' ? { w: fraction } : { h: fraction } };
     if (node.type === 'leaf') {
       const views = node.data.views.map((v) => {
-        nodes[v] = { meta: { title: layout.panels[v]?.title ?? v } };
+        const source = Object.hasOwn(layout.panels, v) ? layout.panels[v] : undefined;
+        nodes[v] = { meta: { title: source?.title ?? v } };
         return { id: v, kind: 'panel' };
       });
       if (node.data.id === layout.activeGroup) {
         initialFocus = views.find((view) => view.id === node.data.activeView)?.id ?? views[0]?.id;
       }
       const out: PresetNode = {
-        id: `group-${node.data.id}`,
-        kind: 'group',
+        id: mint(`group-${node.data.id}`),
+        kind: siblingsTotal === undefined ? 'zone' : 'group',
         strategy: 'stack',
+        autoPrune: true,
         config: {
           headerSize: DOCKVIEW_TAB_HEIGHT,
           show: 'dropped',
@@ -678,9 +688,10 @@ export function fromDockview(
     }
     const total = node.data.reduce((s, c) => s + (c.size ?? 0), 0);
     const out: PresetNode = {
-      id: `branch-${path}`,
+      id: mint(`branch-${path}`),
       kind: siblingsTotal === undefined ? 'zone' : 'group',
       strategy: 'strip',
+      ...(siblingsTotal !== undefined ? { autoPrune: true } : {}),
       // A tab dropped on a group's edge splits it into a group of its own, as in Golden Layout.
       config: {
         axis: orientation === 'HORIZONTAL' ? 'x' : 'y',
@@ -690,6 +701,7 @@ export function fromDockview(
           wrap: {
             strategyId: 'stack',
             config: { headerSize: DOCKVIEW_TAB_HEIGHT, show: 'dropped' },
+            autoPrune: true,
           },
         },
       },
@@ -817,43 +829,69 @@ export function emacsFrame(input: {
 }): Preset {
   const { viewport } = input;
   const nodes: PresetNodeData = titles(input.mainTitles ?? {});
+  const mainIds = new Set<string>();
+  const collectMain = (node: PresetNode): void => {
+    mainIds.add(node.id);
+    node.children?.forEach(collectMain);
+  };
+  collectMain(input.main);
+  const mint = idMint(mainIds);
+  const rootId = mint('frame');
+  const middleId = mint('frame-middle');
   const side = (
     name: string,
     windows: EmacsSideWindow[] | undefined,
     axis: 'x' | 'y',
-  ): PresetNode | undefined => {
+  ): { node: PresetNode; fraction: number } | undefined => {
     if (!windows || windows.length === 0) return undefined;
     const sorted = [...windows].sort((a, b) => a.slot - b.slot);
-    const fraction = sorted[0]?.fraction ?? 0.2;
-    nodes[`side-${name}`] = { meta: { title: `${name} side`, windowSide: name } };
-    for (const w of sorted)
-      nodes[slug(w.buffer)] = { meta: { title: w.buffer, windowSlot: w.slot } };
+    const fraction = sorted.find((w) => w.fraction !== undefined)?.fraction ?? 0.2;
+    const id = mint(`side-${name}`);
+    nodes[id] = { meta: { title: `${name} side`, windowSide: name } };
+    const children = sorted.map((w, i) => {
+      const id = mint(w.buffer);
+      nodes[id] = { meta: { title: w.buffer, windowSlot: w.slot } };
+      return { id, kind: 'panel', placement: { pinned: i } };
+    });
     return {
-      id: `side-${name}`,
-      kind: 'group',
-      strategy: 'strip',
-      config: { axis, fill: true },
-      // A left or right side sits in the middle row, a top or bottom side in the frame's column.
-      placement: { share: axis === 'y' ? { w: fraction } : { h: fraction } },
-      children: sorted.map((w, i) => ({
-        id: slug(w.buffer),
-        kind: 'panel',
-        placement: { pinned: i },
-      })),
+      node: {
+        id,
+        kind: 'group',
+        strategy: 'strip',
+        config: { axis, fill: true },
+        autoPrune: true,
+        // The horizontal sides occupy the middle row. The vertical sides
+        // occupy the full frame column.
+        placement: { share: axis === 'y' ? { w: fraction } : { h: fraction } },
+        children,
+      },
+      fraction,
     };
   };
   const left = side('left', input.left, 'y');
   const right = side('right', input.right, 'y');
   const top = side('top', input.top, 'x');
   const bottom = side('bottom', input.bottom, 'x');
+  const leftRight = (left?.fraction ?? 0) + (right?.fraction ?? 0);
+  const topBottom = (top?.fraction ?? 0) + (bottom?.fraction ?? 0);
+  const mainShare = { w: Math.max(Number.EPSILON, 1 - leftRight) };
+  const inherited = input.main.placement?.share;
+  const main: PresetNode = {
+    ...input.main,
+    placement: {
+      ...input.main.placement,
+      share: { ...(inherited && typeof inherited === 'object' ? inherited : {}), ...mainShare },
+    },
+  };
   const middle: PresetNode = {
-    id: 'frame-middle',
+    id: middleId,
     kind: 'group',
     strategy: 'strip',
     config: { axis: 'x', fill: true },
-    children: [left, input.main, right].filter((n): n is PresetNode => n !== undefined),
+    placement: { share: { h: Math.max(Number.EPSILON, 1 - topBottom) } },
+    children: [left?.node, main, right?.node].filter((n): n is PresetNode => n !== undefined),
   };
-  const sides = [top, middle, bottom].filter((n): n is PresetNode => n !== undefined);
+  const sides = [top?.node, middle, bottom?.node].filter((n): n is PresetNode => n !== undefined);
   return {
     id: input.id,
     source: 'GNU Emacs 29 display-buffer-in-side-window with window-sides-vertical nil',
@@ -861,7 +899,7 @@ export function emacsFrame(input: {
     description: input.description ?? EMACS_SIDE_WINDOWS,
     viewport,
     mechanics: {
-      id: 'frame',
+      id: rootId,
       kind: 'zone',
       strategy: 'strip',
       config: { axis: 'y', fill: true },
@@ -937,7 +975,9 @@ export const EMACS_PRESET = withReorder(
 
 /** The desk's strip extents at 3840x2160, less the padding and gaps, which its pixel sizes were fractions of. */
 const DESK = { row: 3840 - 2 * 4 - 2 * 4, quotes: 2160 - 2 * 4 - 2 * 4, center: 2160 - 2 * 4 - 4 };
-const LADDER_ROW = 3840 - 2 * 4 - 2 * 4 - 960 - 1400 - 3 * 4;
+const CENTER_COL = DESK.row - 960 - 1400;
+const LADDER_ROW = CENTER_COL - 3 * 4;
+const ORDER_BOOK_WIDTH = LADDER_ROW - 3 * 420;
 
 const TRADING_CSS = `
 .xt-zone, .xt-split { border: 0; background: #050505; }
@@ -989,14 +1029,22 @@ export const TRADING_DESK_PRESET: Preset = withReorder(
             config: { axis: 'y', gap: 4, fill: true },
             placement: { share: { w: 960 / DESK.row } },
             children: [
-              { id: 'quote-board', kind: 'panel' },
+              {
+                id: 'quote-board',
+                kind: 'panel',
+                placement: { share: { h: (DESK.quotes - 1200) / (2 * DESK.quotes) } },
+              },
               {
                 id: 'time-sales',
                 kind: 'panel',
                 placement: { share: { h: 1200 / DESK.quotes } },
                 hints: { minSize: { w: 200, h: 120 } },
               },
-              { id: 'news', kind: 'panel' },
+              {
+                id: 'news',
+                kind: 'panel',
+                placement: { share: { h: (DESK.quotes - 1200) / (2 * DESK.quotes) } },
+              },
             ],
           },
           {
@@ -1004,6 +1052,7 @@ export const TRADING_DESK_PRESET: Preset = withReorder(
             kind: 'group',
             strategy: 'strip',
             config: { axis: 'y', gap: 4, fill: true },
+            placement: { share: { w: CENTER_COL / DESK.row } },
             children: [
               {
                 id: 'charts',
@@ -1026,6 +1075,7 @@ export const TRADING_DESK_PRESET: Preset = withReorder(
                 kind: 'group',
                 strategy: 'strip',
                 config: { axis: 'x', gap: 4, fill: true },
+                placement: { share: { h: (DESK.center - 1440) / DESK.center } },
                 children: [
                   ...['es', 'nq', 'cl'].map((sym) => ({
                     id: `ladder-${sym}`,
@@ -1036,7 +1086,8 @@ export const TRADING_DESK_PRESET: Preset = withReorder(
                   {
                     id: 'order-book',
                     kind: 'panel',
-                    hints: { minSize: { w: 240, h: 200 } },
+                    placement: { share: { w: ORDER_BOOK_WIDTH / LADDER_ROW } },
+                    hints: { minSize: { w: ORDER_BOOK_WIDTH, h: 200 } },
                   },
                 ],
               },

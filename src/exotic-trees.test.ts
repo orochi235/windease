@@ -8,6 +8,7 @@ import { dropped, EPS, malformedRects } from './nuts/invariants.js';
 import {
   type Preset,
   type PresetNode,
+  presetScenario,
   presetToStore,
   presetTree,
   withReorder,
@@ -16,6 +17,8 @@ import {
   type ContainerPass,
   DOCKVIEW_PRESET,
   EMACS_PRESET,
+  emacsFrame,
+  fromDockview,
   fromGoldenLayout,
   fromI3Layout,
   GOLDEN_PRESET,
@@ -422,6 +425,12 @@ describe('Golden Layout configs', () => {
     expect(find(tree, 'stack-terminal')?.hints?.minSize).toEqual({ w: 80, h: 84 });
   });
 
+  it('imports a single component as a laid-out panel under a root stack', () => {
+    const preset = fromGoldenLayout({ root: { type: 'component', title: 'Editor' } }, TEST_PRESET);
+    expect(presetScenario(preset).items.map((item) => item.id)).toEqual(['editor']);
+    expect(laidOut(preset).rects.get('editor')?.w).toBe(600);
+  });
+
   it('wraps a bare component in a one-tab stack, as Golden Layout does on load', () => {
     const search = find(presetTree(GOLDEN_PRESET), 'stack-search');
     expect(search?.strategy).toBe('stack');
@@ -545,7 +554,11 @@ describe('Golden Layout configs', () => {
 describe('Dockview layouts', () => {
   const drop = {
     split: true,
-    wrap: { strategyId: 'stack', config: { headerSize: 35, show: 'dropped', reorder: 'handle' } },
+    wrap: {
+      strategyId: 'stack',
+      config: { headerSize: 35, show: 'dropped', reorder: 'handle' },
+      autoPrune: true,
+    },
   };
 
   it('alternates branch orientation and turns pixel sizes into shares of the parent axis', () => {
@@ -564,6 +577,43 @@ describe('Dockview layouts', () => {
     expect(find(presetTree(DOCKVIEW_PRESET), 'branch-0.1.1')?.placement).toEqual({
       share: { h: 0.3 },
     });
+  });
+
+  it('preserves metadata and the active view across independent panel and group namespaces', () => {
+    const preset = fromDockview(
+      {
+        grid: {
+          orientation: 'HORIZONTAL',
+          width: 600,
+          height: 400,
+          root: {
+            type: 'leaf',
+            data: { id: '1', views: ['__proto__', 'group-1'], activeView: 'group-1' },
+          },
+        },
+        panels: Object.fromEntries([
+          [
+            '__proto__',
+            { id: '__proto__', contentComponent: 'tool', title: 'Prototype inspector' },
+          ],
+          ['group-1', { id: 'group-1', contentComponent: 'tool', title: 'Panel one' }],
+        ]),
+        activeGroup: '1',
+      },
+      TEST_PRESET,
+    );
+    const store = presetToStore(preset);
+    expect(preset.mechanics.id).toBe('group-1-2');
+    expect(store.getNode(id('__proto__'))?.meta?.title).toBe('Prototype inspector');
+    expect(store.getContainerView(id('group-1-2'))?.config).toMatchObject({ activeId: 'group-1' });
+    expect(store.focusedIdTruth).toBe(id('group-1'));
+  });
+
+  it('releases the slot when the last panel leaves a Dockview group', () => {
+    const store = presetToStore(DOCKVIEW_PRESET);
+    store.moveNode(id('explorer'), id('group-2'));
+    expect(store.getNode(id('group-1'))).toBeUndefined();
+    expect(store.getContainerView(id('branch-0'))?.childOrder).not.toContain('group-1');
   });
 
   it('focuses the selected tab of the saved active group', () => {
@@ -620,6 +670,57 @@ describe('Emacs side windows', () => {
     store.getContainerView(id(parent))?.childOrder.map(String);
   const pins = (store: Store, ids: string[]) => ids.map((n) => store.getPinnedIndex(id(n)));
 
+  it('reserves distinct ids for repeated buffers and generated containers', () => {
+    const preset = emacsFrame({
+      id: 'emacs-collisions',
+      viewport: TEST_PRESET.viewport,
+      main: { id: 'frame-middle' },
+      left: [
+        { buffer: '*Help*', slot: 0 },
+        { buffer: 'Help', slot: 1 },
+      ],
+      right: [{ buffer: '*Help*', slot: 0 }],
+    });
+    const store = presetToStore(preset);
+    expect(store.getNode(id('frame-middle'))?.container).toBeUndefined();
+    expect(
+      ['help', 'help-2', 'help-3'].map((name) => store.getNode(id(name))?.meta?.title),
+    ).toEqual(['*Help*', 'Help', '*Help*']);
+  });
+
+  it('preserves two side fractions and honors one specified on a later slot', () => {
+    const preset = emacsFrame({
+      id: 'emacs-fractions',
+      viewport: { w: 500, h: 400 },
+      main: { id: 'middle' },
+      left: [
+        { buffer: 'previous', slot: -1 },
+        { buffer: 'left', slot: 0, fraction: 0.4 },
+      ],
+      right: [{ buffer: 'right', slot: 0, fraction: 0.4 }],
+      top: [{ buffer: 'top', slot: 0, fraction: 0.3 }],
+      bottom: [{ buffer: 'bottom', slot: 0, fraction: 0.2 }],
+    });
+    const { rects } = laidOut(preset);
+    expect(rectOf(rects, 'side-left').w).toBeCloseTo(200, 6);
+    expect(rectOf(rects, 'side-right').w).toBeCloseTo(200, 6);
+    expect(rectOf(rects, 'middle')).toMatchObject({ h: 200 });
+    expect(rectOf(rects, 'middle').w).toBeCloseTo(100, 6);
+  });
+
+  it('gives the main frame the released room when its final side window closes', () => {
+    const preset = emacsFrame({
+      id: 'emacs-prune',
+      viewport: TEST_PRESET.viewport,
+      main: { id: 'editor' },
+      left: [{ buffer: 'tools', slot: 0 }],
+    });
+    const store = presetToStore(preset);
+    store.unregisterNode(id('tools'));
+    expect(store.getNode(id('side-left'))).toBeUndefined();
+    expect(laidOut(preset, store).rects.get('editor')?.w).toBe(600);
+  });
+
   it('pins each side window at its slot', () => {
     const store = presetToStore(EMACS_PRESET);
     expect(pins(store, ['dired', 'treemacs', 'imenu-list'])).toEqual([0, 1, 2]);
@@ -670,6 +771,14 @@ describe('Emacs side windows', () => {
 
 describe('trading desk saved at 3840x2160, restored at 1366x768', () => {
   const restored = () => roundTrip(presetToStore(TRADING_DESK_PRESET));
+
+  it('restores docked extents at the original resolution', () => {
+    const { rects } = laidOut(TRADING_DESK_PRESET, restored());
+    expect(rectOf(rects, 'time-sales').h).toBeCloseTo(1200, 6);
+    expect(rectOf(rects, 'charts').h).toBeCloseTo(1440, 6);
+    expect(rectOf(rects, 'ladder-es').w).toBeCloseTo(420, 6);
+    expect(rectOf(rects, 'order-book').w).toBeCloseTo(192, 6);
+  });
 
   it('restores with no malformed rect and no silent crush', () => {
     expect(laidOut(TRADING_DESK_PRESET, restored(), LAPTOP).problems).toEqual([]);

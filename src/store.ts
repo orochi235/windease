@@ -1037,21 +1037,29 @@ export class Store {
     this.scheduleNotify();
   }
 
-  /** After a removal, keep each held slot that still exists. If a caller
-   *  deliberately arranged the whole list, pins follow their children. */
+  /** After a removal, keep held slots as long as they fit in pin order. If a
+   *  caller deliberately arranged the whole list, pins follow their children. */
   private clampPins(parentId: NodeId, preserveSlots = false): void {
     const parent = this.nodesMap.get(parentId);
     if (!parent?.container) return;
     const { allowsPinning, childOrder } = parent.container;
     let order = childOrder;
-    if (
-      allowsPinning &&
-      preserveSlots &&
-      childOrder.some((id) => this.getPinnedIndex(id) !== null)
-    ) {
-      order = placeRunRespectingPins(childOrder, [], 0, this.pinnedIndexOf);
-      if (order.some((id, index) => id !== childOrder[index])) {
-        this.replaceContainer(parentId, (c) => ({ ...c, childOrder: order }));
+    if (allowsPinning && preserveSlots) {
+      const pinned = childOrder.flatMap((id) => {
+        const index = this.getPinnedIndex(id);
+        return index === null ? [] : [{ id, index }];
+      });
+      if (pinned.length > 0) {
+        const positions = new Map(
+          pinned.map(({ id, index }, at) => [
+            id,
+            Math.min(index, childOrder.length - pinned.length + at),
+          ]),
+        );
+        order = placeRunRespectingPins(childOrder, [], 0, (id) => positions.get(id) ?? null);
+        if (order.some((id, index) => id !== childOrder[index])) {
+          this.replaceContainer(parentId, (c) => ({ ...c, childOrder: order }));
+        }
       }
     }
     order.forEach((id, index) => {
