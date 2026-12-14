@@ -173,3 +173,4 @@
 {"area":"core.node-machines","commit":"47810625ac05fef20515efa92473d53c0495aa56","id":"D13","ruling":"fixed","why":"Pin reconciliation uses current membership and the current parent policy before publication.","in":"c80ec8c","date":"2026-12-14T06:44:36.175Z"}
 {"area":"core.node-machines","commit":"47810625ac05fef20515efa92473d53c0495aa56","id":"D17","ruling":"fixed","why":"Pin reconciliation uses current membership and the current parent policy before publication.","in":"c80ec8c","date":"2026-12-14T06:44:36.175Z"}
 {"area":"core.node-machines","commit":"47810625ac05fef20515efa92473d53c0495aa56","id":"D9","ruling":"fixed","why":"Batch pin placement uses the first contiguous free run when it fits past the pin.","in":"a749729","date":"2026-12-14T06:44:40.843Z"}
+{"area":"dnd_2","commit":"77edb81fc61138432414a376b43f93d82123aabf","id":"D17","ruling":"fix","why":"Code is right, doc is wrong.","date":"2026-12-14T14:20:00.004Z"}
