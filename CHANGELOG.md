@@ -22,6 +22,9 @@ section below.
 
 ### Added
 
+- **Breaking**: [Declarative `Container` props](README.md#unreleased--declarative-container-props)
+  now match the props that form uses. Nested presets inherit its `parentId`.
+
 - **`Gesture` and `useGesture` are public**, so a seam drawn by a function
   passed to `affordances` runs the same drag lifecycle as the built-in handle:
   begin under a lock check, arm a target, then commit as one undo step or

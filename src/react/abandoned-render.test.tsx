@@ -1,4 +1,5 @@
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
+import { Suspense } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, Store, stripStrategy } from '../index.js';
 import { Provider } from './Provider.js';
@@ -40,5 +41,51 @@ describe('a child that throws while rendering', () => {
         </Provider>,
       ),
     ).toThrow(/already mounted by another/);
+  });
+
+  it('rejects duplicate owners across Providers sharing one store', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const store = new Store();
+    expect(() =>
+      render(
+        <>
+          <Provider store={store}>
+            <Panel id={asNodeId('shared')} />
+          </Provider>
+          <Provider store={store}>
+            <Panel id={asNodeId('shared')} />
+          </Provider>
+        </>,
+      ),
+    ).toThrow(/already mounted by another/);
+  });
+
+  it('can recover an uncommitted registration on Suspense retry', async () => {
+    let ready = false;
+    let resume!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    function Pending() {
+      if (!ready) throw pending;
+      return <span>ready</span>;
+    }
+    const store = new Store();
+    const tree = render(
+      <Provider store={store}>
+        <Suspense fallback="waiting">
+          <Panel id={asNodeId('pending')}>
+            <Pending />
+          </Panel>
+        </Suspense>
+      </Provider>,
+    );
+    expect(tree.getByText('waiting')).toBeTruthy();
+    await act(async () => {
+      ready = true;
+      resume();
+    });
+    expect(tree.getByText('ready')).toBeTruthy();
+    expect(store.getNode(asNodeId('pending'))).toBeDefined();
   });
 });

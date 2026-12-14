@@ -1,7 +1,7 @@
 import { act, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, gridStrategy, Store, stripStrategy } from '../index.js';
-import { type ChromeMap, Container } from './index.js';
+import { type ChromeMap, Container, Panel } from './index.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
@@ -258,9 +258,11 @@ describe('Container declarative children', () => {
       <Provider store={store}>
         <Container parentId={asNodeId('z')}>
           <span>hello</span>
+          <Panel id={asNodeId('nested')} />
         </Container>
       </Provider>,
     );
     expect(getByText('hello').textContent).toBe('hello');
+    expect(store.getNode(asNodeId('nested'))?.membership?.parentId).toBe('z');
   });
 });

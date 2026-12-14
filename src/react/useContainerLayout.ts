@@ -134,6 +134,7 @@ export function useContainerLayout(
   preview?: LayoutPreview,
   pointer?: boolean,
   enabled = true,
+  pointerRef = viewportRef,
 ): ContainerLayout {
   const store = useStore();
   const registry = useOptionalStrategyRegistry();
@@ -196,7 +197,7 @@ export function useContainerLayout(
     () => (pointer && host ? (el: Element) => host.observePointer(el) : null),
     [host, pointer],
   );
-  useElementBinding(viewportRef, observePointer);
+  useElementBinding(pointerRef, observePointer);
 
   const subscribe = useCallback(
     (onChange: () => void) => host?.subscribe(() => notifyOrHold(onChange)) ?? noBinding(),

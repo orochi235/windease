@@ -36,6 +36,7 @@ import { useChildren, useFocusedNode, useNode } from './hooks.js';
 import { type LayoutInfo, LayoutScope } from './LayoutContext.js';
 import { MeasuredContent } from './measure.js';
 import { type Chrome, NodeRenderer } from './NodeRenderer.js';
+import { ParentScope } from './ParentContext.js';
 import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
 import {
@@ -63,20 +64,19 @@ export interface OverlayContext extends ContainerLayout {
  *  just ran. Use it for drop indicators and selection rings. */
 export type OverlayRenderer = (ctx: OverlayContext) => ReactNode;
 
-/** Props for {@link Container}. */
-export interface ContainerProps {
+interface ContainerBoxProps {
   /** The container node whose children to render. */
   parentId: NodeId;
-  /** A `(args) => ReactNode` handler, or a role-keyed map (see `Chrome`).
-   *  Optional when `children` is provided. */
-  chrome?: Chrome;
-  /** When provided, Container renders these directly and skips the chrome
-   *  dispatch. Use this for declarative trees built with Panel/Zone presets.
-   *  When omitted, Container reads children from the store and renders each
-   *  via `chrome`. */
-  children?: ReactNode;
   /** Fixed viewport; omit to auto-measure via ResizeObserver. */
   viewport?: { w: number; h: number };
+  className?: string;
+  style?: CSSProperties;
+}
+
+interface StoreContainerProps extends ContainerBoxProps {
+  /** A `(args) => ReactNode` handler, or a role-keyed map (see `Chrome`). */
+  chrome?: Chrome;
+  children?: never;
   /**
    * Pan and zoom: the laid-out box is drawn translated by `x` / `y` and scaled
    * by `scale` about its top-left. Layout is unchanged — placements stay in
@@ -175,8 +175,6 @@ export interface ContainerProps {
   acceptPolicy?: AcceptPolicy;
   /** Ramp shape for edge scrolling during a drag. Inert without `scrollRef`. */
   edgeScroll?: EdgeScrollOptions;
-  className?: string;
-  style?: CSSProperties;
   /**
    * Rendered after children + affordances. Pass a function to read the live
    * layout (placements, affordances, viewport, draggingAffordanceId) — useful
@@ -243,6 +241,16 @@ export interface ContainerProps {
   onChildOrderChange?: ChildOrderCommit;
 }
 
+type DeclarativeContainerProps = ContainerBoxProps & {
+  /** Renders a declarative tree of Panel and Zone presets under parentId. */
+  children: Exclude<ReactNode, undefined>;
+} & {
+  [K in Exclude<keyof StoreContainerProps, keyof ContainerBoxProps | 'children'>]?: never;
+};
+
+/** Props for {@link Container}. */
+export type ContainerProps = StoreContainerProps | DeclarativeContainerProps;
+
 const CONTAINER_BASE: CSSProperties = { position: 'relative' };
 
 /**
@@ -271,13 +279,13 @@ function DeclarativeContainer({
   viewport,
   className,
   style,
-}: ContainerProps) {
+}: DeclarativeContainerProps) {
   const containerStyle: CSSProperties = viewport
     ? { ...CONTAINER_BASE, width: viewport.w, height: viewport.h, ...style }
     : { ...CONTAINER_BASE, width: '100%', height: '100%', ...style };
   return (
     <div className={className} style={containerStyle} data-node-container={parentId}>
-      {childrenProp}
+      <ParentScope parentId={parentId}>{childrenProp}</ParentScope>
     </div>
   );
 }
@@ -306,7 +314,7 @@ function StoreContainer({
   acceptPolicy,
   edgeScroll,
   pointer,
-}: ContainerProps) {
+}: StoreContainerProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const store = useStore();
@@ -319,7 +327,15 @@ function StoreContainer({
   // otherwise the container lays out what the store says.
   const dropPreview = useDropPreview(parentId, splitPreview, ref);
 
-  const layout = useContainerLayout(parentId, ref, viewport, dropPreview.preview, pointer);
+  const layout = useContainerLayout(
+    parentId,
+    scrollRef ?? ref,
+    viewport,
+    dropPreview.preview,
+    pointer,
+    true,
+    ref,
+  );
   useViewBinding(layout.setView, view, fit, frameRef, viewport);
 
   usePublishGeometry(parentId, ref, layout, scrollRef);
@@ -374,7 +390,7 @@ function StoreContainer({
         ...CONTAINER_BASE,
         width: '100%',
         height: '100%',
-        ...scrollExtentStyle(layout, fit),
+        ...(scrollRef ? scrollExtentStyle(layout, fit) : undefined),
         ...viewStyle(layout.view),
         ...style,
       };
@@ -493,10 +509,15 @@ function StoreContainer({
   // cancels the click and drops a pointer capture. Each child keeps the slot it
   // first rendered in, as each affordance handle does.
   const seen = firstSeen.current;
-  for (const id of renderEntries.keys()) if (!seen.has(id)) seen.set(id, seen.size);
   const ordered = Array.from(renderEntries.entries());
   if (containerCfg.raise === 'click' || containerCfg.raise === 'focus') {
+    const live = [...seen.keys()].filter((id) => renderEntries.has(id));
+    seen.clear();
+    for (const id of live) seen.set(id, seen.size);
+    for (const id of renderEntries.keys()) if (!seen.has(id)) seen.set(id, seen.size);
     ordered.sort(([a], [b]) => (seen.get(a) ?? 0) - (seen.get(b) ?? 0));
+  } else {
+    seen.clear();
   }
 
   const splitStyle = splitPreviewStyle(layout.placements, dropPreview);
@@ -505,68 +526,58 @@ function StoreContainer({
     <>
       {ordered.map(([id, { isReal }]) => {
         const placed = layout.placements.get(id);
-        if (!placed) return null;
+        const sizing = isReal ? store.getNode(id)?.hints?.sizing : undefined;
+        const chromeContent = sizing ? (
+          <MeasuredContent
+            id={id}
+            widthByContent={sizing.w === 'content'}
+            observe={layout.observeNatural}
+          >
+            <NodeRenderer id={id} chrome={chrome} />
+          </MeasuredContent>
+        ) : isReal ? (
+          <NodeRenderer id={id} chrome={chrome} />
+        ) : null;
+        if (!placed && !sizing) return null;
         const stick = layout.sticky?.get(id);
-        const rect = stuckRect(placed, stick, layoutScroll);
-        const childStyle = placedPaneStyle(rect);
-        if (rect.z !== 0) childStyle.zIndex = Math.round(rect.z);
-        if (effectiveSettleMs > 0) {
+        const rect = placed ? stuckRect(placed, stick, layoutScroll) : undefined;
+        const childStyle: CSSProperties = rect
+          ? placedPaneStyle(rect)
+          : {
+              position: 'absolute',
+              left: -100000,
+              top: 0,
+              visibility: 'hidden',
+              pointerEvents: 'none',
+            };
+        if (rect && rect.z !== 0) childStyle.zIndex = Math.round(rect.z);
+        if (rect && effectiveSettleMs > 0) {
           childStyle.transition = settleTransition(effectiveSettleMs, stick !== undefined);
         }
-        // Source during preview: render the chrome with visibility:hidden so
-        // it occupies its prospective rect (siblings reflow around it) and
-        // the ghost overlay is what the user sees — but the DOM stays alive
-        // so the DragHandle's pointer capture isn't broken mid-drag.
-        // (Cross-parent previews fall through to the !isReal branch below
-        // because the source isn't yet a real child of this container.)
-        if (id === previewSourceId && isReal) {
-          // Source during preview: render the chrome with opacity:0 so the
-          // ghost overlay is what the user "sees" — but the DOM and pointer
-          // event flow stay alive (visibility:hidden disables pointer events
-          // even on captured elements in some browsers, which freezes the drag).
-          return (
-            <div
-              key={id}
-              {...reorderSource(id)}
-              style={{ ...childStyle, ...reorderSource(id).style, opacity: 0 }}
-              data-node={id}
-              data-preview-source="true"
-            >
-              <NodeRenderer id={id} chrome={chrome} />
-            </div>
-          );
-        }
-        if (id === previewSourceId) {
-          // Cross-parent preview placeholder — source isn't here yet, just
-          // reserve the slot.
+        const isPreviewSource = id === previewSourceId;
+        if (!isReal) {
           return <div key={id} style={childStyle} data-node={id} data-preview-source="true" />;
         }
-        if (!isReal) return null;
+        const source = placed ? reorderSource(id) : undefined;
+        // An invisible preview source keeps its chrome and pointer capture.
+        if (isPreviewSource) childStyle.opacity = 0;
         return (
           // biome-ignore lint/a11y/useSemanticElements: <fieldset> carries form semantics and UA styling; this is a layout pane.
-          // biome-ignore lint/a11y/useKeyWithClickEvents: a click-raise is the pointer path; the keyboard path raises on focus.
           <div
             key={id}
-            {...reorderSource(id)}
-            style={{ ...childStyle, ...reorderSource(id).style }}
-            onClick={clickRaiseHandler(store, parentId, id)}
-            data-node={id}
+            {...source}
+            style={{ ...childStyle, ...source?.style }}
+            onClick={placed ? clickRaiseHandler(store, parentId, id) : undefined}
+            data-node={placed ? id : undefined}
+            data-preview-source={placed && isPreviewSource ? 'true' : undefined}
             {...buryArmed(buryArmedId === id)}
-            tabIndex={rovingId === id ? 0 : -1}
+            tabIndex={placed ? (rovingId === id ? 0 : -1) : undefined}
             role="group"
-            aria-label={accessibleName(store, id)}
+            aria-label={placed ? accessibleName(store, id) : undefined}
+            aria-hidden={placed ? undefined : true}
+            inert={placed ? undefined : true}
           >
-            {store.getNode(id)?.hints?.sizing ? (
-              <MeasuredContent
-                id={id}
-                widthByContent={store.getNode(id)?.hints?.sizing?.w === 'content'}
-                observe={layout.observeNatural}
-              >
-                <NodeRenderer id={id} chrome={chrome} />
-              </MeasuredContent>
-            ) : (
-              <NodeRenderer id={id} chrome={chrome} />
-            )}
+            {chromeContent}
           </div>
         );
       })}

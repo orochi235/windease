@@ -1,40 +1,19 @@
 import { useEffect, useId, useLayoutEffect, useReducer, useRef } from 'react';
 import { type Node, type NodeId, type Store, trace } from '../index.js';
 import { useChildRegistryFromContext, useParentId } from './ParentContext.js';
-import { renderPassOf, useStore } from './Provider.js';
+import { useStore } from './Provider.js';
 import { releaseHeld, writeDuringRender } from './renderWrites.js';
 
 /** Ids whose JSX registration has committed, per store. */
-const committedByStore = new WeakMap<Store, Set<NodeId>>();
-/** The render pass each uncommitted JSX registration was made in, per store. */
-const passOfRegistration = new WeakMap<Store, Map<NodeId, number>>();
+const committedByStore = new WeakMap<Store, Map<NodeId, string>>();
 
-function committedIn(store: Store): Set<NodeId> {
+function committedIn(store: Store): Map<NodeId, string> {
   let ids = committedByStore.get(store);
   if (!ids) {
-    ids = new Set();
+    ids = new Map();
     committedByStore.set(store, ids);
   }
   return ids;
-}
-
-function registrationPasses(store: Store): Map<NodeId, number> {
-  let passes = passOfRegistration.get(store);
-  if (!passes) {
-    passes = new Map();
-    passOfRegistration.set(store, passes);
-  }
-  return passes;
-}
-
-/** Registered by a render React threw away — one that never committed and was
- *  made in an earlier pass than the one now rendering. A descendant threw and
- *  React retried; the retry takes the node over rather than report a collision
- *  that would hide the descendant's error. */
-function abandoned(store: Store, id: NodeId): boolean {
-  if (committedIn(store).has(id)) return false;
-  const pass = registrationPasses(store).get(id);
-  return pass !== undefined && pass !== renderPassOf(store);
 }
 
 /** Re-registrations waiting on a parent that is not in the store, per store and
@@ -150,6 +129,11 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   lastIdRef.current = id;
 
   const ownerToken = `jsx:${reactId}`;
+  const committed = committedIn(store);
+  const duplicate = () =>
+    new Error(
+      `windease: node "${id}" is already mounted by another ${opts.kindHintForAutoId ?? 'preset'}; ids must be unique within a Provider.`,
+    );
 
   // Keep latest opts/parentId reachable from the unmount-recovery effect,
   // whose deps are deliberately minimal (`[id]`). React already invokes the
@@ -176,7 +160,6 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     const existingMeta = (node.meta ?? {}) as Record<string, unknown>;
     const mergedMeta = { ...existingMeta, [JSX_OWNER_META_KEY]: ownerToken };
     store.registerNode({ ...node, meta: mergedMeta });
-    registrationPasses(store).set(id, renderPassOf(store));
   }
 
   // Render-time registration, guarded so re-renders don't re-register.
@@ -192,14 +175,11 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
               `registerNode call or change the ${opts.kindHintForAutoId ?? 'preset'}'s id.`,
           );
         }
-        if (owner !== ownerToken && abandoned(store, id)) {
-          trace('store', `register: ${id} taken over from an abandoned render`);
+        if (owner !== ownerToken) {
+          if (committed.has(id)) return;
+          // Suspense can retry a render before it ever reaches the layout effect.
+          trace('store', `register: ${id} taken over before the previous owner committed`);
           store.setMeta(id, { [JSX_OWNER_META_KEY]: ownerToken });
-          registrationPasses(store).set(id, renderPassOf(store));
-        } else if (owner !== ownerToken) {
-          throw new Error(
-            `windease: node "${id}" is already mounted by another ${opts.kindHintForAutoId ?? 'preset'}; ids must be unique within a Provider.`,
-          );
         }
         // StrictMode replay path: same owner, already registered. No-op.
       } else {
@@ -224,8 +204,10 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   useLayoutEffect(() => {
     releaseHeld();
-    const before = store.getNode(id);
+    const before = store.getNodeTruth(id);
     if (!before) return;
+    if (before.meta?.[JSX_OWNER_META_KEY] !== ownerToken) throw duplicate();
+    committed.set(id, ownerToken);
     const { reconcile, lifecycle } = latestRef.current;
     reconcile?.(store, id);
     lifecycle?.(store, id);
@@ -247,6 +229,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       if (store.getNode(id)) return;
       const { factory, reconcile, lifecycle, parentId } = latestRef.current;
       registerWithOwner(factory, parentId);
+      committed.set(id, ownerToken);
       if (reconcile) reconcile(store, id);
       lifecycle?.(store, id);
       restoreWaitingChildren(store, id);
@@ -260,14 +243,12 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         restore();
       }
     }
-    committedIn(store).add(id);
-    registrationPasses(store).delete(id);
     return () => {
-      committedIn(store).delete(id);
       cancelWait?.();
+      if (committed.get(id) === ownerToken) committed.delete(id);
       // force:true — a node cannot outlive the JSX that owns it; lock.destroy
       // stops user/host destroy calls, not React unmount.
-      if (store.getNode(id)) {
+      if (store.getNodeTruth(id)?.meta?.[JSX_OWNER_META_KEY] === ownerToken) {
         const to = rehomeTarget(store, id, latestRef.current.rehome);
         store.unregisterNode(id, to === undefined ? { force: true } : { force: true, rehome: to });
       }

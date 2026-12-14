@@ -62,7 +62,12 @@ export function AffordanceHandle({
   onBuryArmChange,
   writePlacement,
 }: AffordanceHandleProps) {
-  const last = useRef<{ x: number; y: number } | null>(null);
+  const pointer = useRef<{
+    id: number;
+    target: HTMLDivElement;
+    x: number;
+    y: number;
+  } | null>(null);
   // Screen pixels per layout pixel, read once per gesture: a view that zooms
   // mid-drag is not something a pointer delta can be reconciled against.
   const scale = useRef<AxisScale>({ x: 1, y: 1 });
@@ -73,6 +78,7 @@ export function AffordanceHandle({
   const captured = useRef<SeamCapture | null>(null);
   const bury = buryOf(affordance);
   const hides = bury?.action === 'hide';
+  const buryAction = useRef<'hide' | 'destroy' | null>(null);
   const capture = useCallback(() => {
     if (hides && captured.current === null) captured.current = captureSeam(store, affordance);
   }, [hides, store, affordance]);
@@ -82,6 +88,10 @@ export function AffordanceHandle({
     // Hiding destroys nothing, so a destroy lock does not refuse it.
     permits: (id) => (hides ? !store.isLocked(id, 'hide') : destroyBlockedBy(store, id) === null),
     commit: (victim) => {
+      if (!bury || (bury.action ?? 'destroy') !== buryAction.current) return;
+      if (victim !== bury.atMin && victim !== bury.atMax) return;
+      if (!store.getNodeTruth(victim)) return;
+      if (hides ? store.isLocked(victim, 'hide') : destroyBlockedBy(store, victim) !== null) return;
       const write = writePlacement
         ? (id: NodeId, patch: Record<string, unknown>) => writePlacement(id, patch, affordance.id)
         : undefined;
@@ -93,6 +103,7 @@ export function AffordanceHandle({
     onEnd: () => {
       overshoot.current = null;
       captured.current = null;
+      buryAction.current = null;
     },
   });
   // A keyboard gesture begins on its first step; a pointer one on the press.
@@ -123,6 +134,7 @@ export function AffordanceHandle({
         canDestroy: () => true,
       });
       overshoot.current = state.overshoot;
+      buryAction.current = state.armed ? (bury.action ?? 'destroy') : null;
       gesture.offer(state.armed ? ((state.candidateId as NodeId | undefined) ?? null) : null);
     },
     [bury, affordance.bounds, gesture],
@@ -130,7 +142,8 @@ export function AffordanceHandle({
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
-      last.current = { x: e.clientX, y: e.clientY };
+      if (e.button !== 0 || e.isPrimary === false || pointer.current !== null) return;
+      pointer.current = { id: e.pointerId, target: e.currentTarget, x: e.clientX, y: e.clientY };
       scale.current = elementScale(e.currentTarget);
       raiseOnPress(store, affordance);
       gesture.cancel('pressed again');
@@ -148,11 +161,13 @@ export function AffordanceHandle({
   );
   const onPointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (!last.current) return;
-      const sx = e.clientX - last.current.x;
-      const sy = e.clientY - last.current.y;
+      const drag = pointer.current;
+      if (!drag || drag.id !== e.pointerId) return;
+      const sx = e.clientX - drag.x;
+      const sy = e.clientY - drag.y;
       if (sx === 0 && sy === 0) return;
-      last.current = { x: e.clientX, y: e.clientY };
+      drag.x = e.clientX;
+      drag.y = e.clientY;
       // The pointer moves in screen pixels and the strategy in layout pixels;
       // under a view they differ by the scale, nested views' included.
       const { dx, dy } = toLayoutDelta(sx, sy, scale.current);
@@ -176,36 +191,40 @@ export function AffordanceHandle({
     [dispatch, affordance.id, affordance.rect.x, affordance.rect.y, affordance.bounds, advanceBury],
   );
   const finish = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>, commit: boolean) => {
-      const wasDragging = last.current !== null;
-      last.current = null;
+    (id: number, commit: boolean, reason: string) => {
+      const drag = pointer.current;
+      if (!drag || drag.id !== id) return;
+      pointer.current = null;
       setDragging(false);
       try {
-        e.currentTarget.releasePointerCapture(e.pointerId);
+        drag.target.releasePointerCapture(id);
       } catch {
         // ignore
       }
-      endGesture(commit, 'pointercancel');
-      if (wasDragging) onActiveChange(false);
+      try {
+        endGesture(commit, reason);
+      } finally {
+        onActiveChange(false);
+      }
     },
     [onActiveChange, endGesture],
   );
   const onPointerUp = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>) => finish(e, true),
+    (e: ReactPointerEvent<HTMLDivElement>) => finish(e.pointerId, true, 'pointerup'),
     [finish],
   );
   // A cancelled gesture must not commit the bury: same shape, opposite verdict.
   const onPointerCancel = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>) => finish(e, false),
+    (e: ReactPointerEvent<HTMLDivElement>) => finish(e.pointerId, false, 'pointercancel'),
     [finish],
   );
   // Capture lost without a pointerup or pointercancel: no release follows, so
-  // the drag ends here, uncommitted. After a normal release `last` is already null.
+  // the drag ends here, uncommitted. A normal release clears the pointer first.
   const onLostPointerCapture = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (!last.current) return;
+      if (pointer.current?.id !== e.pointerId) return;
       trace('dnd', `seam ${affordance.id}: lost pointer capture mid-drag`);
-      finish(e, false);
+      finish(e.pointerId, false, 'lost pointer capture');
     },
     [finish, affordance.id],
   );
@@ -216,8 +235,14 @@ export function AffordanceHandle({
   latestActive.current = onActiveChange;
   useEffect(
     () => () => {
-      if (last.current === null) return;
-      last.current = null;
+      const drag = pointer.current;
+      if (drag === null) return;
+      pointer.current = null;
+      try {
+        drag.target.releasePointerCapture(drag.id);
+      } catch {
+        // The browser may have released capture when it detached the handle.
+      }
       latestActive.current(false);
     },
     [],
@@ -226,12 +251,10 @@ export function AffordanceHandle({
   useEffect(() => {
     if (!dragging) return;
     return cancelOnEscape(() => {
-      last.current = null;
-      setDragging(false);
-      endGesture(false, 'escape');
-      onActiveChange(false);
+      const drag = pointer.current;
+      if (drag) finish(drag.id, false, 'escape');
     });
-  }, [dragging, endGesture, onActiveChange]);
+  }, [dragging, finish]);
 
   const bounds = affordance.bounds;
   const padXRef = useRef(0);
