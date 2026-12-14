@@ -15,7 +15,7 @@ import {
   type StoreCore,
 } from '../core.js';
 import type { MoveOptions } from '../options.js';
-import { releaseCell } from './move-node.js';
+import { releaseCell } from '../patches.js';
 import { fallback, settle, showArrival } from './settle.js';
 
 /** See `Store.moveNodes`. */
@@ -66,11 +66,14 @@ export function moveNodes(
     }
     sourceOf.set(id, fromParentId);
   }
-  assertUnlocked(c, toParentId, 'accept', 'moveNodes', opts);
-  for (const id of run) {
-    assertUnlocked(c, id, 'move', 'moveNodes', opts);
-    assertUnlocked(c, sourceOf.get(id) as NodeId, 'dragOut', 'moveNodes', opts);
-  }
+  const assertMoveAllowed = () => {
+    assertUnlocked(c, toParentId, 'accept', 'moveNodes', opts);
+    for (const id of run) {
+      assertUnlocked(c, id, 'move', 'moveNodes', opts);
+      assertUnlocked(c, sourceOf.get(id) as NodeId, 'dragOut', 'moveNodes', opts);
+    }
+  };
+  assertMoveAllowed();
 
   const sources = new Set(sourceOf.values());
   let ordered = run;
@@ -92,6 +95,7 @@ export function moveNodes(
   const events = c.store.events;
 
   c.store.transact(() => {
+    assertMoveAllowed();
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;
       if (!transit) continue;

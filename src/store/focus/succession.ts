@@ -38,7 +38,7 @@ function succeedFocus(
     chosen = undefined;
   }
   const candidate = chosen === undefined ? chooseSuccessor(store, scope) : chosen;
-  store.blurAll();
+  if (c.focusedId === from) store.blurAll();
   // Blur listeners can remove, hide, or redirect focus before the candidate is applied.
   if (
     c.focusedId === null &&

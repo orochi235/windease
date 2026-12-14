@@ -68,19 +68,17 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
       node = { ...node, membership: { ...node.membership, placement } };
     }
     c.nodes.set(node.id, node);
-    c.publisher.markDirty(node.id, { bypass: true });
-    replaceContainer(c, parent.id, (cap) => ({
-      ...cap,
-      childOrder: [...cap.childOrder, node.id],
-    }));
-    c.publisher.markDirty(parent.id, { bypass: true });
+    c.nodes.set(parent.id, {
+      ...parent,
+      container: { ...parent.container, childOrder: [...parent.container.childOrder, node.id] },
+    });
   } else {
     c.nodes.set(node.id, node);
-    c.publisher.markDirty(node.id, { bypass: true });
     c.rootIds.push(node.id);
-    c.publisher.markGlobalsDirty();
   }
   if (node.container) markPopulating(c, node.id);
+  c.publisher.markRegistration(node.id, node.membership?.parentId);
+  if (c.nodes.get(node.id)?.lifecycle !== node.lifecycle) return;
   c.store.events.emit('node.registered', { id: node.id });
   trace('store', `register: ${node.id} (kind=${node.kind})`);
   if (node.membership) showArrival(c, node.membership.parentId, node.id, 'registered');
@@ -89,17 +87,21 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
 
 export function unregisterNode(c: StoreCore, id: NodeId, opts?: UnregisterOptions): void {
   const node = requireNode(c, id);
-  assertUnlocked(c, id, 'destroy', 'unregisterNode', opts);
   const rehome = opts?.rehome;
   const kids = rehome === undefined ? [] : [...(node.container?.childOrder ?? [])];
   if (rehome !== undefined) assertRehome(c, id, rehome, kids, opts);
   // Rehomed children leave before the cascade, so only the node itself can block.
-  if (opts?.force !== true && rehome === undefined) {
-    const blocker = destroyBlockedBy(c.store, id);
-    if (blocker !== null) throw new LockedError(blocker, 'destroy', 'unregisterNode');
-  }
+  const assertDestroyAllowed = () => {
+    assertUnlocked(c, id, 'destroy', 'unregisterNode', opts);
+    if (opts?.force !== true && rehome === undefined) {
+      const blocker = destroyBlockedBy(c.store, id);
+      if (blocker !== null) throw new LockedError(blocker, 'destroy', 'unregisterNode');
+    }
+  };
+  assertDestroyAllowed();
   const wasIn = node.membership?.parentId;
   c.store.transact(() => {
+    assertDestroyAllowed();
     if (rehome !== undefined && kids.length > 0) {
       trace('store', `rehome: ${kids.length} children of ${id} → ${rehome}`);
       c.store.moveNodes(kids, rehome, undefined, opts);
@@ -122,13 +124,15 @@ export function showNode(c: StoreCore, id: NodeId): void {
       from: prev,
     });
   }
+  const visible = c.nodes.get(id)?.lifecycle;
+  if (visible?.state !== 'visible' || visible !== node.lifecycle) return;
   replaceNode(c, id);
   c.publisher.markDirty(id, { machine: 'lifecycle' });
   c.store.events.emit('node.transitioned', {
     id,
     machine: 'lifecycle',
     from: prev,
-    to: node.lifecycle.state,
+    to: 'visible',
   });
   scheduleNotify(c);
 }
@@ -144,13 +148,15 @@ export function hideNode(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
       from: prev,
     });
   }
+  const hidden = c.nodes.get(id)?.lifecycle;
+  if (hidden?.state !== 'hidden' || hidden !== node.lifecycle) return;
   replaceNode(c, id);
   c.publisher.markDirty(id, { machine: 'lifecycle' });
   c.store.events.emit('node.transitioned', {
     id,
     machine: 'lifecycle',
     from: prev,
-    to: node.lifecycle.state,
+    to: 'hidden',
   });
   const current = c.nodes.get(id);
   if (current?.lifecycle === node.lifecycle && current.lifecycle.state === 'hidden') {
@@ -252,8 +258,19 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
   forgetFocus(c, membership?.parentId, id);
   if (c.turning.delete(id)) trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
   c.nodes.delete(id);
+  if (c.focusedId === id) c.focusedId = null;
+  if (node.focus?.state === 'focused') {
+    const focus = node.focus;
+    if (runStoreCallback(c, () => focus.send('blur'))) {
+      c.store.events.emit('node.transitioned', {
+        id,
+        machine: 'focus',
+        from: 'focused',
+        to: 'blurred',
+      });
+    }
+  }
   c.publisher.markDirty(id, { bypass: true });
   if (membership) c.publisher.joinStructuralChanges([id, membership.parentId]);
   c.publisher.markGlobalsDirty();
-  if (c.focusedId === id) c.focusedId = null;
 }

@@ -57,6 +57,21 @@ export class Publisher {
     markNode(this.state, id, opts);
   }
 
+  /** Link a registration and its parent before notifying pending observers. */
+  markRegistration(id: NodeId, parentId: NodeId | undefined): void {
+    const state = this.state;
+    const pending: PendingPublish[] = [];
+    const defer = (event: PendingPublish) => pending.push(event);
+    markNode(state, id, { bypass: true }, defer);
+    if (parentId === undefined) {
+      markGlobals(state);
+    } else {
+      markNode(state, parentId, { bypass: true }, defer);
+      joinChanges(state, [id, parentId]);
+    }
+    for (const event of pending) state.onPending?.(event);
+  }
+
   /** Publish the already-marked records of one structural mutation together. */
   joinStructuralChanges(ids: readonly NodeId[]): void {
     joinChanges(this.state, ids);

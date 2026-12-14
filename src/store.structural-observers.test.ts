@@ -24,6 +24,38 @@ function panel(store: Store, key: string, parentId?: NodeId) {
 }
 
 describe('Store structural observers', () => {
+  it('publishes a same-parent move as a reorder without transit', () => {
+    const store = new Store();
+    const parent = id('parent');
+    store.registerNode(zone(parent));
+    const first = panel(store, 'first', parent);
+    panel(store, 'second', parent);
+    const changes = recordEvents(store, 'node.moved', 'node.reordered', 'node.transitioned');
+    store.moveNode(first.id, parent, 1);
+    expect(changes.of('node.moved')).toEqual([]);
+    expect(changes.of('node.transitioned')).toEqual([]);
+    expect(changes.of('node.reordered')).toEqual([
+      { id: first.id, parentId: parent, fromIndex: 0, toIndex: 1 },
+    ]);
+  });
+
+  it('rechecks locks set by a transaction begin observer', () => {
+    const store = new Store();
+    const source = id('source');
+    const target = id('target');
+    store.registerNode(zone(source));
+    store.registerNode(zone(target));
+    const pane = panel(store, 'pane', source);
+    const stop = store.events.on('transaction.begin', () =>
+      store.setLock(target, { accept: true }),
+    );
+    expect(() => store.moveNodes([pane.id], target)).toThrow();
+    expect(store.getNodeTruth(pane.id)?.membership?.parentId).toBe(source);
+    stop();
+    store.events.on('transaction.begin', () => store.setLock(pane.id, { destroy: true }));
+    expect(() => store.unregisterNode(source)).toThrow();
+    expect(store.getNodeTruth(source)?.container?.childOrder).toEqual([pane.id]);
+  });
   it('marks a new stack as populating before notifying its registration listener', () => {
     const store = new Store();
     const stack = zone('stack', { activeId: 'a', show: 'dropped' });

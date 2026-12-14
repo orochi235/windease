@@ -128,9 +128,12 @@ export function clampPins(c: StoreCore, parentId: NodeId, preserveSlots = false)
       replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: order }));
     }
   }
-  order.forEach((id, index) => {
+  for (const [index, id] of order.entries()) {
+    const current = c.nodes.get(parentId)?.container;
+    // A nested reorder clamps its own order. Stop before applying old slots.
+    if (current?.childOrder !== order || current.allowsPinning !== allowsPinning) return;
     if (getPinnedIndex(c, id) !== null) changePin(c, id, allowsPinning ? index : null);
-  });
+  }
   if (order !== childOrder) {
     const oldIndices = new Map(childOrder.map((id, index) => [id, index]));
     order.forEach((id, toIndex) => {

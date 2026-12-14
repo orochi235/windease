@@ -11,9 +11,9 @@ import {
   scheduleNotify,
 } from '../core.js';
 import type { MoveOptions, MutateOptions } from '../options.js';
+import { releaseCell } from '../patches.js';
 import { changePin } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
-import { releaseCell } from './move-node.js';
 import { clampPins } from './settle.js';
 
 export function reorderInParent(
@@ -48,7 +48,7 @@ export function reorderInParent(
   }
   const targetIndex = clampIndex(at, parent.container.childOrder.length - 1);
   if (targetIndex === fromIndex && getPinnedIndex(c, id) === null) {
-    if (opts?.clearCell && 'cell' in (node.membership.placement ?? {})) {
+    if (!preserveCell && opts?.clearCell && 'cell' in (node.membership.placement ?? {})) {
       releaseCell(c, id);
       scheduleNotify(c);
     }

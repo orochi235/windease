@@ -182,3 +182,20 @@ function omitLock(n: Node): Node {
   const { lock: _lock, ...rest } = n;
   return rest;
 }
+
+/**
+ * Drops grid's `placement.cell`. A move or reorder commits an index, and a
+ * cell would override it, so a dragged celled child would otherwise not
+ * move at all; across parents the cell also names a cell in the old grid.
+ */
+export function releaseCell(c: StoreCore, id: NodeId): void {
+  const placement = c.nodes.get(id)?.membership?.placement;
+  if (!placement || !('cell' in placement)) return;
+  const { cell, ...rest } = placement;
+  replaceMembership(c, id, (m) => ({ ...m, placement: rest }));
+  c.store.events.emit('node.placementChanged', {
+    id,
+    changes: { cell: { from: cell, to: undefined } },
+  });
+  trace('store', `move: ${id} released cell ${JSON.stringify(cell)}, flows from its index`);
+}
