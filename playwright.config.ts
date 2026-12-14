@@ -4,6 +4,8 @@ const PORT = 61000;
 
 export default defineConfig({
   testDir: './e2e',
+  // The exotic stories' specs run on demand with `npm run test:exotic`, never in a routine run (vitest.config.ts).
+  testIgnore: process.env.WINDEASE_EXOTIC === '1' ? [] : ['**/exotic-*.spec.ts'],
   // 'list' prints a line per test as it finishes; a silent runner is
   // indistinguishable from a hung one.
   reporter: process.env.CI ? [['list'], ['github']] : [['list']],

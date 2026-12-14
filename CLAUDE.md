@@ -146,6 +146,10 @@ What this means when you design against it:
   capability with no story has no browser coverage, and the gestures this library
   exists for are the ones unit tests are worst at. A story that only renders the
   feature is not integration — it has to be operable.
+- **Exotic tests are hardening, run on demand** (`npm run test:exotic`). A file named
+  `*exotic*.test.ts(x)` or `e2e/exotic-*.spec.ts` is left out of every routine run (`npm test`,
+  CI, the merge gate, a fixer's verify) unless `WINDEASE_EXOTIC=1`. A hostile-input or
+  pathological-tree test goes in one of those files, never beside the ordinary tests.
 - Strategies are pure functions of `{ items, container, state, options }` and
   return `LayoutResult`. Side effects belong in React glue (Zone, Workspace).
 - **`store.transact` does not roll back.** A callback that throws partway leaves
