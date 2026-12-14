@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { configureTrace, isTraceEnabled, trace } from '../trace.js';
 import { captureTrace } from './capture-trace.js';
 
@@ -88,4 +88,19 @@ describe('captureTrace', () => {
     trace('throttle', 'published: p held 12ms');
     expect(cap.lines).toEqual([]);
   });
+});
+
+it('honors a renderer override when Node integration provides a process object', async () => {
+  vi.stubEnv('WINDEASE_TRACE', undefined);
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('WINDEASE_TRACE', 'dnd');
+  vi.resetModules();
+  try {
+    const renderer = await import('../trace.js');
+    expect(renderer.isTraceEnabled('dnd')).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
 });

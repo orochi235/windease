@@ -100,6 +100,18 @@ describe('resolveMove — within one parent', () => {
     expect(resolveMove({ store, from: id('a'), direction: 'right', geometry })).toBeNull();
   });
 
+  it('defers an arrow move when its visible target just reparented at truth', () => {
+    const { store, geometry } = row('z', new Store({ throttle: { notifyMs: 1000 } }));
+    const below = id('below');
+    store.registerNode(createNode({ id: below, container: { strategyId: 'strip', config: {} } }));
+    store.showNode(below);
+    store.flushNow();
+    store.moveNode(id('b'), below);
+    expect(store.getNode(id('b'))?.membership?.parentId).toBe(id('z'));
+    expect(store.getNodeTruth(id('b'))?.membership?.parentId).toBe(below);
+    expect(resolveMove({ store, from: id('a'), direction: 'right', geometry })).toBeNull();
+  });
+
   it('applying a reorder rewrites childOrder', () => {
     const { store, geometry } = row();
     const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry });

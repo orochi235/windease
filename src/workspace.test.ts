@@ -568,6 +568,31 @@ describe('arrangeWorkspace — a sized root whose neighbor is hidden', () => {
     expect(layout.affordances).toEqual([]);
   });
 
+  it('keeps the root at its own floor when the adjacent floors cannot fit', () => {
+    const store = build({
+      [SIDE]: { size: { w: 240 }, minSize: { w: 200, h: 0 } },
+      [MAIN]: { minSize: { w: 200, h: 0 } },
+    });
+    const rects = new Map([
+      [SIDE, rect(0, 0, 240, 400)],
+      [MAIN, rect(240, 0, 80, 400)],
+    ]);
+    const layout = arrangeWorkspace(input(store, { rects, seams: [SIDE_SEAM] }));
+    expect(layout.affordances).toEqual([]);
+    expect(layout.roots.get(SIDE)?.size?.w).toBe(200);
+  });
+
+  it('leaves the remaining seam draggable when a locked root no longer overlaps it', () => {
+    const store = build();
+    store.setLock(DOCK, { resize: true });
+    const seams = [SIDE_SEAM, { before: SIDE, after: DOCK, axis: 'x' }] as const;
+    const ctx = input(store, { seams });
+    const [seam] = arrangeWorkspace(ctx).affordances;
+    expect(seam).toBeDefined();
+    dispatchWorkspaceSeam(ctx, { kind: 'drag', affordanceId: seam!.id, payload: { dx: 30 } });
+    expect(store.getNode(SIDE)?.hints?.size?.w).toBe(230);
+  });
+
   it('keeps the stored size while the neighbor is only unmeasured', () => {
     const rects = new Map<NodeId, Rect>([[SIDE, rect(0, 0, 260, 400)]]);
     expect(arrangeWorkspace(input(sizedSide(), { rects })).roots.get(SIDE)?.size).toEqual({

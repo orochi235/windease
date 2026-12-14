@@ -112,20 +112,23 @@ function ceilingOf(read: Read, id: NodeId, axis: 'x' | 'y'): number {
 function resizeLocked(
   read: Read,
   seam: WorkspaceSeam,
-  seams: readonly WorkspaceSeam[],
+  input: WorkspaceInput,
   mode: 'resize' | 'reveal',
   locked = (id: NodeId) => read(id)?.lock?.resize === true,
 ): boolean {
   const sized = sizedOf(seam);
-  return seams.some((other) => {
+  return input.seams.some((other) => {
     if (other.axis !== seam.axis || sizedOf(other) !== sized) return false;
     const before = read(other.before);
     const after = read(other.after);
     if (!before || !after || before.membership || after.membership) return false;
-    if (mode === 'resize' && (isHidden(read, other.before) || isHidden(read, other.after))) {
-      return false;
+    if (!locked(other.before) && !locked(other.after)) return false;
+    if (mode === 'resize') {
+      if (isHidden(read, other.before) || isHidden(read, other.after)) return false;
+      const measured = input.rects.has(other.before) && input.rects.has(other.after);
+      if (measured && !resolveSeam(input, other, read)) return false;
     }
-    return locked(other.before) || locked(other.after);
+    return true;
   });
 }
 
@@ -160,7 +163,7 @@ export function canCommitWorkspaceReveal(
     seam !== undefined &&
     zoomedOf(input, read) === undefined &&
     hiddenEndpoint(read, seam) === revealId &&
-    !resizeLocked(read, seam, input.seams, 'reveal', (id) => input.store.isLocked(id, 'resize'))
+    !resizeLocked(read, seam, input, 'reveal', (id) => input.store.isLocked(id, 'resize'))
   );
 }
 
@@ -408,11 +411,11 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
     const g = geometries.get(seam);
     const axis = limits.get(sizedOf(seam))?.[seam.axis];
     const constrained = g && axis && constrainSeam(g, axis, read);
-    if (constrained && !resizeLocked(read, seam, input.seams, 'resize')) {
+    if (constrained && !resizeLocked(read, seam, input, 'resize')) {
       affordances.push(seamAffordance(input, constrained, read));
     }
     const reveal =
-      g || resizeLocked(read, seam, input.seams, 'reveal')
+      g || resizeLocked(read, seam, input, 'reveal')
         ? undefined
         : revealAffordance(input, seam, read);
     if (reveal && !revealed.has(reveal.reveal?.id as NodeId)) {
@@ -434,7 +437,7 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
       const stored = storedSize(read, id, axis);
       if (stored === undefined) continue;
       const max = Math.max(0, group.max);
-      const held = Math.min(max, Math.max(Math.min(group.min, max), stored));
+      const held = Math.max(floorOf(read, id, axis), Math.min(max, Math.max(group.min, stored)));
       sized.size = { ...sized.size, [key]: held };
     }
   }
@@ -467,7 +470,7 @@ export function dispatchWorkspaceSeam(
   const seam = input.seams.find((s) => seamId(s) === event.affordanceId);
   if (
     !seam ||
-    resizeLocked(read, seam, input.seams, 'resize', (id) => input.store.isLocked(id, 'resize'))
+    resizeLocked(read, seam, input, 'resize', (id) => input.store.isLocked(id, 'resize'))
   ) {
     return;
   }

@@ -85,6 +85,7 @@ export interface NodeHints {
    * `unplaced`, and no `sizing` measurement. Meaningless on a childless node.
    */
   render?: 'placed' | 'flow';
+  /** @deprecated Use `Node.order` for child sorting. Removed in 3.0. */
   order?: number;
 }
 

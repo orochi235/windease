@@ -102,19 +102,36 @@ export function reconcileContainerConfig(
     trace('layout', `config reconcile skipped for ${id}: locked (arrange)`);
     return prev;
   }
-  store.updateContainerConfig(id, configPatch(next, prev));
+  const current = store.getNodeTruth(id)?.container?.config;
+  store.updateContainerConfig(id, configPatch(next, prev, current));
   return next;
 }
 
 /** The patch that takes `prev` to `next`: each key whose declared value
  *  changed, plus `undefined` for one `prev` named and `next` dropped. */
-function configPatch(next: unknown, prev: unknown): unknown {
+function configPatch(next: unknown, prev: unknown, current?: unknown): unknown {
   if (!isRecord(prev) || (next !== undefined && !isRecord(next))) return next;
   const declared = next ?? {};
   const patch: Record<string, unknown> = Object.create(null);
   for (const key of Object.keys(declared)) {
-    if (!Object.hasOwn(prev, key) || !sameConfig(declared[key], prev[key])) {
-      patch[key] = declared[key];
+    const value = declared[key];
+    if (!Object.hasOwn(prev, key) || !sameConfig(value, prev[key])) {
+      const live = isRecord(current) ? current[key] : undefined;
+      if ((key === 'tracks' || key === 'inner') && isRecord(value) && isRecord(live)) {
+        // These bags can carry independently written strategy options.
+        // Merge only the changes between declarations over the live bag.
+        const edited: Record<string, unknown> = Object.assign(Object.create(null), live);
+        const changes = configPatch(value, isRecord(prev[key]) ? prev[key] : {}, live);
+        if (isRecord(changes)) {
+          for (const [field, entry] of Object.entries(changes)) {
+            if (entry === undefined) delete edited[field];
+            else edited[field] = entry;
+          }
+        }
+        patch[key] = edited;
+      } else {
+        patch[key] = value;
+      }
     }
   }
   for (const key of Object.keys(prev)) if (!Object.hasOwn(declared, key)) patch[key] = undefined;

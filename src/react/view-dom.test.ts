@@ -116,6 +116,34 @@ describe('DOM view measurements', () => {
     }
   });
 
+  it('reads the direction from the individual CSS scale property', () => {
+    const parent = document.createElement('div');
+    const layout = document.createElement('div');
+    parent.style.scale = '-1 1';
+    parent.append(layout);
+    vi.spyOn(layout, 'offsetWidth', 'get').mockReturnValue(80);
+    vi.spyOn(layout, 'offsetHeight', 'get').mockReturnValue(40);
+    vi.spyOn(layout, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 80, 40));
+    expect(elementScale(layout)).toEqual({ x: -1, y: 1 });
+  });
+
+  it('ignores transforms on display-contents wrappers', () => {
+    vi.stubGlobal('DOMMatrixReadOnly', Matrix);
+    try {
+      const parent = document.createElement('div');
+      const layout = document.createElement('div');
+      parent.style.display = 'contents';
+      parent.style.transform = 'matrix(-1, 0, 0, 1, 0, 0)';
+      parent.append(layout);
+      vi.spyOn(layout, 'offsetWidth', 'get').mockReturnValue(80);
+      vi.spyOn(layout, 'offsetHeight', 'get').mockReturnValue(40);
+      vi.spyOn(layout, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 80, 40));
+      expect(elementScale(layout)).toEqual({ x: 1, y: 1 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('includes a shadow host reflection in the layout scale and projection', () => {
     vi.stubGlobal('DOMMatrixReadOnly', Matrix);
     try {

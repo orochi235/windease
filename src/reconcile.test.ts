@@ -96,6 +96,28 @@ describe('reconcile decisions, with no binding present', () => {
       expect(config(s)).toEqual({ activeId: 'b', gap: 1 });
     });
 
+    it('updates declared row tracks without undoing a live column resize', () => {
+      const s = build();
+      const prev = { tracks: { cols: [100, 100], rows: [80] } };
+      reconcileContainerConfig(s, Z, prev, {});
+      s.updateContainerConfig(Z, { tracks: { cols: [120, 80], rows: [80] } });
+      reconcileContainerConfig(s, Z, { tracks: { cols: [100, 100], rows: [90] } }, prev);
+      expect(config(s)).toEqual({ tracks: { cols: [120, 80], rows: [90] } });
+    });
+
+    it('reconciles dates by value through both declarations and direct updates', () => {
+      const s = build();
+      const monday = new Date('2026-12-14');
+      const tuesday = new Date('2026-12-15');
+      const friday = new Date('2026-12-18');
+      const prev = reconcileContainerConfig(s, Z, { start: monday }, {});
+      reconcileContainerConfig(s, Z, { start: tuesday }, prev);
+      expect(config(s)).toEqual({ start: tuesday });
+      s.updateContainerConfig(Z, { start: friday });
+      expect(config(s)).toEqual({ start: friday });
+      expect(sameConfig(friday, new Date(friday.getTime()))).toBe(true);
+    });
+
     it('deletes a key the declaration dropped', () => {
       const s = build();
       const declared = reconcileContainerConfig(s, Z, { gap: 1, headerSize: 24 }, {});

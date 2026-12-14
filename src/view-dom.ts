@@ -116,17 +116,28 @@ export function transformedPlacementBounds(matrix: LinearTransform, rect: Placed
 function linearTransform(el: Element): LinearTransform {
   const win = el.ownerDocument?.defaultView;
   let matrix = IDENTITY_MATRIX;
-  if (win?.DOMMatrixReadOnly) {
+  if (win) {
+    const fraction = (value: string | undefined): number => {
+      const parsed = Number.parseFloat(value ?? '');
+      return Number.isFinite(parsed) ? parsed / (value?.endsWith('%') ? 100 : 1) : 1;
+    };
     for (let node: Element | null = el; node !== null; node = composedParent(node)) {
-      const css = win.getComputedStyle(node).transform;
-      if (!css || css === 'none') continue;
-      const outer = new win.DOMMatrixReadOnly(css);
+      const css = win.getComputedStyle(node);
+      if (css.display === 'contents') continue;
+      const transform = css.transform;
+      const outer =
+        transform && transform !== 'none' && win.DOMMatrixReadOnly
+          ? new win.DOMMatrixReadOnly(transform)
+          : IDENTITY_MATRIX;
+      const [x, y = x] = css.scale?.trim().split(/\s+/) ?? [];
+      const sx = fraction(x);
+      const sy = fraction(y);
       const { a, b, c, d } = matrix;
       matrix = {
-        a: outer.a * a + outer.c * b,
-        b: outer.b * a + outer.d * b,
-        c: outer.a * c + outer.c * d,
-        d: outer.b * c + outer.d * d,
+        a: sx * (outer.a * a + outer.c * b),
+        b: sy * (outer.b * a + outer.d * b),
+        c: sx * (outer.a * c + outer.c * d),
+        d: sy * (outer.b * c + outer.d * d),
       };
     }
   }

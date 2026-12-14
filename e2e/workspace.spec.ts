@@ -311,6 +311,20 @@ test.describe('workspace: roots the host lays out', () => {
 });
 
 test.describe('workspace: a sized root whose neighbor is hidden', () => {
+  test('holds the saved sidebar width to the room and restores it when the row grows', async ({
+    page,
+  }) => {
+    await openStory(page, 'workspace--a-sized-root-left-alone');
+    const from = centerOf(await settledBox(seam(page, 'side', 'main')));
+    await dragMouse(page, from, dropAt({ x: from.x + 120, y: from.y }));
+    await expect.poll(widthOf(page, 'side')).toBe(320);
+    // The narrower row cannot fit both floors. Keep the sidebar at its own floor.
+    const style = await page.addStyleTag({ content: '.ws-row { width: 250px }' });
+    await expect.poll(widthOf(page, 'side')).toBe(120);
+    await style.evaluate((el) => el.parentNode?.removeChild(el));
+    await expect.poll(widthOf(page, 'side')).toBe(320);
+  });
+
   test('takes the row while main is hidden and its dragged width when main is back', async ({
     page,
   }) => {
