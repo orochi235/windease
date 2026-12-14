@@ -813,13 +813,23 @@ describe('warp preserves strategy geometry', () => {
   });
 
   it('aligns each tilted track seam with its row divider', () => {
-    const strategy = warp(gridStrategy, [tilt({ tilt: 1 })]);
-    const result = strategy.layout({
+    const dispatched: string[] = [];
+    const strategy = warp(
+      {
+        ...gridStrategy,
+        dispatchAffordance({ event, affordance }) {
+          dispatched.push(event.affordanceId, affordance.id);
+        },
+      },
+      [tilt({ tilt: 1 })],
+    );
+    const input = {
       items: ['a', 'b', 'c', 'd'].map(item),
       container: { w: 400, h: 400 },
       state: undefined,
-      options: { tracks: { cols: [100, 100] }, cell: { w: 100, h: 100 } },
-    });
+      options: { resizable: true, tracks: { cols: [100, 100] }, cell: { w: 100, h: 100 } },
+    };
+    const result = strategy.layout(input);
     const segments = result.affordances.filter((seam) => seam.id.startsWith('track-x-0:row-'));
     expect(segments).toHaveLength(2);
     for (const [index, id] of ['a', 'c'].entries()) {
@@ -827,5 +837,14 @@ describe('warp preserves strategy geometry', () => {
       const pane = result.placements.get(id)!;
       expect(seam.x + seam.w / 2).toBeCloseTo(pane.x + pane.w);
     }
+    const affordance = segments[1]!;
+    strategy.dispatchAffordance?.({
+      ...input,
+      parentId: asNodeId('grid'),
+      store: new Store(),
+      affordance,
+      event: { affordanceId: affordance.id, kind: 'drag', payload: { dx: 8 } },
+    });
+    expect(dispatched).toEqual(['track-x-0', 'track-x-0']);
   });
 });
