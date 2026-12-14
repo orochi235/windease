@@ -733,11 +733,7 @@ function invertEvent(
   const forwarded = innerPointer ? { ...event, layoutPointer: innerPointer } : event;
   if (!point) return forwarded;
   const to = invertPoint(passes, point, at, frames, affordance);
-  const payload: LayoutEvent['payload'] = {
-    ...event.payload,
-    point: to,
-    ...(rawPoint ? { rawPoint: invertPoint(passes, rawPoint, at) } : {}),
-  };
+  const payload: LayoutEvent['payload'] = { ...event.payload, point: to };
   if (grabOffset) {
     const center = invertPoint(
       passes,
@@ -759,6 +755,7 @@ function invertEvent(
     if (dx !== undefined || Math.abs(to.x - from.x) > 1e-9) payload.dx = to.x - from.x;
     if (dy !== undefined || Math.abs(to.y - from.y) > 1e-9) payload.dy = to.y - from.y;
   }
+  if (rawPoint) payload.rawPoint = invertPoint(passes, rawPoint, at);
   return { ...forwarded, payload };
 }
 
