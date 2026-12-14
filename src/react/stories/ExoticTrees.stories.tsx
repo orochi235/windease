@@ -1,7 +1,7 @@
 export default { title: 'Exotic / Trees' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useRef } from 'react';
+import { type KeyboardEvent, useMemo, useRef } from 'react';
 import { asNodeId, type NodeId } from '../../index.js';
 import { type Preset, presetToStore } from '../../nuts/preset.js';
 import {
@@ -33,12 +33,14 @@ function TreeTab({
   active,
   height,
   onPick,
+  onNavigate,
 }: {
   id: NodeId;
   title: string;
   active: boolean;
   height: number;
   onPick: () => void;
+  onNavigate: (event: KeyboardEvent<HTMLButtonElement>) => void;
 }) {
   const drag = useDragHandle(id);
   return (
@@ -50,7 +52,10 @@ function TreeTab({
       style={{ height, touchAction: 'none' }}
       data-testid={`xt-tab-${id}`}
       aria-selected={active}
+      tabIndex={active ? 0 : -1}
+      title={title}
       onClick={onPick}
+      onKeyDown={onNavigate}
     >
       {title}
     </button>
@@ -70,13 +75,34 @@ function TabStrip({
 }) {
   const { tabs, activeId, activate } = useStack(id);
   const height = stacked ? tabSize : headerSize;
+  const navigate = (index: number, event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const previous = stacked ? 'ArrowUp' : 'ArrowLeft';
+    const next = stacked ? 'ArrowDown' : 'ArrowRight';
+    const count = tabs.length;
+    let destination: number;
+    if (event.key === previous) destination = (index + count - 1) % count;
+    else if (event.key === next) destination = (index + 1) % count;
+    else if (event.key === 'Home') destination = 0;
+    else if (event.key === 'End') destination = count - 1;
+    else return;
+    const tab = tabs[destination];
+    if (!tab) return;
+    event.preventDefault();
+    activate(tab.id);
+    event.currentTarget
+      .closest('[role="tablist"]')
+      ?.querySelector<HTMLButtonElement>(`[data-testid="xt-tab-${CSS.escape(tab.id)}"]`)
+      ?.focus();
+  };
   return (
     <div
       className={stacked ? 'xt-tabs xt-tabs--stacked' : 'xt-tabs'}
       style={{ height: stacked ? undefined : height }}
       role="tablist"
+      aria-orientation={stacked ? 'vertical' : 'horizontal'}
     >
-      {tabs.map((tab) => (
+      {tabs.map((tab, index) => (
         <TreeTab
           key={tab.id}
           id={tab.id}
@@ -84,6 +110,7 @@ function TabStrip({
           active={tab.id === activeId}
           height={height}
           onPick={() => activate(tab.id)}
+          onNavigate={(event) => navigate(index, event)}
         />
       ))}
     </div>

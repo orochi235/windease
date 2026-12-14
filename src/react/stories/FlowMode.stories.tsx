@@ -29,7 +29,7 @@ function makeStore(): Store {
     createNode({
       kind: 'zone',
       id: ZONE,
-      container: { strategyId: 'strip', config: { axis: 'x', fill: true, gap: 8, padding: 8 } },
+      container: { strategyId: 'strip', config: { fill: true, gap: 8, padding: 8 } },
       hints: { render: 'flow' },
     }),
   );

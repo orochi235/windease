@@ -42,6 +42,38 @@ function expectInside(inner: Box, outer: Box, slack = 2) {
 }
 
 test.describe('exotic trees', () => {
+  test('uses one tab stop and moves focus and selection with the tablist keys', async ({
+    page,
+  }) => {
+    await openStory(page, GOLDEN);
+    const chat = page.getByTestId('xt-tab-chat');
+    const preview = page.getByTestId('xt-tab-preview');
+    await expect(chat).toHaveAttribute('tabindex', '0');
+    await expect(preview).toHaveAttribute('tabindex', '-1');
+    await chat.press('ArrowRight');
+    await expect(preview).toBeFocused();
+    await expect(preview).toHaveAttribute('aria-selected', 'true');
+    await expect(chat).toHaveAttribute('tabindex', '-1');
+    await page.keyboard.press('Home');
+    await expect(chat).toBeFocused();
+    await expect(chat).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('keeps the second Dockview tab reachable in a narrow stack', async ({ page }) => {
+    await openStory(page, 'exotic--trees--presets');
+    await page.getByTestId('preset-picker').selectOption('dockview-vscode');
+    await page.locator('.xt-frame').evaluate((el) => {
+      el.style.width = '340px';
+    });
+    const timeline = page.getByTestId('xt-tab-timeline');
+    const strip = timeline.locator('..');
+    const stripBox = await settledBox(strip);
+    const tabBox = await settledBox(timeline);
+    expect(tabBox.x + tabBox.w).toBeLessThanOrEqual(stripBox.x + stripBox.w + 1);
+    await timeline.click();
+    await expect(timeline).toHaveAttribute('aria-selected', 'true');
+  });
+
   test('the Golden Layout tab responds along the bottom of its reserved bar', async ({ page }) => {
     await openStory(page, GOLDEN);
     const preview = page.getByTestId('xt-tab-preview');

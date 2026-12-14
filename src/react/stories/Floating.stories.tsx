@@ -56,6 +56,10 @@ function useZoneStore(
 ): Store {
   return useMemo(() => {
     const s = new Store();
+    const enabled = corners ? (corners.split(',') as Corner[]) : [];
+    const defaultAnchor = enabled.includes('bottom-left')
+      ? 'bottom-left'
+      : (enabled[0] ?? 'bottom-left');
     s.registerNode(
       createNode({
         kind: 'zone',
@@ -68,6 +72,7 @@ function useZoneStore(
             handleSize,
             snapToPanes,
             inset: 12,
+            defaultAnchor,
             snapThreshold: 12,
             ...(snap ? { snap } : {}),
             ...(resizable ? { resizable } : {}),
@@ -85,7 +90,7 @@ function useZoneStore(
           // An empty list means "every corner" — the same fallback a bad value gets.
           placement: {
             floating: true,
-            snapCorners: corners.length > 0 ? corners.split(',') : undefined,
+            snapCorners: enabled.length > 0 ? enabled : undefined,
             layer: layer ? 'top' : undefined,
           },
           hints: { preferredSize: { w: 180, h: 110 } },

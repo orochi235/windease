@@ -299,6 +299,7 @@ test.describe('Figma canvas', () => {
       el.scrollTop = 0;
     });
     await expectBoxSoon(node(page, 'figma-cover'), { x: view.x + 1, y: view.y + 1 });
+    await expect.poll(() => hitAt(page, { x: view.x + 32, y: view.y + 32 })).toBe('figma-cover');
   });
 });
 
@@ -326,6 +327,16 @@ test.describe('Chrome with 150 tabs', () => {
     await expect(page.getByTestId('page-chrome-tab-149')).toBeVisible();
     await previous.press('Home');
     await expect(page.getByTestId('tab-chrome-tab-1')).toBeFocused();
+  });
+
+  test('hands keyboard focus to the newly selected tab after closing', async ({ page }) => {
+    await pick(page, 'chrome-150-tabs', 'chrome-window');
+    await page.getByRole('button', { name: 'Close Tab 150', exact: true }).press('Enter');
+    const previous = page.getByTestId('tab-chrome-tab-149');
+    await expect(previous).toBeFocused();
+    await expect(previous).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByTestId('tab-chrome-tab-148')).toBeFocused();
   });
 });
 

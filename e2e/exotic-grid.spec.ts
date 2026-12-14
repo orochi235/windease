@@ -40,6 +40,22 @@ async function order(page: Page, gridId: string): Promise<string[]> {
   return text === '' ? [] : text.split(',');
 }
 
+for (const { preset, grid, prefix } of [
+  { preset: 'ios-dock', grid: 'ios-dock', prefix: 'ios-dock-app' },
+  { preset: 'launchpad-thirty', grid: 'mac-dock', prefix: 'dock-app' },
+]) {
+  test(`the ${grid} reorders by the horizontal gap`, async ({ page }) => {
+    const ids = [1, 2, 3].map((index) => `${prefix}-${index}`);
+    const [first, second, third] = ids as [string, string, string];
+    await pick(page, preset, first);
+    const from = centerOf(await settledBox(node(page, first)));
+    const middle = centerOf(await settledBox(node(page, second)));
+    const right = centerOf(await settledBox(node(page, third)));
+    await dragMouse(page, from, { x: (middle.x + right.x) / 2, y: middle.y });
+    await expect.poll(() => order(page, grid)).toEqual([second, first, third]);
+  });
+}
+
 const unplaced = (page: Page, gridId: string) => page.getByTestId(`unplaced-${gridId}`);
 /** A paged grid's switcher dots. */
 const dots = (page: Page, gridId: string) => frame(page, gridId).locator('[data-testid^="dot-"]');

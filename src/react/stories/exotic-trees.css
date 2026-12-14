@@ -60,7 +60,8 @@
 
 .xt-tab {
   appearance: none;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   height: 20px;
   padding: 0 8px;
   border: 0;
@@ -71,7 +72,13 @@
     sans-serif;
   text-align: start;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
+}
+
+.xt-tabs--stacked .xt-tab {
+  flex-shrink: 0;
 }
 
 .xt-tab[aria-selected="true"] {

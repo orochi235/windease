@@ -9,6 +9,7 @@ import {
   type ChromeHandler,
   Container,
   DragProvider,
+  type DropIntentContext,
   type OverlayContext,
   Provider,
   StrategyRegistryProvider,
@@ -42,6 +43,11 @@ function useVerdictClass(id: NodeId, base: string): string {
 const paged = (node: { container?: { strategyId: string } | undefined }) =>
   node.container?.strategyId.startsWith('page-') === true;
 
+function dockDropIntent({ rects, point, visibleIndex }: DropIntentContext) {
+  const seam = rects.findIndex(({ rect }) => point.x < rect.x + rect.w / 2);
+  return { kind: 'insert' as const, index: visibleIndex(seam === -1 ? rects.length : seam) };
+}
+
 function GroupFrame({ node }: { node: Node }) {
   const className = useVerdictClass(node.id, withMetaClass('xg-group xg-frame', node));
   return (
@@ -52,6 +58,9 @@ function GroupFrame({ node }: { node: Node }) {
           parentId={node.id}
           chrome={chrome}
           affordances
+          {...(node.id === 'ios-dock' || node.id === 'mac-dock'
+            ? { dropIntent: dockDropIntent }
+            : {})}
           {...(paged(node)
             ? { overlay: (layout: OverlayContext) => <PageDots layout={layout} /> }
             : {})}
