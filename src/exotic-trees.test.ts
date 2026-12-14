@@ -17,6 +17,7 @@ import {
   DOCKVIEW_PRESET,
   EMACS_PRESET,
   fromGoldenLayout,
+  fromI3Layout,
   GOLDEN_PRESET,
   GOLDEN_V1_PRESET,
   I3_PRESET,
@@ -30,6 +31,14 @@ import { deserialize, serialize } from './snapshot.js';
 import type { Store } from './store.js';
 
 const id = (s: string) => asNodeId(s);
+
+const TEST_PRESET = {
+  id: 'import',
+  source: 'Test',
+  stress: 'Import regression',
+  description: 'Test an imported tree.',
+  viewport: { w: 600, h: 500 },
+};
 type Strategies = Record<string, LayoutStrategy<unknown, string, unknown>>;
 
 /** Everything wrong with one laid-out tree, keyed so a failure names the container. */
@@ -289,7 +298,130 @@ describe('i3 / sway trees', () => {
   });
 });
 
+describe('tree layout inputs', () => {
+  it('skips a hidden root together with all of its descendants', () => {
+    const store = presetToStore(I3_PRESET);
+    const root = I3_PRESET.mechanics.id;
+    store.hideNode(id(root));
+    expect(layoutTree(store, root, I3_PRESET.viewport)).toEqual({
+      passes: [],
+      rects: new Map(),
+    });
+  });
+
+  it('rejects an unregistered strategy with a name from Object.prototype', () => {
+    const root = { id: 'root', strategy: 'constructor' };
+    const store = presetToStore({ ...TEST_PRESET, mechanics: root });
+    expect(() => layoutTree(store, 'root', TEST_PRESET.viewport)).toThrow(
+      'layoutTree: no strategy registered as constructor',
+    );
+  });
+
+  it('initializes from visible children and executes a turned child at its drawing size', () => {
+    const root = { id: 'root', strategy: 'parent' };
+    const store = presetToStore({ ...TEST_PRESET, mechanics: root });
+    store.registerNode(createNode({ id: id('mounted'), parentId: id(root.id) }));
+    store.registerNode(
+      createNode({
+        id: id('drawn'),
+        parentId: id(root.id),
+        container: { strategyId: 'drawn', config: {} },
+      }),
+    );
+    store.showNode(id('drawn'));
+    const seeded: string[][] = [];
+    const measured: Size[] = [];
+    const strategies: Strategies = {
+      parent: {
+        name: 'parent',
+        initialState: (items) => {
+          seeded.push(items.map((child) => child.id));
+        },
+        layout: () => ({
+          placements: new Map([
+            ['drawn', { x: 0, y: 0, z: 0, w: 60, h: 120, turn: { deg: 90, w: 120, h: 60 } }],
+          ]),
+          affordances: [],
+        }),
+      },
+      drawn: {
+        name: 'drawn',
+        layout: ({ container }) => {
+          measured.push(container);
+          return { placements: new Map(), affordances: [] };
+        },
+      },
+    };
+    layoutTree(store, root.id, TEST_PRESET.viewport, strategies);
+    expect(seeded).toEqual([['drawn']]);
+    expect(measured).toEqual([{ w: 120, h: 60 }]);
+  });
+
+  it('threads i3 defaults through share calculation and keeps similar titles unique', () => {
+    const preset = fromI3Layout(
+      {
+        nodes: [
+          { name: 'Terminal', percent: 0.25 },
+          { name: 'Terminal', percent: 0.75 },
+          { name: 'Terminal 2' },
+        ],
+      },
+      TEST_PRESET,
+    );
+    expect(preset.mechanics.children?.map(({ id }) => id)).toEqual([
+      'terminal',
+      'terminal-2',
+      'terminal-2-2',
+    ]);
+    expect(preset.mechanics.children?.slice(0, 2).map(({ placement }) => placement?.share)).toEqual(
+      [{ w: 0.25 }, { w: 0.75 }],
+    );
+    expect(() => presetToStore(preset)).not.toThrow();
+  });
+});
+
 describe('Golden Layout configs', () => {
+  it.each([
+    ['70%', '1fr', [420, 180]],
+    ['1fr', '2fr', [200, 400]],
+  ] as const)('sizes Golden Layout %s and %s together', (a, b, widths) => {
+    const preset = fromGoldenLayout(
+      {
+        root: {
+          type: 'row',
+          content: [
+            { type: 'component', id: 'editor', size: a },
+            { type: 'component', id: 'terminal', size: b },
+          ],
+        },
+      },
+      TEST_PRESET,
+    );
+    const { rects } = laidOut(preset);
+    expect(rectOf(rects, 'stack-editor').w).toBeCloseTo(widths[0], 6);
+    expect(rectOf(rects, 'stack-terminal').w).toBeCloseTo(widths[1], 6);
+  });
+
+  it('sets the Golden Layout floor on the actual split slot, including the title band', () => {
+    const preset = fromGoldenLayout(
+      {
+        dimensions: { minItemWidth: 80, minItemHeight: 60, headerHeight: 24 },
+        root: {
+          type: 'row',
+          content: [
+            { type: 'component', id: 'editor', minSize: '200px' },
+            { type: 'column', id: 'column', content: [{ type: 'component', id: 'terminal' }] },
+          ],
+        },
+      },
+      TEST_PRESET,
+    );
+    const tree = presetTree(preset);
+    expect(find(tree, 'stack-editor')?.hints?.minSize).toEqual({ w: 200, h: 84 });
+    expect(find(tree, 'column')?.hints?.minSize).toEqual({ w: 80, h: 60 });
+    expect(find(tree, 'stack-terminal')?.hints?.minSize).toEqual({ w: 80, h: 84 });
+  });
+
   it('wraps a bare component in a one-tab stack, as Golden Layout does on load', () => {
     const search = find(presetTree(GOLDEN_PRESET), 'stack-search');
     expect(search?.strategy).toBe('stack');
@@ -413,7 +545,7 @@ describe('Golden Layout configs', () => {
 describe('Dockview layouts', () => {
   const drop = {
     split: true,
-    wrap: { strategyId: 'stack', config: { headerSize: 35, show: 'dropped' } },
+    wrap: { strategyId: 'stack', config: { headerSize: 35, show: 'dropped', reorder: 'handle' } },
   };
 
   it('alternates branch orientation and turns pixel sizes into shares of the parent axis', () => {
@@ -432,6 +564,11 @@ describe('Dockview layouts', () => {
     expect(find(presetTree(DOCKVIEW_PRESET), 'branch-0.1.1')?.placement).toEqual({
       share: { h: 0.3 },
     });
+  });
+
+  it('focuses the selected tab of the saved active group', () => {
+    const store = presetToStore(DOCKVIEW_PRESET);
+    expect(store.focusedIdTruth).toBe(id('util.ts'));
   });
 
   it('lays out at the saved grid size and restores identically', () => {

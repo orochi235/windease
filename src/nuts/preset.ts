@@ -87,6 +87,8 @@ export interface PresetData {
   >;
   /** Children the content supplies to a container the mechanics declare, appended after its own. */
   children?: Record<string, PresetNode[]>;
+  /** Leaf node to focus after the tree has been registered and shown. */
+  initialFocus?: string;
   /** Styles scoped under the preset's root class, to look like the product. */
   css?: string;
 }
@@ -118,8 +120,23 @@ export function styled(preset: Preset, css: string, classes: Record<string, stri
 export function withReorder(preset: Preset, mode: true | 'handle'): Preset {
   const walk = (node: PresetNode): PresetNode => {
     const out: PresetNode = { ...node };
-    if (node.strategy && node.config?.reorder === undefined) {
-      out.config = { ...node.config, reorder: mode };
+    if (node.strategy) {
+      const config = node.config;
+      if (config?.reorder === undefined) out.config = { ...config, reorder: mode };
+      const drop = config?.drop;
+      if (drop && typeof drop === 'object' && 'wrap' in drop) {
+        const wrap = drop.wrap;
+        if (wrap && typeof wrap === 'object' && 'strategyId' in wrap) {
+          const inner = 'config' in wrap ? wrap.config : undefined;
+          const innerConfig = inner && typeof inner === 'object' ? inner : {};
+          if (!('reorder' in innerConfig)) {
+            out.config = {
+              ...out.config,
+              drop: { ...drop, wrap: { ...wrap, config: { ...innerConfig, reorder: mode } } },
+            };
+          }
+        }
+      }
     }
     if (node.children) out.children = node.children.map(walk);
     return out;
@@ -219,6 +236,7 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
     store.showNode(id);
     if (node.hidden) store.hideNode(id);
   }
+  if (preset.data?.initialFocus !== undefined) store.focusNode(asNodeId(preset.data.initialFocus));
   return store;
 }
 

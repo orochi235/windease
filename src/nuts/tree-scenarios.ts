@@ -66,12 +66,14 @@ export function layoutTree(
   const visit = (id: string, box: Rect) => {
     const node = store.getNode(asNodeId(id));
     const container = node?.container;
-    if (!container) return;
-    const strategy = strategies[container.strategyId];
+    if (!container || node.lifecycle.state !== 'visible') return;
+    const strategy = Object.hasOwn(strategies, container.strategyId)
+      ? strategies[container.strategyId]
+      : undefined;
     if (!strategy) throw new Error(`layoutTree: no strategy registered as ${container.strategyId}`);
     const items = container.childOrder
       .map((cid) => store.getNode(cid))
-      .filter((n) => n && n.lifecycle.state !== 'hidden')
+      .filter((n) => n?.lifecycle.state === 'visible')
       .map((n) => ({ id: n!.id }));
     const state =
       container.state ??
@@ -87,7 +89,16 @@ export function layoutTree(
     for (const [cid, r] of result.placements) {
       const abs = { x: box.x + r.x, y: box.y + r.y, z: r.z, w: r.w, h: r.h };
       rects.set(cid, abs);
-      visit(cid, abs);
+      const drawn = r.turn
+        ? {
+            ...abs,
+            x: abs.x + (abs.w - r.turn.w) / 2,
+            y: abs.y + (abs.h - r.turn.h) / 2,
+            w: r.turn.w,
+            h: r.turn.h,
+          }
+        : abs;
+      visit(cid, drawn);
     }
   };
   visit(rootId, { x: 0, y: 0, z: 0, w: viewport.w, h: viewport.h });
@@ -101,13 +112,20 @@ const slug = (s: string) =>
     .replace(/^-|-$/g, '') || 'node';
 
 /** Hands out ids unique within one translation, suffixing a repeat. */
-function idMint(): (want: string) => string {
-  const used = new Map<string, number>();
+function idMint(
+  reserved: Iterable<string> = [],
+  normalize: (want: string) => string = slug,
+): (want: string) => string {
+  const used = new Set(reserved);
+  const nextSuffix = new Map<string, number>();
   return (want) => {
-    const base = slug(want);
-    const n = used.get(base) ?? 0;
-    used.set(base, n + 1);
-    return n === 0 ? base : `${base}-${n + 1}`;
+    const base = normalize(want);
+    let n = nextSuffix.get(base) ?? 1;
+    let id = n === 1 ? base : `${base}-${n}`;
+    while (used.has(id)) id = `${base}-${++n}`;
+    used.add(id);
+    nextSuffix.set(base, n + 1);
+    return id;
   };
 }
 
@@ -145,12 +163,15 @@ export function fromI3Layout(
   const nodes: PresetNodeData = {};
   const walk = (node: I3Node, parent: I3Node | undefined, path: string): PresetNode => {
     const out: PresetNode = { id: '' };
-    if (parent?.layout === 'splith' || parent?.layout === 'splitv') {
-      if (typeof node.percent === 'number' && node.percent > 0) {
-        out.placement = {
-          share: parent.layout === 'splith' ? { w: node.percent } : { h: node.percent },
-        };
-      }
+    const parentLayout = parent && (parent.layout ?? 'splith');
+    if (
+      (parentLayout === 'splith' || parentLayout === 'splitv') &&
+      typeof node.percent === 'number' &&
+      node.percent > 0
+    ) {
+      out.placement = {
+        share: parentLayout === 'splith' ? { w: node.percent } : { h: node.percent },
+      };
     }
     if (!node.nodes || node.nodes.length === 0) {
       const title = node.name ?? node.swallows?.[0]?.class?.replace(/[\^$\\]/g, '') ?? path;
@@ -297,7 +318,7 @@ export const I3_PRESET = withReorder(
 /** A Golden Layout v2 `LayoutConfig` item. v1's numeric `width`/`height` percentages are read too. */
 export interface GoldenItem {
   type: 'row' | 'column' | 'stack' | 'component';
-  /** v2: `'40%'`, or `'1fr'`-style flex, which reads as an equal share. */
+  /** v2: `'40%'` of the parent, or `'1fr'`-style weighted flex. */
   size?: string;
   /** v1 legacy: percentage of the parent row's width. */
   width?: number;
@@ -316,20 +337,36 @@ export interface GoldenConfig {
   dimensions?: { headerHeight?: number; minItemWidth?: number; minItemHeight?: number };
 }
 
-function goldenShare(item: GoldenItem, axis: 'x' | 'y'): number | undefined {
-  if (typeof item.size === 'string' && item.size.endsWith('%')) {
-    const v = Number.parseFloat(item.size);
-    return Number.isFinite(v) ? v / 100 : undefined;
-  }
-  const legacy = axis === 'x' ? item.width : item.height;
-  return typeof legacy === 'number' ? legacy / 100 : undefined;
+function goldenShares(items: readonly GoldenItem[], axis: 'x' | 'y'): number[] {
+  const specs = items.map((item) => {
+    const size = item.size?.trim();
+    const value = Number.parseFloat(size ?? '');
+    if (Number.isFinite(value) && value > 0) {
+      if (size?.endsWith('%')) return { share: value / 100, flex: 0 };
+      if (size?.endsWith('fr')) return { share: 0, flex: value };
+    }
+    const legacy = axis === 'x' ? item.width : item.height;
+    return typeof legacy === 'number' && Number.isFinite(legacy) && legacy > 0
+      ? { share: legacy / 100, flex: 0 }
+      : { share: 0, flex: 1 };
+  });
+  const percent = specs.reduce((total, spec) => total + spec.share, 0);
+  const flex = specs.reduce((total, spec) => total + spec.flex, 0);
+  const remainder = percent < 1 ? 1 - percent : 1;
+  return specs.map((spec) => spec.share || (spec.flex / flex) * remainder);
+}
+
+function goldenMinimum(item: GoldenItem): number {
+  const raw = item.minSize?.trim();
+  const value = Number.parseFloat(raw ?? '');
+  return raw?.endsWith('px') && Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 /**
  * Translates a Golden Layout config into a preset. A bare component under a
  * row or column is wrapped in a one-tab stack, as Golden Layout itself does
- * on load; `minItemWidth`/`minItemHeight` become `hints.minSize` on every tab,
- * and percentages become `placement.share`. A stack shows a dropped tab, and
+ * on load. Default and item minima constrain the split slots. Percentages
+ * and flex weights become `placement.share` on the parent split's axis. A stack shows a dropped tab, and
  * after the active tab closes shows the one before it, as Golden Layout does.
  * A stack whose last tab leaves is removed, a nested row or column left with
  * one child collapses into its parent, and no container takes pins, which Golden Layout has no notion of.
@@ -352,45 +389,67 @@ export function fromGoldenLayout(
   };
 
   const stack = { headerSize: header, show: 'dropped', fallback: 'prev' };
-  const walk = (item: GoldenItem, parentAxis: 'x' | 'y' | undefined): PresetNode => {
-    const share = parentAxis ? goldenShare(item, parentAxis) : undefined;
+  const walk = (
+    item: GoldenItem,
+    parentAxis: 'x' | 'y' | undefined,
+    share?: number,
+  ): PresetNode => {
     const placement =
       share !== undefined && share > 0
         ? { share: parentAxis === 'x' ? { w: share } : { h: share } }
         : undefined;
-    const withPlacement = (n: PresetNode): PresetNode => (placement ? { ...n, placement } : n);
+    const slot = (node: PresetNode, hasHeader = false): PresetNode => {
+      const min = goldenMinimum(item);
+      return {
+        ...node,
+        hints: {
+          minSize: {
+            w: Math.max(minW, parentAxis === 'x' ? min : 0),
+            h: Math.max(minH + (hasHeader ? header : 0), parentAxis === 'y' ? min : 0),
+          },
+        },
+        ...(placement ? { placement } : {}),
+      };
+    };
 
     if (item.type === 'component') {
       if (!parentAxis) return leaf(item);
       const panel = leaf(item);
-      return withPlacement({
-        id: mint(`stack-${panel.id}`),
-        kind: 'group',
-        strategy: 'stack',
-        allowsPinning: false,
-        autoPrune: true,
-        config: { ...stack, activeId: panel.id },
-        children: [panel],
-      });
+      return slot(
+        {
+          id: mint(`stack-${panel.id}`),
+          kind: 'group',
+          strategy: 'stack',
+          allowsPinning: false,
+          autoPrune: true,
+          config: { ...stack, activeId: panel.id },
+          children: [panel],
+        },
+        true,
+      );
     }
 
     const children = item.content ?? [];
     if (item.type === 'stack') {
       const tabs = children.map(leaf);
       const active = tabs[item.activeItemIndex ?? 0] ?? tabs[0];
-      return withPlacement({
-        id: mint(item.id ?? `stack-${tabs[0]?.id ?? 'empty'}`),
-        kind: 'group',
-        strategy: 'stack',
-        allowsPinning: false,
-        autoPrune: true,
-        config: active ? { ...stack, activeId: active.id } : stack,
-        children: tabs,
-      });
+      return slot(
+        {
+          id: mint(item.id ?? `stack-${tabs[0]?.id ?? 'empty'}`),
+          kind: 'group',
+          strategy: 'stack',
+          allowsPinning: false,
+          autoPrune: true,
+          config: active ? { ...stack, activeId: active.id } : stack,
+          children: tabs,
+        },
+        true,
+      );
     }
 
     const axis = item.type === 'row' ? 'x' : 'y';
-    return withPlacement({
+    const shares = goldenShares(children, axis);
+    return slot({
       id: mint(item.id ?? `${item.type}`),
       kind: parentAxis ? 'group' : 'zone',
       strategy: 'strip',
@@ -408,7 +467,7 @@ export function fromGoldenLayout(
       // Golden Layout replaces a row or column left with one child by that child.
       ...(parentAxis ? { autoUnsplit: true } : {}),
       allowsPinning: false,
-      children: children.map((c) => walk(c, axis)),
+      children: children.map((c, index) => walk(c, axis, shares[index])),
     });
   };
 
@@ -580,6 +639,7 @@ export function fromDockview(
 ): Preset {
   const flip = (o: 'HORIZONTAL' | 'VERTICAL') => (o === 'HORIZONTAL' ? 'VERTICAL' : 'HORIZONTAL');
   const nodes: PresetNodeData = {};
+  let initialFocus: string | undefined;
   const walk = (
     node: DockviewGridNode,
     orientation: 'HORIZONTAL' | 'VERTICAL',
@@ -600,6 +660,9 @@ export function fromDockview(
         nodes[v] = { meta: { title: layout.panels[v]?.title ?? v } };
         return { id: v, kind: 'panel' };
       });
+      if (node.data.id === layout.activeGroup) {
+        initialFocus = views.find((view) => view.id === node.data.activeView)?.id ?? views[0]?.id;
+      }
       const out: PresetNode = {
         id: `group-${node.data.id}`,
         kind: 'group',
@@ -639,7 +702,7 @@ export function fromDockview(
     ...meta,
     viewport: { w: layout.grid.width, h: layout.grid.height },
     mechanics,
-    data: { nodes },
+    data: { nodes, ...(initialFocus !== undefined ? { initialFocus } : {}) },
   };
 }
 
