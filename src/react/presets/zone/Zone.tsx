@@ -169,7 +169,7 @@ export function Zone({ fit, ...props }: ZoneProps) {
   return (
     <ZoneShell
       {...props}
-      {...defined({ fit: props.viewport ? fit : undefined })}
+      {...(props.viewport && fit ? { fit } : {})}
       id={id}
       measure={measure}
       placesChildren={canProvideLayout}
