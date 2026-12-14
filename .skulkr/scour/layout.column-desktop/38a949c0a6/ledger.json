@@ -52,6 +52,72 @@
    "at": "2026-12-14T02:12:25.407Z",
    "matcher": "claude-opus-5-5",
    "findings": 16
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.5201776,
+   "minutes": 2.5794333333333332,
+   "at": "2026-12-14T19:03:57.769Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.4281612,
+   "minutes": 1.7118166666666668,
+   "at": "2026-12-14T19:27:37.574Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4411448,
+   "minutes": 1.5863,
+   "at": "2026-12-14T19:29:13.352Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4647251,
+   "minutes": 1.90655,
+   "at": "2026-12-14T19:31:08.023Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.40032449999999997,
+   "minutes": 1.7257166666666666,
+   "at": "2026-12-14T19:32:51.887Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.4585668,
+   "minutes": 1.82745,
+   "at": "2026-12-14T19:34:42.171Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -139,7 +205,7 @@
    "id": "D4",
    "claim": "Tall explicit cells force the grid to allocate all preceding rows",
    "where": "src/layout/cell-packer.ts:58 (CellMask.write)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "An uncapped 320-column grid used for a large coordinate board reserves a single item at row 1,000,000 via `reserveExplicit`. A single cell allocates about 40 MB of occupancy even though no earlier rows are occupied. Sparse explicit placement should consume storage in proportion to the occupied rows.",
    "size": "design",
    "cause": "dense allocation indexed by highest reserved row",
@@ -148,13 +214,15 @@
    "sightings": [
     1,
     2,
-    4
+    4,
+    6
    ],
    "sources": {
     "codex": [
      1,
      2,
-     4
+     4,
+     6
     ]
    },
    "fix": [
@@ -194,19 +262,25 @@
     1,
     2,
     3,
-    4
+    4,
+    5
    ],
    "sources": {
     "codex": [
      1,
      2,
      3,
-     4
+     4,
+     5
     ]
    },
    "fix": [
     "src/layout/desktop.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D1"
+   }
   },
   {
    "id": "D7",
@@ -227,6 +301,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D2"
    }
   },
   {
@@ -328,7 +406,11 @@
    },
    "fix": [
     "src/layout/desktop.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D3"
+   }
   },
   {
    "id": "D12",
@@ -358,6 +440,10 @@
      3,
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D4"
    }
   },
   {
@@ -386,7 +472,11 @@
    },
    "fix": [
     "src/layout/desktop.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D5"
+   }
   },
   {
    "id": "D14",
@@ -405,6 +495,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D6"
    }
   },
   {
@@ -424,6 +518,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D7"
    }
   },
   {
@@ -443,6 +541,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D8"
    }
   },
   {
@@ -491,7 +593,11 @@
    },
    "fix": [
     "src/layout/desktop.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D9"
+   }
   },
   {
    "id": "D19",
@@ -517,6 +623,10 @@
      2,
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D10"
    }
   },
   {
@@ -536,6 +646,10 @@
     "codex": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D11"
    }
   },
   {
@@ -557,6 +671,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D12"
    }
   },
   {
@@ -576,6 +694,10 @@
     "codex": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D13"
    }
   },
   {
@@ -595,6 +717,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D14"
    }
   },
   {
@@ -639,6 +765,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D15"
    }
   },
   {
@@ -662,6 +792,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D16"
    }
   },
   {
@@ -685,10 +819,473 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D17"
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Column diagnostics report justification as ignored even though the layout still applies it",
+   "where": "src/layout/column.ts:81 (columnStrategy)",
+   "severity": "low",
+   "scenario": "A host uses cols: 0 to select auto column count and justify: 'end'. With 60px items in a 100px viewport, fixedCount rejects zero and layout uses the 40px leading offset, but the checker says justify is ignored because cols is a finite number. The diagnostic should agree with the branch the strategy takes.",
+   "fix": [
+    "src/layout/config-check.ts"
+   ],
+   "size": "design",
+   "cause": "conflict rule tests type instead of active column mode",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    10
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Config conflict checks miss declared keys whose names contain a period",
+   "where": "src/layout/config-check.ts:141 (hasValidValue)",
+   "severity": "low",
+   "scenario": "A custom strategy declares flat keys 'pane.width' and 'pane.count' as numbers and an exclusive conflict naming them. A config with both keys passes field validation and produces no conflict because conflict validation looks for a nested pane object. The same declared keys should be recognized by both checks.",
+   "size": "function",
+   "cause": "conflict lookup interprets periods only as nesting",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6,
+    7,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6,
+     7,
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Mirrored icon seams lose the pointer's grab offset",
+   "where": "src/layout/desktop.ts:375 (flipEvent)",
+   "severity": "medium",
+   "scenario": "Use a desktop with iconFrom: 'top-right' and an inner horizontal strip with stepped resizing. Grab a seam off-center within its hit area. The desktop reflects the point and drops grabOffset, so the strip rounds the reflected pointer rather than the reflected seam center. Near a step midpoint this can resize to the wrong step. The offset should reach the strip with its horizontal sign reversed.",
+   "size": "function",
+   "cause": "mirrored event rebuilds an incomplete payload",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D30"
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Mirrored icon strategies get different layout pointer coordinates during dispatch",
+   "where": "src/layout/desktop.ts:375 (flipEvent)",
+   "severity": "medium",
+   "scenario": "A pointer-driven warp around a resizable inner strategy under iconFrom: 'top-right' lays out with a pointer at x: 360 when the host pointer is x: 40 in a 400px viewport. Affordance dispatch passes layoutPointer.x: 40 through, so warp inverts the gesture using a different pointer than the one that produced the displayed geometry. Layout and dispatch should use the same inner coordinates.",
+   "size": "line",
+   "cause": "only the pointer inside the drag payload is mirrored",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D31"
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Mirroring a stack icon layer leaves its advertised tab rectangles unmirrored",
+   "where": "src/layout/desktop.ts:354 (flipResult)",
+   "severity": "medium",
+   "scenario": "Wrap a stack configured with stacked tabs along the top in a desktop configured with iconFrom: 'bottom-left'. The icon layer's body and affordances are reflected, but bandY and tabY remain in the original top coordinate frame. A host drawing tabs from the documented channels places them on the opposite edge from the reflected header.",
+   "size": "design",
+   "cause": "geometric channels are forwarded in the inner coordinate frame",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D32"
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "An iconified window left in shade fallback loses its configured zoom control",
+   "where": "src/layout/desktop.ts:702 (compose)",
+   "severity": "medium",
+   "scenario": "Configure a one-slot icon grid, minimize: 'icon', and controls: ['minimize', 'zoom']. With a permanent icon occupying the slot, minimizing a window shades it in place and removes Zoom. The same shaded window has Zoom when there is no icon layer, and Zoom can unshade it. The icon-capacity fallback should provide the configured zoom action too. Dispatch would also need to resolve the fallback window's displayed rectangle.",
+   "size": "function",
+   "cause": "fallback windows excluded from both zoom rendering and geometry lookup",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D33"
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Dragging a projected icon changes where the restored window opens",
+   "where": "src/layout/desktop.ts:647 (compose)",
+   "severity": "medium",
+   "scenario": "An inner desktop configured with drag: true receives a minimized window as a projected icon. Its title-band drag affordance is forwarded, so dragging the icon writes x/y on the original node. Restoring the window opens it at the icon's dragged position instead of its pre-minimize position. The drag also clears any carried zoom record because the projection removed the size needed to recognize it. An inner icon move should preserve the real window's saved geometry.",
+   "size": "design",
+   "cause": "projected icons retain the real window's geometry keys and accept inner drag writes",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D34"
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A resize can overwrite a move-locked window's saved position",
+   "where": "src/layout/desktop.ts:548 (resizeWindow)",
+   "severity": "medium",
+   "scenario": "A desktop with clamp: 'all' shrinks from 700px to 400px wide. A move-locked window stored at x: 350 is 200px wide and displays at x: 200. Drag only its south edge to change height. The handler persists x: 200 even though neither horizontal edge moved. When the desktop grows back to 700px, the window stays at x: 200 instead of returning to its saved x: 350.",
+   "size": "function",
+   "cause": "resize writes both clamped coordinates even on a locked orthogonal axis",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "layout.desktop",
+    "id": "D35"
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Flat options that an inner config makes inactive still raise mutually-exclusive conflict warnings",
+   "where": "src/layout/config-check.ts:274 (checkKeys)",
+   "severity": "low",
+   "scenario": "With `desktopStrategy(columnStrategy)`, use `{ cols: 3, columnWidth: 100, inner: { cols: 4 } }` while migrating flat options. The checker correctly reports that both flat keys are ignored, then also tells the host to choose one of the flat keys. Leaving either flat key cannot affect this layout, and the mutual exclusion diagnostic should apply only in the active inner config scope.",
+   "fix": [
+    "src/layout/inner-config.ts"
+   ],
+   "size": "design",
+   "cause": "exclusive conflicts run independently of scope shadowing",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "On a narrow desktop window, the window controls can cover the whole pointer drag band, so no part of it is left to drag",
+   "where": "src/layout/desktop-controls.ts:160 (controlAffordances)",
+   "severity": "medium",
+   "scenario": "Render a 60px-wide window with `drag: true`, the default 22px handle height, and three title controls. The controls fill the full width in 20px squares and render over the drag band. With zero affordance hit padding, the top 20px of the 22px band are blocked. With a 66px window the three 22px controls cover the band exactly. Every point in that 66px title band hits a button instead of the move handle. A window configured for pointer dragging needs a reachable drag region alongside its controls.",
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "function",
+   "cause": "control sizing budgets the entire drag surface",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Moving a window back to its zoom rectangle revives a stale restore record",
+   "where": "src/layout/desktop-controls.ts:107 (zoomOf)",
+   "severity": "low",
+   "scenario": "Zoom a 150×90 window to a 400×300 desktop. Use the documented `store.patchPlacement` API to size it to 200×100, then to 400×300 again at the same position. The next zoom click restores the old 150×90 window because the geometry matches the record again. The independent resize should invalidate that record permanently, so the next click starts a new zoom from the current geometry.",
+   "fix": [
+    "src/store/patches.ts"
+   ],
+   "size": "design",
+   "cause": "geometry equality cannot detect intervening placement writes",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Strategy config accepts non-plain objects (e.g. class instances, arrays) as nested option bags",
+   "where": "src/layout/config-check.ts:134 (isPlainObject)",
+   "severity": "low",
+   "scenario": "A caller accidentally passes a Date as grid `cell` or desktop `inner`. The object check accepts it, and nested validation finds no enumerable keys to flag. Layout receives a value with no usable options and silently uses defaults instead of reporting the wrong type.",
+   "size": "function",
+   "cause": "the plain-object predicate checks only null and arrays",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Zoom and restore discard a window's saved position while the window is clamped",
+   "where": "src/layout/desktop-controls.ts:219 (dispatchControl)",
+   "severity": "medium",
+   "scenario": "A window saved at x=500 with width 200 is opened on a 400px-wide desktop with `clamp: 'all'`. Layout temporarily shows it at x=200. Zoom it and restore it, then widen the desktop to 900px. The restored window stays at x=200 because zoom saved the displayed x as its prior x, whereas restoring the saved placement would return it to x=500 once there is room.",
+   "size": "function",
+   "cause": "zoom records the clamped display position in place of the explicit saved position",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "A zoom-then-restore round trip permanently moves a cascaded sibling window",
+   "where": "src/layout/desktop-controls.ts:206 (dispatchControl)",
+   "severity": "medium",
+   "scenario": "Start with two windows A and B with no explicit positions and the default 24px cascade. They show at (0,0) and (24,24). Zoom A and restore it. The restore writes explicit coordinates to A. Since explicit windows do not consume cascade slots, B stays at (0,0) underneath A even after the round trip. Restoring A's participation in the cascade would return B to its original slot.",
+   "fix": [
+    "src/layout/desktop/place.ts"
+   ],
+   "size": "design",
+   "cause": "zoom restore preserves displayed coordinates but loses the window's cascade slot",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Column's conflict check warns that a count overrides the active options even though the column layout ignores that count",
+   "where": "src/layout/column.ts:81 (columnStrategy.configConflicts)",
+   "severity": "low",
+   "scenario": "A responsive config passes `{ cols: 0, columnWidth: 100, justify: 'end' }` when no fixed count applies. The layout deliberately ignores counts below one, uses 100px columns, and end-aligns them. The checker calls the count and width mutually exclusive and claims justify is ignored, even though both settings are active.",
+   "fix": [
+    "src/layout/config-check.ts"
+   ],
+   "size": "design",
+   "cause": "conflict activation checks the primitive type without the layout's count constraint",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "When a short zoomed window is dragged, it is restored with its title band above the pointer instead of under it",
+   "where": "src/layout/desktop-controls.ts:257 (unzoomForDrag)",
+   "severity": "low",
+   "scenario": "A zoomed window with the default 22px title band had a pre-zoom height of 12px. Grab its band 18px from the top and drag diagonally. The restore code preserves the horizontal grip fraction but leaves the vertical offset at 18px, placing the pointer 6px below the entire restored window. A drag that permits vertical motion should keep the grip on the restored band.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "restore adjusts horizontal grip position only",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A misspelled pocket dimension is accepted without a diagnostic and silently turns off column pocketing",
+   "where": "src/layout/column.ts:79 (columnStrategy.configSpec)",
+   "severity": "low",
+   "scenario": "Configure `pocket: { w: 40, height: 40 }` with ordinary 20×20 items. The config checker accepts the object as valid, then `packPocketSize` rejects it because it has no `h`, leaving the small items in the main flow. The checker should diagnose the unknown `pocket.height` key and suggest `pocket.h`.",
+   "fix": [
+    "src/layout/column.ts"
+   ],
+   "size": "line",
+   "cause": "the spec checks the pocket bag without checking its keys",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "The published ignored-conflict example uses an API shape that does not match ConfigConflict",
+   "where": "src/layout/config-check.ts:75 (ConfigConflict)",
+   "severity": "low",
+   "scenario": "Copy the `kind: 'ignored'` declaration from guide 7.10 into a custom strategy. It supplies a string in `when` and an array in `keys`, but the type requires a single `key` and a `when` array. TypeScript rejects it. A JavaScript caller gets no diagnostic for that rule because `checkKeys` reads the missing `key`.",
+   "fix": [
+    "src/guide/07-10-config-spec.stories.mdx"
+   ],
+   "size": "line",
+   "cause": "guide example uses an outdated conflict shape",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Restoring a window that is both zoomed and shaded leaves it shaded",
+   "where": "src/layout/desktop-controls.ts:200 (dispatchControl)",
+   "severity": "low",
+   "scenario": "Enable zoom and minimize using the default shade mode. Zoom a window, minimize it, then press the control labeled “restore size.” Its pre-zoom size and position are restored, but the window remains shaded. The fresh zoom path clears `minimized` for the same shaded UI, and the documented second zoom press returns the window to its pre-zoom rect.",
+   "size": "line",
+   "cause": "the restore branch bypasses the unshade patch",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
    }
   }
  ],
  "target": 1600,
  "parent": "layout",
- "lines": 1642
+ "lines": 1642,
+ "reviewAt": "99c2b28b5031bd1592b0b5ce78e022255cd7de3f",
+ "fixMoves": [
+  {
+   "run": 10,
+   "after": 4,
+   "from": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "to": "8b0d2ff1c1a4247c403dd8125d3ada3852df50e9",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D6",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "8b0d2ff1c1a4247c403dd8125d3ada3852df50e9",
+   "to": "99c2b28b5031bd1592b0b5ce78e022255cd7de3f",
+   "changed": true
+  }
+ ]
 }
