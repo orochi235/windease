@@ -98,6 +98,39 @@
    "at": "2026-12-14T14:47:06.087Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.5115130999999999,
+   "minutes": 2.70525,
+   "at": "2026-12-14T20:47:30.226Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.39544080000000004,
+   "minutes": 2.2849666666666666,
+   "at": "2026-12-14T20:49:48.025Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.47231080000000003,
+   "minutes": 2.9621166666666667,
+   "at": "2026-12-14T20:52:46.073Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -563,11 +596,13 @@
    "confidence": "sure",
    "firstOccasion": 3,
    "sightings": [
-    3
+    3,
+    10
    ],
    "sources": {
     "codex": [
-     3
+     3,
+     10
     ]
    }
   },
@@ -708,11 +743,15 @@
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
-    4
+    4,
+    9,
+    10
    ],
    "sources": {
     "codex": [
-     4
+     4,
+     9,
+     10
     ]
    }
   },
@@ -731,7 +770,10 @@
     5,
     6,
     7,
-    8
+    8,
+    9,
+    10,
+    11
    ],
    "sources": {
     "codex": [
@@ -739,7 +781,10 @@
      5,
      6,
      7,
-     8
+     8,
+     9,
+     10,
+     11
     ]
    },
    "fix": [
@@ -994,11 +1039,268 @@
    "confidence": "sure",
    "firstOccasion": 8,
    "sightings": [
-    8
+    8,
+    10
    ],
    "sources": {
     "codex": [
-     8
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Removing a measured element leaves its last measured viewport published indefinitely",
+   "where": "src/react/useContainerLayout.ts:191 (useContainerLayout)",
+   "severity": "medium",
+   "scenario": "A component calls useContainerLayout with a ref passed to a child that conditionally renders its measurement div using local state. After a nonzero measurement, the child removes the div and clears the ref without rerendering the hook owner. The detachment observer can unbind the removed div, but the null-viewport check only runs after an owner render; unbinding the host observer does not clear the viewport or schedule one. The hook can keep publishing placements at the removed element's size instead of clearing the viewport.",
+   "size": "function",
+   "cause": "viewport reset is separate from element teardown",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "A preset silently loses its binding when it is moved to a replacement store that already holds a node with its id",
+   "where": "src/react/useNodeBinding.ts:230 (useNodeBinding)",
+   "severity": "low",
+   "scenario": "Compose a store provider with the exported Context.Provider and switch its value from store A to store B while keeping a Zone mounted. If store B already has another JSX Zone with the same id, registration waits for that owner. The mounted flag still reflects the successful registration in store A, so the layout effect skips the duplicate error and returns on the owner mismatch. The two Zone shells can now address the same node even though mounting them directly together is rejected.",
+   "size": "line",
+   "cause": "mounted state survives a change of store",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "A default (unzoomed) Zone clips the negative overflow its scroll wrapper exists to reveal",
+   "where": "src/react/useContainerLayout.ts:436 (scrollExtentStyle)",
+   "severity": "medium",
+   "scenario": "Put a desktop Zone with scrollRef inside an overflow-auto wrapper and place a window at x = -40 with overflowMode set to scroll. The generated margin moves the Zone's origin 40 pixels right, but the default Zone still clips at its own left edge. Scrolling to zero exposes blank margin while the negative part of the window stays clipped.",
+   "fix": [
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "function",
+   "cause": "near-edge overflow is moved outside the Zone's clipping box",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Snapshotted preset nodes keep JSX owner ids that do not exist in the store they are hydrated into",
+   "where": "src/react/useNodeBinding.ts:175 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Save a subtree containing a JSX Panel with serialize, then graft it into a different store under a Zone using renderImperative, without mounting the original Panel JSX there. Serialization and snapshot reconstruction copy the owner marker because it is node metadata. The destination Zone skips the grafted Panel as JSX-owned, so it never draws even though the new store has no binding for it.",
+   "fix": [
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/snapshot/serialize.ts",
+    "src/snapshot/build-node.ts"
+   ],
+   "size": "design",
+   "cause": "runtime JSX ownership is persisted as node metadata",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A custom seam that has been unmounted can still commit a gesture before the passive cleanup cancels it",
+   "where": "src/react/useGesture.ts:50 (useGesture)",
+   "severity": "medium",
+   "scenario": "A custom seam arms a pane and exposes the Gesture to a host that handles release. The host hides the seam and processes a pending release from a layout effect in that same commit. The seam has already unmounted, but its passive cleanup has not called cancel, so release can still commit the armed action.",
+   "size": "line",
+   "cause": "unmount cancellation is deferred to the passive phase",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Removing a zone brings back a panel that was dragged into it",
+   "where": "src/react/useNodeBinding.ts:212 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Declare a Panel in a persistent main Zone, drag it into a temporary worktree Zone, then unmount the worktree without rehome. The cascade removes the panel, but its JSX is still mounted in main, so recovery immediately registers a fresh panel under main using the factory. The README says panels dragged in from elsewhere are destroyed in this case. The same recovery intended to support a replacement parent also runs on permanent removal and across a move away from a declared parent.",
+   "size": "design",
+   "cause": "recovery selects all mounted descendants without checking which parent they are waiting to replace",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A zoomed workspace root stays confined to its old grid area",
+   "where": "src/react/styles.css:190 (zoomed workspace root rule)",
+   "severity": "medium",
+   "scenario": "Arrange WorkspaceRoot children in a CSS grid with explicit tracks and assign each root a named grid-area through its class. Zoom one root. An absolutely positioned grid child with explicit grid placement uses its assigned grid area as the containing block, so inset: 0 fills that area while the other roots disappear. Zoom should cover the workspace.",
+   "size": "line",
+   "cause": "zoom retains grid placement",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "When a zone is replaced, a panel it keeps can have its valid pin rejected",
+   "where": "src/react/useNodeBinding.ts:188 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Render a keyed Zone followed by two separately rendered Panels with explicit parentId. Keep the first panel mounted with pinned={1}, and replace both the Zone and the second panel by changing their keys. The first panel is recovered while the new Zone's insertion effect drains its parent waiters. The second panel's insertion effect is later in the commit, so the first panel is the only child when its recovery tries slot 1. The resulting PinIndexError is saved and thrown by the layout effect even though the final sibling set has two slots.",
+   "size": "function",
+   "cause": "recovery reconciles pins before all insertion effects register siblings",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "A changing overflow margin can overwrite a margin the consumer set explicitly",
+   "where": "src/react/useContainerLayout.ts:460 (useOverflowOrigin)",
+   "severity": "medium",
+   "scenario": "Render a scrollable desktop Container with style={{ margin: 12 }} and drag a window past its left edge. The new generated marginLeft is set on the DOM, while React leaves the unchanged margin shorthand alone. The generated longhand replaces its left component, yet useOverflowOrigin treats the explicit shorthand as authoritative and skips the scroll adjustment, so the entire desktop shifts.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/panel/PanelShell.tsx"
+   ],
+   "size": "function",
+   "cause": "generated margin is applied even when compensation treats it as overridden",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "The documented inline reorder grip does not claim touch swipes",
+   "where": "src/react/styles.css:137 (handle-only reorder scope)",
+   "severity": "medium",
+   "scenario": "Use README's reorder: 'handle' example with a plain <span data-windease-handle> inside a row in a touch scroller. The span is a non-replaced inline element, so touch-action: none has no effect on it. The row deliberately leaves touch-action unset. A swipe starting on the visible handle can therefore scroll and cancel the drag instead of dragging the row.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "touch-action applied to a non-replaced inline box",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "A workspace root's placement margin leaves gaps when it is zoomed",
+   "where": "src/react/styles.css:190 (zoomed workspace root rule)",
+   "severity": "low",
+   "scenario": "Give a WorkspaceRoot a margin via its class or style to space it from a sibling. Zoom that root. Absolute positioning with inset: 0 and automatic size fits its margin box, so the visible root is inset by its ordinary placement margins even though it should fill the positioned workspace.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "function",
+   "cause": "zoom clears position and size overrides but retains margins",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Rehoming publishes store moves for panels that JSX is about to destroy",
+   "where": "src/react/useNodeBinding.ts:211 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Unmount a Zone with rehome pointing to a surviving Zone and with its own nested JSX Panel. Parent insertion-effect cleanup runs before descendant cleanup, so unregisterNode moves the still-registered Panel to the destination and emits node.moved. The Panel's cleanup then destroys it. A destination listener or strategy land hook sees an arrival for a panel that should simply go away with its JSX.",
+   "size": "design",
+   "cause": "rehome uses every store child before JSX descendants clean up",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
     ]
    }
   }
@@ -1006,7 +1308,7 @@
  "target": 1600,
  "parent": "react",
  "lines": 1161,
- "reviewAt": "a09e981c2eacb9630e6b0c2128128b7650f31a70",
+ "reviewAt": "fa5c301997b6fb408f5378cdd7019ddfe299cc7a",
  "fixMoves": [
   {
    "run": 15,
@@ -1021,6 +1323,42 @@
    "from": "502fd90c4d69db73224fae955ca591f2d5f1d06a",
    "to": "a09e981c2eacb9630e6b0c2128128b7650f31a70",
    "changed": true
+  },
+  {
+   "run": 43,
+   "after": 8,
+   "from": "a09e981c2eacb9630e6b0c2128128b7650f31a70",
+   "to": "58d6c2dbf37d64998feefa070214e0269b3f38ec",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D23",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "58d6c2dbf37d64998feefa070214e0269b3f38ec",
+   "to": "fa5c301997b6fb408f5378cdd7019ddfe299cc7a",
+   "changed": false
+  },
+  {
+   "id": "D24",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "fa5c301997b6fb408f5378cdd7019ddfe299cc7a",
+   "to": "fa5c301997b6fb408f5378cdd7019ddfe299cc7a",
+   "changed": false
+  },
+  {
+   "id": "D26",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "fa5c301997b6fb408f5378cdd7019ddfe299cc7a",
+   "to": "fa5c301997b6fb408f5378cdd7019ddfe299cc7a",
+   "changed": false
   }
  ]
 }
