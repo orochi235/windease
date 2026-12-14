@@ -1,0 +1,1 @@
+{"area":"core.view-workspace","commit":"38a949c0a6cc335c18a26207445fcbdb8d41ec65","id":"D1","ruling":"fix","why":"Move the g.localStorage property read at src/trace.ts:107 inside the try: in a sandboxed iframe without allow-same-origin the read itself throws SecurityError at module load.","date":"2026-12-14T02:55:13.549Z"}
