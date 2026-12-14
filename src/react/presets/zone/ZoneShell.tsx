@@ -77,7 +77,7 @@ export function ZoneShell(props: ZoneShellProps) {
     mode: layout.mode,
     preserveChildBoxes: props.strategyId !== undefined,
   };
-  if (placesChildren) layoutInfo.observeNatural = layout.observeNatural;
+  if (layout.mode === 'placed') layoutInfo.observeNatural = layout.observeNatural;
   if (layout.channels) layoutInfo.channels = layout.channels;
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;

@@ -64,9 +64,10 @@ export function PanelShell(props: PanelShellProps) {
     unplaced: layout.unplaced,
     settleMs,
     registerPlacementControl: layout.registerPlacementControl,
-    observeNatural: layout.observeNatural,
     mode: layout.mode,
+    preserveChildBoxes: true,
   };
+  if (layout.mode === 'placed') layoutInfo.observeNatural = layout.observeNatural;
   if (layout.channels) layoutInfo.channels = layout.channels;
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
@@ -87,7 +88,7 @@ export function PanelShell(props: PanelShellProps) {
   return (
     <ResizeGestureContext.Provider value={resizing}>
       <PresetShell
-        provide={hostsLayout ? layoutInfo : undefined}
+        provide={layoutInfo}
         kind="panel"
         id={props.id}
         initialParentId={props.parentId}
