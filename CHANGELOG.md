@@ -20,6 +20,8 @@ section below.
 - Declarative panels update their drop-policy kind and promote to containers
   on commit. Flow Zones honor pan and fit, and overflowing Zones let their
   scrolling wrapper reach the extra panes.
+- Restoring a zoomed desktop window returns it to the cascade and gives its
+  siblings their original cascade slots.
 
 ## 2.6.0
 
