@@ -106,7 +106,24 @@ export function useReorderSources(
     (childId: NodeId) => (e: ReactPointerEvent<HTMLElement>) => {
       if (!controller || controller.state() || e.button > 0) return;
       if (touchScroll === true && e.pointerType === 'touch') return;
-      if (!isReorderGrip(e.target, e.currentTarget, mode)) return;
+      if (!isReorderGrip(e.target, e.currentTarget, mode)) {
+        const { target, currentTarget } = e;
+        if (
+          e.pointerType === 'touch' &&
+          !touchScroll &&
+          mode === 'handle' &&
+          target instanceof Element &&
+          target.closest('[data-windease-reorder]') === currentTarget &&
+          within(target, EDITABLE, currentTarget) &&
+          within(target, '[data-windease-handle]', currentTarget)
+        ) {
+          trace(
+            'dnd',
+            `reorder: text field inside the handle for ${childId}; move the field outside the handle or use touchScroll: 'hold'`,
+          );
+        }
+        return;
+      }
       trace('dnd', `pointerDown on reorder child ${childId} at (${e.clientX},${e.clientY})`);
       dispose.current?.();
       dispose.current = trackPress(

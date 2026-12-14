@@ -112,6 +112,77 @@ describe('useNodeBinding', () => {
     spy.mockRestore();
   });
 
+  it('moves a JSX ID between sibling branches in one commit', () => {
+    const store = setupStore();
+    const panel = asNodeId('moving');
+    const root = asNodeId('root');
+    const tree = (first: boolean) => (
+      <Provider store={store}>
+        <div>{first && <Panel id={panel} parentId={root} meta={{ title: 'first' }} />}</div>
+        <div>{!first && <Panel id={panel} parentId={root} meta={{ title: 'second' }} />}</div>
+      </Provider>
+    );
+    const { rerender } = render(tree(false));
+    const original = store.getNodeTruth(panel)?.meta?.__windease_jsxOwner;
+    rerender(tree(true));
+    expect(store.getContainerView(root)?.childOrder).toEqual([panel]);
+    expect(store.getNodeTruth(panel)?.meta?.title).toBe('first');
+    expect(store.getNodeTruth(panel)?.meta?.__windease_jsxOwner).not.toBe(original);
+  });
+
+  it('reattaches a mounted explicit child after its separately rendered zone is replaced', () => {
+    const store = new Store();
+    const root = asNodeId('parent-zone');
+    const first = asNodeId('first-retained');
+    const second = asNodeId('second-retained');
+    const tree = (version: string) => (
+      <Provider store={store}>
+        <Zone key={version} id={root} strategyId="stack" />
+        <Panel id={first} parentId={root} />
+        <Panel id={second} parentId={root} />
+      </Provider>
+    );
+    const { rerender } = render(tree('first'));
+    const owner = store.getNodeTruth(first)?.meta?.__windease_jsxOwner;
+    expect(store.getContainerView(root)?.childOrder).toEqual([first, second]);
+
+    rerender(tree('second'));
+    expect(store.getContainerView(root)?.childOrder).toEqual([first, second]);
+    expect(store.getNodeTruth(first)?.meta?.__windease_jsxOwner).toBe(owner);
+    expect(store.getNodeTruth(first)?.lifecycle.state).toBe('visible');
+  });
+
+  it('applies a numeric pin after every sibling in the commit has registered', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    render(
+      <Provider store={store}>
+        <Zone id={root} strategyId="stack">
+          <Panel id={a} pinned={1} />
+          <Panel id={b} />
+        </Zone>
+      </Provider>,
+    );
+    expect(store.getPinnedIndex(a)).toBe(1);
+    expect(store.getContainerView(root)?.childOrder).toEqual([b, a]);
+  });
+
+  it('mounts under delayed and separately cloned publication without rerendering in a loop', () => {
+    const store = new Store({ throttle: { notifyMs: 1000 } });
+    const root = asNodeId('throttled');
+    render(
+      <Provider store={store}>
+        <Zone id={root} strategyId="stack">
+          <Panel id={asNodeId('child')} />
+        </Zone>
+      </Provider>,
+    );
+    expect(store.getNodeTruth(root)?.lifecycle.state).toBe('visible');
+    expect(store.getChildren(root).map(({ id }) => id)).toEqual(['child']);
+  });
+
   it('reconciles current props on the StrictMode recovery remount', () => {
     // After StrictMode's mount→cleanup→remount cycle, the reconcile callback
     // should run against the *current* meta — not stale closure values.

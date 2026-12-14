@@ -1,5 +1,5 @@
 import { act, render, waitFor } from '@testing-library/react';
-import { useRef } from 'react';
+import { type RefObject, useRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, type NodeHints, Store, stripStrategy } from '../index.js';
 import { Container } from './Container.js';
@@ -162,20 +162,28 @@ describe('<Container> — switching between empty, flow, and placed', () => {
   /** Records which elements are observed, so a test can tell whether the one
    *  being measured is still in the document. */
   function stubObserver() {
-    const observed = new Set<Element>();
+    const observers = new Map<Element, Set<RO>>();
     class RO {
+      constructor(readonly notify: ResizeObserverCallback) {}
       observe(el: Element) {
-        observed.add(el);
+        let listeners = observers.get(el);
+        if (!listeners) {
+          listeners = new Set();
+          observers.set(el, listeners);
+        }
+        listeners.add(this);
       }
       unobserve(el: Element) {
-        observed.delete(el);
+        const listeners = observers.get(el);
+        listeners?.delete(this);
+        if (listeners?.size === 0) observers.delete(el);
       }
       disconnect() {
-        observed.clear();
+        for (const el of observers.keys()) this.unobserve(el);
       }
     }
     vi.stubGlobal('ResizeObserver', RO);
-    return observed;
+    return observers;
   }
 
   const measured = (store: Store) => (
@@ -196,7 +204,7 @@ describe('<Container> — switching between empty, flow, and placed', () => {
     expect(box(container)).toBe(first);
     await act(async () => store.setHints(Z, { render: 'flow' }));
     expect(box(container)).toBe(first);
-    expect([...observed].every((el) => el.isConnected)).toBe(true);
+    expect([...observed.keys()].every((el) => el.isConnected)).toBe(true);
     expect(observed.has(first as Element)).toBe(true);
   });
 
@@ -248,6 +256,40 @@ describe('<Container> — switching between empty, flow, and placed', () => {
     const el = view.getByTestId('el');
     expect(el.tagName).toBe('SECTION');
     expect(observed.has(el)).toBe(true);
-    expect([...observed].every((o) => o.isConnected)).toBe(true);
+    expect([...observed.keys()].every((o) => o.isConnected)).toBe(true);
+  });
+  it('rebinds when only the viewport child renders a replacement', () => {
+    const observed = stubObserver();
+    let replace: () => void = () => {};
+    function Viewport({ elementRef }: { elementRef: RefObject<HTMLElement | null> }) {
+      const [asSection, setAsSection] = useState(false);
+      replace = () => setAsSection(true);
+      const Tag = asSection ? 'section' : 'article';
+      return <Tag ref={elementRef} data-testid="el" />;
+    }
+    function Host() {
+      const ref = useRef<HTMLElement | null>(null);
+      useContainerLayout(Z, ref);
+      return <Viewport elementRef={ref} />;
+    }
+    const view = render(
+      <Provider store={makeStore()}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Host />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const old = view.getByTestId('el');
+    act(replace);
+    expect(old.isConnected).toBe(false);
+    const replacement = view.getByTestId('el');
+    expect(replacement.tagName).toBe('SECTION');
+    act(() => {
+      for (const observer of [...(observed.get(old) ?? [])]) {
+        observer.notify([], observer as unknown as ResizeObserver);
+      }
+    });
+    expect(observed.has(replacement)).toBe(true);
+    expect(observed.has(old)).toBe(false);
   });
 });

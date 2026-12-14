@@ -1,5 +1,5 @@
 import { act, cleanup, render } from '@testing-library/react';
-import { useState } from 'react';
+import { Suspense, startTransition, useLayoutEffect, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, ContainerHost, createNode, gridStrategy, Store } from '../index.js';
 import { type ChromeMap, Container } from './index.js';
@@ -76,6 +76,52 @@ describe('StrategyRegistryProvider', () => {
 
     expect(seen).toHaveLength(2);
     expect(seen[1]).not.toBe(seen[0]);
+  });
+
+  it('preserves the committed registry through an interrupted strategy change', () => {
+    const committed: { registry: unknown; tick: number }[] = [];
+    const suspended = vi.fn();
+    const pending = new Promise<never>(() => {});
+    let start = () => {};
+    let interrupt = () => {};
+    function Probe({ alternate, tick }: { alternate: boolean; tick: number }) {
+      const current = useStrategyRegistry();
+      useLayoutEffect(() => {
+        committed.push({ registry: current, tick });
+      }, [current, tick]);
+      if (alternate) {
+        suspended();
+        throw pending;
+      }
+      return null;
+    }
+    function Host() {
+      const [alternate, setAlternate] = useState(false);
+      const [tick, setTick] = useState(0);
+      start = () => startTransition(() => setAlternate(true));
+      interrupt = () => {
+        setAlternate(false);
+        setTick(1);
+      };
+      return (
+        <Suspense fallback={null}>
+          <StrategyRegistryProvider
+            strategies={
+              alternate ? { tiles: gridStrategy as never } : { grid: gridStrategy as never }
+            }
+          >
+            <Probe alternate={alternate} tick={tick} />
+          </StrategyRegistryProvider>
+        </Suspense>
+      );
+    }
+    render(<Host />);
+    act(() => start());
+    expect(suspended).toHaveBeenCalled();
+    act(() => interrupt());
+    expect(committed).toHaveLength(2);
+    expect(committed.map(({ tick }) => tick)).toEqual([0, 1]);
+    expect(committed[1]?.registry).toBe(committed[0]?.registry);
   });
 
   it('does not destroy the container host when an ancestor re-renders', () => {

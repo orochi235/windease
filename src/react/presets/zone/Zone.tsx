@@ -86,6 +86,7 @@ export function Zone(props: ZoneProps) {
       id: props.id,
       parentId: props.parentId,
       order: props.order,
+      pinned: props.pinned,
       rehome: props.rehome,
     }),
     kindHintForAutoId: 'zone',

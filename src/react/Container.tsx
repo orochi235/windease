@@ -377,13 +377,14 @@ function StoreContainer({
   } = useSettle(settleMs, layout.viewport);
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
 
+  const extent = viewport || scrollRef ? scrollExtentStyle(layout, fit) : undefined;
   const containerStyle: CSSProperties = viewport
     ? {
         ...CONTAINER_BASE,
         ...(fit ? FITTED_BOX : null),
         width: viewport.w,
         height: viewport.h,
-        ...scrollExtentStyle(layout, fit),
+        ...extent,
         ...viewStyle(layout.view),
         ...style,
       }
@@ -391,11 +392,11 @@ function StoreContainer({
         ...CONTAINER_BASE,
         width: '100%',
         height: '100%',
-        ...(scrollRef ? scrollExtentStyle(layout, fit) : undefined),
+        ...extent,
         ...viewStyle(layout.view),
         ...style,
       };
-  useOverflowOrigin(scrollRef, containerStyle);
+  useOverflowOrigin(scrollRef, extent, style);
   const framed = (box: ReactNode) =>
     fit ? (
       <div

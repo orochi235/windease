@@ -1332,8 +1332,9 @@ with the `data-windease-handle` attribute — a grip you draw:
 A press on a seam or other affordance, in a text field, or inside a
 `<DragHandle>` never starts a reorder; neither does a secondary button. A
 custom affordance renderer should carry `data-affordance` on its element to get
-the same exemption. Without a `<DragProvider>` the key does nothing and traces
-that under `dnd`.
+the same exemption. Put text fields outside the marked handle so swiping on
+them can scroll, or use `touchScroll: 'hold'` on the reorder container. Without a
+`<DragProvider>` the key does nothing and traces that under `dnd`.
 
 `<DragProvider dragThreshold>` sets the travel for both `reorder` and
 `<DragHandle>`; `0` starts a drag on press. See the **Reorder** stories.

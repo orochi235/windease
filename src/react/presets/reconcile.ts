@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NodeId, Store } from '../../index.js';
-import { reconcileHints, reconcilePinned, reconcilePlacement } from '../../index.js';
+import { reconcileHints, reconcilePlacement } from '../../index.js';
 import { assertPlacementProp } from '../../reconcile.js';
 import type { CommonBindingProps } from './props.js';
 
@@ -48,7 +48,6 @@ export function usePresetReconciler(props: CommonBindingProps) {
       assertPlacementProp(id, props.placement);
     }
     reconcileLock(store, id);
-    if (props.pinned !== undefined) reconcilePinned(store, id, props.pinned);
   };
   return { reconcile, reconcileLock };
 }

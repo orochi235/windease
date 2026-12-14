@@ -1,7 +1,14 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { type CSSProperties, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, desktopStrategy, Store, stripStrategy } from '../index.js';
+import {
+  asNodeId,
+  createNode,
+  desktopStrategy,
+  Store,
+  stripStrategy,
+  type View,
+} from '../index.js';
 import { Container } from './Container.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
@@ -177,20 +184,26 @@ describe('scroll extent past the left and top edges', () => {
     return s;
   }
 
-  function Scrolled() {
+  function Scrolled({ view }: { view?: View }) {
     const scrollRef = useRef<HTMLDivElement | null>(null);
     return (
       <div ref={scrollRef} data-testid="scroller">
-        <Container parentId={Z} chrome={{}} viewport={{ w: 200, h: 100 }} scrollRef={scrollRef} />
+        <Container
+          parentId={Z}
+          chrome={{}}
+          viewport={{ w: 200, h: 100 }}
+          scrollRef={scrollRef}
+          {...(view ? { view } : {})}
+        />
       </div>
     );
   }
 
-  function mount(store: Store) {
+  function mount(store: Store, view?: View) {
     return render(
       <Provider store={store}>
         <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
-          <Scrolled />
+          <Scrolled {...(view ? { view } : {})} />
         </StrategyRegistryProvider>
       </Provider>,
     );
@@ -201,6 +214,16 @@ describe('scroll extent past the left and top edges', () => {
     const el = getByTestId('scroller').firstElementChild as HTMLElement;
     expect(el.style.marginLeft).toBe('100px');
     expect(el.style.marginTop).toBe('30px');
+  });
+
+  it('scales leading overflow and its scroll origin with the desktop view', () => {
+    const { getByTestId } = mount(desktopAt(-100, -30), { x: 0, y: 0, scale: 2 });
+    const scroller = getByTestId('scroller');
+    const el = scroller.firstElementChild as HTMLElement;
+    expect(el.style.marginLeft).toBe('200px');
+    expect(el.style.marginTop).toBe('60px');
+    expect(scroller.scrollLeft).toBe(200);
+    expect(scroller.scrollTop).toBe(60);
   });
 
   it('scrolls to the origin on mount, and keeps it still as the margin changes', () => {
@@ -333,6 +356,15 @@ describe('overflow origin against a scroller that clamps', () => {
     expect((scroller.firstElementChild as HTMLElement).style.marginTop).toBe('0px');
     act(() => store.patchPlacement(W, { y: -80 }));
     act(() => store.patchPlacement(W, { y: 0 }));
+    expect(topWrites).toEqual([]);
+  });
+  it('does not scroll to hide a consumer margin when overflow also exists', () => {
+    const store = desktopAt(-100, -30);
+    const scroller = mount(store, { marginLeft: 48, marginTop: 30 }).getByTestId('scroller');
+    const el = scroller.firstElementChild as HTMLElement;
+    expect(el.style.marginLeft).toBe('48px');
+    expect(el.style.marginTop).toBe('30px');
+    expect(scroller.scrollLeft).toBe(0);
     expect(topWrites).toEqual([]);
   });
 });

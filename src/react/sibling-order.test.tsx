@@ -1,7 +1,7 @@
 // src/react/sibling-order.test.tsx
-import { cleanup, render } from '@testing-library/react';
-import { memo } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, render } from '@testing-library/react';
+import { memo, Suspense, startTransition, useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChildSort } from '../child-sort.js';
 import { asNodeId, createNode, Store } from '../index.js';
 import { Provider } from './Provider.js';
@@ -125,6 +125,47 @@ describe('sibling order reconciliation', () => {
     expect(store.getContainerView(z)?.childOrder).toEqual([a, b]);
     rerender(tree(3));
     expect(store.getContainerView(z)?.childOrder).toEqual([b, a]);
+  });
+
+  it('keeps a suspended panel order from reaching an independent parent commit', () => {
+    const store = new Store();
+    const z = asNodeId('z');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const blocked = new Promise<never>(() => {});
+    const suspended = vi.fn();
+    let start = () => {};
+    let refreshParent = () => {};
+    function Suspend(): never {
+      suspended();
+      throw blocked;
+    }
+    const MemoPanel = memo(({ order }: { order: number }) => (
+      <Panel id={a} order={order}>
+        {order > 2 && <Suspend />}
+      </Panel>
+    ));
+    function Tree() {
+      const [order, setOrder] = useState(1);
+      const [gap, setGap] = useState(0);
+      start = () => startTransition(() => setOrder(3));
+      refreshParent = () => setGap(8);
+      return (
+        <Provider store={store}>
+          <Zone id={z} strategyId="grid" config={{ gap }}>
+            <Suspense fallback={null}>
+              <MemoPanel order={order} />
+            </Suspense>
+            <Panel id={b} order={2} />
+          </Zone>
+        </Provider>
+      );
+    }
+    render(<Tree />);
+    act(() => start());
+    expect(suspended).toHaveBeenCalled();
+    act(() => refreshParent());
+    expect(store.getContainerView(z)?.childOrder).toEqual([a, b]);
   });
 
   it('custom `sort` prop fully overrides', () => {

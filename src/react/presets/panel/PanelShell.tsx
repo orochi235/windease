@@ -76,14 +76,15 @@ export function PanelShell(props: PanelShellProps) {
   }
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
 
+  const extent = hostsLayout ? scrollExtentStyle(layout) : undefined;
   const panelStyle: CSSProperties | undefined = hostsLayout
     ? {
         position: 'relative',
-        ...scrollExtentStyle(layout),
+        ...extent,
         ...props.style,
       }
     : props.style;
-  useOverflowOrigin(props.scrollRef, panelStyle ?? {});
+  useOverflowOrigin(props.scrollRef, extent, props.style);
 
   return (
     <ResizeGestureContext.Provider value={resizing}>

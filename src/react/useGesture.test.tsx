@@ -42,6 +42,33 @@ describe('useGesture', () => {
     expect(result.current[1].active).toBe(false);
   });
 
+  it('uses the new callbacks when a descendant releases in its layout effect', () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    type TestGesture = ReturnType<typeof useGesture<string>>[0];
+    let captured: TestGesture | undefined;
+    function Child({ gesture, release }: { gesture: TestGesture; release: boolean }) {
+      useLayoutEffect(() => {
+        captured = gesture;
+        if (release) gesture.release();
+      }, [gesture, release]);
+      return null;
+    }
+    function Host({ release }: { release: boolean }) {
+      const [gesture] = useGesture(options({ commit: release ? second : first }));
+      return <Child gesture={gesture} release={release} />;
+    }
+    const { rerender } = render(<Host release={false} />);
+    act(() => {
+      captured?.begin();
+      captured?.offer('a');
+    });
+
+    rerender(<Host release />);
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith('a');
+  });
+
   it('uses committed options while a transition suspends', () => {
     const committed = vi.fn();
     const pending = vi.fn();

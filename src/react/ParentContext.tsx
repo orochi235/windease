@@ -13,31 +13,24 @@ export function ParentScope({ parentId, children }: { parentId: NodeId; children
   return <ParentContext.Provider value={parentId}>{children}</ParentContext.Provider>;
 }
 
-/**
- * Mechanism by which JSX-mounted child presets report their id (and optional
- * `order`) to their parent during render, so the parent can reconcile sibling
- * order after children have self-registered.
- *
- * Children report during render or when a reused effect mounts again.
- * The parent reads in a layout effect, including registered children whose
- * memoized render was skipped.
- */
+/** A child's committed sort key and its identity in the parent's JSX. */
 export interface ChildEntry {
   id: NodeId;
   order: number | undefined;
 }
 
 export interface ChildRegistryAPI {
-  /** Called by a child preset during render to report its identity + order. */
+  /** Render-time observation records position only. */
+  observe(id: NodeId): void;
+  /** Only a committed child contributes an order value. */
   report(entry: ChildEntry): void;
   forget(id: NodeId): void;
-  /** Read the current snapshot. Called from the parent's layout effect. */
   snapshot(): readonly ChildEntry[];
-  /** Start recording the observed JSX order for this parent render. */
   reset(): void;
 }
 
 const NOOP_REGISTRY: ChildRegistryAPI = {
+  observe() {},
   report() {},
   forget() {},
   snapshot() {
@@ -52,18 +45,25 @@ export const ChildRegistryContext = createContext<ChildRegistryAPI>(NOOP_REGISTR
 export function useChildRegistry(): ChildRegistryAPI {
   return useMemo<ChildRegistryAPI>(() => {
     let entries = new Map<NodeId, ChildEntry>();
-    const observed = new Map<NodeId, ChildEntry>();
+    const observed = new Set<NodeId>();
     return {
+      observe(id) {
+        observed.add(id);
+      },
       report(entry) {
         entries.set(entry.id, entry);
-        observed.set(entry.id, entry);
       },
       forget(id) {
         entries.delete(id);
-        observed.delete(id);
       },
       snapshot() {
-        entries = new Map([...observed, ...[...entries].filter(([id]) => !observed.has(id))]);
+        const ordered = new Map<NodeId, ChildEntry>();
+        for (const id of observed) {
+          const entry = entries.get(id);
+          if (entry) ordered.set(id, entry);
+        }
+        for (const [id, entry] of entries) if (!ordered.has(id)) ordered.set(id, entry);
+        entries = ordered;
         return [...entries.values()];
       },
       reset() {

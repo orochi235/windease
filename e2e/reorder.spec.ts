@@ -44,6 +44,8 @@ test('a nested hold grip keeps its own touch action', async ({ page }) => {
   });
   await expect(page.locator('#outer')).toHaveCSS('touch-action', 'none');
   await expect(page.locator('#hold')).toHaveCSS('touch-action', 'auto');
+  await expect(page.locator('#hold')).toHaveCSS('user-select', 'none');
+  await expect(page.locator('#immediate')).not.toHaveCSS('user-select', 'none');
   await expect(page.locator('#immediate')).toHaveCSS('touch-action', 'none');
 });
 

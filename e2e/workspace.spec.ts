@@ -158,6 +158,18 @@ test.describe('workspace: roots the host lays out', () => {
     await expect.poll(heightOf(page, 'dock')).toBe(120);
   });
 
+  test('a zoomed root fits the workspace despite stylesheet minimum sizes', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.addStyleTag({ content: '.min-root-probe { min-width: 900px; min-height: 600px; }' });
+    await root(page, 'main').evaluate((el) => el.classList.add('min-root-probe'));
+    await expect(root(page, 'main')).toHaveCSS('min-width', '900px');
+    await expect(root(page, 'main')).toHaveCSS('min-height', '600px');
+    await page.getByTestId('ws-zoom').click();
+    await expect(root(page, 'main')).toHaveAttribute('data-workspace-state', 'zoomed');
+    await expect.poll(widthOf(page, 'main')).toBe(800);
+    await expect.poll(heightOf(page, 'main')).toBe(480);
+  });
+
   test('arrow keys cross between roots, and not into a withheld one', async ({ page }) => {
     await openStory(page, STORY);
     await page.locator('[data-node="ws-editor"]').click();

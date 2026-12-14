@@ -1,7 +1,7 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
+  useInsertionEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -17,7 +17,7 @@ import { Gesture, type GestureOptions, type GestureState } from '../gesture.js';
  */
 export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureState<T>] {
   const latest = useRef(options);
-  useLayoutEffect(() => {
+  useInsertionEffect(() => {
     latest.current = options;
   }, [options]);
   const [gesture] = useState(

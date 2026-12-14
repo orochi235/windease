@@ -97,15 +97,43 @@ function useElementBinding(
   ref: RefObject<Element | null> | null,
   bind: ((el: Element) => () => void) | null,
 ): void {
-  const bound = useRef<{ el: Element; bind: (el: Element) => () => void; off: () => void } | null>(
-    null,
-  );
+  const bound = useRef<{
+    el: Element;
+    bind: (el: Element) => () => void;
+    ref: RefObject<Element | null> | null;
+    off: () => void;
+  } | null>(null);
   useLayoutEffect(() => {
-    const el = bind ? (ref?.current ?? null) : null;
-    const cur = bound.current;
-    if (cur && cur.el === el && cur.bind === bind) return;
-    cur?.off();
-    bound.current = el && bind ? { el, bind, off: bind(el) } : null;
+    const update = () => {
+      const el = bind ? (ref?.current ?? null) : null;
+      const cur = bound.current;
+      if (cur && cur.el === el && cur.bind === bind && cur.ref === ref) return;
+      cur?.off();
+      bound.current = null;
+      if (!el || !bind) return;
+
+      const off = bind(el);
+      const connection = {
+        el,
+        bind,
+        ref,
+        off: () => {
+          observer?.disconnect();
+          off();
+        },
+      };
+      const observer =
+        typeof ResizeObserver === 'undefined'
+          ? undefined
+          : new ResizeObserver(() => {
+              if (bound.current === connection) update();
+            });
+      bound.current = connection;
+      // A detach also reports a size change, even when the component that
+      // supplied the ref did not render the replacement itself.
+      observer?.observe(el);
+    };
+    update();
   });
   useLayoutEffect(
     () => () => {
@@ -393,7 +421,7 @@ export function settleTransition(ms: number, sticky: boolean): string {
  * scroller cannot reach anything left of or above its own origin.
  */
 export function scrollExtentStyle(
-  layout: Pick<ContainerLayout, 'overflow' | 'viewport'>,
+  layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
   fit?: FitMode,
 ): CSSProperties | undefined {
   // A fitted container scales its designed viewport into the frame it
@@ -406,8 +434,8 @@ export function scrollExtentStyle(
   const out: CSSProperties = {};
   if (overflow.w > 0) out.width = viewport.w + overflow.w;
   if (overflow.h > 0) out.height = viewport.h + overflow.h;
-  if (overflow.left) out.marginLeft = overflow.left;
-  if (overflow.top) out.marginTop = overflow.top;
+  if (overflow.left) out.marginLeft = overflow.left * layout.view.scale;
+  if (overflow.top) out.marginTop = overflow.top * layout.view.scale;
   return out;
 }
 
@@ -417,17 +445,26 @@ export function scrollExtentStyle(
  * window past the left edge would push every other window right. Starts from no
  * margin, so a layout that opens with one scrolls to its origin.
  *
- * `style` is the style the box was finally given, not what
- * {@link scrollExtentStyle} asked for: a margin the consumer pinned, or one
- * `fit` left off, moves nothing and must not be scrolled for. A margin that is
- * not a number is the consumer's and stays put, so it counts as none.
+ * Only the layout-generated margin is compensated. An explicit consumer
+ * margin supersedes it and stays visible.
  */
 export function useOverflowOrigin(
   scrollRef: RefObject<Element | null> | undefined,
-  style: Pick<CSSProperties, 'marginLeft' | 'marginTop'>,
+  extent: Pick<CSSProperties, 'marginLeft' | 'marginTop'> | undefined,
+  style?: Pick<CSSProperties, 'margin' | 'marginLeft' | 'marginTop'>,
 ): void {
-  const left = typeof style.marginLeft === 'number' ? style.marginLeft : 0;
-  const top = typeof style.marginTop === 'number' ? style.marginTop : 0;
+  const left =
+    style?.margin === undefined &&
+    style?.marginLeft === undefined &&
+    typeof extent?.marginLeft === 'number'
+      ? extent.marginLeft
+      : 0;
+  const top =
+    style?.margin === undefined &&
+    style?.marginTop === undefined &&
+    typeof extent?.marginTop === 'number'
+      ? extent.marginTop
+      : 0;
   const applied = useRef<{ el: Element; left: number; top: number } | null>(null);
   // Where the browser last left the scroll. A shrinking margin shrinks the
   // extent, and the browser clamps a scroll at the far end before this hook can
