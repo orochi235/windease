@@ -514,13 +514,15 @@ it('refreshes placed descendants parent-first before a keyboard geometry read', 
   const inner = asNodeId('inner');
   const pane = asNodeId('pane');
   const store = new Store();
-  store.registerNode(createNode({ id: outer, kind: 'zone', container: { strategyId: 'strip' } }));
+  store.registerNode(
+    createNode({ id: outer, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+  );
   store.registerNode(
     createNode({
       id: inner,
       kind: 'zone',
       parentId: outer,
-      container: { strategyId: 'strip' },
+      container: { strategyId: 'strip', config: {} },
     }),
   );
   store.registerNode(createNode({ id: pane, kind: 'panel', parentId: inner, focus: true }));
