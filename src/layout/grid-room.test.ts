@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gridRoom } from './grid-room.js';
+import { createGridFillCache, gridRoom } from './grid-room.js';
 
 const open = () => true;
 
@@ -52,6 +52,20 @@ describe('gridRoom', () => {
       expect(room.admits(1, 1, 1, 3, need)).toBe(dense.admits(1, 1, 1, 3, need));
     }
     expect(read).toEqual([0, 0, 0, 0, 1, 1, 1, 1]);
+  });
+
+  it('caps its height table at the occupied prefix and tallest span', () => {
+    const requested: number[] = [];
+    const fills = createGridFillCache();
+    const limit = 100_000;
+    const room = gridRoom(open, 4, limit, [{ cols: 1, rows: 3 }], 2, (sizes, cap) => {
+      requested.push(cap);
+      return fills(sizes, cap);
+    });
+
+    expect(requested).toEqual([4, 5]);
+    expect(room.admits(0, 2, 4, limit - 2, 8)).toBe(false);
+    expect(room.admits(0, 2, 4, limit - 2, 0)).toBe(true);
   });
 
   it('takes nothing for an empty block', () => {

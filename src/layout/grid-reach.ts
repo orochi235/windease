@@ -7,7 +7,7 @@ import {
   reserveCells,
   reserveExplicit,
 } from './grid-cells.js';
-import { type GridRoom, gridRoom } from './grid-room.js';
+import { createGridFillCache, type GridRoom, gridRoom } from './grid-room.js';
 import { withPlacement } from './placement-of.js';
 
 type Reach = { cols: number; rows: number };
@@ -66,6 +66,7 @@ export function spanReacher(
   }
   const capped = cellsPlaced.size >= itemCap;
   const indexOf = new Map<string, number>();
+  const fillFor = createGridFillCache();
   for (let i = items.length - 1; i >= 0; i--) indexOf.set((items[i] as LayoutItem).id, i);
 
   return (id) => {
@@ -157,6 +158,7 @@ export function spanReacher(
               rowCap,
               rest.map((it) => clampSpan(it, cols, rowCap)),
               prefix.occupiedRows,
+              fillFor,
             );
       return room;
     };
