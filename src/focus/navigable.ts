@@ -20,7 +20,7 @@ export function hasReachableRect(store: Store, geometry: GeometrySource, id: Nod
   const drag = geometry.activeDrag?.();
   // A host without collapse metadata may still report an open rect.
   const held = resolveCollapse({ store, id, ...(drag ? { drag } : {}) });
-  return held === undefined || held.extent >= MIN_NAVIGABLE_PX;
+  return held === null || held.extent >= MIN_NAVIGABLE_PX;
 }
 
 /**
