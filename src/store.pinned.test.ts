@@ -51,6 +51,35 @@ it('requires a store pin operation after registration', () => {
   expect(store.getPinnedIndex(second)).toBe(1);
 });
 describe('Store — setPinned', () => {
+  it('does not set a pin after a reorder observer disables pinning', () => {
+    const { s, z } = strip(2);
+    const pane = id('p1');
+    s.events.on('node.reordered', ({ id }) => {
+      if (id === pane) s.setAllowsPinning(z, false);
+    });
+
+    s.setPinned(pane, 0);
+
+    expect(s.getContainerView(z)?.allowsPinning).toBe(false);
+    expect(s.getPinnedIndex(pane)).toBeNull();
+    expect(order(s, z)).toEqual(['p1', 'p0']);
+  });
+
+  it('does not apply the old parent’s pin after a reorder observer moves the pane', () => {
+    const { s, z } = strip(2);
+    const pane = id('p1');
+    const other = id('other');
+    s.registerNode(createNode({ id: other, container: { strategyId: 'strip', config: {} } }));
+    s.events.on('node.reordered', ({ id }) => {
+      if (id === pane) s.moveNode(pane, other);
+    });
+
+    s.setPinned(pane, 0);
+
+    expect(order(s, other)).toEqual([pane]);
+    expect(order(s, z)).toEqual(['p0']);
+    expect(s.getPinnedIndex(pane)).toBeNull();
+  });
   it('pins to the current index by default and does not move the node', () => {
     const { s, z } = strip(4);
     s.setPinned(id('p2'));

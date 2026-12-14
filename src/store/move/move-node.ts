@@ -13,7 +13,11 @@ import {
   runStoreCallback,
   type StoreCore,
 } from '../core.js';
-import { FILL_NEW_WRAPPER, type WrapperMoveOptions } from '../options.js';
+import {
+  FILL_NEW_WRAPPER,
+  KEEP_REPLACED_SLOT_PARENT,
+  type WrapperMoveOptions,
+} from '../options.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { reorderInParent } from './reorder.js';
 import { fallback, settle, showArrival } from './settle.js';
@@ -77,7 +81,6 @@ function moveOne(
     reorderInParent(c, id, index, { ...opts, force: true });
     return;
   }
-  const fromIndex = fromContainer.childOrder.indexOf(id);
   const events = c.store.events;
 
   // Transit: idle → releasing
@@ -92,6 +95,8 @@ function moveOne(
     to: transit.state,
   });
 
+  const sourceOrder = c.nodes.get(fromParentId)?.container?.childOrder ?? fromContainer.childOrder;
+  const fromIndex = sourceOrder.indexOf(id);
   // Remove from old parent
   replaceContainer(c, fromParentId, (cap) => ({
     ...cap,
@@ -141,8 +146,13 @@ function moveOne(
     to: transit.state,
   });
 
-  fallback(c, fromParentId, id, fromContainer.childOrder, 'moved');
-  settle(c, { removedFrom: [fromParentId], addedTo: [newParentId], moved: [id] });
+  fallback(c, fromParentId, id, sourceOrder, 'moved');
+  settle(c, {
+    removedFrom: [fromParentId],
+    addedTo: [newParentId],
+    moved: [id],
+    keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
+  });
   showArrival(c, newParentId, id);
 }
 

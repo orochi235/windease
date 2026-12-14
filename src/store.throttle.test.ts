@@ -646,6 +646,69 @@ describe('Store.getPending', () => {
 });
 
 describe('Store throttle.pending event', () => {
+  it.each(['bulk order', 'pin move', 'pending flush'] as const)(
+    'publishes a pinned pane with its new slot after %s',
+    (action) => {
+      const clock = new FakeClock();
+      const store = new Store({ throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } }, clock });
+      const parent = nid('pinned-parent');
+      const a = nid('a');
+      const b = nid('b');
+      store.registerNode(
+        createNode({
+          id: parent,
+          container: { strategyId: 'strip', config: {}, allowsPinning: true },
+        }),
+      );
+      for (const id of [a, b]) store.registerNode(createNode({ id, parentId: parent }));
+      store.setPinned(b, 1);
+      store.flushNow();
+      const observed: Array<{ order: readonly string[] | undefined; pinned: unknown }> = [];
+      store.subscribe(() =>
+        observed.push({
+          order: store.getNode(parent)?.container?.childOrder,
+          pinned: store.getNode(b)?.membership?.placement.pinned,
+        }),
+      );
+      if (action === 'pending flush') {
+        store.events.on('throttle.pending', ({ id }) => {
+          if (id === parent) store.flushNow();
+        });
+        store.reorderInParent(b, 0);
+      } else if (action === 'bulk order') store.setChildOrder(parent, [b, a]);
+      else store.setPinned(b, 0);
+      clock.advance(10);
+
+      expect(observed[0]).toEqual({ order: [b, a], pinned: 0 });
+      expect(observed.every(({ order, pinned }) => order?.indexOf(b) === pinned)).toBe(true);
+    },
+  );
+
+  it('does not write a pin to the old slot after a pending observer moves the pane', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 10 }, clock });
+    const p = nid('p');
+    const q = nid('q');
+    const a = nid('a');
+    const b = nid('b');
+    for (const id of [p, q])
+      store.registerNode(
+        createNode({ id, container: { strategyId: 'strip', config: {}, allowsPinning: true } }),
+      );
+    for (const id of [a, b]) store.registerNode(createNode({ id, parentId: p }));
+    store.setPinned(a, 0);
+    store.flushNow();
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id === p) store.moveNode(a, q);
+    });
+    const rec = recordEvents(store, 'node.reordered');
+
+    store.reorderInParent(a, 1);
+
+    expect(store.getNodeTruth(a)?.membership?.parentId).toBe(q);
+    expect(store.getPinnedIndex(a)).toBe(0);
+    expect(rec.of('node.reordered')).toEqual([]);
+  });
   it('does not leave a parent link when a pending observer removes a new child', () => {
     const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
     store.registerNode(zone('z'));

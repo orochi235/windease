@@ -389,4 +389,42 @@ describe('Store.splitInto', () => {
     expect(begins).toBe(1);
     expect(ends).toBe(1);
   });
+
+  it.each(['split', 'stack'] as const)(
+    'keeps a one-child parent when %s replaces its only slot',
+    (kind) => {
+      const { s, z, a, b } = seeded();
+      const parent = id('parent');
+      const wrapper = id('wrapper');
+      s.registerNode(
+        createNode({
+          id: parent,
+          parentId: z,
+          container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+        }),
+      );
+      s.moveNode(b, parent);
+
+      if (kind === 'split') s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'end' });
+      else s.stackNodes(a, b, { id: wrapper });
+
+      expect(order(s, parent)).toEqual([wrapper]);
+      expect(order(s, wrapper)).toEqual([b, a]);
+    },
+  );
+
+  it('does not restore an inherited pin after a reorder observer disables pinning', () => {
+    const { s, z, a, b } = seeded();
+    const wrapper = id('wrapper');
+    s.setPinned(a, 0);
+    s.events.on('node.reordered', ({ id: moved, parentId }) => {
+      if (moved === wrapper && parentId === z) s.setAllowsPinning(z, false);
+    });
+
+    s.stackNodes(b, a, { id: wrapper });
+
+    expect(s.getContainerView(z)?.allowsPinning).toBe(false);
+    expect(s.getPinnedIndex(wrapper)).toBeNull();
+    expect(order(s, z)[0]).toBe(wrapper);
+  });
 });

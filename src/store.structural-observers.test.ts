@@ -686,6 +686,54 @@ describe('Store structural observers', () => {
     changes.stop();
   });
 
+  it('does not apply reorder placement to a replacement registered by a pin observer', () => {
+    const store = new Store();
+    const parent = zone('parent');
+    store.registerNode(parent);
+    const original = panel(store, 'original', parent.id);
+    panel(store, 'peer', parent.id);
+    store.setPinned(original.id, 0);
+    store.events.on('node.pinnedChanged', ({ id, to }) => {
+      if (id !== original.id || to !== 1) return;
+      store.unregisterNode(id);
+      store.registerNode(createNode({ id, parentId: parent.id, lock: { resize: true } }));
+    });
+
+    store.reorderInParent(original.id, 1, { arrivalPlacement: { size: { w: 90 } } });
+
+    expect(store.getNodeTruth(original.id)?.lifecycle).not.toBe(original.lifecycle);
+    expect(store.getNodeTruth(original.id)?.lock?.resize).toBe(true);
+    expect(store.getPlacement(original.id)?.size).toBeUndefined();
+  });
+
+  it('emits the source slot after a releasing listener reorders the source', () => {
+    const store = new Store();
+    const source = zone('source');
+    const target = zone('target');
+    store.registerNode(source);
+    store.registerNode(target);
+    const a = panel(store, 'a', source.id).id;
+    const b = panel(store, 'b', source.id).id;
+    const rec = recordEvents(store, 'node.moved', 'node.reordered');
+    store.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === a && machine === 'transit' && to === 'releasing') {
+        store.setChildOrder(source.id, [b, a]);
+      }
+    });
+
+    store.moveNode(a, target.id);
+
+    expect(rec.of('node.reordered')).toContainEqual({
+      parentId: source.id,
+      id: a,
+      fromIndex: 0,
+      toIndex: 1,
+    });
+    expect(rec.of('node.moved')).toEqual([
+      { id: a, fromParentId: source.id, toParentId: target.id, fromIndex: 1, toIndex: 0 },
+    ]);
+  });
+
   it('rejects thenables and unwinds synchronous transaction and lock scope', () => {
     const store = new Store();
     const root = zone('root');

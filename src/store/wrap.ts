@@ -26,6 +26,7 @@ import { reorderInParent } from './move/reorder.js';
 import { clampPins, showArrival } from './move/settle.js';
 import {
   FILL_NEW_WRAPPER,
+  KEEP_REPLACED_SLOT_PARENT,
   type MutateOptions,
   SPLIT_STRATEGY_ID,
   STACK_STRATEGY_ID,
@@ -348,6 +349,16 @@ function moveIntoWrapper(
   edge: 'start' | 'end',
   fill: WrapperMoveOptions,
 ): void {
+  const parent = c.store.getParent(ontoId);
+  // The wrapper has already joined the row. If only its target was there
+  // before this, filling the wrapper must not dissolve the original parent.
+  if (
+    parent?.container?.childOrder.length === 2 &&
+    c.store.getParent(wrapperId)?.id === parent.id &&
+    c.store.getParent(sourceId)?.id !== parent.id
+  ) {
+    fill = { ...fill, [KEEP_REPLACED_SLOT_PARENT]: parent.id };
+  }
   const store = c.store;
   const move = (id: NodeId, at?: number) => {
     store.moveNode(id, wrapperId, at, fill);
@@ -438,11 +449,7 @@ export function stackKeepsDestination(store: Store, sourceId: NodeId, stackId: N
   let child = store.getNodeTruth(sourceId)?.membership?.parentId;
   while (child !== undefined && child !== stackId) {
     const node = store.getNodeTruth(child);
-    if (
-      !node?.container?.autoPrune ||
-      node.container.childOrder.length !== 1 ||
-      store.isLocked(child, 'destroy')
-    )
+    if (!node?.container?.autoPrune || node.container.childOrder.length !== 1 || node.lock?.destroy)
       return true;
     child = node.membership?.parentId;
     if (child === stackId) return false;
@@ -462,7 +469,7 @@ export function wrapKeepsTarget(store: Store, sourceId: NodeId, ontoId: NodeId):
     // can in turn prune or dissolve. Unsplit replaces its slot with the
     // survivor, so it can only remove the target when the group is the target.
     if (container.autoPrune && container.childOrder.length === 1) {
-      if (store.isLocked(cursor, 'destroy')) return true;
+      if (node.lock?.destroy) return true;
       if (cursor === ontoId) return false;
       cursor = node.membership.parentId;
       continue;
@@ -512,8 +519,10 @@ export function restoreWrappedSlot(
       }
     });
   }
-  if (pin !== null) {
-    changePin(c, wrapperId, order.indexOf(wrapperId));
+  const live = c.nodes.get(parentId)?.container;
+  const slotNow = live?.childOrder.indexOf(wrapperId) ?? -1;
+  if (pin !== null && live?.allowsPinning && slotNow >= 0) {
+    changePin(c, wrapperId, slotNow);
     clampPins(c, parentId);
   }
 }

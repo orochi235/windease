@@ -1,12 +1,22 @@
 import { InvariantViolationError, PinIndexError } from '../errors.js';
 import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
-import { assertUnlocked, requireNode, type StoreCore, scheduleNotify } from './core.js';
+import {
+  assertUnlocked,
+  holdPublication,
+  requireNode,
+  type StoreCore,
+  scheduleNotify,
+} from './core.js';
 import type { StoreEvents } from './events.js';
 import type { MutateOptions } from './options.js';
 import { getPinnedIndex } from './reads.js';
 
 export function setPinned(c: StoreCore, id: NodeId, at?: number, opts?: MutateOptions): void {
+  holdPublication(c, () => applyPin(c, id, at, opts));
+}
+
+function applyPin(c: StoreCore, id: NodeId, at?: number, opts?: MutateOptions): void {
   const node = requireNode(c, id);
   if (!node.membership) {
     throw new InvariantViolationError('pin-unparented', `node ${id} not parented`, { id });
@@ -35,7 +45,16 @@ export function setPinned(c: StoreCore, id: NodeId, at?: number, opts?: MutateOp
   if (target !== current) c.store.reorderInParent(id, target, { force: true });
   // reorderInParent may have already landed the node and recorded its
   // actual slot internally; only write here if that didn't happen.
-  const actual = c.nodes.get(parentId)?.container?.childOrder.indexOf(id) ?? target;
+  const currentParent = c.nodes.get(parentId)?.container;
+  const live = c.nodes.get(id);
+  if (
+    !currentParent?.allowsPinning ||
+    live?.lifecycle !== node.lifecycle ||
+    live.membership?.parentId !== parentId
+  )
+    return;
+  const actual = currentParent.childOrder.indexOf(id);
+  if (actual < 0) return;
   changePin(c, id, actual);
   if (from === actual) return;
   trace('store', `setPinned: ${id} @ ${actual}`);
@@ -57,6 +76,8 @@ export function changePin(c: StoreCore, id: NodeId, to: number | null): void {
   const from = getPinnedIndex(c, id);
   if (from === to) return;
   writePin(c, id, to);
+  const parentId = c.nodes.get(id)?.membership?.parentId;
+  if (parentId !== undefined) c.publisher.joinStructuralChanges([parentId, id]);
   c.store.events.emit('node.pinnedChanged', { id, from, to });
 }
 
