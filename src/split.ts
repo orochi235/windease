@@ -752,11 +752,7 @@ function applyReconfigure(store: Store, id: NodeId, input: SplitInput): void {
   );
 }
 
-/** Dissolve `groupId` into its parent: its children move up to the group's
- *  index in order, then the group is unregistered. A sole surviving child
- *  inherits the group's placement (the slot it now occupies); with several
- *  children there is no single right owner, so the group's placement is dropped. */
-export function unsplitNode(store: Store, groupId: NodeId, opts?: MutateOptions): void {
+function planUnsplit(store: Store, groupId: NodeId, opts?: MutateOptions) {
   const group = store.getNodeTruth(groupId);
   if (!group) {
     throw new NodeNotFoundError(groupId);
@@ -773,8 +769,23 @@ export function unsplitNode(store: Store, groupId: NodeId, opts?: MutateOptions)
   const groupPlacement = { ...group.membership.placement };
   const groupPinnedIndex = store.getPinnedIndex(groupId);
   const selection = selectedSlot(store, parentId, groupId);
+  return { group, parentId, children, order, at, groupPlacement, groupPinnedIndex, selection };
+}
 
+/** Dissolve `groupId` into its parent, keeping the slot for a sole surviving child. */
+export function unsplitNode(store: Store, groupId: NodeId, opts?: MutateOptions): void {
+  const initial = planUnsplit(store, groupId, opts);
   store.transact(() => {
+    const plan = planUnsplit(store, groupId, opts);
+    const { group, parentId, children, order, at, groupPlacement, groupPinnedIndex, selection } =
+      plan;
+    if (group.lifecycle !== initial.group.lifecycle || parentId !== initial.parentId) {
+      throw new InvariantViolationError(
+        'unsplit-target-moved',
+        `unsplit: ${groupId} changed before it could be dissolved`,
+        { groupId },
+      );
+    }
     store.withLocksSuspended(() => {
       // One batch, so the group settles once, emptied: moved a child at a time,
       // an autoUnsplit group dissolves itself after the first.
@@ -802,7 +813,6 @@ export function unsplitNode(store: Store, groupId: NodeId, opts?: MutateOptions)
         selectReplacement(store, parentId, childId, selection);
       }
     });
+    trace('store', `unsplit: ${groupId} → ${parentId}@${at} (${children.length} children)`);
   }, 'unsplit');
-
-  trace('store', `unsplit: ${groupId} → ${parentId}@${at} (${children.length} children)`);
 }

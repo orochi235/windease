@@ -92,15 +92,17 @@ function commitTurn(c: StoreCore, id: NodeId, turn: PendingTurn, angle: number |
     if (c.turning.get(id) !== turn) return;
     c.turning.delete(id);
     const changed = angle !== undefined && setTurnAngle(c, id, angle);
+    const reportPending = changed ? c.publisher.stageDirty(id) : undefined;
     if (turn.committed !== angle) {
       c.store.events.emit('node.hintsChanged', {
         id,
         changes: { turn: { from: turn.committed, to: angle } },
       });
     }
-    // A pending listener may write a newer hint. Publish after observers have
-    // seen this commit so its event always precedes any such update.
-    if (changed) publishTurnFrame(c, id);
+    // A pending listener can write a newer hint, so report pending after
+    // the commit event. A listener to that event can already flush the frame.
+    reportPending?.();
+    if (changed) scheduleNotify(c);
   };
   if (turn.committed === angle) commit();
   else c.store.transact(commit, 'turn');

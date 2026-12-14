@@ -88,6 +88,26 @@ describe('turnTo', () => {
     expect(turnOf(store)).toBeUndefined();
   });
 
+  it('lets an angle commit listener flush the completed frame before returning', () => {
+    const throttled = new Store({ throttle: { notifyMs: 20 }, clock: new FakeClock() });
+    throttled.registerNode(createNode({ id: ID }));
+    throttled.flushNow();
+    throttled.turnTo(ID, 90, { ms: 100, ease: (t) => t });
+    throttled.tick(0);
+    throttled.tick(50);
+    throttled.flushNow();
+    expect(turnOf(throttled)).toBe(45);
+    const observed: Array<number | undefined> = [];
+    throttled.events.on('node.hintsChanged', () => {
+      throttled.flushNow();
+      observed.push(turnOf(throttled));
+    });
+
+    throttled.tick(100);
+
+    expect(observed).toEqual([90]);
+  });
+
   it('resets an animated frame without claiming the committed hint changed', () => {
     store.setHints(ID, { turn: 10 });
     store.turnTo(ID, 90, { ms: 100, ease: (t) => t });

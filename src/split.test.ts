@@ -1221,6 +1221,19 @@ describe('Store.split — geometry', () => {
 });
 
 describe('Store.unsplit', () => {
+  it('rechecks a destroy lock added when the unsplit transaction begins', () => {
+    const store = seeded();
+    const group = asNodeId('g');
+    store.split(asNodeId('p1'), { direction: 'y', groupId: group, newIds: [asNodeId('p2')] });
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'unsplit') store.setLock(group, { destroy: true });
+    });
+
+    expect(() => store.unsplit(group)).toThrow(/destroy/);
+
+    expect(store.getContainerView(group)?.childOrder).toEqual(['p1', 'p2']);
+    expect(store.getContainerView(asNodeId('z'))?.childOrder).toEqual([group]);
+  });
   it('moves children up to the group index in order, then removes the group', () => {
     const store = new Store();
     store.registerNode(
