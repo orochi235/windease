@@ -36,7 +36,7 @@ describe('requestClose', () => {
     const s = new Store({ throttle: { dwell: { lifecycle: 100 } }, clock });
     s.registerNode(createNode({ id: A }));
     s.showNode(A);
-    clock.advance(100);
+    s.flushNow();
     s.events.on('node.closeRequested', () => s.hideNode(A));
     expect(requestClose(s, A)).toBe(true);
     expect(s.getNode(A)?.lifecycle.state).toBe('visible');
@@ -47,7 +47,9 @@ describe('requestClose', () => {
     const s = new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() });
     s.registerNode(createNode({ id: A }));
     s.showNode(A);
+    s.flushNow();
     s.unregisterNode(A);
+    expect(s.getNode(A)?.lifecycle.state).toBe('visible');
     expect(requestClose(s, A)).toBe(false);
   });
 

@@ -937,14 +937,19 @@ export class ContainerHost {
     const node = this.#store.getNodeTruth(this.#parentId);
     const container = node?.container;
     const viewport = this.#viewport;
-    const empty = { ...EMPTY, viewport, scroll: this.#scroll, view: this.#view };
-    if (!container) return empty;
-    // Checked before the viewport guard: a flow container needs no measurement,
-    // so waiting for one would leave its children unrendered forever.
-    if (node?.hints?.render === 'flow') return { ...empty, mode: 'flow' };
-    if (!viewport) return empty;
-    const strategy = this.#registry.get(container.strategyId);
-    if (!strategy) return empty;
+    // A flow container needs no measurement or strategy result.
+    const isFlow = node?.hints?.render === 'flow';
+    const strategy =
+      container && viewport && !isFlow ? this.#registry.get(container.strategyId) : undefined;
+    if (!container || !viewport || !strategy) {
+      return {
+        ...EMPTY,
+        viewport,
+        mode: container && isFlow ? 'flow' : 'placed',
+        scroll: this.#scroll,
+        view: this.#view,
+      };
+    }
     this.#checkConfig(strategy, container.config);
 
     const projected = this.#preview;

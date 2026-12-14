@@ -10,7 +10,8 @@ section below.
 
 ### Breaking changes
 
-- `createNode` requires `parentId` when a placement is supplied.
+- `createNode` requires `parentId` when a placement is supplied. Call
+  `store.setPinned` after registering a child to hold it at an index.
 - Custom strategy affordance handlers return placement patches for the host
   to apply. Controlled placement proposals never appear in store events.
 
@@ -19,7 +20,15 @@ section below.
 - Container hosts refresh immediately after strategy changes and release
   their pointer, scroll, sizing, and placement bindings during teardown.
 - Affordance dispatch reads the same pointer and child data as layout.
-  An unavailable split preview leaves the ordinary layout visible.
+  An unavailable split preview leaves ordinary layout visible, and changes
+  to split options update the preview at a stationary pointer.
+- Close requests respect a pending hide or removal. Registered children
+  waiting to show allow their parent to collapse, and policies can consult
+  independent containers during a collapse lookup.
+- Hosts report pointer positions in layout pixels at any scale, retain scroll
+  while their strategy is unavailable, and run arrival hooks once under React
+  StrictMode. A batch arriving at an assigned page uses the page shown before
+  those children arrived, even when the strategy just changed.
 
 ### Added
 
