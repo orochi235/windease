@@ -202,7 +202,13 @@ export class Store {
       clock: options.clock ?? systemClock,
       readGlobals: () => ({ rootIds: this.rootIdsArr, focusedId: this.focusedIdValue }),
       notify: () => {
-        for (const fn of this.subscribers) fn();
+        for (const fn of this.subscribers) {
+          try {
+            fn();
+          } catch (err) {
+            console.error('[windease] store subscriber threw', err);
+          }
+        }
       },
       onPending: (payload) => this.events.emit('throttle.pending', payload),
       onPublished: (payload) => this.events.emit('throttle.published', payload),
@@ -374,8 +380,9 @@ export class Store {
   }
 
   unregisterNode(id: NodeId, opts?: UnregisterOptions): void {
-    this.assertUnlocked(id, 'destroy', 'unregisterNode', opts);
     const node = this.requireNode(id);
+    if (node.lifecycle.state === 'destroyed') return;
+    this.assertUnlocked(id, 'destroy', 'unregisterNode', opts);
     const rehome = opts?.rehome;
     const kids = rehome === undefined ? [] : [...(node.container?.childOrder ?? [])];
     if (rehome !== undefined) this.#assertRehome(id, rehome, kids, opts);
@@ -455,28 +462,30 @@ export class Store {
     }
   }
 
-  /** Remove a node from its parent's childOrder (or rootIds) and from the map.
-   *  Does NOT cascade and does NOT emit. */
+  /** End a node's lifecycle and remove just that record. */
   private detachAndRemove(id: NodeId): void {
     const node = this.nodesMap.get(id);
     if (!node) return;
-    if (node.membership) {
-      const parent = this.nodesMap.get(node.membership.parentId);
+    const from = node.lifecycle.state;
+    if (node.lifecycle.send('destroy')) {
+      this.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to: 'destroyed' });
+    }
+    const membership = this.nodesMap.get(id)?.membership;
+    if (membership) {
+      const parent = this.nodesMap.get(membership.parentId);
       if (parent?.container) {
         this.replaceContainer(parent.id, (c) => ({
           ...c,
           childOrder: c.childOrder.filter((cid) => cid !== id),
         }));
+        this.publisher.markDirty(parent.id, { bypass: true });
       }
     } else {
       const idx = this.rootIdsArr.indexOf(id);
       if (idx >= 0) this.rootIdsArr.splice(idx, 1);
     }
-    this.forgetFocus(node.membership?.parentId, id);
-    if (this.turning.has(id)) {
-      trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
-      this.endTurn(id);
-    }
+    this.forgetFocus(membership?.parentId, id);
+    if (this.turning.delete(id)) trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
     this.nodesMap.delete(id);
     this.publisher.markDirty(id, { bypass: true });
     this.publisher.markGlobalsDirty();
@@ -547,6 +556,8 @@ export class Store {
 
     // Add to new parent, set new parentId on the membership
     this.replaceMembership(id, (s) => ({ ...s, parentId: newParentId }));
+    this.publisher.markDirty(fromParentId, { bypass: true });
+    this.publisher.markDirty(newParentId, { bypass: true });
     const insertIndex = clampIndex(at, newParent.container.childOrder.length);
     this.replaceContainer(newParentId, (c) => {
       const spliced = [...c.childOrder];
@@ -756,6 +767,7 @@ export class Store {
           ...c,
           childOrder: c.childOrder.filter((cid) => !moving.has(cid)),
         }));
+        this.publisher.markDirty(p, { bypass: true });
       }
 
       for (const id of crossing) {
@@ -856,15 +868,13 @@ export class Store {
       if (up) clampable.add(up);
     }
 
+    for (const p of sources) this.clearDepartedFocus(p);
     for (const p of sources) this.coalesceParent(p);
     for (const p of clampable) if (this.nodesMap.has(p)) this.clampPins(p, sources.includes(p));
 
     const focused = this.focusedIdValue;
-    if (focused) {
-      for (const p of sources) this.forgetFocus(p, focused);
-      if (scope.moved.some((id) => id === focused || this.isDescendantOf(focused, id))) {
-        this.rememberFocus(focused);
-      }
+    if (focused && scope.moved.some((id) => id === focused || this.isDescendantOf(focused, id))) {
+      this.rememberFocus(focused);
     }
     this.scheduleNotify();
   }
@@ -1160,9 +1170,8 @@ export class Store {
    * it from there; `driveWithRaf(store)` is the DOM convenience over the same
    * call.
    *
-   * Brackets the whole turn in `transaction.begin`/`transaction.end` with the
-   * label `'turn'`, so a history integration records one undo step rather than
-   * one per frame.
+   * Frames update the rendered hint. The completed turn emits the committed
+   * hint change in a single `'turn'` transaction for history.
    *
    * Re-targeting a turn already under way retimes it from where it is now, so
    * a card tapped and untapped mid-turn does not jump.
@@ -1174,13 +1183,13 @@ export class Store {
     const ms = Number.isFinite(opts.ms) && (opts.ms ?? 0) > 0 ? (opts.ms as number) : 0;
     const existing = this.turning.get(id);
     if (ms === 0) {
-      this.setHints(id, { turn: deg });
-      if (existing) this.endTurn(id);
+      if (existing) this.commitTurn(id, existing, deg);
+      else this.setHints(id, { turn: deg });
       return;
     }
-    if (!existing) this.events.emit('transaction.begin', { label: 'turn' });
     this.turning.set(id, {
       from,
+      committed: existing ? existing.committed : node.hints?.turn,
       to: deg,
       ms,
       ease: opts.ease ?? easeInOutCubic,
@@ -1201,29 +1210,48 @@ export class Store {
   tick(now: number): boolean {
     if (this.turning.size === 0 || !Number.isFinite(now)) return false;
     for (const [id, t] of [...this.turning]) {
-      if (!this.nodesMap.has(id)) {
-        this.endTurn(id);
-        continue;
-      }
+      if (this.turning.get(id) !== t) continue;
       // The first tick establishes the epoch, so a turn registered between
       // frames still gets its whole duration.
       if (t.start === undefined) t.start = now;
       const elapsed = now - t.start;
       if (elapsed >= t.ms) {
-        this.setHints(id, { turn: t.to });
-        this.endTurn(id);
+        this.commitTurn(id, t, t.to);
         continue;
       }
       const p = Math.max(0, elapsed / t.ms);
-      this.setHints(id, { turn: t.from + (t.to - t.from) * t.ease(p) });
+      const angle = t.from + (t.to - t.from) * t.ease(p);
+      if (this.turning.get(id) === t) this.writeTurnFrame(id, angle);
     }
     return this.turning.size > 0;
   }
 
-  /** Drops a running turn where it stands, closing its history bracket. */
-  private endTurn(id: NodeId): void {
-    if (!this.turning.delete(id)) return;
-    this.events.emit('transaction.end', { label: 'turn' });
+  private writeTurnFrame(id: NodeId, angle: number): void {
+    if (this.nodesMap.get(id)?.hints?.turn === angle) return;
+    this.replaceNode(id, (node) => ({ ...node, hints: { ...node.hints, turn: angle } }));
+    this.scheduleNotify();
+  }
+
+  private commitTurn(id: NodeId, turn: PendingTurn, angle: number): void {
+    const commit = () => {
+      if (this.turning.get(id) !== turn) return;
+      this.turning.delete(id);
+      this.writeTurnFrame(id, angle);
+      if (turn.committed !== angle) {
+        this.events.emit('node.hintsChanged', {
+          id,
+          changes: { turn: { from: turn.committed, to: angle } },
+        });
+      }
+    };
+    if (turn.committed === angle) commit();
+    else this.transact(commit, 'turn');
+  }
+
+  /** @internal Read the settled hint for a history snapshot. */
+  getCommittedTurn(id: NodeId): number | undefined {
+    const turn = this.turning.get(id);
+    return turn ? turn.committed : this.nodesMap.get(id)?.hints?.turn;
   }
 
   setMeta(id: NodeId, patch: Record<string, unknown>): void {
@@ -1596,6 +1624,7 @@ export class Store {
   showNode(id: NodeId): void {
     const node = this.requireNode(id);
     const prev = node.lifecycle.state;
+    if (prev === 'visible') return;
     if (!node.lifecycle.send('show')) {
       throw new InvariantViolationError(
         'illegal-transition',
@@ -1615,9 +1644,10 @@ export class Store {
   }
 
   hideNode(id: NodeId, opts?: MutateOptions): void {
-    this.assertUnlocked(id, 'hide', 'hideNode', opts);
     const node = this.requireNode(id);
     const prev = node.lifecycle.state;
+    if (prev === 'hidden') return;
+    this.assertUnlocked(id, 'hide', 'hideNode', opts);
     if (!node.lifecycle.send('hide')) {
       throw new InvariantViolationError(
         'illegal-transition',
@@ -1689,6 +1719,24 @@ export class Store {
     }
   }
 
+  /** A move can invalidate different remembered children at different levels. */
+  private clearDepartedFocus(fromParentId: NodeId): void {
+    let cursor: NodeId | undefined = fromParentId;
+    while (cursor) {
+      const parent = this.nodesMap.get(cursor);
+      if (!parent?.container) break;
+      const remembered = parent.container.lastFocusedId;
+      if (remembered && !this.isDescendantOf(remembered, cursor)) {
+        this.clearFocusMemory(cursor);
+      }
+      cursor = parent.membership?.parentId;
+    }
+  }
+
+  private clearFocusMemory(id: NodeId): void {
+    this.replaceContainer(id, ({ lastFocusedId: _dropped, ...rest }) => rest);
+  }
+
   /** Drop `id` from every ancestor starting at `fromParentId` that remembers it. */
   private forgetFocus(fromParentId: NodeId | undefined, id: NodeId): void {
     let cursor = fromParentId;
@@ -1696,10 +1744,7 @@ export class Store {
       const parent = this.nodesMap.get(cursor);
       if (!parent?.container) break;
       if (parent.container.lastFocusedId === id) {
-        this.replaceContainer(cursor, (c) => {
-          const { lastFocusedId: _dropped, ...rest } = c;
-          return rest;
-        });
+        this.clearFocusMemory(cursor);
       }
       cursor = parent.membership?.parentId;
     }
@@ -1796,19 +1841,13 @@ export class Store {
   #focusInner(id: NodeId, target: Node): void {
     if (!target.focus) return;
     if (this.focusedIdValue && this.focusedIdValue !== id) {
-      const prev = this.nodesMap.get(this.focusedIdValue);
-      if (prev?.focus) {
-        prev.focus.send('blur');
-        this.replaceNode(prev.id);
-        this.publisher.markDirty(prev.id, { machine: 'focus' });
-        this.events.emit('node.transitioned', {
-          id: prev.id,
-          machine: 'focus',
-          from: 'focused',
-          to: 'blurred',
-        });
-      }
+      this.blurAll();
+      // A synchronous blur listener may have moved focus itself.
+      if (this.focusedIdValue || !this.nodesMap.has(id)) return;
     }
+    this.focusedIdValue = id;
+    this.rememberFocus(id);
+    this.publisher.markGlobalsDirty();
     target.focus.send('focus');
     this.replaceNode(id);
     this.publisher.markDirty(id, { machine: 'focus' });
@@ -1818,15 +1857,14 @@ export class Store {
       from: 'blurred',
       to: 'focused',
     });
-    this.focusedIdValue = id;
-    this.rememberFocus(id);
-    this.publisher.markGlobalsDirty();
     this.scheduleNotify();
   }
 
   blurAll(): void {
     if (!this.focusedIdValue) return;
     const node = this.nodesMap.get(this.focusedIdValue);
+    this.focusedIdValue = null;
+    this.publisher.markGlobalsDirty();
     if (node?.focus) {
       node.focus.send('blur');
       this.replaceNode(node.id);
@@ -1838,8 +1876,6 @@ export class Store {
         to: 'blurred',
       });
     }
-    this.focusedIdValue = null;
-    this.publisher.markGlobalsDirty();
     this.scheduleNotify();
   }
 
@@ -2272,6 +2308,7 @@ export interface TurnOptions {
 
 interface PendingTurn {
   from: number;
+  committed: number | undefined;
   to: number;
   ms: number;
   ease: Ease;

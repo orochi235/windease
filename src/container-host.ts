@@ -835,10 +835,13 @@ export class ContainerHost {
   }
 
   #visibleItems() {
-    return this.#store
-      .getChildren(this.#parentId)
-      .filter((c) => c.lifecycle.state === 'visible')
-      .map((c) => childToLayoutItem(this.#store, c, this.#drag ?? undefined, this.#natural));
+    const order = this.#store.getNode(this.#parentId)?.container?.childOrder ?? [];
+    return order.flatMap((id) => {
+      const child = this.#store.getNode(id);
+      return child?.lifecycle.state === 'visible'
+        ? [childToLayoutItem(this.#store, child, this.#drag ?? undefined, this.#natural)]
+        : [];
+    });
   }
 
   // Coalesces: a mutation fires a synchronous `node.*` event and then, later,

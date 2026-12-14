@@ -21,6 +21,20 @@ section below.
 
 ### Fixed
 
+- Store unregister now transitions retained lifecycle machines to
+  `destroyed`. Repeated show and hide requests are safe, and synchronous
+  focus forwarding keeps one focused node. Moving a pane clears stale focus
+  memory and keeps memory for descendants that stayed.
+- A throwing Store subscriber no longer interrupts publication. Structural
+  moves and removals publish both parent orders with the changed children,
+  and ContainerHost keeps dwelling children laid out until their visibility
+  change publishes. Multi-pane moves use a consecutive run beyond a pin when
+  one fits.
+- Animated card turns record a transaction at completion and allow a
+  final-angle listener to chain another turn. Use
+  `serialize(store, { settledTurns: true })` for history snapshots so
+  overlapping turns undo one card at a time.
+
 - Drag and drop now checks the destination, current move locks, visible
   capacity and prospective grid cell before accepting a drop. Split drops
   ceded by a nested target stay within its ancestors, and pinned insertions

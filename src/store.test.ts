@@ -19,6 +19,62 @@ function id(s: string): NodeId {
 }
 
 describe('Store — register / unregister', () => {
+  it('transitions retained lifecycle machines when unregistering a subtree', () => {
+    const s = fresh();
+    const parent = createNode({
+      kind: 'zone',
+      id: id('z'),
+      container: { strategyId: 'grid', config: {} },
+    });
+    const child = createNode({ kind: 'panel', id: id('p'), parentId: parent.id });
+    s.registerNode(parent);
+    s.registerNode(child);
+    s.showNode(child.id);
+    const childListener = vi.fn();
+    child.lifecycle.subscribe(childListener);
+    const events = recordEvents(s, 'node.transitioned', 'node.unregistered');
+
+    s.unregisterNode(parent.id);
+
+    expect(parent.lifecycle.state).toBe('destroyed');
+    expect(childListener).toHaveBeenCalledExactlyOnceWith('destroyed', 'visible', 'destroy');
+    expect(events.of('node.transitioned')).toEqual([
+      { id: child.id, machine: 'lifecycle', from: 'visible', to: 'destroyed' },
+      { id: parent.id, machine: 'lifecycle', from: 'mounted', to: 'destroyed' },
+    ]);
+  });
+
+  it('ignores repeated show and hide requests', () => {
+    const s = fresh();
+    const child = createNode({ kind: 'panel', id: id('p') });
+    s.registerNode(child);
+    const events = recordEvents(s, 'node.transitioned');
+    s.showNode(child.id);
+    s.showNode(child.id);
+    s.hideNode(child.id);
+    s.hideNode(child.id);
+    expect(events.of('node.transitioned').map(({ to }) => to)).toEqual(['visible', 'hidden']);
+  });
+
+  it('keeps the last focus target when a synchronous listener forwards focus', () => {
+    const s = fresh();
+    const target = createNode({ kind: 'panel', id: id('target'), focus: true });
+    const forwarded = createNode({ kind: 'panel', id: id('forwarded'), focus: true });
+    s.registerNode(target);
+    s.registerNode(forwarded);
+    s.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === target.id && machine === 'focus' && to === 'focused') {
+        s.focusNode(forwarded.id);
+      }
+    });
+
+    s.focusNode(target.id);
+
+    expect(s.focusedIdTruth).toBe(forwarded.id);
+    expect(target.focus?.state).toBe('blurred');
+    expect(forwarded.focus?.state).toBe('focused');
+  });
+
   it('registers a zone as a root node', () => {
     const s = fresh();
     s.registerNode(
