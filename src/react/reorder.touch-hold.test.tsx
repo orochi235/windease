@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react';
+import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
@@ -12,6 +13,7 @@ import {
 import { Container } from './Container.js';
 import { DragHandle } from './dnd/DragHandle.js';
 import { DragProvider, useDragController } from './dnd/DragProvider.js';
+import { trackPress } from './dnd/pointerDrag.js';
 import { useDragHandle } from './dnd/useDragHandle.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -105,6 +107,65 @@ function touchMoveBlocked(): boolean {
 }
 
 describe("touchScroll: 'hold'", () => {
+  it('retains, claims and draws the active drag in the grip window', () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const target = frame.contentWindow;
+    if (!target) throw new Error('Expected a grip window');
+    const listen = vi.spyOn(target, 'addEventListener');
+    let controller!: DragController;
+    function Capture() {
+      controller = useDragController();
+      return null;
+    }
+    const view = render(
+      <Provider store={makeStore('hold')}>
+        <DragProvider>
+          <Capture />
+          {createPortal(
+            <DragHandle nodeId={asNodeId('b')} touchScroll="hold">
+              grip
+            </DragHandle>,
+            target.document.body,
+          )}
+        </DragProvider>
+      </Provider>,
+    );
+    try {
+      const grip = target.document.querySelector('[data-windease-drag-handle]')!;
+      expect(listen).toHaveBeenCalledWith('touchmove', expect.any(Function), {
+        passive: false,
+        capture: true,
+      });
+      trackPress(
+        controller,
+        asNodeId('b'),
+        {
+          clientX: 10,
+          clientY: 10,
+          pointerId: 1,
+          pointerType: 'touch',
+          currentTarget: grip,
+        },
+        4,
+        { touchHold: { delay: 50 } },
+      );
+      wait(50);
+      expect(target.document.querySelector('[data-testid="windease-drag-overlay"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="windease-drag-overlay"]')).toBeNull();
+      const move = target.document.createEvent('Event');
+      move.initEvent('touchmove', true, true);
+      target.dispatchEvent(move);
+      expect(move.defaultPrevented).toBe(true);
+      expect(touchMoveBlocked()).toBe(false);
+      act(() => fireEvent.pointerCancel(target, { pointerId: 1 }));
+      expect(controller.state()).toBeNull();
+    } finally {
+      view.unmount();
+      listen.mockRestore();
+      frame.remove();
+    }
+  });
   it('leaves the wrapper its touch-action and marks it as a hold source', () => {
     const { getByTestId } = tree();
     const wrapper = getByTestId('row-a').closest('[data-windease-reorder]') as HTMLElement;

@@ -3,12 +3,11 @@ import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useContext,
-  useEffect,
   useLayoutEffect,
   useRef,
 } from 'react';
 import type { TouchScrollMode } from '../../container-config.js';
-import { retainTouchMoveGuard } from '../../dnd/touchHold-dom.js';
+import { retainGripTouchGuard } from '../../dnd/touchHold-dom.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { useNode } from '../hooks.js';
@@ -23,6 +22,8 @@ import { isNestedReorderGrip } from './useReorderSources.js';
  * followed on window. The remaining pointer handlers are kept for existing grips.
  */
 export interface DragHandleHandlers {
+  /** Retains the hold gesture's touch listener on the grip's owning window. */
+  ref?: typeof retainGripTouchGuard;
   onPointerDown: (e: ReactPointerEvent<Element>) => void;
   onPointerMove: (e: ReactPointerEvent<Element>) => void;
   onPointerUp: (e: ReactPointerEvent<Element>) => void;
@@ -76,7 +77,6 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
   const leavesTouch = options?.touchScroll === true;
   const dispose = useRef<(() => void) | null>(null);
 
-  useEffect(() => (holds ? retainTouchMoveGuard() : undefined), [holds]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: changing the controller or node disposes its outstanding press.
   useLayoutEffect(
     () => () => {
@@ -125,6 +125,6 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
     onDragStart: preventNativeDrag,
     draggable: false,
     'data-windease-drag-handle': nodeId,
-    ...(holds ? { 'data-windease-touch-scroll': 'hold' } : {}),
+    ...(holds ? { ref: retainGripTouchGuard, 'data-windease-touch-scroll': 'hold' } : {}),
   };
 }

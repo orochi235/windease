@@ -10,7 +10,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { readReorderConfig, readTouchScroll } from '../../container-config.js';
-import { retainTouchMoveGuard } from '../../dnd/touchHold-dom.js';
+import { retainGripTouchGuard } from '../../dnd/touchHold-dom.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { useStore } from '../Provider.js';
@@ -20,6 +20,7 @@ import { trackPress } from './pointerDrag.js';
 
 /** What a child's wrapper spreads to become a `reorder` drag source. */
 export interface ReorderSourceProps {
+  ref?: typeof retainGripTouchGuard;
   onPointerDown?: (e: ReactPointerEvent<HTMLElement>) => void;
   draggable?: false;
   onDragStart?: (e: DragEvent<HTMLElement>) => void;
@@ -102,10 +103,8 @@ export function useReorderSources(
   const readScroll = () => readTouchScroll(config());
   const mode = useSyncExternalStore(subscribe, readMode, readMode);
   const touchScroll = useSyncExternalStore(subscribe, readScroll, readScroll);
-  const holds = Boolean(mode && controller && touchScroll === 'hold');
   const dispose = useRef<(() => void) | null>(null);
 
-  useEffect(() => (holds ? retainTouchMoveGuard() : undefined), [holds]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: changes to the reorder owner dispose its outstanding press.
   useLayoutEffect(
     () => () => {
@@ -166,6 +165,7 @@ export function useReorderSources(
               if (isReorderGrip(event.target, event.currentTarget, mode)) preventNativeDrag(event);
             },
             'data-windease-reorder': mode === true ? 'true' : 'handle',
+            ...(touchScroll === 'hold' ? { ref: retainGripTouchGuard } : {}),
             ...(touchScroll
               ? { 'data-windease-touch-scroll': touchScroll === true ? 'true' : 'hold' }
               : mode === true

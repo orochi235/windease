@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useReducer, useRef } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useReducer, useRef } from 'react';
 import { preserveStoreOrder } from '../../../child-sort.js';
 import { readDropConfig, readRaiseConfig, readReorderConfig } from '../../../container-config.js';
 import type { NodeId } from '../../../index.js';
@@ -148,6 +148,20 @@ export function PresetShell({
         : (initialParentId ?? contextParent ?? undefined)
       : (publishedParentId ?? undefined);
   const reorderSource = useReorderSources(parentId)(id);
+  const holdRef = reorderSource.ref;
+  const bindWrapper = useCallback(
+    (element: HTMLDivElement | null) => {
+      wrapperRef.current = element;
+      const unbind = holdRef?.(element);
+      if (unbind) {
+        return () => {
+          unbind();
+          wrapperRef.current = null;
+        };
+      }
+    },
+    [holdRef, wrapperRef],
+  );
   const onClick = clickRaiseHandler(store, parentId, id);
 
   // After children render and self-report, reconcile sibling order.
@@ -226,7 +240,7 @@ export function PresetShell({
         <div
           {...reorderSource}
           onClick={onClick}
-          ref={wrapperRef}
+          ref={bindWrapper}
           className={compose(wrapperClass, className)}
           style={reorderSource.style ? { ...shellStyle, ...reorderSource.style } : shellStyle}
           data-testid={testId}
