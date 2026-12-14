@@ -2,7 +2,7 @@ import { WindeaseError } from '../../errors.js';
 import type { LayoutItem, Size } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import { readCount } from '../capacity.js';
-import { explicitCell, wholeSpan } from '../grid-cells.js';
+import { explicitCell, wholeSpan } from './cells.js';
 import type { GridConfig } from './config.js';
 
 /** The positive, finite axes of `cfg.cell`, which are the ones that are fixed. */

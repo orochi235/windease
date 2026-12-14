@@ -2,7 +2,7 @@ import type { LayoutItem, Size } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import { isPinned } from '../capacity.js';
 import type { ReservedCell } from '../cell-packer.js';
-import { clampSpan, explicitCell, reserveCells, wholeSpan } from '../grid-cells.js';
+import { clampSpan, explicitCell, reserveCells, wholeSpan } from './cells.js';
 import type { GridConfig } from './config.js';
 import { fitCols, readDims, requestedArea, resolveDims } from './dims.js';
 

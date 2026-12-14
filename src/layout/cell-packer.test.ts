@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CellPacker } from './cell-packer.js';
-import { reserveCells } from './grid-cells.js';
+import { reserveCells } from './grid/cells.js';
 
 /** First-fit by brute force over a `Set` of cells: the answer to agree with. */
 class NaivePacker {
