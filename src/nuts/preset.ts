@@ -202,7 +202,7 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
         id,
         kind: node.kind ?? (node.strategy ? 'group' : 'panel'),
         ...(parentId === undefined
-          ? {}
+          ? { parentId: undefined, placement: undefined }
           : { parentId: asNodeId(parentId), placement: node.placement }),
         container: node.strategy
           ? {

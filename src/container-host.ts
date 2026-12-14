@@ -16,6 +16,7 @@ import type {
   Overflow,
   PlacedRect,
   PlacementProposal,
+  Size,
   StickyInset,
   StrategyCommand,
   StrategyRegistry,
@@ -184,7 +185,7 @@ export class ContainerHost {
   #view: View = IDENTITY_VIEW;
   #scrollTeardown: (() => void) | null = null;
   #pointerTeardown: (() => void) | null = null;
-  #checkedConfig: { strategy: LayoutStrategy; config: unknown } | undefined;
+  #checkedConfig: { strategy: LayoutStrategy<unknown>; config: unknown } | undefined;
   #preview: LayoutPreview | null = null;
   #pointer: { x: number; y: number } | null = null;
   #drag: CollapseDrag | null = null;
@@ -1000,7 +1001,7 @@ export class ContainerHost {
 
   #run(
     viewport: Size,
-    strategy: LayoutStrategy,
+    strategy: LayoutStrategy<unknown>,
     state: unknown,
     preview?: LayoutPreview,
   ): LayoutResult<NodeId, unknown> {
