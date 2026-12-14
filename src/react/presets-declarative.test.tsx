@@ -107,7 +107,7 @@ describe('declarative presets', () => {
     const id = asNodeId('tray');
     const suspended = new Promise<never>(() => {});
     const attempted = vi.fn();
-    function WaitingChild() {
+    function WaitingChild(): never {
       attempted();
       throw suspended;
     }
