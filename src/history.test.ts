@@ -5,6 +5,30 @@ import { deserialize, type SerializedStore, Store, serialize } from './index.js'
 import { asNodeId } from './node.js';
 
 describe('HistoryController', () => {
+  it('records the next document baseline when a restore replaces history', () => {
+    const history = new HistoryController<number>();
+    history.push(1);
+    history.push(2);
+    history.undo(() => {
+      history.clear();
+      history.push(10);
+    });
+    history.push(11);
+    expect(history.undo()).toBe(10);
+  });
+
+  it('discards an in-flight snapshot when its equality callback clears history', () => {
+    const history = new HistoryController<number>({
+      equals: () => {
+        history.clear();
+        return false;
+      },
+    });
+    history.push(1);
+    history.push(2);
+    expect(history.current()).toBeUndefined();
+  });
+
   it('keeps the current entry when a restore returns a promise', () => {
     const history = new HistoryController<number>();
     history.push(1);

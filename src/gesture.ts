@@ -121,15 +121,19 @@ export class Gesture<T> {
       if (this.current !== offered) return false;
     }
     const offered = this.current;
+    this.reportArm(offered);
+    return this.current === offered && next !== null;
+  }
+
+  private reportArm(offered: GestureState<T>): void {
+    const next = offered.armed;
     const reported = this.reportedArm;
-    const reportChanged =
-      next === null || reported === null ? next !== reported : !same(reported, next);
-    if (this.current !== offered) return false;
-    if (reportChanged) {
+    const same = this.options.same ?? Object.is;
+    const changed = next === null || reported === null ? next !== reported : !same(reported, next);
+    if (changed && this.current === offered) {
       this.reportedArm = next;
       this.options.onArm?.(next);
     }
-    return this.current === offered && next !== null;
   }
 
   /** Commit the armed target, if any, and end. Answers whether it committed. */
@@ -145,19 +149,22 @@ export class Gesture<T> {
     let committed = false;
     this.releasing = generation;
     try {
-      if ((!permits || permits(target)) && this.isCurrent(generation)) {
-        trace('dnd', `${name}: commit ${this.show(target)}`);
-        const label = undo?.label(target);
-        const apply = () => {
-          const current = this.current;
-          const armed = current.armed;
-          if (!this.isCurrent(generation) || armed === null || !same(target, armed)) return;
-          if (this.current !== current || this.releasing !== generation || committed) return;
-          if (permits && !permits(armed)) return;
-          if (this.current !== current || this.releasing !== generation) return;
-          runSynchronous('Gesture.commit', () => commit(armed));
-          committed = true;
-        };
+      const label = undo?.label(target);
+      const apply = () => {
+        const current = this.current;
+        const armed = current.armed;
+        if (!this.isCurrent(generation) || armed === null || !same(target, armed)) return;
+        if (this.current !== current || this.releasing !== generation || committed) return;
+        this.reportArm(current);
+        if (this.current !== current || this.releasing !== generation) return;
+        if (permits && !permits(armed)) return;
+        if (this.current !== current || this.releasing !== generation) return;
+        trace('dnd', `${name}: commit ${this.show(armed)}`);
+        if (this.current !== current || this.releasing !== generation) return;
+        runSynchronous('Gesture.commit', () => commit(armed));
+        committed = true;
+      };
+      if (this.isCurrent(generation)) {
         if (undo && label !== undefined) undo.transact(apply, label);
         else apply();
       }
@@ -228,12 +235,18 @@ export class Gesture<T> {
   }
 
   private notify(next: GestureState<T>): void {
+    const generation = this.generation;
+    const report = (error: unknown) =>
+      trace('dnd', `${this.options.name}: gesture subscriber threw`, error);
     for (const fn of [...this.listeners]) {
-      if (this.current !== next) break;
+      if (this.current !== next || this.generation !== generation) break;
       try {
-        fn(next);
+        const result: unknown = fn(next);
+        if (result != null && typeof (result as PromiseLike<unknown>).then === 'function') {
+          void Promise.resolve(result).catch(report);
+        }
       } catch (error) {
-        trace('dnd', `${this.options.name}: gesture subscriber threw`, error);
+        report(error);
       }
     }
   }

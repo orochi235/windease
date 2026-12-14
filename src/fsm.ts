@@ -1,5 +1,11 @@
 import { trace } from './trace.js';
 
+function catchRejection(result: unknown, report: (error: unknown) => void): void {
+  if (result != null && typeof (result as PromiseLike<unknown>).then === 'function') {
+    void Promise.resolve(result).catch(report);
+  }
+}
+
 /** The transition table defining a {@link Machine}: its initial state, which
  *  events move it where, and optional per-state entry callbacks. */
 export interface MachineDef<S extends string, E extends string> {
@@ -58,7 +64,9 @@ export class Machine<S extends string, E extends string = string> {
     this.delivering = true;
     try {
       if (this.def.onEnter && Object.hasOwn(this.def.onEnter, next)) {
-        this.def.onEnter[next]?.(this);
+        catchRejection(this.def.onEnter[next]?.(this), (error) =>
+          trace('store', `machine entry callback rejected after ${prev} → ${next}`, error),
+        );
       }
     } finally {
       if (outermost) this.deliver();
@@ -71,12 +79,10 @@ export class Machine<S extends string, E extends string = string> {
       for (const { next, prev, event, subscribers } of this.pending) {
         const report = (error: unknown) =>
           trace('store', `machine subscriber threw after ${prev} → ${next}`, error);
-        for (const fn of subscribers.filter((subscriber) => this.subs.has(subscriber))) {
+        for (const fn of subscribers) {
+          if (!this.subs.has(fn)) continue;
           try {
-            const result: unknown = fn(next, prev, event);
-            if (result != null && typeof (result as PromiseLike<unknown>).then === 'function') {
-              void Promise.resolve(result).catch(report);
-            }
+            catchRejection(fn(next, prev, event), report);
           } catch (error) {
             report(error);
           }

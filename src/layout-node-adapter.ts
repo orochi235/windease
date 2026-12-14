@@ -13,6 +13,7 @@ import type {
 import type { Node, NodeId } from './node.js';
 import { placeRespectingPins, preservePinsAfterRemoval } from './pinning.js';
 import type { Store } from './store/index.js';
+import { STACK_STRATEGY_ID } from './store/options.js';
 
 /**
  * Convert a Node into the LayoutItem shape strategies consume. The node's
@@ -181,6 +182,7 @@ function projectDropChildren(
   if (replacement?.group.membership?.parentId === parentId && survivorMembership) {
     const { group, survivor } = replacement;
     const placement = { ...survivorMembership.placement };
+    delete placement.cell;
     delete placement.size;
     delete placement.share;
     delete placement.span;
@@ -206,17 +208,24 @@ function projectDropChildren(
   } else if (order.length !== children.length) {
     order = preservePinsAfterRemoval(order, pinOf);
   }
-  const items = order.flatMap((id) => {
+  const items: LayoutItem[] = [];
+  const hidden: HiddenItem[] = [];
+  for (const id of order) {
     const child = byId.get(id);
-    if (child?.lifecycle.state !== 'visible') return [];
+    if (child?.lifecycle.state === 'hidden') {
+      const placement = child.membership?.placement;
+      hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });
+    }
+    if (child?.lifecycle.state !== 'visible') continue;
     if (id === ontoId) {
       const { placement } = nodeToLayoutItem(child);
-      return [{ id, ...(placement ? { placement, meta: placement } : {}) }];
+      items.push({ id, ...(placement ? { placement, meta: placement } : {}) });
+      continue;
     }
     const losesChild = child.container?.childOrder.some((childId) => removed.has(childId));
-    return [childToLayoutItem(store, child, losesChild ? undefined : drag, natural, removed)];
-  });
-  return { items, removed };
+    items.push(childToLayoutItem(store, child, losesChild ? undefined : drag, natural, removed));
+  }
+  return { items, hidden, removed };
 }
 
 /**
@@ -245,7 +254,7 @@ export function runStrategyForContainer<TState>(
   splitStrategy?: LayoutStrategy<unknown, string, unknown>,
 ): LayoutResult<NodeId, unknown> {
   const parent = store.getNode(parentId);
-  const config = (parent?.container?.config ?? {}) as Record<string, unknown>;
+  let config = (parent?.container?.config ?? {}) as Record<string, unknown>;
   const split = preview?.split;
   let resolvedPreview =
     split &&
@@ -258,19 +267,28 @@ export function runStrategyForContainer<TState>(
     resolvedPreview && projectDropChildren(store, parentId, resolvedPreview, natural, drag);
   const ordinary = !drop ? projectContainerChildren(store, parentId, natural, drag) : undefined;
   let items = drop?.items ?? ordinary?.items ?? [];
+  let hidden = drop?.hidden ?? ordinary?.hidden ?? [];
+  let incoming = false;
   if (split && resolvedPreview) {
     const { cell: _cell, ...splitPreview } = resolvedPreview;
     resolvedPreview = splitPreview;
   } else if (resolvedPreview) {
-    if (
-      !resolvedPreview.insertItem &&
-      !items.some((item) => item.id === resolvedPreview?.insertId)
-    ) {
-      const source = store.getNodeTruth(resolvedPreview.insertId as NodeId);
-      if (source && source.membership?.parentId !== parentId) {
+    const { insertId } = resolvedPreview;
+    const before = items.findIndex((item) => item.id === insertId);
+    const source = store.getNodeTruth(insertId as NodeId);
+    incoming = Boolean(source?.membership && source.membership.parentId !== parentId);
+    if (source?.membership?.parentId !== parentId) {
+      if (source && before === -1 && !resolvedPreview.insertItem) {
         const insertItem = childToLayoutItem(store, source, drag, natural);
         if (insertItem.placement) delete insertItem.placement.cell;
         resolvedPreview = { ...resolvedPreview, insertItem };
+      }
+      if (
+        source?.membership &&
+        parent?.container?.strategyId === STACK_STRATEGY_ID &&
+        config.show === 'dropped'
+      ) {
+        config = { ...config, activeId: insertId };
       }
     }
     if (resolvedPreview.reorder === undefined) {
@@ -280,6 +298,13 @@ export function runStrategyForContainer<TState>(
       };
     }
     items = withPreviewItem(items, resolvedPreview);
+    const after = items.findIndex((item) => item.id === insertId);
+    if (before !== after) {
+      hidden = hidden.map((item) => {
+        const gap = item.before - Number(before >= 0 && before < item.before);
+        return { ...item, before: gap + Number(after >= 0 && after < gap) };
+      });
+    }
   }
   const input: {
     items: LayoutItem[];
@@ -290,12 +315,16 @@ export function runStrategyForContainer<TState>(
     pointer?: { x: number; y: number };
     hidden?: HiddenItem[];
   } = { items, container: viewport, state, options: config };
-  // A preview moves `items` around, so `before` would count the wrong panes.
-  if (ordinary?.hidden.length) input.hidden = ordinary.hidden;
+  if (hidden.length > 0) input.hidden = hidden;
   if (resolvedPreview) input.preview = resolvedPreview;
   if (pointer) input.pointer = pointer;
   const result = strategy.layout(input) as LayoutResult<NodeId, unknown>;
-  if (!preview?.split) return result;
+  if (!preview?.split) {
+    if (resolvedPreview && incoming && result.isPreview === undefined) {
+      return { ...result, isPreview: result.placements.has(resolvedPreview.insertId as NodeId) };
+    }
+    return result;
+  }
   if (!resolvedPreview || !splitStrategy) return { ...result, isPreview: false };
 
   const { ontoId } = preview.split;
