@@ -55,9 +55,10 @@ export function PanelShell(props: PanelShellProps) {
     unplaced: layout.unplaced,
     settleMs,
     registerPlacementControl: layout.registerPlacementControl,
-    observeNatural: layout.observeNatural,
     mode: layout.mode,
+    preserveChildBoxes: true,
   };
+  if (layout.mode === 'placed') layoutInfo.observeNatural = layout.observeNatural;
   if (layout.channels) layoutInfo.channels = layout.channels;
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
@@ -78,7 +79,7 @@ export function PanelShell(props: PanelShellProps) {
   return (
     <ResizeGestureContext.Provider value={resizing}>
       <PresetShell
-        provide={props.hostsLayout ? layoutInfo : undefined}
+        provide={props.container ? layoutInfo : undefined}
         kind="panel"
         id={props.id}
         className={props.className}
@@ -92,13 +93,13 @@ export function PanelShell(props: PanelShellProps) {
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
       >
-        {props.draggable ? (
-          <DragHandle nodeId={props.id} ownsChildren={props.container !== undefined}>
-            {props.children}
-          </DragHandle>
-        ) : (
-          props.children
-        )}
+        <DragHandle
+          nodeId={props.id}
+          ownsChildren={props.container !== undefined}
+          enabled={props.draggable === true}
+        >
+          {props.children}
+        </DragHandle>
         <SplitPreview placements={layout.placements} state={dropPreview} />
         <AffordanceLayer
           render={props.hostsLayout ? (props.affordances ?? false) : false}

@@ -68,7 +68,7 @@ export function ZoneShell(props: ZoneShellProps) {
     mode: layout.mode,
     preserveChildBoxes: props.strategyId !== undefined,
   };
-  if (props.placesChildren) layoutInfo.observeNatural = layout.observeNatural;
+  if (layout.mode === 'placed') layoutInfo.observeNatural = layout.observeNatural;
   if (layout.channels) layoutInfo.channels = layout.channels;
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
@@ -86,6 +86,7 @@ export function ZoneShell(props: ZoneShellProps) {
         position: 'relative',
         ...(props.fit ? FITTED_BOX : null),
         ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
+        ...(props.fit && props.unclipped ? { overflow: 'visible' } : null),
         ...scrollExtentStyle(layout, props.fit),
         ...viewStyle(layout.view),
         ...props.style,
@@ -174,16 +175,12 @@ export function ZoneShell(props: ZoneShellProps) {
         measure={props.measure}
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
-        frame={
-          props.viewport || props.fit
-            ? {
-                ref: frameRef,
-                style: props.fit
-                  ? fitFrameStyle(props.fit, props.viewport, layout.view, props.unclipped)
-                  : { display: 'contents' },
-              }
-            : undefined
-        }
+        frame={{
+          ref: frameRef,
+          style: props.fit
+            ? fitFrameStyle(props.fit, props.viewport, layout.view, props.unclipped)
+            : { display: 'contents' },
+        }}
       >
         {props.children}
         {imperativeRenders}

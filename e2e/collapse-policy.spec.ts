@@ -16,14 +16,16 @@ const handle = (page: Page, id: string) => page.locator(`[data-windease-drag-han
 const group = (page: Page, id: string) => page.locator(`[data-testid="${id}"]`);
 
 /**
- * The width of the box the row gave `id`. That box is the group's parent: the
- * group itself keeps its borders at any width and is clipped by it. Read from
+ * The width of the box the row gave `id`. The group itself keeps its borders
+ * at any width and is clipped by that box. Read from
  * the element rather than `boundingBox`, which a box shut to zero may not have.
  */
 const widthOf = (page: Page, id: string) =>
-  group(page, id).evaluate((el) =>
-    Math.round((el.parentElement ?? el).getBoundingClientRect().width),
-  );
+  group(page, id).evaluate((el) => {
+    const frame = el.parentElement;
+    const box = frame?.style.display === 'contents' ? frame.parentElement : frame;
+    return Math.round((box ?? el).getBoundingClientRect().width);
+  });
 
 const parentOf = (page: Page, pane: string) =>
   page

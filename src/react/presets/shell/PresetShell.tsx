@@ -61,13 +61,15 @@ export function PresetShell({
   const ownRef = useRef<HTMLDivElement | null>(null);
   const wrapperRef = innerRef ?? ownRef;
   const store = useStore();
-  const ownContainer = store.getNode(id)?.container;
+  const ownContainer = useNodeSelector(id, (node) => node.container);
   const ownAxis = (ownContainer?.config as { axis?: 'x' | 'y' } | undefined)?.axis;
   const dropCfg = readDropConfig(ownContainer?.config);
   useDropIntentTarget(id, wrapperRef, {
     enabled: acceptsDrops === true,
-    ...(ownAxis ? { axis: ownAxis } : {}),
-    ...(ownContainer?.strategyId ? { strategyId: ownContainer.strategyId } : {}),
+    ...(drop?.hostsLayout && ownAxis ? { axis: ownAxis } : {}),
+    ...(drop?.hostsLayout && ownContainer?.strategyId
+      ? { strategyId: ownContainer.strategyId }
+      : {}),
     isFlow: !drop?.hostsLayout,
     stackOnDrop: drop?.stackOnDrop ?? dropCfg.stack === true,
     splitOnDrop: drop?.splitOnDrop ?? dropCfg.split === true,
@@ -181,7 +183,8 @@ export function PresetShell({
   // A root is never placed, and a pane CSS arranges never gains a rect, so
   // only a pane its parent places keeps a placement box on every render.
   const boxed =
-    parentId !== undefined && (parentLayout.mode === 'placed' || parentLayout.preserveChildBoxes);
+    parentId !== undefined &&
+    (selfRect !== undefined || parentLayout.mode === 'placed' || parentLayout.preserveChildBoxes);
   const shellStyle = concealed && !boxed ? { ...style, display: 'none' } : style;
 
   const inner = (
@@ -225,7 +228,7 @@ export function PresetShell({
     <div
       ref={frame.ref}
       className="windease-view-frame"
-      style={frame.style}
+      style={concealed ? { ...frame.style, display: 'none' } : frame.style}
       data-node-container={parentId}
     >
       {inner}

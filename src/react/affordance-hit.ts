@@ -92,11 +92,10 @@ export function buryArmed(on: boolean): Record<string, string> {
 
 /** Raise on click after the press has completed, keeping the pointer target stable. */
 export function clickRaiseHandler(store: Store, parentId: NodeId | undefined, id: NodeId) {
-  if (!parentId || readRaiseConfig(store.getNode(parentId)?.container?.config) !== 'click') {
-    return undefined;
-  }
+  if (!parentId) return undefined;
   return () => {
     if (
+      readRaiseConfig(store.getNodeTruth(parentId)?.container?.config) === 'click' &&
       store.getNodeTruth(id)?.membership?.parentId === parentId &&
       !store.isLocked(parentId, 'arrange')
     ) {

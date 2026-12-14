@@ -7,13 +7,13 @@ import { useStore } from '../../Provider.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
 import { useNodeBinding } from '../../useNodeBinding.js';
 import { defined } from '../defined.js';
-import { useMeasure } from '../layout-hooks.js';
+import { useMeasure, usePresetStrategy } from '../layout-hooks.js';
 import type { AffordanceHostProps, CommonBindingProps, PresentationalProps } from '../props.js';
 import {
   lifecycleFor,
-  makeReconciler,
   reconcileStrategy,
   useForceRerenderOnLockChange,
+  usePresetReconciler,
 } from '../reconcile.js';
 import { ZoneShell } from './ZoneShell.js';
 
@@ -80,7 +80,7 @@ export function Zone(props: ZoneProps) {
   };
   const declaredPolicies = useRef(policies);
   const declaredStrategy = useRef(props.strategyId ?? 'flow');
-  const declaredRender = useRef(props.hints?.render);
+  const { reconcile } = usePresetReconciler(props);
   const { id } = useNodeBinding({
     ...defined({
       id: props.id,
@@ -112,12 +112,7 @@ export function Zone(props: ZoneProps) {
       });
     },
     reconcile: (store, id) => {
-      const base = makeReconciler(props);
-      base(store, id);
-      if (declaredRender.current !== undefined && props.hints?.render === undefined) {
-        store.setHints(id, { render: undefined });
-      }
-      declaredRender.current = props.hints?.render;
+      reconcile(store, id);
       declaredStrategy.current = reconcileStrategy(
         store,
         id,
@@ -149,7 +144,7 @@ export function Zone(props: ZoneProps) {
 
   const registry = useOptionalStrategyRegistry();
   const store = useStore();
-  const strategyId = store.getNode(id)?.container?.strategyId;
+  const strategyId = usePresetStrategy(id);
   // A flow zone takes the plain path even with its strategy registered: the
   // hint is the declaration, not the absence of a registry entry.
   const canProvideLayout =
