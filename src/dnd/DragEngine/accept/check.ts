@@ -55,6 +55,10 @@ export function checkAccept(
     trace('dnd', `checkAccept ${targetId}: REJECT (lock.accept)`);
     return false;
   }
+  if (tear && (container.config as { accepts?: unknown } | undefined)?.accepts === false) {
+    trace('dnd', `checkAccept ${targetId}: REJECT (accepts: false)`);
+    return false;
+  }
 
   let projection: PlacementProjection | undefined;
   try {
@@ -64,13 +68,14 @@ export function checkAccept(
       if (!strategy || !input) return false;
       const { patch } = floatPlacementFor(store, strategy, draggingId, targetId, input);
       projection = { patch, ...(input.size ? { preferredSize: input.size } : {}) };
-    } else if (
-      !intent ||
-      intent.kind === 'insert' ||
-      (intent.kind === 'stack' && !wraps(world, intent))
-    ) {
-      const from = dockingFromFor(world, draggingId, targetId);
+    } else if (!intent || intent.kind === 'insert' || intent.kind === 'stack') {
+      const newStack = intent?.kind === 'stack' && wraps(world, intent);
+      const from = dockingFromFor(world, draggingId, targetId, newStack);
       if (from) {
+        if (orderControls.has(targetId)) {
+          trace('dnd', `checkAccept ${targetId}: REJECT (dock into a controlled parent)`);
+          return false;
+        }
         const { patch, record } = dockPlacementFor(store, draggingId, from);
         const preferredSize = dockPreferredSize(store, draggingId, record);
         projection = { patch, ...(preferredSize !== undefined ? { preferredSize } : {}) };

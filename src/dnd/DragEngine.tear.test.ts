@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
   createNode,
@@ -31,6 +31,8 @@ interface Setup {
   root?: string;
   rootConfig?: Record<string, unknown>;
   stackConfig?: Record<string, unknown>;
+  newStackConfig?: Record<string, unknown>;
+  stackLayout?: typeof stackStrategy.layout;
   floatStrategy?: LayoutStrategy<unknown, string, unknown>;
 }
 
@@ -39,6 +41,8 @@ function setup({
   root = 'floating-strip',
   rootConfig = {},
   stackConfig,
+  newStackConfig,
+  stackLayout,
   floatStrategy,
 }: Setup = {}) {
   const s = new Store();
@@ -62,8 +66,12 @@ function setup({
     s.showNode(id(t));
   }
   const e = new DragEngine(s, {
-    getStrategy: (sid) =>
-      sid === root && floatStrategy ? floatStrategy : (STRATEGIES[sid] as never),
+    ...(newStackConfig ? { stackConfig: newStackConfig } : {}),
+    getStrategy: (sid) => {
+      if (sid === root && floatStrategy) return floatStrategy;
+      if (sid === 'stack' && stackLayout) return { ...stackStrategy, layout: stackLayout } as never;
+      return STRATEGIES[sid] as never;
+    },
   });
   // The stack is inside the root, so it claims its own box.
   e.addDropTarget(ROOT, { bounds: () => ROOT_BOX, depth: () => 1 });
@@ -84,6 +92,31 @@ function transactions(s: Store): () => number {
 }
 
 describe('DragEngine — tear: float', () => {
+  it('measures the torn tab once per drag and reuses its size on release', () => {
+    const stackLayout = vi.fn(stackStrategy.layout);
+    const { e, s } = setup({ stackLayout });
+    expect(e.tryBegin(id('a'))).toBe(true);
+    e.updateHoverByPoint(500, 190);
+    e.updateHoverByPoint(510, 195);
+    e.updateHoverByPoint(520, 200);
+    e.drop();
+    expect(stackLayout).toHaveBeenCalledTimes(1);
+    expect(s.getNodeTruth(id('a'))?.hints?.preferredSize).toBeDefined();
+
+    expect(e.tryBegin(id('b'))).toBe(true);
+    e.updateHoverByPoint(500, 190);
+    expect(stackLayout).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses an explicitly closed destination before laying out the source', () => {
+    const stackLayout = vi.fn(stackStrategy.layout);
+    const { e } = setup({ stackLayout, rootConfig: { accepts: false } });
+    expect(e.tryBegin(id('a'))).toBe(true);
+    e.updateHoverByPoint(500, 190);
+    expect(e.state()?.hover).toMatchObject({ targetId: ROOT, accepted: false, tear: true });
+    expect(stackLayout).not.toHaveBeenCalled();
+  });
+
   it('hovering the floating ancestor outside the stack is an accepted tear', () => {
     const { e } = setup();
     e.tryBegin(id('a'));
@@ -296,6 +329,72 @@ describe('DragEngine — docking back', () => {
     e.drop();
     expect(s.getNode(STACK)?.container?.childOrder).toEqual(['a', 'b']);
     expect('floating' in s.getPlacement(id('a'))).toBe(false);
+  });
+
+  it('refuses docking into a controlled tear stack without emitting an order change', () => {
+    const { s, e } = torn();
+    const commit = vi.fn();
+    e.registerOrderControl(STACK, commit);
+    expect(e.tryBegin(id('a'))).toBe(true);
+    e.updateHoverByPoint(150, 100);
+    expect(e.state()?.hover).toMatchObject({ targetId: STACK, accepted: false });
+    e.drop();
+    expect(commit).not.toHaveBeenCalled();
+    expect(s.getParent(id('a'))?.id).toBe(ROOT);
+    expect(s.getPlacement(id('a')).floating).toBe(true);
+  });
+
+  function ontoWindow() {
+    const { s, e } = setup({ root: 'desktop', newStackConfig: { tear: 'float' } });
+    const onto = id('window');
+    s.registerNode(createNode({ id: onto, kind: 'panel', parentId: ROOT }));
+    s.showNode(onto);
+    s.setHints(id('a'), { preferredSize: { w: 80, h: 50 } });
+    s.patchPlacement(id('a'), { size: { w: 90 } });
+    expect(e.tryBegin(id('a'))).toBe(true);
+    e.updateHoverByPoint(500, 200);
+    e.drop();
+    expect(s.getPlacement(id('a'))).toHaveProperty('sizeRecord');
+
+    e.addDropTarget(ROOT, {
+      bounds: () => ROOT_BOX,
+      getDropIntent: () => ({ kind: 'stack', ontoId: onto }),
+    });
+    return { s, e, onto };
+  }
+
+  it('docks a tab into a new tear stack and restores its size in one transaction', () => {
+    const { s, e, onto } = ontoWindow();
+    const txns = transactions(s);
+    expect(e.tryBegin(id('a'))).toBe(true);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover).toMatchObject({ targetId: ROOT, accepted: true });
+    e.drop();
+
+    const stack = s.getParent(id('a'));
+    expect(stack?.container).toMatchObject({
+      strategyId: 'stack',
+      config: { tear: 'float', activeId: 'a' },
+      childOrder: [onto, 'a'],
+    });
+    expect(s.getPlacement(id('a'))).toEqual({ size: { w: 90 } });
+    expect(s.getNodeTruth(id('a'))?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
+    expect(txns()).toBe(1);
+  });
+
+  it('refuses creating the tear stack when docking cannot restore the saved size', () => {
+    const { s, e, onto } = ontoWindow();
+    s.setLock(id('a'), { resize: true });
+    const txns = transactions(s);
+    expect(e.tryBegin(id('a'))).toBe(true);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover).toMatchObject({ targetId: ROOT, accepted: false });
+    e.drop();
+
+    expect(s.getParent(id('a'))?.id).toBe(ROOT);
+    expect(s.getParent(onto)?.id).toBe(ROOT);
+    expect(s.getPlacement(id('a'))).toHaveProperty('sizeRecord');
+    expect(txns()).toBe(0);
   });
 
   it('gives the receiving stack the cleaned placement and restored preferred size', () => {

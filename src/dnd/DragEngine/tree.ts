@@ -46,7 +46,13 @@ export function dockingFromFor(
   world: DropWorld,
   draggingId: NodeId,
   targetId: NodeId,
+  newStack = false,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
+  if (newStack) {
+    return world.newStackConfig?.tear === 'float'
+      ? sourceFloatStrategy(world, draggingId)
+      : undefined;
+  }
   const stack = world.store.getNodeTruth(targetId)?.container;
   if (stack?.strategyId !== STACK_STRATEGY_ID) return undefined;
   return (stack.config as { tear?: unknown } | undefined)?.tear === 'float'
@@ -59,7 +65,7 @@ export function dockingFromFor(
 export function sourceFloatStrategy(
   world: Pick<DropWorld, 'store' | 'getStrategy'>,
   draggingId: NodeId,
-  targetId: NodeId,
+  targetId?: NodeId,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
   const { store, getStrategy } = world;
   const parentId = store.getNodeTruth(draggingId)?.membership?.parentId;

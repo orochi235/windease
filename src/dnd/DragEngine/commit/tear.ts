@@ -53,7 +53,7 @@ export function tearInputAt(
           scale,
         )
       : { x: cursor.x - box.x, y: cursor.y - box.y });
-  const size = tornSize(world, draggingId);
+  const size = world.readTearSize();
   const from = sourceFloatStrategy(world, draggingId, targetId);
   return { at, container, ...(size ? { size } : {}), ...(from ? { from } : {}) };
 }
@@ -71,7 +71,7 @@ function layoutFrame(target: DropTarget | undefined) {
  * the stack's strategy gives its body at the stack's registered bounds.
  * Undefined when the stack has neither, which leaves the node's hints alone.
  */
-function tornSize(world: DropWorld, draggingId: NodeId): Size | undefined {
+export function tornSize(world: DropWorld, draggingId: NodeId): Size | undefined {
   const { store } = world;
   const stackId = store.getNodeTruth(draggingId)?.membership?.parentId;
   const container = stackId === undefined ? undefined : store.getNodeTruth(stackId)?.container;
@@ -91,7 +91,7 @@ function tornSize(world: DropWorld, draggingId: NodeId): Size | undefined {
   const { placements } = strategy.layout({
     items,
     container: frame.container,
-    state: containerStateFor(store, stackId, strategy),
+    state: containerStateFor(store, stackId, strategy, { items, options: config }),
     options: config,
   });
   const body = placements.get(draggingId) ?? placements.values().next().value;

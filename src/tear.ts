@@ -250,16 +250,31 @@ export function dockNode(
   input: { at?: number; from?: AnyStrategy } = {},
   opts?: MutateOptions,
 ): void {
-  const hook = input.from?.float;
-  const keys = hook?.keys ?? [];
-  const { patch: clear, record } = dockPlacementFor(store, id, input.from);
+  const finish = prepareDock(store, id, stackId, input.from, opts);
+  store.transact(() => {
+    store.moveNode(id, stackId, input.at, opts);
+    finish();
+  }, 'dockNode');
+  trace('store', `dock: ${id} → ${stackId}@${input.at ?? 'append'}`);
+}
+
+/** Validate a dock's placement cleanup before moving the pane. The returned
+ *  function applies the cleanup after the move in the same transaction. */
+export function prepareDock(
+  store: Store,
+  id: NodeId,
+  stackId: NodeId,
+  from: AnyStrategy | undefined,
+  opts?: MutateOptions,
+): () => void {
+  const hook = from?.float;
+  const { patch: clear, record } = dockPlacementFor(store, id, from);
   const fromId = store.getNodeTruth(id)?.membership?.parentId;
   const hasCleanup = Object.keys(clear).length > 0;
   if (hasCleanup) store.assertPlacementPatch(id, clear, opts);
   const fromBefore = fromId === undefined ? undefined : store.getContainerState(fromId);
-  const release = sourceRelease(store, id, fromId, stackId, input.from, opts);
-  store.transact(() => {
-    store.moveNode(id, stackId, input.at, opts);
+  const release = sourceRelease(store, id, fromId, stackId, from, opts);
+  return () => {
     if (hasCleanup) store.patchPlacement(id, clear, opts);
     const preferredSize = dockPreferredSize(store, id, record);
     if (preferredSize !== undefined)
@@ -277,11 +292,7 @@ export function dockNode(
         if (next !== remaining) store.setContainerState(release.id, next, opts);
       }
     }
-  }, 'dockNode');
-  trace(
-    'store',
-    `dock: ${id} → ${stackId}@${input.at ?? 'append'} (cleared ${keys.join(', ') || 'nothing'})`,
-  );
+  };
 }
 
 function sameSize(a: unknown, b: Size): boolean {

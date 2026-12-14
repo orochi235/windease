@@ -171,4 +171,6 @@ export interface DropWorld {
   readonly naturalSizeOf?: DragEngineOptions['naturalSizeOf'];
   readonly dropTargets: ReadonlyMap<NodeId, DropTarget>;
   readonly orderControls: ReadonlyMap<NodeId, ChildOrderCommit>;
+  readonly newStackConfig: Record<string, unknown> | undefined;
+  readonly readTearSize: () => Size | undefined;
 }

@@ -1,8 +1,10 @@
 import { createNode } from '../constructors.js';
 import { readDropConfig, type WrapConfig } from '../container-config.js';
+import type { LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { STACK_STRATEGY_ID, type Store } from '../store/index.js';
 import { FILL_NEW_WRAPPER, type WrapperMoveOptions } from '../store/options.js';
+import { prepareDock } from '../tear.js';
 import { trace } from '../trace.js';
 
 /** Container keys a split drop's new group takes from the container it splits. */
@@ -15,9 +17,19 @@ export function dropStack(
   ontoId: NodeId,
   id: NodeId,
   stackConfig: Record<string, unknown> | undefined,
+  from?: LayoutStrategy<unknown, string, unknown>,
 ): void {
   try {
-    store.stackNodes(draggingId, ontoId, { id, ...(stackConfig ? { config: stackConfig } : {}) });
+    const options = { id, ...(stackConfig ? { config: stackConfig } : {}) };
+    if (from) {
+      const finish = prepareDock(store, draggingId, id, from);
+      store.transact(() => {
+        store.stackNodes(draggingId, ontoId, options);
+        finish();
+      }, 'dockStack');
+    } else {
+      store.stackNodes(draggingId, ontoId, options);
+    }
     trace('dnd', `drop: stack ${draggingId} onto ${ontoId} as ${id}`);
   } catch (err) {
     trace('dnd', `drop failed: ${(err as Error).message}`);

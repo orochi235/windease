@@ -1,11 +1,13 @@
 import { type CollapseDrag, resolveCollapse } from '../../collapse.js';
 import { Gesture } from '../../gesture.js';
+import type { Size } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
 import { trace } from '../../trace.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
 import { checkAccept } from './accept/check.js';
 import { commitDrop, createIdMaker, type GroupMakers } from './commit/drop.js';
+import { tornSize } from './commit/tear.js';
 import { sameCandidate, traceHover, withHover } from './hover.js';
 import { immediate, SampleQueue } from './samples.js';
 import { candidateFor, hitTargetAt, mergedTarget, scrollStepFor } from './targets.js';
@@ -41,6 +43,7 @@ export class DragEngine {
   private autoScrolling = false;
   private lastSample: Point | null = null;
   private scrollTargetId: NodeId | undefined;
+  private readTearSize: (() => Size | undefined) | undefined;
 
   constructor(
     private readonly store: Store,
@@ -55,10 +58,11 @@ export class DragEngine {
       naturalSizeOf: options.naturalSizeOf,
       dropTargets: this.dropTargets,
       orderControls: this.orderControls,
+      newStackConfig: options.stackConfig,
+      readTearSize: () => this.readTearSize?.(),
     };
     this.makers = {
       makeStackId: options.makeStackId ?? createIdMaker(store, 'stack'),
-      stackConfig: options.stackConfig,
       makeSplitId: options.makeSplitId ?? createIdMaker(store, 'split'),
       splitConfig: options.splitConfig,
     };
@@ -187,6 +191,11 @@ export class DragEngine {
       onEnd: () => this.clear(),
     });
     if (!gesture.begin()) return false;
+    let size: { value: Size | undefined } | undefined;
+    this.readTearSize = () => {
+      size ??= { value: tornSize(this.world, sourceId) };
+      return size.value;
+    };
     this.gesture = gesture;
     this.lastSample = cursor ?? null;
     this.active = { draggingId: sourceId, cursor: cursor ?? { x: 0, y: 0 }, hover: null };
@@ -343,6 +352,7 @@ export class DragEngine {
     this.inFlight = null;
     this.gesture = null;
     this.scrollTargetId = undefined;
+    this.readTearSize = undefined;
     this.emit();
   }
 
