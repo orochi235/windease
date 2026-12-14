@@ -100,6 +100,23 @@ export function stepped(
     drift -= adjusted - size;
     if (Math.abs(drift) <= EPS) break;
   }
+  // A deliberately undersized pane can recover its own rounding remainder
+  // without being expanded to its resize floor.
+  for (let index = items.length - 1; index >= 0 && Math.abs(drift) > EPS; index--) {
+    const item = items[index]!;
+    const size = sizes[index]!;
+    if (
+      collapseOf(item) !== undefined ||
+      explicitAxis(item, axis) === undefined ||
+      size >= effectiveMinAxis(item, axis) - EPS
+    )
+      continue;
+    const remainder = size - out[index]!;
+    if (remainder * drift <= 0) continue;
+    const restored = Math.sign(drift) * Math.min(Math.abs(remainder), Math.abs(drift));
+    out[index] = out[index]! + restored;
+    drift -= restored;
+  }
   return out;
 }
 

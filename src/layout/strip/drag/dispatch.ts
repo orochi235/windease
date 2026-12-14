@@ -90,6 +90,7 @@ export function dispatchStrip({
 
   const after = placedItems[index + 1];
   if (after && !overlapped && resizesTrailing(cfg, free) && (roomy || travel > 0)) {
+    if (after.lock?.resize) return;
     const from = sizes[index + 1] ?? 0;
     const floor = Math.min(from, effectiveMinAxis(after, axis));
     const cap = Math.min(
@@ -104,6 +105,7 @@ export function dispatchStrip({
     return placementWrites(placedItems, writes, cfg, axis, usableMain);
   }
 
+  if (item.lock?.resize) return;
   const floor =
     !overlapped && !roomy && resizesTrailing(cfg, free)
       ? fullEndFloor(placedItems, sizes, index, axis)
@@ -151,9 +153,9 @@ export function dispatchStrip({
   );
   const seamAt = (s: number[]) => paneStart(cfg, s, index, usableMain) + (s[index] ?? 0);
   if (roomy) {
-    // Growth the free space cannot cover comes out of the other panes.
+    // Outside scroll mode, growth beyond the free space comes from other panes.
     const over = next - base - free;
-    if (over > 1e-6) {
+    if (cfg.overflowMode !== 'scroll' && over > 1e-6) {
       for (const [id, size] of shareOut(placedItems, sizes, index, over, axis)) {
         writes.set(id, size);
       }

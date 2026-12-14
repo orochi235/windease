@@ -3,7 +3,7 @@ import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { asNodeId, Store } from '../index.js';
 import type { LayoutItem } from '../layout-types.js';
-import { stuckRect } from './sticky.js';
+import { clipUnderBand, frozenBands, stuckRect } from './sticky.js';
 import { stripStrategy } from './strip/index.js';
 
 const tab = (id: string, w: number, sticky = false): LayoutItem => ({
@@ -58,6 +58,33 @@ describe('strip placement.sticky', () => {
     expect(seam?.rect.z).toBe(2);
     expect(r.affordances.find((a) => a.childId === 'a')?.rect.z).toBe(0);
   });
+
+  it.each([
+    { before: 0, direction: 1, at: 0 },
+    { before: 1, direction: -1, at: 196 },
+  ])(
+    'keeps a reveal at $at above the sticky pane that would cover it',
+    ({ before, direction, at }) => {
+      const layout = stripStrategy.layout({
+        items: [tab('sticky', 200, true)],
+        container: { w: 200, h: 30 },
+        state: undefined,
+        options: { overflowMode: 'scroll', resizeMode: 'neighbor', overshoot: 'hide', fill: true },
+        hidden: [{ id: 'sidebar', before }],
+      });
+      const reveal = layout.affordances.find((affordance) => affordance.reveal);
+      expect(reveal).toMatchObject({
+        rect: { x: at, z: 2 },
+        sticky: { x: at },
+        reveal: { direction },
+      });
+      const scroll = { x: 50, y: 0 };
+      const hit = stuckRect(reveal!.rect, reveal!.sticky, scroll);
+      const bands = frozenBands(layout.placements, layout.sticky!, scroll);
+      expect(clipUnderBand(hit, 'x', bands, reveal!.sticky)).toEqual(hit);
+      expect(hit.x).toBe(at + 50);
+    },
+  );
 
   it("gives a sticky pane's seam the pane's inset, at its trailing edge", () => {
     const seam = run(SCROLL).affordances.find((a) => a.childId === 'p2');
