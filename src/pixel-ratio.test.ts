@@ -81,6 +81,18 @@ describe('observePixelRatio', () => {
     expect(media.made.every((m) => m.listeners.size === 0)).toBe(true);
   });
 
+  it('removes the listener when the initial callback throws', () => {
+    const media = fakeWindow(1);
+    expect(() =>
+      observePixelRatio(() => {
+        throw new Error('canvas setup failed');
+      }),
+    ).toThrow('canvas setup failed');
+    expect(media.made).toHaveLength(1);
+    expect(media.made[0]?.listeners.size).toBe(0);
+    expect(() => media.change(2)).not.toThrow();
+  });
+
   it('suppresses a change that does not move the ratio', () => {
     const media = fakeWindow(1);
     const seen: number[] = [];
