@@ -20,12 +20,8 @@ import {
   type SplitSpacing,
 } from './split-fit.js';
 import type { SplitInput, SplitStrict } from './split-types.js';
-import {
-  type MutateOptions,
-  RESTORE_REPLACEMENT_SLOT,
-  STACK_STRATEGY_ID,
-  type Store,
-} from './store.js';
+import { type MutateOptions, STACK_STRATEGY_ID, type Store } from './store.js';
+import { RESTORE_REPLACEMENT_SLOT } from './store-structure.js';
 import { trace } from './trace.js';
 
 export type SplitMode = 'wrap' | 'flatten' | 'reconfigure';

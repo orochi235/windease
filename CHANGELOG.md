@@ -30,6 +30,19 @@ section below.
   reveal handles through wrappers, and place floated panes on the shown page.
   A nested page switcher uses an `inner:` prefix when its ID would collide.
 
+### Split fixes
+
+- Strict splits check retained spacing, existing panes, the configured strip
+  axis and grid cells. New panes keep the requested minimum size.
+- Split wrappers inherit the original pane's grid placement and selected tab
+  slot. Flattened panes keep their supplied order around pins, and unsplitting
+  restores the survivor's outer slot without carrying over inner resize state.
+- A one-row split at a root uses direction `x`. Two-axis requests for that
+  shape are refused before creating an empty column.
+- Saved placements keep independent nested values. Indexed grafts keep the
+  saved cell and lock, and legacy split snapshots retain direction, gutter
+  spacing, and the translated slots of their pinned panes.
+
 ### Added
 
 - **`Gesture` and `useGesture` are public**, so a seam drawn by a function
@@ -100,20 +113,6 @@ section below.
 - Zone titles render with the default preset. Preset panes can raise on click,
   show their current accessible names, and draw at their declared rotation.
   Imperative Zone panes participate in keyboard focus.
-
-### Split fixes
-
-- Strict splits check retained spacing, existing panes, the configured strip
-  axis and grid cells. New panes keep the requested minimum size.
-- Split wrappers inherit the original pane's grid placement and selected tab
-  slot. Flattened panes keep their supplied order around pins, and unsplitting
-  restores the survivor's outer slot without carrying over inner resize state.
-
-- A one-row split at a root uses direction `x`. Two-axis requests for that
-  shape are refused before creating an empty column.
-- Saved placements keep independent nested values. Indexed grafts keep the
-  saved cell and lock, and legacy split snapshots retain direction, gutter
-  spacing, and the translated slots of their pinned panes.
 
 ## 2.5.0
 

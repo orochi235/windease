@@ -18,6 +18,7 @@ import { placeRespectingPins, placeRunRespectingPins } from './pinning.js';
 import { isRecord, sameConfig } from './same-config.js';
 import { assertSplitIntoFits, splitNode, unsplitNode } from './split.js';
 import type { SplitInput, SplitStrict } from './split-types.js';
+import { ORDER_GRAFT_ROOT, RESTORE_REPLACEMENT_SLOT } from './store-structure.js';
 import {
   type MachineName,
   type PendingPublish,
@@ -38,12 +39,6 @@ export const STACK_STRATEGY_ID = 'stack';
  * different one would disagree with the layout the drop produces.
  */
 export const SPLIT_STRATEGY_ID = 'strip';
-
-/** Internal slot handoff shared with the structural split operations. */
-export const RESTORE_REPLACEMENT_SLOT = Symbol('restoreReplacementSlot');
-
-/** Internal ordering for a graft whose snapshot already supplies the new cell. */
-export const ORDER_GRAFT_ROOT = Symbol('orderGraftRoot');
 
 /**
  * Every event the store emits, as name → payload. Subscribe with `store.events.on`.

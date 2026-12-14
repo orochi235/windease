@@ -11,7 +11,8 @@ import { createLifecycleMachine } from './machines/lifecycle.js';
 import { createTransitMachine } from './machines/transit.js';
 import { asNodeId, type Node, type NodeHints, type NodeId, type NodeKind } from './node.js';
 import { isRecord } from './same-config.js';
-import { type MutateOptions, ORDER_GRAFT_ROOT, Store } from './store.js';
+import { type MutateOptions, Store } from './store.js';
+import { ORDER_GRAFT_ROOT } from './store-structure.js';
 import { trace } from './trace.js';
 
 /**
