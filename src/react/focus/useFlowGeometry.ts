@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
 import { childRectsForContainer } from '../../dnd/insertionIndex.js';
-import type { NodeId, Rect } from '../../index.js';
+import { elementScale, type NodeId, type Rect, type View } from '../../index.js';
+import { useNode } from '../hooks.js';
 import { useGeometryRegistry } from './useGeometrySource.js';
 
 /**
@@ -21,10 +22,16 @@ export function useFlowGeometry(
   elementRef: RefObject<Element | null>,
   enabled: boolean,
   childKey: string,
+  view?: View,
 ): void {
   const registry = useGeometryRegistry();
-  const published = useRef<string[]>([]);
+  const node = useNode(nodeId);
+  const isRoot = node !== undefined && node.membership === undefined;
+  const published = useRef(new Map<string, Rect>());
   const composedAgainst = useRef<Rect | null>(null);
+  const viewX = view?.x ?? 0;
+  const viewY = view?.y ?? 0;
+  const viewScale = view?.scale ?? 1;
 
   const measure = useCallback(() => {
     const el = elementRef.current;
@@ -32,21 +39,30 @@ export function useFlowGeometry(
     const self = el.getBoundingClientRect();
     const selfOrigin = registry.rects.get(String(nodeId));
     composedAgainst.current = selfOrigin ?? null;
-    const originX = (selfOrigin?.x ?? 0) - self.x;
-    const originY = (selfOrigin?.y ?? 0) - self.y;
-    published.current = [];
+    const ownScale = elementScale(el);
+    const shiftX = (viewX * ownScale.x) / viewScale;
+    const shiftY = (viewY * ownScale.y) / viewScale;
+    const window = el.ownerDocument.defaultView;
+    const originX = isRoot || !selfOrigin ? (window?.scrollX ?? 0) : selfOrigin.x + shiftX - self.x;
+    const originY = isRoot || !selfOrigin ? (window?.scrollY ?? 0) : selfOrigin.y + shiftY - self.y;
+    const current = new Map<string, Rect>();
     for (const child of childRectsForContainer(el)) {
-      published.current.push(child.id);
-      registry.rects.set(child.id, {
+      const rect = {
         x: originX + child.rect.x,
         y: originY + child.rect.y,
         z: 0,
         w: child.rect.width,
         h: child.rect.height,
-      });
+      };
+      current.set(child.id, rect);
+      registry.rects.set(child.id, rect);
     }
+    for (const [id, rect] of published.current) {
+      if (!current.has(id) && registry.rects.get(id) === rect) registry.rects.delete(id);
+    }
+    published.current = current;
     registry.commit();
-  }, [elementRef, registry, nodeId]);
+  }, [elementRef, registry, nodeId, isRoot, viewX, viewY, viewScale]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: childKey re-observes when the child set changes; it is never read.
   useEffect(() => {
@@ -54,20 +70,18 @@ export function useFlowGeometry(
     const el = elementRef.current;
     if (!el) return;
     measure();
-    const forget = () => {
-      for (const cid of published.current) registry.rects.delete(cid);
-      published.current = [];
-      registry.commit();
-    };
-    // Same degradation as the viewport observer: measure once and hold there
-    // rather than fail.
-    if (typeof ResizeObserver === 'undefined') return forget;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    for (const k of Array.from(el.querySelectorAll('[data-node]'))) ro.observe(k);
+    el.addEventListener('scroll', measure, true);
+    const ro = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    ro?.observe(el);
+    if (ro) for (const k of el.querySelectorAll('[data-node]')) ro.observe(k);
     return () => {
-      ro.disconnect();
-      forget();
+      ro?.disconnect();
+      el.removeEventListener('scroll', measure, true);
+      for (const [id, rect] of published.current) {
+        if (registry.rects.get(id) === rect) registry.rects.delete(id);
+      }
+      published.current.clear();
+      registry.commit();
     };
   }, [enabled, registry, childKey, measure, elementRef]);
 

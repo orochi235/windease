@@ -34,8 +34,8 @@ export interface RevealHandleProps {
 
 /**
  * The handle over a hidden pane's slot. Dragged the way the pane opens it arms,
- * and releasing there shows the pane; Enter or Space shows it outright. A
- * pointer click does nothing, so it listens for the keys rather than `click`.
+ * and releasing there shows the pane. Keyboard and assistive activation show
+ * it outright, while a pointer must move far enough to arm it.
  * It sends the strategy nothing: there is no size to write until the pane is
  * back.
  */
@@ -49,6 +49,7 @@ export function RevealHandle({
 }: RevealHandleProps) {
   const reveal = affordance.reveal;
   const last = useRef<{ x: number; y: number } | null>(null);
+  const press = useRef<{ target: HTMLButtonElement; pointerId: number } | null>(null);
   const scale = useRef<AxisScale>({ x: 1, y: 1 });
   const travel = useRef(0);
   const [dragging, setDragging] = useState(false);
@@ -102,17 +103,19 @@ export function RevealHandle({
     [onActiveChange],
   );
   const finish = useCallback(
-    (target: HTMLButtonElement, pointerId: number, commit: boolean) => {
+    (commit: boolean, reason?: string) => {
+      const held = press.current;
+      if (!held) return;
+      press.current = null;
       unlisten.current?.();
       unlisten.current = null;
-      const wasDragging = last.current !== null;
       try {
-        target.releasePointerCapture(pointerId);
+        held.target.releasePointerCapture(held.pointerId);
       } catch {
         // ignore
       }
-      endGesture(commit);
-      if (wasDragging) setActive(false);
+      endGesture(commit, reason);
+      setActive(false);
     },
     [setActive, endGesture],
   );
@@ -121,6 +124,10 @@ export function RevealHandle({
   useEffect(
     () => () => {
       unlisten.current?.();
+      const held = press.current;
+      press.current = null;
+      if (held?.target.hasPointerCapture?.(held.pointerId))
+        held.target.releasePointerCapture(held.pointerId);
       if (active.current) latestActive.current(false);
     },
     [],
@@ -128,8 +135,8 @@ export function RevealHandle({
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLButtonElement>) => {
-      gesture.cancel('pressed again');
-      gesture.begin();
+      if (e.button > 0 || press.current || !gesture.begin()) return;
+      press.current = { target: e.currentTarget, pointerId: e.pointerId };
       last.current = { x: e.clientX, y: e.clientY };
       scale.current = elementScale(e.currentTarget);
       setDragging(true);
@@ -141,7 +148,6 @@ export function RevealHandle({
       // WebKit gives a press in its overlay scrollbar's strip to the scrollbar: no capture or
       // pointermove follows and the pointerup can land elsewhere, so the release is read here.
       unlisten.current?.();
-      const target = e.currentTarget;
       const { pointerId } = e;
       // Read off the window for the same reason, so a lost capture cannot
       // strand the drag. Losing capture is not itself a cancel: the WebKit
@@ -152,11 +158,11 @@ export function RevealHandle({
           up: (up) => {
             step(up.clientX, up.clientY);
             trace('dnd', `reveal release: ${affordance.id} travel ${travel.current}`);
-            finish(target, pointerId, true);
+            finish(true);
           },
           cancel: () => {
             trace('dnd', `reveal cancel: ${affordance.id}`);
-            finish(target, pointerId, false);
+            finish(false);
           },
         },
         { capture: true },
@@ -166,19 +172,16 @@ export function RevealHandle({
     [setActive, step, finish, affordance.id, gesture],
   );
   const onPointerMove = useCallback(
-    (e: ReactPointerEvent<HTMLButtonElement>) => step(e.clientX, e.clientY),
+    (e: ReactPointerEvent<HTMLButtonElement>) => {
+      if (press.current && press.current.pointerId === e.pointerId) step(e.clientX, e.clientY);
+    },
     [step],
   );
 
   useEffect(() => {
     if (!dragging) return;
-    return cancelOnEscape(() => {
-      unlisten.current?.();
-      unlisten.current = null;
-      endGesture(false, 'escape');
-      setActive(false);
-    });
-  }, [dragging, endGesture, setActive]);
+    return cancelOnEscape(() => finish(false, 'escape'));
+  }, [dragging, finish]);
 
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLButtonElement>) => {
@@ -203,6 +206,9 @@ export function RevealHandle({
         onPointerMove={onPointerMove}
         draggable={false}
         onDragStart={preventNativeDrag}
+        onClick={(event) => {
+          if (event.detail === 0 && !press.current) commitReveal(store, affordance);
+        }}
         onKeyDown={onKeyDown}
         tabIndex={tabStop ? 0 : -1}
         aria-label={label}

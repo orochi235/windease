@@ -108,9 +108,17 @@ export function AffordanceLayer({
   // pressed handle when the press raises its window, dropping the pointer
   // capture the drag runs on.
   const firstSeen = useRef(new Map<string, number>());
+  const activeIds = useRef(new Set<string>());
   const seen = firstSeen.current;
-  for (const aff of affordances) if (!seen.has(aff.id)) seen.set(aff.id, seen.size);
-  const ordered = [...affordances].sort((a, b) => (seen.get(a.id) ?? 0) - (seen.get(b.id) ?? 0));
+  const ordered = [...affordances].sort(
+    (a, b) => (seen.get(a.id) ?? seen.size) - (seen.get(b.id) ?? seen.size),
+  );
+  firstSeen.current = new Map(ordered.map((aff, index) => [aff.id, index]));
+  const reportActive = (id: string, active: boolean) => {
+    if (active) activeIds.current.add(id);
+    else activeIds.current.delete(id);
+    onActiveChange(active ? id : (activeIds.current.values().next().value ?? null));
+  };
   if (!render) return null;
   const bands = placements && sticky ? frozenBands(placements, sticky, scroll) : undefined;
   return (
@@ -141,7 +149,7 @@ export function AffordanceLayer({
             hitPad={hitPad}
             tabStop={tabStop}
             label={affordanceLabel(store, aff)}
-            onActiveChange={(active) => onActiveChange(active ? aff.id : null)}
+            onActiveChange={(active) => reportActive(aff.id, active)}
           />
         ) : (
           <AffordanceHandle
@@ -153,7 +161,7 @@ export function AffordanceLayer({
             keyStep={keyStep}
             tabStop={tabStop}
             label={affordanceLabel(store, aff)}
-            onActiveChange={(active) => onActiveChange(active ? aff.id : null)}
+            onActiveChange={(active) => reportActive(aff.id, active)}
             onBuryArmChange={onBuryArmChange}
             writePlacement={writePlacement}
           />
@@ -187,7 +195,7 @@ function ClickAffordance({ affordance, dispatch, store, tabStop, label }: ClickA
     width: rect.w,
     height: rect.h,
   };
-  if (rect.z > 1) style.zIndex = Math.round(rect.z);
+  style.zIndex = Math.round(rect.z);
   if (affordance.cursor) style.cursor = affordance.cursor;
   return (
     <button

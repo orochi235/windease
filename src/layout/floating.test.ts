@@ -354,6 +354,14 @@ describe('floatingStrategy layer', () => {
     expect(zs(items, ['b', 'a'])).toEqual([2, 3]);
   });
 
+  it('stacks ordinary windows and their handles in window order', () => {
+    const s = floatingStrategy();
+    const items = [float('front-palette', { layer: 'top' }), float('back'), float('front')];
+    const result = s.layout({ items, container, state: s.initialState(items, {}), options: {} });
+    expect([...result.placements.values()].map((rect) => rect.z)).toEqual([3, 1, 2]);
+    expect(result.affordances.map((affordance) => affordance.rect.z)).toEqual([3, 1, 2]);
+  });
+
   it("stacks a top-layer item's drag band at its z", () => {
     const s = floatingStrategy();
     const items = [float('palette', { layer: 'top' })];

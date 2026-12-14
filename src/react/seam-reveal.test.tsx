@@ -216,8 +216,15 @@ describe('reveal handle — keyboard', () => {
   it('does nothing on a pointer click', () => {
     const store = seed(['side']);
     const { handle } = mount(store, 'side');
-    fireEvent.click(handle);
+    fireEvent.click(handle, { detail: 1 });
     expect(stateOf(store, SIDE)).toBe('hidden');
+  });
+
+  it('shows the pane through its semantic click action', () => {
+    const store = seed(['side']);
+    const { handle } = mount(store, 'side');
+    fireEvent.click(handle, { detail: 0 });
+    expect(stateOf(store, SIDE)).toBe('visible');
   });
 
   it('leaves other keys to the host', () => {

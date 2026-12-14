@@ -97,9 +97,19 @@ describe('floating presets: generic invariants', () => {
   it('draws floating items a layer above the tiles under them', () => {
     const s = presetScenario(FANCYZONES);
     const r = runScenario(OVERLAP_STRATEGIES['floating-grid']!, s);
-    expect(r.placements.get('fz-edge')?.z).toBe(1);
-    expect(r.placements.get('fz-zone-left')?.z).toBe(0);
-    expect(overlaps(r.placements).length).toBeGreaterThan(0);
+    const window = r.placements.get('fz-edge')!;
+    const tile = r.placements.get('fz-zone-left')!;
+    expect(window.z).toBe(1);
+    expect(tile.z).toBe(0);
+    // Flatten the two layers to check their footprint independently of depth.
+    expect(
+      overlaps(
+        new Map([
+          ['window', { ...window, z: tile.z }],
+          ['tile', tile],
+        ]),
+      ),
+    ).toEqual(['window/tile']);
   });
 });
 

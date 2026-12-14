@@ -84,9 +84,22 @@ section below.
 - Removing siblings preserves pins whose slots still exist, and direct
   reorders announce pin changes. An arrange lock also guards pinning policy.
 - Array-shaped strategy configs are replaced as arrays.
+- Reveal handles keep their initiating pointer, release pointer capture on
+  Escape, and support keyboard and assistive button activation.
+- Focus starts on the pane selected in the store and respects an explicit
+  blur. Flow navigation tracks pan and scrolling and drops stale pane bounds.
+- Covered restore buttons no longer intercept clicks meant for the window
+  above them.
+- Workspace zoom keeps hidden roots out of keyboard navigation and leaves
+  a tab stop in the visible root. Inline positioning and size styles resume
+  when the root exits zoom.
+- Workspace seams stay active while any pointer is still dragging, and
+  Workspace can render on the server.
 
 ### Changed
 
+- Floating window and drag-band `rect.z` values now increase in window order.
+  Top-layer windows stay above all ordinary windows.
 - Sparse grid resize checks skip fully empty rows below the occupied cells.
 - React presets keep their panes mounted across Zone layout mode changes,
   reconcile strategy changes, and apply deferred pins when a parent unlocks.

@@ -313,7 +313,8 @@ function StoreContainer({
   const parent = useNode(parentId);
   const children = useChildren(parentId);
   const focusBinding = useFocusBinding();
-  const rovingId = useFocusedNode()?.id ?? focusBinding?.entryId ?? null;
+  const focusedId = useFocusedNode()?.id ?? null;
+  const rovingId = focusBinding?.entryId ?? focusedId;
   const dragController = useContext(DragContext);
   // Only when this container is the hover target AND the hover is accepted;
   // otherwise the container lays out what the store says.
@@ -326,7 +327,7 @@ function StoreContainer({
 
   const isFlow = layout.mode === 'flow';
   const childKey = children.map((c) => String(c.id)).join('|');
-  useFlowGeometry(parentId, ref, isFlow, childKey);
+  useFlowGeometry(parentId, ref, isFlow, childKey, layout.view);
 
   useScrollOffset(scrollRef, layout.observeScroll);
 
@@ -531,6 +532,7 @@ function StoreContainer({
               style={{ ...childStyle, ...reorderSource(id).style, opacity: 0 }}
               data-node={id}
               data-preview-source="true"
+              tabIndex={rovingId === id ? 0 : -1}
             >
               <NodeRenderer id={id} chrome={chrome} />
             </div>

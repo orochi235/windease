@@ -37,6 +37,8 @@ export function navigableLeaves(store: Store, geometry: GeometrySource): NodeId[
       if (!node || !isOnScreen(store, node)) continue;
       const children = store.getChildren(nid).map((c) => c.id);
       if (children.length > 0) {
+        const bounds = geometry.rectOf(nid);
+        if (bounds && (bounds.w < MIN_NAVIGABLE_PX || bounds.h < MIN_NAVIGABLE_PX)) continue;
         walk(children);
         continue;
       }
