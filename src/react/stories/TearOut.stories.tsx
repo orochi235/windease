@@ -1,7 +1,7 @@
 export default { title: 'Tear out' };
 
 import type { Story } from '@ladle/react';
-import { type KeyboardEvent, useCallback, useMemo, useRef } from 'react';
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   asNodeId,
   createNode,
@@ -46,6 +46,7 @@ const TABS = [
 ];
 
 type Size = 'body' | 'fixed';
+const FIXED_TEAR_SIZE = { w: 240, h: 200 };
 
 function makeStore(size: Size): Store {
   const s = new Store();
@@ -78,7 +79,7 @@ function makeStore(size: Size): Store {
           tear: 'float',
           show: 'dropped',
           fallback: 'next',
-          ...(size === 'fixed' ? { tearSize: { w: 240, h: 200 } } : {}),
+          ...(size === 'fixed' ? { tearSize: FIXED_TEAR_SIZE } : {}),
         },
       },
     }),
@@ -224,7 +225,12 @@ function Readout() {
  * code moves anything: the drag engine reads the config.
  */
 export const TearOut: Story<{ size: Size }> = ({ size }) => {
-  const store = useMemo(() => makeStore(size), [size]);
+  const [store] = useState(() => makeStore(size));
+  useEffect(() => {
+    store.updateContainerConfig(PANELS, {
+      tearSize: size === 'fixed' ? FIXED_TEAR_SIZE : undefined,
+    });
+  }, [store, size]);
 
   const chrome: ChromeMap = useMemo(() => {
     const map: ChromeMap = {
@@ -247,7 +253,7 @@ export const TearOut: Story<{ size: Size }> = ({ size }) => {
   }, []);
 
   return (
-    <Provider key={size} store={store}>
+    <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
           <div className="to-frame">

@@ -77,16 +77,18 @@ test.describe('tear-out', () => {
     await expect.poll(() => drift(page, 'palette-channels', want)).toBeLessThan(0.5);
   });
 
-  test('changing the size control applies the new tearSize', async ({ page }) => {
+  test('changing the size control applies the new tearSize to later tears', async ({ page }) => {
     await openStory(page, STORY);
+    await tearOut(page, 'channels', { x: 0.05, y: 0.05 });
+    const channels = await settledBox(page.getByTestId('palette-channels'));
     await page.getByTestId('addon-control').click();
     await page.locator('input[name="size"][value="fixed"]').check();
     await page.getByRole('button', { name: 'Close modal' }).click();
 
-    const to = await tearOut(page, 'layers');
-
+    const to = await tearOut(page, 'layers', { x: 0.6, y: 0.3 });
     const want = { x: to.x, y: to.y, w: 240, h: 200 };
     await expect.poll(() => drift(page, 'palette-layers', want)).toBeLessThan(0.5);
+    await expect.poll(() => drift(page, 'palette-channels', channels)).toBeLessThan(0.5);
   });
 
   test('a floating tab dragged onto the tab strip docks there as the shown tab', async ({
