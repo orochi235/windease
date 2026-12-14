@@ -152,6 +152,7 @@ describe('Store structural observers', () => {
         for (const mutate of [
           () => store.moveNode(moving.id, id('elsewhere')),
           () => store.unregisterNode(id('to')),
+          () => store.removeContainer(id('to')),
           () => store.unregisterNode(moving.id),
         ]) {
           try {
@@ -163,7 +164,7 @@ describe('Store structural observers', () => {
       });
       if (move === 'moveNode') store.moveNode(moving.id, id('to'));
       else store.moveNodes([moving.id], id('to'));
-      expect(rejected).toHaveBeenCalledTimes(3);
+      expect(rejected).toHaveBeenCalledTimes(4);
       for (const [error] of rejected.mock.calls) {
         expect(error).toMatchObject({ code: 'structural-reentrancy' });
       }
@@ -328,6 +329,24 @@ describe('Store structural observers', () => {
     expect(store.getContainerView(root.id)?.childOrder).toEqual([first.id, second.id]);
   });
 
+  it('records each focus transition when a machine subscriber redirects focus', () => {
+    const store = new Store();
+    const first = panel(store, 'first');
+    const second = panel(store, 'second');
+    first.focus?.subscribe((state) => {
+      if (state === 'focused') store.focusNode(second.id);
+    });
+    const events = recordEvents(store, 'node.transitioned');
+    store.focusNode(first.id);
+    expect(events.of('node.transitioned')).toEqual([
+      { id: first.id, machine: 'focus', from: 'blurred', to: 'focused' },
+      { id: first.id, machine: 'focus', from: 'focused', to: 'blurred' },
+      { id: second.id, machine: 'focus', from: 'blurred', to: 'focused' },
+    ]);
+    expect(store.focusedId).toBe(second.id);
+    events.stop();
+  });
+
   it('focuses the registered replacement after blur removes and recreates the target', () => {
     const store = new Store();
     const current = panel(store, 'current');
@@ -444,6 +463,49 @@ describe('Store structural observers', () => {
     expect(seen).toHaveBeenCalledExactlyOnceWith(null, null);
     expect(store.getNode(moving.id)?.membership?.parentId).toBe(to.id);
     expect(store.getPinnedIndex(moving.id)).toBe(0);
+  });
+
+  it('clears a later child’s pin before an earlier pin listener can move it', () => {
+    const store = new Store();
+    const from = zone('from');
+    const to = zone('to');
+    store.registerNode(from);
+    store.registerNode(to);
+    const first = panel(store, 'first', from.id);
+    const second = panel(store, 'second', from.id);
+    store.setPinned(first.id);
+    store.setPinned(second.id);
+    const reads = vi.fn();
+    store.events.on('node.pinnedChanged', ({ id: changed }) => {
+      if (changed !== first.id) return;
+      reads(store.getPinnedIndex(second.id));
+      store.moveNode(second.id, to.id);
+    });
+    store.setAllowsPinning(from.id, false);
+    expect(reads).toHaveBeenCalledExactlyOnceWith(null);
+    expect(store.getNodeTruth(second.id)?.membership?.parentId).toBe(to.id);
+    expect(store.getPinnedIndex(second.id)).toBeNull();
+  });
+
+  it('clears container-only locks when removing the capability', () => {
+    const store = new Store();
+    const from = zone('from');
+    const to = zone('to');
+    store.registerNode(from);
+    store.registerNode(to);
+    const child = panel(store, 'child', from.id);
+    const oldLocks = { accept: true, dragOut: true, resize: true };
+    store.setLock(to.id, oldLocks);
+    const changes = recordEvents(store, 'node.lockChanged');
+    store.removeContainer(to.id);
+    expect(store.getNodeTruth(to.id)?.lock).toEqual({ resize: true });
+    expect(changes.of('node.lockChanged')).toEqual([
+      { id: to.id, from: oldLocks, to: { resize: true } },
+    ]);
+    store.ensureContainer(to.id, 'stack', {});
+    store.moveNode(child.id, to.id);
+    expect(store.getContainerView(to.id)?.childOrder).toEqual([child.id]);
+    changes.stop();
   });
 
   it('rejects thenables and unwinds synchronous transaction and lock scope', () => {
