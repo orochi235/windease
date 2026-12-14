@@ -9,6 +9,11 @@
   background: #0b0d12;
 }
 
+.xt-frame--saved {
+  max-width: 100%;
+  overflow: auto;
+}
+
 .xt-fill {
   width: 100%;
   height: 100%;
@@ -45,6 +50,7 @@
   background: #0d1120;
   border-bottom: 1px solid #33405c;
   overflow: hidden;
+  box-sizing: border-box;
 }
 
 .xt-tabs--stacked {

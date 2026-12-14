@@ -308,6 +308,7 @@ test.describe('vscode: a sidebar dragged shut hides', () => {
   }) => {
     await openPreset(page, 'vscode-hinted-sidebars');
     await hideExplorer(page);
+    await expect(page.getByTestId('xs-zoom').locator('option[value="vh-sidebar"]')).toHaveCount(0);
     // The rest of the row goes back as the drag found it, and the editor takes the space.
     await expect.poll(width(page, 'vh-editor')).toBe(1600 - 48 - 300);
     await expect.poll(width(page, 'vh-aux')).toBe(300);

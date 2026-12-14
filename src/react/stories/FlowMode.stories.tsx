@@ -23,14 +23,14 @@ const STRATEGIES = { strip: stripStrategy as never };
 const ZONE = asNodeId('zone');
 const TITLES = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo'];
 
-function makeStore(flow: boolean): Store {
+function makeStore(): Store {
   const s = new Store();
   s.registerNode(
     createNode({
       kind: 'zone',
       id: ZONE,
       container: { strategyId: 'strip', config: { axis: 'x', fill: true, gap: 8, padding: 8 } },
-      ...(flow ? { hints: { render: 'flow' as const } } : {}),
+      hints: { render: 'flow' },
     }),
   );
   s.showNode(ZONE);
@@ -45,13 +45,12 @@ function makeStore(flow: boolean): Store {
 }
 
 /**
- * Remounting on the toggle is the story: `hints.render` is read at layout
- * time, so the same tree renders either way and the difference on screen is
- * entirely who did the arranging.
+ * Change the render hint on the mounted node so both modes share the same
+ * pane order and controls.
  */
 export const FlowVersusPlaced: Story = () => {
   const [flow, setFlow] = useState(true);
-  const store = useMemo(() => makeStore(flow), [flow]);
+  const [store] = useState(makeStore);
 
   const chrome: ChromeMap = useMemo(
     () => ({
@@ -79,7 +78,7 @@ export const FlowVersusPlaced: Story = () => {
   };
 
   return (
-    <Provider store={store} key={String(flow)}>
+    <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <GeometryProvider>
           <FocusProvider>
@@ -90,7 +89,11 @@ export const FlowVersusPlaced: Story = () => {
                     type="checkbox"
                     checked={flow}
                     data-testid="flow-toggle"
-                    onChange={(e) => setFlow(e.target.checked)}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      store.setHints(ZONE, { render: checked ? 'flow' : undefined });
+                      setFlow(checked);
+                    }}
                   />{' '}
                   <code>hints.render: 'flow'</code>
                 </label>
@@ -101,11 +104,10 @@ export const FlowVersusPlaced: Story = () => {
                   {flow ? 'CSS grid is arranging these' : 'stripStrategy is arranging these'}
                 </span>
               </div>
-              <div className="cap-stage">
+              <div className="cap-stage cap-stage--flow-demo">
                 <Container
                   parentId={ZONE}
                   chrome={chrome}
-                  viewport={{ w: 720, h: 460 }}
                   affordances
                   settleMs={260}
                   className={flow ? 'windease-zone cap-flow-grid' : 'windease-zone'}

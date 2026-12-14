@@ -135,6 +135,14 @@ function FloatingZone(args: Args) {
   );
   const [clicks, setClicks] = useState(0);
   const { handleSize, snapToPanes } = args;
+  const storeKey = [
+    handleSize,
+    snapToPanes,
+    corners.join(','),
+    args.layer,
+    args.snap,
+    args.resizable,
+  ].join('|');
 
   const chrome: ChromeMap = useMemo(
     () => ({
@@ -172,7 +180,7 @@ function FloatingZone(args: Args) {
   );
 
   return (
-    <Provider store={store}>
+    <Provider key={storeKey} store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         {/* The drag zone is painted by CSS off `data-affordance-kind`, so the
             hit area the strategy emitted is what you see, not a guess at it. */}
