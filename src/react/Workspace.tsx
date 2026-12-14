@@ -280,7 +280,11 @@ export function Workspace({
   const shared = useMemo(() => ({ layout, armedId }), [layout, armedId]);
   const heldHeight = zoomed ? unzoomedHeight.current : 0;
   const existingMin = style?.minHeight;
-  const combinedMin = typeof existingMin === 'string' && `max(${heldHeight}px, ${existingMin})`;
+  // Intrinsic keywords and fit-content() cannot participate in CSS math.
+  const combinedMin =
+    typeof existingMin === 'string' &&
+    !/^[a-z-]+$|^fit-content\(/i.test(existingMin.trim()) &&
+    `max(${heldHeight}px, ${existingMin})`;
   const workspaceStyle =
     heldHeight > 0
       ? {
