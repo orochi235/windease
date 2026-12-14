@@ -2,7 +2,11 @@ import { type RefObject, useCallback, useContext } from 'react';
 import type { AcceptPolicy, Point } from '../../dnd/DragEngine/index.js';
 import { type DropIntent, resolveDropIntent } from '../../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
-import { axisFromRects, childRectsForContainer } from '../../dnd/insertionIndex.js';
+import {
+  axisFromRects,
+  childElementsForContainer,
+  childRectsForContainer,
+} from '../../dnd/insertionIndex.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
 import { type NodeId, type Rect, trace } from '../../index.js';
 import { elementScale, layoutPointIn } from '../../view-dom.js';
@@ -25,8 +29,8 @@ export interface DropIntentContext {
   /** The node being dragged. */
   sourceId: NodeId;
   /** The `insert` index for a drop at `seam`, a seam counted among `rects`
-   *  (0 is before the first). The identity unless the strategy drew fewer
-   *  children than are visible. */
+   *  (0 is before the first). The identity when the drawn order matches the
+   *  visible order. */
   visibleIndex: (seam: number) => number;
 }
 
@@ -59,9 +63,38 @@ export interface DropIntentTargetOptions {
   edgeScroll?: EdgeScrollOptions | undefined;
 }
 
-/** `childRectsForContainer` reports DOMRects; the resolver takes plain bounds. */
-function domRectToRect(r: DOMRect): Rect {
-  return { x: r.left, y: r.top, z: 0, w: r.width, h: r.height };
+function measuredChild(element: Element, readDepth: boolean): Rect {
+  const { left: x, top: y, width: w, height: h } = element.getBoundingClientRect();
+  const z = readDepth
+    ? Number(element.ownerDocument.defaultView?.getComputedStyle(element).zIndex)
+    : 0;
+  return { x, y, w, h, z: Number.isFinite(z) ? z : 0 };
+}
+
+/** A wrapped CSS layout inserts within the row or column under the pointer. */
+function flowDropIntent(
+  children: readonly { id: string; rect: Rect }[],
+  point: Point,
+  axis: 'x' | 'y',
+  options: { stack?: boolean; split?: boolean },
+): DropIntent {
+  const across = axis === 'x' ? 'y' : 'x';
+  const extent = axis === 'x' ? 'h' : 'w';
+  const row = children
+    .map((child, index) => ({ child, index }))
+    .filter(
+      ({ child: { rect } }) =>
+        point[across] >= rect[across] && point[across] <= rect[across] + rect[extent],
+    );
+  if (row.length === 0) return resolveDropIntent(children, point, axis, options);
+  const intent = resolveDropIntent(
+    row.map(({ child }) => child),
+    point,
+    axis,
+    options,
+  );
+  if (intent.kind !== 'insert') return intent;
+  return { kind: 'insert', index: row[intent.index]?.index ?? row[row.length - 1]!.index + 1 };
 }
 
 /**
@@ -126,9 +159,9 @@ export function useDropIntentTarget(
           if (!displaced || !original) {
             original = {
               anchor,
-              children: childRectsForContainer(el).map((child) => ({
-                id: child.id,
-                rect: domRectToRect(child.rect),
+              children: childElementsForContainer(el).map(({ id, element }) => ({
+                id,
+                rect: measuredChild(element, stackOnDrop === true || splitOnDrop === true),
               })),
             };
           }
@@ -151,7 +184,7 @@ export function useDropIntentTarget(
           // A flow container has no strategy to infer an axis from and no reason
           // to have set one, so read it off the arrangement CSS produced.
           const axis: 'x' | 'y' =
-            declaredAxis ?? (isFlow ? axisFromRects(filtered) : strategyId === 'strip' ? 'x' : 'y');
+            declaredAxis ?? (isFlow ? axisFromRects(rects) : strategyId === 'strip' ? 'x' : 'y');
           const mapped = [...filtered];
           // Strip children keep their DOM order through a raise, while layout
           // places them in the new order. Midpoint scanning needs that order.
@@ -168,10 +201,13 @@ export function useDropIntentTarget(
           if (dropIntent && sourceId) {
             return dropIntent({ rects: mapped, point, axis, sourceId, visibleIndex });
           }
-          const intent = resolveDropIntent(mapped, point, axis, {
+          const options = {
             ...(stackOnDrop ? { stack: true } : {}),
             ...(splitOnDrop ? { split: true } : {}),
-          });
+          };
+          const intent = isFlow
+            ? flowDropIntent(mapped, point, axis, options)
+            : resolveDropIntent(mapped, point, axis, options);
           if (intent.kind !== 'insert') return intent;
           const index = visibleIndex(intent.index);
           return index === intent.index ? intent : { ...intent, index };

@@ -12,7 +12,7 @@ function onTouchMove(e: TouchEvent): void {
 }
 
 /**
- * Keep a non-passive `touchmove` listener on `window` until the returned
+ * Keep a non-passive `touchmove` capture listener on `window` until the returned
  * function is called. A browser decides at `touchstart` whether it may scroll
  * without waiting on script, so a listener added once a hold arms comes too
  * late to stop the scroll: hold it for as long as a hold-to-drag source is
@@ -20,12 +20,13 @@ function onTouchMove(e: TouchEvent): void {
  */
 export function retainTouchMoveGuard(): () => void {
   if (typeof window === 'undefined') return () => {};
-  if (retained++ === 0) window.addEventListener('touchmove', onTouchMove, { passive: false });
+  if (retained++ === 0)
+    window.addEventListener('touchmove', onTouchMove, { passive: false, capture: true });
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    if (--retained === 0) window.removeEventListener('touchmove', onTouchMove);
+    if (--retained === 0) window.removeEventListener('touchmove', onTouchMove, true);
   };
 }
 

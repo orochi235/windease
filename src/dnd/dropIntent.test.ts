@@ -110,3 +110,18 @@ describe('resolveDropIntent', () => {
     expect(intent).toEqual({ kind: 'split', ontoId: 'b', edge: 'end', axis: 'x' });
   });
 });
+
+it('chooses the visibly topmost pane for a structural drop', () => {
+  const r = { x: 0, y: 0, w: 100, h: 100 };
+  const under = { id: 'under', rect: { ...r, z: 0 } };
+  const raised = { id: 'raised', rect: { ...r, z: 2 } };
+  for (const rects of [
+    [under, raised],
+    [raised, under],
+  ]) {
+    expect(resolveDropIntent(rects, { x: 50, y: 50 }, 'x', { stack: true })).toEqual({
+      kind: 'stack',
+      ontoId: 'raised',
+    });
+  }
+});

@@ -25,6 +25,12 @@ describe('visibleSeamOf', () => {
     expect(visibleSeamOf(s, id('p'), id('x'), ['a', 'b', 'c', 'd', 'e', 'f'], 2)).toBe(2);
   });
 
+  it('maps a seam by its drawn anchor even when every child is visible', () => {
+    const s = store();
+    s.setChildOrder(id('p'), ['b', 'c', 'd', 'e', 'f', 'a'].map(id));
+    expect(visibleSeamOf(s, id('p'), id('x'), ['a', 'b', 'c', 'd', 'e', 'f'], 1)).toBe(0);
+  });
+
   it('counts a seam on a later page from that page’s first child', () => {
     const s = store();
     // A page showing d, e and f: before e is visible seam 4, the end is 6.

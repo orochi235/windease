@@ -56,13 +56,16 @@ export function resolveDropIntent(
 
   if (!options.stack && !options.split) return insert();
 
-  const hit = rects.findIndex(
-    (r) =>
-      cursor.x >= r.rect.x &&
-      cursor.x <= r.rect.x + r.rect.w &&
-      cursor.y >= r.rect.y &&
-      cursor.y <= r.rect.y + r.rect.h,
-  );
+  let hit = -1;
+  let top = Number.NEGATIVE_INFINITY;
+  for (const [index, { rect }] of rects.entries()) {
+    const { x, y, w, h, z } = rect;
+    if (cursor.x < x || cursor.x > x + w || cursor.y < y || cursor.y > y + h || z < top) {
+      continue;
+    }
+    top = z;
+    hit = index;
+  }
   if (hit === -1) return insert();
 
   const { id, rect } = rects[hit]!;

@@ -41,6 +41,8 @@ export class DragEngine {
   private readonly world: DropWorld;
   private readonly makers: GroupMakers;
   private autoScrolling = false;
+  private lastSample: Point | null = null;
+  private scrollTargetId: NodeId | undefined;
 
   constructor(
     private readonly store: Store,
@@ -214,43 +216,63 @@ export class DragEngine {
   }
 
   private sample(x: number, y: number, scrolling = true): void {
-    if (!this.active) return;
-    // Cursor always updates, regardless of hover target. The ghost overlay
-    // follows the cursor even when over no drop target.
-    const hit = hitTargetAt(this.world, x, y, (id) => this.shut(id));
-    if (!hit) {
-      this.gesture?.offer(null);
-      this.setHover(null, { x, y });
-      return;
+    const gesture = this.gesture;
+    if (!this.active || !gesture) return;
+    const cursor = { x, y };
+    this.lastSample = cursor;
+    const hitAtPoint = () => hitTargetAt(this.world, x, y, (id) => this.shut(id));
+    let hit = hitAtPoint();
+    if (hit) this.scrollTargetId = hit.id;
+    const scrollId = this.scrollTargetId;
+    const target =
+      scrollId === undefined || this.shut(scrollId) ? undefined : this.dropTargets.get(scrollId);
+    const scrolled = scrolling && this.autoScroll(target, cursor, hit === null);
+    if (this.gesture !== gesture || !this.active || this.lastSample !== cursor) return;
+    // A scroll step can move both the target edge and the seam inside it.
+    if (scrolled) hit = hitAtPoint();
+    if (hit) {
+      this.scrollTargetId = hit.id;
+      const candidate = candidateFor(
+        this.world,
+        this.active.draggingId,
+        hit,
+        this.dropTargets.get(hit.id),
+        cursor,
+      );
+      this.offer(candidate, cursor);
+    } else {
+      gesture.offer(null);
+      this.setHover(null, cursor);
     }
-    const target = this.dropTargets.get(hit.id);
-    if (scrolling) this.autoScroll(target, x, y);
-    const candidate = candidateFor(this.world, this.active?.draggingId, hit, target, { x, y });
-    this.offer(candidate, { x, y });
+
+    // Publish this frame before scheduling another. An inline scheduler gets
+    // one scroll step for each real sample, while a RAF can keep scrolling.
+    if (scrolled && this.gesture === gesture && this.lastSample === cursor) {
+      this.autoScrolling = true;
+      try {
+        this.samples.pushUnlessQueued(cursor);
+      } finally {
+        this.autoScrolling = false;
+      }
+    }
   }
 
   /** Hover `candidate`, armed if the accept checks let it be dropped there. */
   private offer(candidate: DropCandidate, cursor: Point): void {
-    const accepted = this.gesture?.offer(candidate) ?? false;
-    this.setHover({ ...candidate, accepted }, cursor);
+    const gesture = this.gesture;
+    const accepted = gesture?.offer(candidate) ?? false;
+    if (this.gesture === gesture && this.lastSample === cursor)
+      this.setHover({ ...candidate, accepted }, cursor);
   }
 
-  /**
-   * Scroll the hovered target's box toward a cursor held near its edge, and
-   * ask for another frame so it keeps going while the cursor stays there —
-   * a pointermove alone would scroll one step and stop.
-   *
-   * The re-entrancy guard is what keeps an inline scheduler (the default, and
-   * what the headless tests use) from recursing: it takes one step per real
-   * sample instead of looping.
-   */
-  private autoScroll(target: DropTarget | undefined, x: number, y: number): void {
-    if (this.autoScrolling) return;
-    const step = scrollStepFor(target, { x, y });
-    if (!step) return;
+  /** Take one scroll step and report whether fresh geometry is needed. */
+  private autoScroll(target: DropTarget | undefined, point: Point, pastEdgeOnly: boolean): boolean {
+    if (this.autoScrolling) return false;
+    const step = scrollStepFor(target, point, pastEdgeOnly);
+    if (!step) return false;
     this.autoScrolling = true;
     try {
-      if (step.scroll.by(step.dx, step.dy) !== false) this.updateHoverByPoint(x, y);
+      return step.scroll.by(step.dx, step.dy) !== false;
     } finally {
       this.autoScrolling = false;
     }
@@ -314,8 +336,10 @@ export class DragEngine {
   private clear(): void {
     this.samples.clear();
     this.active = null;
+    this.lastSample = null;
     this.inFlight = null;
     this.gesture = null;
+    this.scrollTargetId = undefined;
     this.emit();
   }
 

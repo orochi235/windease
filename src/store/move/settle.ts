@@ -1,6 +1,6 @@
 import { LockedError } from '../../errors.js';
 import type { NodeId } from '../../node.js';
-import { placeRunRespectingPins } from '../../pinning.js';
+import { preservePinsAfterRemoval } from '../../pinning.js';
 import { trace } from '../../trace.js';
 import {
   configKey,
@@ -123,21 +123,9 @@ export function clampPins(c: StoreCore, parentId: NodeId, preserveSlots = false)
   const { allowsPinning, childOrder } = parent.container;
   let order = childOrder;
   if (allowsPinning && preserveSlots) {
-    const pinned = childOrder.flatMap((id) => {
-      const index = getPinnedIndex(c, id);
-      return index === null ? [] : [{ id, index }];
-    });
-    if (pinned.length > 0) {
-      const positions = new Map(
-        pinned.map(({ id, index }, at) => [
-          id,
-          Math.min(index, childOrder.length - pinned.length + at),
-        ]),
-      );
-      order = placeRunRespectingPins(childOrder, [], 0, (id) => positions.get(id) ?? null);
-      if (order.some((id, index) => id !== childOrder[index])) {
-        replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: order }));
-      }
+    order = preservePinsAfterRemoval(childOrder, (id) => getPinnedIndex(c, id));
+    if (order.some((id, index) => id !== childOrder[index])) {
+      replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: order }));
     }
   }
   order.forEach((id, index) => {

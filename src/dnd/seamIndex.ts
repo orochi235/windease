@@ -70,7 +70,7 @@ export function visibleSeamOf(
   const visible = (store.getNode(parentId)?.container?.childOrder ?? []).filter(
     (id) => id !== sourceId && store.getNode(id)?.lifecycle.state === 'visible',
   );
-  if (visible.length === drawn.length) return seam;
+  if (visible.length === drawn.length && visible.every((id, i) => id === drawn[i])) return seam;
   const i = Math.max(0, Math.min(seam, drawn.length));
   const anchor = i < drawn.length ? drawn[i] : drawn[drawn.length - 1];
   const at = visible.indexOf(anchor as NodeId);

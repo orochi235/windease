@@ -131,6 +131,20 @@ describe("touchScroll: 'hold'", () => {
     expect(touchMoveBlocked()).toBe(false);
   });
 
+  it('blocks scrolling when child chrome stops a held touch from bubbling', () => {
+    const { getByTestId, controller } = tree();
+    const row = getByTestId('row-a');
+    row.addEventListener('touchmove', (event) => event.stopPropagation());
+    down(row, 'touch');
+    wait(TOUCH_HOLD_DELAY);
+    expect(controller().state()?.draggingId).toBe('a');
+
+    const touchmove = new Event('touchmove', { bubbles: true, cancelable: true });
+    row.dispatchEvent(touchmove);
+    expect(touchmove.defaultPrevented).toBe(true);
+    up();
+  });
+
   it('a swipe past the slop before the delay is left to the page and never drags', () => {
     const { getByTestId, controller } = tree();
     down(getByTestId('row-a'), 'touch');

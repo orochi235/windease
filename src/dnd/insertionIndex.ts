@@ -31,28 +31,34 @@ export function insertionIndexByMidpoint(
   return rects.length;
 }
 
-/**
- * Given a container element, return DOMRects (in viewport coords) for each
- * direct child carrying a `data-node` attribute, in DOM order. Used by the
- * default `getInsertionIndex` wiring in `<Container>`.
- */
-export function childRectsForContainer(container: Element): { id: string; rect: DOMRect }[] {
-  const out: { id: string; rect: DOMRect }[] = [];
+export function childElementsForContainer(container: Element): { id: string; element: Element }[] {
+  const out: { id: string; element: Element }[] = [];
   const kids = container.querySelectorAll('[data-node]');
   const containerId = container.getAttribute('data-node-container');
-  for (const k of Array.from(kids)) {
+  for (const element of Array.from(kids)) {
     // Windease can split its direct chrome children across DOM layers.
-    const parent = k.parentElement;
+    const parent = element.parentElement;
     if (
       parent !== container &&
       (containerId === null || parent?.getAttribute('data-node-container') !== containerId)
     )
       continue;
-    const id = k.getAttribute('data-node');
+    const id = element.getAttribute('data-node');
     if (!id) continue;
-    out.push({ id, rect: k.getBoundingClientRect() });
+    out.push({ id, element });
   }
   return out;
+}
+
+/**
+ * DOMRects (in viewport coords) for each direct child carrying a
+ * `data-node` attribute, in DOM order.
+ */
+export function childRectsForContainer(container: Element): { id: string; rect: DOMRect }[] {
+  return childElementsForContainer(container).map(({ id, element }) => ({
+    id,
+    rect: element.getBoundingClientRect(),
+  }));
 }
 
 /**

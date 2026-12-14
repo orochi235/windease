@@ -12,8 +12,7 @@ export const immediate: FrameScheduler = {
  *  scheduler's next frame. */
 export class SampleQueue {
   private pending: Point | null = null;
-  private frame: number | null = null;
-  private scheduled = false;
+  private frame: { handle?: number } | null = null;
 
   constructor(
     private readonly schedule: FrameScheduler,
@@ -38,26 +37,22 @@ export class SampleQueue {
 
   /** Forget the waiting point and cancel its frame. */
   clear(): void {
-    if (this.frame !== null) {
-      this.schedule.cancel(this.frame);
-      this.frame = null;
-    }
-    this.scheduled = false;
+    const frame = this.frame;
+    this.frame = null;
     this.pending = null;
+    if (frame?.handle !== undefined) this.schedule.cancel(frame.handle);
   }
 
   private request(): void {
-    if (this.scheduled) return;
-    this.scheduled = true;
-    const handle = this.schedule.request(() => {
-      this.scheduled = false;
+    if (this.frame) return;
+    const frame: { handle?: number } = {};
+    this.frame = frame;
+    frame.handle = this.schedule.request(() => {
+      if (this.frame !== frame) return;
       this.frame = null;
-      const p = this.pending;
+      const point = this.pending;
       this.pending = null;
-      if (p) this.run(p);
+      if (point) this.run(point);
     });
-    // A scheduler that runs the callback inline has already cleared the flag,
-    // and the handle is stale — keeping it would cancel someone else's frame.
-    if (this.scheduled) this.frame = handle;
   }
 }

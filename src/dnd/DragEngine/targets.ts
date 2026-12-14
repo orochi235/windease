@@ -19,6 +19,8 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
     if (layer.getInsertionIndex || layer.getDropIntent) {
       delete merged.getInsertionIndex;
       delete merged.getDropIntent;
+      delete merged.splits;
+      delete merged.cedes;
     }
     const keys = [
       'bounds',
@@ -114,7 +116,9 @@ export function candidateFor(
   const candidate: DropCandidate = { targetId: hit.id };
   if (insertIndex !== undefined) candidate.insertIndex = insertIndex;
   if (asked !== undefined) candidate.asked = asked;
-  if (intent !== undefined) candidate.intent = intent;
+  if (intent !== undefined) {
+    candidate.intent = intent.kind === 'insert' ? { ...intent, index: insertIndex! } : intent;
+  }
   return candidate;
 }
 
@@ -123,12 +127,20 @@ export function candidateFor(
 export function scrollStepFor(
   target: DropTarget | undefined,
   point: Point,
+  pastEdgeOnly = false,
 ): { scroll: NonNullable<DropTarget['scroll']>; dx: number; dy: number } | null {
   const scroll = target?.scroll;
   if (!scroll) return null;
   const box = scroll.bounds();
   if (!box) return null;
   const d = edgeScrollDelta(box, point, scroll.options);
-  if (d.x === 0 && d.y === 0) return null;
-  return { scroll, dx: d.x, dy: d.y };
+  let { x: dx, y: dy } = d;
+  if (pastEdgeOnly) {
+    const acrossX = point.x >= box.x && point.x <= box.x + box.w;
+    const acrossY = point.y >= box.y && point.y <= box.y + box.h;
+    if (acrossX || !acrossY) dx = 0;
+    if (acrossY || !acrossX) dy = 0;
+  }
+  if (dx === 0 && dy === 0) return null;
+  return { scroll, dx, dy };
 }

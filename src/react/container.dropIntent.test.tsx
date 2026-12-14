@@ -78,11 +78,13 @@ function tree({ store, capture, splitOnDrop, stackOnDrop, splitPreview, dropInte
  * zero-sized boxes and every cursor would land in the same band. Give the two
  * panes the 100×100 halves the strip would have produced.
  */
-function stubRects(container: HTMLElement): void {
-  const rects: Record<string, Rect> = {
+function stubRects(
+  container: HTMLElement,
+  rects: Record<string, Rect> = {
     a: { x: 0, y: 0, z: 0, w: 100, h: 100 },
     b: { x: 100, y: 0, z: 0, w: 100, h: 100 },
-  };
+  },
+): void {
   for (const el of Array.from(container.querySelectorAll('[data-node]'))) {
     const id = el.getAttribute('data-node');
     const r = id ? rects[id] : undefined;
@@ -152,16 +154,67 @@ async function hover(
   c: DragController,
   container: HTMLElement,
   point: { x: number; y: number },
+  source = asNodeId('a'),
+  rects?: Record<string, Rect>,
 ): Promise<void> {
-  stubRects(container);
-  c.tryBegin(asNodeId('a'));
+  stubRects(container, rects);
+  c.tryBegin(source);
   await new Promise((r) => setTimeout(r, 20));
-  stubRects(container);
+  stubRects(container, rects);
   c.updateHoverByPoint(point.x, point.y);
   await new Promise((r) => setTimeout(r, 20));
 }
 
 describe('<Container> drop intent', () => {
+  it('uses the seam in the second CSS row under the pointer', async () => {
+    const store = makeStore({ axis: undefined });
+    store.setHints(Z, { render: 'flow' });
+    const outside = asNodeId('outside');
+    const source = asNodeId('p');
+    store.registerNode(
+      createNode({ id: outside, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+    );
+    store.registerNode(createNode({ id: source, parentId: outside, kind: 'panel' }));
+    for (const id of ['c', 'd'].map(asNodeId)) {
+      store.registerNode(createNode({ id, parentId: Z, kind: 'panel' }));
+      store.showNode(id);
+    }
+
+    let controller!: DragController;
+    const { container } = render(
+      tree({
+        store,
+        capture: (c) => {
+          controller = c;
+        },
+      }),
+    );
+    const tile = { w: 100, h: 50, z: 0 };
+    await hover(controller, container, { x: 110, y: 75 }, source, {
+      a: { ...tile, x: 0, y: 0 },
+      b: { ...tile, x: 100, y: 0 },
+      c: { ...tile, x: 0, y: 50 },
+      d: { ...tile, x: 100, y: 50 },
+    });
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 3 });
+  });
+
+  it('infers the horizontal axis from both measured children before omitting the source', async () => {
+    const store = makeStore({ axis: undefined });
+    store.setHints(Z, { render: 'flow' });
+    let controller!: DragController;
+    const { container } = render(
+      tree({
+        store,
+        capture: (c) => {
+          controller = c;
+        },
+      }),
+    );
+    await hover(controller, container, { x: 190, y: 20 });
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  });
+
   it('reads config.drop when the props are unset', async () => {
     let controller!: DragController;
     const { container } = render(
