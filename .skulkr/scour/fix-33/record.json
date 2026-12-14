@@ -1,0 +1,186 @@
+{
+ "run": 33,
+ "areas": [
+  {
+   "area": "stories.tear-workspace",
+   "ledgerCommit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+   "size": 11,
+   "batches": [
+    {
+     "n": 1,
+     "on": "642ba01c60859b88fc7fcde8e59f5e6def08521e",
+     "defects": [
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Throttling.stories.tsx"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Throttling.stories.tsx"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Throttling.stories.tsx"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Throttling.stories.tsx"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Throttling.stories.tsx"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TearOut.stories.tsx"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TearOut.stories.tsx"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TearOut.stories.tsx"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-art.ts"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-art.ts"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Workspace.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] (scour): fixed d990fd9eb9 (guided)",
+       "sha": "d990fd9eb9"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] (scour): fixed d990fd9eb9 (guided)",
+       "sha": "d990fd9eb9"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] (scour): fixed d990fd9eb9 (guided)",
+       "sha": "d990fd9eb9"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] (scour): fixed d990fd9eb9 (guided)",
+       "sha": "d990fd9eb9"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] (scour): fixed d990fd9eb9 (guided)",
+       "sha": "d990fd9eb9"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] (scour): fixed d990fd9eb9 (guided)",
+       "sha": "d990fd9eb9"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] (scour): fixed d990fd9eb9 (guided)",
+       "sha": "d990fd9eb9"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] (scour): fixed d990fd9eb9 (guided)",
+       "sha": "d990fd9eb9"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed d990fd9eb9 (guided)",
+       "sha": "d990fd9eb9"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] (scour): fixed d990fd9eb9 (guided)",
+       "sha": "d990fd9eb9"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] (scour): fixed d990fd9eb9 (guided)",
+       "sha": "d990fd9eb9"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour33-stories.tear-workspace-b1",
+     "verify": {
+      "ok": true,
+      "files": 7,
+      "testFiles": {
+       "failed": 0,
+       "passed": 1,
+       "total": 1
+      },
+      "tip": "e39f50d01f35bcfac68c0c41ce166a73d64bd29a"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 4.540016666666666,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "642ba01c60859b88fc7fcde8e59f5e6def08521e",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T06:11:54.470Z"
+}

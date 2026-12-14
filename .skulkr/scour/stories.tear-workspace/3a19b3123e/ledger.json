@@ -1,0 +1,306 @@
+{
+ "area": "stories.tear-workspace",
+ "commit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+ "files": [
+  "src/react/stories/TearOut.stories.tsx",
+  "src/react/stories/Throttling.stories.tsx",
+  "src/react/stories/Workspace.stories.tsx",
+  "src/react/stories/board-art.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.270586,
+   "minutes": 1.3633,
+   "at": "2026-12-14T04:05:44.019Z",
+   "findings": 7
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.4964172,
+   "minutes": 2.0530833333333334,
+   "at": "2026-12-14T04:07:47.616Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.4853776,
+   "minutes": 1.6148833333333332,
+   "at": "2026-12-14T04:09:24.817Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Changing tear size leaves the original tear configuration active",
+   "where": "src/react/stories/TearOut.stories.tsx:222 (TearOut)",
+   "severity": "medium",
+   "scenario": "Switch the Ladle size control from body to fixed and tear out a tab. The caption promises 240×200, but Provider captures the initial store, so the drag still uses body sizing.",
+   "size": "line",
+   "cause": "unkeyed provider retains initial store",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/TearOut.stories.tsx"
+   ]
+  },
+  {
+   "id": "D2",
+   "claim": "Bounce retains every completed timeout handle",
+   "where": "src/react/stories/Throttling.stories.tsx:209 (BounceDemo)",
+   "severity": "low",
+   "scenario": "Replay Bounce and periodically clear the log. Each completed run adds two handles to the cleanup array, and clearing the log leaves them there. The bookkeeping grows until unmount even after both callbacks have completed.",
+   "size": "function",
+   "cause": "completed handles never removed",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/Throttling.stories.tsx"
+   ]
+  },
+  {
+   "id": "D3",
+   "claim": "Send to main moves the previously focused panel after focus changes within one root",
+   "where": "src/react/stories/Workspace.stories.tsx:160 (FocusedRoot)",
+   "severity": "medium",
+   "scenario": "Click Files, then Outline in the sidebar, then click Send to main. The subscription snapshot remains the Sidebar ID, so React keeps the callback that captured Files and sends Files instead of Outline.",
+   "size": "function",
+   "cause": "subscription omits the focused panel ID",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/Workspace.stories.tsx"
+   ]
+  },
+  {
+   "id": "D4",
+   "claim": "Truth vs. Published misses truth-only changes",
+   "where": "src/react/stories/Throttling.stories.tsx:539 (TvpDemo)",
+   "severity": "medium",
+   "scenario": "Start churn with the default 150ms dwell and 32ms notify window. The first panel changes truth at the first churn tick, but the store skips subscriber notification while that change is held. The table keeps the previous truth value throughout that first hold and can jump straight to matching truth and published values when the change lands.",
+   "size": "function",
+   "cause": "truth readout subscribes only to published updates",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/Throttling.stories.tsx"
+   ]
+  },
+  {
+   "id": "D5",
+   "claim": "Bounce initially reports an already open gate during a fresh dwell",
+   "where": "src/react/stories/Throttling.stories.tsx:175 (BounceDemo)",
+   "severity": "low",
+   "scenario": "Click Bounce with the default 150ms dwell. The pending banner can paint with “gate opens in 0ms” because the countdown starts at zero and takes its first reading 16ms after the effect starts.",
+   "size": "function",
+   "cause": "first countdown sample is delayed",
+   "confidence": "likely",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Keyboard users cannot switch away from the selected tear-out tab",
+   "where": "src/react/stories/TearOut.stories.tsx:147 (PanelStack)",
+   "severity": "medium",
+   "scenario": "Tab to Layers, the one tab in the tab order, and press Right Arrow. The tablist never transfers focus or selection to Channels. Pressing Tab leaves the strip, so Channels and Paths cannot be selected by keyboard.",
+   "size": "function",
+   "cause": "roving tab index has no keyboard handler",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/TearOut.stories.tsx"
+   ]
+  },
+  {
+   "id": "D7",
+   "claim": "The tear-out caption promises the cursor position even when the panel must be clamped",
+   "where": "src/react/stories/TearOut.stories.tsx:238 (TearOut)",
+   "severity": "low",
+   "scenario": "With body sizing selected, release a tab halfway down the canvas. The 450px panel must fit within the 480px studio, so its top lands 30px from the top of the studio even though the caption says it floats where released.",
+   "size": "line",
+   "cause": "caption omits viewport clamping",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/TearOut.stories.tsx"
+   ]
+  },
+  {
+   "id": "D8",
+   "claim": "Bounce reports a reset as published even when the reset never lands",
+   "where": "src/react/stories/Throttling.stories.tsx:145 (BounceDemo)",
+   "severity": "medium",
+   "scenario": "Turn throttling off, complete a bounce, then bounce again. To reset, the click synchronously hides and shows the visible panel before the store notifies subscribers. The table labels the reset to hidden as published immediately even though the React view never shows it. With throttling on and dwellMs set to 0, those same two transitions share one publish and the reset is suppressed despite the caption's promise.",
+   "fix": [
+    "src/react/stories/Throttling.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "replay reset and first show occur in the same notification window",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "The drawer motif paints its handle in the same fill as the drawer body, so the handle cannot be seen",
+   "where": "src/react/stories/board-art.ts:97 (MOTIFS.drawer)",
+   "severity": "low",
+   "scenario": "View a generated Sock Drawer or Junk Drawer card. The handle path is entirely within the drawer body and both are rendered with the same fill and no stroke, so the handle contributes no visible pixels. The horizontal accent bands leave room for the handle between them.",
+   "fix": [
+    "src/react/stories/board-art.ts"
+   ],
+   "size": "line",
+   "cause": "handle path is in the silhouette layer",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Bounce replay suppresses a transition even when dwell is set to zero",
+   "where": "src/react/stories/Throttling.stories.tsx:204 (BounceDemo)",
+   "severity": "low",
+   "scenario": "Enable throttling, set dwellMs to 0, complete a bounce, then click Bounce again. The reset hide and the first show run synchronously and share one queued publish. The reset row is marked suppressed despite the story telling users that every row publishes separately in this mode.",
+   "size": "function",
+   "cause": "synchronous replay reset coalesces with the first transition",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Cooper barrel bands are drawn past the edge of the barrel silhouette",
+   "where": "src/react/stories/board-art.ts:423 (MOTIFS.barrel)",
+   "severity": "low",
+   "scenario": "A card whose type supplies the Cooper motif draws two bright rectangular bands into the sky on both sides of the barrel. The bands span x=16 to x=84, while the barrel's quadratic sides stay within x=21 to x=79 even at their widest. The accent bands should follow or be clipped to the silhouette they decorate.",
+   "size": "line",
+   "cause": "band path is wider than the curved silhouette",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "stories.part2",
+ "lines": 1976
+}
