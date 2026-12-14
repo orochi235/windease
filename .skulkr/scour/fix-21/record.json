@@ -1,0 +1,317 @@
+{
+ "run": 21,
+ "areas": [
+  {
+   "area": "layout.floating-gridcells",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 19,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ff9be41a54838295d658607153287c9f4f457d5c",
+     "defects": [
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/container-host.ts",
+        "src/store.ts",
+        "src/layout/floating.ts",
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts",
+        "src/container-host.ts"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/layout/empty-rect.ts"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid-cells.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed 23db25f859 (guided)",
+       "sha": "23db25f859"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] (scour): fixed 23db25f859 (guided)",
+       "sha": "23db25f859"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed 23db25f859 (guided)",
+       "sha": "23db25f859"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] (scour): fixed 23db25f859 (guided)",
+       "sha": "23db25f859"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] (scour): fixed 23db25f859 (guided)",
+       "sha": "23db25f859"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] (scour): fixed 23db25f859 (guided)",
+       "sha": "23db25f859"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] (scour): fixed 23db25f859 (guided)",
+       "sha": "23db25f859"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] (scour): fixed 23db25f859 (guided)",
+       "sha": "23db25f859"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] (scour): fixed 23db25f859 (guided)",
+       "sha": "23db25f859"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] (scour): fixed 23db25f859 (guided)",
+       "sha": "23db25f859"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] (scour): fixed 23db25f859 (guided)",
+       "sha": "23db25f859"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour21-layout.floating-gridcells-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 6.06415,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "23db25f8592a1a89563ed1cfd6b81d7c66269339",
+     "defects": [
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/layout/forward.ts"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/layout/forward.ts"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid.ts",
+        "src/dnd/DragEngine.ts",
+        "src/layout/grid-drop.ts",
+        "src/layout/forward.ts"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid-reach.ts"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid-reach.ts",
+        "src/layout/grid.ts"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid-reach.ts"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid-reach.ts"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid-reach.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed ff27029a96 (guided)",
+       "sha": "ff27029a96"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed ff27029a96 (guided)",
+       "sha": "ff27029a96"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] (scour): fixed ff27029a96 (guided)",
+       "sha": "ff27029a96"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] (scour): fixed ff27029a96 (guided)",
+       "sha": "ff27029a96"
+      },
+      {
+       "id": "D16",
+       "verdict": "not fixed",
+       "line": "[D16] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D9",
+       "verdict": "not fixed",
+       "line": "[D9] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D12",
+       "verdict": "not fixed",
+       "line": "[D12] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D10",
+       "verdict": "not fixed",
+       "line": "[D10] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      }
+     ],
+     "commits": 6,
+     "branch": "scour21-layout.floating-gridcells-b2",
+     "verify": {
+      "ok": true,
+      "files": 21,
+      "testFiles": {
+       "failed": 0,
+       "passed": 179,
+       "total": 179
+      },
+      "tip": "0149d54f93bf019ae0ea2ba05a41f1cf225a52ea"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 61.52676666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "ff9be41a54838295d658607153287c9f4f457d5c",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-14T05:38:32.149Z"
+ },
+ "started": "2026-12-14T05:32:28.274Z",
+ "relanded": "2026-12-14T14:32:45.708Z",
+ "finished": "2026-12-14T06:47:29.173Z",
+ "stopped": true
+}
