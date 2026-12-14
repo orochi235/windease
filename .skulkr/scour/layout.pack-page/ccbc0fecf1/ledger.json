@@ -78,6 +78,39 @@
    "at": "2026-12-14T18:44:56.739Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.584501,
+   "minutes": 3.62685,
+   "at": "2026-12-14T20:40:01.037Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.6997715,
+   "minutes": 4.1732000000000005,
+   "at": "2026-12-14T20:44:12.970Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.49618719999999994,
+   "minutes": 2.69115,
+   "at": "2026-12-14T20:46:56.391Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -119,14 +152,24 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    2
+    2,
+    7,
+    8,
+    9
    ],
    "sources": {
     "codex": [
      1,
-     2
+     2,
+     7,
+     8,
+     9
     ]
-   }
+   },
+   "fix": [
+    "src/layout-types.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ]
   },
   {
    "id": "D3",
@@ -259,13 +302,15 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    7
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     7
     ]
    },
    "fix": [
@@ -753,12 +798,14 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    5
+    5,
+    9
    ],
    "sources": {
     "codex": [
      4,
-     5
+     5,
+     9
     ]
    },
    "fix": [
@@ -798,18 +845,20 @@
    "where": "src/layout/resize.ts:229 (shareLeftover)",
    "severity": "medium",
    "scenario": "A 60px strip has two shared panes. A has share 0.61 and min 40px, B has share 0.39 and max 15px. Once B caps, A should get 45px. The solver chooses the bend 40 / 0.61, then multiplying that bend by 0.61 gives 39.99999999999999. A is treated as below its floor and removed from the slope, leaving sizes 40px and 15px.",
-   "size": "line",
+   "size": "function",
    "cause": "recomputing bend membership in size units changes which bounds compare equal",
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
     4,
-    6
+    6,
+    8
    ],
    "sources": {
     "codex": [
      4,
-     6
+     6,
+     8
     ]
    }
   },
@@ -1031,18 +1080,327 @@
      6
     ]
    }
+  },
+  {
+   "id": "D42",
+   "claim": "Flowed pagination reruns the inner layout on nearly every suffix prefix, which wastes work",
+   "where": "src/layout/page.ts:179 (paginate)",
+   "severity": "high",
+   "scenario": "Lay out a 1,000-photo gallery with page(shelf) and five photos per page. Even to show page 0, the wrapper lays out prefixes of length 1,000 through 5, then 995 through 5, and so on. At a capacity of five this is about 100,000 full shelf calls and tens of millions of item visits on the synchronous layout path, repeated when switching pages or resizing. Common bounded packers need a way to determine page boundaries without retrying every oversized prefix.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/layout/grid/strategy.ts",
+    "src/layout/strip/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "exhaustive descending prefix search for every page",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A top page bar moves the desktop content down but leaves stale leading overflow",
+   "where": "src/layout/page.ts:487 (compose)",
+   "severity": "medium",
+   "scenario": "Use page(desktop) with a 20px top bar and an unclamped window at inner y=-10. The returned rect starts at y=10, but the result still reports overflow.top=10 from the inner desktop. A scrolling React host adds a 10px leading margin and scroll origin for content that now lies entirely at or below y=0.",
+   "size": "function",
+   "cause": "leading overflow is copied in the inner coordinate system",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A full assigned grid accepts or rejects an incoming preview depending on which layout entry point runs",
+   "where": "src/layout/page.ts:439 (compose)",
+   "severity": "medium",
+   "scenario": "Preview an incoming card on page 0 of page(grid) with inner.maxItems=1 and one incumbent. Append the card. The fast getDropPreview rejects it and returns the incumbent layout. runStrategyForContainer with the same preview passes the inserted draft to page.layout, where grid.layout sets isPreview=true simply because preview was supplied, even though the card is unplaced. The wrapper retains the rejected card's page channel and presents the draft as accepted.",
+   "fix": [
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "a preview geometry flag is treated as an acceptance decision",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Nested composites report the same config conflict twice",
+   "where": "src/layout/inner-config.ts:70 (compositeSpec)",
+   "severity": "low",
+   "scenario": "Configure desktop(floating(column)) with { inner: { cols: 2, columnWidth: 50 } }. The column exclusivity rule lands at inner.cols and inner.columnWidth both through floating's existing nested rule and through desktop prefixing floating's flat rule. checkStrategyConfig emits two identical diagnostics for the one conflict.",
+   "size": "function",
+   "cause": "inherited nested rules overlap with newly prefixed flat rules",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Repel can leave windows overlapping when the drift is exactly at the limit",
+   "where": "src/layout/repel.ts:95 (repelStrategy.layout)",
+   "severity": "low",
+   "scenario": "With gap=0 and drift=0.3, a 10.4px-wide window starts at x=0 and a 10px-wide window starts at x=10.1 on the same row. Both are 10px tall. Moving the latter to x=10.4 clears the overlap at the configured limit, but the computed difference is 0.3000000000000007 and gets discarded before collision testing.",
+   "size": "line",
+   "cause": "drift checks have no subpixel tolerance",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A desktop window can be laid out over the page-switch buttons and cover them",
+   "where": "src/layout/page.ts:271 (switchers)",
+   "severity": "medium",
+   "scenario": "Use the documented page(desktop) setup with two pages and a 28px bottom bar. Place the top-ranked window low enough that its bottom crosses into the bar, which is possible with the default desktop settings. A window at z=2 covers any switch button it overlaps because the switch buttons render at z=0. Clicking in that part of the bar hits the window instead of changing pages.",
+   "size": "function",
+   "cause": "page controls sit below overlapping inner placements",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Bounded justified layout can return an empty page even though the photos fit",
+   "where": "src/layout/justified.ts:157 (justifiedStrategy.layout)",
+   "severity": "medium",
+   "scenario": "With `overflowMode: 'unplaced'`, use a 400×100 bin, `rowHeight: 100`, `minRowHeight: 75`, `gap: 16` and photos with aspects 2 and 4. The scorer picks separate rows because the combined 64px row misses the soft 75px floor. The first planned row is 200px high, so the bin shows neither photo. The first photo alone fits at 100px via the documented last-row rule, and both fit together if the bin's hard height takes precedence over the soft floor.",
+   "size": "function",
+   "cause": "page height checked only after optimizing unbounded rows",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Moving the only floating window on a page sends it to an earlier page",
+   "where": "src/layout/page.ts:298 (pageFloat)",
+   "severity": "medium",
+   "scenario": "Use assigned `pageStrategy(desktopStrategy())` with one window on page 0 and one on page 1, no explicit `pages`, and page 1 showing. Call the public `floatNode` with the latter window, its existing parent, and new coordinates. `floatPlacementFor` excludes that window from the hook's items, so the hook clamps page 1 to 0 and patches the window's page along with its coordinates. The same-parent move should reposition it on the page the caller is looking at.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "float hook infers page count from siblings with the incumbent omitted",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "A top page bar shifts bottom-sticky geometry twice",
+   "where": "src/layout/page.ts:258 (shiftInset)",
+   "severity": "medium",
+   "scenario": "Wrap a strategy that returns a bottom-sticky 20px item at the bottom of its viewport in an assigned page with a 20px top bar and a 100px viewport. The page correctly translates the item's y from 60 to 80, but also changes its zero trailing inset to 20. At scroll zero, `stuckRect` then clamps the item to y=60, leaving a 20px gap at the bottom. This arises with a bottom-mirrored desktop icon grid carrying a sticky row, and applies to its sticky seams too. The bottom edge of the page body and the outer viewport is the same.",
+   "size": "function",
+   "cause": "leading offset applied to an inset measured from the trailing edge",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Flowed pages skip the wrapped strategy's own preview and silently use a generic one",
+   "where": "src/layout/page.ts:209 (paginate)",
+   "severity": "low",
+   "scenario": "Wrap a bounded custom grid whose regular `layout` produces a plain grid and whose `getDropPreview` highlights the landing cell using the cursor. The wrapper exposes `getDropPreview`, but in flowed mode it calls the plain layout directly and forces `isPreview: true`, so the accepted preview silently loses the highlight. The same inner strategy supplies its highlight under assigned mode. Pagination can pick the visible items first and still run the wrapped preview for a candidate on that page.",
+   "size": "function",
+   "cause": "flowed branch bypasses the selected inner preview runner",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "The packing documentation wrongly says sorting keeps the same set of items fitting",
+   "where": "src/layout/pack.ts:82 (packQueue)",
+   "severity": "low",
+   "scenario": "Pack 50×60, 50×60 and 100×70 cards in that order in a 100×100 shelf with `overflowMode: 'unplaced'`. Default order places the first two, but `sort: 'width'` places only the last card. README's “Sorting before packing” says sorting never changes which items are placed, despite documenting bounded packing in the same section.",
+   "fix": [
+    "README.md",
+    "docs/concepts.md"
+   ],
+   "size": "line",
+   "cause": "documentation describes result ordering as a guarantee about capacity",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Composite config checking rejects a working flat inner option whose key the outer options also use",
+   "where": "src/layout/inner-config.ts:67 (compositeSpec)",
+   "severity": "low",
+   "scenario": "Use `desktopStrategy(gridStrategy)` with legacy flat `{ cols: 1, cell: { h: 50 }, overflowMode: 'unplaced' }` for its icon layer. The grid receives that bag and uses `'unplaced'`. The composite's diagnostic still reports this value as invalid because merging the specs replaces grid's overflow choices with desktop's `'clip' | 'scroll'`. The accepted flat form should either validate both consumers' supported values in this case or diagnose the separate effects accurately.",
+   "size": "design",
+   "cause": "outer option spec replaces the inner spec even in flat mode",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "A zero content measurement makes a sized desktop or repel item disappear",
+   "where": "src/layout/item-place.ts:17 (itemSize)",
+   "severity": "medium",
+   "scenario": "A desktop window or repel item has a preferred size of 240×160 and uses content measurement. When its measured wrapper has zero height, the ResizeObserver path supplies that height to the strategy. The measurement wins by presence and then fails the positive-size test, so the item goes to unplaced despite its usable preferred height. A usable preferred size should still supply the missing extent, as the packers already do for unusable measurements.",
+   "size": "function",
+   "cause": "measured axes selected before checking usability",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Assigned-page arrivals run the inner layout after the move has already changed the store",
+   "where": "src/layout/page.ts:371 (landOnShownPage)",
+   "severity": "medium",
+   "scenario": "Attach a ContainerHost for page(customStrategy) before its first viewport measurement. The custom layout requires a positive viewport for its geometry. Move a child from another parent into the assigned page during setup. To get the page number, land calls paginate, which calls the custom layout with a synthetic 0×0 viewport. The custom layout throws even though the page number needs only child assignments. The child has already moved and the page patch never runs.",
+   "size": "function",
+   "cause": "placement-only page selection invokes inner layout in the move hook",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1408,
- "reviewAt": "ee4a4226001bef226fffb4bbff610aea4f643c55",
+ "reviewAt": "d294e2e87bfd97732d49398ae40c5adb563b48d3",
  "fixMoves": [
   {
    "run": 5,
    "after": 3,
    "from": "ccbc0fecf1d365e246b5647270649fd40719fcd6",
    "to": "ee4a4226001bef226fffb4bbff610aea4f643c55",
+   "changed": true
+  },
+  {
+   "run": 66,
+   "after": 6,
+   "from": "ee4a4226001bef226fffb4bbff610aea4f643c55",
+   "to": "ae5146bb5d230424aa5087cf32a5926a2023b637",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D2",
+   "run": null,
+   "verdict": "fixed",
+   "after": 9,
+   "from": "ae5146bb5d230424aa5087cf32a5926a2023b637",
+   "to": "d294e2e87bfd97732d49398ae40c5adb563b48d3",
    "changed": true
   }
  ]
