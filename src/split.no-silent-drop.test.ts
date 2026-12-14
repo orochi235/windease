@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { gridStrategy } from './layout/grid.js';
-import { stripStrategy } from './layout/strip.js';
+import { stripStrategy } from './layout/strip/index.js';
 import { runStrategyForContainer } from './layout-node-adapter.js';
 import { asNodeId, type NodeId } from './node.js';
 import { Store } from './store/index.js';

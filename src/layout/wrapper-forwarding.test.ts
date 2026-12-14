@@ -9,7 +9,7 @@ import { floatingStrategy } from './floating.js';
 import { FORWARDED_HOOKS, type ForwardedHook } from './forward.js';
 import { gridStrategy } from './grid.js';
 import { pageStrategy } from './page.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 import { type Pass, warp } from './warp.js';
 
 const REGISTRY: StrategyRegistry = new Map([

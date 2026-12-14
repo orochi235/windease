@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 
 const layout = (items: unknown[], container = { w: 200, h: 600 }) =>
   stripStrategy.layout({

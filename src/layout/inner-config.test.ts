@@ -5,7 +5,7 @@ import { desktopStrategy } from './desktop.js';
 import { floatingStrategy } from './floating.js';
 import { innerConfig } from './inner-config.js';
 import { shelfStrategy } from './shelf.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 
 const icon = (id: string): LayoutItem => ({
   id,

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host.js';
 import { asNodeId, Store } from './index.js';
-import { stripStrategy } from './layout/strip.js';
+import { stripStrategy } from './layout/strip/index.js';
 
 const Z = asNodeId('z');
 

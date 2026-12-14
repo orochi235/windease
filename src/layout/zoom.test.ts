@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { stackStrategy } from './stack.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 
 const container = { w: 600, h: 300 };
 const items: LayoutItem[] = [

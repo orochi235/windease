@@ -4,7 +4,7 @@ import { captureTrace } from '../test-utils/capture-trace.js';
 import { desktopStrategy } from './desktop.js';
 import { gridStrategy } from './grid.js';
 import { type PageState, pageStrategy } from './page.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 
 const container = { w: 100, h: 100 };
 

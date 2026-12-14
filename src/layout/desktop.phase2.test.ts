@@ -11,7 +11,7 @@ import { gridStrategy } from './grid.js';
 import { pageStrategy } from './page.js';
 import { shelfStrategy } from './shelf.js';
 import { stuckRect } from './sticky.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 
 const Z = asNodeId('z');
 const CONTAINER = { w: 400, h: 300 };

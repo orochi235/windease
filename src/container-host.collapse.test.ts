@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type CollapseDrag, type CollapsePolicy, collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host.js';
-import { stripStrategy } from './layout/strip.js';
+import { stripStrategy } from './layout/strip/index.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 

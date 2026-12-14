@@ -1,0 +1,147 @@
+import type {
+  Affordance,
+  AffordanceBury,
+  HiddenItem,
+  LayoutItem,
+  Rect,
+  Size,
+  StickyInset,
+} from '../../layout-types.js';
+import { placementOf } from '../placement-of.js';
+import { DEFAULT_BURY_THRESHOLD, SEAM_SIZE } from '../seam-bury.js';
+import type { StripConfig } from './config.js';
+
+/** How far a seam travels before it arms, under either threshold name. */
+const thresholdOf = (cfg: StripConfig) =>
+  cfg.buryThreshold ?? cfg.joinThreshold ?? DEFAULT_BURY_THRESHOLD;
+
+/** The bury a seam between `item` and `next` declares, or undefined when this
+ *  container has not opted in. */
+export function buryFor(
+  cfg: StripConfig,
+  item: LayoutItem,
+  next: LayoutItem | undefined,
+): AffordanceBury | undefined {
+  if (!next) return undefined;
+  if (cfg.resizeMode !== 'neighbor') return undefined;
+  const mode = cfg.overshoot ?? (cfg.joinOnOvershoot ? 'destroy' : undefined);
+  if (mode === 'destroy' || mode === 'join') {
+    return { atMin: item.id, atMax: next.id, threshold: thresholdOf(cfg) };
+  }
+  if (mode !== 'hide') return undefined;
+  const minHides = item.lock?.hide !== true;
+  const maxHides = next.lock?.hide !== true;
+  if (!minHides && !maxHides) return undefined;
+  return {
+    ...(minHides ? { atMin: item.id } : {}),
+    ...(maxHides ? { atMax: next.id } : {}),
+    threshold: thresholdOf(cfg),
+    action: 'hide',
+  };
+}
+
+/**
+ * A handle over each hidden child's slot, under `overshoot: 'hide'`: what a
+ * seam dragged shut leaves behind to drag open again. One sits just past the
+ * seam before its slot, so that seam can still be grabbed; a pane hidden at the
+ * end of a full row opens back from the end instead.
+ */
+export function revealHandles(
+  cfg: StripConfig,
+  axis: 'x' | 'y',
+  container: Size,
+  hidden: HiddenItem[] | undefined,
+  items: LayoutItem[],
+  placed: LayoutItem[],
+  starts: number[],
+  end: number,
+): Affordance[] {
+  if (!hidden || hidden.length === 0) return [];
+  if (cfg.overshoot !== 'hide' || cfg.resizeMode !== 'neighbor') return [];
+  if (!(cfg.resizable ?? true)) return [];
+  const padding = cfg.padding ?? 0;
+  const gap = cfg.gap ?? 0;
+  const main = axis === 'x' ? container.w : container.h;
+  const cross = Math.max(0, (axis === 'x' ? container.h : container.w) - 2 * padding);
+  const threshold = thresholdOf(cfg);
+
+  const slotOf = (h: HiddenItem): number => {
+    for (let i = Math.max(0, h.before); i < items.length; i++) {
+      const at = placed.indexOf(items[i]!);
+      if (at !== -1) return at;
+    }
+    return -1;
+  };
+  const slots = hidden.map(slotOf);
+  const out: Affordance[] = [];
+  hidden.forEach((h, i) => {
+    const slot = slots[i]!;
+    const peers = slots.filter((s) => s === slot).length;
+    const nth = slots.slice(0, i).filter((s) => s === slot).length;
+    let at: number;
+    let thickness = SEAM_SIZE;
+    let direction: 1 | -1 = 1;
+    if (placed.length === 0) {
+      thickness = Math.min(SEAM_SIZE, Math.max(0, main - 2 * padding) / peers);
+      at = padding + thickness * nth;
+    } else if (slot !== -1) {
+      at = starts[slot]! + (slot > 0 ? Math.max(0, SEAM_SIZE / 2 - gap) : 0) + SEAM_SIZE * nth;
+    } else if (end + SEAM_SIZE * peers <= main - padding) {
+      at = end + SEAM_SIZE * nth;
+    } else {
+      at = end - SEAM_SIZE * (peers - nth);
+      direction = -1;
+    }
+    out.push({
+      id: `reveal-${axis}-${h.id}`,
+      kind: axis === 'x' ? 'resize-x' : 'resize-y',
+      rect:
+        axis === 'x'
+          ? { x: at, y: padding, z: 0, w: thickness, h: cross }
+          : { x: padding, y: at, z: 0, w: cross, h: thickness },
+      cursor: axis === 'x' ? 'ew-resize' : 'ns-resize',
+      label: 'show',
+      childId: h.id,
+      affects: [h.id],
+      reveal: { id: h.id, threshold, direction },
+    });
+  });
+  return out;
+}
+
+/** Depth of a sticky pane and its seam: above the panes that scroll under
+ *  it, and above their seams, which a host draws at depth 1. */
+const STICKY_Z = 2;
+
+/**
+ * Where each `placement.sticky` pane sticks: its inset from the visible
+ * leading edge once scrolling would carry it past, stacked after the sticky
+ * panes before it. Raises those panes and their seams to `STICKY_Z` in place.
+ */
+export function stickTo(
+  items: LayoutItem[],
+  sizes: number[],
+  axis: 'x' | 'y',
+  padding: number,
+  spacing: number,
+  placements: Map<string, Rect>,
+  affordances: Affordance[],
+): Map<string, StickyInset> {
+  const out = new Map<string, StickyInset>();
+  const seams = new Map(affordances.map((a) => [a.childId, a]));
+  let at = padding;
+  items.forEach((it, i) => {
+    if (placementOf(it).sticky !== true) return;
+    const size = sizes[i] ?? 0;
+    const rect = placements.get(it.id);
+    if (rect) placements.set(it.id, { ...rect, z: STICKY_Z });
+    out.set(it.id, axis === 'x' ? { x: at } : { y: at });
+    const seam = seams.get(it.id);
+    if (seam) {
+      seam.rect = { ...seam.rect, z: STICKY_Z };
+      seam.sticky = axis === 'x' ? { x: at + size - 2 } : { y: at + size - 2 };
+    }
+    at += size + spacing;
+  });
+  return out;
+}

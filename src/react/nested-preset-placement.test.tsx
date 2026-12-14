@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, Store } from '../index.js';
-import { stripStrategy } from '../layout/strip.js';
+import { stripStrategy } from '../layout/strip/index.js';
 import { Panel, Provider, StrategyRegistryProvider, Zone } from './index.js';
 
 /** The wrapper a strategy-computed rect is applied to, or the element itself

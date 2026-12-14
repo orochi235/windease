@@ -3,7 +3,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host.js';
 import { asNodeId, Store } from './index.js';
 import { gridStrategy } from './layout/grid.js';
-import { stripStrategy } from './layout/strip.js';
+import { stripStrategy } from './layout/strip/index.js';
 import { configureTrace } from './trace.js';
 
 const Z = asNodeId('z');

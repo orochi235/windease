@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutPreview, LayoutStrategy, Rect } from '../layout-types.js';
 import { splitPreviewPlacements } from './split-preview.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 
 const strip = stripStrategy as unknown as LayoutStrategy<never, string, unknown>;
 const slot: Rect = { x: 100, y: 40, z: 0, w: 300, h: 200 };

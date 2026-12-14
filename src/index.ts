@@ -200,7 +200,7 @@ export {
   stackStrategy,
 } from './layout/stack.js';
 export { clipUnderBand, frozenBands, stuckRect } from './layout/sticky.js';
-export { stripStrategy } from './layout/strip.js';
+export { stripStrategy } from './layout/strip/index.js';
 export { turnedExtent } from './layout/turn.js';
 export {
   bow,

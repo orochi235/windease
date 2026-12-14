@@ -4,7 +4,7 @@ import { ContainerHost } from '../container-host.js';
 import { asNodeId, Store } from '../index.js';
 import type { LayoutItem } from '../layout-types.js';
 import { stuckRect } from './sticky.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 
 const tab = (id: string, w: number, sticky = false): LayoutItem => ({
   id,

@@ -9,7 +9,7 @@ import { gridStrategy } from './grid.js';
 import { shelfStrategy } from './shelf.js';
 import { skylineStrategy } from './skyline.js';
 import { stackStrategy } from './stack.js';
-import { stripStrategy } from './strip.js';
+import { stripStrategy } from './strip/index.js';
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
 
