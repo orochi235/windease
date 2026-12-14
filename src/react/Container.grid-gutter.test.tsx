@@ -40,6 +40,24 @@ const gutterX = (c: HTMLElement) =>
   c.querySelector('[data-affordance-hit="resize-x-w1"]') as HTMLElement;
 
 describe('grid gutters in the React layer', () => {
+  it('moves an end-aligned track seam right with Right, and reaches both physical endpoints', () => {
+    const store = makeStore();
+    store.updateContainerConfig(Z, { cols: 2, tracks: { cols: [100, 100] }, justify: 'end' });
+    const { container } = render(tree(store));
+    const hit = container.querySelector<HTMLElement>('[data-affordance-hit="track-x-0"]')!;
+    const position = () => Number(hit.getAttribute('aria-valuenow'));
+    expect(position()).toBe(300);
+
+    fireEvent.keyDown(hit, { key: 'ArrowRight' });
+
+    expect(position()).toBe(308);
+    expect(store.getContainerView(Z)?.config).toMatchObject({ tracks: { cols: [100, 92] } });
+    fireEvent.keyDown(hit, { key: 'Home' });
+    expect(position()).toBe(Number(hit.getAttribute('aria-valuemin')));
+    fireEvent.keyDown(hit, { key: 'End' });
+    expect(position()).toBe(Number(hit.getAttribute('aria-valuemax')));
+  });
+
   it('reports a frozen gutter pointer relative to the unscrolled track', () => {
     const dispatch = vi.fn();
     const { getByRole } = render(

@@ -66,29 +66,37 @@ export function resolveRow(
 
   // Under unplaced mode an unwritten pane gets the hinted extent it
   // was admitted with, even beside a pane storing pixels.
-  const clamp = clampExplicitSizes({
-    available: budget,
-    items: placedItems.map((it) => {
-      const share = shareAxis(it, axis);
-      return {
-        id: it.id,
-        explicit:
-          requestedAxis(it, axis) ??
-          (share === undefined && (hinted || cfg.overflowMode === 'unplaced')
+  const requests = placedItems.map((it) => {
+    const share = shareAxis(it, axis);
+    const usesHints = hinted || cfg.overflowMode === 'unplaced';
+    return {
+      id: it.id,
+      explicit:
+        requestedAxis(it, axis) ??
+        (share === undefined
+          ? usesHints
             ? hintedAxis(it, axis, cfg)
-            : undefined),
-        share,
-        min: effectiveMinAxis(it, axis),
-        max: effectiveMaxAxis(it, axis),
-      };
-    }),
+            : defaultExtent(it, axis, cfg)
+          : undefined),
+      share,
+      min: effectiveMinAxis(it, axis),
+      max: effectiveMaxAxis(it, axis),
+    };
   });
+  const clamp = clampExplicitSizes({ available: budget, items: requests });
   const sizes = placedItems.map((it) => clamp.get(it.id) ?? 0);
-  const pixels = placedItems.reduce(
-    (sum, it, i) => sum + (requestedAxis(it, axis) !== undefined ? (sizes[i] ?? 0) : 0),
+  const pixels = requests.reduce(
+    (sum, it, i) => sum + (it.explicit !== undefined ? (sizes[i] ?? 0) : 0),
     0,
   );
   return { sizes, shareSpace: Math.max(0, budget - pixels) };
+}
+
+/** An explicit toolbar default still applies beside a pane storing pixels. */
+function defaultExtent(item: LayoutItem, axis: 'x' | 'y', cfg: StripConfig): number | undefined {
+  return !cfg.fill && cfg.defaultItemSize !== undefined && preferredAxis(item, axis) === undefined
+    ? Math.max(cfg.defaultItemSize, effectiveMinAxis(item, axis))
+    : undefined;
 }
 
 /** Whether the row is sized by hints, because no child states a size. A
@@ -122,7 +130,7 @@ export function intrinsicAxis(
 ): number {
   const v =
     requestedAxis(item, axis) ??
-    (hinted ? hintedAxis(item, axis, cfg) : undefined) ??
+    (hinted ? hintedAxis(item, axis, cfg) : defaultExtent(item, axis, cfg)) ??
     effectiveMinAxis(item, axis);
   const max = effectiveMaxAxis(item, axis);
   return max !== undefined && v > max ? max : v;

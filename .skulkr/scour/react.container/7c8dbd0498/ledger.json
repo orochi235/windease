@@ -140,6 +140,39 @@
    "at": "2026-12-14T20:25:19.538Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.5420263000000001,
+   "minutes": 2.925933333333333,
+   "at": "2026-12-14T21:13:02.108Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.5467682,
+   "minutes": 3.3980166666666665,
+   "at": "2026-12-14T21:16:26.526Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5061791999999999,
+   "minutes": 2.9692333333333334,
+   "at": "2026-12-14T21:19:27.129Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -399,7 +432,10 @@
     9,
     10,
     11,
-    12
+    12,
+    13,
+    14,
+    15
    ],
    "sources": {
     "codex": [
@@ -414,7 +450,10 @@
      9,
      10,
      11,
-     12
+     12,
+     13,
+     14,
+     15
     ]
    }
   },
@@ -1111,18 +1150,24 @@
    "fix": [
     "src/react/NodeRenderer.tsx"
    ],
-   "size": "line",
+   "size": "design",
    "cause": "direct call of a React component after early returns",
    "confidence": "sure",
    "firstOccasion": 7,
    "sightings": [
     7,
-    9
+    9,
+    13,
+    14,
+    15
    ],
    "sources": {
     "codex": [
      7,
-     9
+     9,
+     13,
+     14,
+     15
     ]
    }
   },
@@ -1526,12 +1571,143 @@
      12
     ]
    }
+  },
+  {
+   "id": "D61",
+   "claim": "An inline overlay callback is treated as a new component on each parent re-render, so its subtree remounts",
+   "where": "src/react/Container.tsx:541 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Use the documented `overlay={(layout) => <Switcher layout={layout} />}` form with a focused button or local state in Switcher. When the component declaring Container rerenders, `createElement` uses the new callback as a new component type and remounts Switcher, losing focus and state. The overlay should receive updated inputs and preserve the returned Switcher.",
+   "size": "function",
+   "cause": "renderer callback identity is used as the React element type",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "A seam armed to bury a pane can still destroy that pane after it has moved to another container",
+   "where": "src/react/AffordanceHandle.tsx:123 (AffordanceHandle bury commit)",
+   "severity": "medium",
+   "scenario": "Arm a strip seam with `overshoot: 'destroy'`, then move the armed pane to another container through the store while the old seam is still published. A host using throttled publication can leave that old affordance mounted through pointer release. The commit checks that the node exists and is unlocked, then unregisters it from its new container. A seam should abandon the bury when its victim leaves the seam's container in store truth.",
+   "size": "line",
+   "cause": "bury validation omits current parent membership",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "On an end-aligned grid seam, arrow keys move the seam the opposite way from a pointer drag",
+   "where": "src/react/AffordanceHandle.tsx:403 (AffordanceHandle onKeyDown)",
+   "severity": "medium",
+   "scenario": "In a grid with plenty of spare width, `justify: 'end'`, and two fixed columns, focus the seam between them and press Right. The delta-only event increases the second column's width, shifting the seam left. Dragging the same seam to the right shrinks that column and shifts the seam right because the reducer converts absolute pointer travel. The arrow should move the focused separator in its indicated direction.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx",
+    "src/layout/grid/seams.ts",
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "keyboard direction and extent delta share one payload without a directional mapping",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "A pane that no chrome matches still renders as an empty keyboard focus target",
+   "where": "src/react/Container.tsx:620 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Give Container a chrome map containing only `editor`, with no default, and place a focusable `preview` node ahead of the editor. NodeRenderer returns null for the unmatched kind, but Container still mounts its labeled `data-node` wrapper and publishes its rect. FocusProvider can choose the empty pane as the tab entry or arrow destination. An unmatched node should render nothing and offer no focus target, as the ChromeMap contract says.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/NodeRenderer.tsx"
+   ],
+   "size": "function",
+   "cause": "pane wrappers and geometry ignore chrome resolution",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "Switching the node a standalone NodeRenderer shows keeps the previous node's chrome state",
+   "where": "src/react/NodeRenderer.tsx:82 (NodeRenderer)",
+   "severity": "medium",
+   "scenario": "An inspector renders `<NodeRenderer id={selectedId} chrome={chrome} />` with editor chrome containing an uncontrolled input initialized from the node's title. Select a different node of the same kind. The slot keeps the same React key, so the new node shows the previous node's input value and any other local editor state.",
+   "size": "line",
+   "cause": "chrome key omits node identity",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "In flow mode, raising focus on press moves the pane that is being pressed",
+   "where": "src/react/Container.tsx:552 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Use a flow Container with two focusable panes and `raise: 'focus'`. Press a button in the first pane. FocusProvider's focus-in handler raises the pane before pointer-up, and the flow render moves it to the other pane's CSS slot, so pointer-up can land away from the pressed button and its click is lost. The stable DOM slots used by the placed branch are bypassed entirely.",
+   "size": "function",
+   "cause": "flow branch renders in mutable stacking order",
+   "confidence": "likely",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1347,
- "reviewAt": "56c87e1de73a0184f04f11a93c81706856ee9d56",
+ "reviewAt": "ef328f070e318cfea0a9b051823e859df7092820",
  "fixMoves": [
   {
    "run": 11,
@@ -1559,6 +1735,13 @@
    "after": 12,
    "from": "86631209591ef5a297017946592932ac9779a25f",
    "to": "56c87e1de73a0184f04f11a93c81706856ee9d56",
+   "changed": true
+  },
+  {
+   "run": 103,
+   "after": 12,
+   "from": "56c87e1de73a0184f04f11a93c81706856ee9d56",
+   "to": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
    "changed": true
   }
  ],
@@ -1588,6 +1771,24 @@
    "after": 12,
    "from": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
    "to": "86631209591ef5a297017946592932ac9779a25f",
+   "changed": false
+  },
+  {
+   "id": "D11",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
+   "to": "ef328f070e318cfea0a9b051823e859df7092820",
+   "changed": true
+  },
+  {
+   "id": "D42",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "ef328f070e318cfea0a9b051823e859df7092820",
+   "to": "ef328f070e318cfea0a9b051823e859df7092820",
    "changed": false
   }
  ]

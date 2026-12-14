@@ -169,6 +169,11 @@ export function trackSeams(
       }
     }
     const cols = axis === 'cols';
+    // An end-aligned seam moves against the extent of the following track.
+    // Expose its screen position to the keyboard on that axis.
+    const valueNow = seam.shift < 0 ? seam.center : seam.now;
+    const valueMin = seam.shift < 0 ? seam.center + seam.now - seam.max : seam.min;
+    const valueMax = seam.shift < 0 ? seam.center + seam.now - seam.min : seam.max;
     out.push({
       ...(bands ? { [GRID_SEAM_BANDS]: bands } : {}),
       id: `track-${cols ? 'x' : 'y'}-${i}`,
@@ -181,11 +186,11 @@ export function trackSeams(
       affects: [...affects],
       bounds: {
         orientation: cols ? 'horizontal' : 'vertical',
-        valueNow: seam.now,
-        valueMin: seam.min,
-        valueMax: seam.max,
-        atMin: seam.now <= seam.min,
-        atMax: seam.now >= seam.max,
+        valueNow,
+        valueMin,
+        valueMax,
+        atMin: valueNow <= valueMin,
+        atMax: valueNow >= valueMax,
       },
     });
   }
@@ -234,6 +239,8 @@ export function draggedTracks(
             ? seam.slack + (travel - threshold) / speed
             : 0;
     }
+  } else if (seam.shift < 0) {
+    delta = -delta;
   }
   const want = seam.now + delta;
   const size = Math.max(seam.min, Math.min(seam.max, want));

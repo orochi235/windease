@@ -32,7 +32,7 @@ function renderRow() {
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
         <Container
           parentId={asNodeId('z')}
-          chrome={{}}
+          chrome={() => null}
           viewport={{ w: 200, h: 100 }}
           settleMs={200}
         />

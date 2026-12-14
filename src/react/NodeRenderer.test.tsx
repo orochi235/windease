@@ -2,7 +2,8 @@ import { act, render } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, Store } from '../index.js';
-import { type ChromeMap, Root } from './NodeRenderer.js';
+import { type ChromeMap, NodeRenderer, Root } from './NodeRenderer.js';
+import { Provider } from './Provider.js';
 
 const chrome: ChromeMap = {
   zone: ({ node, children }) => (
@@ -273,4 +274,30 @@ describe('Root', () => {
     expect(result.getByText('fallback constructor-kind')).toBeTruthy();
     expect(result.getByText('fallback proto-kind')).toBeTruthy();
   });
+});
+
+it('resets local chrome when a standalone renderer switches node ids', () => {
+  const store = new Store();
+  const first = asNodeId('first');
+  const second = asNodeId('second');
+  for (const id of [first, second]) {
+    store.registerNode(createNode({ id, kind: 'panel', meta: { title: id } }));
+    store.showNode(id);
+  }
+  const chrome: ChromeMap = {
+    panel: ({ node }) => <input aria-label="draft" defaultValue={String(node.meta?.title)} />,
+  };
+  const tree = (id: typeof first) => (
+    <Provider store={store}>
+      <NodeRenderer id={id} chrome={chrome} />
+    </Provider>
+  );
+  const { getByRole, rerender } = render(tree(first));
+  const former = getByRole('textbox') as HTMLInputElement;
+  former.value = 'unsaved draft';
+
+  rerender(tree(second));
+
+  expect(getByRole('textbox')).not.toBe(former);
+  expect((getByRole('textbox') as HTMLInputElement).value).toBe('second');
 });

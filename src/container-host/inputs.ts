@@ -34,7 +34,7 @@ export function forgetNatural(s: HostState, key: string): void {
 
 export function setViewport(s: HostState, v: { w: number; h: number } | null): void {
   if (s.viewport?.w === v?.w && s.viewport?.h === v?.h) return;
-  s.viewport = v;
+  s.viewport = v && { ...v };
   invalidate(s);
 }
 

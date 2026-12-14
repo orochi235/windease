@@ -295,7 +295,7 @@ function renderStrip(scale: number) {
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <Container
           parentId={ZONE}
-          chrome={{}}
+          chrome={() => null}
           viewport={{ w: 400, h: 100 }}
           view={{ x: 0, y: 0, scale }}
           affordances
@@ -481,7 +481,7 @@ describe('focus geometry under a view', () => {
           <GeometryProvider>
             <Container
               parentId={ZONE}
-              chrome={{}}
+              chrome={() => null}
               viewport={{ w: 400, h: 100 }}
               view={{ x: 0, y: 0, scale: 0.5 }}
             />

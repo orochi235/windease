@@ -88,6 +88,40 @@ describe('ContainerHost split preview', () => {
     expect(h.layout().placements.get(B)?.h).toBe(35);
   });
 
+  it('honors a supplied minimum before the incoming pane is registered', () => {
+    const incoming = asNodeId('incoming');
+    const h = host(build());
+    h.setViewport({ w: 200, h: 200 });
+    h.setPreview({
+      ...splitOntoB,
+      insertId: incoming,
+      insertItem: { id: incoming, hints: { minSize: { w: 0, h: 150 } } },
+    });
+
+    expect(h.layout().placements.get(incoming)?.h).toBe(150);
+    expect(h.layout().placements.get(B)?.h).toBe(50);
+  });
+
+  it('keeps borrowed placements intact when clearing a split preview', () => {
+    const incoming = asNodeId('incoming');
+    const rect = { x: 100, y: 0, z: 0, w: 100, h: 100 };
+    const shared = new Map([[B, rect]]);
+    const parent = { name: 'other', layout: () => ({ placements: shared, affordances: [] }) };
+    const h = host(
+      build('other'),
+      new Map([
+        ['other', parent as never],
+        ['strip', stripStrategy as never],
+      ]),
+    );
+
+    h.setPreview({ ...splitOntoB, insertId: incoming });
+    expect(h.layout().placements.get(incoming)?.h).toBe(50);
+    h.setPreview(null);
+
+    expect(h.layout().placements).toEqual(new Map([[B, rect]]));
+  });
+
   it('keeps both preview panes at the original slot stacking level', () => {
     const panes = splitPreviewPlacements(
       { x: 10, y: 20, w: 200, h: 100, z: 13 },

@@ -27,6 +27,9 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  10 | codex  |        9 |   3 |       53 |  25 |  14 |       73.1 |   20.1 |    21.2% | $0.60 |    $0.10 |     2.9 |
 |  11 | codex  |        8 |   6 |       59 |  31 |  14 |       90.2 |   31.2 |    25.2% | $0.64 |    $0.10 |     3.3 |
 |  12 | codex  |        4 |   1 |       60 |  31 |  15 |       89.4 |   29.4 |    24.4% | $0.58 |    $0.11 |     3.3 |
+|  13 | codex  |        6 |   4 |       64 |  35 |  14 |      104.4 |   40.4 |    26.7% | $0.54 |    $0.11 |     2.9 |
+|  14 | codex  |        4 |   0 |       64 |  33 |  16 |       95.6 |   31.6 |    24.2% | $0.55 |    $0.12 |     3.4 |
+|  15 | codex  |        6 |   2 |       66 |  35 |  14 |      106.8 |   40.8 |    24.9% | $0.51 |    $0.12 |     3.0 |
 
 ## Estimates
 
@@ -35,7 +38,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        12 |       60 |       12.0 |   29.4 |    24.4% |       – |
+| all sources | Chao2     |        15 |       66 |       15.0 |   40.8 |    24.9% |       – |
 
 ## Defects
 
@@ -53,7 +56,7 @@ Each source's column counts the occasions that found the defect.
 | D8  | Declarative Container accepts layout and gesture props it discards                                                                                              | src/react/Container.tsx:260 (Container)                               |     1 |     3 | medium   |
 | D9  | Escape leaves the canceled drag holding pointer capture                                                                                                         | src/react/AffordanceHandle.tsx:228 (AffordanceHandle)                 |     1 |     1 | low      |
 | D10 | Releasing an armed seam can throw after the target is locked                                                                                                    | src/react/AffordanceHandle.tsx:81 (AffordanceHandle)                  |     1 |     3 | medium   |
-| D11 | Memoized JSX children disappear from sibling-order reconciliation                                                                                               | src/react/ParentContext.tsx:64 (useChildRegistry)                     |     1 |    12 | medium   |
+| D11 | Memoized JSX children disappear from sibling-order reconciliation                                                                                               | src/react/ParentContext.tsx:64 (useChildRegistry)                     |     1 |    15 | medium   |
 | D12 | Isolated child renders accumulate duplicate registry entries indefinitely                                                                                       | src/react/ParentContext.tsx:57 (useChildRegistry)                     |     1 |     4 | medium   |
 | D13 | A second Provider over the same store can take over a live sibling's node                                                                                       | src/react/Provider.tsx:41 (Provider)                                  |     1 |     2 | medium   |
 | D14 | NodeRenderer does not mount nested strategies as the concepts guide promises                                                                                    | src/react/NodeRenderer.tsx:66 (NodeRenderer)                          |     1 |     1 | medium   |
@@ -84,7 +87,7 @@ Each source's column counts the occasions that found the defect.
 | D39 | A clipped quantized gutter jumps to a new position as soon as the pointer starts dragging it                                                                    | src/react/AffordanceHandle.tsx:222 (AffordanceHandle)                 |     6 |     3 | medium   |
 | D40 | A split preview stays drawn at a sticky pane's old position after the pane moves                                                                                | src/react/Container.tsx:588 (StoreContainer)                          |     6 |     4 | medium   |
 | D41 | An element split preview can paint underneath the pane it is meant to cover                                                                                     | src/react/Container.tsx:681 (StoreContainer)                          |     6 |     1 | medium   |
-| D42 | A chrome component's hooks run on NodeRenderer's conditional hook path, so the hook order can change between renders                                            | src/react/NodeRenderer.tsx:74 (NodeRenderer)                          |     7 |     2 | medium   |
+| D42 | A chrome component's hooks run on NodeRenderer's conditional hook path, so the hook order can change between renders                                            | src/react/NodeRenderer.tsx:74 (NodeRenderer)                          |     7 |     5 | medium   |
 | D43 | Changing fit remounts every pane, which resets each pane's local state                                                                                          | src/react/Container.tsx:459 (StoreContainer)                          |     7 |     4 | medium   |
 | D44 | Grabbing a grid track seam in a padded grid makes the seam jump under the pointer                                                                               | src/react/AffordanceHandle.tsx:185 (AffordanceHandle)                 |     7 |     1 | medium   |
 | D45 | When a scrolled sticky seam hides a pane, the pre-drag sizes are not restored                                                                                   | src/react/AffordanceHandle.tsx:91 (AffordanceHandle)                  |     7 |     1 | medium   |
@@ -103,3 +106,9 @@ Each source's column counts the occasions that found the defect.
 | D58 | An unfitted Container inserts an extra DOM ancestor, which breaks existing direct-child CSS selectors                                                           | src/react/Container.tsx:463 (StoreContainer)                          |    11 |     1 | medium   |
 | D59 | The flow split shade stays at stale geometry after CSS moves a flow pane                                                                                        | src/react/Container.tsx:319 (FlowSplitPreview)                        |    11 |     2 | low      |
 | D60 | A CSS flow container still cedes drops as if it rendered a stack body                                                                                           | src/react/Container.tsx:419 (StoreContainer)                          |    12 |     1 | medium   |
+| D61 | An inline overlay callback is treated as a new component on each parent re-render, so its subtree remounts                                                      | src/react/Container.tsx:541 (StoreContainer)                          |    13 |     3 | medium   |
+| D62 | A seam armed to bury a pane can still destroy that pane after it has moved to another container                                                                 | src/react/AffordanceHandle.tsx:123 (AffordanceHandle bury commit)     |    13 |     3 | medium   |
+| D63 | On an end-aligned grid seam, arrow keys move the seam the opposite way from a pointer drag                                                                      | src/react/AffordanceHandle.tsx:403 (AffordanceHandle onKeyDown)       |    13 |     1 | medium   |
+| D64 | A pane that no chrome matches still renders as an empty keyboard focus target                                                                                   | src/react/Container.tsx:620 (StoreContainer)                          |    13 |     1 | medium   |
+| D65 | Switching the node a standalone NodeRenderer shows keeps the previous node's chrome state                                                                       | src/react/NodeRenderer.tsx:82 (NodeRenderer)                          |    15 |     1 | medium   |
+| D66 | In flow mode, raising focus on press moves the pane that is being pressed                                                                                       | src/react/Container.tsx:552 (StoreContainer)                          |    15 |     1 | medium   |

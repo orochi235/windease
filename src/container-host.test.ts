@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { stripStrategy } from './layout/strip/index.js';
-import type { StrategyRegistry } from './layout-types.js';
+import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 import { FakeClock } from './test-utils/fake-clock.js';
@@ -40,6 +40,102 @@ function host(store: Store): ContainerHost {
 }
 
 describe('ContainerHost', () => {
+  it('initializes strategy state for cell hit-testing and then reads the persisted value', () => {
+    const s = build();
+    const strategy: LayoutStrategy<number> = {
+      name: 'stateful cell',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      initialState: (items) => items.length,
+      cellAt: ({ state }) => (state === undefined ? undefined : { col: state, row: 0 }),
+    };
+    const h = new ContainerHost(s, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+
+    expect(h.cellAt({ x: 10, y: 10 })).toEqual({ col: 2, row: 0 });
+    s.setContainerState(Z, 3);
+    expect(h.cellAt({ x: 10, y: 10 })).toEqual({ col: 3, row: 0 });
+    h.destroy();
+  });
+
+  it('validates reduction before committing placement and records both in one transaction', () => {
+    const s = build();
+    const child = asNodeId('p1');
+    const strategy: LayoutStrategy<number> = {
+      name: 'combined gesture',
+      initialState: () => 0,
+      layout: () => ({
+        placements: new Map(),
+        affordances: [{ id: 'resize', kind: 'gutter', rect: { x: 0, y: 0, z: 0, w: 1, h: 1 } }],
+      }),
+      dispatchAffordance: () => [{ id: child, patch: { size: { h: 100 } } }],
+      reduce: (state, event) => {
+        if (event.kind !== 'drag') throw new Error('expected drag');
+        return state + 1;
+      },
+    };
+    const h = new ContainerHost(s, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    const order: string[] = [];
+    s.events.on('transaction.begin', () => order.push('begin'));
+    s.events.on('node.placementChanged', () => order.push('placement'));
+    s.events.on('container.stateChanged', () => order.push('state'));
+    s.events.on('transaction.end', () => order.push('end'));
+
+    expect(() =>
+      h.dispatchAffordance({ affordanceId: 'resize', kind: 'click', payload: {} }),
+    ).toThrow('expected drag');
+    expect(s.getPlacement(child)).toEqual({});
+    expect(order).toEqual([]);
+
+    h.dispatchAffordance({ affordanceId: 'resize', kind: 'drag', payload: { dy: 20 } });
+    expect(s.getPlacement(child)).toEqual({ size: { h: 100 } });
+    expect(s.getNodeTruth(Z)?.container?.state).toBe(1);
+    expect(order).toEqual(['begin', 'placement', 'state', 'end']);
+    h.destroy();
+  });
+
+  it('invalidates a stationary incoming preview on a source lock change', () => {
+    const s = build();
+    const source = asNodeId('source');
+    const other = asNodeId('other');
+    s.registerNode(createNode({ id: other, container: { strategyId: 'stack', config: {} } }));
+    s.registerNode(createNode({ id: source, parentId: other }));
+    s.showNode(source);
+    const strategy: LayoutStrategy<undefined> = {
+      name: 'incoming lock',
+      layout: ({ preview }) => ({
+        placements: new Map([
+          [source, { x: 0, y: 0, z: 0, w: 200, h: preview?.insertItem?.lock?.resize ? 40 : 80 }],
+        ]),
+        affordances: [],
+      }),
+    };
+    const h = new ContainerHost(s, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    h.setPreview({ insertId: source, insertIndex: 0, cursor: { x: 10, y: 10 } });
+
+    expect(h.layout().placements.get(source)?.h).toBe(80);
+    s.setLock(source, { resize: true });
+    expect(h.layout().placements.get(source)?.h).toBe(40);
+    h.destroy();
+  });
+
+  it('lays out a newly promoted container before publication notifies subscribers', () => {
+    const s = new Store();
+    s.registerNode(createNode({ id: Z }));
+    const strategy: LayoutStrategy<undefined> = {
+      name: 'promoted',
+      layout: () => ({ placements: new Map(), affordances: [], overflow: { w: 20, h: 0 } }),
+    };
+    const h = new ContainerHost(s, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    expect(h.layout().overflow).toBeUndefined();
+
+    s.ensureContainer(Z, 'stack', {});
+
+    expect(h.layout().overflow?.w).toBe(20);
+    h.destroy();
+  });
   it('passes a persisted null to the strategy that owns it', () => {
     const s = build();
     let received: unknown;
@@ -149,6 +245,20 @@ describe('ContainerHost', () => {
     h.setViewport({ w: 200, h: 400 });
     expect(h.layout()).toBe(a);
     h.destroy();
+  });
+
+  it('snapshots each measurement from a reused viewport input', () => {
+    const h = host(build());
+    const measured = { w: 200, h: 400 };
+    h.setViewport(measured);
+    const first = h.layout();
+    measured.w = 300;
+    h.setViewport(measured);
+
+    expect(first.viewport?.w).toBe(200);
+    expect(first.placements.get(asNodeId('p1'))?.w).toBe(200);
+    expect(h.layout().viewport?.w).toBe(300);
+    expect(h.layout().placements.get(asNodeId('p1'))?.w).toBe(300);
   });
 
   it('sees a new child synchronously, with no tick in between', () => {

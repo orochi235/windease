@@ -113,7 +113,9 @@ export function AffordanceHandle({
   );
 
   const permitsBury = (id: NodeId) =>
-    (parentId === undefined || !store.isLocked(parentId, 'arrange')) &&
+    (parentId === undefined ||
+      (store.getNodeTruth(id)?.membership?.parentId === parentId &&
+        !store.isLocked(parentId, 'arrange'))) &&
     (hides ? !store.isLocked(id, 'hide') : destroyBlockedBy(store, id) === null);
   const [gesture, { armed: armedId, message }] = useGesture<NodeId>({
     name: `seam ${affordance.id}`,

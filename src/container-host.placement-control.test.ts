@@ -47,6 +47,72 @@ function drag(h: ContainerHost, dy: number): void {
 }
 
 describe('controlled placement', () => {
+  it('ignores writes through a retained host after the pane changes parents', async () => {
+    const s = build();
+    const h = host(s);
+    const other = asNodeId('other');
+    s.registerNode(createNode({ id: other, container: { strategyId: 'stack', config: {} } }));
+    const commit = vi.fn();
+    h.registerPlacementControl(P1, commit);
+
+    s.moveNode(P1, other);
+    h.writePlacement(P1, { size: { h: 50 } }, 'custom');
+    await Promise.resolve();
+    h.writePlacement(P1, { size: { h: 60 } }, 'custom');
+
+    expect(commit).not.toHaveBeenCalled();
+    expect(sizeOf(s, P1)).toBeUndefined();
+    h.destroy();
+  });
+
+  it('preserves a mounted placement owner when its pane makes a synchronous round trip', async () => {
+    const s = build();
+    const h = host(s);
+    const other = asNodeId('other');
+    s.registerNode(createNode({ id: other, container: { strategyId: 'stack', config: {} } }));
+    const commit = vi.fn();
+    h.registerPlacementControl(P1, commit);
+
+    s.moveNode(P1, other);
+    s.moveNode(P1, Z, 0);
+    await Promise.resolve();
+    drag(h, 50);
+
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(sizeOf(s, P1)).toBeUndefined();
+    h.destroy();
+  });
+
+  it.each(['locking', 'moving', 'replacing'] as const)(
+    'drops a queued proposal after %s its controlled pane during an uncontrolled write',
+    (change) => {
+      const s = build({ resizeMode: 'neighbor' });
+      const h = host(s);
+      const other = asNodeId('other');
+      s.registerNode(createNode({ id: other, container: { strategyId: 'stack', config: {} } }));
+      const commit = vi.fn();
+      const replacement = vi.fn();
+      h.registerPlacementControl(P2, commit);
+      s.events.on('node.placementChanged', ({ id }) => {
+        if (id !== P1) return;
+        if (change === 'locking') s.setLock(P2, { resize: true });
+        else if (change === 'moving') s.moveNode(P2, other);
+        else h.registerPlacementControl(P2, replacement);
+      });
+      const written = new Set<NodeId>();
+
+      h.dispatchAffordance(
+        { affordanceId: 'resize-y-p1', kind: 'drag', payload: { dy: 50 } },
+        written,
+      );
+
+      expect(written).toEqual(new Set([P1]));
+      expect(sizeOf(s, P1)).toBe(250);
+      expect(commit).not.toHaveBeenCalled();
+      expect(replacement).not.toHaveBeenCalled();
+      h.destroy();
+    },
+  );
   it('validates controlled direct writes before calling their owner', () => {
     const s = build();
     const h = host(s);

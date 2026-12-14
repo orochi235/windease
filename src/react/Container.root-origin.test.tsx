@@ -129,7 +129,7 @@ function mountStore(
               <Container
                 key={entry.key}
                 parentId={asNodeId(entry.id)}
-                {...(opts.withoutChrome ? {} : { chrome: {} })}
+                {...(opts.withoutChrome ? {} : { chrome: () => null })}
                 viewport={{ w: 100, h: 200 }}
               />
             ))}

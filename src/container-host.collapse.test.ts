@@ -50,6 +50,19 @@ const widths = (host: ContainerHost) => [
 const dragging = (taken: boolean): CollapseDrag => ({ ids: [DOC], accepts: () => taken });
 
 describe('ContainerHost with a collapse policy', () => {
+  it('previews an incoming empty group at the same collapsed extent as the drop', () => {
+    const { store, host } = scene(collapse({ to: 24 }));
+    const other = asNodeId('other');
+    store.registerNode(createNode({ id: other, container: { strategyId: 'strip', config: {} } }));
+    store.moveNode(TOOL, MAIN);
+    store.moveNode(SIDE, other);
+    host.setPreview({ insertId: SIDE, insertIndex: 0, cursor: { x: 1, y: 1 } });
+    expect(host.layout().placements.get(SIDE)?.w).toBe(24);
+
+    store.moveNode(SIDE, ROOT, 0);
+    host.setPreview(null);
+    expect(host.layout().placements.get(SIDE)?.w).toBe(24);
+  });
   it('leaves an empty child at its extent with no policy', () => {
     const { store, host } = scene();
     store.moveNode(TOOL, MAIN);

@@ -41,7 +41,7 @@ function tree(store: Store) {
         <GeometryProvider>
           <FocusProvider>
             <button type="button">Workspace toolbar</button>
-            <Container parentId={asNodeId('z')} chrome={{}} viewport={{ w: 200, h: 100 }} />
+            <Container parentId={asNodeId('z')} chrome={() => null} viewport={{ w: 200, h: 100 }} />
           </FocusProvider>
         </GeometryProvider>
       </StrategyRegistryProvider>

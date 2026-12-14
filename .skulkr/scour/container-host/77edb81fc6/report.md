@@ -4,8 +4,8 @@ Repeated blind reviews of the area `container-host` (10 files, 1300 lines) at th
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (8.2%). The next defect should cost about $0.26. `skulkr scour report container-host` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.30, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.17. `skulkr scour report container-host` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -18,6 +18,9 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   1 | codex  |       15 |  14 |       15 |  15 |   0 |          – |      – |        – | $0.49 |    $0.03 |     2.2 |
 |   2 | codex  |       18 |   5 |       20 |   7 |  13 |       20.9 |    0.9 |     4.5% | $0.59 |    $0.05 |     3.2 |
 |   3 | codex  |       16 |   3 |       23 |   7 |   6 |       25.7 |    2.7 |     7.7% | $0.51 |    $0.07 |     2.4 |
+|   4 | codex  |       13 |  12 |       36 |  20 |   6 |       61.0 |   25.0 |    26.9% | $0.45 |    $0.06 |     2.5 |
+|   5 | codex  |       13 |   6 |       42 |  20 |  12 |       55.3 |   13.3 |    20.5% | $0.48 |    $0.06 |     3.1 |
+|   6 | codex  |       12 |   2 |       44 |  18 |  11 |       56.3 |   12.3 |    16.4% | $0.49 |    $0.07 |     3.1 |
 
 ## Estimates
 
@@ -26,8 +29,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       44 |       47.8 |    3.8 |     8.2% |       – |
-| all sources | Chao2     |         6 |       44 |        3.0 |    3.8 |     8.2% |       – |
+| all sources | Chao2     |         9 |       64 |        6.0 |    8.9 |    12.4% |       – |
 
 ## Defects
 
@@ -56,7 +58,7 @@ Each source's column counts the occasions that found the defect.
 | D19 | A failed split preview can make the dragged child disappear from the layout                                                | src/container-host.ts:970 (#compute)                          |     – |     0 | medium   |
 | D20 | Destroying a host keeps its controlled placement callbacks alive                                                           | src/container-host.ts:807 (destroy)                           |     – |     0 | medium   |
 | D21 | Switching strategy can skip validating the config the new strategy inherits                                                | src/container-host.ts:842 (#checkConfig)                      |     – |     0 | low      |
-| D22 | In a batch move, the page numbers of arriving nodes change where the batch lands                                           | src/container-host.ts:784 (#land)                             |     – |     0 | medium   |
+| D22 | In a batch move, the page numbers of arriving nodes change where the batch lands                                           | src/container-host.ts:784 (#land)                             |     4 |     1 | medium   |
 | D23 | Updating an incoming preview item keeps the old cached preview geometry                                                    | src/container-host/inputs.ts:60 (setPreview)                  |     1 |     3 | medium   |
 | D24 | The fast preview path drops the caller's reorder flag                                                                      | src/container-host/compute.ts:139 (compute)                   |     1 |     2 | medium   |
 | D25 | A successful split preview can be published as an ordinary layout                                                          | src/container-host/compute.ts:179 (compute)                   |     1 |     3 | medium   |
@@ -66,8 +68,8 @@ Each source's column counts the occasions that found the defect.
 | D29 | A detached host keeps returning stale snapshots after its inputs change                                                    | src/container-host/state.ts:88 (invalidate)                   |     1 |     2 | medium   |
 | D30 | Placement writes for a controlled child skip validation                                                                    | src/container-host/placement.ts:58 (writePlacement)           |     1 |     2 | medium   |
 | D31 | A rejected resize proposal still commits the affordance's state                                                            | src/container-host/strategy-calls.ts:64 (dispatchAffordance)  |     1 |     3 | medium   |
-| D32 | A flow container still answers strategy cell queries and accepts strategy gestures                                         | src/container-host/strategy-calls.ts:13 (cellAt)              |     1 |     3 | medium   |
-| D33 | During a pending strategy swap, the outgoing strategy can still write state                                                | src/container-host/strategy-calls.ts:73 (command)             |     1 |     3 | medium   |
+| D32 | A flow container still answers strategy cell queries and accepts strategy gestures                                         | src/container-host/strategy-calls.ts:13 (cellAt)              |     1 |     5 | medium   |
+| D33 | During a pending strategy swap, the outgoing strategy can still write state                                                | src/container-host/strategy-calls.ts:73 (command)             |     1 |     4 | medium   |
 | D34 | Split previews throw away content measurements from the same container                                                     | src/container-host/compute.ts:83 (applySplitPreview)          |     1 |     1 | medium   |
 | D35 | A persisted null state is replaced by the strategy's initial state                                                         | src/container-host/state.ts:113 (currentState)                |     1 |     3 | medium   |
 | D36 | Hosts share the empty layout's mutable result collections                                                                  | src/container-host/compute.ts:27 (EMPTY)                      |     1 |     3 | low      |
@@ -77,5 +79,25 @@ Each source's column counts the occasions that found the defect.
 | D40 | Collapse geometry goes stale when drag acceptance changes mid-drag                                                         | src/container-host/inputs.ts:90 (setDrag)                     |     2 |     1 | medium   |
 | D41 | A throttled arrival bypasses a wrapped strategy's landing hook                                                             | src/container-host/strategy-calls.ts:99 (land)                |     2 |     2 | medium   |
 | D42 | Placement controls registered for a removed child stay live and intercept gestures on a replacement child with the same id | src/container-host/wire.ts:62 (wire)                          |     3 |     1 | medium   |
-| D43 | Moving a content-sized pane out and back in within one update stops its natural-size measurement                           | src/container-host/wire.ts:89 (wire)                          |     3 |     1 | medium   |
+| D43 | Moving a content-sized pane out and back in within one update stops its natural-size measurement                           | src/container-host/wire.ts:89 (wire)                          |     3 |     2 | medium   |
 | D44 | A placement owner can lock the parent during the controlled callback, and the same gesture still writes strategy state     | src/container-host/strategy-calls.ts:65 (dispatchAffordance)  |     3 |     1 | medium   |
+| D45 | A split preview mutates the strategy's placement map in place                                                              | src/container-host/compute.ts:92 (applySplitPreview)          |     4 |     3 | medium   |
+| D46 | Destroy skips DOM bindings that were installed while the host was detached, so they stay live                              | src/container-host/host.ts:269 (destroy)                      |     4 |     3 | medium   |
+| D47 | A split preview throws away the explicit incoming item the caller supplied                                                 | src/container-host/compute.ts:80 (applySplitPreview)          |     4 |     1 | low      |
+| D48 | Destroy clears natural sizes but does not invalidate the cached layout computed from them                                  | src/container-host/host.ts:273 (destroy)                      |     4 |     3 | low      |
+| D49 | A controlled pane loses its placement control after it is moved out and straight back                                      | src/container-host/wire.ts:107 (wire)                         |     4 |     3 | medium   |
+| D50 | Undo drops placement controls for panes that stay mounted                                                                  | src/container-host/wire.ts:69 (wire)                          |     4 |     2 | medium   |
+| D51 | Cell hit-testing ignores the strategy's initial state when no state is stored                                              | src/container-host/strategy-calls.ts:33 (cellAt)              |     4 |     1 | medium   |
+| D52 | Uncontrolled placement patches can partly commit when a placement event locks another pane during the apply                | src/container-host/placement.ts:112 (applyPlacements)         |     4 |     3 | medium   |
+| D53 | A gesture that changes both placement and state leaves the placement committed when the reduction step fails               | src/container-host/strategy-calls.ts:69 (dispatchAffordance)  |     4 |     2 | medium   |
+| D54 | A single affordance dispatch can create two history steps                                                                  | src/container-host/placement.ts:116 (applyPlacements)         |     4 |     1 | medium   |
+| D55 | An empty incoming container loses its collapsed extent in an insertion preview                                             | src/container-host/state.ts:125 (incomingLayoutItem)          |     4 |     1 | medium   |
+| D56 | An incoming preview keeps a stale lock after the dragged node is locked                                                    | src/container-host/wire.ts:139 (wire)                         |     4 |     2 | low      |
+| D57 | A throttled strategy swap can lay out the new strategy before the swap is published                                        | src/container-host/compute.ts:111 (compute)                   |     5 |     1 | medium   |
+| D58 | Promoting a node to a container leaves an attached host stale until publication                                            | src/container-host/wire.ts:58 (wire)                          |     5 |     1 | low      |
+| D59 | Split previews size the outer slot from the old pane's size hints                                                          | src/container-host/compute.ts:173 (compute)                   |     5 |     1 | medium   |
+| D60 | A split preview separates the two halves of a scrolled sticky pane                                                         | src/container-host/compute.ts:190 (compute)                   |     5 |     2 | medium   |
+| D61 | Reusing the same viewport measurement object can leave placement geometry stale                                            | src/container-host/inputs.ts:37 (setViewport)                 |     5 |     1 | low      |
+| D62 | A stale placement writer can resize a pane after it moves to a new parent                                                  | src/container-host/placement.ts:67 (writePlacement)           |     5 |     1 | medium   |
+| D63 | A resize proposal that was rejected can still be published to the controlled placement owner                               | src/container-host/placement.ts:119 (applyPlacements)         |     6 |     1 | medium   |
+| D64 | A move batch reaches the landing hook as separate single arrivals, so the batch context is lost                            | src/container-host/wire.ts:131 (wire)                         |     6 |     1 | medium   |
