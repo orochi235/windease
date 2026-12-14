@@ -54,7 +54,7 @@ export interface ContainerLayout extends HostLayout {
    * lives in the node's container state and is included in snapshots.
    * No-op when the strategy has no `reduce`.
    */
-  dispatchAffordance: (event: LayoutEvent) => void;
+  dispatchAffordance: (event: LayoutEvent, written?: Set<NodeId>) => void;
   /**
    * Measure `el` as `id`'s content extent for `hints.sizing`. Returns a
    * teardown. Pass an element the layout does not size — see
@@ -204,7 +204,7 @@ export function useContainerLayout(
   const layout = useSyncExternalStore(subscribe, readLayout, readLayout);
 
   const dispatchAffordance = useCallback(
-    (event: LayoutEvent) => host?.dispatchAffordance(event),
+    (event: LayoutEvent, written?: Set<NodeId>) => host?.dispatchAffordance(event, written),
     [host],
   );
 

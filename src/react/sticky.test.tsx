@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { asNodeId, Store, stripStrategy, type View } from '../index.js';
+import { AffordanceLayer } from './affordances.js';
 import { Container } from './Container.js';
 import { GeometryProvider, useGeometryRegistry } from './focus/useGeometrySource.js';
 import type { ChromeMap } from './NodeRenderer.js';
@@ -79,6 +80,46 @@ function scrollTo(el: HTMLElement, x: number) {
 
 const left = (root: HTMLElement, selector: string) =>
   (root.querySelector(selector) as HTMLElement | null)?.style.left;
+
+it('leaves the exposed seam between two frozen cells', () => {
+  const first = asNodeId('first');
+  const last = asNodeId('last');
+  const { container } = render(
+    <AffordanceLayer
+      render={({ affordance }) => <div data-shown={JSON.stringify(affordance.rect)} />}
+      store={new Store()}
+      dispatch={() => {}}
+      hitPad={0}
+      keyStep={1}
+      tabStop={false}
+      onActiveChange={() => {}}
+      affordances={[
+        {
+          id: 'gutter',
+          kind: 'drag',
+          rect: { x: 100, y: 0, w: 4, h: 200, z: 0 },
+          bounds: { orientation: 'horizontal', valueMin: 10, valueMax: 200, valueNow: 100 },
+        },
+      ]}
+      scroll={{ x: 75, y: 0 }}
+      placements={
+        new Map([
+          [first, { x: 0, y: 0, w: 50, h: 50, z: 0 }],
+          [last, { x: 0, y: 150, w: 50, h: 50, z: 0 }],
+        ])
+      }
+      sticky={
+        new Map([
+          [first, { x: 0 }],
+          [last, { x: 0 }],
+        ])
+      }
+    />,
+  );
+  expect(container.firstElementChild?.getAttribute('data-shown')).toBe(
+    JSON.stringify({ x: 100, y: 50, w: 4, h: 100, z: 0 }),
+  );
+});
 
 describe('<Container> sticky placements', () => {
   it('holds a sticky pane at its inset while the rest scroll', () => {

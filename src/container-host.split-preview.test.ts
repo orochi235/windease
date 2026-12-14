@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { splitPreviewPlacements } from './layout/split-preview.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutPreview, StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
@@ -72,6 +73,39 @@ describe('ContainerHost split preview', () => {
     const h = host(build());
     h.setPreview({ ...splitOntoB, split: { ...splitOntoB.split!, config: { gap: 10 } } });
     expect(h.layout().placements.get(A)).toEqual({ x: 0, y: 0, z: 0, w: 200, h: 45 });
+  });
+
+  it('uses persistent child hints and leaves parent-local sizing behind', () => {
+    const store = build();
+    store.patchPlacement(A, { size: { h: 5 } });
+    store.patchPlacement(B, { size: { h: 95 } });
+    store.setHints(A, { preferredSize: { w: 100, h: 65 } });
+    store.setHints(B, { preferredSize: { w: 100, h: 35 } });
+    const h = host(store);
+    h.setPreview(splitOntoB);
+
+    expect(h.layout().placements.get(A)?.h).toBe(65);
+    expect(h.layout().placements.get(B)?.h).toBe(35);
+  });
+
+  it('keeps both preview panes at the original slot stacking level', () => {
+    const panes = splitPreviewPlacements(
+      { x: 10, y: 20, w: 200, h: 100, z: 13 },
+      A,
+      splitOntoB.split!,
+      stripStrategy as never,
+    );
+    expect(panes?.get(A)).toEqual({ x: 10, y: 20, w: 200, h: 50, z: 13 });
+    expect(panes?.get(B)).toEqual({ x: 10, y: 70, w: 200, h: 50, z: 13 });
+  });
+
+  it('keeps the original layout when the split cannot place both children', () => {
+    const h = host(build());
+    const original = h.layout().placements;
+    h.setPreview({ ...splitOntoB, split: { ...splitOntoB.split!, config: { maxItems: 1 } } });
+
+    expect(h.layout().isPreview).toBe(false);
+    expect(h.layout().placements).toEqual(original);
   });
 
   it('updates the geometry when split config changes at a stationary pointer', () => {

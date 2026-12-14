@@ -99,6 +99,21 @@ describe("stack tabs: 'stacked'", () => {
 });
 
 describe('stackBands', () => {
+  it('fits every bottom bar inside a clamped band', () => {
+    const { bars } = stackBands(
+      { tabs: 'stacked', side: 'bottom', tabSize: 24 },
+      { w: 200, h: 80 },
+      5,
+    );
+    expect(bars.map(({ y, h }) => [y, h])).toEqual([
+      [0, 16],
+      [16, 16],
+      [32, 16],
+      [48, 16],
+      [64, 16],
+    ]);
+  });
+
   it('returns the body the layout places', () => {
     const opts = { tabs: 'stacked', tabSize: 20, side: 'right', padding: 3 };
     const { body, bars } = stackBands(opts, container, 3);

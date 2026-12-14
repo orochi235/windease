@@ -76,11 +76,17 @@ export function applyPlacements(
   s: HostState,
   proposals: readonly PlacementProposal[],
   affordanceId: string,
+  written?: Set<NodeId>,
 ): void {
   const patches = new Map<NodeId, Record<string, unknown>>();
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
   const uncontrolled: PlacementProposal[] = [];
-  const notices: { commit: PlacementCommit; next: Record<string, unknown> }[] = [];
+  const notices: {
+    id: NodeId;
+    commit: PlacementCommit;
+    next: Record<string, unknown>;
+    resized: boolean;
+  }[] = [];
   for (const [id, patch] of patches) {
     const membership = s.store.getNodeTruth(id)?.membership;
     if (membership?.parentId !== s.parentId) continue;
@@ -94,13 +100,19 @@ export function applyPlacements(
       return;
     }
     const commit = s.placementControls.get(id);
-    if (commit) notices.push({ commit, next });
+    if (commit) notices.push({ id, commit, next, resized: 'size' in patch || 'share' in patch });
     else uncontrolled.push({ id, patch });
   }
   const write = () => {
-    for (const { id, patch } of uncontrolled) s.store.patchPlacement(id, patch);
+    for (const { id, patch } of uncontrolled) {
+      s.store.patchPlacement(id, patch);
+      if ('size' in patch || 'share' in patch) written?.add(id);
+    }
   };
   if (uncontrolled.length > 1) s.store.transact(write, affordanceId);
   else write();
-  for (const { commit, next } of notices) commit(next, { affordanceId, parentId: s.parentId });
+  for (const { id, commit, next, resized } of notices) {
+    commit(next, { affordanceId, parentId: s.parentId });
+    if (resized) written?.add(id);
+  }
 }

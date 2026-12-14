@@ -64,6 +64,16 @@ describe('shelfStrategy', () => {
       expect(r.placements.get('b')).toEqual({ x: 100, y: 0, z: 0, w: 100, h: 80 });
     });
 
+    it('turns an item when raising the current row is its only bounded fit', () => {
+      const r = runPack(
+        shelfStrategy,
+        [sized('a', 60, 30), sized('b', 55, 35)],
+        { w: 100, h: 60 },
+        { ...turn, overflowMode: 'unplaced' },
+      );
+      expect(r.placements.get('b')).toEqual({ x: 60, y: 0, z: 0, w: 35, h: 55 });
+    });
+
     it('turns an item to finish a row it would otherwise wrap from', () => {
       const items = [sized('a', 300, 150), sized('b', 120, 60)];
       const r = runPack(shelfStrategy, items, { w: 400, h: 400 }, turn);

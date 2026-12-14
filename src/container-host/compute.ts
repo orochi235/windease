@@ -1,5 +1,6 @@
 import { checkStrategyConfig } from '../layout/config-check.js';
 import { splitPreviewPlacements } from '../layout/split-preview.js';
+import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type {
   Affordance,
   LayoutPreview,
@@ -76,11 +77,16 @@ function applySplitPreview(
     trace('layout', `split preview: no '${SPLIT_STRATEGY_ID}' strategy registered`);
     return false;
   }
+  const children = [sourceId, split.ontoId].flatMap((id) => {
+    const node = s.store.getNodeTruth(id as NodeId);
+    return node ? [nodeToLayoutItem(node)] : [];
+  });
   const halves = splitPreviewPlacements(
     slot,
     sourceId,
     split,
     strategy as LayoutStrategy<never, string, unknown>,
+    children,
   );
   if (!halves) return false;
   for (const [id, rect] of halves) placements.set(id as NodeId, rect);
