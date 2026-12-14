@@ -40,6 +40,20 @@ function host(store: Store): ContainerHost {
 }
 
 describe('ContainerHost', () => {
+  it('only notifies after a layout snapshot has been read', () => {
+    const h = new ContainerHost(build(), Z, REGISTRY);
+    let changes = 0;
+    h.subscribe(() => {
+      changes += 1;
+    });
+    h.setViewport({ w: 200, h: 400 });
+    expect(changes).toBe(0);
+    expect(h.layout().placements.size).toBe(2);
+    h.setViewport({ w: 300, h: 400 });
+    expect(changes).toBe(1);
+    h.destroy();
+  });
+
   it('lays out with no DOM — setViewport is the whole requirement', () => {
     const h = host(build());
     expect([...h.layout().placements.keys()]).toEqual(['p1', 'p2']);

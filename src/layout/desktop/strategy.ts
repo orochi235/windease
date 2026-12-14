@@ -127,8 +127,10 @@ export function desktopStrategy<TInner>(
   const { land, canAccept, cellAt } = fwd;
   if (land) {
     strategy.land = (ctx) => {
-      const icons = new Set(layers(ctx.items, ctx.options, hasInner).icons.map((item) => item.id));
-      const ids = ctx.ids.filter((id) => icons.has(id));
+      const ids = ctx.ids.filter((id) => {
+        const placement = ctx.store.getNodeTruth(id)?.membership?.placement;
+        return isIcon(placement, ctx.options as DesktopConfig);
+      });
       return ids.length > 0 ? land({ ...ctx, ids }) : ctx.state;
     };
   }

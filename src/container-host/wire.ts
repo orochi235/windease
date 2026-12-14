@@ -42,6 +42,7 @@ export function wire(s: HostState): void {
   const self = (e: { id: NodeId }) => e.id === s.parentId;
   const child = (e: { id: NodeId }) => s.store.getChildren(s.parentId).some((c) => c.id === e.id);
   // An unregistered child has already left `childOrder` when its event fires.
+  const previewSource = (e: { id: NodeId }) => e.id === s.preview?.insertId;
   const formerChild = (e: { id: NodeId }) => s.cachedChildren.has(e.id);
   // A truth event may have invalidated a layout that was read again while
   // publication was still held. Invalidate when that child actually lands.
@@ -61,7 +62,8 @@ export function wire(s: HostState): void {
   s.unsubs.push(
     store.events.on('node.unregistered', (e) => {
       forgetNatural(s, e.id);
-      if (self(e) || formerChild(e)) invalidate(s);
+      s.placementControls.delete(e.id);
+      if (self(e) || formerChild(e) || previewSource(e)) invalidate(s);
     }),
   );
   for (const name of [
@@ -71,7 +73,9 @@ export function wire(s: HostState): void {
     'node.metaChanged',
     'node.hintsChanged',
   ] as const) {
-    s.unsubs.push(store.events.on(name, (e) => (self(e) || child(e)) && invalidate(s)));
+    s.unsubs.push(
+      store.events.on(name, (e) => (self(e) || child(e) || previewSource(e)) && invalidate(s)),
+    );
   }
   // Lifecycle decides which children are visible, so it changes the item set.
   s.unsubs.push(
@@ -91,6 +95,7 @@ export function wire(s: HostState): void {
     store.events.on('node.moved', (e) => {
       if (e.fromParentId === s.parentId && e.toParentId !== s.parentId) {
         forgetNatural(s, e.id);
+        s.placementControls.delete(e.id);
         depart(s, e.id);
       }
       if (e.fromParentId === s.parentId || e.toParentId === s.parentId) {

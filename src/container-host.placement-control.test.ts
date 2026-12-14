@@ -47,6 +47,37 @@ function drag(h: ContainerHost, dy: number): void {
 }
 
 describe('controlled placement', () => {
+  it('keeps the latest registration when an identical earlier one tears down', () => {
+    const s = build();
+    const h = host(s);
+    const commit = vi.fn();
+    const old = h.registerPlacementControl(P1, commit);
+    h.registerPlacementControl(P1, commit);
+    old();
+
+    drag(h, 50);
+
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(sizeOf(s, P1)).toBeUndefined();
+    h.destroy();
+  });
+
+  it('does not call a removed placement owner after reusing a child ID', () => {
+    const s = build();
+    const h = host(s);
+    const commit = vi.fn();
+    h.registerPlacementControl(P1, commit);
+    s.unregisterNode(P1);
+    s.registerNode(createNode({ id: P1, parentId: Z }));
+    s.showNode(P1);
+
+    h.writePlacement(P1, { size: { h: 30 } }, 'custom');
+
+    expect(commit).not.toHaveBeenCalled();
+    expect(sizeOf(s, P1)).toBe(30);
+    h.destroy();
+  });
+
   it('hands the host the placement a gutter drag would have written', () => {
     const s = build();
     const h = host(s);
