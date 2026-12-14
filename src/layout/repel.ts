@@ -83,6 +83,12 @@ export const repelStrategy: LayoutStrategy<void, string> = {
         unplaced.push(item.id);
         continue;
       }
+      const wanted = { ...want, z: placed.length + 1, ...size };
+      if (placed.every((other) => clear(wanted, other, gap))) {
+        placements.set(item.id, wanted);
+        placed.push(wanted);
+        continue;
+      }
       const xs = unique([want.x, ...placed.flatMap((o) => [o.x - gap - size.w, o.x + o.w + gap])]);
       const ys = unique([want.y, ...placed.flatMap((o) => [o.y - gap - size.h, o.y + o.h + gap])]);
       let best: Point | null = null;

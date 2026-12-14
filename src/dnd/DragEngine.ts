@@ -964,7 +964,7 @@ export class DragEngine {
           from,
         });
       } else {
-        this.store.moveNode(draggingId, hover.targetId, at);
+        this.store.moveNode(draggingId, hover.targetId, at, { clearCell: true });
       }
       trace(
         'dnd',
@@ -990,7 +990,12 @@ export class DragEngine {
       : { x: cursor.x - box.x, y: cursor.y - box.y };
     const size = this.tornSize(draggingId);
     try {
-      floatNode(this.store, strategy, draggingId, targetId, { at, ...(size ? { size } : {}) });
+      const extent = scale ? toLayoutDelta(box.w, box.h, scale) : { dx: box.w, dy: box.h };
+      floatNode(this.store, strategy, draggingId, targetId, {
+        at,
+        container: { w: extent.dx, h: extent.dy },
+        ...(size ? { size } : {}),
+      });
       trace('dnd', `drop: tear ${draggingId} → ${targetId} at (${at.x}, ${at.y})`);
     } catch (err) {
       trace('dnd', `drop failed: ${(err as Error).message}`);

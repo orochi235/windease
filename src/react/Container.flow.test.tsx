@@ -5,7 +5,7 @@ import { asNodeId, createNode, type NodeHints, Store, stripStrategy } from '../i
 import { Container } from './Container.js';
 import { GeometryProvider } from './focus/useGeometrySource.js';
 import { Provider } from './Provider.js';
-import { Panel, Zone } from './presets.js';
+import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 import { useContainerLayout } from './useContainerLayout.js';
 
@@ -84,9 +84,8 @@ describe('<Container> — flow mode', () => {
 });
 
 describe('<Zone hints> — flow mode declaratively', () => {
-  function declarative(hints?: NodeHints) {
-    const store = new Store();
-    return render(
+  function preset(store: Store, hints?: NodeHints) {
+    return (
       <Provider store={store}>
         <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
           <GeometryProvider>
@@ -101,13 +100,17 @@ describe('<Zone hints> — flow mode declaratively', () => {
             </Zone>
           </GeometryProvider>
         </StrategyRegistryProvider>
-      </Provider>,
+      </Provider>
     );
   }
 
+  const declarative = (hints?: NodeHints) => render(preset(new Store(), hints));
+
   const zonePanes = (container: HTMLElement) => {
     const box = container.querySelector('[data-node="z"]');
-    return box ? Array.from(box.children).map((el) => el.getAttribute('data-node')) : [];
+    return box
+      ? Array.from(box.querySelectorAll('[data-node]')).map((el) => el.getAttribute('data-node'))
+      : [];
   };
 
   it('renders children in flow through the preset', async () => {
@@ -119,14 +122,25 @@ describe('<Zone hints> — flow mode declaratively', () => {
   });
 
   it('the hint outranks a registered strategy', async () => {
-    // Placed wraps each pane in a positioned div, so the zone's direct
-    // children carry no data-node; flow attaches the panes straight on.
     const { container } = declarative();
     await waitFor(() => {
       const a = container.querySelector('[data-node="a"]') as HTMLElement | null;
       expect(a?.parentElement?.style.position).toBe('absolute');
     });
-    expect(zonePanes(container)).toEqual([null, null]);
+    expect(zonePanes(container)).toEqual(['a', 'b']);
+  });
+
+  it('preserves pane DOM and ownership when a named zone switches modes', async () => {
+    const store = new Store();
+    const { container, rerender } = render(preset(store));
+    const pane = container.querySelector('[data-node="a"]');
+    expect(pane?.parentElement?.style.position).toBe('absolute');
+    rerender(preset(store, { render: 'flow' }));
+    expect(container.querySelector('[data-node="a"]')).toBe(pane);
+    expect(pane?.parentElement?.style.display).toBe('contents');
+    rerender(preset(store));
+    await waitFor(() => expect(pane?.parentElement?.style.position).toBe('absolute'));
+    expect(container.querySelector('[data-node="a"]')).toBe(pane);
   });
 });
 

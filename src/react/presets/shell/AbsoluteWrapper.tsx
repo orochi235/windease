@@ -1,0 +1,84 @@
+import type { ReactNode } from 'react';
+import type { NodeId } from '../../../index.js';
+import { stuckRect } from '../../../index.js';
+import { useReorderSources } from '../../dnd/useReorderSources.js';
+import { type Rect, useLayoutContext } from '../../LayoutContext.js';
+import { placedPaneStyle, settleTransition } from '../../useContainerLayout.js';
+
+/** Absolute-positioned box that places its child at the strategy-computed
+ *  rect. Reads `settleMs` from `LayoutContext` so all siblings animate
+ *  consistently. Without a rect it collapses to `display: contents`, leaving
+ *  the child exactly where the JSX put it; `hidden` takes it out of rendering
+ *  without unmounting it. */
+export function AbsoluteWrapper({
+  rect: placed,
+  selfId,
+  parentId,
+  nodeId,
+  previewSource,
+  hidden,
+  name,
+  tabIndex,
+  clickRaise,
+  children,
+}: {
+  rect?: Rect | undefined;
+  /** The node this box places, for looking up a sticky inset. */
+  selfId: NodeId;
+  parentId?: NodeId | undefined;
+  /** Set when this box is the child's only chrome — an imperative render,
+   *  which stamps no `data-node` of its own and would be invisible to every
+   *  DOM harvest, the drop hit-test included. */
+  nodeId?: NodeId | undefined;
+  /** This node is the one in flight, sitting in the rect the drop would give
+   *  it. Rendered transparent rather than unmounted: a removed subtree drops
+   *  the pointer capture the drag is running on. */
+  previewSource?: boolean | undefined;
+  /** Hidden or withheld by the strategy: kept mounted, not displayed. */
+  hidden?: boolean | undefined;
+  name?: string | undefined;
+  tabIndex?: number | undefined;
+  clickRaise?: (() => void) | undefined;
+  children: ReactNode;
+}) {
+  const { settleMs, sticky, scroll } = useLayoutContext();
+  // Only an imperative child's box is its chrome; a preset's shell is its own source.
+  const reorderSource = useReorderSources(nodeId ? parentId : undefined)(selfId);
+  const stick = sticky?.get(selfId);
+  const rect = placed && stick && scroll ? stuckRect(placed, stick, scroll) : placed;
+  // Inline `display` rather than a class: the box exists only to hold the tree
+  // shape stable, and must vanish from layout even for a consumer who never
+  // loaded the stylesheet.
+  if (hidden) return <div style={{ display: 'none' }}>{children}</div>;
+  // Stamped so the DOM harvest still reads the child as its parent's: it
+  // checks a pane's immediate parent.
+  if (!rect) {
+    return (
+      <div style={{ display: 'contents' }} data-node-container={parentId}>
+        {children}
+      </div>
+    );
+  }
+  const style = placedPaneStyle(rect);
+  if (rect.z !== 0) style.zIndex = Math.round(rect.z);
+  if (settleMs > 0) style.transition = settleTransition(settleMs, stick !== undefined);
+  if (previewSource) style.opacity = 0;
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: click raises the pane; focus raising is a separate keyboard route.
+    // biome-ignore lint/a11y/noStaticElementInteractions: the pane listens to click for stacking, not button activation.
+    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label accompanies role="group".
+    <div
+      {...reorderSource}
+      onClick={clickRaise}
+      style={{ ...style, ...reorderSource.style }}
+      data-node={nodeId}
+      tabIndex={tabIndex}
+      role={name === undefined ? undefined : 'group'}
+      aria-label={name}
+      data-node-container={parentId}
+      data-preview-source={previewSource ? 'true' : undefined}
+    >
+      {children}
+    </div>
+  );
+}

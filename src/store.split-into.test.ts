@@ -41,8 +41,52 @@ describe('Store.splitInto', () => {
 
   it('gives the group the requested axis and fills it', () => {
     const { s, a, b } = seeded();
-    s.splitInto(a, b, { id: id('g1'), axis: 'y', edge: 'start' });
+    s.splitInto(a, b, { id: id('g1'), axis: 'y', edge: 'start', config: { axis: 'x' } });
     expect(s.getNode(id('g1'))?.container?.config).toMatchObject({ axis: 'y', fill: true });
+  });
+
+  it('clamps an inherited pin to the remaining parent slots', () => {
+    const { s, z, a, b, c } = seeded();
+    s.unregisterNode(c);
+    s.setPinned(b);
+    s.splitInto(a, b, { id: id('group'), axis: 'x', edge: 'start' });
+    expect(order(s, z)).toEqual([id('group')]);
+    expect(s.getPinnedIndex(id('group'))).toBe(0);
+  });
+
+  it('replaces a pinned cell without moving a pinned neighbor', () => {
+    const { s, z, a, b, c } = seeded();
+    const source = id('source');
+    s.registerNode(createNode({ id: id('other'), container: { strategyId: 'strip', config: {} } }));
+    s.registerNode(createNode({ id: source, parentId: id('other') }));
+    s.setPinned(b);
+    s.setPinned(c);
+    const cell = { col: 1, row: 0 };
+    s.patchPlacement(b, { cell });
+    s.splitInto(source, b, { id: id('group'), axis: 'x', edge: 'start' });
+    expect(order(s, z)).toEqual([a, id('group'), c]);
+    expect(s.getPinnedIndex(c)).toBe(2);
+    expect(s.getPinnedIndex(id('group'))).toBe(1);
+    expect(s.getNodeTruth(id('group'))?.membership?.placement?.cell).toEqual(cell);
+  });
+
+  it('refuses a split that would prune the target during the move', () => {
+    const { s, z } = seeded();
+    const pane = id('pane');
+    const own = id('own');
+    s.registerNode(
+      createNode({
+        id: own,
+        parentId: z,
+        container: { strategyId: 'strip', config: {}, autoPrune: true },
+      }),
+    );
+    s.registerNode(createNode({ id: pane, parentId: own }));
+    const before = serialize(s);
+    expect(() => s.splitInto(pane, own, { id: id('group'), axis: 'x', edge: 'start' })).toThrow(
+      'would dissolve',
+    );
+    expect(serialize(s)).toEqual(before);
   });
 
   it('merges caller config over the defaults', () => {

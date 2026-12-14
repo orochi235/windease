@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, Store, stackStrategy, stripStrategy } from '../index.js';
 import { Provider } from './Provider.js';
-import { Panel, Zone } from './presets.js';
+import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
 afterEach(cleanup);

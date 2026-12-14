@@ -66,9 +66,15 @@ export function placeRunRespectingPins(
 
   const run = movingIds.filter((id, i) => movingIds.indexOf(id) === i);
   const target = Math.min(Math.max(desired, 0), Math.max(n - 1, 0));
-  let start = free.findIndex((i) => i >= target);
-  if (start < 0) start = free.length - run.length;
-  start = Math.max(0, Math.min(start, free.length - run.length));
+  const lastStart = free.length - run.length;
+  let start = free.findIndex((slot, index) => {
+    const end = free[index + run.length - 1];
+    return slot >= target && end !== undefined && end === slot + run.length - 1;
+  });
+  if (start < 0) {
+    start = free.findIndex((slot) => slot >= target);
+    start = start < 0 ? lastStart : Math.min(start, lastStart);
+  }
   const runSlots = free.slice(start, start + run.length);
 
   const rest = order.filter((c) => !moving.has(c) && !heldIds.has(c));

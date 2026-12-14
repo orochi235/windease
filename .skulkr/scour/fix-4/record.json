@@ -1,0 +1,465 @@
+{
+ "run": 4,
+ "areas": [
+  {
+   "area": "react.presets-hooks",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 30,
+   "batches": [
+    {
+     "n": 1,
+     "on": "481a2f0b80d25f21722a81be357a190a8e7499f7",
+     "defects": [
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx",
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx",
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx",
+        "src/react/dnd/DragHandle.tsx"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/react/hooks.ts"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/react/hooks.ts"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useGeometrySource.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] (scour): fixed 7bfa9b6442 (guided)",
+       "sha": "7bfa9b6442"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour4-react.presets-hooks-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 5.900016666666667,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "b50ec0a639b2c05cce799ec6882bf4d99d3637d3",
+     "defects": [
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/react/measure.tsx",
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/react/measure.tsx",
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/react/ParentContext.tsx",
+        "src/react/useNodeBinding.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed a62fb659d5 (guided)",
+       "sha": "a62fb659d5"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] (scour): fixed a62fb659d5 (guided)",
+       "sha": "a62fb659d5"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] (scour): fixed a62fb659d5 (guided)",
+       "sha": "a62fb659d5"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] (scour): fixed a62fb659d5 (guided)",
+       "sha": "a62fb659d5"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed a62fb659d5 (guided)",
+       "sha": "a62fb659d5"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] (scour): fixed a62fb659d5 (guided)",
+       "sha": "a62fb659d5"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed a62fb659d5 (guided)",
+       "sha": "a62fb659d5"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed a62fb659d5 (guided)",
+       "sha": "a62fb659d5"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] (scour): fixed a62fb659d5 (guided)",
+       "sha": "a62fb659d5"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] (scour): fixed a62fb659d5 (guided)",
+       "sha": "a62fb659d5"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] (scour): fixed a62fb659d5 (guided)",
+       "sha": "a62fb659d5"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] (scour): fixed a62fb659d5 (guided)",
+       "sha": "a62fb659d5"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] (scour): fixed a62fb659d5 (guided)",
+       "sha": "a62fb659d5"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] (scour): fixed a62fb659d5 (guided)",
+       "sha": "a62fb659d5"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour4-react.presets-hooks-b2",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 65,
+       "total": 65
+      },
+      "tip": "792a67fcd8dfa76d5a82d99f00f311c902c74a73"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 8.702216666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "481a2f0b80d25f21722a81be357a190a8e7499f7",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-14T04:33:11.875Z"
+ },
+ "started": "2026-12-14T04:27:17.851Z",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 0,
+   "ok": false,
+   "why": "its last gate names no failure of its own",
+   "at": "2026-12-14T04:39:19.519Z"
+  }
+ ],
+ "relanded": "2026-12-14T04:41:54.093Z"
+}

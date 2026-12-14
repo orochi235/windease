@@ -7,6 +7,14 @@ them. Tag major items with `[HIGH]`, and ones worth doing but not next with
 
 ## Test-harness gaps
 
+- **`grid.tracks.test.ts` asserts a wall-clock budget in the routine suite**
+  (2026-12-13). "lays out a 200-column, 5000-cell sheet quickly" expects
+  `run(...)` under 100ms. On keiei, under a sharded fleet run with several
+  vitest processes on the node, it measured 107ms and failed the slice. The
+  number depends on the machine and its load, not on the code. Either give it
+  a budget a loaded slow node can meet, or move it to an `*exotic*` file so it
+  runs only on demand.
+
 - **Duel-board drag tests are slow on CI's Linux WebKit: unconfirmed fix
   pending a CI run** (2026-11-12). On `main`, the drag tests took 11–18s each
   there (measured, `E2E probe` run 43310987042). In the traces, each Playwright

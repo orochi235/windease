@@ -61,6 +61,8 @@ export interface FloatInput {
   at: { x: number; y: number };
   /** Written to `hints.preferredSize`, which both floating and desktop read. */
   size?: Size;
+  container?: Size;
+  items?: LayoutItem[];
 }
 
 /**
@@ -109,7 +111,20 @@ export function floatNode(
 
   const options = (parent.container.config ?? {}) as Record<string, unknown>;
   const state = containerStateFor(store, parentId, strategy);
-  const placed = hook.place({ id, at: input.at, state, options });
+  const items =
+    input.items ??
+    store
+      .getChildren(parentId)
+      .filter((child) => child.id !== id && child.lifecycle.state === 'visible')
+      .map(nodeToLayoutItem);
+  const placed = hook.place({
+    id,
+    at: input.at,
+    state,
+    options,
+    items,
+    ...(input.container ? { container: input.container } : {}),
+  });
 
   const prior = (node.hints?.preferredSize as Size | undefined) ?? null;
   const record: SizeRecord | undefined = input.size ? { wrote: input.size, prior } : undefined;

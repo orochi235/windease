@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, gridStrategy, Store } from '../index.js';
 import { useNode } from './hooks.js';
 import { Provider } from './Provider.js';
-import { Panel, Zone } from './presets.js';
+import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
 afterEach(cleanup);
@@ -21,6 +21,50 @@ describe('declarative presets', () => {
     expect(store.getNode(asNodeId('p1'))).toBeTruthy();
     expect(getByTestId('p1')).toBeTruthy();
     expect(getByTestId('p1').isConnected).toBe(true);
+  });
+
+  it('promotes a mounted panel before new children register', () => {
+    const store = new Store();
+    const tray = asNodeId('tray');
+    const child = asNodeId('child');
+    const tree = (promoted: boolean) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ grid: gridStrategy as never }}>
+          <Zone strategyId="grid" viewport={{ w: 100, h: 100 }}>
+            <Panel id={tray} {...(promoted ? { container: { strategyId: 'grid' } } : {})}>
+              <input data-testid="editor" />
+              {promoted && <Panel id={child} />}
+            </Panel>
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { rerender, getByTestId } = render(tree(false));
+    const editor = getByTestId('editor');
+    rerender(tree(true));
+    expect(getByTestId('editor')).toBe(editor);
+    expect(store.getNode(child)?.membership?.parentId).toBe(tray);
+  });
+
+  it('keeps child content mounted when fit is enabled on a measured zone', () => {
+    const store = new Store();
+    const tree = (fit: boolean) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ grid: gridStrategy as never }}>
+          <Zone
+            strategyId="grid"
+            viewport={{ w: 100, h: 100 }}
+            {...(fit ? { fit: 'contain' as const } : {})}
+          >
+            <Panel id={asNodeId('editor')} data-testid="editor" />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { rerender, getByTestId } = render(tree(false));
+    const editor = getByTestId('editor');
+    rerender(tree(true));
+    expect(getByTestId('editor')).toBe(editor);
   });
 
   it('Zone registers as container and propagates parent context', () => {

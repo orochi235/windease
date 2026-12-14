@@ -80,9 +80,9 @@ export {
 // Declarative tree binding
 export { ParentContext, ParentScope, useParentId } from './ParentContext.js';
 export { Context, Provider, useStore } from './Provider.js';
-export type { PanelProps, ZoneProps } from './presets.js';
+export type { PanelProps, ZoneProps } from './presets/index.js';
 // Preset components
-export { Panel, Zone } from './presets.js';
+export { Panel, Zone } from './presets/index.js';
 // Strategy + layout
 export {
   type StrategyRegistry,

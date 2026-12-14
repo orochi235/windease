@@ -30,7 +30,20 @@ import {
 import { DragContext } from './dnd/DragProvider.js';
 import { useStore } from './Provider.js';
 import { notifyOrHold } from './renderWrites.js';
-import { useStrategyRegistry } from './strategies.js';
+import { useOptionalStrategyRegistry } from './strategies.js';
+
+const INACTIVE_LAYOUT: HostLayout = {
+  placements: new Map(),
+  affordances: [],
+  viewport: null,
+  unplaced: [],
+  mode: 'flow',
+  view: IDENTITY_VIEW,
+  scroll: { x: 0, y: 0 },
+  isPreview: false,
+};
+const noBinding = () => () => {};
+const readInactiveLayout = () => INACTIVE_LAYOUT;
 
 /** The core's `ContainerLayout` plus the React-side dispatchers a host needs
  *  to drive affordances. */
@@ -120,15 +133,20 @@ export function useContainerLayout(
   fixedViewport?: { w: number; h: number },
   preview?: LayoutPreview,
   pointer?: boolean,
+  enabled = true,
 ): ContainerLayout {
   const store = useStore();
-  const registry = useStrategyRegistry();
+  const registry = useOptionalStrategyRegistry();
+  if (enabled && !registry) {
+    throw new Error('useStrategyRegistry must be used inside <StrategyRegistryProvider>');
+  }
 
   const host = useMemo(
-    () => new ContainerHost(store, parentId, registry),
-    [store, parentId, registry],
+    () => (enabled && registry ? new ContainerHost(store, parentId, registry) : null),
+    [enabled, store, parentId, registry],
   );
   useEffect(() => {
+    if (!host) return;
     // `host` comes from useMemo, so a StrictMode remount hands back the same
     // instance this cleanup destroyed. Re-attach rather than assume a fresh one.
     host.attach();
@@ -139,10 +157,10 @@ export function useContainerLayout(
   const fixedH = fixedViewport?.h;
   const fixed = fixedW !== undefined && fixedH !== undefined;
   useEffect(() => {
-    if (fixedW !== undefined && fixedH !== undefined) host.setViewport({ w: fixedW, h: fixedH });
+    if (fixedW !== undefined && fixedH !== undefined) host?.setViewport({ w: fixedW, h: fixedH });
   }, [host, fixedW, fixedH]);
   const observeViewport = useMemo(
-    () => (fixed ? null : (el: Element) => host.observe(el)),
+    () => (fixed || !host ? null : (el: Element) => host.observe(el)),
     [host, fixed],
   );
   useElementBinding(viewportRef, observeViewport);
@@ -155,7 +173,7 @@ export function useContainerLayout(
     : '';
   // biome-ignore lint/correctness/useExhaustiveDependencies: previewKey is a stable identity for `preview`.
   useEffect(() => {
-    host.setPreview(preview ?? null);
+    host?.setPreview(preview ?? null);
   }, [host, previewKey]);
 
   // A collapse policy may open an empty child for a drag, which only the drag
@@ -163,7 +181,7 @@ export function useContainerLayout(
   // holds one object per drag, so the hover samples in between cost nothing.
   const dragController = useContext(DragContext);
   useEffect(() => {
-    if (!dragController || !store.collapsePolicy) return;
+    if (!host || !dragController || !store.collapsePolicy) return;
     host.setDrag(dragController.collapseDrag());
     const off = dragController.subscribe(() => host.setDrag(dragController.collapseDrag()));
     return () => {
@@ -175,46 +193,51 @@ export function useContainerLayout(
   // Opt-in: binding this re-runs the layout on every pointermove, so a
   // container whose strategy does not read `pointer` never pays for it.
   const observePointer = useMemo(
-    () => (pointer ? (el: Element) => host.observePointer(el) : null),
+    () => (pointer && host ? (el: Element) => host.observePointer(el) : null),
     [host, pointer],
   );
   useElementBinding(viewportRef, observePointer);
 
   const subscribe = useCallback(
-    (onChange: () => void) => host.subscribe(() => notifyOrHold(onChange)),
+    (onChange: () => void) => host?.subscribe(() => notifyOrHold(onChange)) ?? noBinding(),
     [host],
   );
-  const layout = useSyncExternalStore(subscribe, host.layout, host.layout);
+  const readLayout = host?.layout ?? readInactiveLayout;
+  const layout = useSyncExternalStore(subscribe, readLayout, readLayout);
 
   const dispatchAffordance = useCallback(
-    (event: LayoutEvent) => host.dispatchAffordance(event),
+    (event: LayoutEvent) => host?.dispatchAffordance(event),
     [host],
   );
 
   const observeNatural = useCallback(
-    (id: NodeId, el: Element) => host.observeNatural(id, el),
+    (id: NodeId, el: Element) => host?.observeNatural(id, el) ?? noBinding(),
     [host],
   );
 
   const registerPlacementControl = useCallback(
-    (id: NodeId, commit: PlacementCommit) => host.registerPlacementControl(id, commit),
+    (id: NodeId, commit: PlacementCommit) =>
+      host?.registerPlacementControl(id, commit) ?? noBinding(),
     [host],
   );
 
   const writePlacement = useCallback(
     (id: NodeId, patch: Record<string, unknown>, affordanceId: string) =>
-      host.writePlacement(id, patch, affordanceId),
+      host?.writePlacement(id, patch, affordanceId),
     [host],
   );
 
-  const observeScroll = useCallback((el: Element) => host.observeScroll(el), [host]);
+  const observeScroll = useCallback(
+    (el: Element) => host?.observeScroll(el) ?? noBinding(),
+    [host],
+  );
 
-  const setView = useCallback((view: View) => host.setView(view), [host]);
+  const setView = useCallback((view: View) => host?.setView(view), [host]);
 
-  const command = useCallback((cmd: StrategyCommand) => host.command(cmd), [host]);
+  const command = useCallback((cmd: StrategyCommand) => host?.command(cmd), [host]);
 
   const cellAt = useCallback(
-    (point: { x: number; y: number }, sourceId?: NodeId) => host.cellAt(point, sourceId),
+    (point: { x: number; y: number }, sourceId?: NodeId) => host?.cellAt(point, sourceId),
     [host],
   );
 
@@ -322,6 +345,28 @@ export function useScrollOffset(
 /** Clips a child the collapse policy holds to its rect. See `PlacedRect.collapsed`. */
 export function collapsedStyle(rect: PlacedRect): CSSProperties | undefined {
   return rect.collapsed ? { overflow: 'hidden' } : undefined;
+}
+
+/** Draw a placement in the reserved slot, centered at its own size when turned. */
+export function placedPaneStyle(rect: PlacedRect): CSSProperties {
+  const { turn } = rect;
+  return turn
+    ? {
+        position: 'absolute',
+        left: rect.x + (rect.w - turn.w) / 2,
+        top: rect.y + (rect.h - turn.h) / 2,
+        width: turn.w,
+        height: turn.h,
+        transform: `rotate(${turn.deg}deg)`,
+      }
+    : {
+        position: 'absolute',
+        left: rect.x,
+        top: rect.y,
+        width: rect.w,
+        height: rect.h,
+        ...collapsedStyle(rect),
+      };
 }
 
 /** How long a child takes to move between placements unless `settleMs` says otherwise. */

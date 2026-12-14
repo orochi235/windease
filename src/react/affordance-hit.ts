@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { readRaiseConfig } from '../container-config.js';
 import type { Affordance, NodeId } from '../index.js';
 import type { Store } from '../store.js';
 
@@ -87,4 +88,19 @@ export function hitArea(affordance: Affordance, hitPad: number, toward?: 1 | -1)
  *  before 2.3, still set so a consumer's styles keep matching until 3.0. */
 export function buryArmed(on: boolean): Record<string, string> {
   return on ? { 'data-bury-armed': 'true', 'data-join-armed': 'true' } : {};
+}
+
+/** Raise on click after the press has completed, keeping the pointer target stable. */
+export function clickRaiseHandler(store: Store, parentId: NodeId | undefined, id: NodeId) {
+  if (!parentId || readRaiseConfig(store.getNode(parentId)?.container?.config) !== 'click') {
+    return undefined;
+  }
+  return () => {
+    if (
+      store.getNodeTruth(id)?.membership?.parentId === parentId &&
+      !store.isLocked(parentId, 'arrange')
+    ) {
+      store.raise(id);
+    }
+  };
 }

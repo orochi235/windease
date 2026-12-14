@@ -106,6 +106,37 @@ describe('Store — setPinned', () => {
 });
 
 describe('Store — pinned displacement', () => {
+  it('restores a held index that survives the removal of a preceding sibling', () => {
+    const { s, z } = strip(3);
+    s.setPinned(id('p1'));
+    s.unregisterNode(id('p0'));
+    expect(order(s, z)).toEqual(['p2', 'p1']);
+    expect(s.getPinnedIndex(id('p1'))).toBe(1);
+  });
+
+  it('announces the new pin once when an explicit reorder moves it', () => {
+    const { s } = strip(4);
+    const pane = id('p2');
+    s.setPinned(pane);
+    const spy = vi.fn();
+    s.events.on('node.pinnedChanged', spy);
+    s.reorderInParent(pane, 0);
+    expect(spy).toHaveBeenCalledExactlyOnceWith({ id: pane, from: 2, to: 0 });
+    spy.mockClear();
+    s.setPinned(pane, 1);
+    expect(spy).toHaveBeenCalledExactlyOnceWith({ id: pane, from: 0, to: 1 });
+  });
+
+  it('does not disable pinning through a parent arrange lock', () => {
+    const { s, z } = strip(2);
+    s.setPinned(id('p1'));
+    s.setLock(z, { arrange: true });
+    expect(() => s.setAllowsPinning(z, false)).toThrow(LockedError);
+    expect(s.getPinnedIndex(id('p1'))).toBe(1);
+    s.setAllowsPinning(z, false, { force: true });
+    expect(s.getPinnedIndex(id('p1'))).toBeNull();
+  });
+
   it('routes a third-party reorder around a held slot', () => {
     const { s, z } = strip(4);
     s.setPinned(id('p2'));

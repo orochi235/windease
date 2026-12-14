@@ -309,7 +309,7 @@ describe('DragController — rAF throttle + cursor', () => {
     return new Promise<void>((resolve) => {
       setTimeout(() => {
         controller.drop();
-        expect(moveSpy).toHaveBeenCalledWith('src', 'tgt', 1);
+        expect(moveSpy).toHaveBeenCalledWith('src', 'tgt', 1, { clearCell: true });
         resolve();
       }, 20);
     });

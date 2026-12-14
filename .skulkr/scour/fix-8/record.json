@@ -1,0 +1,403 @@
+{
+ "run": 8,
+ "areas": [
+  {
+   "area": "core.store",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 26,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5c6930f8d593fad9550cf87f077a9ed009999dd9",
+     "defects": [
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/store.ts"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/store.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/store.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/store.ts"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/store.ts"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/store.ts"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/store.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/store.ts"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/store.ts"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/store.ts"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/store.stack.test.ts"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/store.split-into.test.ts",
+        "src/store.stack.test.ts"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/store.split-into.test.ts"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/store.split-into.test.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/store.split-into.test.ts"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/guide/09-03-hydrating-in-place.stories.mdx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D15",
+       "verdict": "not fixed",
+       "line": "[D15] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] (scour): fixed a64adb5a1c (guided)",
+       "sha": "a64adb5a1c"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] (scour): fixed a64adb5a1c (guided)",
+       "sha": "a64adb5a1c"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] (scour): fixed a64adb5a1c (guided)",
+       "sha": "a64adb5a1c"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] (scour): fixed a64adb5a1c (guided)",
+       "sha": "a64adb5a1c"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed a64adb5a1c (guided)",
+       "sha": "a64adb5a1c"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] (scour): fixed a64adb5a1c (guided)",
+       "sha": "a64adb5a1c"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] (scour): fixed a64adb5a1c (guided)",
+       "sha": "a64adb5a1c"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] (scour): fixed a64adb5a1c (guided)",
+       "sha": "a64adb5a1c"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] (scour): fixed a64adb5a1c (guided)",
+       "sha": "a64adb5a1c"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] (scour): fixed a64adb5a1c (guided)",
+       "sha": "a64adb5a1c"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] (scour): fixed a64adb5a1c (guided)",
+       "sha": "a64adb5a1c"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] (scour): fixed a64adb5a1c (guided)",
+       "sha": "a64adb5a1c"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] (scour): fixed a64adb5a1c (guided)",
+       "sha": "a64adb5a1c"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] (scour): fixed a64adb5a1c (guided)",
+       "sha": "a64adb5a1c"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed a64adb5a1c (guided)",
+       "sha": "a64adb5a1c"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour8-core.store-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 6.3022833333333335,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "de5610e56f07d6fde38cb811e4750134a86dc66a",
+     "defects": [
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/store.test.ts"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/store.test.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/history.ts",
+        "src/turn.store.test.ts"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/turn.store.test.ts"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/throttle.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts",
+        "src/container-host.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/throttle.test.ts"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/pinning.ts"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/focus/memory.test.ts"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/guide/03-01-showing-and-hiding.stories.mdx",
+        "src/guide/08-01-lifecycle.stories.mdx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] (scour): fixed a7497290ac (guided)",
+       "sha": "a7497290ac"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] (scour): fixed a7497290ac (guided)",
+       "sha": "a7497290ac"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] (scour): fixed a7497290ac (guided)",
+       "sha": "a7497290ac"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] (scour): fixed a7497290ac (guided)",
+       "sha": "a7497290ac"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed a7497290ac (guided)",
+       "sha": "a7497290ac"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed a7497290ac (guided)",
+       "sha": "a7497290ac"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] (scour): fixed a7497290ac (guided)",
+       "sha": "a7497290ac"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] (scour): fixed a7497290ac (guided)",
+       "sha": "a7497290ac"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] (scour): fixed a7497290ac (guided)",
+       "sha": "a7497290ac"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed a7497290ac (guided)",
+       "sha": "a7497290ac"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour8-core.store-b2",
+     "verify": {
+      "ok": true,
+      "files": 22,
+      "testFiles": {
+       "failed": 0,
+       "passed": 163,
+       "total": 163
+      },
+      "tip": "c62e315d2912cee91d087bbfb6a07a270ac3b664"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 7.7317833333333335,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "5c6930f8d593fad9550cf87f077a9ed009999dd9",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-14T04:55:00.842Z"
+ },
+ "started": "2026-12-14T04:48:42.678Z",
+ "verifyRefused": "2026-12-14T05:00:52.684Z",
+ "relanded": "2026-12-14T05:02:44.837Z"
+}
