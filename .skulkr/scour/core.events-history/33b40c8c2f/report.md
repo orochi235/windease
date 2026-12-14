@@ -5,7 +5,7 @@ Repeated blind reviews of the area `core.events-history` (12 files, 1359 lines) 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.28, or 40 occasions have run.
-Stopped: D38 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.13. `skulkr scour report core.events-history` rewrites this file from the ledger.
+Stopped: D64 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.17. `skulkr scour report core.events-history` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -27,6 +27,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  10 | codex  |        9 |   4 |       57 |  28 |  14 |       82.2 |   25.2 |    21.9% | $0.50 |    $0.09 |     2.1 |
 |  11 | codex  |       10 |   3 |       60 |  29 |  15 |       85.5 |   25.5 |    21.0% | $0.55 |    $0.09 |     2.6 |
 |  12 | codex  |        9 |   3 |       63 |  31 |  14 |       94.5 |   31.5 |    21.4% | $0.62 |    $0.10 |     3.0 |
+|  13 | codex  |        8 |   8 |       71 |  39 |  14 |      121.1 |   50.1 |    25.9% | $0.56 |    $0.10 |     2.4 |
+|  14 | codex  |        9 |   2 |       73 |  35 |  20 |      101.4 |   28.4 |    21.3% | $0.55 |    $0.10 |     2.3 |
+|  15 | codex  |       10 |   3 |       76 |  37 |  15 |      118.6 |   42.6 |    21.6% | $0.50 |    $0.10 |     2.0 |
+|  16 | codex  |       11 |   2 |       78 |  37 |  17 |      115.7 |   37.7 |    20.2% | $0.54 |    $0.11 |     2.4 |
+|  17 | codex  |        9 |   2 |       80 |  37 |  18 |      115.8 |   35.8 |    19.2% | $0.58 |    $0.11 |     2.5 |
 
 ## Estimates
 
@@ -35,8 +40,9 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over           | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |----------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources    | Chao2     |        12 |       63 |       12.0 |   31.5 |    21.4% |       – |
-| claude × codex | Chapman   |         – |       63 |       63.0 |    0.0 |        – |       2 |
+| codex          | Chao2     |         5 |       20 |       30.8 |   10.8 |    16.1% |       – |
+| all sources    | Chao2     |        17 |       80 |       17.0 |   35.8 |    19.2% |       – |
+| claude × codex | Chapman   |         – |       80 |       80.0 |    0.0 |        – |       2 |
 
 ## Defects
 
@@ -51,7 +57,7 @@ Each source's column counts the occasions that found the defect.
 | D5  | Replacing a listener while an emission is running can call that listener more than once in the same emission                                                | src/events.ts:30 (TypedEmitter.emit)                                                   |     2 |      0 |     4 | medium   |
 | D6  | Release commits the target even when its permission was revoked after the gesture armed, because the check is not repeated at release                       | src/gesture.ts:114 (Gesture.release)                                                   |     2 |      0 |     3 | medium   |
 | D7  | Canceling synchronously inside the commit fires onEnd twice                                                                                                 | src/gesture.ts:127 (Gesture.release)                                                   |     2 |      0 |     4 | medium   |
-| D8  | A pointer event whose propagation was stopped never reaches the window-level release fallback, so the gesture never releases                                | src/gesture-dom.ts:41 (watchRelease)                                                   |     2 |      0 |    10 | medium   |
+| D8  | A pointer event whose propagation was stopped never reaches the window-level release fallback, so the gesture never releases                                | src/gesture-dom.ts:41 (watchRelease)                                                   |     2 |      0 |    14 | medium   |
 | D9  | Pressing Escape inside a focused widget can leave the gesture active instead of canceling it                                                                | src/gesture-dom.ts:16 (cancelOnEscape)                                                 |     2 |      0 |     2 | medium   |
 | D10 | A store transaction that makes no changes still pushes a duplicate undo step and clears the redo stack                                                      | src/history.ts:80 (HistoryController.endTransaction)                                   |     2 |      0 |     4 | medium   |
 | D11 | The first-tree demo hides type errors in the copyable example shown beside it                                                                               | src/guide/demos.tsx:8 (FirstTree)                                                      |     2 |      0 |     4 | medium   |
@@ -90,7 +96,7 @@ Each source's column counts the occasions that found the defect.
 | D44 | Splitting onto a pinned sibling previews the new group in the wrong slot                                                                                    | src/layout-node-adapter.ts:161 (runStrategyForContainer)                               |     8 |      0 |     1 | medium   |
 | D45 | Split preview drops the dragged half's sticky positioning                                                                                                   | src/layout-node-adapter.ts:231 (runStrategyForContainer)                               |     8 |      0 |     3 | medium   |
 | D46 | Async machine subscriber failures become unhandled rejections                                                                                               | src/fsm.ts:65 (Machine.deliver)                                                        |     8 |      0 |     1 | medium   |
-| D47 | A split preview leaves room for a source group that the drop will prune                                                                                     | src/layout-node-adapter.ts:161 (runStrategyForContainer)                               |     8 |      0 |     1 | medium   |
+| D47 | A split preview leaves room for a source group that the drop will prune                                                                                     | src/layout-node-adapter.ts:161 (runStrategyForContainer)                               |     8 |      0 |     2 | medium   |
 | D48 | Splitting a sole child beside its own container previews that container at full size                                                                        | src/layout-node-adapter.ts:205 (runStrategyForContainer)                               |     8 |      0 |     1 | low      |
 | D49 | The core entry point re-exports the DOM reader childRectsForContainer, so the core is no longer DOM-independent                                             | src/index.ts:59 (childRectsForContainer export)                                        |     9 |      0 |     1 | low      |
 | D50 | The core entry point re-exports the browser observer observePixelRatio, so the core is no longer DOM-independent                                            | src/index.ts:297 (observePixelRatio export)                                            |     9 |      0 |     1 | low      |
@@ -101,9 +107,26 @@ Each source's column counts the occasions that found the defect.
 | D55 | An async commit is reported as successful before its target action runs                                                                                     | src/gesture.ts:18 (GestureOptions.commit)                                              |    10 |      0 |     1 | medium   |
 | D56 | Writes that pass the type checker can change a published machine's state without a transition                                                               | src/fsm.ts:27 (Machine.state)                                                          |    10 |      0 |     1 | low      |
 | D57 | The history docs promise snapshot safety but leave out container config and state that snapshots share                                                      | src/history.ts:26 (HistoryController documentation)                                    |    10 |      0 |     1 | medium   |
-| D58 | Undo and redo accept async restore callbacks, and one that settles late can erase the redo tail                                                             | src/history.ts:54 (HistoryController.undo), src/history.ts:64 (HistoryController.redo) |    11 |      0 |     1 | medium   |
+| D58 | Undo and redo accept async restore callbacks, and one that settles late can erase the redo tail                                                             | src/history.ts:54 (HistoryController.undo), src/history.ts:64 (HistoryController.redo) |    11 |      0 |     4 | medium   |
 | D59 | A split preview accepts a drop that also targets a grid cell, so it previews a split and a cell drop at once                                                | src/layout-node-adapter.ts:157 (runStrategyForContainer)                               |    11 |      0 |     1 | low      |
 | D60 | The final argument for a collapse drag has a different type from the one the docs describe                                                                  | src/layout-node-adapter.ts:150 (runStrategyForContainer)                               |    11 |      0 |     1 | low      |
 | D61 | A transaction listener that revokes the target's permission during release does not stop the cell drop from committing                                      | src/gesture.ts:140 (Gesture.release)                                                   |    12 |      0 |     1 | medium   |
 | D62 | A split preview keeps a zoom that the drop releases, so the preview differs from the committed layout                                                       | src/layout-node-adapter.ts:161 (runStrategyForContainer)                               |    12 |      0 |     1 | medium   |
 | D63 | A subscriber added during a nested transition is delivered an older transition that happened before it subscribed                                           | src/fsm.ts:63 (Machine.deliver)                                                        |    12 |      0 |     1 | low      |
+| D64 | An async gesture subscriber that rejects produces an unhandled rejection                                                                                    | src/gesture.ts:234 (Gesture.notify)                                                    |    13 |      0 |     5 | medium   |
+| D65 | An async machine entry callback that rejects produces an unhandled rejection                                                                                | src/fsm.ts:61 (Machine.send)                                                           |    13 |      0 |     5 | medium   |
+| D66 | A deferred undo wrapper around the commit silently drops the armed gesture at release                                                                       | src/gesture.ts:161 (Gesture.release)                                                   |    13 |      0 |     4 | medium   |
+| D67 | After a history reset, undo suppresses the new document's baseline step                                                                                     | src/history.ts:47 (HistoryController.push)                                             |    13 |      0 |     1 | medium   |
+| D68 | An auto-unsplit drop preview gives space to a survivor pane that the container cannot render                                                                | src/layout-node-adapter.ts:188 (projectDropChildren)                                   |    13 |      0 |     1 | medium   |
+| D69 | An auto-unsplit preview carries the survivor's old grid cell into the grandparent                                                                           | src/layout-node-adapter.ts:183 (projectDropChildren)                                   |    13 |      0 |     5 | medium   |
+| D70 | Drop previews remove the reveal handles of unrelated hidden panes                                                                                           | src/layout-node-adapter.ts:288 (runStrategyForContainer)                               |    13 |      0 |     3 | low      |
+| D71 | An insert preview into a stack ignores the stack's show-dropped policy                                                                                      | src/layout-node-adapter.ts:289 (runStrategyForContainer)                               |    13 |      0 |     4 | medium   |
+| D72 | A machine subscriber that is unsubscribed during a delivery is still called for that transition                                                             | src/fsm.ts:74 (Machine.deliver)                                                        |    14 |      0 |     2 | low      |
+| D73 | Canceling a gesture inside a nested notification can deliver an outdated idle notification to subscribers                                                   | src/gesture.ts:232 (Gesture.notify)                                                    |    14 |      0 |     1 | low      |
+| D74 | Clearing history from inside the equality callback during commit lets the commit bring back an entry that was just cleared                                  | src/history.ts:131 (HistoryController.commit)                                          |    15 |      0 |     1 | low      |
+| D75 | An async undo wrapper around the gesture's release can reject, and nothing handles that rejection                                                           | src/gesture.ts:161 (Gesture.release)                                                   |    15 |      0 |     2 | medium   |
+| D76 | An async gesture commit can still write its change after release has already reported the gesture as canceled                                               | src/gesture.ts:19 (GestureOptions.commit)                                              |    15 |      0 |     2 | medium   |
+| D77 | Release checks the target's permission twice before a normal commit                                                                                         | src/gesture.ts:156 (Gesture.release)                                                   |    16 |      0 |     1 | medium   |
+| D78 | The first-tree demo overflows narrow guide viewports                                                                                                        | src/guide/demos.tsx:17 (FirstTree)                                                     |    16 |      0 |     1 | low      |
+| D79 | A subscriber can commit an armed target before that target's arm callback has fired                                                                         | src/gesture.ts:119 (Gesture.offer)                                                     |    17 |      0 |     1 | low      |
+| D80 | An insert preview makes room for the dragged pane in the layout but does not render the pane                                                                | src/layout-node-adapter.ts:292 (runStrategyForContainer)                               |    17 |      0 |     1 | medium   |

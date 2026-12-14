@@ -146,6 +146,61 @@
    "at": "2026-12-14T18:22:12.301Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.5615115,
+   "minutes": 2.4424333333333332,
+   "at": "2026-12-14T19:28:06.433Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.5486266,
+   "minutes": 2.2776833333333335,
+   "at": "2026-12-14T19:30:23.373Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5021184,
+   "minutes": 1.9712500000000002,
+   "at": "2026-12-14T19:32:21.896Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.5397271,
+   "minutes": 2.4102333333333332,
+   "at": "2026-12-14T19:34:46.786Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.5835174,
+   "minutes": 2.5349,
+   "at": "2026-12-14T19:37:19.095Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -368,7 +423,11 @@
     9,
     10,
     11,
-    12
+    12,
+    14,
+    15,
+    16,
+    17
    ],
    "sources": {
     "codex": [
@@ -381,13 +440,18 @@
      9,
      10,
      11,
-     12
+     12,
+     14,
+     15,
+     16,
+     17
     ]
    },
    "fix": [
     "src/dnd/DragController.ts",
     "src/gesture-dom.ts",
-    "src/react/dnd/pointerDrag.ts"
+    "src/react/dnd/pointerDrag.ts",
+    "README.md"
    ]
   },
   {
@@ -1278,11 +1342,13 @@
    "confidence": "sure",
    "firstOccasion": 8,
    "sightings": [
-    8
+    8,
+    15
    ],
    "sources": {
     "codex": [
-     8
+     8,
+     15
     ]
    }
   },
@@ -1523,11 +1589,17 @@
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11
+    11,
+    14,
+    15,
+    16
    ],
    "sources": {
     "codex": [
-     11
+     11,
+     14,
+     15,
+     16
     ]
    }
   },
@@ -1632,13 +1704,417 @@
      12
     ]
    }
+  },
+  {
+   "id": "D64",
+   "claim": "An async gesture subscriber that rejects produces an unhandled rejection",
+   "where": "src/gesture.ts:234 (Gesture.notify)",
+   "severity": "medium",
+   "scenario": "A consumer subscribes with an async callback to persist the final gesture state. The persistence call rejects after release. The subscriber call returned normally with a promise, so the catch never sees the failure and the host receives an unhandled rejection instead of the subscriber-failure trace.",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "size": "function",
+   "cause": "subscriber return value discarded",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "An async machine entry callback that rejects produces an unhandled rejection",
+   "where": "src/fsm.ts:61 (Machine.send)",
+   "severity": "medium",
+   "scenario": "A custom machine enters a saving state with an async onEnter callback that awaits a request. The callback typechecks and the request fails. send reports success and the rejection escapes to the host, whereas a synchronous entry failure reaches the caller of send and async subscriber failures are handled.",
+   "fix": [
+    "src/fsm.ts"
+   ],
+   "size": "function",
+   "cause": "entry callback return value discarded",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "A deferred undo wrapper around the commit silently drops the armed gesture at release",
+   "where": "src/gesture.ts:161 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A custom gesture wraps its labeled commit in an async transaction that obtains a persistence lock before calling apply. The wrapper typechecks. release sees committed as false and ends the gesture as canceled, then apply sees the idle generation and drops the permitted commit when the lock arrives. A rejection from the wrapper also escapes unhandled.",
+   "fix": [
+    "src/gesture.ts",
+    "src/react/useGesture.ts"
+   ],
+   "size": "design",
+   "cause": "void transaction callback permits deferred execution",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "After a history reset, undo suppresses the new document's baseline step",
+   "where": "src/history.ts:47 (HistoryController.push)",
+   "severity": "medium",
+   "scenario": "An undo restores a document selection. A synchronous restore listener switches to a different document, calls clear(), and pushes that document's initial snapshot. clear replaces the stack, but applying still discards the seed push. After the first edit in the new document, canUndo is false because its opening snapshot is missing.",
+   "fix": [
+    "src/history.ts"
+   ],
+   "size": "function",
+   "cause": "restore suppression spans a replacement history",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "An auto-unsplit drop preview gives space to a survivor pane that the container cannot render",
+   "where": "src/layout-node-adapter.ts:188 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "In a strip, drag one pane out of a two-pane autoUnsplit group onto its grandparent. During the accepted insert preview the adapter lays out the remaining pane under its own id in the group's old slot. Container.tsx renders the current direct children plus a ghost for the dragged pane only. It has no direct-child entry for the survivor, and the existing group has lost its rect, so the survivor's slot goes blank until drop or cancel.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/react/Container.tsx"
+   ],
+   "size": "design",
+   "cause": "projected replacement identity absent from render entries",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "An auto-unsplit preview carries the survivor's old grid cell into the grandparent",
+   "where": "src/layout-node-adapter.ts:183 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "A grid nested in another grid has autoUnsplit enabled, an explicitly celled survivor, and a wrapper that flows in the outer grid. Split the other pane onto a sibling in the outer grid with layout previews enabled. The projection gives the survivor its cell from the inner grid, which can move it or displace another pane in the outer grid. The committed unsplit moves the survivor through the store, which clears its old cell before inheriting the wrapper placement.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "line",
+   "cause": "old parent-relative cell retained during projection",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Drop previews remove the reveal handles of unrelated hidden panes",
+   "where": "src/layout-node-adapter.ts:288 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "Hide a pane by dragging a neighbor seam in a strip configured with resizeMode 'neighbor' and overshoot 'hide'. Then drag a different pane over an accepted insertion seam in that strip. The hidden pane still belongs to the strip, but its reveal handle disappears until the preview ends. The strip can place the handle at the hidden pane's projected slot if the adapter supplies its hidden item and recomputes before against the projected order.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "hidden children omitted from all projected layouts",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "An insert preview into a stack ignores the stack's show-dropped policy",
+   "where": "src/layout-node-adapter.ts:289 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Move a pane from another container toward a stack configured with show 'dropped' and an existing activeId, using a body target that accepts insert drops. The projected items include the arrival, but layout receives the old activeId and withholds the arrival from placements. The same drop calls showArrival after the move, making the incoming pane active. The live layout should place the pane the drop will show.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "prospective items paired with unprojected active tab",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "A machine subscriber that is unsubscribed during a delivery is still called for that transition",
+   "where": "src/fsm.ts:74 (Machine.deliver)",
+   "severity": "low",
+   "scenario": "A machine subscriber tears down a view and calls the unsubscribe for that view’s subscriber during a hide transition → the view’s subscriber still runs on the disposed view because the membership filter already ran for the whole batch. An unsubscribe should stop callbacks that have yet to start.",
+   "size": "line",
+   "cause": "eager subscriber membership filter",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    17
+   ],
+   "sources": {
+    "codex": [
+     14,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Canceling a gesture inside a nested notification can deliver an outdated idle notification to subscribers",
+   "where": "src/gesture.ts:232 (Gesture.notify)",
+   "severity": "low",
+   "scenario": "The first subscriber handles a gesture ending by starting a queued gesture that immediately cancels, for example when its source has disappeared. The second subscriber receives that nested gesture's idle notification and then receives the original obsolete idle notification. The stale-delivery guard should stop the outer delivery after the nested gesture changes state.",
+   "size": "function",
+   "cause": "shared idle identity defeats notification guard",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "Clearing history from inside the equality callback during commit lets the commit bring back an entry that was just cleared",
+   "where": "src/history.ts:131 (HistoryController.commit)",
+   "severity": "low",
+   "scenario": "An editor's equality hook detects a document change, calls history.clear() to discard the old document's history, and returns false. The outer push resumes and inserts its in-flight snapshot into the cleared stack, so current() reports an entry the hook just invalidated.",
+   "size": "function",
+   "cause": "unchecked stack replacement during equality callback",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "An async undo wrapper around the gesture's release can reject, and nothing handles that rejection",
+   "where": "src/gesture.ts:161 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A host supplies an async undo.transact that awaits opening an undo group and then calls apply. Its signature satisfies the declared void callback type. Release immediately reports cancellation and ends the gesture, so apply later skips the commit. A failed group open also rejects unhandled. The wrapper must apply within the release and the API should enforce that requirement.",
+   "size": "design",
+   "cause": "unguarded void transaction callback",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    17
+   ],
+   "sources": {
+    "codex": [
+     15,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "An async gesture commit can still write its change after release has already reported the gesture as canceled",
+   "where": "src/gesture.ts:19 (GestureOptions.commit)",
+   "severity": "medium",
+   "scenario": "A host supplies an async commit that waits for a document update and then mutates the store. The declared void return accepts it. Release detects the promise after the callback has started, ends with cancel, and throws. The callback still mutates the store when its wait completes, after gesture teardown and outside the undo transaction. The option type should reject that callback.",
+   "size": "design",
+   "cause": "void callback type does not enforce synchronous commit",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16
+    ]
+   },
+   "fix": [
+    "src/gesture.ts"
+   ]
+  },
+  {
+   "id": "D77",
+   "claim": "Release checks the target's permission twice before a normal commit",
+   "where": "src/gesture.ts:156 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A drag target's accept policy returns true on hover and samples live state again on release. Even with no undo wrapper and no change to the armed target, the release calls the policy twice in succession. A policy that consumes a one-use approval on release passes the first call and then causes the drop to be canceled on the second. The gesture contract calls for one release check for that target.",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "size": "function",
+   "cause": "duplicate permission checks around the apply closure",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "The first-tree demo overflows narrow guide viewports",
+   "where": "src/guide/demos.tsx:17 (FirstTree)",
+   "severity": "low",
+   "scenario": "Open the guide at a 375px viewport. Chapter padding leaves even less room for the demo, but Zone turns the supplied 420px viewport into a 420px inline width. The zone and its right pane extend past the chapter's available width, so viewing both panes requires horizontal scrolling. The demo can retain its designed viewport while fitting it to the available width.",
+   "fix": [
+    "src/guide/demos.tsx"
+   ],
+   "size": "line",
+   "cause": "fixed-width root with no responsive fit",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "A subscriber can commit an armed target before that target's arm callback has fired",
+   "where": "src/gesture.ts:119 (Gesture.offer)",
+   "severity": "low",
+   "scenario": "A headless host subscribes and immediately releases when the published state becomes armed. Commit runs and onArm receives null on teardown, but it never received the target, despite the documented callback on every armed-target change.",
+   "size": "function",
+   "cause": "publishing an arm can synchronously end the gesture before reporting the arm",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "An insert preview makes room for the dragged pane in the layout but does not render the pane",
+   "where": "src/layout-node-adapter.ts:292 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Drag a sized pane from a different parent into a store-driven Container using justifiedStrategy. The adapter splices the source into the items fed to the strategy, which computes rectangles for the new row, but justifiedStrategy does not read preview or set isPreview. Container uses that flag to add the incoming pane to its render entries, so the row reflows around a blank slot even though a preview rect exists for the source.",
+   "size": "function",
+   "cause": "adapter projects a preview but leaves its status entirely to the strategy",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1359,
  "firstArea": "core_2",
- "reviewAt": "f3ca269c58cc15621038c8d5c6a384ca889569a3",
+ "reviewAt": "bfd5c159017ed7519e9ef5b01de83bb9e141ab8a",
  "fixMoves": [
   {
    "run": 19,
@@ -1652,6 +2128,13 @@
    "after": 7,
    "from": "c3840dfb6e6e7dba633eac36309716c1ab2c7899",
    "to": "7059db30ada1a6673c6d5460d54e8292462020c8",
+   "changed": true
+  },
+  {
+   "run": 51,
+   "after": 12,
+   "from": "f3ca269c58cc15621038c8d5c6a384ca889569a3",
+   "to": "44b3a402aec4da2d8b705070d011b9100e47b3ca",
    "changed": true
   }
  ],
@@ -1682,6 +2165,24 @@
    "from": "7059db30ada1a6673c6d5460d54e8292462020c8",
    "to": "f3ca269c58cc15621038c8d5c6a384ca889569a3",
    "changed": true
+  },
+  {
+   "id": "D38",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "44b3a402aec4da2d8b705070d011b9100e47b3ca",
+   "to": "bfd5c159017ed7519e9ef5b01de83bb9e141ab8a",
+   "changed": false
+  },
+  {
+   "id": "D39",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "bfd5c159017ed7519e9ef5b01de83bb9e141ab8a",
+   "to": "bfd5c159017ed7519e9ef5b01de83bb9e141ab8a",
+   "changed": false
   }
  ]
 }

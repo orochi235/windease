@@ -1,0 +1,214 @@
+{
+ "run": 67,
+ "areas": [
+  {
+   "area": "core.events-history",
+   "ledgerCommit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+   "size": 13,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f272f9dce957b1c921482cb8a6c93bd787f3e76a",
+     "defects": [
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D77",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D73",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D64",
+       "recurrent": true,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D69",
+       "recurrent": true,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D70",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D71",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D65",
+       "recurrent": true,
+       "files": [
+        "src/fsm.ts"
+       ]
+      },
+      {
+       "id": "D72",
+       "recurrent": false,
+       "files": [
+        "src/fsm.ts"
+       ]
+      },
+      {
+       "id": "D67",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D74",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/guide/demos.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] (scour): fixed 0a3c8ef1b0 (guided)",
+       "sha": "0a3c8ef1b0"
+      },
+      {
+       "id": "D77",
+       "verdict": "fixed",
+       "line": "[D77] (scour): fixed 0a3c8ef1b0 (guided)",
+       "sha": "0a3c8ef1b0"
+      },
+      {
+       "id": "D73",
+       "verdict": "fixed",
+       "line": "[D73] (scour): fixed 0a3c8ef1b0 (guided)",
+       "sha": "0a3c8ef1b0"
+      },
+      {
+       "id": "D64",
+       "verdict": "fixed",
+       "line": "[D64] (scour): fixed 0a3c8ef1b0 (guided)",
+       "sha": "0a3c8ef1b0"
+      },
+      {
+       "id": "D69",
+       "verdict": "fixed",
+       "line": "[D69] (scour): fixed 0a3c8ef1b0 (guided)",
+       "sha": "0a3c8ef1b0"
+      },
+      {
+       "id": "D70",
+       "verdict": "fixed",
+       "line": "[D70] (scour): fixed 0a3c8ef1b0 (guided)",
+       "sha": "0a3c8ef1b0"
+      },
+      {
+       "id": "D71",
+       "verdict": "fixed",
+       "line": "[D71] (scour): fixed 0a3c8ef1b0 (guided)",
+       "sha": "0a3c8ef1b0"
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] (scour): fixed 0a3c8ef1b0 (guided)",
+       "sha": "0a3c8ef1b0"
+      },
+      {
+       "id": "D65",
+       "verdict": "fixed",
+       "line": "[D65] (scour): fixed 0a3c8ef1b0 (guided)",
+       "sha": "0a3c8ef1b0"
+      },
+      {
+       "id": "D72",
+       "verdict": "fixed",
+       "line": "[D72] (scour): fixed 0a3c8ef1b0 (guided)",
+       "sha": "0a3c8ef1b0"
+      },
+      {
+       "id": "D67",
+       "verdict": "fixed",
+       "line": "[D67] (scour): fixed 0a3c8ef1b0 (guided)",
+       "sha": "0a3c8ef1b0"
+      },
+      {
+       "id": "D74",
+       "verdict": "fixed",
+       "line": "[D74] (scour): fixed 0a3c8ef1b0 (guided)",
+       "sha": "0a3c8ef1b0"
+      },
+      {
+       "id": "D78",
+       "verdict": "fixed",
+       "line": "[D78] (scour): fixed 0a3c8ef1b0 (guided)",
+       "sha": "0a3c8ef1b0"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour67-core.events-history-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "testFiles": {
+       "failed": 0,
+       "passed": 176,
+       "total": 176
+      },
+      "tip": "c310c33e10c97756bbdaa86124a3f2bf8528aca5"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 32.46918333333333,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "f272f9dce957b1c921482cb8a6c93bd787f3e76a",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T19:39:02.107Z",
+ "verifyRefused": "2026-12-14T19:44:56.533Z",
+ "relanded": "2026-12-14T20:11:30.412Z"
+}
