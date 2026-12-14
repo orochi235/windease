@@ -21,8 +21,8 @@ export function turnedExtent(w: number, h: number, deg: number): Size {
   return { w: w * cos + h * sin, h: w * sin + h * cos };
 }
 
-/** Whether `deg` turns a child at all. A child at 0° or 180° occupies its own
- *  box, so it needs no reserved extent and no `turn` on its rect. */
+/** Whether `deg` changes the drawing orientation. A half turn keeps the
+ *  same footprint and still needs turn metadata to draw the child rotated. */
 export function turns(deg: number | undefined): deg is number {
   return deg !== undefined && Number.isFinite(deg) && deg % 360 !== 0;
 }

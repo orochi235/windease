@@ -21,6 +21,7 @@ import type {
   Overflow,
   Rect,
   Size,
+  StickyInset,
 } from '../layout-types.js';
 import { trace } from '../trace.js';
 import type { ConfigSpec } from './config-check.js';
@@ -63,6 +64,8 @@ export interface Pass {
   /** Config keys this pass reads, merged into the composed strategy's spec. */
   configSpec?: ConfigSpec;
   moves: boolean;
+  /** Invert a gesture on a flat rendered affordance using its two frames. */
+  invertAffordance?(point: Point, original: Rect, shown: Rect): Point;
   apply(result: LayoutResult<string>, args: PassArgs): LayoutResult<string>;
   invert?(point: Point, args: PassArgs): Point;
 }
@@ -127,16 +130,64 @@ function mapResult(
   const emitted = new Map<string, Record<string, number>>();
   for (const [id, rect] of result.placements) {
     const next = map(rect, id);
-    placements.set(id, next.rect);
+    placements.set(id, result.sticky?.has(id) ? { ...next.rect, z: rect.z } : next.rect);
     if (next.channels) emitted.set(id, next.channels);
   }
-  const affordances: Affordance<unknown>[] = result.affordances.map((affordance) => ({
-    ...affordance,
-    rect: map(affordance.rect, affordance.id).rect,
-  }));
+  const sticky = result.sticky && mappedSticky(result.sticky, result.placements, placements);
+  const affordances: Affordance<unknown>[] = result.affordances.map((affordance) => {
+    const rect = map(affordance.rect, affordance.id).rect;
+    if (!affordance.sticky) return { ...affordance, rect };
+    const child = affordance.childId;
+    const oldPane = child ? result.placements.get(child) : undefined;
+    const pane = child ? placements.get(child) : undefined;
+    const inset = child ? sticky?.get(child) : undefined;
+    if (!oldPane || !pane || !inset)
+      return { ...affordance, rect: { ...rect, z: affordance.rect.z } };
+    const next = { ...affordance.sticky };
+    for (const axis of ['x', 'y'] as const) {
+      if (next[axis] === undefined || inset[axis] === undefined) continue;
+      const extent = axis === 'x' ? 'w' : 'h';
+      const fromEnd = oldPane[axis] + oldPane[extent] - affordance.rect[axis];
+      const scale = affordance.rect[extent] > 0 ? rect[extent] / affordance.rect[extent] : 1;
+      next[axis] = inset[axis] + pane[extent] - fromEnd * scale;
+    }
+    return { ...affordance, rect: { ...rect, z: affordance.rect.z }, sticky: next };
+  });
   const next: LayoutResult<string> = { ...result, placements, affordances };
+  if (sticky) next.sticky = sticky;
   if (emitted.size > 0) next.channels = mergeChannels(result.channels, emitted);
   return next;
+}
+
+function mappedSticky(
+  original: ReadonlyMap<string, StickyInset>,
+  before: ReadonlyMap<string, Rect>,
+  after: ReadonlyMap<string, Rect>,
+): Map<string, StickyInset> {
+  const mapped = new Map(Array.from(original, ([id, inset]) => [id, { ...inset }]));
+  for (const axis of ['x', 'y'] as const) {
+    const extent = axis === 'x' ? 'w' : 'h';
+    const groups = new Map<number, string[]>();
+    for (const [id, inset] of original) {
+      const start = inset[axis];
+      if (start === undefined || !before.has(id) || !after.has(id)) continue;
+      const group = groups.get(start) ?? [];
+      group.push(id);
+      groups.set(start, group);
+    }
+    let shift = 0;
+    for (const [start, group] of [...groups].sort(([a], [b]) => a - b)) {
+      let oldExtent = 0;
+      let newExtent = 0;
+      for (const id of group) {
+        mapped.get(id)![axis] = start + shift;
+        oldExtent = Math.max(oldExtent, before.get(id)![extent]);
+        newExtent = Math.max(newExtent, after.get(id)![extent]);
+      }
+      shift += newExtent - oldExtent;
+    }
+  }
+  return mapped;
 }
 
 // ---------------------------------------------------------------------------
@@ -193,6 +244,7 @@ function scaleAt(d: number, lens: Lens): number {
 
 /** A table-space point in screen space. */
 function project(point: Point, lens: Lens): Point & { s: number; d: number } {
+  if (point.y >= lens.h) return { ...point, s: 1, d: 0 };
   const d = depthOf(point.y, lens);
   const s = scaleAt(d, lens);
   return {
@@ -212,10 +264,10 @@ function project(point: Point, lens: Lens): Point & { s: number; d: number } {
  */
 function unproject(point: Point, lens: Lens): Point {
   const { h, c, vx, vy } = lens;
-  if (h <= 0 || c === 0) return { x: point.x, y: point.y };
+  if (h <= 0 || c === 0 || point.y >= h) return { x: point.x, y: point.y };
   const denominator = h + c * (point.y - vy);
   // The one point with no preimage: the horizon's own vanishing line.
-  if (Math.abs(denominator) < 1e-9) return { x: point.x, y: point.y };
+  if (denominator <= 1e-9) return { x: point.x, y: point.y };
   const y = (h * (1 + c) * (point.y - vy) + h * vy) / denominator;
   const s = scaleAt(depthOf(y, lens), lens);
   return { x: vx + (point.x - vx) / s, y };
@@ -248,11 +300,11 @@ export function tilt(camera: Camera = {}): Pass {
       }
       const next = mapResult(result, (rect) => {
         const near = project({ x: rect.x, y: rect.y + rect.h }, lens);
-        const far = scaleAt(depthOf(rect.y, lens), lens);
+        const far = project({ x: rect.x, y: rect.y }, lens).s;
         const w = rect.w * near.s;
         const h = rect.h * near.s;
         return {
-          rect: { x: near.x, y: near.y - h, z: clamp01(near.d), w, h },
+          rect: { ...rect, x: near.x, y: near.y - h, z: clamp01(near.d), w, h },
           channels: { scale: near.s, keystone: near.s > 0 ? far / near.s : 1 },
         };
       });
@@ -264,6 +316,12 @@ export function tilt(camera: Camera = {}): Pass {
     },
     invert(point, args) {
       return unproject(point, lensOf(camera, args));
+    },
+    invertAffordance(point, original, shown) {
+      return {
+        x: shown.w > 0 ? original.x + (point.x - shown.x) * (original.w / shown.w) : point.x,
+        y: shown.h > 0 ? original.y + (point.y - shown.y) * (original.h / shown.h) : point.y,
+      };
     },
   };
 }
@@ -374,12 +432,16 @@ export function swell(options: SwellOptions = {}): Pass {
         const scale = 1 + field.k * focus;
         const w = rect.w * scale;
         const h = rect.h * scale;
-        const nextMain = swellMain(main, field);
+        const extent = field.axis === 'x' ? rect.w : rect.h;
+        const start = swellMain(main - extent / 2, field);
+        const end = swellMain(main + extent / 2, field);
         const nextCross = cross - field.lift * focus;
-        const centerX = field.axis === 'x' ? nextMain : nextCross;
-        const centerY = field.axis === 'x' ? nextCross : nextMain;
+        const shown =
+          field.axis === 'x'
+            ? { x: start, y: nextCross - h / 2, w: end - start, h }
+            : { x: nextCross - w / 2, y: start, w, h: end - start };
         return {
-          rect: { x: centerX - w / 2, y: centerY - h / 2, z: rect.z, w, h },
+          rect: { ...rect, ...shown },
           channels: { focus, lift: field.lift * focus },
         };
       });
@@ -479,12 +541,16 @@ function pointersFor(
 }
 
 /** `point` carried from screen space back to the base strategy's table space. */
-function invertPoint(passes: Pass[], point: Point, args: PassArgs): Point {
+function invertPoint(passes: Pass[], point: Point, args: PassArgs, frames?: Rect[]): Point {
   const pointers = pointersFor(passes, args.pointer, args);
   let at = point;
   for (let i = passes.length - 1; i >= 0; i--) {
     const pass = passes[i];
-    if (pass?.invert) at = pass.invert(at, { ...args, pointer: pointers[i + 1] });
+    const original = frames?.[i];
+    const shown = frames?.[i + 1];
+    if (pass?.invertAffordance && original && shown)
+      at = pass.invertAffordance(at, original, shown);
+    else if (pass?.invert) at = pass.invert(at, { ...args, pointer: pointers[i + 1] });
   }
   return at;
 }
@@ -497,21 +563,42 @@ function invertPoint(passes: Pass[], point: Point, args: PassArgs): Point {
  * the delta passes through — which is what a keyboard-synthesized drag wants,
  * its units being the strategy's own.
  */
-function invertEvent(passes: Pass[], event: LayoutEvent, args: PassArgs): LayoutEvent {
-  const { point, dx, dy } = event.payload;
+function invertEvent(
+  passes: Pass[],
+  event: LayoutEvent,
+  args: PassArgs,
+  frames?: Rect[],
+): LayoutEvent {
+  const { point, dx, dy, grabOffset } = event.payload;
   if (!point) return event;
-  // A drag's own point is where the pointer is, and it is the only pointer a
-  // gesture context carries — `swell` fixes the cursor, so reading it here is
-  // exact rather than an approximation.
-  const at: PassArgs = { ...args, pointer: args.pointer ?? point };
-  const to = invertPoint(passes, point, at);
+  const at: PassArgs = { ...args, pointer: args.pointer ?? event.layoutPointer };
+  const to = invertPoint(passes, point, at, frames);
   const payload: LayoutEvent['payload'] = { point: to };
+  if (grabOffset) {
+    const center = invertPoint(
+      passes,
+      { x: point.x - grabOffset.x, y: point.y - grabOffset.y },
+      at,
+      frames,
+    );
+    payload.grabOffset = { x: to.x - center.x, y: to.y - center.y };
+  }
   if (dx !== undefined || dy !== undefined) {
-    const from = invertPoint(passes, { x: point.x - (dx ?? 0), y: point.y - (dy ?? 0) }, at);
-    if (dx !== undefined) payload.dx = to.x - from.x;
-    if (dy !== undefined) payload.dy = to.y - from.y;
+    const from = invertPoint(
+      passes,
+      { x: point.x - (dx ?? 0), y: point.y - (dy ?? 0) },
+      at,
+      frames,
+    );
+    if (dx !== undefined || Math.abs(to.x - from.x) > 1e-9) payload.dx = to.x - from.x;
+    if (dy !== undefined || Math.abs(to.y - from.y) > 1e-9) payload.dy = to.y - from.y;
   }
   return { ...event, payload };
+}
+
+const WARPED_AFFORDANCE = Symbol('warpedAffordance');
+interface WarpedAffordance extends Affordance {
+  [WARPED_AFFORDANCE]?: { original: Affordance; frames: Rect[] };
 }
 
 /**
@@ -603,12 +690,34 @@ export function warp<TState, TMeta = unknown>(
       ...(input.pointer ? { pointer: input.pointer } : {}),
     };
     const pointers = pointersFor(passes, input.pointer, args);
-    const { pointer: _screen, ...rest } = input;
+    const { pointer: _screen, preview, ...rest } = input;
     const inner = pointers[0];
-    let result = run(inner ? { ...rest, pointer: inner } : rest);
+    let result = run({
+      ...rest,
+      ...(inner ? { pointer: inner } : {}),
+      ...(preview
+        ? { preview: { ...preview, cursor: invertPoint(passes, preview.cursor, args) } }
+        : {}),
+    });
+    const frames = new Map(
+      result.affordances.map((a) => [a.id, { original: a, frames: [a.rect] }]),
+    );
     passes.forEach((pass, i) => {
       result = pass.apply(result, { ...args, pointer: pointers[i] });
+      for (const affordance of result.affordances)
+        frames.get(affordance.id)?.frames.push(affordance.rect);
     });
+    if (movesRects && frames.size > 0) {
+      result = {
+        ...result,
+        affordances: result.affordances.map((a): WarpedAffordance => {
+          const mapped = frames.get(a.id);
+          return mapped?.frames.length === passes.length + 1
+            ? { ...a, [WARPED_AFFORDANCE]: mapped }
+            : a;
+        }),
+      };
+    }
     return movesRects ? withDeformedOverflow(result, input.container) : result;
   };
 
@@ -631,12 +740,33 @@ export function warp<TState, TMeta = unknown>(
   if (strategy.initialState) {
     composed.initialState = (items, options) => strategy.initialState?.(items, options) as TState;
   }
-  if (strategy.float) composed.float = strategy.float;
+  const float = strategy.float;
+  if (float)
+    composed.float = {
+      ...float,
+      place(input) {
+        if (!input.container) return float.place(input);
+        const args = {
+          items: input.items ?? [],
+          container: input.container,
+          state: input.state,
+          options: input.options,
+        };
+        return float.place({ ...input, at: invertPoint(passes, input.at, args) });
+      },
+    };
   Object.assign(
     composed,
     forwardInner<TState, TState>(strategy, {
-      event: (e, { items, container, state, options }) =>
-        invertEvent(passes, e, { items, container, state, options }),
+      event: (e, { items, container, state, options, affordance }) =>
+        invertEvent(
+          passes,
+          e,
+          { items, container, state, options },
+          (affordance as WarpedAffordance | undefined)?.[WARPED_AFFORDANCE]?.frames,
+        ),
+      affordance: (affordance: WarpedAffordance) =>
+        affordance[WARPED_AFFORDANCE]?.original ?? affordance,
       point: (p, { items, container, state, options }) =>
         invertPoint(passes, p, { items, container, state, options, pointer: p }),
     }),

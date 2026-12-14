@@ -28,6 +28,7 @@ export interface ViewContext<TState> {
   options: Record<string, unknown>;
   container?: Size;
   state?: TState | undefined;
+  affordance?: Affordance;
 }
 
 /**
@@ -156,7 +157,13 @@ export function forwardInner<TState, TInner>(
     out.dispatchAffordance = (dctx) => {
       if (owned(dctx.event.affordanceId)) return;
       const state = dctx.store.getContainerState(dctx.parentId) as TState | undefined;
-      const ctx = { items: dctx.items, options: dctx.options, container: dctx.container, state };
+      const ctx = {
+        items: dctx.items,
+        options: dctx.options,
+        container: dctx.container,
+        state,
+        affordance: dctx.affordance,
+      };
       const id = originalId(dctx.affordance.id);
       const affordance = id === dctx.affordance.id ? dctx.affordance : { ...dctx.affordance, id };
       const write = view.writeOptions;

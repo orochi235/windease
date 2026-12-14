@@ -217,10 +217,14 @@ const axisKey = (axis: 'x' | 'y') => (axis === 'x' ? 'w' : 'h');
 
 type Share = NonNullable<NonNullable<LayoutItem['placement']>['share']>;
 
-/** `share` with `axis` set to `v`. The other axis survives; a bare number,
- *  which names no axis, does not. */
+/** `share` with `axis` set to `v`, leaving the other axis as it was. */
 function withShare(share: unknown, axis: 'x' | 'y', v: number): Share {
-  const kept = typeof share === 'object' && share !== null ? share : {};
+  const kept =
+    typeof share === 'number'
+      ? { w: share, h: share }
+      : typeof share === 'object' && share !== null
+        ? share
+        : {};
   return { ...(kept as { w?: number; h?: number }), [axisKey(axis)]: v };
 }
 
@@ -269,12 +273,25 @@ function snapAxis(v: number, item: LayoutItem, axis: 'x' | 'y', step: number): n
  *  row's total is unchanged. */
 function stepped(items: LayoutItem[], sizes: number[], axis: 'x' | 'y', step: number): number[] {
   const out = sizes.map((v, i) => snapAxis(v, items[i]!, axis, step));
-  const drift = sizes.reduce((s, v) => s + v, 0) - out.reduce((s, v) => s + v, 0);
-  if (Math.abs(drift) > EPS && out.length > 0) {
-    let k = items.length - 1;
-    while (k >= 0 && requestedAxis(items[k]!, axis) !== undefined) k--;
-    if (k < 0) k = items.length - 1;
-    out[k] = Math.max(0, (out[k] ?? 0) + drift);
+  let drift = sizes.reduce((s, v) => s + v, 0) - out.reduce((s, v) => s + v, 0);
+  if (Math.abs(drift) <= EPS) return out;
+  const adjustable = items
+    .flatMap((item, index) => (collapseOf(item) === undefined ? [index] : []))
+    .reverse();
+  const automatic = adjustable.filter((index) => requestedAxis(items[index]!, axis) === undefined);
+  const explicit = adjustable.filter((index) => requestedAxis(items[index]!, axis) !== undefined);
+  for (const index of [...automatic, ...explicit]) {
+    const item = items[index]!;
+    const size = out[index]!;
+    const min = Math.min(sizes[index]!, effectiveMinAxis(item, axis));
+    const max = effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY;
+    const adjusted =
+      drift > 0
+        ? Math.max(size, Math.min(max, size + drift))
+        : Math.min(size, Math.max(min, size + drift));
+    out[index] = adjusted;
+    drift -= adjusted - size;
+    if (Math.abs(drift) <= EPS) break;
   }
   return out;
 }
@@ -444,6 +461,14 @@ function resolveRow(
     })),
   });
   const sizes = placedItems.map((it) => clamp.get(it.id) ?? 0);
+  if (
+    cfg.overflowMode === 'unplaced' &&
+    cfg.oversize !== 'overflow' &&
+    placedItems.length === 1 &&
+    collapseOf(placedItems[0]!) === undefined
+  ) {
+    sizes[0] = Math.min(sizes[0]!, Math.max(0, usableMain));
+  }
   const pixels = placedItems.reduce(
     (sum, it, i) => sum + (requestedAxis(it, axis) !== undefined ? (sizes[i] ?? 0) : 0),
     0,
@@ -539,7 +564,9 @@ function placedRect(item: LayoutItem, rect: Rect): PlacedRect {
   const deg = turnOf(item);
   const box = deg === undefined ? undefined : drawnBox(item);
   if (box === undefined || deg === undefined) return rect;
-  return { ...rect, turn: { deg, w: box.w, h: box.h } };
+  const drawn = turnedExtent(box.w, box.h, deg);
+  const scale = Math.min(1, rect.w / drawn.w, rect.h / drawn.h);
+  return { ...rect, turn: { deg, w: box.w * scale, h: box.h * scale } };
 }
 
 /** What a child of a hint-sized row asks for: its preferredSize, else the
@@ -621,8 +648,12 @@ function revealHandles(
     const peers = slots.filter((s) => s === slot).length;
     const nth = slots.slice(0, i).filter((s) => s === slot).length;
     let at: number;
+    let thickness = SEAM_SIZE;
     let direction: 1 | -1 = 1;
-    if (slot !== -1) {
+    if (placed.length === 0) {
+      thickness = Math.min(SEAM_SIZE, Math.max(0, main - 2 * padding) / peers);
+      at = padding + thickness * nth;
+    } else if (slot !== -1) {
       at = starts[slot]! + (slot > 0 ? Math.max(0, SEAM_SIZE / 2 - gap) : 0) + SEAM_SIZE * nth;
     } else if (end + SEAM_SIZE * peers <= main - padding) {
       at = end + SEAM_SIZE * nth;
@@ -635,8 +666,8 @@ function revealHandles(
       kind: axis === 'x' ? 'resize-x' : 'resize-y',
       rect:
         axis === 'x'
-          ? { x: at, y: padding, z: 0, w: SEAM_SIZE, h: cross }
-          : { x: padding, y: at, z: 0, w: cross, h: SEAM_SIZE },
+          ? { x: at, y: padding, z: 0, w: thickness, h: cross }
+          : { x: padding, y: at, z: 0, w: cross, h: thickness },
       cursor: axis === 'x' ? 'ew-resize' : 'ns-resize',
       label: 'show',
       childId: h.id,
@@ -924,8 +955,7 @@ const DEFAULT_PEEK = 24;
 
 /**
  * The step `overflowMode: 'overlap'` puts between panes so `sizes` fit `main`,
- * or undefined when the row already fits and nothing needs to slide. Negative
- * by construction: it is what `justified` would have called `spacing`.
+ * or undefined when the row already fits and nothing needs to slide.
  *
  * The floor is per pane rather than per row — a pane must keep `peek` of
  * itself showing, and the tightest pane is the one that binds.
@@ -935,7 +965,7 @@ function overlapSpacing(cfg: StripConfig, sizes: number[], usableMain: number): 
   const total = sizes.reduce((sum, v) => sum + v, 0);
   if (total <= usableMain + PACK_EPSILON) return undefined;
   // The last pane is never covered, so only the first n-1 steps can shrink.
-  const fit = (usableMain - total) / (sizes.length - 1);
+  const fit = (cfg.gap ?? 0) + (usableMain - total) / (sizes.length - 1);
   const smallest = Math.min(...sizes.slice(0, -1));
   const asked = cfg.peek;
   const peek =
@@ -1074,7 +1104,14 @@ function placedOf(
     used += need;
     placed.push(item);
   }
-  return { placed, unplaced, shut };
+  const retained = new Set(placed);
+  const before = [0];
+  for (const item of open) before.push((before.at(-1) ?? 0) + Number(retained.has(item)));
+  return {
+    placed,
+    unplaced,
+    shut: shut.map((entry) => ({ ...entry, before: before[entry.before] ?? placed.length })),
+  };
 }
 
 /**
@@ -1108,6 +1145,7 @@ export const stripStrategy: LayoutStrategy<void, string> = {
     oversize: ['clamp', 'overflow'],
     peek: 'number',
     justify: ['start', 'center', 'end', 'between'],
+    crossAlign: ['stretch', 'center', 'start', 'end'],
   },
   canAccept(items, options): boolean {
     const cap = readCount((options as StripConfig).maxItems);
@@ -1281,9 +1319,7 @@ export const stripStrategy: LayoutStrategy<void, string> = {
     // Children hold their constraints and the row grows past the container
     // rather than crushing them; say so instead of leaving it to be noticed.
     const consumed =
-      sizes.reduce((sum, v) => sum + v, 0) +
-      (overlapped ?? gap) * Math.max(0, placedItems.length - 1) +
-      2 * padding;
+      starts.reduce((end, at, index) => Math.max(end, at + sizes[index]!), padding) + padding;
     const excess = consumed - main;
     if (excess > PACK_EPSILON)
       result.overflow = axis === 'x' ? { w: excess, h: 0 } : { w: 0, h: excess };
@@ -1315,7 +1351,10 @@ export const stripStrategy: LayoutStrategy<void, string> = {
     const sizes = mainSizes(placedItems, cfg, axis, usableMain);
     const index = placedItems.indexOf(item);
     const step = stepOf(cfg);
-    const want = steppedTarget(cfg, sizes, index, axis, usableMain, delta, event.payload.point);
+    const { point, grabOffset } = event.payload;
+    const centered =
+      point && grabOffset ? { x: point.x - grabOffset.x, y: point.y - grabOffset.y } : point;
+    const want = steppedTarget(cfg, sizes, index, axis, usableMain, delta, centered);
 
     if (cfg.resizeMode === 'neighbor') {
       const next = placedItems[index + 1];
@@ -1388,7 +1427,10 @@ export const stripStrategy: LayoutStrategy<void, string> = {
       .reduce((s, it) => s + effectiveMinAxis(it, axis), 0);
     // A sibling ceiling tighter than this child's own min must not win: floor
     // last, so the row overflows rather than writing a size the child forbids.
-    const ceiling = usableMain - otherMinSum;
+    const ceiling =
+      cfg.overflowMode === 'scroll'
+        ? (max ?? Math.max(base, usableMain - otherMinSum))
+        : usableMain - otherMinSum;
     const sizeFor = (grow: number): number => {
       let v = step === undefined ? base + grow : Math.round((base + grow) / step) * step;
       if (v > ceiling) v = down(ceiling);
