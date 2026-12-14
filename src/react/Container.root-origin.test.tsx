@@ -1,11 +1,12 @@
 import { act, render } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { StrictMode, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GeometrySource } from '../index.js';
-import { asNodeId, createNode, Store, stripStrategy } from '../index.js';
+import { asNodeId, createNode, type NodeId, type Rect, Store, stripStrategy } from '../index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { Container } from './Container.js';
 import { GeometryProvider, useGeometrySource } from './focus/useGeometrySource.js';
+import { usePublishGeometry } from './focus/usePublishGeometry.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
@@ -107,7 +108,7 @@ interface Mounted {
 function mountStore(
   store: Store,
   containerIds: string[],
-  opts: { strict?: boolean } = {},
+  opts: { strict?: boolean; withoutChrome?: boolean } = {},
 ): Mounted {
   let geometry: GeometrySource | null = null;
   // Ids can repeat — one root rendered twice is a case under test — so a key
@@ -122,7 +123,7 @@ function mountStore(
               <Container
                 key={entry.key}
                 parentId={asNodeId(entry.id)}
-                chrome={{}}
+                {...(opts.withoutChrome ? {} : { chrome: {} })}
                 viewport={{ w: 100, h: 200 }}
               />
             ))}
@@ -289,6 +290,25 @@ describe('root container origins', () => {
     expect(geometry.rectOf(asNodeId('left'))).toEqual({ x: 20, y: 5, z: 0, w: 60, h: 150 });
   });
 
+  it('updates child geometry when a border moves without moving the root box', async () => {
+    stubRects({ left: { x: 40, y: 10, w: 100, h: 200 } });
+    const { geometry } = mount(['left']);
+    const pane = asNodeId('left-a');
+    expect(geometry.rectOf(pane)?.x).toBe(40);
+    const root = document.querySelector<HTMLElement>('[data-node-container="left"]')!;
+    root.style.borderLeft = '16px solid';
+    await inFrame(() => window.dispatchEvent(new Event('resize')));
+    expect(geometry.rectOf(asNodeId('left'))?.x).toBe(40);
+    expect(geometry.rectOf(pane)?.x).toBe(56);
+  });
+
+  it('does not offer child focus geometry from a layout-only Container', () => {
+    stubRects({ left: { x: 40, y: 10, w: 100, h: 200 } });
+    const { geometry } = mountStore(makeStore(['left']), ['left'], { withoutChrome: true });
+    expect(geometry.rectOf(asNodeId('left'))?.x).toBe(40);
+    expect(geometry.rectOf(asNodeId('left-a'))).toBeNull();
+  });
+
   it('stops listening once the root unmounts', () => {
     // React nulls the ref on unmount, so a leaked listener would still measure
     // nothing — the removal itself is what has to be asserted.
@@ -427,4 +447,54 @@ describe('root container origins', () => {
     expect(geometry.rectOf(asNodeId('left'))).not.toBeNull();
     expect(traces.matching(/overwriting another container's rect/).length).toBeGreaterThan(0);
   });
+});
+
+function PublishFixture({
+  id,
+  child,
+  place,
+}: {
+  id: NodeId;
+  child: NodeId;
+  place?: Rect | undefined;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  usePublishGeometry(id, ref, {
+    placements: new Map(place ? [[child, place]] : []),
+    scroll: { x: 0, y: 0 },
+  });
+  return <div ref={ref} data-node-container={id} />;
+}
+
+it('keeps fractional updates and rejects foreign drag-preview geometry', () => {
+  const source = asNodeId('source');
+  const target = asNodeId('target');
+  const pane = asNodeId('source-a');
+  const store = makeStore([source, target]);
+  let geometry: GeometrySource | undefined;
+  const tree = (place: Rect, preview = false) => (
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={source} child={pane} place={place} />
+        <PublishFixture
+          id={target}
+          child={pane}
+          place={preview ? { x: 200, y: 0, w: 50, h: 50, z: 0 } : undefined}
+        />
+        <Probe
+          onSource={(value) => {
+            geometry = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>
+  );
+  const initial = { x: 10, y: 0, w: 1.2, h: 80, z: 0 };
+  const { rerender } = render(tree(initial));
+  expect(geometry!.rectOf(pane)).toEqual(initial);
+  const changed = { ...initial, x: 10.4, w: 0.8 };
+  rerender(tree(changed, true));
+  expect(geometry!.rectOf(pane)).toEqual(changed);
+  rerender(tree(changed));
+  expect(geometry!.rectOf(pane)).toEqual(changed);
 });

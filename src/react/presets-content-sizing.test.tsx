@@ -108,6 +108,35 @@ describe('content sizing in the declarative path', () => {
     expect(getByTestId('decorated').parentElement?.style.height).toBe('66px');
   });
 
+  it('remeasures decoration when inner content does not resize', async () => {
+    installRO({ a: 60 });
+    const store = new Store();
+    const withPadding = (padding: number) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Zone
+            id={Z}
+            strategyId="strip"
+            config={{ axis: 'y', fill: true }}
+            viewport={{ w: 200, h: 400 }}
+          >
+            <Panel
+              id={A}
+              hints={{ sizing: { h: 'content' } }}
+              style={{ padding }}
+              data-testid="a"
+            />
+            <Panel id={B} />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { rerender, getByTestId } = render(withPadding(2));
+    expect(getByTestId('a').parentElement?.style.height).toBe('64px');
+    rerender(withPadding(12));
+    await waitFor(() => expect(getByTestId('a').parentElement?.style.height).toBe('84px'));
+  });
+
   it('leaves a panel that asked for nothing unmeasured', () => {
     const store = new Store();
     const { getByTestId } = render(tree(store));
