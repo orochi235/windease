@@ -79,7 +79,7 @@ describe('StrategyRegistryProvider', () => {
   });
 
   it('preserves the committed registry through an interrupted strategy change', () => {
-    const committed: unknown[] = [];
+    const committed: { registry: unknown; tick: number }[] = [];
     const suspended = vi.fn();
     const pending = new Promise<never>(() => {});
     let start = () => {};
@@ -87,7 +87,7 @@ describe('StrategyRegistryProvider', () => {
     function Probe({ alternate, tick }: { alternate: boolean; tick: number }) {
       const current = useStrategyRegistry();
       useLayoutEffect(() => {
-        committed.push(current);
+        committed.push({ registry: current, tick });
       }, [current, tick]);
       if (alternate) {
         suspended();
@@ -120,7 +120,8 @@ describe('StrategyRegistryProvider', () => {
     expect(suspended).toHaveBeenCalled();
     act(() => interrupt());
     expect(committed).toHaveLength(2);
-    expect(committed[1]).toBe(committed[0]);
+    expect(committed.map(({ tick }) => tick)).toEqual([0, 1]);
+    expect(committed[1]?.registry).toBe(committed[0]?.registry);
   });
 
   it('does not destroy the container host when an ancestor re-renders', () => {
