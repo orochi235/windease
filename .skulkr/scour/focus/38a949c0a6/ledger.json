@@ -64,6 +64,39 @@
    "at": "2026-12-14T20:32:34.996Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.38718529999999995,
+   "minutes": 2.24645,
+   "at": "2026-12-14T21:24:31.155Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4445786,
+   "minutes": 2.6895333333333333,
+   "at": "2026-12-14T21:27:13.017Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.2652148,
+   "minutes": 1.4943666666666666,
+   "at": "2026-12-14T21:28:43.732Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -231,18 +264,21 @@
    "scenario": "Hide a group without hiding each child, then have a navigation or successor policy return the id of one of its still-lifecycle-visible children, such as a stale remembered target. The answer passes validation and the store focuses a pane whose wrapper cannot be reached. The navigation resolver's tree walk excludes the same subtree.",
    "fix": [
     "src/focus/resolve.ts",
-    "src/store.ts"
+    "src/store.ts",
+    "src/focus/navigable.ts"
    ],
    "size": "function",
    "cause": "local lifecycle checked without ancestor visibility",
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
-    1
+    1,
+    6
    ],
    "sources": {
     "codex": [
-     1
+     1,
+     6
     ]
    }
   },
@@ -438,11 +474,13 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2
+    2,
+    7
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     7
     ]
    }
   },
@@ -834,11 +872,314 @@
      5
     ]
    }
+  },
+  {
+   "id": "D33",
+   "claim": "A focus change made inside a transaction lets the automatic raise that follows it be announced as a pane move",
+   "where": "src/focus/announcer.ts:84 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "In a container configured with raise: 'focus', call store.transact(() => store.focusNode(a), 'select') while a is the first of two panes. The automatic raise says that a moved to position 2 of 2, even though the same focus change outside the outer transaction is intentionally silent.",
+   "fix": [
+    "src/store/focus/focus.ts",
+    "src/store/events.ts",
+    "src/focus/announcer.ts"
+   ],
+   "size": "design",
+   "cause": "automatic raises are identified by the outer transaction label, and nested transactions do not emit begin events",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Directional or policy overrides can move focus to a collapsed pane",
+   "where": "src/focus/resolve.ts:131 (builtinResolve), src/focus/resolve.ts:206 (resolveNavigation)",
+   "severity": "medium",
+   "scenario": "A strip holds an empty focus-capable panel at a 24 px collapsed extent and geometry reports isCollapsed(panel) as true. A strategy hook or navigation policy returning that panel wins because it has a visible lifecycle and measurable rect. The built-in geometric search skips the same collapsed pane and can reach an open pane further along the row.",
+   "fix": [
+    "src/focus/navigable.ts",
+    "src/focus/resolve.ts"
+   ],
+   "size": "function",
+   "cause": "override validation omits the geometry source's collapse state",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Closing a pane picks a successor that skips the children of the neighboring group",
+   "where": "src/focus/successor.ts:96 (chooseSuccessor)",
+   "severity": "medium",
+   "scenario": "A focusable panel P uses strip layout for its direct children, focused editor A and non-focusable group G with one visible editor B. Hide or close A. With the ordinary strip's lack of a shownChildren query, the direct sibling check rejects G and the nested sibling search never runs. Focus goes to P instead of B, even though shown sibling descendants are supposed to precede the parent.",
+   "fix": [
+    "src/focus/successor.ts"
+   ],
+   "size": "function",
+   "cause": "descendant fallback requires an optional strategy visibility set",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Succession gives up instead of searching further when the local candidate is on a withheld tab",
+   "where": "src/focus/successor.ts:88, src/focus/successor.ts:114 (chooseSuccessor)",
+   "severity": "medium",
+   "scenario": "A stack shows tab T, which contains focused editor A and sibling B. The host changes activeId to another tab with a visible editor C and closes A in the same transaction, without a separate focus call. The local search returns B from T. The store checks the full ancestry, rejects B because T is now withheld, and leaves focus null without trying C. The same early return can occur for T itself when T is focusable and has no remaining children.",
+   "fix": [
+    "src/focus/successor.ts"
+   ],
+   "size": "function",
+   "cause": "local candidates are returned after a partial visibility check and caller rejection has no fallback search",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "visibleOrder counts collapsed siblings, so reorder announcements give the wrong position and total and announce moves that leave the visible position unchanged",
+   "where": "src/focus/announcer.ts:33 (visibleOrder)",
+   "severity": "low",
+   "scenario": "A strip contains focused A followed by an empty focusable dock held at 24 px and then open B. The binding reports a rect and isCollapsed(dock) = true. Reorder A across only the dock. The announcement says A moved to position 2 of 3, although the navigable order is still A then B. This should be silent like a reorder across a hidden sibling.",
+   "fix": [
+    "src/focus/navigable.ts",
+    "src/focus/announcer.ts"
+   ],
+   "size": "function",
+   "cause": "position filtering treats a measurable collapsed rail as reachable",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Descendants stay navigable after their parent loses its placement",
+   "where": "src/focus/navigable.ts:43 (navigableLeaves)",
+   "severity": "medium",
+   "scenario": "Switch a stack away from a tab containing a nested strip. During geometry publication the old tab's rect can be removed by the parent before the nested binding clears its descendants' old rects. The traversal interprets the missing tab rect as permission to descend and still returns those offscreen panes for arrows or F6. A zero-size tab rect already excludes the same subtree.",
+   "fix": [
+    "src/focus/types.ts"
+   ],
+   "size": "design",
+   "cause": "null geometry conflates an unplaced container with one the host does not measure",
+   "confidence": "likely",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "A move into a stack announces a position that the outgoing tab occupies",
+   "where": "src/focus/announcer.ts:76 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Move focused Editor to the end of a stack configured with show: 'dropped' that currently displays Search. At node.moved, Search still has the stack's placed rect, while Editor is counted unconditionally. The live region says \"Editor moved to Stack, position 2 of 2\" although Editor replaces Search and is the sole placed child. The move event precedes showArrival, and the React binding publishes its geometry on render.",
+   "size": "design",
+   "cause": "new child order combined with pre-move layout",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Next/previous navigation cannot start from a focused recursive panel",
+   "where": "src/focus/resolve.ts:142 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "A row contains a focusable recursive panel A with a visible child, followed by focusable sibling B. A host calls focusNode(A), then requests next from A. siblingsOf filters A out because it has a child, so indexOf returns -1 and the request stops despite B being the next navigable sibling. First and last can still resolve candidates from the same source.",
+   "size": "function",
+   "cause": "source position looked up in destination-only list",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "src/focus/resolve.ts"
+   ]
+  },
+  {
+   "id": "D41",
+   "claim": "Focus succession can enter a member group that has never been shown",
+   "where": "src/focus/successor.ts:60 (firstLeafDepthFirst), src/focus/successor.ts:19 (isFocusable)",
+   "severity": "medium",
+   "scenario": "Use the mounted-group setup covered by navigable.test.ts, with a registered member group that has never been shown and a shown child inside it. Place that branch before a root with a visible focusable pane. When focus leaves a third root, the depth-first successor search enters the unshown group because it has childOrder entries and focuses its child. Navigation excludes that group because the mounted-container exception applies only to roots. A visible candidate elsewhere should win.",
+   "size": "function",
+   "cause": "mounted-root rendering exception applied to member containers",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "The automatic raise after succession can leave the chosen stack successor behind another tab",
+   "where": "src/focus/successor.ts:87 (chooseSuccessor)",
+   "severity": "medium",
+   "scenario": "A stack has visible children A, B, C in that order, no explicit activeId, and raise: 'focus'. A is showing and has focus, which can be set with restoreFocus without raising. Unregister A. Succession filters A out and correctly predicts B will show, then focuses B before unregister removes A. The automatic raise moves B after C. Once A is removed, the stack shows C while the store focuses withheld B.",
+   "fix": [
+    "src/store/focus/succession.ts",
+    "src/store/focus/focus.ts"
+   ],
+   "size": "design",
+   "cause": "successor focus reorders the stack after visibility prediction",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Focus succession picks a collapsed, zero-width dock over a visible pane",
+   "where": "src/focus/successor.ts:88 (chooseSuccessor)",
+   "severity": "medium",
+   "scenario": "A strip with collapse() contains focused Editor, an empty focusable Dock held at zero width, and visible Preview. Hide Editor. The direct-sibling search accepts Dock because it is lifecycle-visible and focusable, though strip lays it out at zero width and navigableLeaves excludes it. The store focuses the invisible Dock instead of continuing to Preview.",
+   "size": "design",
+   "cause": "successor eligibility ignores zero-extent collapse",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "src/focus/successor.ts"
+   ]
+  },
+  {
+   "id": "D44",
+   "claim": "Accessible-name lookup treats an empty-string parent id as absent and searches root nodes instead of that parent's children",
+   "where": "src/focus/name.ts:26 (nameIn)",
+   "severity": "low",
+   "scenario": "Register a root with asNodeId('') and a visible untitled panel under it. accessibleName and announcementName return \"panel\" even though the panel has a sibling index and should be named \"panel 1\". The public ID factory accepts this string and the store recognizes it as a parent ID.",
+   "fix": [
+    "src/focus/name.ts"
+   ],
+   "size": "line",
+   "cause": "parent ID truthiness check",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Navigation treats empty-string node ids as missing, so panes or parents with id \"\" are mishandled during resolution",
+   "where": "src/focus/resolve.ts:106, src/focus/resolve.ts:151 (builtinResolve), src/focus/resolve.ts:206 (resolveNavigation)",
+   "severity": "low",
+   "scenario": "Under a root created with asNodeId(''), arrows skip that container's strategy hook even if it explicitly refuses an arrow. Separately, an endpoint pane with ID asNodeId('') is skipped by Home or End, and a policy returning that ID bypasses validity checks even when the pane is hidden or absent. ID presence should be tested independently of its string contents.",
+   "fix": [
+    "src/focus/resolve.ts"
+   ],
+   "size": "function",
+   "cause": "node ID truthiness checks",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 470,
- "reviewAt": "2af46dfe04426bb98a2bdd86925eeb88330cd9a2",
+ "reviewAt": "901abb43d6c674b4184e196cc54da3bf32509563",
  "fixMoves": [
   {
    "run": 16,
@@ -852,6 +1193,13 @@
    "after": 5,
    "from": "f2e91a687d3f2df64726296bd828054a96e0d463",
    "to": "2af46dfe04426bb98a2bdd86925eeb88330cd9a2",
+   "changed": true
+  },
+  {
+   "run": 108,
+   "after": 5,
+   "from": "2af46dfe04426bb98a2bdd86925eeb88330cd9a2",
+   "to": "901abb43d6c674b4184e196cc54da3bf32509563",
    "changed": true
   }
  ],
