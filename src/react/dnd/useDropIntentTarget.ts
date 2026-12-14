@@ -71,7 +71,7 @@ export interface DropIntentTargetOptions {
   /** The cell under a point in the container's layout pixels, for `drop.cell`.
    *  A valid cell wins over an index. */
   cellAt?: ((point: Point, sourceId: NodeId) => LayoutCell | undefined) | undefined;
-  /** Refuse a cell drop when the pointer cannot select a valid cell. */
+  /** Require an incoming pane to pick a valid cell while preserving in-parent reorder. */
   requireCell?: boolean | undefined;
   /** The ref to the element that scrolls this container's content. A ref, not
    *  an element: `.current` is null on the first render and the effect must
@@ -388,7 +388,9 @@ export function useDropIntentTarget(
           if (cellAt && sourceId && !dropIntent) {
             const cell = cellAt(layoutContentPointIn(point, el), sourceId);
             if (cell) return { kind: 'cell', cell };
-            if (requireCell) return { kind: 'reject' };
+            if (requireCell && store.getNodeTruth(sourceId)?.membership?.parentId !== parentId) {
+              return { kind: 'reject' };
+            }
           }
           const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;
           const css = isFlow ? el.ownerDocument.defaultView?.getComputedStyle(el) : undefined;
