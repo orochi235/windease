@@ -55,9 +55,10 @@ export function desktopGeometry<TInner>(
     ...(localHidden?.length ? { hidden: localHidden } : {}),
     ...(pointer ? { pointer: flipPoint(pointer, mirror, container) } : {}),
   };
+  const insertIndex = preview ? icons.findIndex((icon) => icon.id === preview.insertId) : -1;
   const innerPreview =
-    preview && icons.some((icon) => icon.id === preview.insertId)
-      ? { ...preview, cursor: flipPoint(preview.cursor, mirror, container) }
+    preview && insertIndex !== -1
+      ? { ...preview, insertIndex, cursor: flipPoint(preview.cursor, mirror, container) }
       : undefined;
   const result: LayoutResult<string> = inner
     ? flipResult(
@@ -71,13 +72,12 @@ export function desktopGeometry<TInner>(
     icons.filter((icon) => placementOf(icon).icon !== true).map((icon) => icon.id),
   );
   const shaded = new Set([...projected].filter((id) => !result.placements.has(id)));
-  const placed = placeWindows(
-    shaded.size === 0
-      ? windows
-      : items.filter((item) => shaded.has(item.id) || windows.includes(item)),
-    cfg,
-    container,
-  );
+  let windowItems = windows;
+  if (shaded.size > 0) {
+    const open = new Set(windows);
+    windowItems = items.filter((item) => shaded.has(item.id) || open.has(item));
+  }
+  const placed = placeWindows(windowItems, cfg, container);
   return { icons, result, projected, shaded, placed };
 }
 

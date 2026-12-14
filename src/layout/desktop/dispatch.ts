@@ -17,7 +17,7 @@ import {
   DESKTOP_RESIZE_PREFIX,
   type DesktopConfig,
 } from './config.js';
-import { clampWindow, layers, type placeWindows } from './place.js';
+import { clampWindow, type placeWindows } from './place.js';
 import { EDGES, type Edge, edgeRange, resizeEdges, sidesOf } from './resize.js';
 
 type Dispatch = NonNullable<LayoutStrategy['dispatchAffordance']>;
@@ -74,15 +74,11 @@ function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
   // A resized window is no longer the zoomed rect, so it has nothing to restore.
   const patch: Record<string, unknown> = { size, [ZOOM_RECORD_KEY]: undefined };
   const wanted = itemWant(item);
-  if (
-    !moveLocked &&
-    (!wanted ||
-      next.x !== rect.x ||
-      next.y !== rect.y ||
-      (cfg.clamp && (wanted.x !== rect.x || wanted.y !== rect.y)))
-  ) {
-    patch.x = next.x;
-    patch.y = next.y;
+  if (!moveLocked) {
+    if (!wanted || next.x !== rect.x || (next.w !== rect.w && cfg.clamp && wanted.x !== rect.x))
+      patch.x = next.x;
+    if (!wanted || next.y !== rect.y || (next.h !== rect.h && cfg.clamp && wanted.y !== rect.y))
+      patch.y = next.y;
   }
   trace(
     'layout',
@@ -95,23 +91,21 @@ function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
  *  control click, an edge resize, or a title-band drag. */
 export function dispatchDesktop(
   ctx: DispatchContext,
-  hasInner: boolean,
   shownWindows: () => PlacedWindows,
 ): DispatchResult {
   const { event, affordance, store } = ctx;
   const control = parseControl(event.affordanceId);
   if (control) {
     if (event.kind !== 'click') return;
-    const windows = layers(ctx.items, ctx.options, hasInner).windows;
     if (control.control === 'depth') {
       const id = asNodeId(control.id);
+      const windows = shownWindows().map(({ item }) => item);
       const window = windows.find((item) => item.id === id);
       const parent = store.getNodeTruth(ctx.parentId)?.container;
       if (
         !window ||
         !parent ||
         store.isLocked(ctx.parentId, 'arrange') ||
-        store.isLocked(id, 'move') ||
         store.getPinnedIndex(id) !== null
       )
         return;
@@ -119,9 +113,14 @@ export function dispatchDesktop(
       const back = peers[0];
       const front = peers.at(-1);
       if (!back || !front || back === front) return;
-      const to = front === window ? back : front;
-      const index = parent.childOrder.indexOf(asNodeId(to.id));
-      if (index >= 0) store.reorderInParent(id, index);
+      const direction = front === window ? -1 : 1;
+      const target = direction < 0 ? back : front;
+      const order = parent.childOrder;
+      let index = order.indexOf(asNodeId(target.id));
+      while (index >= 0 && index < order.length && store.getPinnedIndex(order[index]!) !== null) {
+        index += direction;
+      }
+      if (index >= 0 && index < order.length) store.reorderInParent(id, index, { force: true });
       return;
     }
     const shown = (id: string) => shownWindows().find((p) => p.item.id === id)?.rect;
@@ -161,5 +160,15 @@ export function dispatchDesktop(
     next = clampWindow(next, { w: size.w, h }, ctx.container, cfg.clamp, handleSize);
   }
   trace('layout', `desktop: ${id} dragged to ${next.x},${next.y}`);
-  return [{ id, patch: unzoom ? { ...unzoom.patch, ...next } : next }];
+  if (unzoom) return [{ id, patch: { ...unzoom.patch, ...next } }];
+  const wanted = item && itemWant(item);
+  return [
+    {
+      id,
+      patch: {
+        ...(!wanted || affordance.kind !== 'drag-y' ? { x: next.x } : {}),
+        ...(!wanted || affordance.kind !== 'drag-x' ? { y: next.y } : {}),
+      },
+    },
+  ];
 }

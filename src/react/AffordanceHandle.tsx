@@ -358,6 +358,7 @@ export function AffordanceHandle({
   const padXRef = useRef(0);
   const padYRef = useRef(0);
   const travel = bounds ? undefined : affordance.travel;
+  const travelRole = affordance.kind === 'resize-xy' ? 'resize handle' : 'move handle';
   const [moved, setMoved] = useState(false);
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -476,7 +477,7 @@ export function AffordanceHandle({
         onBlur={onBlur}
         role={bounds ? 'separator' : travel ? 'button' : undefined}
         tabIndex={(bounds || travel) && tabStop ? 0 : undefined}
-        aria-roledescription={travel ? 'move handle' : undefined}
+        aria-roledescription={travel ? travelRole : undefined}
         aria-keyshortcuts={travel ? travelKeys(travel) : undefined}
         aria-orientation={
           bounds ? (bounds.orientation === 'horizontal' ? 'vertical' : 'horizontal') : undefined
@@ -493,7 +494,7 @@ export function AffordanceHandle({
           data-affordance-kind={affordance.kind}
         />
       </div>
-      {travel ? (
+      {travel && affordance.kind !== 'resize-xy' ? (
         <div
           className="windease-live-region"
           aria-live="polite"
