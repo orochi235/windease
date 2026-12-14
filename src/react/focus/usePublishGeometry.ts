@@ -65,7 +65,8 @@ export function usePublishGeometry(
     getOrigin,
     getOrigin,
   );
-  const isRoot = node !== undefined && node.membership === undefined;
+  const isRoot =
+    enabled && registry !== null && node !== undefined && node.membership === undefined;
   // Guarding against the registry instead would let two containers sharing one
   // id answer each other's writes forever.
   const written = useRef<Rect | null>(null);
@@ -106,7 +107,7 @@ export function usePublishGeometry(
   // otherwise pay a full-registry commit per event.
   const pendingFrame = useRef<number | null>(null);
   useEffect(() => {
-    if (!enabled || !isRoot || !registry) return;
+    if (!isRoot) return;
     const onViewportChange = () => {
       // Same degradation as the viewport observer: measure straight through
       // rather than fail.
@@ -122,7 +123,12 @@ export function usePublishGeometry(
     };
     window.addEventListener('resize', onViewportChange, { passive: true });
     window.addEventListener('scroll', onViewportChange, { passive: true, capture: true });
+    const el = elementRef.current;
+    const ro =
+      el && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onViewportChange) : null;
+    if (ro && el) ro.observe(el);
     return () => {
+      ro?.disconnect();
       window.removeEventListener('resize', onViewportChange);
       window.removeEventListener('scroll', onViewportChange, { capture: true });
       if (pendingFrame.current !== null) {
@@ -130,7 +136,7 @@ export function usePublishGeometry(
         pendingFrame.current = null;
       }
     };
-  }, [enabled, isRoot, measureRoot, registry]);
+  }, [isRoot, measureRoot, elementRef]);
 
   useEffect(() => {
     if (!enabled || !isRoot || !registry) return;

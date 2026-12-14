@@ -936,11 +936,15 @@ function PresetShell({
   // it a preset pane cannot take the caret, so nothing can navigate away from
   // one either. Only a node declaring `focus` is a candidate.
   const focusBinding = useFocusBinding();
-  const rovingId = useFocusedNode()?.id ?? focusBinding?.entryId ?? null;
+  const focusedId = useFocusedNode()?.id ?? null;
+  const rovingId = focusBinding?.entryId ?? focusedId;
+  const focusable = store.getNode(id)?.focus !== undefined;
+
+  // Subscribe to the resolved label even when none of the shell's layout or
+  // lifecycle inputs changed with it.
   const name = useNodeSelector(id, (node) =>
     node.focus === undefined ? undefined : accessibleName(store, id),
   );
-  const focusable = name !== undefined;
 
   // A pending sibling-order reconciliation that skipped for lock.arrange
   // needs a re-render on unlock to re-run the effect below.
