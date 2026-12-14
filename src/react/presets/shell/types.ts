@@ -10,6 +10,7 @@ import type { ContainerLayout } from '../../useContainerLayout.js';
 export interface PresetShellProps {
   kind: string;
   id: NodeId;
+  initialParentId?: NodeId | undefined;
   children?: ReactNode | undefined;
   className?: string | undefined;
   style?: CSSProperties | undefined;

@@ -1,0 +1,352 @@
+{
+ "run": 18,
+ "areas": [
+  {
+   "area": "react.presets",
+   "ledgerCommit": "72a4b75f23b71df430b4a7cc849112d755b690bb",
+   "size": 22,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a43e6294ef800b80efe407144cc6dbfd8265389f",
+     "defects": [
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/layout-hooks.ts"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/layout-hooks.ts",
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx",
+        "src/react/presets/layout-hooks.ts"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": true,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/Panel.tsx"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/reconcile.ts",
+        "src/react/presets/zone/Zone.tsx"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/Panel.tsx"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/Panel.tsx"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/Panel.tsx"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/Panel.tsx",
+        "src/react/presets/zone/Zone.tsx"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": true,
+       "files": [
+        "src/react/presets/panel/Panel.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] (scour): fixed 726967e594 (guided)",
+       "sha": "726967e594"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour18-react.presets-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 4.040933333333333,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "7551828eda86b35933e04b221ea1b5fcfbf99999",
+     "defects": [
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/zone/ZoneShell.tsx",
+        "src/react/presets/panel/PanelShell.tsx"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/zone/ZoneShell.tsx"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragHandle.tsx"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/react/affordance-hit.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D13",
+       "verdict": "not fixed",
+       "line": "[D13] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] (scour): fixed 4bd1e4b7b0 (guided)",
+       "sha": "4bd1e4b7b0"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] (scour): fixed 4bd1e4b7b0 (guided)",
+       "sha": "4bd1e4b7b0"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] (scour): fixed 4bd1e4b7b0 (guided)",
+       "sha": "4bd1e4b7b0"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] (scour): fixed 4bd1e4b7b0 (guided)",
+       "sha": "4bd1e4b7b0"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] (scour): fixed 4bd1e4b7b0 (guided)",
+       "sha": "4bd1e4b7b0"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour18-react.presets-b2",
+     "verify": {
+      "ok": true,
+      "files": 18,
+      "testFiles": {
+       "failed": 0,
+       "passed": 108,
+       "total": 108
+      },
+      "tip": "b5084cec65a9266bd8bb29c1e990a82624b822de"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 75.4464,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "a43e6294ef800b80efe407144cc6dbfd8265389f",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-14T05:30:16.704Z"
+ },
+ "started": "2026-12-14T05:26:14.224Z",
+ "relanded": "2026-12-14T06:45:43.601Z",
+ "stopped": true
+}

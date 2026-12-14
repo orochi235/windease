@@ -1,8 +1,18 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { NodeId, PlacementCommit } from '../../index.js';
 import { useNodeSelector } from '../hooks.js';
 import { type LayoutInfo, useLayoutContext } from '../LayoutContext.js';
+import { useStore } from '../Provider.js';
 import type { PresetShellProps } from './shell/types.js';
+
+/** Read the live strategy even when the preset has no layout host yet. */
+export function usePresetStrategy(id: NodeId): string | undefined {
+  const store = useStore();
+  return (
+    useNodeSelector(id, (node) => node.container?.strategyId) ??
+    store.getNodeTruth(id)?.container?.strategyId
+  );
+}
 
 /** Registers `commit` as `id`'s placement control on whichever container is
  *  providing layout above. Absent context (a Panel outside a laid-out parent)
@@ -10,13 +20,15 @@ import type { PresetShellProps } from './shell/types.js';
 export function usePlacementControl(id: NodeId, commit: PlacementCommit | undefined): void {
   const { registerPlacementControl } = useLayoutContext();
   const latest = useRef(commit);
-  latest.current = commit;
+  useLayoutEffect(() => {
+    latest.current = commit;
+  }, [commit]);
   // Registration turns on the presence of a handler, not its identity: an
   // inline arrow is a new function every render, and depending on it would
   // unregister and re-register the control on each one. The ref keeps the
   // call current without that churn.
   const enabled = commit !== undefined;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!enabled || !registerPlacementControl) return;
     return registerPlacementControl(id, (next, change) => latest.current?.(next, change));
   }, [id, registerPlacementControl, enabled]);

@@ -8,6 +8,7 @@ import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
 import { useStore } from '../../Provider.js';
 import { ResizeGestureContext } from '../../resize-gesture.js';
+import { useOptionalStrategyRegistry } from '../../strategies.js';
 import {
   DEFAULT_SETTLE_MS,
   scrollExtentStyle,
@@ -30,19 +31,27 @@ export interface PanelShellProps extends PanelProps {
 
 /** Keep pane content mounted as a panel gains a strategy and starts laying out its children. */
 export function PanelShell(props: PanelShellProps) {
+  const store = useStore();
+  const registry = useOptionalStrategyRegistry();
+  const initialStrategy = props.container?.strategyId;
+  const hostsLayout =
+    props.hostsLayout ||
+    (!store.getNodeTruth(props.id) &&
+      initialStrategy !== undefined &&
+      registry?.has(initialStrategy) === true);
   const ref = useRef<HTMLDivElement | null>(null);
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
   const layout = useContainerLayout(
     props.id,
-    ref,
+    props.scrollRef ?? ref,
     undefined,
     dropPreview.preview,
     undefined,
-    props.hostsLayout,
+    hostsLayout,
+    ref,
   );
-  usePublishGeometry(props.id, ref, layout, props.scrollRef, props.hostsLayout);
+  usePublishGeometry(props.id, ref, layout, props.scrollRef, hostsLayout);
   useScrollOffset(props.scrollRef, layout.observeScroll);
-  const store = useStore();
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
     props.settleMs ?? DEFAULT_SETTLE_MS,
     layout.viewport,
@@ -55,9 +64,10 @@ export function PanelShell(props: PanelShellProps) {
     unplaced: layout.unplaced,
     settleMs,
     registerPlacementControl: layout.registerPlacementControl,
-    observeNatural: layout.observeNatural,
     mode: layout.mode,
+    preserveChildBoxes: true,
   };
+  if (layout.mode === 'placed') layoutInfo.observeNatural = layout.observeNatural;
   if (layout.channels) layoutInfo.channels = layout.channels;
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
@@ -66,7 +76,7 @@ export function PanelShell(props: PanelShellProps) {
   }
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
 
-  const panelStyle: CSSProperties | undefined = props.hostsLayout
+  const panelStyle: CSSProperties | undefined = hostsLayout
     ? {
         position: 'relative',
         ...scrollExtentStyle(layout),
@@ -78,30 +88,31 @@ export function PanelShell(props: PanelShellProps) {
   return (
     <ResizeGestureContext.Provider value={resizing}>
       <PresetShell
-        provide={props.hostsLayout ? layoutInfo : undefined}
+        provide={props.container ? layoutInfo : undefined}
         kind="panel"
         id={props.id}
+        initialParentId={props.parentId}
         className={props.className}
         style={panelStyle}
         title={props.title}
         testId={props['data-testid']}
         innerRef={ref}
         acceptsDrops={props.acceptsDrops}
-        drop={dropBag(props, props.hostsLayout ? layout : undefined)}
+        drop={dropBag(props, hostsLayout ? layout : undefined)}
         measure={props.measure}
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
       >
-        {props.draggable ? (
-          <DragHandle nodeId={props.id} ownsChildren={props.container !== undefined}>
-            {props.children}
-          </DragHandle>
-        ) : (
-          props.children
-        )}
+        <DragHandle
+          nodeId={props.id}
+          ownsChildren={props.container !== undefined}
+          enabled={props.draggable === true}
+        >
+          {props.children}
+        </DragHandle>
         <SplitPreview placements={layout.placements} state={dropPreview} />
         <AffordanceLayer
-          render={props.hostsLayout ? (props.affordances ?? false) : false}
+          render={hostsLayout ? (props.affordances ?? false) : false}
           affordances={layout.affordances}
           dispatch={layout.dispatchAffordance}
           store={store}

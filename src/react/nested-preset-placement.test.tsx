@@ -6,10 +6,11 @@ import { Panel, Provider, StrategyRegistryProvider, Zone } from './index.js';
 
 /** The wrapper a strategy-computed rect is applied to, or the element itself
  *  when `<Container>` renders it. */
-const boxOf = (root: HTMLElement, id: string) =>
-  (root.querySelector(`[data-node="${id}"]`)?.parentElement as HTMLElement | null)?.getAttribute(
-    'style',
-  );
+const boxOf = (root: HTMLElement, id: string) => {
+  const frame = root.querySelector(`[data-node="${id}"]`)?.parentElement;
+  const box = frame?.style.display === 'contents' ? frame.parentElement : frame;
+  return box?.getAttribute('style');
+};
 
 describe('a nested container preset is placed by its parent strategy', () => {
   it('places a <Zone> and a <Panel container> alongside a leaf sibling', () => {

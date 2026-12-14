@@ -11,6 +11,7 @@ import type { LayoutInfo } from '../../LayoutContext.js';
 import { MeasuredContent } from '../../measure.js';
 import { useStore } from '../../Provider.js';
 import { ResizeGestureContext } from '../../resize-gesture.js';
+import { useOptionalStrategyRegistry } from '../../strategies.js';
 import {
   DEFAULT_SETTLE_MS,
   FITTED_BOX,
@@ -39,20 +40,28 @@ export interface ZoneShellProps extends ZoneProps {
 
 /** The same React shell owns descendants as a zone enters and leaves layout. */
 export function ZoneShell(props: ZoneShellProps) {
+  const store = useStore();
+  const registry = useOptionalStrategyRegistry();
+  const initialStrategy = props.hints?.render !== 'flow' ? props.strategyId : undefined;
+  const placesChildren =
+    props.placesChildren ||
+    (!store.getNodeTruth(props.id) &&
+      initialStrategy !== undefined &&
+      registry?.has(initialStrategy) === true);
   const ref = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
   const layout = useContainerLayout(
     props.id,
-    ref,
+    props.scrollRef ?? ref,
     props.viewport,
     dropPreview.preview,
     undefined,
-    props.placesChildren,
+    placesChildren,
+    ref,
   );
   useViewBinding(layout.setView, props.view, props.fit, frameRef, props.viewport);
   useScrollOffset(props.scrollRef, layout.observeScroll);
-  const store = useStore();
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
     props.settleMs ?? DEFAULT_SETTLE_MS,
     layout.viewport,
@@ -68,7 +77,7 @@ export function ZoneShell(props: ZoneShellProps) {
     mode: layout.mode,
     preserveChildBoxes: props.strategyId !== undefined,
   };
-  if (props.placesChildren) layoutInfo.observeNatural = layout.observeNatural;
+  if (layout.mode === 'placed') layoutInfo.observeNatural = layout.observeNatural;
   if (layout.channels) layoutInfo.channels = layout.channels;
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
@@ -81,11 +90,12 @@ export function ZoneShell(props: ZoneShellProps) {
   // wrapper div is the absolute box and PresetShell's div needs to fill it
   // and serve as the positioned ancestor for descendants. When the Zone is
   // a root, the viewport prop (or style) sets its size.
-  const zoneStyle: CSSProperties = props.placesChildren
+  const zoneStyle: CSSProperties = placesChildren
     ? {
         position: 'relative',
         ...(props.fit ? FITTED_BOX : null),
         ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
+        ...(props.fit && props.unclipped ? { overflow: 'visible' } : null),
         ...scrollExtentStyle(layout, props.fit),
         ...viewStyle(layout.view),
         ...props.style,
@@ -163,6 +173,7 @@ export function ZoneShell(props: ZoneShellProps) {
         provide={layoutInfo}
         kind={props.kind ?? 'zone'}
         id={props.id}
+        initialParentId={props.parentId}
         className={props.className}
         style={zoneStyle}
         title={props.title}
@@ -170,26 +181,22 @@ export function ZoneShell(props: ZoneShellProps) {
         sort={props.sort}
         innerRef={ref}
         acceptsDrops={props.acceptsDrops}
-        drop={dropBag(props, props.placesChildren ? layout : undefined)}
+        drop={dropBag(props, placesChildren ? layout : undefined)}
         measure={props.measure}
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
-        frame={
-          props.viewport || props.fit
-            ? {
-                ref: frameRef,
-                style: props.fit
-                  ? fitFrameStyle(props.fit, props.viewport, layout.view, props.unclipped)
-                  : { display: 'contents' },
-              }
-            : undefined
-        }
+        frame={{
+          ref: frameRef,
+          style: props.fit
+            ? fitFrameStyle(props.fit, props.viewport, layout.view, props.unclipped)
+            : { display: 'contents' },
+        }}
       >
         {props.children}
         {imperativeRenders}
         <SplitPreview placements={layout.placements} state={dropPreview} />
         <AffordanceLayer
-          render={props.placesChildren ? (props.affordances ?? false) : false}
+          render={placesChildren ? (props.affordances ?? false) : false}
           affordances={layout.affordances}
           dispatch={layout.dispatchAffordance}
           store={store}

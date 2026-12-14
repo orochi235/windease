@@ -195,6 +195,9 @@ section below.
 - Hosts report pointer positions in layout pixels at any scale, retain scroll
   while their strategy is unavailable, and run arrival hooks once under React
   StrictMode. Arrivals use the current strategy even before it publishes.
+- Presets register once React commits them, so an abandoned render leaves no
+  panes behind and a retry uses its own props. Scrolling Zone and Panel presets
+  measure their outer viewport, keeping the inner overflow extent stable.
 
 ## 2.5.0
 

@@ -1,23 +1,10 @@
-import { useEffect, useId, useLayoutEffect, useReducer, useRef } from 'react';
+import { useId, useInsertionEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import { type Node, type NodeId, type Store, trace } from '../index.js';
 import { useChildRegistryFromContext, useParentId } from './ParentContext.js';
 import { useStore } from './Provider.js';
 import { releaseHeld, writeDuringRender } from './renderWrites.js';
 
-/** Ids whose JSX registration has committed, per store. */
-const committedByStore = new WeakMap<Store, Map<NodeId, string>>();
-
-function committedIn(store: Store): Map<NodeId, string> {
-  let ids = committedByStore.get(store);
-  if (!ids) {
-    ids = new Map();
-    committedByStore.set(store, ids);
-  }
-  return ids;
-}
-
-/** Re-registrations waiting on a parent that is not in the store, per store and
- *  parent id, in the order the children asked. */
+/** Children waiting to register until their committed JSX parent registers. */
 const waitingByStore = new WeakMap<Store, Map<NodeId, Set<() => void>>>();
 
 function waitForParent(store: Store, parentId: NodeId, restore: () => void): () => void {
@@ -35,6 +22,7 @@ function waitForParent(store: Store, parentId: NodeId, restore: () => void): () 
   const set = waiting;
   return () => {
     set.delete(restore);
+    if (set.size === 0 && byParent.get(parentId) === set) byParent.delete(parentId);
   };
 }
 
@@ -66,12 +54,7 @@ export interface NodeBindingOptions {
   order?: number;
   /** Build the initial Node to register. Called exactly once per id. */
   factory: (id: NodeId, parentId: NodeId | null) => Node;
-  /**
-   * Apply prop-derived state to the already-registered node. Run during the
-   * mounting render, then after every commit: a later store write notifies the parent's
-   * layout, and React refuses an update to another component while this one
-   * renders. A write that changes this node's record re-renders the caller.
-   */
+  /** Apply prop-derived state to the registered node after each commit. */
   reconcile?: (store: Store, id: NodeId) => void;
   /** Show or hide the node to match props. Runs after `reconcile`. */
   lifecycle?: (store: Store, id: NodeId) => void;
@@ -85,24 +68,12 @@ export interface NodeBindingResult {
   id: NodeId;
 }
 
-/**
- * Marker stored on `node.meta[JSX_OWNER_META_KEY]` so collisions with
- * imperative registrations can be detected. The value is a string token
- * derived from React's `useId()`. A client render's ids come from a counter,
- * so a retry after a descendant throws mints new ones; `abandoned` is what
- * keeps that retry from reporting a phantom collision.
- */
+/** Owner stamped on preset nodes to distinguish duplicate and imperative mounts. */
 export const JSX_OWNER_META_KEY = '__windease_jsxOwner';
 
 /**
- * Render-time, ref-guarded node registration with prop reconciliation,
- * ChildRegistry reporting, and unmount cleanup.
- *
- * Why render-time and not useLayoutEffect? Parents render before children,
- * so registering during render means the parent is in the store before any
- * child tries to attach to it. A ref guard makes the call idempotent across
- * re-renders and StrictMode double-invokes. Unregister happens in a useEffect
- * cleanup.
+ * Register during the insertion phase, before layout effects measure or read
+ * the store. A render that suspends or throws never reaches this phase.
  */
 export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const store = useStore();
@@ -116,10 +87,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     opts.id ?? (`${opts.kindHintForAutoId ?? 'node'}-${reactId.replace(/:/g, '')}` as NodeId);
 
   // Detect id changes across renders. React reuses the component instance when
-  // only props change, so if a consumer writes `<Panel id={dynamicId} />` and
-  // `dynamicId` flips without a `key={dynamicId}`, the render-time registration
-  // guard never re-fires for the new id and the unmount cleanup later wipes
-  // nodes the parent reconciler just ordered. Throw with clear guidance.
+  // only props change. A new id needs a new JSX owner and a fresh factory.
   const lastIdRef = useRef<NodeId | null>(null);
   if (lastIdRef.current !== null && lastIdRef.current !== id) {
     throw new Error(
@@ -129,71 +97,67 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   lastIdRef.current = id;
 
   const ownerToken = `jsx:${reactId}`;
-  const committed = committedIn(store);
-  const duplicate = () =>
+  const rehome = useRef(opts.rehome);
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  const mounted = useRef(false);
+  const registrationError = useRef<{ error: unknown } | null>(null);
+  const imperativeCollision = () =>
     new Error(
-      `windease: node "${id}" is already mounted by another ${opts.kindHintForAutoId ?? 'preset'}; ids must be unique within a Provider.`,
+      `windease: node "${id}" is already registered imperatively; remove the imperative ` +
+        `registerNode call or change the ${opts.kindHintForAutoId ?? 'preset'}'s id.`,
     );
+  // An imperative collision is already knowable now. Reporting it here avoids
+  // a second error from each descendant of the conflicting preset.
+  const existing = mounted.current ? undefined : store.getNodeTruth(id);
+  if (existing && existing.meta?.[JSX_OWNER_META_KEY] == null) throw imperativeCollision();
 
-  // Keep latest opts/parentId reachable from the unmount-recovery effect,
-  // whose deps are deliberately minimal (`[id]`). React already invokes the
-  // most-recently-rendered effect callback, so the closures are current —
-  // but reading through the ref is defense in depth and makes the dependency
-  // explicit for readers.
-  const latestRef = useRef({
-    factory: opts.factory,
-    reconcile: opts.reconcile,
-    lifecycle: opts.lifecycle,
-    parentId,
-    rehome: opts.rehome,
-  });
-  latestRef.current = {
-    factory: opts.factory,
-    reconcile: opts.reconcile,
-    lifecycle: opts.lifecycle,
-    parentId,
-    rehome: opts.rehome,
-  };
-
-  function registerWithOwner(factory: NodeBindingOptions['factory'], parent: NodeId | null): void {
-    const node = factory(id, parent);
-    const existingMeta = (node.meta ?? {}) as Record<string, unknown>;
-    const mergedMeta = { ...existingMeta, [JSX_OWNER_META_KEY]: ownerToken };
-    store.registerNode({ ...node, meta: mergedMeta });
-  }
-
-  // Render-time registration, guarded so re-renders don't re-register.
-  const registeredRef = useRef(false);
-  if (!registeredRef.current) {
-    writeDuringRender(() => {
-      const existing = store.getNode(id);
-      if (existing) {
-        const owner = (existing.meta as Record<string, unknown> | undefined)?.[JSX_OWNER_META_KEY];
-        if (owner === undefined || owner === null) {
+  // Insertion effects are child-first. A child whose parent has not reached
+  // its insertion effect waits for that parent's registration. Hold React
+  // subscriptions until layout effects can safely schedule updates.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the factory, initial parent and owner belong to this mount.
+  useInsertionEffect(() => {
+    let cancelWait: (() => void) | undefined;
+    const register = () => {
+      try {
+        const existing = store.getNodeTruth(id);
+        if (existing) {
+          if (existing.meta?.[JSX_OWNER_META_KEY] == null) throw imperativeCollision();
           throw new Error(
-            `windease: node "${id}" is already registered imperatively; remove the imperative ` +
-              `registerNode call or change the ${opts.kindHintForAutoId ?? 'preset'}'s id.`,
+            `windease: node "${id}" is already mounted by another ${opts.kindHintForAutoId ?? 'preset'}; ids must be unique within a Provider.`,
           );
         }
-        if (owner !== ownerToken) {
-          if (committed.has(id)) return;
-          // Suspense can retry a render before it ever reaches the layout effect.
-          trace('store', `register: ${id} taken over before the previous owner committed`);
-          store.setMeta(id, { [JSX_OWNER_META_KEY]: ownerToken });
-        }
-        // StrictMode replay path: same owner, already registered. No-op.
-      } else {
-        registerWithOwner(opts.factory, parentId);
-      }
-      registeredRef.current = true;
-      // On the mounting pass nothing has subscribed to this node yet, so its
-      // props land now, before its children render against them.
-      opts.reconcile?.(store, id);
-    });
-  }
 
-  // Report to parent's ChildRegistry every render so the parent always sees
-  // children in their current JSX order.
+        const node = opts.factory(id, parentId);
+        store.registerNode({ ...node, meta: { ...node.meta, [JSX_OWNER_META_KEY]: ownerToken } });
+        mounted.current = true;
+        // Parent props such as arrange locks need to apply before any child's
+        // first reconcile, just as they do on later renders.
+        opts.reconcile?.(store, id);
+      } catch (error) {
+        // Surface the error from this child's layout effect. A parent draining
+        // its waiting children must still install its own cleanup.
+        registrationError.current = { error };
+        return;
+      }
+      restoreWaitingChildren(store, id);
+    };
+    if (parentId !== null && !store.getNodeTruth(parentId)) {
+      cancelWait = waitForParent(store, parentId, register);
+    } else {
+      writeDuringRender(register);
+    }
+    return () => {
+      cancelWait?.();
+      const node = store.getNodeTruth(id);
+      if (!mounted.current || node?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
+      const to = rehomeTarget(store, id, rehome.current);
+      // Forced teardown belongs to JSX even when the host locks user removal.
+      writeDuringRender(() =>
+        store.unregisterNode(id, to === undefined ? { force: true } : { force: true, rehome: to }),
+      );
+    };
+  }, [id, store]);
+
   const registry = useChildRegistryFromContext();
   registry.report({ id, order: opts.order });
   useLayoutEffect(() => {
@@ -201,85 +165,23 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     return () => registry.forget(id);
   }, [registry, id, opts.order]);
 
-  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  const didLayout = useRef(false);
   useLayoutEffect(() => {
     releaseHeld();
-    const before = store.getNodeTruth(id);
-    if (!before) return;
-    if (before.meta?.[JSX_OWNER_META_KEY] !== ownerToken) throw duplicate();
-    committed.set(id, ownerToken);
-    const { reconcile, lifecycle } = latestRef.current;
-    reconcile?.(store, id);
-    lifecycle?.(store, id);
-    if (store.getNode(id) !== before) rerender();
-  });
-
-  // Unregister on unmount. In StrictMode the effect runs mount → cleanup →
-  // mount, so on the second mount we re-register if the cleanup wiped us out
-  // (the render-time guard above stays `true` across the replay because the
-  // component instance — and its refs — is preserved). A parent's cleanup
-  // cascades to its children, and the replay runs child-first, so a child whose
-  // parent is gone waits for the parent's own effect to restore it. Deps are
-  // deliberately just `[id]`; the effect reads latestRef for current values.
-  const rehomed = useRef<{ to: NodeId; children: Node[] } | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional [id]-only deps; latest values read via latestRef.
-  useEffect(() => {
-    const moved = rehomed.current;
-    rehomed.current = null;
-    let cancelWait: (() => void) | undefined;
-    const restore = () => {
-      cancelWait = undefined;
-      if (store.getNodeTruth(id)) return;
-      const { factory, reconcile, lifecycle, parentId } = latestRef.current;
-      registerWithOwner(factory, parentId);
-      committed.set(id, ownerToken);
-      if (reconcile) reconcile(store, id);
-      lifecycle?.(store, id);
-      restoreWaitingChildren(store, id);
-      if (moved) {
-        const ids = moved.children
-          .filter((child) => {
-            const current = store.getNodeTruth(child.id);
-            return (
-              current?.lifecycle === child.lifecycle && current.membership?.parentId === moved.to
-            );
-          })
-          .map((child) => child.id);
-        // The batch move validates the whole run before mutating any child.
-        if (ids.length > 0) store.moveNodes(ids, id, undefined, { force: true });
-      }
-    };
-    if (!store.getNodeTruth(id)) {
-      const { parentId } = latestRef.current;
-      if (parentId !== null && !store.getNodeTruth(parentId)) {
-        trace('store', `re-register: ${id} waits for missing parent ${parentId}`);
-        cancelWait = waitForParent(store, parentId, restore);
-      } else {
-        restore();
-      }
+    rehome.current = opts.rehome;
+    if (registrationError.current) throw registrationError.current.error;
+    if (!mounted.current) {
+      throw new Error(`windease: cannot register node "${id}" with missing parent "${parentId}".`);
     }
-    return () => {
-      cancelWait?.();
-      if (committed.get(id) === ownerToken) committed.delete(id);
-      // force:true — a node cannot outlive the JSX that owns it; lock.destroy
-      // stops user/host destroy calls, not React unmount.
-      if (store.getNodeTruth(id)?.meta?.[JSX_OWNER_META_KEY] === ownerToken) {
-        const to = rehomeTarget(store, id, latestRef.current.rehome);
-        const order = store.getNodeTruth(id)?.container?.childOrder ?? [];
-        rehomed.current =
-          to === undefined
-            ? null
-            : {
-                to,
-                children: order.flatMap((childId) => {
-                  const child = store.getNodeTruth(childId);
-                  return child ? [child] : [];
-                }),
-              };
-        store.unregisterNode(id, to === undefined ? { force: true } : { force: true, rehome: to });
-      }
-    };
-  }, [id]);
+    const before = store.getNodeTruth(id);
+    if (before?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
+    opts.reconcile?.(store, id);
+    opts.lifecycle?.(store, id);
+    // The initial render had no store record for this preset even if its
+    // lifecycle and options left the factory record untouched.
+    if (!didLayout.current || store.getNode(id) !== before) rerender();
+    didLayout.current = true;
+  });
 
   return { id };
 }

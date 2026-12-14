@@ -1,0 +1,1232 @@
+{
+ "area": "react.presets",
+ "commit": "72a4b75f23b71df430b4a7cc849112d755b690bb",
+ "files": [
+  "src/react/presets/defined.ts",
+  "src/react/presets/drop-bag.ts",
+  "src/react/presets/index.ts",
+  "src/react/presets/layout-hooks.ts",
+  "src/react/presets/panel/Panel.tsx",
+  "src/react/presets/panel/PanelShell.tsx",
+  "src/react/presets/props.ts",
+  "src/react/presets/reconcile.ts",
+  "src/react/presets/shell/AbsoluteWrapper.tsx",
+  "src/react/presets/shell/PresetShell.tsx",
+  "src/react/presets/shell/SplitPreview.tsx",
+  "src/react/presets/shell/types.ts",
+  "src/react/presets/zone/Zone.tsx",
+  "src/react/presets/zone/ZoneShell.tsx"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.35151,
+   "minutes": 2.4078833333333334,
+   "at": "2026-12-14T05:05:23.596Z",
+   "findings": 12
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.5747356,
+   "minutes": 2.9664666666666664,
+   "at": "2026-12-14T05:08:21.782Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.5022806,
+   "minutes": 2.3078833333333333,
+   "at": "2026-12-14T05:10:40.426Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.46425799999999995,
+   "minutes": 2.0391666666666666,
+   "at": "2026-12-14T05:12:43.000Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.5890432,
+   "minutes": 3.1278333333333332,
+   "at": "2026-12-14T05:15:51.037Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "A panel's store capability survives removal of its container prop",
+   "where": "src/react/presets/panel/Panel.tsx:119 (Panel)",
+   "severity": "medium",
+   "scenario": "Mount a tray with `container`, then remove that prop and its nested children. The tray stops laying out children, but remains a store container and a tray with `acceptsDrops` remains eligible to receive children. A panel mounted with the same final props is a leaf.",
+   "fix": [
+    "src/store.ts",
+    "src/react/presets/panel/PanelShell.tsx"
+   ],
+   "size": "design",
+   "cause": "one-way capability promotion with independently gated rendering",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Switching a recursive panel between CSS and strategy layout remounts its child presets",
+   "where": "src/react/presets/panel/PanelShell.tsx:53 (PanelShell)",
+   "severity": "medium",
+   "scenario": "Mount a recursive panel containing an explicitly identified child panel while its strategy is unregistered, then supply a registry containing that strategy. The child's shell gains a measurement wrapper and an absolute wrapper, remounting its content. Any nested preset with a fixed ID can then register with a fresh owner token before its old instance cleans up, producing a duplicate-ID error.",
+   "fix": [
+    "src/react/presets/layout-hooks.ts",
+    "src/react/presets/shell/PresetShell.tsx"
+   ],
+   "size": "function",
+   "cause": "child wrapper presence tied to active layout",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Adding a viewport or fit frame remounts the zone subtree",
+   "where": "src/react/presets/zone/ZoneShell.tsx:177 (ZoneShell)",
+   "severity": "medium",
+   "scenario": "Mount a strip zone with CSS sizing and a child panel with an explicit ID, then supply a designed viewport and fit mode. The frame inserted above the existing shell replaces its subtree, so the new child tries to register before the old child's passive cleanup and can throw a duplicate-ID error. Stateful plain children also lose their state.",
+   "fix": [
+    "src/react/presets/shell/PresetShell.tsx"
+   ],
+   "size": "function",
+   "cause": "optional frame changes React ancestry",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "A numeric preset pin can throw before the siblings that make its slot valid register",
+   "where": "src/react/presets/reconcile.ts:37 (makeReconciler)",
+   "severity": "medium",
+   "scenario": "Mount a zone with two panels in JSX and give the first panel `pinned={1}`. The first panel registers, then immediately tries to pin against a one-child order and throws `PinIndexError`. Slot 1 exists in the declared two-child layout and should be held once both siblings are registered.",
+   "fix": [
+    "src/react/presets/shell/PresetShell.tsx",
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "design",
+   "cause": "numeric pins applied before sibling registration finishes",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "An imperative strategy switch can leave a zone or recursive panel stuck in CSS layout",
+   "where": "src/react/presets/zone/Zone.tsx:123 (Zone)",
+   "severity": "medium",
+   "scenario": "With `grid` registered, mount a zone with an unregistered strategy ID and then call `store.setStrategy(zoneId, 'grid')`. The binding only reads strategy ID during render and its own selector only watches sizing, so the store update alone leaves the layout host disabled. A later unrelated React render can suddenly place the children. A recursive Panel has the same gap.",
+   "fix": [
+    "src/react/presets/panel/Panel.tsx"
+   ],
+   "size": "function",
+   "cause": "layout host enablement reads an unsubscribed strategy ID",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "A CSS-laid-out preset keeps stale drop intent options after a store config update",
+   "where": "src/react/presets/shell/PresetShell.tsx:64 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Mount an `acceptsDrops` flow zone with two children, then enable `drop.stack` via `store.updateContainerConfig`. A config-only change replaces the zone record but leaves the child records and the shell's selected fields alone, so its drop target still uses the previous setting and inserts on a centre drop instead of stacking.",
+   "size": "line",
+   "cause": "drop registration reads config without subscribing to it",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Toggling draggable replaces the panel's content subtree",
+   "where": "src/react/presets/panel/PanelShell.tsx:94 (PanelShell)",
+   "severity": "medium",
+   "scenario": "Type into an uncontrolled input in a panel, then turn `draggable` on. Adding the DragHandle ancestor remounts the input, discarding its value and focus. If a recursive panel contains an explicitly identified child preset, the same toggle can instead cause a duplicate-ID error before the old instance's cleanup.",
+   "fix": [
+    "src/react/dnd/DragHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "drag handle enablement changes React ancestry",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "The element split preview ignores a sticky pane's visible position",
+   "where": "src/react/presets/shell/SplitPreview.tsx:14 (SplitPreview)",
+   "severity": "medium",
+   "scenario": "Scroll a horizontal strip with a sticky leading pane, then hover a split band on that pane with `splitPreview=\"element\"`. The DOM hit test sees the pane held at the scroll edge, but the shade is computed from its unscrolled rect and paints off the pane, potentially outside the visible viewport.",
+   "fix": [
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/panel/PanelShell.tsx"
+   ],
+   "size": "function",
+   "cause": "overlay uses raw placements while pane chrome applies sticky offsets",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "A root zone silently accepts the reserved placement.pinned key",
+   "where": "src/react/presets/reconcile.ts:33 (makeReconciler)",
+   "severity": "low",
+   "scenario": "Give a root Zone `placement={{ pinned: 0 }}`. The membership guard skips the validator, so the render succeeds. The documented generic placement prop contract calls for the dedicated-pin error on either preset, and the same Zone throws as soon as it is used nested.",
+   "size": "function",
+   "cause": "placement validation sits behind the membership guard",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "A panel's first container declaration ignores an existing capability's different strategy",
+   "where": "src/react/presets/panel/Panel.tsx:97 (Panel)",
+   "severity": "medium",
+   "scenario": "Mount a leaf Panel, promote its store node with `store.ensureContainer(id, 'strip', {})`, then render the same Panel with `container={{ strategyId: 'grid', config: { cols: 2 } }}`. The render-time promotion branch sees the existing capability and skips it. The reconciler uses `grid` as both old and new values and applies the grid config to a container that still runs strip.",
+   "size": "function",
+   "cause": "absent previous declaration defaults to the requested strategy",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Changing a zone's kind updates its CSS class while the store keeps its original kind",
+   "where": "src/react/presets/zone/Zone.tsx:133 (Zone)",
+   "severity": "low",
+   "scenario": "Rerender an existing `kind=\"group\"` zone with `kind=\"zone\"`. The shell switches to `.windease-zone`, but the store node still says `group`, so consumers that dispatch chrome by kind or filter dragged kinds keep seeing a group.",
+   "fix": [
+    "src/store.ts"
+   ],
+   "size": "design",
+   "cause": "shell uses the live prop while node kind is initialized only at registration",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "A pending React render can replace a committed panel's placement handler",
+   "where": "src/react/presets/layout-hooks.ts:13 (usePlacementControl)",
+   "severity": "medium",
+   "scenario": "A transition renders a new placement callback and then suspends in a descendant while the old pane and seam stay interactive. Moving the seam on the still-committed layout calls the uncommitted callback via the render-mutated ref. If the pending render removed the callback, the registered control instead consumes the gesture without calling a handler or writing placement.",
+   "size": "function",
+   "cause": "registered control reads a ref mutated before commit",
+   "confidence": "likely",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "An acceptsDrops zone can keep its drop target attached to a detached element",
+   "where": "src/react/presets/shell/PresetShell.tsx:67 (PresetShell)",
+   "severity": "medium",
+   "scenario": "An acceptsDrops zone with a registered strip strategy removes its fixed viewport while keeping its strategy and drop options unchanged. Removing the frame replaces the element held by wrapperRef. The drop registration effect depends on the ref object and options, so it keeps sampling the old element and drops onto the replacement stop working.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "effect tracks ref identity instead of element identity",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "A container panel keeps using flow layout after its flow prop is removed",
+   "where": "src/react/presets/panel/Panel.tsx:95 (Panel)",
+   "severity": "medium",
+   "scenario": "Start with the Flow Mode story's strip container panel and drop its hints.render declaration when switching back to strategy layout. The merge-patch reconcile leaves render: 'flow' in the store, so the strip stays off. A Zone with the same change explicitly clears the old hint and resumes placing children.",
+   "fix": [
+    "src/react/presets/reconcile.ts",
+    "src/react/presets/zone/Zone.tsx"
+   ],
+   "size": "function",
+   "cause": "removal of a declared render hint is only handled by Zone",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "An overflowing measured preset can alternate between its viewport size and its content size",
+   "where": "src/react/presets/panel/PanelShell.tsx:71 (PanelShell)",
+   "severity": "medium",
+   "scenario": "Give a container Panel a CSS class with height 100px and a vertical strip in scroll mode containing 200px of fixed-height panes. The host observes the same element whose inline extent the overflow result changes. It measures 100px, writes 200px inline, measures 200px with no overflow, removes the inline height, and measures 100px again. A Zone with a measured viewport uses the same feedback path.",
+   "fix": [
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "design",
+   "cause": "the layout output resizes its own viewport measurement",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "The onPlacementChange docs tell callers to omit the prop that applies the placement result",
+   "where": "src/react/presets/panel/Panel.tsx:36 (PanelProps.onPlacementChange)",
+   "severity": "low",
+   "scenario": "A host follows \"declare one or the other, not both\" and supplies only onPlacementChange while keeping the new size in component state. The seam calls the handler, but the store write is intercepted and the Panel never receives the updated placement. Feeding that state back through placement alongside the callback is what makes the controlled seam move.",
+   "size": "line",
+   "cause": "contradictory controlled placement instructions",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "A hidden fitted root zone still takes up space in its frame",
+   "where": "src/react/presets/shell/PresetShell.tsx:228 (PresetShell)",
+   "severity": "medium",
+   "scenario": "A fitted root zone with a designed viewport is one section of a page, and its host sets hidden to true to close the section. The inner shell is hidden, but the outer frame still has its fitted width and height. The surrounding page retains an empty section until the zone unmounts.",
+   "size": "line",
+   "cause": "concealment is applied inside the sizing frame",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "A stack preset laid out by CSS refuses drops as if it were drawing tabs",
+   "where": "src/react/presets/shell/PresetShell.tsx:70 (PresetShell)",
+   "severity": "medium",
+   "scenario": "An acceptsDrops Zone specifies a stack strategy and hints.render: 'flow', with CSS arranging its children. Put it inside an acceptsDrops splitOnDrop zone and drag over a child near the nested zone's edge. The stack-specific ceding callback can give the drop to the outer split even though the nested zone has no tab band or active stack layout and should be treated as the innermost flow target.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "line",
+   "cause": "stack ceding ignores whether the strategy is running",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Adding a container prop in the same render that unlocks a Panel throws during render",
+   "where": "src/react/presets/panel/Panel.tsx:122 (Panel)",
+   "severity": "medium",
+   "scenario": "Render a leaf Panel with `lock={{ arrange: true }}`, then update it to `lock={false}` with `container={{ strategyId: 'grid' }}` and a child. The render-time promotion calls `ensureContainer` while the old lock is still in the store and throws before the binding's layout effect can apply the new lock. The simultaneous declarative unlock should allow the promotion and child registration.",
+   "size": "function",
+   "cause": "promotion runs before the declared unlock",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Content-sized panes in an imperatively laid-out zone never receive their first placement",
+   "where": "src/react/presets/zone/ZoneShell.tsx:120 (ZoneShell)",
+   "severity": "medium",
+   "scenario": "Use a shelf-strategy Zone with `renderImperative` to render a registered, visible pane with `hints.sizing: { w: 'content', h: 'content' }` and no preferred size. The shelf withholds the pane because it has no size. The Zone skips the render and never attaches the natural-size observer that would give the pane a size. The pane should measure and then get a slot.",
+   "size": "design",
+   "cause": "measurement is conditional on the placement it supplies",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Presets ignore supplied placements when a custom LayoutScope omits its mode",
+   "where": "src/react/presets/shell/PresetShell.tsx:183 (PresetShell)",
+   "severity": "medium",
+   "scenario": "A custom layout host provides `LayoutScope` with `placements` containing its Panel's rect and the required `unplaced` and `settleMs` fields. The declared type permits omitting `mode`. The shell reads the rect, then bypasses AbsoluteWrapper, so the pane stays in flow. It should apply the supplied rect.",
+   "size": "line",
+   "cause": "wrapper eligibility checks mode but ignores the actual rect",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Setting a Panel's container to flow still installs strategy measurement boxes",
+   "where": "src/react/presets/panel/PanelShell.tsx:58 (PanelShell)",
+   "severity": "medium",
+   "scenario": "Give a registered recursive Panel `hints={{ render: 'flow' }}` and a child with `hints.sizing` set to content. ContainerHost returns flow with no strategy running, but PanelShell still publishes `observeNatural`. The child gets an active measurement box that applies the content sizing CSS and allocates an observer. In flow, CSS should arrange the content without the strategy measurement box.",
+   "fix": [
+    "src/react/presets/panel/Panel.tsx"
+   ],
+   "size": "function",
+   "cause": "Panel gates measurement on registry membership without checking flow mode",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Flow-only Zone props are not checked for a required strategy when the zone changes to placed mode",
+   "where": "src/react/presets/zone/Zone.tsx:85 (Zone)",
+   "severity": "low",
+   "scenario": "An app toggles a strategy-less Zone's hints between `{ render: 'flow' }` and `{ render: 'placed' }`. Starting in placed mode throws the required-strategy error, but switching the mounted flow Zone to the same placed props silently keeps the flow placeholder strategy and supplies no layout. Both paths should enforce the same requirement, which the props could express as a union.",
+   "size": "design",
+   "cause": "strategy requirement exists only in the initial factory",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Promoting a panel remounts its existing content",
+   "where": "src/react/presets/panel/PanelShell.tsx:80 (PanelShell)",
+   "severity": "medium",
+   "scenario": "A mounted tray Panel contains a text editor inside a nested preset after gaining container capability without a registered strategy. Make that strategy available through the registry. The nested preset changes from an unboxed shell to an AbsoluteWrapper with a measurement box, so its editor remounts despite PanelShell's state-preservation contract.",
+   "fix": [
+    "src/react/presets/shell/PresetShell.tsx",
+    "src/react/presets/layout-hooks.ts"
+   ],
+   "size": "function",
+   "cause": "no stable child layout scope before placement starts",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Removing the lock prop leaves the old lock permissions in force",
+   "where": "src/react/presets/reconcile.ts:36 (makeReconciler)",
+   "severity": "medium",
+   "scenario": "Render a Panel with lock={{ move: true }} while an editing mode is active, then omit lock when the mode ends. The previous lock remains on the store node and rejects drags. The declarative guide says dropping the prop removes it.",
+   "fix": [
+    "src/react/presets/panel/Panel.tsx",
+    "src/react/presets/zone/Zone.tsx"
+   ],
+   "size": "function",
+   "cause": "prop omission is ignored after a declared lock",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Click-to-raise keeps using the old parent config",
+   "where": "src/react/presets/shell/PresetShell.tsx:127 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Use a flow Zone with raise: 'click', mount its panels, then remove raise through store.updateContainerConfig. No subscribed field in the panel changes, so its existing click handler keeps calling store.raise. The handler checks membership and the arrange lock at click time but never checks the current raise setting.",
+   "fix": [
+    "src/react/affordance-hit.ts"
+   ],
+   "size": "function",
+   "cause": "click handler captures a config decision without subscribing",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "A fitted zone clips overflowing content even when unclipped is true",
+   "where": "src/react/presets/zone/ZoneShell.tsx:84 (ZoneShell)",
+   "severity": "medium",
+   "scenario": "With the shipped stylesheet, render a fitted Zone with unclipped and an absolutely positioned child that reaches past the designed viewport. The frame gets overflow:visible, but the inner .windease-zone still has overflow:hidden and cuts the child at the same edge. The zone should allow overflow through the frame when requested.",
+   "size": "line",
+   "cause": "unclipped changes only the outer of two clipping boxes",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Flow presets still hit-test drops using the inactive strategy's axis",
+   "where": "src/react/presets/shell/PresetShell.tsx:69 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Switch a vertical strip Zone to hints.render='flow' with children arranged horizontally by CSS and retain config.axis='y'. An ordinary insertion drag across the row still compares vertical midpoints, so moving along the row does not select the visible seams. The flow path promises to derive the axis from the actual CSS arrangement.",
+   "size": "line",
+   "cause": "declared strategy axis takes precedence in flow mode",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Presets reserve layout space for a turned pane but never rotate it",
+   "where": "src/react/presets.tsx:1116 (AbsoluteWrapper)",
+   "severity": "medium",
+   "scenario": "Give a strip child hints.turn of 30 degrees under a Zone → strip reserves an enlarged axis-aligned footprint and supplies rect.turn with the drawing size and angle. AbsoluteWrapper draws the child unrotated at the footprint size, while Container draws that same layout output centered at its requested size and angle.",
+   "size": "function",
+   "cause": "rect.turn ignored by preset positioning",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D7",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "A Zone pin deferred by its parent's arrange lock can stay unapplied after unlock",
+   "where": "src/react/presets.tsx:589 (Zone)",
+   "severity": "medium",
+   "scenario": "Mount a pinned nested Zone under an arrange-locked root and unlock the root imperatively with stable JSX children → the initial pin is skipped and the nested Zone only listens to its own lock. Under a plain parent with a stable layout context, nothing re-renders the nested Zone to retry the pin. Panel already subscribes to its parent's lock for this case.",
+   "size": "line",
+   "cause": "missing parent lock subscription",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D8",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Changing a preset strategy prop leaves the old strategy running",
+   "where": "src/react/presets.tsx:559 (Zone), src/react/presets.tsx:338 (Panel)",
+   "severity": "medium",
+   "scenario": "Switch an existing Zone or container Panel from registered strip to registered stack through its props → the component tests the new strategy ID against the registry and reconciles its config, but the host resolves the old strategy ID stored by the one-time factory. Children continue laying out as a strip instead of switching to tabs.",
+   "size": "design",
+   "cause": "strategy ID only written during registration",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D9",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Promoting a mounted Panel to a container throws",
+   "where": "src/react/presets.tsx:340 (Panel)",
+   "severity": "medium",
+   "scenario": "Start with a leaf Panel, then provide its container prop and add a nested Panel in the same render → the layout branch sees the new prop, but the store record never gains container capability because only the one-time factory sets it. The nested Panel throws when it registers against its parent, or config reconciliation throws on the following commit if changed config is applied first without children.",
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "design",
+   "cause": "live prop selects a container branch without promoting the node",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D10",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A plain flow root publishes child coordinates relative to zero",
+   "where": "src/react/presets.tsx:906 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Show two root Zones with hints.render set to flow side by side, each with a child at its top-left → both plain shells publish child geometry through useFlowGeometry but neither publishes a root rect. The flow hook anchors both groups at zero, so the right-hand child has the same reported x as the left-hand child and directional navigation cannot distinguish them.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ],
+   "size": "function",
+   "cause": "plain flow shell has no root origin publisher",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D11",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "A CSS-flow container Panel uses the strategy's drop axis",
+   "where": "src/react/presets.tsx:886 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Give a promoted Panel hints.render='flow', a registered grid strategy without config.axis, and a horizontal flex row of children → the host runs in flow mode but drop target setup passes isFlow=false because a layout hook exists. The hit-test defaults to y for grid, so moving horizontally across sibling midpoints does not select the corresponding insert positions.",
+   "size": "function",
+   "cause": "layout host presence used in place of actual layout mode",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D12",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A fitted nested Zone disappears from its parent's drop geometry",
+   "where": "src/react/presets.tsx:1027 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Place a fitted nested Zone between two siblings in a drop-enabled strip → its data-node is on the inner shell and its immediate parent is the unstamped fit frame. childRectsForContainer only accepts children whose immediate parent identifies the parent strip, so the fitted Zone offers no midpoint or stack/split target to that strip.",
+   "size": "function",
+   "cause": "fit frame interrupts DOM ownership markers",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D13",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Measuring a flow container hides its direct children from DOM harvests",
+   "where": "src/react/presets.tsx:1012 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Content-size a container Panel under a strip and let the Panel lay out its own children with CSS flow → MeasuredContent inserts an unmarked div directly above the child shells. childRectsForContainer rejects them because their immediate parent lacks the container marker. Their focus rectangles are never published, and drop hit-tests against the Panel see an empty child list.",
+   "fix": [
+    "src/react/measure.tsx",
+    "src/react/presets.tsx"
+   ],
+   "size": "function",
+   "cause": "measurement wrapper interrupts DOM ownership markers",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D14",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Enabling content measurement remounts existing pane content",
+   "where": "src/react/presets.tsx:1012 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Toggle a Panel's hints.sizing from absent to { h: 'content' } while its editor or iframe is open → descendants move under a newly introduced MeasuredContent component and are remounted, losing local state or reloading the frame. For a container Panel with explicitly identified nested presets, those descendants can collide with the old still-registered owners before unmount cleanup.",
+   "fix": [
+    "src/react/measure.tsx",
+    "src/react/presets.tsx"
+   ],
+   "size": "design",
+   "cause": "conditional measurement wrapper changes descendant identity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D15",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "A Zone drops its title prop under the default kind",
+   "where": "src/react/presets.tsx:961 (PresetShell)",
+   "severity": "low",
+   "scenario": "Pass title='Tools' to a Zone with the default kind → both Zone paths forward the ReactNode, but the shell renders a header only for group and panel, so Tools never appears.",
+   "size": "design",
+   "cause": "title rendering gated on two kind labels",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D16",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "A root Zone accepts a placement prop that always throws",
+   "where": "src/react/presets.tsx:770 (makeReconciler)",
+   "severity": "medium",
+   "scenario": "Spread common pane props containing placement={{ size: { w: 240 } }} onto a root Zone → the public types allow the combination but the reconciler attempts patchPlacement on a node with no membership, throwing during registration after the node has already entered the store.",
+   "size": "design",
+   "cause": "shared binding props allow membership-only data on roots",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D17",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "A partially rendered child list can undo declared sibling order",
+   "where": "src/react/presets.tsx:896 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Render memoized Panels A and B under a Zone with order values 1 and 2, then re-render the Zone while changing only A's order to 3 → the shell clears the registry, A reports the new order, and memoized B skips its render. Reconciliation treats B as imperative and appends it after A, although B's declared order of 2 should put it first.",
+   "fix": [
+    "src/react/ParentContext.tsx",
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "design",
+   "cause": "reconciliation assumes every mounted child rendered in the same pass",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D18",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Click-to-raise is missing from preset chrome",
+   "where": "src/react/presets.tsx:994 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Put overlapping, non-focusable group Zones in a desktop Zone with config.raise='click' and click the exposed part of the lower group → the preset suppresses JSX reordering for user-arranged containers but never invokes store.raise on click. The group remains behind the other window. The equivalent Container path has an onClick handler.",
+   "size": "function",
+   "cause": "preset shell omits click raise dispatch",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D19",
+    "sightings": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Imperative panes rendered by a Zone cannot receive roving keyboard focus",
+   "where": "src/react/presets.tsx:1131 (AbsoluteWrapper)",
+   "severity": "medium",
+   "scenario": "Register a visible focusable pane imperatively, then display it through Zone.renderImperative with plain text content under FocusProvider → geometry admits it to the navigation ring and the adapter finds its data-node wrapper, but the wrapper has no tabIndex and is not focusable. The model can select it while the DOM caret stays elsewhere.",
+   "size": "function",
+   "cause": "imperative wrapper lacks preset focus attributes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D20",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A reordered imperative pane stays visible beneath its drag overlay",
+   "where": "src/react/presets.tsx:696 (ZoneWithLayout)",
+   "severity": "medium",
+   "scenario": "Render an imperative child through renderImperative in a reorder-enabled Zone and drag it to another slot in that Zone → its AbsoluteWrapper jumps to the prospective rect and remains visible while DragProvider renders the dragged preview. The declarative wrapper gets previewSource and becomes transparent during this same gesture.",
+   "size": "line",
+   "cause": "imperative wrapper never receives previewSource",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D21",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A draggable promoted Panel's children drop out of flow hit-testing",
+   "where": "src/react/presets.tsx:456 (PanelWithLayout)",
+   "severity": "medium",
+   "scenario": "Use a promoted Panel with hints.render set to 'flow', draggable and acceptsDrops. The Panel wraps its in-flow children in a DragHandle div that lacks the owning data-node-container value. Its own flow geometry and drop hit-test both harvest zero child rects even though the children are visible.",
+   "fix": [
+    "src/react/presets.tsx",
+    "src/react/dnd/DragHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "drag wrapper loses container ownership marker",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D22",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Switching a Zone between flow and placed rendering can throw a duplicate owner error",
+   "where": "src/react/presets.tsx:593 (Zone)",
+   "severity": "medium",
+   "scenario": "Toggle hints.render from 'placed' to 'flow' on a mounted Zone with a registered strategy and a child Panel with a stable explicit id. React renders the new PresetShell subtree before the deleted ZoneWithLayout subtree’s passive cleanup. The newly mounted child tries to register the same id while the old child still owns it, so useNodeBinding throws. Children without explicit ids still lose their subtree state.",
+   "size": "design",
+   "cause": "layout mode switches the descendant component tree",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D23",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Removing a Zone's config prop also clears config keys a gesture wrote (e.g. a stack's activeId)",
+   "where": "src/react/presets.tsx:563 (Zone)",
+   "severity": "medium",
+   "scenario": "A stack Zone initially declares only config={{ headerSize: 24 }}. A tab click writes activeId to the store. The caller then drops the config prop to restore the default header size. Passing undefined through reconcileContainerConfig replaces the whole config, erasing activeId and selecting the fallback tab. Panel normalizes omitted config to an empty declaration, which lets the diff delete only the previously declared keys.",
+   "size": "line",
+   "cause": "omitted Zone config is passed as a replacement value",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D24",
+    "sightings": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A focusable child that exists only in the store, with no rendered element, can take the keyboard entry point",
+   "where": "src/react/presets.tsx:642 (ZoneWithLayout)",
+   "severity": "medium",
+   "scenario": "Register a focusable child imperatively before a JSX Panel and leave renderImperative unset, a documented option that keeps the store-only child’s layout slot. Zone publishes both placements. FocusProvider may select the unrendered first child as the entry, giving the actual Panel tabIndex -1 and leaving no way to Tab into the zone.",
+   "size": "function",
+   "cause": "publishes placement geometry for children without chrome",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D25",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "A pane keeps its old accessible name after its title changes in the store",
+   "where": "src/react/presets.tsx:1010 (PresetShell)",
+   "severity": "medium",
+   "scenario": "In a plain Zone, change the title of an unfocused Panel through store.setMeta after the Panel has mounted. The shell reads accessibleName during render, but subscribes to its own lifecycle state and children, neither of which changed. The DOM keeps the previous aria-label until a separate render, even though meta.title is the documented accessible name.",
+   "size": "function",
+   "cause": "accessible name read without a matching subscription",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D27",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Imperative children rendered by a Zone never report their natural size",
+   "where": "src/react/presets.tsx:704 (ZoneWithLayout)",
+   "severity": "medium",
+   "scenario": "Register a child with hints.sizing.w=\"content\" in a Zone running a strip and render it through renderImperative. The resulting AbsoluteWrapper contains the renderer output directly, with no MeasuredContent or observeNatural registration. The strategy keeps using its fallback width even after the content is displayed, unlike a declarative Panel or a store child rendered by Container.",
+   "size": "function",
+   "cause": "imperative rendering bypasses the measurement wrapper",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D28",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "The lock prop's documentation says lock={true} locks hiding, which the code does not do",
+   "where": "src/react/presets.tsx:140 (CommonBindingProps)",
+   "severity": "low",
+   "scenario": "Set lock={true} on a preset expecting its documented promise to lock every axis the node supports. The store deliberately leaves hide unlocked unless it is named explicitly, so a user can still hide the node with an eligible seam gesture. The prop documentation should state the existing hide exception.",
+   "size": "line",
+   "cause": "prop documentation omits the hide exception",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D29",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Toggling fit on a Zone remounts all of its descendants",
+   "where": "src/react/presets.tsx:1027 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Switch a mounted Zone with a fixed viewport and stateful child panes from fit omitted to fit=\"contain\". The rendered subtree gets a new ancestor div and React remounts its contents, discarding pane state. An explicit-ID child preset can throw on the render because the old child still owns its ID until cleanup.",
+   "size": "design",
+   "cause": "conditional fit frame changes reconciliation ancestry",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.presets-hooks",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D30",
+    "sightings": [
+     3
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "lines": 1248
+}

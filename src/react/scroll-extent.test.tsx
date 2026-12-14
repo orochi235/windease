@@ -1,13 +1,16 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { type CSSProperties, useRef } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, desktopStrategy, Store, stripStrategy } from '../index.js';
 import { Container } from './Container.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const Z = asNodeId('z');
 
@@ -82,6 +85,53 @@ describe('scroll-mode extent', () => {
       </Provider>,
     );
     expect(box(c).style.height).toBe('500px');
+  });
+
+  it.each(['zone', 'panel'])('measures the outer viewport for a scrolling %s preset', (kind) => {
+    class RO {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe(el: Element) {
+        const height = el.hasAttribute('data-scroller') ? 400 : 600;
+        this.callback(
+          [{ target: el, contentRect: { width: 200, height } } as ResizeObserverEntry],
+          this as never,
+        );
+      }
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', RO);
+
+    function ScrollingPreset() {
+      const scrollRef = useRef<HTMLDivElement>(null);
+      const config = { axis: 'y', overflowMode: 'scroll' };
+      const children = ['a', 'b', 'c'].map((id) => (
+        <Panel key={id} id={asNodeId(id)} placement={{ size: { h: 200 } }} />
+      ));
+      return (
+        <div ref={scrollRef} data-scroller="" style={{ height: 400, overflow: 'auto' }}>
+          {kind === 'zone' ? (
+            <Zone id={Z} strategyId="strip" config={config} scrollRef={scrollRef}>
+              {children}
+            </Zone>
+          ) : (
+            <Zone id={asNodeId('root')} strategyId="strip" hints={{ render: 'flow' }}>
+              <Panel id={Z} container={{ strategyId: 'strip', config }} scrollRef={scrollRef}>
+                {children}
+              </Panel>
+            </Zone>
+          )}
+        </div>
+      );
+    }
+
+    const { container } = render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <ScrollingPreset />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    expect(container.querySelector<HTMLElement>(`[data-node="${Z}"]`)?.style.height).toBe('600px');
   });
 
   it('grows a declarative Zone the same way', () => {
