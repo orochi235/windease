@@ -42,6 +42,28 @@
    "at": "2026-12-14T02:04:50.962Z",
    "matcher": "claude-opus-5-5",
    "findings": 15
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.3907191,
+   "minutes": 3.0765166666666666,
+   "at": "2026-12-14T20:30:29.882Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.36515980000000003,
+   "minutes": 2.0785833333333334,
+   "at": "2026-12-14T20:32:34.996Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -53,22 +75,27 @@
    "scenario": "Enable notify throttling, focus Editor and let it publish, then move it into Sidebar alongside one pane. The synchronous move listener reads Sidebar's published order, which still omits Editor, and announces \"position 0 of 1\" instead of the committed position among two panes. A reorder likewise announces the old position.",
    "fix": [
     "src/focus/name.ts",
-    "src/focus/announcer.ts"
+    "src/focus/announcer.ts",
+    "src/react/focus/FocusProvider.tsx"
    ],
-   "size": "function",
+   "size": "design",
    "cause": "synchronous mutation listener reads published records",
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
     1,
     2,
-    3
+    3,
+    4,
+    5
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4,
+     5
     ]
    }
   },
@@ -174,7 +201,8 @@
    "scenario": "In a stack ordered [A, B, C], make B active and focused and configure fallback to prev. Hide B. The store's stack fallback displays A, then chooseSuccessor focuses C because its lifecycle is visible and it comes after B. C has no rendered pane to receive the caret.",
    "fix": [
     "src/store.ts",
-    "src/focus/successor.ts"
+    "src/focus/successor.ts",
+    "src/layout/zoom.ts"
    ],
    "size": "design",
    "cause": "successor order ignores the stack's selected body",
@@ -183,13 +211,15 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4
     ]
    }
   },
@@ -497,18 +527,24 @@
    "severity": "low",
    "scenario": "Enable raise: 'focus' on a desktop with several panes and use an arrow key to focus one below the top of the stack. focusNode first changes focus, then emits node.reordered for the raise. The announcer also says the newly focused pane \"moved to position N of N\", even though keyboard navigation changed focus and the pane's screen rect stayed fixed.",
    "fix": [
-    "src/store.ts"
+    "src/store.ts",
+    "src/store/focus/focus.ts",
+    "src/store/events.ts"
    ],
    "size": "design",
    "cause": "raise and structural reorder share an indistinguishable event",
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2
+    2,
+    4,
+    5
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     4,
+     5
     ]
    }
   },
@@ -557,8 +593,270 @@
      3
     ]
    }
+  },
+  {
+   "id": "D22",
+   "claim": "Navigation skips a full-sized empty pane in a grid whose tracks are shared",
+   "where": "src/focus/navigable.ts:58 (navigableLeaves)",
+   "severity": "medium",
+   "scenario": "Put a visible, focusable empty container in one cell of a 2-by-2 grid, with ordinary open panes in the other three cells and collapse() on the store. The grid keeps both of the empty pane's tracks open because each also holds an open pane. Despite the pane having a full-sized rect, navigation drops it based on the requested zero extent. It should remain reachable while the strategy actually places it at usable size.",
+   "fix": [
+    "src/layout/grid/layout.ts",
+    "src/react/focus/useGeometrySource.ts"
+   ],
+   "size": "design",
+   "cause": "treating requested collapse extent as the actual placement",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Arrow and cycle navigation can return a pane that has already been destroyed",
+   "where": "src/focus/resolve.ts:36 (directional), src/focus/resolve.ts:82 (cycleOrder), src/focus/resolve.ts:73 (siblingsOf)",
+   "severity": "medium",
+   "scenario": "With notifyMs throttling, render and flush a row with focus on A and B to its right, then unregister B and press Right before the next publish. The published tree and geometry still contain B, so the built-in resolver returns its id. FocusProvider calls focusNode(B), which throws NodeNotFoundError against the truth tree. F6 can do the same. A removed target should be skipped, as it already is when nominated by a strategy override.",
+   "fix": [
+    "src/focus/navigable.ts"
+   ],
+   "size": "function",
+   "cause": "geometry candidates are used without checking current focus eligibility",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "A navigation policy result can move focus to an inactive stack tab",
+   "where": "src/focus/resolve.ts:202 (resolveNavigation)",
+   "severity": "medium",
+   "scenario": "Bind a navigationPolicy to send a shortcut to a named editor. The editor is an inactive tab in a stack. Its lifecycle is still visible and it has a focus capability, so the policy wins even though the stack withholds its rect and there is no pane wrapper to receive DOM focus. A strategy returning that same id would fall through to geometry. The policy result should also fall through when the named pane is withheld.",
+   "size": "line",
+   "cause": "policy results bypass the geometry validation used for strategy results",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Root panes have no sibling navigation",
+   "where": "src/focus/resolve.ts:70 (siblingsOf)",
+   "severity": "low",
+   "scenario": "Register two parentless, visible, focusable panels and supply measurable rects for them. They participate in cycle navigation and have positions in rootIds, but next from the first root and first from the second always return null. The sibling intents should use root order for parentless panes, just as accessible names do.",
+   "size": "line",
+   "cause": "treating a missing parent as a missing sibling group",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Strategy navigation receives items without their collapse extents",
+   "where": "src/focus/resolve.ts:109 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "A custom strip strategy uses the same LayoutItem list to lay out panes and to find the next noncollapsed pane on an arrow press. With a closed empty dock between two panes, layout receives the dock's collapse field but navigate receives the dock without that field. If navigate tries the dock, its zero rect only triggers geometric fallback, which can choose a nearer pane in another root instead of the next pane in the strip. The hook should receive the collapse projection used by layout, including the active drag.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/focus/navigable.ts"
+   ],
+   "size": "function",
+   "cause": "bypassing the layout child adapter",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "A successor's automatic raise changes the name used to announce the departing pane",
+   "where": "src/focus/announcer.ts:54 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "Put three untitled panels in a desktop with raise: 'focus' and focus the last panel, whose accessible name is \"panel 3\". Close it. The previous panel succeeds it and raises past it before focus.successor fires, so the announcer reads the departing panel's new index and says \"panel 2 closed\". It should identify the pane by the name the user had before the handoff.",
+   "fix": [
+    "src/store/focus/succession.ts",
+    "src/store/events.ts"
+   ],
+   "size": "design",
+   "cause": "resolving the fallback name after the successor reorders siblings",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Cycle navigation breaks spatial ties in publication order",
+   "where": "src/focus/resolve.ts:81 (cycleOrder)",
+   "severity": "low",
+   "scenario": "With notifyMs batching, dirty an existing destination parent, register A and then B in another parent, and move B to the dirty destination before flushing. The destination's older pending update publishes the linked B record before A's separate registration, reversing their insertion order in store.nodes. If A and B have the same x and y, as overlapping panes can, cycling breaks the tie B-before-A despite the creation-order contract.",
+   "size": "line",
+   "cause": "using published map insertion order as registration order",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "When a pane moves past a hidden sibling, the reorder is announced as a move even though the pane's visible position has not changed",
+   "where": "src/focus/announcer.ts:73 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "In child order [Editor, hidden pane, Preview], reorder focused Editor to raw index 1. Editor remains the first of the two visible panes and the layout does not move it. The raw index comparison still causes the announcer to say that Editor moved to position 1 of 2.",
+   "fix": [
+    "src/store/events.ts",
+    "src/store/move/reorder.ts"
+   ],
+   "size": "function",
+   "cause": "raw indexes trigger announcements described in visible positions",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Mounting a child container inside a visible focusable parent drops the parent from the focus ring because it is no longer a leaf",
+   "where": "src/focus/navigable.ts:46 (navigableLeaves)",
+   "severity": "medium",
+   "scenario": "A visible focusable Panel has a nested group that was registered without showNode, and the group already has a visible child. The React Container excludes the group because it is still mounted. Navigation counts the group because it has childOrder entries, skips the visible Panel as a non-leaf, then finds no published geometry below the group. The only rendered Panel disappears from both the initial Tab entry candidates and F6 navigation.",
+   "fix": [
+    "src/focus/successor.ts"
+   ],
+   "size": "function",
+   "cause": "the mounted-container exception for standalone roots is applied to parented children",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Directional navigation can return a pane the store already holds as hidden, because the published geometry still includes it",
+   "where": "src/focus/resolve.ts:36 (directional)",
+   "severity": "medium",
+   "scenario": "Display A, B and C in a row with lifecycle dwell, then hide B while A has focus. Before that hide publishes, Right without an override still scores B using its published visible record and rectangle. The binding focuses B in truth, and once B disappears there is no second hide to trigger succession. A strategy that explicitly returned B would instead be rejected by the truth-based check and sent back to the same fallback that can select it.",
+   "fix": [
+    "src/focus/navigable.ts"
+   ],
+   "size": "function",
+   "cause": "built-in candidates are accepted from the published view without checking live eligibility",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Removing a pane on the current page can move focus to a pane on an inactive page",
+   "where": "src/focus/successor.ts:101 (chooseSuccessor)",
+   "severity": "medium",
+   "scenario": "In an assigned page layout showing page 0, child order is Editor on page 0, Archive on page 1, and Preview on page 0. With Editor focused, hide or close it. Archive is lifecycle-visible, so the store focuses it while the page strategy withholds its wrapper. Preview remains rendered and should receive focus.",
+   "fix": [
+    "src/store/focus/succession.ts"
+   ],
+   "size": "design",
+   "cause": "only stacks account for strategy-withheld panes during succession",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
   }
  ],
  "target": 1600,
- "lines": 470
+ "lines": 470,
+ "reviewAt": "f2e91a687d3f2df64726296bd828054a96e0d463",
+ "fixMoves": [
+  {
+   "run": 16,
+   "after": 3,
+   "from": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "to": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D1",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+   "to": "f2e91a687d3f2df64726296bd828054a96e0d463",
+   "changed": true
+  }
+ ]
 }

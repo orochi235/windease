@@ -1,0 +1,163 @@
+{
+ "run": 98,
+ "areas": [
+  {
+   "area": "focus",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 9,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f2e91a687d3f2df64726296bd828054a96e0d463",
+     "defects": [
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts",
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/succession.ts",
+        "src/store/events.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/store/events.ts",
+        "src/store/move/reorder.ts"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/focus/successor.ts"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] (scour): fixed 777991026c (guided)",
+       "sha": "777991026c"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] (scour): fixed 777991026c (guided)",
+       "sha": "777991026c"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] (scour): fixed 777991026c (guided)",
+       "sha": "777991026c"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] (scour): fixed 777991026c (guided)",
+       "sha": "777991026c"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] (scour): fixed 777991026c (guided)",
+       "sha": "777991026c"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] (scour): fixed 777991026c (guided)",
+       "sha": "777991026c"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] (scour): fixed 777991026c (guided)",
+       "sha": "777991026c"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] (scour): fixed 777991026c (guided)",
+       "sha": "777991026c"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] (scour): fixed 777991026c (guided)",
+       "sha": "777991026c"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour98-focus-b1",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "testFiles": {
+       "failed": 0,
+       "passed": 169,
+       "total": 169
+      },
+      "tip": "14cce35e92d9fa0c3e76a97f06a19e38cc700589"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 6.3008,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "f2e91a687d3f2df64726296bd828054a96e0d463",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:33:03.832Z"
+}
