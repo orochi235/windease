@@ -1,0 +1,115 @@
+{
+ "run": 131,
+ "areas": [
+  {
+   "area": "layout.strip-zoom",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 2,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5f50291082549277a2880c1c3345436e08ff98c4",
+     "defects": [
+      {
+       "id": "D64",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      },
+      {
+       "id": "D65",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/seams.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D64",
+       "verdict": "fixed",
+       "line": "[D64] (scour): fixed ea0fc49dd6 (guided)",
+       "sha": "ea0fc49dd6"
+      },
+      {
+       "id": "D65",
+       "verdict": "fixed",
+       "line": "[D65] (scour): fixed ea0fc49dd6 (guided)",
+       "sha": "ea0fc49dd6"
+      }
+     ],
+     "commits": 30,
+     "branch": "scour131-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "testFiles": {
+       "failed": 0,
+       "passed": 156,
+       "total": 156
+      },
+      "tip": "265bdc65c2fb7b112e54a8c7315a3f2afd5c12f4"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 23.56725,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "layout.desktop",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 1,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5f50291082549277a2880c1c3345436e08ff98c4",
+     "defects": [
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/place.ts",
+        "src/layout/desktop/dispatch.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] (scour): fixed cdd2c0268c (guided)",
+       "sha": "cdd2c0268c"
+      }
+     ],
+     "commits": 30,
+     "branch": "scour131-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "testFiles": {
+       "failed": 0,
+       "passed": 156,
+       "total": 156
+      },
+      "tip": "265bdc65c2fb7b112e54a8c7315a3f2afd5c12f4"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 23.5674,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "5f50291082549277a2880c1c3345436e08ff98c4",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T21:37:42.287Z",
+ "relanded": "2026-12-14T22:01:16.461Z"
+}
