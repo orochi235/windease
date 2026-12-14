@@ -18,8 +18,8 @@ export interface DragOverlayContext {
   rejected: boolean;
 }
 
-/** Draws the thing that follows the cursor during a drag. Rendered above the
- *  tree and positioned for you; return `null` to draw nothing. */
+/** Draws the drag ghost in a portal to the document body. Use the cursor
+ *  coordinates to position custom content, or return `null` to hide it. */
 export type DragOverlayRenderer = (ctx: DragOverlayContext) => ReactNode;
 
 const BASE_STYLE: CSSProperties = {
@@ -58,9 +58,8 @@ const REJECTED_STYLE: CSSProperties = {
  * @group Components
  */
 export const defaultDragOverlay: DragOverlayRenderer = ({ draggingId, cursor, node, rejected }) => {
-  const label =
-    ((node?.meta as Record<string, unknown> | undefined)?.title as string | undefined) ??
-    draggingId;
+  const title = node?.meta?.title;
+  const label = typeof title === 'string' && title.trim() ? title : draggingId;
   const style: CSSProperties = {
     ...BASE_STYLE,
     ...(rejected ? REJECTED_STYLE : ACCEPTED_STYLE),

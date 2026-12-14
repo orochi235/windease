@@ -355,7 +355,7 @@ export class DragEngine {
     return resolveCollapse(drag ? { ...input, drag } : input)?.extent === 0;
   }
 
-  tryBegin(sourceId: NodeId): boolean {
+  tryBegin(sourceId: NodeId, cursor: Point = { x: 0, y: 0 }): boolean {
     if (this.active) {
       trace(
         'dnd',
@@ -389,7 +389,7 @@ export class DragEngine {
     });
     if (!gesture.begin()) return false;
     this.gesture = gesture;
-    this.active = { draggingId: sourceId, cursor: { x: 0, y: 0 }, hover: null };
+    this.active = { draggingId: sourceId, cursor, hover: null };
     this.inFlight = {
       ids: [sourceId],
       accepts: (targetId) =>

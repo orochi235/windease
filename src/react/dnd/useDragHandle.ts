@@ -1,4 +1,11 @@
-import { type PointerEvent as ReactPointerEvent, useCallback, useContext, useEffect } from 'react';
+import {
+  type DragEvent,
+  type PointerEvent as ReactPointerEvent,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+} from 'react';
 import type { TouchScrollMode } from '../../container-config.js';
 import { retainTouchMoveGuard } from '../../dnd/touchHold-dom.js';
 import type { NodeId } from '../../index.js';
@@ -6,26 +13,28 @@ import { trace } from '../../index.js';
 import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
 import { DragThresholdContext, DragTouchHoldContext, useDragController } from './DragProvider.js';
+import { preventNativeDrag } from './nativeDrag.js';
 import { trackPress } from './pointerDrag.js';
 
 /**
- * Props to spread onto whatever element should start a drag. Only
- * `onPointerDown` does anything: from the press on, the gesture is followed on
- * `window`. The others stay so a spread written against earlier versions keeps
- * type-checking.
+ * Props to spread onto the drag grip. After pointerdown the gesture is
+ * followed on window. The remaining pointer handlers are kept for existing grips.
  */
 export interface DragHandleHandlers {
   onPointerDown: (e: ReactPointerEvent<Element>) => void;
   onPointerMove: (e: ReactPointerEvent<Element>) => void;
   onPointerUp: (e: ReactPointerEvent<Element>) => void;
   onPointerCancel: (e: ReactPointerEvent<Element>) => void;
+  onDragStart?: (e: DragEvent<Element>) => void;
+  draggable?: false;
+  'data-windease-drag-handle'?: NodeId;
 }
 
 /** Options for {@link useDragHandle}. */
 export interface DragHandleOptions {
   /** `'hold'` makes a touch press hold still before it drags, so a swipe on
    *  the element scrolls. The hook sets no `touch-action`; leave the element's
-   *  default so the swipe can scroll. Other values change nothing here. */
+   *  default so the swipe can scroll. `true` leaves touch presses to scrolling. */
   touchScroll?: boolean | TouchScrollMode;
 }
 
@@ -52,23 +61,48 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
   const node = useNode(nodeId);
   const store = useStore();
   const holds = options?.touchScroll === 'hold';
+  const leavesTouch = options?.touchScroll === true;
+  const dispose = useRef<(() => void) | null>(null);
 
   useEffect(() => (holds ? retainTouchMoveGuard() : undefined), [holds]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: changing the controller or node disposes its outstanding press.
+  useEffect(
+    () => () => {
+      dispose.current?.();
+      dispose.current = null;
+    },
+    [controller, nodeId],
+  );
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<Element>) => {
-      if (e.button > 0) return;
+      if (e.button > 0 || (leavesTouch && e.pointerType === 'touch') || controller.state()) return;
+      if (
+        !(e.target instanceof Element) ||
+        e.target.closest('[data-windease-drag-handle]') !== e.currentTarget
+      )
+        return;
       trace('dnd', `pointerDown on handle for ${nodeId} at (${e.clientX},${e.clientY})`);
-      trackPress(controller, nodeId, e, threshold, holds ? { touchHold } : undefined);
+      dispose.current?.();
+      dispose.current = trackPress(
+        controller,
+        nodeId,
+        e,
+        threshold,
+        holds ? { touchHold } : undefined,
+      );
     },
-    [controller, nodeId, threshold, touchHold, holds],
+    [controller, nodeId, threshold, touchHold, holds, leavesTouch],
   );
 
-  if (store.isLocked(nodeId, 'move')) {
-    return NOOP_HANDLERS;
-  }
-  if (node?.membership && store.isLocked(node.membership.parentId, 'dragOut')) {
-    return NOOP_HANDLERS;
-  }
-  return { onPointerDown, onPointerMove: noop, onPointerUp: noop, onPointerCancel: noop };
+  const locked =
+    store.isLocked(nodeId, 'move') ||
+    (node?.membership && store.isLocked(node.membership.parentId, 'dragOut'));
+  return {
+    ...NOOP_HANDLERS,
+    onPointerDown: locked ? noop : onPointerDown,
+    onDragStart: preventNativeDrag,
+    draggable: false,
+    'data-windease-drag-handle': nodeId,
+  };
 }

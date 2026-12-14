@@ -8,6 +8,13 @@ section below.
 
 ## Unreleased
 
+### Drag input fixes
+
+- Dragging follows the pointer that began the gesture, cleans up input guards
+  on cancellation, and keeps the final release position. Touch-scroll grips
+  leave scrolling enabled, nested grips keep their own gestures, and custom
+  grips suppress browser-native dragging inside the handle.
+
 ### Added
 
 - **`Gesture` and `useGesture` are public**, so a seam drawn by a function
