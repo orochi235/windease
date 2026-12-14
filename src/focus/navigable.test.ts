@@ -71,6 +71,29 @@ describe('navigableLeaves', () => {
     expect(navigableLeaves(s2, g)).toEqual([id('a'), id('b')]);
   });
 
+  it('keeps the visible parent when its only child group has never been shown', () => {
+    const store = row([]);
+    store.registerNode(
+      createNode({
+        id: id('pane'),
+        parentId: id('z'),
+        focus: true,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.showNode(id('pane'));
+    store.registerNode(
+      createNode({
+        id: id('mounted-group'),
+        parentId: id('pane'),
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.registerNode(createNode({ id: id('child'), parentId: id('mounted-group'), focus: true }));
+    store.showNode(id('child'));
+    expect(navigableLeaves(store, rects({ pane: [0, 0, 100, 100] }))).toEqual([id('pane')]);
+  });
+
   it('skips the whole subtree of a hidden container', () => {
     const s = row(['a', 'b']);
     s.hideNode(id('z'));

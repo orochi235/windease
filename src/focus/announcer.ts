@@ -1,4 +1,5 @@
 import type { NodeId } from '../node.js';
+import { previousOrderOfReorder } from '../store/events.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { announcementName } from './name.js';
@@ -17,14 +18,23 @@ function isFocusInside(store: Store, id: NodeId): boolean {
   return focused !== null && isWithin(store, focused, id);
 }
 
-/** Count the committed order, filtering out panes withheld by the binding. */
-function positionIn(store: Store, parentId: NodeId, id: NodeId, geometry?: GeometrySource): string {
-  const order = (store.getNodeTruth(parentId)?.container?.childOrder ?? []).filter(
+/** Count siblings still visible in the store and placed by the binding. */
+function visibleOrder(
+  store: Store,
+  parentId: NodeId,
+  id: NodeId,
+  geometry?: GeometrySource,
+  order = store.getNodeTruth(parentId)?.container?.childOrder ?? [],
+): NodeId[] {
+  return order.filter(
     (cid) =>
       cid === id ||
       (store.getNodeTruth(cid)?.lifecycle.state === 'visible' &&
         (!geometry || hasNavigableRect(geometry, cid))),
   );
+}
+
+function describePosition(order: readonly NodeId[], id: NodeId): string {
   return `position ${order.indexOf(id) + 1} of ${order.length}`;
 }
 
@@ -49,16 +59,25 @@ export function bindAnnouncer(
     adapter.announce(text);
   };
 
-  // The departing node is still registered when `focus.successor` fires, so its
-  // name must be read synchronously here — a deferred listener sees nothing.
+  const blurredNames = new Map<NodeId, string>();
+  const offTransition = store.events.on('node.transitioned', ({ id, machine, from, to }) => {
+    if (machine !== 'focus') return;
+    // A successor can raise itself and change the old pane's ordinal name.
+    if (from === 'focused' && to === 'blurred') blurredNames.set(id, announcementName(store, id));
+    else if (to === 'focused') blurredNames.delete(id);
+  });
+  const offUnregistered = store.events.on('node.unregistered', ({ id }) => blurredNames.delete(id));
   const offSuccessor = store.events.on('focus.successor', ({ from, to, reason, refused }) => {
-    const what = `${announcementName(store, from)} ${DEPARTURE[reason]}`;
+    const name = blurredNames.get(from) ?? announcementName(store, from);
+    blurredNames.delete(from);
+    const what = `${name} ${DEPARTURE[reason]}`;
     say(to || refused ? what : `${what}. Nothing left to focus`);
   });
 
   const offMoved = store.events.on('node.moved', ({ id, toParentId }) => {
     if (!isFocusInside(store, id)) return;
-    const where = `${announcementName(store, toParentId)}, ${positionIn(store, toParentId, id, geometry)}`;
+    const order = visibleOrder(store, toParentId, id, geometry);
+    const where = `${announcementName(store, toParentId)}, ${describePosition(order, id)}`;
     say(`${announcementName(store, id)} moved to ${where}`);
   });
 
@@ -69,12 +88,23 @@ export function bindAnnouncer(
   const offEnd = store.events.on('transaction.end', () => {
     raising = false;
   });
-  const offReordered = store.events.on('node.reordered', ({ id, parentId, fromIndex, toIndex }) => {
+  const offReordered = store.events.on('node.reordered', (event) => {
+    const { id, parentId, fromIndex, toIndex } = event;
     if (raising || fromIndex === toIndex || !isFocusInside(store, id)) return;
-    say(`${announcementName(store, id)} moved to ${positionIn(store, parentId, id, geometry)}`);
+    const order = visibleOrder(store, parentId, id, geometry);
+    const previous = previousOrderOfReorder(event);
+    if (
+      previous &&
+      visibleOrder(store, parentId, id, geometry, previous).indexOf(id) === order.indexOf(id)
+    ) {
+      return;
+    }
+    say(`${announcementName(store, id)} moved to ${describePosition(order, id)}`);
   });
 
   return () => {
+    offTransition();
+    offUnregistered();
     offSuccessor();
     offMoved();
     offBegin();

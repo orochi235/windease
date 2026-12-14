@@ -1,5 +1,5 @@
-import { getPublishedChildren, nodeToLayoutItem } from '../layout-node-adapter.js';
-import type { LayoutItem, LayoutStrategy, Rect } from '../layout-types.js';
+import { getPublishedChildren, projectContainerChildren } from '../layout-node-adapter.js';
+import type { LayoutStrategy, Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
@@ -68,17 +68,18 @@ function directional(
 }
 
 function siblingsOf(store: Store, from: NodeId, geometry: GeometrySource): NodeId[] {
-  const parentId = store.getNode(from)?.membership?.parentId;
-  if (!parentId) return [];
+  const node = store.getNode(from);
+  if (!node) return [];
+  const parentId = node.membership?.parentId;
+  const siblings =
+    parentId === undefined ? store.rootIds : getPublishedChildren(store, parentId).map((c) => c.id);
   const navigable = new Set(navigableLeaves(store, geometry));
-  return getPublishedChildren(store, parentId)
-    .map((c) => c.id)
-    .filter((cid) => navigable.has(cid));
+  return siblings.filter((id) => navigable.has(id));
 }
 
 /** Independent of stacking order: a raise changes z and childOrder, not x/y. */
 export function cycleOrder(store: Store, geometry: GeometrySource): NodeId[] {
-  const created = new Map([...store.nodes.keys()].map((id, index) => [id, index]));
+  const created = new Map([...store.nodesTruth.keys()].map((id, index) => [id, index]));
   return navigableLeaves(store, geometry)
     .map((id) => ({ id, rect: geometry.rectOf(id), index: created.get(id) ?? 0 }))
     .sort((a, b) => {
@@ -106,9 +107,12 @@ function builtinResolve({
       const parent = parentId ? store.getNode(parentId) : undefined;
       const strategy = parent?.container ? strategies?.get(parent.container.strategyId) : undefined;
       if (strategy?.navigate && parentId) {
-        const items: LayoutItem[] = getPublishedChildren(store, parentId)
-          .filter((child) => child.lifecycle.state === 'visible')
-          .map((child) => nodeToLayoutItem(child));
+        const { items } = projectContainerChildren(
+          store,
+          parentId,
+          undefined,
+          geometry.activeDrag?.(),
+        );
         let chosen: string | null | undefined;
         try {
           chosen = strategy.navigate({
@@ -166,7 +170,7 @@ function builtinResolve({
  * `null` to refuse the move, or `undefined` to fall through to
  * `strategy.navigate` and then to geometry.
  *
- * A returned id must name a focusable, visible node — the React focus binding
+ * A returned id must name a focusable, visible node with usable geometry — the React focus binding
  * focuses whatever comes back. Anything else is traced and treated as
  * `undefined`.
  */
@@ -199,7 +203,7 @@ export function resolveNavigation(input: ResolveInput): NodeId | null {
   } finally {
     consulting.delete(store);
   }
-  if (chosen && !isFocusable(input.store, chosen)) {
+  if (chosen && (!isFocusable(store, chosen) || !hasNavigableRect(input.geometry, chosen))) {
     trace('workspace', `navigation policy returned unusable ${chosen}, using built-in`);
     chosen = undefined;
   }

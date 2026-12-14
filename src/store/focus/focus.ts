@@ -13,6 +13,7 @@ import {
   type StoreCore,
   scheduleNotify,
 } from '../core.js';
+import { emitReordered } from '../events.js';
 import type { MutateOptions } from '../options.js';
 import { getPinnedIndex } from '../reads.js';
 import { rememberFocus } from './succession.js';
@@ -95,7 +96,7 @@ function raiseIn(c: StoreCore, parentId: NodeId, id: NodeId): void {
   const toIndex = next.indexOf(id);
   replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: next }));
   c.publisher.markDirty(parentId, { bypass: true });
-  c.store.events.emit('node.reordered', { parentId, id, fromIndex, toIndex });
+  emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order);
   trace('store', `raise: ${id} in ${parentId} ${fromIndex} → ${toIndex}`);
   scheduleNotify(c);
 }

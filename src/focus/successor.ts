@@ -2,7 +2,11 @@ import type { Node, NodeId } from '../node.js';
 import { isRecord } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { STACK_STRATEGY_ID } from '../store/options.js';
-import { rendersSubtree } from './navigable.js';
+
+/** A mounted container can still render a subtree when hosted as a root. */
+export function rendersSubtree(node: Node): boolean {
+  return node.lifecycle.state !== 'hidden' && node.lifecycle.state !== 'destroyed';
+}
 
 // Truth throughout: the store decides succession mid-mutation, and under a
 // throttle the published view can lag what it just did.

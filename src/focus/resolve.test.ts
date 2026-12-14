@@ -4,7 +4,7 @@ import type { Rect } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
-import { resolveNavigation } from './resolve.js';
+import { cycleOrder, resolveNavigation } from './resolve.js';
 import type { GeometrySource } from './types.js';
 
 function id(s: string): NodeId {
@@ -30,6 +30,27 @@ function grid(store = new Store()): { store: Store; geometry: GeometrySource } {
 }
 
 describe('resolveNavigation — directional', () => {
+  it.each(['destroyed', 'hidden'])(
+    'skips a %s pane whose last geometry is still published',
+    (reason) => {
+      const { store, geometry } = grid(
+        new Store({
+          throttle: { notifyMs: 100, dwell: { lifecycle: 100 } },
+          clock: new FakeClock(),
+        }),
+      );
+      store.flushNow();
+      if (reason === 'hidden') store.hideNode(id('b'));
+      else store.unregisterNode(id('b'));
+      expect(store.getNode(id('b'))?.lifecycle.state).toBe('visible');
+      expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBeNull();
+      expect(resolveNavigation({ store, from: id('a'), intent: 'next', geometry })).toBe(id('c'));
+      expect(resolveNavigation({ store, from: id('a'), intent: 'cycleNext', geometry })).toBe(
+        id('c'),
+      );
+    },
+  );
+
   it('right moves to the neighbor in that half-plane', () => {
     const { store, geometry } = grid();
     expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBe(id('b'));
@@ -52,6 +73,43 @@ describe('resolveNavigation — directional', () => {
 });
 
 describe('resolveNavigation — ordinal and cycle', () => {
+  it('uses root order for sibling navigation between standalone panes', () => {
+    const store = new Store();
+    for (const root of ['first', 'second']) {
+      store.registerNode(createNode({ kind: 'panel', focus: true, id: id(root) }));
+      store.showNode(id(root));
+    }
+    const geometry = { rectOf: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) };
+    expect(resolveNavigation({ store, from: id('first'), intent: 'next', geometry })).toBe(
+      id('second'),
+    );
+    expect(resolveNavigation({ store, from: id('second'), intent: 'first', geometry })).toBe(
+      id('first'),
+    );
+  });
+
+  it('breaks spatial ties in registration order after linked publication', () => {
+    const store = new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() });
+    for (const root of ['source', 'destination']) {
+      store.registerNode(
+        createNode({ kind: 'zone', id: id(root), container: { strategyId: 'strip', config: {} } }),
+      );
+      store.showNode(id(root));
+    }
+    store.flushNow();
+    store.setMeta(id('destination'), { title: 'Changed before either registration' });
+    for (const child of ['a', 'b']) {
+      store.registerNode(createNode({ id: id(child), parentId: id('source'), focus: true }));
+      store.showNode(id(child));
+    }
+    store.moveNode(id('b'), id('destination'));
+    store.flushNow();
+    expect([...store.nodes.keys()].filter((key) => key === 'a' || key === 'b')).toEqual(['b', 'a']);
+
+    const geometry = { rectOf: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) };
+    expect(cycleOrder(store, geometry)).toEqual(['a', 'b']);
+  });
+
   it('next moves to the following sibling', () => {
     const { store, geometry } = grid();
     expect(resolveNavigation({ store, from: id('a'), intent: 'next', geometry })).toBe(id('b'));

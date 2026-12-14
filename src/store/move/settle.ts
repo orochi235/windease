@@ -9,6 +9,7 @@ import {
   type StoreCore,
   scheduleNotify,
 } from '../core.js';
+import { emitReordered } from '../events.js';
 import { clearDepartedFocus, rememberFocus } from '../focus/succession.js';
 import { changePin } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
@@ -143,7 +144,7 @@ export function clampPins(c: StoreCore, parentId: NodeId, preserveSlots = false)
     order.forEach((id, toIndex) => {
       const fromIndex = oldIndices.get(id);
       if (fromIndex !== undefined && fromIndex !== toIndex) {
-        c.store.events.emit('node.reordered', { parentId, id, fromIndex, toIndex });
+        emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, childOrder);
       }
     });
   }

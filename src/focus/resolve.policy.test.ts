@@ -113,6 +113,15 @@ describe('resolveNavigation — consumer policy', () => {
     expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBe(id('b'));
   });
 
+  it('falls through when a focusable policy target has no placed box', () => {
+    const { store, geometry, strategies } = scene(() => id('inactive'));
+    store.registerNode(createNode({ id: id('inactive'), parentId: id('z'), focus: true }));
+    store.showNode(id('inactive'));
+    expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry, strategies })).toBe(
+      id('c'),
+    );
+  });
+
   it('the flag resets after a policy throws, so the next call is consulted', () => {
     let calls = 0;
     const { store, geometry } = scene(() => {

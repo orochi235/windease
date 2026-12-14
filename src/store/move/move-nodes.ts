@@ -14,6 +14,7 @@ import {
   runStoreCallback,
   type StoreCore,
 } from '../core.js';
+import { emitReordered } from '../events.js';
 import type { MoveOptions } from '../options.js';
 import { releaseCell } from '../patches.js';
 import { fallback, settle, showArrival } from './settle.js';
@@ -153,7 +154,11 @@ export function moveNodes(
       if (opts?.clearCell || from !== toParentId || toIndex !== fromIndex) releaseCell(c, id);
       if (from === toParentId) {
         if (fromIndex !== toIndex) {
-          events.emit('node.reordered', { parentId: toParentId, id, fromIndex, toIndex });
+          emitReordered(
+            events,
+            { parentId: toParentId, id, fromIndex, toIndex },
+            sourceOrders.get(toParentId) ?? [],
+          );
         }
       } else {
         events.emit('node.moved', {

@@ -18,6 +18,7 @@ import {
   requireNode,
   type StoreCore,
 } from './core.js';
+import { emitReordered } from './events.js';
 import { assertMoveUnlocked } from './move/move-node.js';
 import { reorderInParent } from './move/reorder.js';
 import { clampPins } from './move/settle.js';
@@ -388,7 +389,7 @@ export function restoreWrappedSlot(
   if (fromIndex !== toIndex) {
     replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: order }));
     c.publisher.markDirty(parentId, { bypass: true });
-    c.store.events.emit('node.reordered', { parentId, id: wrapperId, fromIndex, toIndex });
+    emitReordered(c.store.events, { parentId, id: wrapperId, fromIndex, toIndex }, childOrder);
   }
   if (pin !== null) {
     changePin(c, wrapperId, toIndex);

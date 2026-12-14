@@ -2,26 +2,18 @@ import { resolveCollapse } from '../collapse.js';
 import { getPublishedChildren } from '../layout-node-adapter.js';
 import type { Node, NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
+import { isFocusable, rendersSubtree } from './successor.js';
 import type { GeometrySource } from './types.js';
 
 /** Below this, a pane is as unreachable as one at zero, and float geometry
  *  makes exact-zero comparisons unreliable. */
 const MIN_NAVIGABLE_PX = 1;
 
-/**
- * Whether `node` and what is under it can be on screen. A container takes its
- * subtree out only by being hidden or destroyed: `mounted` still renders —
- * `<Container>` never checks its parent's lifecycle, so a root nobody called
- * showNode on is on screen. A leaf still has to be `visible` itself.
- */
-export function rendersSubtree(node: Node): boolean {
-  return node.lifecycle.state !== 'hidden' && node.lifecycle.state !== 'destroyed';
-}
-
 function isOnScreen(node: Node): boolean {
   return (
     rendersSubtree(node) &&
-    (node.lifecycle.state === 'visible' || Boolean(node.container?.childOrder.length))
+    (node.lifecycle.state === 'visible' ||
+      (node.membership === undefined && Boolean(node.container?.childOrder.length)))
   );
 }
 
@@ -52,7 +44,7 @@ export function navigableLeaves(store: Store, geometry: GeometrySource): NodeId[
         walk(children);
         continue;
       }
-      if (!node.focus || node.lifecycle.state !== 'visible') continue;
+      if (!node.focus || node.lifecycle.state !== 'visible' || !isFocusable(store, nid)) continue;
       // Asked before the rect, which a host may still be reporting from the
       // layout before the container shut.
       const held = resolveCollapse({ store, id: nid, ...(drag ? { drag } : {}) });
