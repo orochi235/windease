@@ -56,7 +56,9 @@ Record each `fix`/`dismiss`/`fixed` line with `node $S scour rule <area> <ids…
 with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
 fix, say "batch with <area> Dn" in its why.
 
-Nine rounds are done. The ninth (2026-12-14) ruled 14 and emptied the list; Mike ruled that a reordering flow Zone
+Ten rounds are done. The tenth (2026-12-14) ruled 5; Mike ruled react.dnd D62 docs-only (a `touchScroll`
+handle can't scroll inside a `reorder` pane without it), then 4 more in layout.strip-zoom: under tilt a grid emits
+one column seam per row band (D50). The ninth (2026-12-14) ruled 14 and emptied the list; Mike ruled that a reordering flow Zone
 writes CSS `order` on child wrappers, `reorderInParent` applies `arrivalPlacement`, a window on the zoom rect counts
 as zoomed (doc), and zoom restore clears x/y so a cascaded window rejoins the cascade (additive `ZoomRecord` field).
 The eighth (2026-12-14) ruled 21; Mike ruled `cols: 0` an invalid value (additive
