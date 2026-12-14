@@ -205,16 +205,27 @@ export class PinIndexError extends WindeaseError {
 export class NoSpaceError extends WindeaseError {
   readonly id: NodeId;
   readonly axis: 'x' | 'y';
-  /** Pixels the panes' floors, gaps and padding need on `axis`. */
+  /** Geometry failures report pixels. Capacity failures report pane counts. */
+  readonly unit: 'px' | 'panes';
+  /** Required space on the axis, in the reported unit. */
   readonly needed: number;
-  /** Pixels the split has on `axis`. */
+  /** Available space, in the reported unit. */
   readonly available: number;
-  constructor(id: NodeId, operation: string, axis: 'x' | 'y', needed: number, available: number) {
-    super(
-      'no-space',
-      `No space for new pane: ${operation} of ${id} needs ${needed}px on ${axis}, has ${available}px`,
-    );
+  constructor(
+    id: NodeId,
+    operation: string,
+    axis: 'x' | 'y',
+    needed: number,
+    available: number,
+    unit: 'px' | 'panes' = 'px',
+  ) {
+    const detail =
+      unit === 'px'
+        ? `needs ${needed}px on ${axis}, has ${available}px`
+        : `needs room for ${needed} panes, has ${available} slots`;
+    super('no-space', `No space for new pane: ${operation} of ${id} ${detail}`);
     this.name = 'NoSpaceError';
+    this.unit = unit;
     this.id = id;
     this.axis = axis;
     this.needed = needed;

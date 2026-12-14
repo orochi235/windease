@@ -253,6 +253,119 @@ describe('strict split', () => {
     expect(result.placements.get(id('n'))?.w).toBeGreaterThanOrEqual(80);
   });
 
+  it('fits a spanning retained pane and rejects reservations that exceed grid capacity', () => {
+    const s = seeded();
+    s.unregisterNode(id('b'));
+    s.setHints(id('a'), { minSize: { w: 150, h: 0 } });
+    s.patchPlacement(id('a'), { span: { cols: 2 } });
+    const common = {
+      direction: 'grid' as const,
+      cols: 2,
+      strict: { size: { w: 200, h: 200 }, minSize: { w: 30, h: 0 } },
+    };
+    expect(
+      catchIt(() =>
+        s.split(id('z'), {
+          ...common,
+          into: 3,
+          newIds: [id('n'), id('n2')],
+          config: { maxItems: 2 },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', unit: 'panes', needed: 3, available: 2 });
+    expect(order(s, id('z'))).toEqual([id('a')]);
+    s.split(id('z'), { ...common, into: 2, newIds: [id('n')] });
+    expect(order(s, id('z'))).toEqual([id('a'), id('n')]);
+  });
+
+  it('uses independent spacing for reconfigured columns and budgets retained fixed widths', () => {
+    const columns = {
+      direction: 'both' as const,
+      into: [2, 2] as const,
+      groupIds: ['outer', 'c0', 'c1'].map(id),
+      newIds: ['n', 'n2', 'n3'].map(id),
+    };
+    const empty = seeded({ axis: 'x', gap: 20 });
+    empty.unregisterNode(id('a'));
+    empty.unregisterNode(id('b'));
+    empty.split(id('z'), {
+      ...columns,
+      strict: { size: { w: 200, h: 90 }, minSize: { w: 40, h: 40 } },
+    });
+    expect(order(empty, id('z'))).toEqual([id('c0'), id('c1')]);
+
+    const retained = seeded({ axis: 'x' });
+    retained.unregisterNode(id('b'));
+    retained.setHints(id('a'), { minSize: { w: 0, h: 0 } });
+    retained.patchPlacement(id('a'), { size: { w: 200 } });
+    expect(
+      catchIt(() =>
+        retained.split(id('z'), {
+          ...columns,
+          strict: { size: { w: 300, h: 200 }, minSize: { w: 80, h: 40 } },
+        }),
+      ),
+    ).toMatchObject({ axis: 'x', needed: 360, available: 300 });
+    retained.setHints(id('a'), { minSize: { w: 80, h: 0 } });
+    retained.patchPlacement(id('a'), { size: { w: 40 } });
+    expect(
+      catchIt(() =>
+        retained.split(id('z'), {
+          direction: 'x',
+          newIds: [id('n')],
+          strict: { size: { w: 200, h: 100 } },
+        }),
+      ),
+    ).toMatchObject({ axis: 'x', needed: 80, available: 40 });
+    expect(order(retained, id('z'))).toEqual([id('a')]);
+  });
+
+  it('rejects strip capacity before wrapping or splitting into another pane', () => {
+    const s = seeded({ axis: 'y' });
+    const strict = { size: { w: 400, h: 100 }, minSize: { w: 80, h: 0 } };
+    expect(
+      catchIt(() =>
+        s.split(id('a'), {
+          direction: 'x',
+          groupId: id('g'),
+          newIds: [id('n')],
+          config: { maxItems: 1 },
+          strict,
+        }),
+      ),
+    ).toMatchObject({ unit: 'panes', needed: 2, available: 1 });
+    expect(
+      catchIt(() =>
+        s.splitInto(id('a'), id('b'), {
+          id: id('g'),
+          axis: 'x',
+          edge: 'end',
+          config: { maxItems: 1 },
+          strict,
+        }),
+      ),
+    ).toMatchObject({ unit: 'panes', needed: 2, available: 1 });
+    expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
+  });
+
+  it('applies strict floors to the original pane and both splitInto panes', () => {
+    const wrap = seeded({ axis: 'y' });
+    const strict = { size: { w: 200, h: 100 }, minSize: { w: 80, h: 0 } };
+    wrap.setHints(id('b'), { preferredSize: { w: 40, h: 100 } });
+    wrap.split(id('b'), { direction: 'x', groupId: id('g'), newIds: [id('n')], strict });
+    const layout = (s: Store) =>
+      runStrategyForContainer(s, id('g'), strict.size, stripStrategy, undefined);
+    expect(layout(wrap).placements.get(id('b'))?.w).toBeGreaterThanOrEqual(80);
+
+    const into = seeded({ axis: 'y' });
+    into.setHints(id('a'), { minSize: { w: 0, h: 0 }, preferredSize: { w: 150, h: 100 } });
+    into.splitInto(id('b'), id('a'), { id: id('g'), axis: 'x', edge: 'end', strict });
+    for (const pane of [id('a'), id('b')]) {
+      expect(into.getNodeTruth(pane)?.hints?.minSize?.w).toBe(80);
+      expect(layout(into).placements.get(pane)?.w).toBeGreaterThanOrEqual(80);
+    }
+  });
+
   it('checks nothing without strict, as before', () => {
     const s = seeded();
     s.split(id('a'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });

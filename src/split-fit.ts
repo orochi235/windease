@@ -6,6 +6,7 @@ export interface SplitShortfall {
   axis: 'x' | 'y';
   needed: number;
   available: number;
+  unit?: 'panes';
 }
 
 /** The spacing of the container the new panes land in. */
@@ -47,41 +48,54 @@ export function rowShortfall(
 }
 
 /** Columns laid along x, each a strip of panes along y, as `direction: 'both'`
- *  builds them: every column carries the same spacing as the row holding it. */
+ *  builds them. The outer row and its new columns can have different spacing. */
 export function columnsShortfall(
   size: Size,
   columns: readonly (readonly Size[])[],
-  spacing: SplitSpacing,
+  outer: SplitSpacing,
+  inner = outer,
+  retained: readonly Size[] = [],
 ): SplitShortfall | null {
-  const pad = 2 * spacing.padding;
+  const pad = 2 * inner.padding;
   const floors = columns.map((col) => ({
     w: Math.max(0, ...col.map((f) => f.w)) + pad,
-    h: col.reduce((sum, f) => sum + f.h, 0) + spacing.gap * Math.max(0, col.length - 1) + pad,
+    h: col.reduce((sum, f) => sum + f.h, 0) + inner.gap * Math.max(0, col.length - 1) + pad,
   }));
   const widest = Math.max(0, ...floors.map((col) => col.w));
   return rowShortfall(
     size,
     'x',
-    floors.map((col) => ({ ...col, w: widest })),
-    spacing,
+    [...retained, ...floors.map((col) => ({ ...col, w: widest }))],
+    outer,
   );
 }
 
 /** Equal cells in `cols` columns, as a grid divides its container: the largest
- *  floor has to fit one cell on each axis. */
+ *  floor needs enough room across all the tracks its pane spans. */
 export function gridShortfall(
   size: Size,
   cols: number,
   floors: readonly Size[],
   spacing: SplitSpacing,
-  geometry?: { rows: number; cell?: Partial<Size> },
+  geometry?: {
+    rows: number;
+    cell?: Partial<Size>;
+    spans?: readonly { cols: number; rows: number }[];
+  },
 ): SplitShortfall | null {
   const rows = geometry?.rows ?? Math.ceil(floors.length / cols);
   for (const [axis, count] of [
     ['x', cols],
     ['y', rows],
   ] as const) {
-    const largest = Math.max(0, ...floors.map((f) => extent(f, axis)));
+    const largest = Math.max(
+      0,
+      ...floors.map((floor, index) => {
+        const cell = geometry?.spans?.[index];
+        const span = (axis === 'x' ? cell?.cols : cell?.rows) ?? 1;
+        return (extent(floor, axis) - spacing.gap * (span - 1)) / span;
+      }),
+    );
     const fixed = axis === 'x' ? geometry?.cell?.w : geometry?.cell?.h;
     if (fixed !== undefined && largest > fixed + EPSILON) {
       return { axis, needed: largest, available: fixed };

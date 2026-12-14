@@ -83,6 +83,70 @@ describe('split slot handoff', () => {
     expect(s.getContainerView(root)?.config).toMatchObject({ activeId: wrapper });
   });
 
+  it('keeps a locked parent intact and carries sticky placement and zoom to the wrapper', () => {
+    const s = seeded();
+    const group = asNodeId('group');
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: root,
+        lock: { destroy: true },
+        container: { strategyId: 'strip', config: { axis: 'x', zoom: pane }, autoUnsplit: true },
+      }),
+    );
+    s.moveNode(pane, group);
+    s.patchPlacement(pane, { sticky: true, size: { w: 200 } });
+    s.split(pane, { direction: 'y', groupId: wrapper, newIds: [first] });
+    expect(s.getContainerView(group)?.childOrder).toEqual([wrapper]);
+    expect(s.getContainerView(group)?.config).toMatchObject({ zoom: wrapper });
+    expect(s.getPlacement(wrapper)).toMatchObject({ sticky: true, size: { w: 200 } });
+    expect(s.getPlacement(pane)).toEqual({});
+  });
+
+  it('keeps the outer slot when unsplitting also dissolves the parent', () => {
+    const s = seeded();
+    const group = asNodeId('outer');
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: root,
+        placement: { size: { w: 400 } },
+        container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+      }),
+    );
+    s.registerNode(
+      createNode({
+        id: wrapper,
+        parentId: group,
+        placement: { size: { w: 180 } },
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    s.moveNode(pane, wrapper);
+    s.unsplit(wrapper);
+    expect(s.getNodeTruth(group)).toBeUndefined();
+    expect(s.getNodeTruth(pane)?.membership?.parentId).toBe(root);
+    expect(s.getPlacement(pane)).toMatchObject({ size: { w: 400 } });
+  });
+
+  it('keeps the survivor selected when dissolving the active tab with fallback enabled', () => {
+    const s = seeded();
+    s.setStrategy(root, 'stack');
+    s.registerNode(
+      createNode({
+        id: wrapper,
+        parentId: root,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    s.moveNode(pane, wrapper);
+    s.registerNode(createNode({ id: second, parentId: root }));
+    for (const child of [wrapper, pane, second]) s.showNode(child);
+    s.updateContainerConfig(root, { activeId: wrapper, fallback: 'next' });
+    s.unsplit(wrapper);
+    expect(s.getContainerView(root)?.config).toMatchObject({ activeId: pane });
+  });
+
   it('allows a pinned pane to split when its parent dissolves into a pin-disabled zone', () => {
     const s = seeded();
     s.setAllowsPinning(root, false);
