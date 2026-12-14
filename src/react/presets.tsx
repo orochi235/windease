@@ -37,7 +37,7 @@ import {
   toLayoutScroll,
 } from '../index.js';
 import type { LockSet } from '../lock.js';
-import { buryArmed } from './affordance-hit.js';
+import { buryArmed, clickRaiseHandler } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
 import { DragHandle } from './dnd/DragHandle.js';
 import { type DropIntentContext, useDropIntentTarget } from './dnd/useDropIntentTarget.js';
@@ -63,14 +63,15 @@ import {
 import { MeasuredContent } from './measure.js';
 import { ChildRegistryContext, ParentScope, useChildRegistry } from './ParentContext.js';
 import { useStore } from './Provider.js';
+import { writeDuringRender } from './renderWrites.js';
 import { ResizeGestureContext } from './resize-gesture.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
 import {
   type ContainerLayout,
-  collapsedStyle,
   DEFAULT_SETTLE_MS,
   FITTED_BOX,
   fitFrameStyle,
+  placedPaneStyle,
   scrollExtentStyle,
   settleTransition,
   useContainerLayout,
@@ -138,7 +139,7 @@ interface CommonBindingProps {
    *  takes. Runs on every drag `pointermove`. */
   acceptPolicy?: AcceptPolicy;
   /** Permissions restricting what the user may do to this node. `true` locks
-   *  every axis the node's capabilities support. */
+   *  every supported axis except `hide`, which must be named explicitly. */
   lock?: boolean | LockSet;
   /** Hold a slot in the parent's childOrder. `true` holds the current index. */
   pinned?: boolean | number;
@@ -179,7 +180,7 @@ function defined<T extends Record<string, unknown>>(obj: T): Partial<T> {
  *  to reach, instead of four call sites that can silently diverge. */
 function dropBag(
   props: CommonBindingProps,
-  layout?: Pick<ContainerLayout, 'cellAt'>,
+  layout?: Pick<ContainerLayout, 'cellAt' | 'mode'>,
 ): PresetShellProps['drop'] {
   return defined({
     stackOnDrop: props.stackOnDrop,
@@ -188,7 +189,7 @@ function dropBag(
     acceptPolicy: props.acceptPolicy,
     scrollRef: props.scrollRef,
     edgeScroll: props.edgeScroll,
-    hostsLayout: layout ? true : undefined,
+    hostsLayout: layout?.mode === 'placed' ? true : undefined,
     cellAt: layout?.cellAt,
   });
 }
@@ -204,6 +205,12 @@ function useForceRerenderOnLockChange(store: Store, targetId: NodeId | undefined
       if (e.id === targetId) forceRerender((t) => t + 1);
     });
   }, [store, targetId]);
+}
+
+function reconcileStrategy(store: Store, id: NodeId, next: string, prev: string): string {
+  if (prev === next || store.isLocked(id, 'arrange')) return prev;
+  store.setStrategy(id, next);
+  return next;
 }
 
 /** Seam-rendering knobs shared by the presets that can host a layout. Mirrors
@@ -273,21 +280,13 @@ function usePlacementControl(id: NodeId, commit: PlacementCommit | undefined): v
 /** The measurement box a node's `hints.sizing` asks for, bound to whichever
  *  container is providing layout above. Read before this preset provides a
  *  scope of its own, so a nested container measures against its parent. */
-function useMeasure(store: Store, id: NodeId, parent: LayoutInfo): PresetShellProps['measure'] {
-  const sizing = store.getNode(id)?.hints?.sizing;
-  const observe = parent.observeNatural;
-  if (!sizing || !observe) return undefined;
-  return { observe, widthByContent: sizing.w === 'content' };
-}
-
-/** `useFlowGeometry` with the child key read from the store rather than JSX. */
-function useFlowChildGeometry(
-  id: NodeId,
-  ref: RefObject<HTMLDivElement | null>,
-  isFlow: boolean,
-): void {
-  const children = useChildren(id);
-  useFlowGeometry(id, ref, isFlow, children.map((c) => String(c.id)).join('|'));
+function useMeasure(id: NodeId, parent: LayoutInfo): PresetShellProps['measure'] {
+  const sizing = useNodeSelector(id, (node) => node.hints?.sizing);
+  if (!parent.observeNatural && !parent.preserveChildBoxes) return undefined;
+  return {
+    observe: sizing ? parent.observeNatural : undefined,
+    widthByContent: sizing?.w === 'content',
+  };
 }
 
 /**
@@ -301,6 +300,7 @@ function useFlowChildGeometry(
  */
 export function Panel(props: PanelProps) {
   const declaredConfig = useRef<unknown>(props.container?.config ?? {});
+  const declaredStrategy = useRef(props.container?.strategyId);
   const { id } = useNodeBinding({
     ...defined({
       id: props.id,
@@ -338,6 +338,12 @@ export function Panel(props: PanelProps) {
     reconcile: (store, id) => {
       makeReconciler(props)(store, id);
       if (props.container) {
+        declaredStrategy.current = reconcileStrategy(
+          store,
+          id,
+          props.container.strategyId,
+          declaredStrategy.current ?? props.container.strategyId,
+        );
         declaredConfig.current = reconcileContainerConfig(
           store,
           id,
@@ -352,59 +358,48 @@ export function Panel(props: PanelProps) {
   // locked, or a container config skipped under this node's own lock, needs a
   // re-render on unlock to re-run the reconcile above.
   const store = useStore();
+  const container = props.container;
+  const node = store.getNodeTruth(id);
+  if (container && node && !node.container) {
+    // A child registering in this render needs the capability in place.
+    writeDuringRender(() =>
+      store.ensureContainer(id, container.strategyId, container.config ?? {}),
+    );
+    declaredStrategy.current = container.strategyId;
+    declaredConfig.current = container.config ?? {};
+  }
   useForceRerenderOnLockChange(store, store.getNode(id)?.membership?.parentId);
   useForceRerenderOnLockChange(store, props.container ? id : undefined);
   usePlacementControl(id, props.onPlacementChange);
   // Read the parent's scope here, before PanelWithLayout provides its own.
-  const measure = useMeasure(store, id, useLayoutContext());
+  const measure = useMeasure(id, useLayoutContext());
 
-  // Mirror Zone's layout-providing path: if this Panel is a container AND a
-  // matching strategy is registered, run the layout and provide placements
-  // to descendants via LayoutContext. Otherwise stay a plain shell.
   const registry = useOptionalStrategyRegistry();
-  const canProvideLayout =
-    !!props.container && !!registry && registry.has(props.container.strategyId);
-
-  if (canProvideLayout) {
-    return <PanelWithLayout {...props} id={id} measure={measure} />;
-  }
-
-  return (
-    <PresetShell
-      kind="panel"
-      id={id}
-      className={props.className}
-      style={props.style}
-      title={props.title}
-      testId={props['data-testid']}
-      acceptsDrops={props.acceptsDrops}
-      drop={dropBag(props)}
-      measure={measure}
-    >
-      {props.draggable ? <DragHandle nodeId={id}>{props.children}</DragHandle> : props.children}
-    </PresetShell>
-  );
+  const strategyId = store.getNodeTruth(id)?.container?.strategyId;
+  const hostsLayout = !!props.container && !!strategyId && !!registry && registry.has(strategyId);
+  return <PanelShell {...props} id={id} measure={measure} hostsLayout={hostsLayout} />;
 }
 
-interface PanelWithLayoutProps extends PanelProps {
+interface PanelShellProps extends PanelProps {
   id: NodeId;
   measure: PresetShellProps['measure'];
+  hostsLayout: boolean;
 }
 
-/**
- * Panel variant that runs `useContainerLayout` and provides placements to
- * descendants via `LayoutContext`. Only rendered when this Panel was promoted
- * to a container via the `container` prop AND a strategy registry containing
- * that strategyId is in scope. Mirrors `ZoneWithLayout`, but a Panel has no
- * `viewport` prop — it measures its own DOM box.
- */
-function PanelWithLayout(props: PanelWithLayoutProps) {
+/** Keep pane content mounted as a panel gains a strategy and starts laying out its children. */
+function PanelShell(props: PanelShellProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
-  const layout = useContainerLayout(props.id, ref, undefined, dropPreview.preview);
-  usePublishGeometry(props.id, ref, layout);
+  const layout = useContainerLayout(
+    props.id,
+    ref,
+    undefined,
+    dropPreview.preview,
+    undefined,
+    props.hostsLayout,
+  );
+  usePublishGeometry(props.id, ref, layout, props.scrollRef, props.hostsLayout);
   useScrollOffset(props.scrollRef, layout.observeScroll);
-  useFlowChildGeometry(props.id, ref, layout.mode === 'flow');
   const store = useStore();
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
     props.settleMs ?? DEFAULT_SETTLE_MS,
@@ -428,17 +423,19 @@ function PanelWithLayout(props: PanelWithLayoutProps) {
   }
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
 
-  const panelStyle: CSSProperties = {
-    position: 'relative',
-    ...scrollExtentStyle(layout),
-    ...props.style,
-  };
-  useOverflowOrigin(props.scrollRef, panelStyle);
+  const panelStyle: CSSProperties | undefined = props.hostsLayout
+    ? {
+        position: 'relative',
+        ...scrollExtentStyle(layout),
+        ...props.style,
+      }
+    : props.style;
+  useOverflowOrigin(props.scrollRef, panelStyle ?? {});
 
   return (
     <ResizeGestureContext.Provider value={resizing}>
       <PresetShell
-        provide={layoutInfo}
+        provide={props.hostsLayout ? layoutInfo : undefined}
         kind="panel"
         id={props.id}
         className={props.className}
@@ -447,19 +444,21 @@ function PanelWithLayout(props: PanelWithLayoutProps) {
         testId={props['data-testid']}
         innerRef={ref}
         acceptsDrops={props.acceptsDrops}
-        drop={dropBag(props, layout)}
+        drop={dropBag(props, props.hostsLayout ? layout : undefined)}
         measure={props.measure}
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
       >
         {props.draggable ? (
-          <DragHandle nodeId={props.id}>{props.children}</DragHandle>
+          <DragHandle nodeId={props.id} ownsChildren={props.container !== undefined}>
+            {props.children}
+          </DragHandle>
         ) : (
           props.children
         )}
         <SplitPreview placements={layout.placements} state={dropPreview} />
         <AffordanceLayer
-          render={props.affordances ?? false}
+          render={props.hostsLayout ? (props.affordances ?? false) : false}
           affordances={layout.affordances}
           dispatch={layout.dispatchAffordance}
           store={store}
@@ -529,7 +528,9 @@ export interface ZoneProps extends CommonBindingProps, PresentationalProps, Affo
 export function Zone(props: ZoneProps) {
   // The config this component last declared. The factory writes the first one,
   // so the reconcile below sees a change only when the prop itself moves.
-  const declaredConfig = useRef<unknown>(props.config);
+  const declaredConfig = useRef<unknown>(props.config ?? {});
+  const declaredStrategy = useRef(props.strategyId ?? 'flow');
+  const declaredRender = useRef(props.hints?.render);
   const { id } = useNodeBinding({
     ...defined({
       id: props.id,
@@ -549,7 +550,7 @@ export function Zone(props: ZoneProps) {
       return createNode({
         id,
         kind: props.kind ?? 'zone',
-        container: { strategyId: props.strategyId ?? 'flow', config: props.config },
+        container: { strategyId: props.strategyId ?? 'flow', config: props.config ?? {} },
         parentId: parentId ?? undefined,
         meta: props.meta,
         hints: props.hints,
@@ -559,58 +560,39 @@ export function Zone(props: ZoneProps) {
     reconcile: (store, id) => {
       const base = makeReconciler(props);
       base(store, id);
+      if (declaredRender.current !== undefined && props.hints?.render === undefined) {
+        store.setHints(id, { render: undefined });
+      }
+      declaredRender.current = props.hints?.render;
+      declaredStrategy.current = reconcileStrategy(
+        store,
+        id,
+        props.strategyId ?? 'flow',
+        declaredStrategy.current,
+      );
       if (props.state !== undefined) reconcileContainerState(store, id, props.state);
       declaredConfig.current = reconcileContainerConfig(
         store,
         id,
-        props.config,
+        props.config ?? {},
         declaredConfig.current,
       );
     },
   });
 
-  // Decide whether to provide layout to descendants. We need both:
-  // 1. A StrategyRegistryProvider in the tree (otherwise useContainerLayout
-  //    has nothing to look up).
-  // 2. The strategyId to actually be registered there.
-  // The hook below is stable (always called); the registry presence is
-  // stable for a given mount, so a downstream conditional render of
-  // <ZoneWithLayout> vs <ZonePlain> is safe.
   const registry = useOptionalStrategyRegistry();
+  const store = useStore();
+  const strategyId = store.getNode(id)?.container?.strategyId;
   // A flow zone takes the plain path even with its strategy registered: the
   // hint is the declaration, not the absence of a registry entry.
   const canProvideLayout =
-    props.hints?.render !== 'flow' &&
-    !!props.strategyId &&
-    !!registry &&
-    registry.has(props.strategyId);
-  const store = useStore();
+    props.hints?.render !== 'flow' && !!strategyId && !!registry && registry.has(strategyId);
   // A config skipped under this zone's arrange lock applies on the unlock render.
   useForceRerenderOnLockChange(store, id);
-  // Read the parent's scope here, before ZoneWithLayout provides its own.
-  const measure = useMeasure(store, id, useLayoutContext());
-
-  if (canProvideLayout) {
-    return <ZoneWithLayout {...props} id={id} measure={measure} />;
-  }
-
-  const zoneStyle = composeZoneStyle(props);
-  return (
-    <PresetShell
-      kind={props.kind ?? 'zone'}
-      id={id}
-      className={props.className}
-      style={zoneStyle}
-      title={props.title}
-      testId={props['data-testid']}
-      sort={props.sort}
-      acceptsDrops={props.acceptsDrops}
-      drop={dropBag(props)}
-      measure={measure}
-    >
-      {props.children}
-    </PresetShell>
-  );
+  useForceRerenderOnLockChange(store, store.getNode(id)?.membership?.parentId);
+  // Read the parent's scope here, before the shell provides its own.
+  const measure = useMeasure(id, useLayoutContext());
+  return <ZoneShell {...props} id={id} measure={measure} placesChildren={canProvideLayout} />;
 }
 
 function composeZoneStyle(props: ZoneProps): CSSProperties {
@@ -620,28 +602,27 @@ function composeZoneStyle(props: ZoneProps): CSSProperties {
   };
 }
 
-interface ZoneWithLayoutProps extends ZoneProps {
+interface ZoneShellProps extends ZoneProps {
   id: NodeId;
   measure: PresetShellProps['measure'];
+  placesChildren: boolean;
 }
 
-/**
- * Zone variant that runs `useContainerLayout` and provides placements to
- * descendants via `LayoutContext`. Only rendered when a strategy registry
- * containing the zone's strategyId is in scope. Hook order is stable for
- * the component instance because the parent Zone's decision flips only
- * when the registry context changes, which would unmount/remount this
- * subtree.
- */
-function ZoneWithLayout(props: ZoneWithLayoutProps) {
+/** The same React shell owns descendants as a zone enters and leaves layout. */
+function ZoneShell(props: ZoneShellProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
-  const layout = useContainerLayout(props.id, ref, props.viewport, dropPreview.preview);
+  const layout = useContainerLayout(
+    props.id,
+    ref,
+    props.viewport,
+    dropPreview.preview,
+    undefined,
+    props.placesChildren,
+  );
   useViewBinding(layout.setView, props.view, props.fit, frameRef, props.viewport);
-  usePublishGeometry(props.id, ref, layout);
   useScrollOffset(props.scrollRef, layout.observeScroll);
-  useFlowChildGeometry(props.id, ref, layout.mode === 'flow');
   const store = useStore();
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
     props.settleMs ?? DEFAULT_SETTLE_MS,
@@ -655,9 +636,10 @@ function ZoneWithLayout(props: ZoneWithLayoutProps) {
     unplaced: layout.unplaced,
     settleMs,
     registerPlacementControl: layout.registerPlacementControl,
-    observeNatural: layout.observeNatural,
     mode: layout.mode,
+    preserveChildBoxes: props.strategyId !== undefined,
   };
+  if (props.placesChildren) layoutInfo.observeNatural = layout.observeNatural;
   if (layout.channels) layoutInfo.channels = layout.channels;
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
@@ -669,14 +651,16 @@ function ZoneWithLayout(props: ZoneWithLayoutProps) {
   // wrapper div is the absolute box and PresetShell's div needs to fill it
   // and serve as the positioned ancestor for descendants. When the Zone is
   // a root, the viewport prop (or style) sets its size.
-  const zoneStyle: CSSProperties = {
-    position: 'relative',
-    ...(props.fit ? FITTED_BOX : null),
-    ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
-    ...scrollExtentStyle(layout, props.fit),
-    ...viewStyle(layout.view),
-    ...props.style,
-  };
+  const zoneStyle: CSSProperties = props.placesChildren
+    ? {
+        position: 'relative',
+        ...(props.fit ? FITTED_BOX : null),
+        ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
+        ...scrollExtentStyle(layout, props.fit),
+        ...viewStyle(layout.view),
+        ...props.style,
+      }
+    : composeZoneStyle(props);
   useOverflowOrigin(props.scrollRef, zoneStyle);
 
   // Render store-only (imperative) children if the consumer provided a
@@ -685,6 +669,18 @@ function ZoneWithLayout(props: ZoneWithLayoutProps) {
   // is cheap and keeps both responsibilities co-located with their use.
   const allChildren = useChildren(props.id);
   const renderImperative = props.renderImperative;
+  const placements = useMemo(() => {
+    if (renderImperative) return layout.placements;
+    const result = new Map(layout.placements);
+    for (const child of allChildren) {
+      if (!child.meta?.[JSX_OWNER_META_KEY]) result.delete(child.id);
+    }
+    return result;
+  }, [allChildren, layout.placements, renderImperative]);
+  usePublishGeometry(props.id, ref, { ...layout, placements }, props.scrollRef);
+  const focusBinding = useFocusBinding();
+  const focusedId = useFocusedNode()?.id;
+  const rovingId = focusBinding?.entryId ?? focusedId;
   const imperativeRenders = useMemo(() => {
     if (!renderImperative) return null;
     const out: ReactNode[] = [];
@@ -700,13 +696,36 @@ function ZoneWithLayout(props: ZoneWithLayoutProps) {
           selfId={node.id}
           parentId={props.id}
           nodeId={node.id}
+          previewSource={layoutInfo.previewSourceId === node.id}
+          clickRaise={clickRaiseHandler(store, props.id, node.id)}
+          name={node.focus ? accessibleName(store, node.id) : undefined}
+          tabIndex={node.focus ? (rovingId === node.id ? 0 : -1) : undefined}
         >
-          {renderImperative(node)}
+          {node.hints?.sizing ? (
+            <MeasuredContent
+              id={node.id}
+              widthByContent={node.hints.sizing.w === 'content'}
+              observe={layout.observeNatural}
+            >
+              {renderImperative(node)}
+            </MeasuredContent>
+          ) : (
+            renderImperative(node)
+          )}
         </AbsoluteWrapper>,
       );
     }
     return out;
-  }, [renderImperative, allChildren, layout.placements, props.id]);
+  }, [
+    renderImperative,
+    allChildren,
+    layout.placements,
+    layout.observeNatural,
+    layoutInfo.previewSourceId,
+    props.id,
+    rovingId,
+    store,
+  ]);
 
   return (
     <ResizeGestureContext.Provider value={resizing}>
@@ -721,15 +740,17 @@ function ZoneWithLayout(props: ZoneWithLayoutProps) {
         sort={props.sort}
         innerRef={ref}
         acceptsDrops={props.acceptsDrops}
-        drop={dropBag(props, layout)}
+        drop={dropBag(props, props.placesChildren ? layout : undefined)}
         measure={props.measure}
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
         frame={
-          props.fit
+          props.viewport || props.fit
             ? {
                 ref: frameRef,
-                style: fitFrameStyle(props.fit, props.viewport, layout.view, props.unclipped),
+                style: props.fit
+                  ? fitFrameStyle(props.fit, props.viewport, layout.view, props.unclipped)
+                  : { display: 'contents' },
               }
             : undefined
         }
@@ -738,7 +759,7 @@ function ZoneWithLayout(props: ZoneWithLayoutProps) {
         {imperativeRenders}
         <SplitPreview placements={layout.placements} state={dropPreview} />
         <AffordanceLayer
-          render={props.affordances ?? false}
+          render={props.placesChildren ? (props.affordances ?? false) : false}
           affordances={layout.affordances}
           dispatch={layout.dispatchAffordance}
           store={store}
@@ -767,7 +788,9 @@ function makeReconciler(props: CommonBindingProps) {
       store.setMeta(id, props.meta);
     }
     if (props.hints !== undefined) reconcileHints(store, id, props.hints);
-    if (props.placement !== undefined) reconcilePlacement(store, id, props.placement);
+    if (props.placement !== undefined && store.getNodeTruth(id)?.membership) {
+      reconcilePlacement(store, id, props.placement);
+    }
     if (props.lock !== undefined) store.setLock(id, props.lock);
     if (props.pinned !== undefined) reconcilePinned(store, id, props.pinned);
   };
@@ -828,7 +851,7 @@ interface PresetShellProps {
   /** Wraps this preset's content in a measurement box reporting its natural
    *  extent, for a node whose `hints.sizing` asked to be measured. */
   measure?:
-    | { observe: (id: NodeId, el: Element) => () => void; widthByContent: boolean }
+    | { observe: ContainerLayout['observeNatural'] | undefined; widthByContent: boolean }
     | undefined;
   /** The pane an armed seam would bury, for a shell that owns an
    *  affordance layer. Published to descendants, never read for this shell —
@@ -893,8 +916,7 @@ function PresetShell({
     ...(drop?.edgeScroll ? { edgeScroll: drop.edgeScroll } : {}),
   });
   const registry = useChildRegistry();
-  // Reset at the top of every render so we capture only the current JSX
-  // children, not stale entries from a prior render.
+  // Start this render's order observations; memoized children keep their entries.
   registry.reset();
 
   // Subscribe to children so this component re-renders (and the layout
@@ -914,8 +936,15 @@ function PresetShell({
   // it a preset pane cannot take the caret, so nothing can navigate away from
   // one either. Only a node declaring `focus` is a candidate.
   const focusBinding = useFocusBinding();
-  const rovingId = useFocusedNode()?.id ?? focusBinding?.entryId ?? null;
+  const focusedId = useFocusedNode()?.id ?? null;
+  const rovingId = focusBinding?.entryId ?? focusedId;
   const focusable = store.getNode(id)?.focus !== undefined;
+
+  // Subscribe to the resolved label even when none of the shell's layout or
+  // lifecycle inputs changed with it.
+  const name = useNodeSelector(id, (node) =>
+    node.focus === undefined ? undefined : accessibleName(store, id),
+  );
 
   // A pending sibling-order reconciliation that skipped for lock.arrange
   // needs a re-render on unlock to re-run the effect below.
@@ -931,8 +960,9 @@ function PresetShell({
   const parentLayout = useLayoutContext();
   const isPreviewSource = parentLayout.previewSourceId === id;
   const armedByParent = useContext(BuryArmContext);
-  const parentId = store.getNode(id)?.membership?.parentId;
+  const parentId = useNodeSelector(id, (node) => node.membership?.parentId);
   const reorderSource = useReorderSources(parentId)(id);
+  const onClick = clickRaiseHandler(store, parentId, id);
 
   // After children render and self-report, reconcile sibling order.
   useLayoutEffect(() => {
@@ -963,11 +993,11 @@ function PresetShell({
       ? 'windease-group__title'
       : kind === 'panel'
         ? 'windease-panel__title'
-        : undefined;
+        : 'windease-zone__title';
 
   const body = (
     <>
-      {title !== undefined && headerClass && <header className={headerClass}>{title}</header>}
+      {title !== undefined && <header className={headerClass}>{title}</header>}
       {children}
     </>
   );
@@ -979,23 +1009,28 @@ function PresetShell({
     );
   // A container placing nothing still scopes its children, so none of them
   // looks itself up in a grandparent's placements.
-  const scope = provide ?? (ownContainer ? NO_LAYOUT : undefined);
-  const content = scope ? <LayoutScope value={scope}>{armed}</LayoutScope> : armed;
+  const content = (
+    <LayoutScope value={provide ?? (ownContainer ? NO_LAYOUT : parentLayout)}>{armed}</LayoutScope>
+  );
 
   // Hidden or withheld: kept mounted, not displayed, and out of the DOM
   // harvests that find panes by `data-node`.
   const concealed = hidden || withheld;
   // A root is never placed, and a pane CSS arranges never gains a rect, so
   // only a pane its parent places keeps a placement box on every render.
-  const boxed = parentId !== undefined && parentLayout.mode === 'placed';
+  const boxed =
+    parentId !== undefined && (parentLayout.mode === 'placed' || parentLayout.preserveChildBoxes);
   const shellStyle = concealed && !boxed ? { ...style, display: 'none' } : style;
 
   const inner = (
     <ChildRegistryContext.Provider value={registry}>
       <ParentScope parentId={id}>
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: click raises the pane; focus raising is a separate keyboard route. */}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the pane listens to click for stacking, not button activation. */}
         {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label is set only alongside role="group", under the same condition; the rule cannot see through the conditional. */}
         <div
           {...reorderSource}
+          onClick={onClick}
           ref={wrapperRef}
           className={compose(wrapperClass, className)}
           style={reorderSource.style ? { ...shellStyle, ...reorderSource.style } : shellStyle}
@@ -1007,7 +1042,7 @@ function PresetShell({
           {...buryArmed(armedByParent === id)}
           tabIndex={focusable ? (rovingId === id ? 0 : -1) : undefined}
           role={focusable ? 'group' : undefined}
-          aria-label={focusable ? accessibleName(store, id) : undefined}
+          aria-label={name}
         >
           {measure ? (
             <MeasuredContent
@@ -1025,7 +1060,12 @@ function PresetShell({
     </ChildRegistryContext.Provider>
   );
   const shell = frame ? (
-    <div ref={frame.ref} className="windease-view-frame" style={frame.style}>
+    <div
+      ref={frame.ref}
+      className="windease-view-frame"
+      style={frame.style}
+      data-node-container={parentId}
+    >
       {inner}
     </div>
   ) : (
@@ -1077,6 +1117,9 @@ function AbsoluteWrapper({
   nodeId,
   previewSource,
   hidden,
+  name,
+  tabIndex,
+  clickRaise,
   children,
 }: {
   rect?: Rect | undefined;
@@ -1093,6 +1136,9 @@ function AbsoluteWrapper({
   previewSource?: boolean | undefined;
   /** Hidden or withheld by the strategy: kept mounted, not displayed. */
   hidden?: boolean | undefined;
+  name?: string | undefined;
+  tabIndex?: number | undefined;
+  clickRaise?: (() => void) | undefined;
   children: ReactNode;
 }) {
   const { settleMs, sticky, scroll } = useLayoutContext();
@@ -1113,22 +1159,22 @@ function AbsoluteWrapper({
       </div>
     );
   }
-  const style: CSSProperties = {
-    position: 'absolute',
-    left: rect.x,
-    top: rect.y,
-    width: rect.w,
-    height: rect.h,
-    ...collapsedStyle(rect),
-  };
+  const style = placedPaneStyle(rect);
   if (rect.z !== 0) style.zIndex = Math.round(rect.z);
   if (settleMs > 0) style.transition = settleTransition(settleMs, stick !== undefined);
   if (previewSource) style.opacity = 0;
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: click raises the pane; focus raising is a separate keyboard route.
+    // biome-ignore lint/a11y/noStaticElementInteractions: the pane listens to click for stacking, not button activation.
+    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label accompanies role="group".
     <div
       {...reorderSource}
+      onClick={clickRaise}
       style={{ ...style, ...reorderSource.style }}
       data-node={nodeId}
+      tabIndex={tabIndex}
+      role={name === undefined ? undefined : 'group'}
+      aria-label={name}
       data-node-container={parentId}
       data-preview-source={previewSource ? 'true' : undefined}
     >

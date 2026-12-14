@@ -102,7 +102,7 @@ describe('scroll-mode extent', () => {
         </StrategyRegistryProvider>
       </Provider>,
     );
-    expect(box(c).style.height).toBe('600px');
+    expect(c.querySelector<HTMLElement>(`[data-node="${Z}"]`)?.style.height).toBe('600px');
   });
 });
 

@@ -46,6 +46,18 @@ section below.
 ### Changed
 
 - Sparse grid resize checks skip fully empty rows below the occupied cells.
+- React presets keep their panes mounted across Zone layout mode changes,
+  reconcile strategy changes, and apply deferred pins when a parent unlocks.
+- Preset focus geometry follows moving and scrolling containers and excludes
+  withheld and unrendered panes. React node hooks also support server rendering.
+- Imperative Zone children report their natural sizes and disappear under the
+  drag overlay, just like declarative panes.
+- Presets retain pane content when fit or content sizing is enabled. Panels
+  can become containers on an existing mount, and memoized siblings keep
+  their declared order.
+- Zone titles render with the default preset. Preset panes can raise on click,
+  show their current accessible names, and draw at their declared rotation.
+  Imperative Zone panes participate in keyboard focus.
 
 ## 2.5.0
 

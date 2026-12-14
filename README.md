@@ -994,7 +994,10 @@ and wants the gestures, not the geometry.
 
 `strategyId` is optional on a flow `<Zone>`, since nothing would run it. The
 hint outranks a registered strategy: declaring flow on a zone whose `strategyId`
-is registered still takes the flow path.
+is registered still takes the flow path. A strategy-named zone keeps its pane
+wrappers when it switches modes, with `display: contents` in flow so CSS lays
+out the panes themselves. Omit `strategyId` on a flow-only zone whose styles
+need its panes to be direct DOM children.
 
 **What still works.** Drag and drop, including the insertion index — the
 hit-test measures the DOM and never read placements. Directional keyboard

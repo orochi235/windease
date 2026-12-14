@@ -1,5 +1,6 @@
 // src/react/sibling-order.test.tsx
 import { cleanup, render } from '@testing-library/react';
+import { memo } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ChildSort } from '../child-sort.js';
 import { asNodeId, createNode, Store } from '../index.js';
@@ -104,6 +105,26 @@ describe('sibling order reconciliation', () => {
       asNodeId('a'),
       asNodeId('c'),
     ]);
+  });
+
+  it('retains the declared order of children whose memoized render is skipped', () => {
+    const store = new Store();
+    const MemoPanel = memo(Panel);
+    const z = asNodeId('z');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const tree = (order: number) => (
+      <Provider store={store}>
+        <Zone id={z} strategyId="grid">
+          <MemoPanel id={a} order={order} />
+          <MemoPanel id={b} order={2} />
+        </Zone>
+      </Provider>
+    );
+    const { rerender } = render(tree(1));
+    expect(store.getContainerView(z)?.childOrder).toEqual([a, b]);
+    rerender(tree(3));
+    expect(store.getContainerView(z)?.childOrder).toEqual([b, a]);
   });
 
   it('custom `sort` prop fully overrides', () => {

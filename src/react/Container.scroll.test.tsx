@@ -61,6 +61,14 @@ function tree(store: Store) {
 
 const rectOf = (id: string) => captured?.rects.get(id);
 
+function scrollBy(scroller: HTMLElement, top: number): void {
+  const box = scroller.querySelector<HTMLElement>(`[data-node-container="${Z}"]`);
+  if (!box) throw new Error('Layout box is missing');
+  box.getBoundingClientRect = () => new DOMRect(0, -scroller.scrollTop, 200, 100);
+  scroller.scrollTop = top;
+  scroller.dispatchEvent(new Event('scroll'));
+}
+
 describe('<Container> — geometry under scroll', () => {
   it('reports unscrolled positions before anything scrolls', async () => {
     render(tree(makeStore()));
@@ -74,8 +82,7 @@ describe('<Container> — geometry under scroll', () => {
     await waitFor(() => expect(rectOf('a')).toBeDefined());
 
     const scroller = getByTestId('scroller');
-    scroller.scrollTop = 40;
-    scroller.dispatchEvent(new Event('scroll'));
+    scrollBy(scroller, 40);
 
     await waitFor(() => expect(rectOf('a')?.y).toBe(-40));
     expect(rectOf('b')?.y).toBe(10);
@@ -85,8 +92,7 @@ describe('<Container> — geometry under scroll', () => {
     const { getByTestId, container } = render(tree(makeStore()));
     await waitFor(() => expect(rectOf('a')).toBeDefined());
     const scroller = getByTestId('scroller');
-    scroller.scrollTop = 40;
-    scroller.dispatchEvent(new Event('scroll'));
+    scrollBy(scroller, 40);
     await waitFor(() => expect(rectOf('a')?.y).toBe(-40));
 
     const pane = container.querySelector('[data-node="a"]') as HTMLElement;

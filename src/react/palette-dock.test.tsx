@@ -85,7 +85,7 @@ function Dock({ store, onSize }: { store: Store; onSize?: (id: NodeId, h: number
 
 const paneBox = (id: NodeId) =>
   document.querySelector(`[data-node="${id}"]`)?.parentElement as HTMLElement;
-const zoneBox = () => document.querySelector('.dock-scroll')?.firstElementChild as HTMLElement;
+const zoneBox = () => document.querySelector('.dock-scroll .windease-zone') as HTMLElement;
 const seams = () => [...document.querySelectorAll('[role="separator"]')] as HTMLElement[];
 
 describe('a palette dock, end to end', () => {
