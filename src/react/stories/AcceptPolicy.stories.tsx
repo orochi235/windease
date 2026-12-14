@@ -23,7 +23,6 @@ const STRICT = asNodeId('zone-strict');
 const LENIENT = asNodeId('zone-lenient');
 const REFUSING = asNodeId('zone-refusing');
 
-const VIEWPORT = { w: 220, h: 300 };
 const CONFIG = { axis: 'y', gap: 8, padding: 8, fill: true, maxItems: 2 };
 
 type Seed = [id: NodeId, parentId: NodeId, title: string, kind?: string];
@@ -77,12 +76,12 @@ function renderPane(node: Node) {
  *  and reports the rest, which would otherwise just vanish. */
 function Withheld({ zoneId }: { zoneId: NodeId }) {
   const store = useStore();
-  const { unplaced } = useLayoutContext();
+  const { unplaced, previewSourceId } = useLayoutContext();
   if (unplaced.length === 0) return null;
   const names = unplaced.map((id) => String(store.getNode(id)?.meta?.title ?? id)).join(', ');
   return (
     <p className="ap-withheld" data-testid={`withheld-${zoneId}`}>
-      withheld by <code>maxItems</code>: {names}
+      {previewSourceId ? 'Drop preview: ' : ''}withheld by <code>maxItems</code>: {names}
     </p>
   );
 }
@@ -133,7 +132,6 @@ function AcceptZone({
           id={zoneId}
           strategyId="strip"
           config={config}
-          viewport={VIEWPORT}
           acceptsDrops
           className="ap-zone"
           data-testid={zoneId}
@@ -193,15 +191,15 @@ export const WideningTheCap: Story = () => {
               as well as widens, which is what makes it an override rather than a cap.
             </p>
             <p>
-              Now move a second pane into Lenient. Its <code>acceptPolicy</code> answers{' '}
-              <code>true</code> up to three items, so the drop is accepted where the strategy would
-              have refused — and this time nothing resizes, because acceptance is not capacity. A
-              fourth defers to <code>maxItems</code> again and is refused outright.
+              Lenient now holds two panes. Bring in a third (the second arrival). Its{' '}
+              <code>acceptPolicy</code> accepts three items. A fourth drop goes back to the
+              strategy, which refuses it.
             </p>
             <p>
-              Acceptance and capacity are separate decisions. A widened zone takes the pane into its{' '}
-              <code>childOrder</code>, but <code>strip</code> still places only two and reports the
-              rest as unplaced — the banner names them.
+              The drop position sets the new <code>childOrder</code>. <code>strip</code> shares the
+              zone between the first two panes and withholds the third. Drop near the top to place
+              the incoming pane and withhold an existing one. The banner previews which pane would
+              be withheld, then shows the result after release.
             </p>
           </div>
         </DragProvider>

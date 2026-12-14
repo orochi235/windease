@@ -10,6 +10,8 @@ import {
   GeometryProvider,
   Provider,
   StrategyRegistryProvider,
+  useFocusedNode,
+  useNode,
   useStore,
 } from '../index.js';
 import '../styles.css';
@@ -55,11 +57,12 @@ const chrome: ChromeMap = {
   ),
 };
 
-/** The three gestures the announcer covers: a departure, a relocation, and a
- *  reorder. Each one leaves focus where it was, which is why none of them
- *  would otherwise say anything. */
+/** A departure, a relocation, and a reorder the announcer can report. */
 function Controls() {
   const store = useStore();
+  const focused = useFocusedNode();
+  const parentId = focused?.membership?.parentId;
+  const order = useNode(parentId ?? DOCK_A)?.container?.childOrder ?? [];
   const act = (fn: (id: NodeId) => void) => () => {
     const id = store.focusedId;
     if (id) fn(id);
@@ -82,6 +85,7 @@ function Controls() {
       <button
         type="button"
         data-testid="reorder"
+        disabled={!focused || !parentId || order.indexOf(focused.id) <= 0}
         onClick={act((id) => store.reorderInParent(id, 0))}
       >
         send to front
@@ -133,10 +137,10 @@ export const LiveRegion: Story = () => {
             </FocusProvider>
           </div>
           <p className="cap-hint">
-            Click a pane to focus it, then close it, move it, or send it to the front. Focus does
-            not move in any of those, so the live region is the only thing that reports them. Turn{' '}
-            <code>announce</code> off and the region goes with it — for a host that owns one of its
-            own and would otherwise speak everything twice.
+            Click Console to send it to the front, or move a focused pane to the other dock. Both
+            keep focus on that pane. Closing a focused pane can transfer focus to a neighbor. The
+            live region reports each change. Turn off <code>announce</code> if the host supplies its
+            own live region.
           </p>
         </GeometryProvider>
       </StrategyRegistryProvider>

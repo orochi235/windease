@@ -1,5 +1,6 @@
 .ap-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 16px;
   align-items: flex-start;
 }
@@ -7,6 +8,7 @@
 .ap-column {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .ap-column__header {
@@ -53,8 +55,33 @@
 }
 
 .ap-zone {
+  width: 220px;
+  height: 300px;
   border-radius: 6px;
   background: #fff;
+}
+
+@media (max-width: 720px) {
+  .ap-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 464px;
+    gap: 8px;
+  }
+
+  .ap-frame {
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  .ap-zone {
+    width: 100%;
+    height: 140px;
+  }
+
+  .ap-order {
+    overflow-wrap: anywhere;
+  }
 }
 
 .ap-pane {

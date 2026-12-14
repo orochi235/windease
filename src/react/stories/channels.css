@@ -14,16 +14,30 @@
 }
 
 .channels-demo__card {
+  position: relative;
   height: 100%;
   box-sizing: border-box;
   display: grid;
   place-items: center;
+}
+
+.channels-demo__card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
   border-radius: 6px;
   border: 1px solid #4a5568;
   background: #2d3748;
-  color: #f7fafc;
-  /* The whole point: a value the core carried but never read. */
   opacity: var(--channel-opacity, 1);
+}
+
+.channels-demo__value {
+  position: relative;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f8fafc;
+  color: #0f172a;
 }
 
 .channels-demo__readout {

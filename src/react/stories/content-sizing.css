@@ -22,3 +22,8 @@
     sans-serif;
   background: rgb(0 0 0 / 0.04);
 }
+.cs-dock-frame {
+  width: 260px;
+  height: 420px;
+  overflow: auto;
+}

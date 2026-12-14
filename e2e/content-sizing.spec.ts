@@ -31,6 +31,19 @@ test.describe('content-driven sizing', () => {
     await expect.poll(async () => (await boxOf(pane)).h).toBeGreaterThan(before);
   });
 
+  test('overflowing rows stay reachable inside the dock', async ({ page }) => {
+    await openStory(page, STORY);
+    const add = page.getByTestId('add-row');
+    for (let i = 0; i < 18; i++) await add.click();
+    const dock = page.getByTestId('dock-scroll');
+    await expect
+      .poll(() => dock.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(0);
+    const last = page.getByText('row 20', { exact: true });
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+  });
+
   test('the layout settles instead of oscillating', async ({ page }) => {
     await openStory(page, STORY);
     const pane = page.locator('[data-node="palette-1"]');
