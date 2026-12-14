@@ -1,0 +1,578 @@
+{
+ "area": "react.workspace-focus",
+ "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+ "files": [
+  "src/react/renderWrites.ts",
+  "src/react/resize-gesture.ts",
+  "src/react/strategies.tsx",
+  "src/react/styles.css",
+  "src/react/useContainerLayout.ts",
+  "src/react/useGesture.ts",
+  "src/react/useNodeBinding.ts",
+  "src/react/useSettle.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.2920844,
+   "minutes": 2.3667833333333332,
+   "at": "2026-12-14T03:37:36.608Z",
+   "findings": 17
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.4383308,
+   "minutes": 1.8323666666666667,
+   "at": "2026-12-14T03:39:26.643Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.4456384,
+   "minutes": 2.1437833333333334,
+   "at": "2026-12-14T03:41:35.413Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 15
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Constructing a layout host during render leaks store subscriptions when React discards the render",
+   "where": "src/react/useContainerLayout.ts:127 (useContainerLayout)",
+   "severity": "medium",
+   "scenario": "Mount a Container under Strict Mode or render one in a subtree that suspends before its first commit. The ContainerHost constructor subscribes to the store and its event bus immediately. The discarded host never runs the effect that installs destroy(), so a long-lived store retains it and keeps invoking its handlers.",
+   "fix": [
+    "src/react/useContainerLayout.ts",
+    "src/container-host.ts"
+   ],
+   "size": "design",
+   "cause": "subscription side effects in a render-time constructor",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Split previews ignore changes to the prospective group's config",
+   "where": "src/react/useContainerLayout.ts:151 (useContainerLayout)",
+   "severity": "medium",
+   "scenario": "Keep a split preview on the same target, edge and cursor and change the prospective strip's gap from 0 to 16. The hook's preview key stays the same and the previous layout remains. The host's setPreview equality also omits split.config, so updating just the hook would still leave the preview unchanged.",
+   "fix": [
+    "src/react/useContainerLayout.ts",
+    "src/container-host.ts"
+   ],
+   "size": "function",
+   "cause": "incomplete preview equality at both boundaries",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Replacing a scroller under a stable ref leaves layout attached to the old element",
+   "where": "src/react/useContainerLayout.ts:315 (useScrollOffset)",
+   "severity": "medium",
+   "scenario": "Keep a Container mounted beside an independently rendered scroll element whose DOM tag or key changes. The stable scrollRef points at the replacement, but the effect only checks ref and callback identity. Scrolling the new element no longer updates sticky placements or focus geometry and the old element keeps its listener.",
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "effect tracks ref identity instead of the bound element",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Clearing an explicit viewport can leave the old dimensions active indefinitely",
+   "where": "src/react/useContainerLayout.ts:142 (useContainerLayout)",
+   "severity": "low",
+   "scenario": "A custom host calls useContainerLayout with a fixed 800×600 viewport and no element ref, then removes the explicit viewport while its measurement element is unavailable. The hook continues returning the 800×600 layout even though it has no current viewport source. A fresh mount with those same inputs has no layout viewport.",
+   "fix": [
+    "src/react/useContainerLayout.ts",
+    "src/container-host.ts"
+   ],
+   "size": "function",
+   "cause": "viewport binding never clears its last measurement",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Turning off scroll tracking leaves sticky panes at the old scroll offset",
+   "where": "src/react/useContainerLayout.ts:318 (useScrollOffset)",
+   "severity": "medium",
+   "scenario": "Scroll a sticky strip to x=120, then switch its host out of scroll mode by removing scrollRef while keeping the Container mounted. The listener is removed but ContainerHost.observeScroll's teardown leaves its stored offset at 120, so the rendered sticky position and published geometry still compensate for a scroll that is no longer tracked.",
+   "fix": [
+    "src/react/useContainerLayout.ts",
+    "src/container-host.ts"
+   ],
+   "size": "function",
+   "cause": "detachment preserves the last scroll sample",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Overflow-origin compensation is lost when a scroller is attached late",
+   "where": "src/react/useContainerLayout.ts:403 (useOverflowOrigin)",
+   "severity": "medium",
+   "scenario": "A desktop with a 60px left overflow margin renders before a separately mounted scroll element becomes available. The first layout effect finds null. Attaching that element later through the same ref and leaving the margin unchanged never reruns the effect, so the desktop opens 60px to the right of its intended origin. A replacement scroll element with the same margin has the same problem.",
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "origin bookkeeping ignores scroller element identity",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Pointer-fed strategies receive screen pixels in a zoomed container",
+   "where": "src/react/useContainerLayout.ts:177 (useContainerLayout)",
+   "severity": "medium",
+   "scenario": "Render a pointer-aware Container with view.scale=2 and move 100 screen pixels from its left edge. The hook binds ContainerHost.observePointer, which subtracts the screen-space origin and forwards x=100. A strategy comparing that position to its placements needs x=50 in layout pixels, as the drag-preview cursor already supplies.",
+   "fix": [
+    "src/react/useContainerLayout.ts",
+    "src/container-host.ts"
+   ],
+   "size": "function",
+   "cause": "pointer binding omits conversion to layout coordinates",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "A workspace zoom keeps the root's inline dimensions",
+   "where": "src/react/styles.css:175 (zoomed workspace root rule)",
+   "severity": "medium",
+   "scenario": "Size a sidebar with WorkspaceRoot style={{ width: 240 }} and zoom it. WorkspaceRoot still emits the caller's inline width. That width beats the stylesheet's width:auto, so the absolutely positioned root stays 240px wide instead of filling the workspace.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "function",
+   "cause": "zoom size reset loses to inline styles",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "An outer handle-reorder source disables touch scrolling on a nested hold grip",
+   "where": "src/react/styles.css:132 (handle reorder touch-action rule)",
+   "severity": "medium",
+   "scenario": "Nest a container with reorder:'handle' and touchScroll:'hold' inside a pane that belongs to an ordinary reorder:'handle' container. The outer wrapper's descendant selector still assigns touch-action:none to the inner marked grip. A swipe from the inner grip cannot scroll the page, even though the nearest source explicitly requested that behavior.",
+   "fix": [
+    "src/react/styles.css",
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "design",
+   "cause": "descendant selector crosses nested source boundaries",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Discarded preset renders leave their store nodes registered",
+   "where": "src/react/useNodeBinding.ts:174 (registerWithOwner)",
+   "severity": "medium",
+   "scenario": "A root Zone registers during render, then one of its children throws and an error boundary commits its fallback in the same Provider. The Zone never installs its cleanup, so it remains in store.rootIds and its registration-pass entry remains in the per-store map. With auto IDs, later attempts can leave a new node on each failure.",
+   "fix": [
+    "src/react/useNodeBinding.ts",
+    "src/react/Provider.tsx"
+   ],
+   "size": "design",
+   "cause": "render-time mutations have no abort cleanup",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Retrying an abandoned preset can either reject its own ID or inherit a stale node",
+   "where": "src/react/useNodeBinding.ts:196 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "An error boundary inside a Provider retries a preset with the same explicit ID after a descendant threw before commit. If the Provider has not rendered again, the new owner has the same recorded pass and gets a duplicate-mount exception. If the Provider did render again, takeover only changes the ownership marker. Retrying with a different initial strategy or parent therefore commits the prior failed attempt's node.",
+   "fix": [
+    "src/react/useNodeBinding.ts",
+    "src/react/Provider.tsx"
+   ],
+   "size": "design",
+   "cause": "provider render number substitutes for registration ownership and takeover skips the factory",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "A preset's cleanup unregisters an imperative replacement with the same ID",
+   "where": "src/react/useNodeBinding.ts:266 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Imperative host code unregisters a JSX-owned panel, registers a replacement with the same ID, and removes the old panel from JSX. The old effect cleanup only checks whether the ID exists, so it destroys the replacement and can cascade into its children.",
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "function",
+   "cause": "teardown checks existence without verifying ownership",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Strict Mode replay can rehome imperative children of a zone that stays mounted",
+   "where": "src/react/useNodeBinding.ts:268 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Mount a Zone with rehome set to an existing target and register an imperative child in a descendant mount effect that leaves ownership with the store. Strict Mode's simulated unmount moves that child to the target. Replay restores the Zone itself, but never moves its child back, so development starts with a different tree from production.",
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "design",
+   "cause": "replay performs irreversible unmount behavior before rebuilding only preset nodes",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Gesture events can invoke callbacks from a suspended render",
+   "where": "src/react/useGesture.ts:13 (useGesture)",
+   "severity": "medium",
+   "scenario": "During an active gesture, a transition renders its owner with a new commit callback and a descendant suspends. The old screen stays interactive, but releasing on it calls the new render's callback through the shared ref, so the release can mutate the new destination before it commits.",
+   "fix": [
+    "src/react/useGesture.ts"
+   ],
+   "size": "function",
+   "cause": "imperative callbacks are published before React commits their render",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Hiding and revealing a container can leave resize animation suppression stuck",
+   "where": "src/react/useSettle.ts:51 (useViewportResized)",
+   "severity": "low",
+   "scenario": "A viewport resize sets the suppression ref and schedules its release two frames later. If a Suspense boundary hides the already committed container before that callback runs, layout-effect cleanup cancels the frame. Revealing with the same viewport preserves the true ref and schedules no replacement, so subsequent rearranges stay unanimated until another resize.",
+   "fix": [
+    "src/react/useSettle.ts"
+   ],
+   "size": "line",
+   "cause": "frame cleanup leaves the suppression flag set",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "An auto-measured scroll layout alternates between the viewport and the overflow extent",
+   "where": "src/react/useContainerLayout.ts:148 (useContainerLayout)",
+   "severity": "high",
+   "scenario": "Follow the README's scrollRef example without a fixed viewport. Put a vertical strip with three fixed 200px panes inside a 400px-tall scroller. The hook measures the same inner box that scrollExtentStyle grows to 600px. At that measurement the strategy reports no overflow and the box returns to 100% height, so ResizeObserver sees 400px again and the cycle repeats.",
+   "fix": [
+    "src/react/useContainerLayout.ts",
+    "src/react/Container.tsx",
+    "src/react/presets.tsx"
+   ],
+   "size": "design",
+   "cause": "rendered overflow extent feeds back into viewport measurement",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "The React affordance API documents persistent strategy state as unsnapshotted",
+   "where": "src/react/useContainerLayout.ts:41 (ContainerLayout.dispatchAffordance)",
+   "severity": "low",
+   "scenario": "A custom strategy's reduce callback returns a selection in strategy state. A host author following the React API comment would expect serialize and deserialize to discard it, but dispatchAffordance writes container.state and snapshot.ts serializes and restores that field.",
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "line",
+   "cause": "API comment predates persistent container state",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "A throttled store can make a newly mounted preset register its node twice",
+   "where": "src/react/useNodeBinding.ts:250 (useNodeBinding)",
+   "severity": "high",
+   "scenario": "Mount a Zone using a Store configured with a positive notifyMs, before the publication timer fires. Render registers the Zone in truth. The passive effect sees no published record, calls restore, and attempts the same registration again. Store.registerNode checks truth and throws DuplicateNodeError.",
+   "size": "function",
+   "cause": "ownership checks use the lagged published record",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Fitted zones keep observing a detached frame after their wrapper element changes",
+   "where": "src/react/useContainerLayout.ts:261 (useViewBinding)",
+   "severity": "medium",
+   "scenario": "A fitted Zone is nested inside another preset. Switch the parent's layout from flow to placed so PresetShell adds an AbsoluteWrapper around the fitted frame. The inner frame is replaced while fit, viewport, frameRef identity and setView stay the same. The fit observer remains attached to the old frame, so future changes to the current frame do not update the scale.",
+   "size": "function",
+   "cause": "fit observation is keyed by ref identity instead of the committed frame",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Releasing one touch seam resumes resize animations while another touch drag is still active",
+   "where": "src/react/useSettle.ts:74 (useSettle)",
+   "severity": "low",
+   "scenario": "Use two fingers on separate gutters of a container with a fixed viewport, then release one finger and keep dragging the other. Both handles support independent pointer capture, but either handle's end reports null to the shared setter. The container and nested panes resume settling while the second gutter is still being dragged.",
+   "fix": [
+    "src/react/affordances.tsx"
+   ],
+   "size": "design",
+   "cause": "one nullable id represents multiple independent active handles",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Inline WorkspaceRoot styles override the hidden workspace state rule",
+   "where": "src/react/styles.css:170 (workspace state rules)",
+   "severity": "medium",
+   "scenario": "Give WorkspaceRoot style={{ display: 'flex', width: 320 }}. When another root is zoomed, this root remains visible because inline display wins over the withheld selector. When this root itself is zoomed, its inline width still wins over width: auto and prevents it from filling the workspace.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "function",
+   "cause": "stylesheet state rules lose to the component's supported inline styles",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "The stylesheet's import example names a package path that is not exported",
+   "where": "src/react/styles.css:34 (stylesheet import example)",
+   "severity": "low",
+   "scenario": "Copy the import into an app using the published package. The resolver cannot load @windease/react/styles.css because package.json publishes the sheet at windease/styles.css.",
+   "size": "line",
+   "cause": "obsolete package name in the example",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "react",
+ "lines": 1161
+}

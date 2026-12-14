@@ -1,0 +1,355 @@
+{
+ "run": 15,
+ "areas": [
+  {
+   "area": "react.workspace-focus",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 22,
+   "batches": [
+    {
+     "n": 1,
+     "on": "db9c602d7837b47d4840889bfe3e2bf2b4200bc9",
+     "defects": [
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts",
+        "src/container-host.ts"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts",
+        "src/container-host.ts"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts",
+        "src/react/Container.tsx",
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts",
+        "src/container-host.ts"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts",
+        "src/container-host.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts",
+        "src/container-host.ts"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts",
+        "src/react/Provider.tsx"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts",
+        "src/react/Provider.tsx"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/react/useGesture.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed 67dcc3ad01 (guided)",
+       "sha": "67dcc3ad01"
+      },
+      {
+       "id": "D1",
+       "verdict": "not fixed",
+       "line": "[D1] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] (scour): fixed 67dcc3ad01 (guided)",
+       "sha": "67dcc3ad01"
+      },
+      {
+       "id": "D16",
+       "verdict": "not fixed",
+       "line": "[D16] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D2",
+       "verdict": "not fixed",
+       "line": "[D2] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] (scour): fixed 67dcc3ad01 (guided)",
+       "sha": "67dcc3ad01"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed 67dcc3ad01 (guided)",
+       "sha": "67dcc3ad01"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] (scour): fixed 67dcc3ad01 (guided)",
+       "sha": "67dcc3ad01"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] (scour): fixed 67dcc3ad01 (guided)",
+       "sha": "67dcc3ad01"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] (scour): fixed 67dcc3ad01 (guided)",
+       "sha": "67dcc3ad01"
+      },
+      {
+       "id": "D10",
+       "verdict": "not fixed",
+       "line": "[D10] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D11",
+       "verdict": "not fixed",
+       "line": "[D11] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D18",
+       "verdict": "not fixed",
+       "line": "[D18] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D12",
+       "verdict": "not fixed",
+       "line": "[D12] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] (scour): fixed 67dcc3ad01 (guided)",
+       "sha": "67dcc3ad01"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed 67dcc3ad01 (guided)",
+       "sha": "67dcc3ad01"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour15-react.workspace-focus-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 6.13795,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "d133b07fc366b861a3ad95beaaaa4b29f97bed2e",
+     "defects": [
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/react/styles.css"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/react/styles.css",
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/react/useSettle.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] (scour): fixed c37ae994ed (guided)",
+       "sha": "c37ae994ed"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed c37ae994ed (guided)",
+       "sha": "c37ae994ed"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed c37ae994ed (guided)",
+       "sha": "c37ae994ed"
+      },
+      {
+       "id": "D8",
+       "verdict": "not fixed",
+       "line": "[D8] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed c37ae994ed (guided)",
+       "sha": "c37ae994ed"
+      },
+      {
+       "id": "D20",
+       "verdict": "not fixed",
+       "line": "[D20] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      }
+     ],
+     "commits": 2,
+     "branch": "scour15-react.workspace-focus-b2",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "testFiles": {
+       "failed": 0,
+       "passed": 121,
+       "total": 121
+      },
+      "tip": "7b514d2d1ec9ccc7838cb0c0eddbafbe5ab0a40b"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 6.314916666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "db9c602d7837b47d4840889bfe3e2bf2b4200bc9",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-14T05:25:34.117Z"
+ },
+ "started": "2026-12-14T05:19:25.819Z"
+}
