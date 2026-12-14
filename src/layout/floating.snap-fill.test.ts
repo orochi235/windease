@@ -45,6 +45,47 @@ const layout = (st: FloatingState<undefined>, options = fill, c = container) =>
   s.layout({ items, container: c, state: st, options });
 
 describe("floating snap: 'fill'", () => {
+  it('picks the topmost inner pane and keeps floats above the inner placements', () => {
+    const overlap: LayoutStrategy<void, string> = {
+      name: 'overlap',
+      layout: () => ({
+        placements: new Map([
+          ['behind', { x: 0, y: 0, z: 1, w: 200, h: 150 }],
+          ['front', { x: 40, y: 10, z: 4, w: 100, h: 100 }],
+        ]),
+        affordances: [],
+      }),
+    };
+    const floating = floatingStrategy(overlap);
+    const next = floating.reduce?.(
+      state({ x: 20, y: 20, anchor: null }),
+      drag(25, 0, { x: 65, y: 40 }),
+      { items, container, options: fill },
+    );
+    expect(next?.at.win?.fill).toBe('front');
+    expect(
+      floating.layout({ items, container, options: fill, state: next! }).placements.get('win'),
+    ).toMatchObject({ x: 40, y: 10, w: 100, h: 100, z: 5 });
+  });
+
+  it('uses the original grab fraction after several moves within a filled pane', () => {
+    const first = state({ x: 20, y: 20, anchor: null, fill: 'left' });
+    const move = (dx: number, x: number): LayoutEvent => ({
+      ...drag(dx, 0, { x, y: 30 }),
+      payload: { dx, dy: 0, point: { x, y: 30 }, grabRatio: { x: 0.1, y: 0.1 } },
+    });
+    const stillFilled = reduce(first, move(120, 140));
+    const other = reduce(stillFilled, move(100, 240));
+    expect(other.at.win).toMatchObject({ x: 230, y: 22, fill: 'right' });
+  });
+
+  it('uses the free size when corner snapping retains an earlier fill in state', () => {
+    const r = layout(state({ x: 20, y: 20, anchor: null, fill: 'left' }), {
+      snap: 'corner',
+      snapToPanes: true,
+    });
+    expect(r.placements.get('win')).toMatchObject({ x: 20, y: 20, w: 100, h: 80 });
+  });
   it('binds the item to the zone the pointer is over', () => {
     const next = reduce(state({ x: 20, y: 20, anchor: null }), drag(250, 0, { x: 320, y: 40 }));
     expect(next.at.win?.fill).toBe('right');

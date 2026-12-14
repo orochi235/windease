@@ -6,6 +6,7 @@ import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { checkStrategyConfig } from './config-check.js';
 import { gridStrategy, gridTiling } from './grid.js';
+import { reserveCells } from './grid-cells.js';
 
 type Cell = { col: number; row: number };
 type Span = { cols?: number; rows?: number };
@@ -92,6 +93,15 @@ describe("gridStrategy — compact: 'up'", () => {
     const items = [at('a', { col: 0, row: 0 }, { rows: 2 }), at('b', { col: 0, row: 1 })];
     const r = run(items, { ...OPTS, maxRows: 2 });
     expect(r.unplaced).toEqual(['b']);
+  });
+
+  it('counts successful reservations against the item cap', () => {
+    const items = [
+      at('a', { col: 0, row: 0 }),
+      at('b', { col: 0, row: 0 }),
+      at('c', { col: 1, row: 0 }),
+    ];
+    expect([...reserveCells(items, 2, 1, 2, true).keys()]).toEqual(['a', 'c']);
   });
 
   it('reports the compacted rows through gridTiling', () => {

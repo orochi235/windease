@@ -46,6 +46,53 @@ describe('floatingStrategy over a strip', () => {
     expect(sizes.some((s) => s !== undefined)).toBe(true);
     h.destroy();
   });
+
+  it('passes the hover point to its inner layout', () => {
+    const points: unknown[] = [];
+    const strategy = floatingStrategy({
+      name: 'pointer-probe',
+      layout(input) {
+        points.push(input.pointer);
+        return { placements: new Map(), affordances: [] };
+      },
+    });
+    const point = { x: 40, y: 20 };
+    strategy.layout({
+      container: { w: 100, h: 50 },
+      options: {},
+      items: [],
+      state: strategy.initialState([]),
+      pointer: point,
+    });
+    expect(points).toEqual([point]);
+  });
+
+  it('releases only departed children from stored floating positions', () => {
+    const store = build();
+    const h = new ContainerHost(store, Z, REGISTRY);
+    const first = asNodeId('p1');
+    const second = asNodeId('p2');
+    const target = asNodeId('target');
+    const positions = {
+      p1: { x: 20, y: 10, anchor: null },
+      p2: { x: 50, y: 30, anchor: null },
+    };
+    store.registerNode(
+      createNode({
+        kind: 'zone',
+        id: target,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.setContainerState(Z, { at: positions });
+    store.hideNode(first);
+    expect(store.getContainerState(Z)).toEqual({ at: positions });
+    store.moveNode(first, target);
+    expect(store.getContainerState(Z)).toEqual({ at: { p2: positions.p2 } });
+    store.unregisterNode(second);
+    expect(store.getContainerState(Z)).toEqual({ at: {} });
+    h.destroy();
+  });
 });
 
 describe('floatingStrategy over a grid', () => {
@@ -56,6 +103,30 @@ describe('floatingStrategy over a grid', () => {
     const input = { container: { w: 320, h: 110 }, point: { x: 230, y: 80 } };
     const options = { inner: { cols: 3, gap: 10, cell: { h: 50 } } };
     expect(strategy.cellAt?.({ ...input, items, options })).toEqual({ col: 2, row: 1 });
+  });
+
+  it('keeps a floating source out of grid cell probes and previews', () => {
+    const strategy = floatingStrategy(gridStrategy);
+    const items: LayoutItem[] = [
+      { id: 'tile' },
+      { id: 'float', placement: { floating: true }, natural: { w: 40, h: 30 } },
+    ];
+    const container = { w: 200, h: 100 };
+    const options = { inner: { cols: 2, cell: { h: 50 } } };
+    const cursor = { x: 160, y: 75 };
+    const state = strategy.initialState(items);
+    const base = strategy.layout({ items, container, state, options });
+    const preview = strategy.layout({
+      items,
+      container,
+      state,
+      options,
+      preview: { insertId: 'float', cursor, cell: { col: 1, row: 1 } },
+    });
+    expect(
+      strategy.cellAt?.({ items, container, options, sourceId: 'float', point: cursor }),
+    ).toBeUndefined();
+    expect(preview).toEqual(base);
   });
 });
 
@@ -138,6 +209,7 @@ function probe() {
     dispatchAffordance: log('dispatchAffordance', undefined),
     command: log('command', 'commanded'),
     land: log('land', 'landed'),
+    depart: log('depart', 'departed'),
     canAccept: log('canAccept', false),
     navigate: log('navigate', 'n1'),
     cellAt: log('cellAt', { col: 7, row: 7 }),
@@ -179,6 +251,38 @@ describe('every wrapper forwards every hook its inner strategy has', () => {
 
 describe('forwarded hooks reach the inner strategy in its own frame', () => {
   const container = { w: 300, h: 200 };
+
+  it('gives a nested warp its own strategy state when dispatching a pointer', () => {
+    const { strategy: inner, calls } = probe();
+    const seen: unknown[] = [];
+    const strategy = floatingStrategy(
+      warp(inner, [
+        {
+          ...shiftX,
+          invert(point, args) {
+            seen.push(args.state);
+            return point;
+          },
+        },
+      ]),
+    );
+    const store = build();
+    store.setContainerState(Z, { at: {}, inner: 'stored' });
+    const rect = { x: 0, y: 0, z: 0, w: 10, h: 10 };
+    strategy.dispatchAffordance?.({
+      store,
+      parentId: Z,
+      container,
+      options: {},
+      items: [],
+      state: { at: {}, inner: 'current' },
+      event: { affordanceId: 'seam', kind: 'drag', payload: { dx: 2, point: { x: 4, y: 5 } } },
+      affordance: { id: 'seam', rect, kind: 'drag-x' },
+    });
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((value) => value === 'current')).toBe(true);
+    expect(calls.dispatchAffordance?.[0]).toMatchObject({ state: 'current' });
+  });
 
   it('desktop hands a command the inner state and stores the answer under inner', () => {
     const { strategy: inner, calls } = probe();

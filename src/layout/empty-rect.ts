@@ -1,15 +1,17 @@
 import type { Rect, Size } from '../layout-types.js';
 import { PACK_EPSILON } from './pack.js';
 
-/** Unique values in `xs`, ascending, with values within `PACK_EPSILON` folded together. */
-function coordinates(xs: number[]): number[] {
+/** Sorted grid edges and the index of each original coordinate. */
+function coordinates(xs: number[]): { edges: number[]; index: Map<number, number> } {
   const sorted = [...xs].sort((a, b) => a - b);
-  const out: number[] = [];
+  const edges: number[] = [];
+  const index = new Map<number, number>();
   for (const x of sorted) {
-    const last = out[out.length - 1];
-    if (last === undefined || x - last > PACK_EPSILON) out.push(x);
+    const last = edges[edges.length - 1];
+    if (last === undefined || x - last > PACK_EPSILON) edges.push(x);
+    index.set(x, edges.length - 1);
   }
-  return out;
+  return { edges, index };
 }
 
 /**
@@ -43,29 +45,31 @@ export function largestEmptyRect(obstacles: Iterable<Rect>, container: Size, gap
     return { x: 0, y: 0, z: 0, w: container.w, h: container.h };
   }
 
-  const xs = coordinates([0, container.w, ...blocks.flatMap((b) => [b.x0, b.x1])]);
-  const ys = coordinates([0, container.h, ...blocks.flatMap((b) => [b.y0, b.y1])]);
+  const { edges: xs, index: xIndex } = coordinates([
+    0,
+    container.w,
+    ...blocks.flatMap((b) => [b.x0, b.x1]),
+  ]);
+  const { edges: ys, index: yIndex } = coordinates([
+    0,
+    container.h,
+    ...blocks.flatMap((b) => [b.y0, b.y1]),
+  ]);
   const cols = xs.length - 1;
   const rows = ys.length - 1;
   if (cols < 1 || rows < 1) return null;
 
-  // free[r][c]: no obstacle covers the cell. Cell edges come from the
-  // obstacles, so a cell is covered whole or not at all.
-  const free: boolean[][] = [];
-  for (let r = 0; r < rows; r++) {
-    const row = new Array<boolean>(cols).fill(true);
-    const top = ys[r]!;
-    const bottom = ys[r + 1]!;
-    for (const b of blocks) {
-      if (b.y0 > top + PACK_EPSILON || b.y1 < bottom - PACK_EPSILON) continue;
-      for (let c = 0; c < cols; c++) {
-        if (!row[c]) continue;
-        const left = xs[c]!;
-        const right = xs[c + 1]!;
-        if (b.x0 <= left + PACK_EPSILON && b.x1 >= right - PACK_EPSILON) row[c] = false;
-      }
-    }
-    free.push(row);
+  // Enter and leave each obstacle's column interval at its two row edges.
+  // Summing column differences gives the number of active obstacles at a cell.
+  const changes: { left: number; right: number; delta: number }[][] = Array.from(
+    { length: rows + 1 },
+    () => [],
+  );
+  for (const b of blocks) {
+    const left = xIndex.get(b.x0)!;
+    const right = xIndex.get(b.x1)!;
+    changes[yIndex.get(b.y0)!]!.push({ left, right, delta: 1 });
+    changes[yIndex.get(b.y1)!]!.push({ left, right, delta: -1 });
   }
 
   let best: Rect | null = null;
@@ -80,26 +84,36 @@ export function largestEmptyRect(obstacles: Iterable<Rect>, container: Size, gap
     return candidate.x - best.x > PACK_EPSILON;
   };
 
-  // Heights of the free run ending at each row, in pixels; the usual
-  // histogram sweep then reads the widest span each height spans.
-  const heights = new Array<number>(cols).fill(0);
+  // Keep the first row of each free run. Starts order heights exactly even
+  // when rows have different sizes. Pop each run when a shorter bar closes
+  // its widest interval. Each start enters and leaves the stack once per row.
+  const differences = new Array<number>(cols + 1).fill(0);
+  const starts = new Array<number>(cols).fill(0);
   for (let r = 0; r < rows; r++) {
-    const rowHeight = ys[r + 1]! - ys[r]!;
-    for (let c = 0; c < cols; c++) {
-      heights[c] = free[r]![c] ? heights[c]! + rowHeight : 0;
+    for (const { left, right, delta } of changes[r]!) {
+      differences[left]! += delta;
+      differences[right]! -= delta;
     }
+    let occupied = 0;
     for (let c = 0; c < cols; c++) {
-      const h = heights[c]!;
-      if (h <= PACK_EPSILON) continue;
+      occupied += differences[c]!;
+      if (occupied > 0) starts[c] = r + 1;
+    }
+    const stack: { left: number; start: number }[] = [];
+    for (let c = 0; c <= cols; c++) {
+      const start = starts[c] ?? r + 1;
       let left = c;
-      while (left > 0 && heights[left - 1]! >= h - PACK_EPSILON) left--;
-      let right = c;
-      while (right + 1 < cols && heights[right + 1]! >= h - PACK_EPSILON) right++;
-      const x = xs[left]!;
-      const w = xs[right + 1]! - x;
-      const y = ys[r + 1]! - h;
-      const candidate: Rect = { x, y, z: 0, w, h };
-      if (w > PACK_EPSILON && better(candidate)) best = candidate;
+      let open = stack.at(-1);
+      while (open && open.start < start) {
+        stack.pop();
+        left = open.left;
+        const x = xs[left]!;
+        const y = ys[open.start]!;
+        const candidate = { x, y, z: 0, w: xs[c]! - x, h: ys[r + 1]! - y };
+        if (better(candidate)) best = candidate;
+        open = stack.at(-1);
+      }
+      if (start <= r && open?.start !== start) stack.push({ left, start });
     }
   }
   return best;

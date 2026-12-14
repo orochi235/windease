@@ -452,6 +452,8 @@ export interface LayoutEvent {
     point?: { x: number; y: number };
     /** Offset from the affordance's center at the initial grab. */
     grabOffset?: { x: number; y: number };
+    /** Pointer position as a fraction of the dragged child's initial rect. */
+    grabRatio?: { x: number; y: number };
   };
   /** Pointer supplied to the last layout, when pointer-driven layout is enabled. */
   layoutPointer?: { x: number; y: number };
@@ -562,6 +564,8 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     container: Size;
     options: Record<string, unknown>;
     items: LayoutItem[];
+    /** The strategy state in the dispatching wrapper's own frame. */
+    state?: TState | undefined;
   }): readonly PlacementProposal[] | void;
   /**
    * Answers a host command — a request with no affordance behind it, such as a
@@ -587,6 +591,9 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     options: Record<string, unknown>;
     items: LayoutItem[];
   }): TState;
+  /** Drop state belonging to a child that left the container structurally.
+   * Visibility changes keep its state. Runs synchronously while a host is attached. */
+  depart?(id: TId, state: TState): TState;
   /**
    * Optional hook used by DnD to reject drops the strategy can't lay out.
    * Receives the prospective post-drop items list. Return false to reject.

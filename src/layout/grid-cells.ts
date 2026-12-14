@@ -140,12 +140,13 @@ function compactCells(
   for (let index = 0; index < order.length; index++) {
     const item = order[index] as LayoutItem;
     const at = explicitCell(item);
-    if (at && at.col < cols && celled.length < itemCap) celled.push({ item, ...at, index });
+    if (at && at.col < cols) celled.push({ item, ...at, index });
   }
   celled.sort((a, b) => a.row - b.row || a.col - b.col || a.index - b.index);
   const skyline = new Array<number>(cols).fill(0);
   let moved = 0;
   for (const { item, col, row } of celled) {
+    if (placed.size >= itemCap) break;
     const span = clampSpan(item, cols - col, rowCap);
     let top = 0;
     for (let c = col; c < col + span.cols; c++) top = Math.max(top, skyline[c] as number);

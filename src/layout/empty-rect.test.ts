@@ -7,6 +7,15 @@ const rect = (x: number, y: number, w: number, h: number): Rect => ({ x, y, z: 0
 const box = (r: Rect | null) => (r === null ? null : { x: r.x, y: r.y, w: r.w, h: r.h });
 
 describe('largestEmptyRect', () => {
+  it('keeps the wide free corridor beside many staggered obstacles', () => {
+    const obstacles = Array.from({ length: 200 }, (_, i) => rect(i, i, 1, 1));
+    expect(box(largestEmptyRect(obstacles, { w: 1000, h: 200 }))).toEqual({
+      x: 200,
+      y: 0,
+      w: 800,
+      h: 200,
+    });
+  });
   it('gives the whole container when nothing is placed', () => {
     expect(box(largestEmptyRect([], CONTAINER))).toEqual({ x: 0, y: 0, w: 100, h: 100 });
   });

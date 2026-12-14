@@ -21,7 +21,7 @@ type Point = { x: number; y: number };
  * inner strategy's. `container` is absent where the hook is not handed one
  * (`canAccept`, `navigate`, a `land` with no host size), and `state` is the
  * wrapper's own: handed to `reduce`, `command` and `land`, read from the store
- * for `dispatchAffordance`, `canAccept` and `cellAt`, absent elsewhere.
+ * for `canAccept` and `cellAt`, or supplied by the host for `dispatchAffordance`.
  */
 export interface ViewContext<TState> {
   items: LayoutItem[];
@@ -66,6 +66,7 @@ export const FORWARDED_HOOKS = [
   'dispatchAffordance',
   'command',
   'land',
+  'depart',
   'canAccept',
   'navigate',
   'cellAt',
@@ -137,7 +138,7 @@ export function forwardInner<TState, TInner>(
   const has = (hook: ForwardedHook) => inner[hook] !== undefined && !withhold.includes(hook);
 
   const out: Hooks<TState> = {};
-  const { reduce, dispatchAffordance, command, land, canAccept, navigate, cellAt } = inner;
+  const { reduce, dispatchAffordance, command, land, depart, canAccept, navigate, cellAt } = inner;
 
   if (reduce && has('reduce')) {
     out.reduce = (state, e, context) => {
@@ -156,7 +157,10 @@ export function forwardInner<TState, TInner>(
   if (dispatchAffordance && has('dispatchAffordance')) {
     out.dispatchAffordance = (dctx) => {
       if (owned(dctx.event.affordanceId)) return;
-      const state = dctx.store.getContainerState(dctx.parentId) as TState | undefined;
+      const state =
+        'state' in dctx
+          ? dctx.state
+          : (dctx.store.getContainerState(dctx.parentId) as TState | undefined);
       const ctx = {
         items: dctx.items,
         options: dctx.options,
@@ -192,6 +196,7 @@ export function forwardInner<TState, TInner>(
         container: container(dctx.container, dctx.options),
         options: options(dctx.options),
         items: items(ctx),
+        state: state === undefined ? undefined : unwrap(state),
       });
     };
   }
@@ -226,6 +231,9 @@ export function forwardInner<TState, TInner>(
         }),
       );
     };
+  }
+  if (depart && has('depart')) {
+    out.depart = (id, state) => rewrap(state, depart.call(inner, id, unwrap(state)));
   }
   if (canAccept && has('canAccept')) {
     out.canAccept = (all, o, context) => {

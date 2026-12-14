@@ -303,7 +303,13 @@ export class ContainerHost {
     // Lifecycle decides which children are visible, so it changes the item set.
     this.#unsubs.push(
       store.events.on('node.transitioned', (e) => {
-        if (e.machine === 'lifecycle' && (self(e) || child(e))) this.#invalidate();
+        if (e.machine !== 'lifecycle') return;
+        if (
+          e.to === 'destroyed' &&
+          store.getNodeTruth(e.id)?.membership?.parentId === this.#parentId
+        )
+          this.#depart(e.id);
+        if (self(e) || child(e)) this.#invalidate();
       }),
     );
     this.#unsubs.push(
@@ -313,8 +319,10 @@ export class ContainerHost {
     );
     this.#unsubs.push(
       store.events.on('node.moved', (e) => {
-        if (e.fromParentId === this.#parentId && e.toParentId !== this.#parentId)
+        if (e.fromParentId === this.#parentId && e.toParentId !== this.#parentId) {
           this.#forgetNatural(e.id);
+          this.#depart(e.id);
+        }
         if (e.fromParentId === this.#parentId || e.toParentId === this.#parentId) {
           this.#invalidate();
         }
@@ -789,6 +797,7 @@ export class ContainerHost {
       container: viewport,
       options,
       items,
+      state: current,
     });
     if (proposed?.length) this.#applyPlacements(proposed, event.affordanceId);
     if (!strategy.reduce) return;
@@ -844,6 +853,16 @@ export class ContainerHost {
     });
     if (next === current || this.#store.isLocked(this.#parentId, 'arrange')) return;
     this.#store.setContainerState(this.#parentId, next);
+  }
+
+  #depart(id: NodeId): void {
+    const container = this.#store.getNodeTruth(this.#parentId)?.container;
+    if (container?.state === undefined) return;
+    const strategy = this.#registry.get(container.strategyId);
+    if (!strategy?.depart) return;
+    const next = strategy.depart(id, container.state);
+    if (next !== container.state)
+      this.#store.setContainerState(this.#parentId, next, { force: true });
   }
 
   #currentState(

@@ -168,21 +168,20 @@ export function dockNode(
   const record = hook ? (placement[SIZE_RECORD_KEY] as SizeRecord | undefined) : undefined;
   if (record) clear[SIZE_RECORD_KEY] = undefined;
   const fromId = node?.membership?.parentId;
-  // An arrange lock on the source keeps its stale entry rather than refusing the dock.
-  const fromState =
-    hook?.release && fromId && !store.isLocked(fromId, 'arrange')
-      ? store.getContainerState(fromId)
-      : undefined;
   store.transact(() => {
     store.moveNode(id, stackId, input.at, opts);
     if (Object.keys(clear).length > 0) store.patchPlacement(id, clear, opts);
     if (record && sameSize(store.getNodeTruth(id)?.hints?.preferredSize, record.wrote)) {
       store.setHints(id, { preferredSize: record.prior ?? undefined });
     }
-    // The move can remove an emptied source.
-    if (fromId && fromState !== undefined && hook?.release && store.getNodeTruth(fromId)) {
-      const next = hook.release({ id, state: fromState });
-      if (next !== fromState) store.setContainerState(fromId, next, opts);
+    // A mounted host may already have released the child during the move.
+    // Read the state that remains and let a locked source keep it as-is.
+    if (fromId && hook?.release && !store.isLocked(fromId, 'arrange')) {
+      const fromState = store.getContainerState(fromId);
+      if (fromState !== undefined) {
+        const next = hook.release({ id, state: fromState });
+        if (next !== fromState) store.setContainerState(fromId, next, opts);
+      }
     }
   }, 'dockNode');
   trace(

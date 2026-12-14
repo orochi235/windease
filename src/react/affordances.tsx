@@ -168,6 +168,9 @@ export function AffordanceLayer({
             onActiveChange={(active) => reportActive(aff.id, active)}
             onBuryArmChange={onBuryArmChange}
             writePlacement={writePlacement}
+            childRect={
+              aff.childId === undefined ? undefined : placements?.get(aff.childId as NodeId)
+            }
           />
         );
       })}
