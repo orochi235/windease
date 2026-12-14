@@ -91,6 +91,41 @@ describe('dropSplit under drop.wrap', () => {
     expect(order(s, 'other')).toEqual([id('sq')]);
   });
 
+  it('lets the first pane enter its newly registered wrapper despite that wrapper’s locks', () => {
+    const s = buildStore(wrap);
+    s.events.on('node.registered', ({ id: registered }) => {
+      if (registered === id('w1')) s.setLock(registered, { accept: true, arrange: true });
+    });
+    split(s, 'p');
+    expect(order(s, 'g1')).toEqual(['sa', 'w1']);
+    expect(order(s, 'w1')).toEqual(['p']);
+    expect(s.isLocked(id('w1'), 'accept')).toBe(true);
+    expect(s.isLocked(id('w1'), 'arrange')).toBe(true);
+    expect(() => s.moveNode(id('sq'), id('w1'))).toThrow(/lock.accept/);
+  });
+
+  it.each(['stack', 'split'])('fills a new %s before accepting later moves to it', (operation) => {
+    const s = buildStore(wrap);
+    const newGroup = id('new-group');
+    s.events.on('node.registered', ({ id: registered }) => {
+      if (registered === newGroup) s.setLock(registered, { accept: true, arrange: true });
+    });
+    if (operation === 'stack') s.stackNodes(id('p'), id('sa'), { id: newGroup });
+    else s.splitInto(id('p'), id('sa'), { id: newGroup, axis: 'y', edge: 'end' });
+    expect(order(s, newGroup)).toEqual(['sa', 'p']);
+    expect(s.isLocked(newGroup, 'accept')).toBe(true);
+    expect(s.isLocked(newGroup, 'arrange')).toBe(true);
+    expect(() => s.moveNode(id('sq'), newGroup)).toThrow(/lock.accept/);
+  });
+
+  it('keeps the pane’s turn inside the wrapper without copying it to the outer strip', () => {
+    const s = buildStore({ strategyId: 'strip', config: { axis: 'x' } });
+    s.setHints(id('p'), { turn: 15, preferredSize: { w: 140, h: 80 } });
+    split(s, 'p');
+    expect(s.getNodeTruth(id('p'))?.hints?.turn).toBe(15);
+    expect(s.getNodeTruth(id('w1'))?.hints).toEqual({ preferredSize: { w: 140, h: 80 } });
+  });
+
   it('places a node that already has the strategy as it is', () => {
     const s = buildStore(wrap);
     split(s, 'sq');

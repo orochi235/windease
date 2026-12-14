@@ -40,7 +40,7 @@ export function fitScale(viewport: Size, available: Size, mode: FitMode = 'conta
  *  on each axis it does not fill. `'width'` pins the top edge instead. */
 export function fitView(viewport: Size, available: Size, mode: FitMode = 'contain'): View {
   if (viewport.w <= 0 || viewport.h <= 0 || available.w <= 0 || available.h <= 0) {
-    return IDENTITY_VIEW;
+    return { x: 0, y: 0, scale: 1 };
   }
   const scale = fitScale(viewport, available, mode);
   const x = (available.w - viewport.w * scale) / 2;

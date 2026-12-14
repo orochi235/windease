@@ -268,11 +268,16 @@ function checkKeys(
   }
 
   const set = (key: string): boolean => hasValidValue(config, spec, key);
+  const suppressed = new Set<string>();
+  for (const conflict of conflicts ?? []) {
+    if (conflict.kind !== 'ignored' || !set(conflict.key)) continue;
+    if (conflict.when.some(set)) suppressed.add(conflict.key);
+  }
 
   for (const conflict of conflicts ?? []) {
     if (conflict.kind === 'exclusive') {
       const clashing = conflict.keys.filter(set);
-      if (clashing.length > 1) {
+      if (clashing.length > 1 && !clashing.every((key) => suppressed.has(key))) {
         problems.push(`${strategyName}: config ${list(clashing)} are mutually exclusive — set one`);
       }
       continue;

@@ -32,11 +32,13 @@ function Fixture({
   observe,
   retarget,
   capture,
+  flow = false,
 }: {
   preview: boolean;
   observe: (ctx: DropIntentContext) => void;
   retarget: boolean;
   capture: (controller: DragController) => void;
+  flow?: boolean;
 }) {
   const target = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
@@ -49,16 +51,21 @@ function Fixture({
     scrollRef,
     edgeScroll: { maxRate: 0 },
     sticky: new Map([[HEADER, { y: 0 }]]),
-    dropIntent: (ctx) => {
-      observe(ctx);
-      return { kind: 'insert', index: 0 };
-    },
+    ...(flow
+      ? { isFlow: true }
+      : {
+          dropIntent: (ctx: DropIntentContext) => {
+            observe(ctx);
+            return { kind: 'insert', index: 0 };
+          },
+        }),
   });
   capture(useDragController());
   return (
     <div ref={outer} data-testid="outer">
       <div ref={inner} data-testid="inner">
         <div
+          dir={flow ? 'rtl' : undefined}
           data-testid="target"
           ref={target}
           data-node-container={Z}
@@ -147,4 +154,35 @@ it('clips the target against the element now assigned to the same scroll ref', a
   rerender(tree(true));
   await sample(c, 70, 31);
   expect(c.state()?.hover?.targetId).toBe(Z);
+});
+
+it('inserts at the physical right edge of a right-to-left flow row', async () => {
+  const store = storeWithNodes();
+  let c!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            c = ctl;
+          }}
+          preview={false}
+          observe={() => {}}
+          retarget={false}
+          flow
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  bounds(getByTestId('inner'), 0, 200, 100);
+  bounds(getByTestId('target'), 0, 200, 100);
+  getByTestId('header').getBoundingClientRect = () => new DOMRect(100, 0, 100, 100);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+  act(() => {
+    expect(c.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(c, 175, 20);
+  expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+  await sample(c, 25, 20);
+  expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 2 });
 });

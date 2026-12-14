@@ -39,6 +39,39 @@
    "at": "2026-12-14T01:49:16.475Z",
    "matcher": "claude-opus-5-5",
    "findings": 19
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.38201399999999996,
+   "minutes": 1.6100333333333332,
+   "at": "2026-12-14T18:47:17.595Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.5538484,
+   "minutes": 2.3523,
+   "at": "2026-12-14T18:49:38.959Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.5102772,
+   "minutes": 2.3855833333333334,
+   "at": "2026-12-14T18:59:38.349Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 15
   }
  ],
  "defects": [
@@ -105,15 +138,20 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    6
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     6
     ]
-   }
+   },
+   "fix": [
+    "src/split.ts"
+   ]
   },
   {
    "id": "D4",
@@ -224,13 +262,17 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    5,
+    6
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     5,
+     6
     ]
    }
   },
@@ -262,22 +304,27 @@
    "where": "src/split.ts:457 (applyWrap)",
    "severity": "medium",
    "scenario": "A pin-disabled zone contains an `autoUnsplit` group with one pinned child. Wrap that child by splitting on a different axis. Moving it into the new wrapper leaves the old group with just the wrapper, so the old group dissolves and lifts the wrapper into the zone. The final pin transfer calls `setPinned` in that pin-disabled zone and throws after the split has already changed the tree.",
-   "size": "function",
+   "size": "design",
    "cause": "pin transfer assumes the captured parent survived coalescing",
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
     1,
     2,
-    3
+    3,
+    4
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4
     ]
-   }
+   },
+   "fix": [
+    "src/store/move/settle.ts"
+   ]
   },
   {
    "id": "D11",
@@ -387,7 +434,8 @@
    "scenario": "Split into two columns with `config: { cell: { w: 60 } }`, a 100px minimum width on the target and 300px of available width. The strict check assumes equal cells made from the available extent and accepts. The grid uses the explicit 60px cell width ahead of the minimum, leaving the target below its floor.",
    "fix": [
     "src/split.ts",
-    "src/layout/grid.ts"
+    "src/layout/grid.ts",
+    "src/split-fit.ts"
    ],
    "size": "design",
    "cause": "preflight assumes the available extent determines cell size",
@@ -395,12 +443,18 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    3
+    3,
+    4,
+    5,
+    6
    ],
    "sources": {
     "codex": [
      1,
-     3
+     3,
+     4,
+     5,
+     6
     ]
    }
   },
@@ -524,13 +578,22 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2
+    2,
+    4,
+    5,
+    6
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     4,
+     5,
+     6
     ]
-   }
+   },
+   "fix": [
+    "src/split.ts"
+   ]
   },
   {
    "id": "D22",
@@ -592,9 +655,343 @@
      3
     ]
    }
+  },
+  {
+   "id": "D25",
+   "claim": "Strict split accepts a grid whose capacity is reached, so newly created panes are dropped",
+   "where": "src/split.ts:371 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "Split into three grid panes with config { cols: 2, maxItems: 2 }, 100×100 available, and a 20×20 minimum. Tiling reports two columns and one row, and gridShortfall passes, even though the third pane has no cell. The strict operation should refuse before registering panes.",
+   "fix": [
+    "src/layout/grid/tiling.ts",
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "fit checks dimensions but ignores failed cell reservations",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Dissolving a one-child group that is the active tab can switch the stack to a neighboring tab",
+   "where": "src/split.ts:679 (unsplitNode)",
+   "severity": "medium",
+   "scenario": "In a stack with fallback 'next', dissolve selected group G with one surviving pane, with a visible tab B after G. Removing G activates B before replaceActiveTab checks whether G was active. Its surviving pane should inherit G's active slot.",
+   "size": "function",
+   "cause": "active tab tested after departure fallback",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Strict root column split counts the old outer gap inside the new columns, so it can reject panes that would fit",
+   "where": "src/split.ts:335 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "Reconfigure an empty root with a retained 20px gap using a 2×2 'both' split, no input config, a 200×90 available box and 40×40 minimums. The outer strip retains the old gap, but the new vertical columns have zero gap and the taller column needs just 80px. Strict incorrectly charges 20px inside it and throws NoSpaceError.",
+   "fix": [
+    "src/split-fit.ts",
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "one spacing bag represents both levels",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Strict grid reconfiguration checks a spanning pane's floor as if the pane filled one cell",
+   "where": "src/split-fit.ts:84 (gridShortfall)",
+   "severity": "medium",
+   "scenario": "A 200×200 root has a visible child with placement.span.cols=2 and hints.minSize.w=150. Split the root into a two-column grid with one new 30px-minimum pane. The existing child spans the entire 200px first row and the new pane fits a 100px cell on the next row. Strict requires 300px because it charges the existing child's 150px floor to every column.",
+   "fix": [
+    "src/split.ts",
+    "src/split-fit.ts"
+   ],
+   "size": "design",
+   "cause": "floor check discards each pane's reserved span",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Strict strip split can leave the existing pane below the floor supplied for it",
+   "where": "src/split.ts:141 (strictHints)",
+   "severity": "medium",
+   "scenario": "Wrap a pane whose preferred width is 40px and whose own hints have no minimum. Split horizontally with a 300px slot and a 120px strict width floor. Preflight checks 120px for both panes, but only the new pane gets that minimum in its hints. The strip honors the original pane's preferred 40px and gives the new one the rest, so the result violates the floor the call just checked.",
+   "size": "function",
+   "cause": "the strict floor only reaches newly registered nodes",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   },
+   "fix": [
+    "src/split.ts"
+   ]
+  },
+  {
+   "id": "D30",
+   "claim": "Strict strip admission ignores a configured item cap",
+   "where": "src/split.ts:409 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "Wrap a visible pane into a horizontal strip with `config: { maxItems: 1 }`, a 400px slot and a positive floor for both panes. The size check succeeds and the strip immediately withholds the second pane. The same check-by-size-only behavior occurs for `splitInto` configured with this cap.",
+   "size": "function",
+   "cause": "strip admission omits capacity filtering",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   },
+   "fix": [
+    "src/split.ts"
+   ]
+  },
+  {
+   "id": "D31",
+   "claim": "A wrapping split can destroy a parent group that carries a destroy lock",
+   "where": "src/split.ts:448 (splitNode)",
+   "severity": "medium",
+   "scenario": "Start with an `autoUnsplit` group containing one pane, set the group's `lock.destroy`, then split the pane across the group's axis without force. The wrapper becomes the group's second child. Moving the original pane into it leaves one child in the group and triggers automatic unsplit while locks are suspended. The group is destroyed even though automatic unsplit is supposed to leave a destroy-locked group alone.",
+   "size": "function",
+   "cause": "suspended locks also cover automatic coalescing",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Wrapping copies the outer sticky placement onto the inner strip",
+   "where": "src/split.ts:544 (applyWrap)",
+   "severity": "medium",
+   "scenario": "Split a pane with `placement.sticky: true` inside a scrolling strip and configure the new strip with `overflowMode: 'scroll'` as well. The wrapper inherits the outer sticky slot, but the original pane still has `sticky: true` and becomes sticky against the new strip's scroll offset too. The split design transfers the old placement to the wrapper and starts the pane with empty placement in its new parent. The same carryover happens in the first column of a two-axis wrap.",
+   "size": "function",
+   "cause": "inner placement cleanup only removes selected layout keys",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   },
+   "fix": [
+    "src/split.ts"
+   ]
+  },
+  {
+   "id": "D33",
+   "claim": "Unsplit can overwrite the survivor's placement after a second collapse",
+   "where": "src/split.ts:661 (unsplitNode)",
+   "severity": "medium",
+   "scenario": "A root contains an auto-unsplit group P with an outer width of 400px. P contains only G, whose placement width is 180px, and G contains only A. Explicitly unsplitting G moves A into P, then unregistering G auto-unsplits P and gives its 400px root slot to A. The first unsplit resumes and overwrites A's width with G's 180px from inside the vanished P. A should keep the outer slot.",
+   "fix": [
+    "src/split.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "placement restoration after ancestor coalescing",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Strict column split ignores fixed-size siblings that take up the columns' width",
+   "where": "src/split.ts:349 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "Reconfigure a root of width 300px holding one visible child with a fixed width of 200px and no minimum. Split it into 2×2 with a strict minimum pane width of 80px and sufficient height. The outer check budgets zero for the old child and 80px per column, then commits. The old child keeps its 200px and the new columns get 50px each. Strict should refuse before mutating.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "design",
+   "cause": "retained pixel placements omitted from the fit check",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Strict splitInto checks the requested minimum but never applies it to either pane",
+   "where": "src/split.ts:431 (assertSplitIntoFits)",
+   "severity": "medium",
+   "scenario": "Split an existing pane with a 150px preferred width and a hintless pane into a 200px-wide slot with an 80px strict minimum. The 160px floor sum fits and the split commits, but the resulting strip still uses the 150px preferred width and gives the other pane 50px. An accepted split should enforce the requested floors.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "fit check floors differ from committed hints",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Strict root strip split accepts an existing fixed-size pane below its floor",
+   "where": "src/split.ts:409 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "Split a 200px-wide root with a visible child whose 40px placement size overrides its 80px minimum hint, as can happen when a host reduces a fixed pane's size. Request an 80px strict floor for the new pane. The check counts 160px and passes, but the existing child still renders at 40px. The flatten branch rejects the same conflict between a floor and a fixed size.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "retained pixel placements omitted from the fit check",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Wrapping a zoomed pane silently turns off the parent's zoom",
+   "where": "src/split.ts:559 (applyWrap)",
+   "severity": "medium",
+   "scenario": "A horizontal strip with visible A and B sets `zoom` to A. Split A vertically, which moves A into a wrapper. The parent keeps zoom pointing to A, now a grandchild, and shows B again. The wrapper occupies A's former slot and should remain zoomed.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "zoom reference omitted during slot replacement",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
- "lines": 1531
+ "lines": 1531,
+ "reviewAt": "beeccba3bbd0202985adae715c593299ed34b6c7",
+ "fixMoves": [
+  {
+   "run": 13,
+   "after": 3,
+   "from": "47810625ac05fef20515efa92473d53c0495aa56",
+   "to": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D8",
+   "run": null,
+   "verdict": "fixed",
+   "after": 6,
+   "from": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+   "to": "beeccba3bbd0202985adae715c593299ed34b6c7",
+   "changed": false
+  },
+  {
+   "id": "D15",
+   "run": null,
+   "verdict": "fixed",
+   "after": 6,
+   "from": "beeccba3bbd0202985adae715c593299ed34b6c7",
+   "to": "beeccba3bbd0202985adae715c593299ed34b6c7",
+   "changed": false
+  }
+ ]
 }

@@ -228,7 +228,9 @@ export function shareLeftover(
     const from = points[lo - 1]!;
     const slope = items.reduce((sum, it) => {
       const weight = weightOf(it);
-      return it.lo <= from * weight && it.hi > from * weight ? sum + weight : sum;
+      // Compare in the same units as the breakpoint. Multiplying `from`
+      // back into pixels can round a just-activated bound to the wrong side.
+      return weight > 0 && it.lo / weight <= from && from < it.hi / weight ? sum + weight : sum;
     }, 0);
     level = slope > 0 ? from + (total - at(from)) / slope : from;
     if (next !== undefined && level > next) level = next;

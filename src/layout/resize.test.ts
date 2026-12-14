@@ -1,6 +1,6 @@
 // src/layout/resize.test.ts
 import { describe, expect, it } from 'vitest';
-import { clampExplicitSizes } from './resize.js';
+import { clampExplicitSizes, shareLeftover } from './resize.js';
 
 describe('clampExplicitSizes', () => {
   it('balances shared panes after applying a sibling floor and cap', () => {
@@ -192,5 +192,34 @@ describe('clampExplicitSizes', () => {
     expect(out.get('a')).toBeCloseTo(150);
     expect(out.get('b')).toBeCloseTo(75);
     expect(out.get('c')).toBeCloseTo(75);
+  });
+});
+
+describe('weighted allocation breakpoints', () => {
+  it('keeps a floored decimal share active after a sibling reaches its cap', () => {
+    const sizes = shareLeftover(
+      [
+        { lo: 40, hi: Infinity, weight: 0.61 },
+        { lo: 0, hi: 15, weight: 0.39 },
+      ],
+      60,
+    );
+    expect(sizes[0]).toBeCloseTo(45);
+    expect(sizes[1]).toBe(15);
+  });
+
+  it('allocates exactly the available budget across decimal shares', () => {
+    const sizes = shareLeftover(
+      [
+        { lo: 21, hi: Infinity, weight: 0.07 },
+        { lo: 0, hi: 5, weight: 0.03 },
+        { lo: 0, hi: Infinity, weight: 0.01 },
+      ],
+      30,
+    );
+    expect(sizes[0]).toBeCloseTo(21.875);
+    expect(sizes[1]).toBe(5);
+    expect(sizes[2]).toBeCloseTo(3.125);
+    expect(sizes.reduce((sum, width) => sum + width, 0)).toBeCloseTo(30);
   });
 });

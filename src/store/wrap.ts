@@ -7,7 +7,7 @@ import {
 } from '../errors.js';
 import type { Node, NodeId } from '../node.js';
 import { placeRespectingPins } from '../pinning.js';
-import { assertSplitIntoFits } from '../split.js';
+import { applyStrictFloor, assertSplitIntoFits } from '../split.js';
 import type { SplitStrict } from '../split-types.js';
 import { trace } from '../trace.js';
 import {
@@ -21,7 +21,12 @@ import {
 import { assertMoveUnlocked } from './move/move-node.js';
 import { reorderInParent } from './move/reorder.js';
 import { clampPins } from './move/settle.js';
-import { type MutateOptions, SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from './options.js';
+import {
+  FILL_NEW_WRAPPER,
+  type MutateOptions,
+  SPLIT_STRATEGY_ID,
+  STACK_STRATEGY_ID,
+} from './options.js';
 import { changePin } from './pins.js';
 import { getPinnedIndex } from './reads.js';
 import type { Store } from './store.js';
@@ -104,29 +109,20 @@ export function stackNodes(
   const store = c.store;
 
   if (t.parent.container?.strategyId === STACK_STRATEGY_ID) {
-    const outerId = t.parent.membership?.parentId;
-    if (
-      outerId !== undefined &&
-      t.parent.container.autoUnsplit &&
-      t.parent.container.childOrder.length === 1 &&
-      t.sourceParentId === ontoId &&
-      t.onto.container?.autoPrune &&
-      t.onto.container.childOrder.length === 1 &&
-      !store.isLocked(ontoId, 'destroy') &&
-      !store.isLocked(parentId, 'destroy') &&
-      !store.isLocked(parentId, 'dragOut') &&
-      !store.isLocked(outerId, 'arrange')
-    ) {
+    const assertDestination = () => {
+      if (stackKeepsDestination(store, sourceId, parentId)) return;
       throw new InvariantViolationError(
         'stack-coalesces-target',
         `stackNodes: moving ${sourceId} would dissolve the target stack ${parentId}`,
         { sourceId, ontoId, parentId },
       );
-    }
+    };
+    assertDestination();
     // Checked here, not by the move: `transact` does not roll back. The
     // activeId write is ungated, as `setActiveChild` is.
     assertMoveUnlocked(c, sourceId, t.sourceParentId, parentId, 'stackNodes', opts);
     store.transact(() => {
+      assertDestination();
       store.moveNode(sourceId, parentId, undefined, opts);
       store.updateContainerConfig(parentId, { activeId: sourceId }, { ...opts, force: true });
     }, 'stackNodes');
@@ -150,6 +146,7 @@ export function stackNodes(
   delete placement.pinned;
   const pinned = getPinnedIndex(c, ontoId);
   const force: MutateOptions = { force: opts.force === true };
+  const fill = { ...force, [FILL_NEW_WRAPPER]: opts.id };
 
   store.transact(() => {
     store.registerNode(
@@ -168,8 +165,8 @@ export function stackNodes(
     );
     store.showNode(opts.id);
     if (pinned === null) store.reorderInParent(opts.id, at, force);
-    store.moveNode(ontoId, opts.id, undefined, force);
-    store.moveNode(sourceId, opts.id, undefined, force);
+    store.moveNode(ontoId, opts.id, undefined, fill);
+    store.moveNode(sourceId, opts.id, undefined, fill);
     // These pins belong to the panes’ old containers, not to the new stack.
     store.unpin(ontoId, { force: true });
     store.unpin(sourceId, { force: true });
@@ -219,6 +216,7 @@ export function splitInto(
   delete placement.pinned;
   const pinned = getPinnedIndex(c, ontoId);
   const force: MutateOptions = { force: opts.force === true };
+  const fill = { ...force, [FILL_NEW_WRAPPER]: opts.id };
 
   store.transact(() => {
     store.registerNode(
@@ -236,9 +234,11 @@ export function splitInto(
     );
     store.showNode(opts.id);
     if (pinned === null) reorderInParent(c, opts.id, at, force, true);
+    applyStrictFloor(store, sourceId, opts.strict);
+    applyStrictFloor(store, ontoId, opts.strict);
     const [first, second] = opts.edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
-    store.moveNode(first, opts.id, undefined, force);
-    store.moveNode(second, opts.id, undefined, force);
+    store.moveNode(first, opts.id, undefined, fill);
+    store.moveNode(second, opts.id, undefined, fill);
     // Both sizes were measured against the old parent's axis and mean nothing
     // against this one; the group carries the outer slot's size. A pin index
     // is likewise an index into the old parent's childOrder.
@@ -302,6 +302,35 @@ function assertWrapKeepsTarget(
       { sourceId, ontoId, fromParentId: fromId },
     );
   }
+}
+
+/** The tab must not enter a stack that would dissolve as its source is pruned. */
+export function stackKeepsDestination(store: Store, sourceId: NodeId, stackId: NodeId): boolean {
+  const stack = store.getNodeTruth(stackId);
+  const parent = stack?.membership?.parentId;
+  if (
+    parent === undefined ||
+    !stack?.container?.autoUnsplit ||
+    stack.container.childOrder.length !== 1 ||
+    store.isLocked(stackId, 'destroy') ||
+    store.isLocked(stackId, 'dragOut') ||
+    store.isLocked(parent, 'arrange')
+  )
+    return true;
+
+  let child = store.getNodeTruth(sourceId)?.membership?.parentId;
+  while (child !== undefined && child !== stackId) {
+    const node = store.getNodeTruth(child);
+    if (
+      !node?.container?.autoPrune ||
+      node.container.childOrder.length !== 1 ||
+      store.isLocked(child, 'destroy')
+    )
+      return true;
+    child = node.membership?.parentId;
+    if (child === stackId) return false;
+  }
+  return true;
 }
 
 /** Whether removing the source leaves the onto-child available to wrap. */

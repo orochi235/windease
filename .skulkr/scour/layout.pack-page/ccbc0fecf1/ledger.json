@@ -45,6 +45,39 @@
    "at": "2026-12-14T03:07:10.041Z",
    "matcher": "claude-opus-5-5",
    "findings": 16
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.5420372,
+   "minutes": 2.7705,
+   "at": "2026-12-14T18:38:26.314Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.6532238,
+   "minutes": 3.3576166666666665,
+   "at": "2026-12-14T18:41:48.004Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.6176576,
+   "minutes": 3.1422499999999998,
+   "at": "2026-12-14T18:44:56.739Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -327,14 +360,19 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    2
+    2,
+    5
    ],
    "sources": {
     "codex": [
      1,
-     2
+     2,
+     5
     ]
-   }
+   },
+   "fix": [
+    "src/layout/repel.ts"
+   ]
   },
   {
    "id": "D13",
@@ -458,18 +496,21 @@
    "scenario": "With no configured minimum above one, show page 3, then remove its last child so layout displays page 0 while state still says 3. Move two visible nodes together from another container with old page numbers 3 and 4. Store.moveNodes adopts both before emitting their individual settle events. While handling the first, the second's carried page keeps page 3 available. The first is filed there and then keeps it available for the second. Both should land on page 0, the desktop shown before arrival.",
    "fix": [
     "src/container-host.ts",
-    "src/store.ts"
+    "src/store.ts",
+    "src/layout/page.ts"
    ],
    "size": "design",
    "cause": "per-child arrival processing includes siblings from the same move",
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2
+    2,
+    5
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     5
     ]
    }
   },
@@ -699,9 +740,310 @@
      3
     ]
    }
+  },
+  {
+   "id": "D29",
+   "claim": "When a nested config is present, conflicts are still reported between flat options that are ignored",
+   "where": "src/layout/inner-config.ts:63 (compositeSpec)",
+   "severity": "low",
+   "scenario": "A desktop using column layout has legacy flat cols and columnWidth values and supplies inner: { cols: 2 }. Layout uses the nested bag exclusively, but the validator still reports the two ignored flat keys as mutually exclusive, even though neither participates in layout.",
+   "size": "design",
+   "cause": "flat conflicts are evaluated unconditionally",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "src/layout/config-check.ts",
+    "src/layout/inner-config.ts"
+   ]
+  },
+  {
+   "id": "D30",
+   "claim": "During a preview, the page an incoming child came from can change which page is shown",
+   "where": "src/layout/page.ts:204 (paginate)",
+   "severity": "medium",
+   "scenario": "The target has only pages 0 and 1 and retains state.page = 4 after higher pages disappear. It displays page 1. Drag a child from another assigned desktop where its placement.page is 4. The insert preview counts that old assignment, switches to page 4 and hides the target's page 1 children. Landing excludes the arrival from the page count, writes page 1 and shows it there instead.",
+   "size": "function",
+   "cause": "preview derives page count from the incoming assignment before relocating the ghost",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   },
+   "fix": [
+    "src/layout/page.ts"
+   ]
+  },
+  {
+   "id": "D31",
+   "claim": "A capped weighted row leaves room unused while an uncapped pane could still grow",
+   "where": "src/layout/resize.ts:229 (shareLeftover)",
+   "severity": "medium",
+   "scenario": "A 60px strip has two shared panes. A has share 0.61 and min 40px, B has share 0.39 and max 15px. Once B caps, A should get 45px. The solver chooses the bend 40 / 0.61, then multiplying that bend by 0.61 gives 39.99999999999999. A is treated as below its floor and removed from the slope, leaving sizes 40px and 15px.",
+   "size": "line",
+   "cause": "recomputing bend membership in size units changes which bounds compare equal",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A later sorted item can push earlier items onto separate pages even though they fit together",
+   "where": "src/layout/page.ts:171 (paginate)",
+   "severity": "medium",
+   "scenario": "A flowed shelf page is 100×100 and sorts by height. Its children in order are 50×60, 40×60, and 100×100. The wrapper lays out the entire suffix, letting the last child pack first and take the whole page. It takes the first rejected child as proof that only a singleton page is possible, then does the same to the second child. It produces three pages where the first two tiles fit side by side on page 0 and the last tile fits on page 1.",
+   "size": "design",
+   "cause": "first rejection in a reordered suffix is mistaken for prefix capacity",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   },
+   "fix": [
+    "src/layout/page.ts"
+   ]
+  },
+  {
+   "id": "D33",
+   "claim": "Cell hit testing ignores the page switcher offset, so drops land under the switcher instead of in the page body",
+   "where": "src/layout/page.ts:530 (cellAt)",
+   "severity": "low",
+   "scenario": "A 100px-high assigned page has a 20px bottom bar, cell drops enabled, and an inner grid with cols: 1, maxRows: 2, fill: false, and cell: { h: 50 }. Only the first row is occupied. A pointer at y=90 is over the switcher, but the wrapper passes it to the grid, whose second track extends to y=100. An arriving card can be assigned that cell under the switcher.",
+   "size": "line",
+   "cause": "cell hit testing offsets the point without checking the page body bounds",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "A top page bar does not shift a wrapped stack's tab geometry, so the tabs stay at the old origin",
+   "where": "src/layout/page.ts:429 (compose)",
+   "severity": "medium",
+   "scenario": "Wrap a stack in a page with a 20px top bar and use its bandY or tabY channels to draw tabs as documented. A top stack band that starts at inner y=0 is displayed starting at outer y=20, but the channel still gives y=0, drawing the tabs over the switcher and leaving their reserved band empty.",
+   "fix": [
+    "src/layout/stack.ts",
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "placement offsets are applied without translating position-valued channels",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Decimal shares can make a strip overflow a width its floors allow",
+   "where": "src/layout/resize.ts:229 (shareLeftover)",
+   "severity": "medium",
+   "scenario": "Lay out a strip with 30px available and three panes with shares 0.07, 0.03 and 0.01. Give the first a 21px minimum and the second a 5px maximum. The first pane's minimum breakpoint is 21 / 0.07, but multiplying it back by 0.07 yields 20.999999999999996. The slope omits the first pane and produces widths of about 28px, 5px and 4px. The bounds allow widths of 21.875px, 5px and 3.125px.",
+   "fix": [
+    "src/layout/resize.ts"
+   ],
+   "size": "function",
+   "cause": "breakpoint membership tested by multiplying the divided value back",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Flowed pages resize their grid using geometry different from the rendered grid",
+   "where": "src/layout/page.ts:367 (pageStrategy)",
+   "severity": "medium",
+   "scenario": "Use a flowed 200px-wide grid with two resizable tracks at shares 1 and 3 and panes with 80px minimum widths. The drawn columns are 80px and 120px because page forces unplaced mode. Press Right on the track seam. Dispatch uses squeeze mode and computes starting widths of 50px and 150px, so a keyboard step grows the 50px calculation and the next layout clamps the first column back to 80px. The available keyboard resize should grow the displayed 80px column immediately.",
+   "fix": [
+    "src/layout/page.ts"
+   ],
+   "size": "function",
+   "cause": "pagination override applied only to the layout hook",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "The pocket search can take cubic time on ordinary mixed-size layouts",
+   "where": "src/layout/pack.ts:266 (packPocketPass)",
+   "severity": "medium",
+   "scenario": "Enable pocket on a masonry or skyline gallery with many varied photo sizes and a few small badges. The README advertises quadratic work in the placed count. With distinct horizontal and vertical obstacle edges, the helper scans obstacle slices and repeatedly expands each free histogram column across its neighbors. A wide empty band cut into many columns and rows by the photos can therefore take cubic work during a layout.",
+   "fix": [
+    "src/layout/empty-rect.ts"
+   ],
+   "size": "function",
+   "cause": "repeated histogram scans and per-row obstacle marking",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "A second inner config patch in one affordance can undo the first",
+   "where": "src/layout/inner-config.ts:37 (innerConfigPatch)",
+   "severity": "medium",
+   "scenario": "Wrap a custom strategy that calls updateContainerConfig twice in one dispatchAffordance callback, first to change a column width and then to write the matching snap interval. With nested config the forwarding proxy passes the original options to both calls, and each becomes a fresh replacement of the entire inner bag. The second update restores the old width while writing the new interval. The same calls on the unwrapped strategy preserve both edits.",
+   "fix": [
+    "src/layout/forward.ts"
+   ],
+   "size": "function",
+   "cause": "nested merge patches recomputed from dispatch-entry config",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Desktop config validation rejects the legacy overflow mode that the packer still handles correctly",
+   "where": "src/layout/inner-config.ts:60 (compositeSpec)",
+   "severity": "low",
+   "scenario": "In desktopStrategy(shelfStrategy), set the documented legacy flat overflowMode to 'unplaced' for the icons. The inner shelf reads it and bins overflowing icons. The config checker reports it as an invalid value because it sees only the desktop's 'clip' and 'scroll' choices.",
+   "size": "design",
+   "cause": "The outer spec replaces a shared flat key's inner validation rule even when the same value is still read by the inner layout.",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "A small drift limit does not narrow repel's search, so it still scans the whole unrestricted candidate grid",
+   "where": "src/layout/repel.ts:98 (layout)",
+   "severity": "low",
+   "scenario": "An annotation board uses drift: 0 to let overlapping labels stay at the same anchor. With 1,000 content-measured labels of distinct widths and heights at that anchor, later labels still enumerate both axes' candidate coordinates from every preceding label. Even though no movement is allowed, layout computes hundreds of millions of distances before returning unchanged positions.",
+   "size": "function",
+   "cause": "The distance cap is checked after the search, and impossible candidate rows and columns are still enumerated.",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Flowed grid previews draw live resize handles on panes the preview has displaced",
+   "where": "src/layout/page.ts:190 (paginate)",
+   "severity": "low",
+   "scenario": "Enable grid resizing inside a flowed page and drag a card to an earlier slot. With the ghost inserted, the wrapped grid draws normal resize seams at the displaced positions even though the page marks the result as a preview. The same grid's preview path suppresses those affordances until the drop settles.",
+   "size": "function",
+   "cause": "The flowed branch calls the normal inner layout without preview context and marks it as a preview afterward.",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
- "lines": 1408
+ "lines": 1408,
+ "reviewAt": "ee4a4226001bef226fffb4bbff610aea4f643c55",
+ "fixMoves": [
+  {
+   "run": 5,
+   "after": 3,
+   "from": "ccbc0fecf1d365e246b5647270649fd40719fcd6",
+   "to": "ee4a4226001bef226fffb4bbff610aea4f643c55",
+   "changed": true
+  }
+ ]
 }

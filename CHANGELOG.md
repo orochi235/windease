@@ -23,6 +23,9 @@ section below.
 
 ## 2.6.0
 
+- Workspace seams that size the same root share their resize limits and locks.
+  A visible neighbor keeps its seam even when another neighbor is hidden.
+
 - `Machine.state` is read-only. See [Breaking changes](README.md#breaking-changes).
 - Gesture commits and history restore callbacks must finish synchronously.
   Undo and redo are unavailable while a history transaction is open.
@@ -42,6 +45,8 @@ section below.
   off sticky panes. Reveal handles keep their visible grips accessible and
   check live workspace resize locks before opening a root.
 
+- Controlled insert proposals include `ChildOrderChange.clearsCell` when the
+  host needs to release a pane’s fixed grid cell alongside its new order.
 - Reveal handles use the current threshold on release, and frozen panes keep
   their hit targets clear of padded seams. Keyboard navigation follows current
   pane positions and preserves focus inside shadow roots.

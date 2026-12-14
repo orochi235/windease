@@ -72,6 +72,61 @@
    "at": "2026-12-14T13:39:12.147Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.5355672,
+   "minutes": 2.875166666666667,
+   "at": "2026-12-14T18:48:05.152Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.5873764,
+   "minutes": 3.67545,
+   "at": "2026-12-14T19:01:03.327Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.5613736,
+   "minutes": 3.175483333333333,
+   "at": "2026-12-14T19:04:14.090Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.6398020000000001,
+   "minutes": 3.1925333333333334,
+   "at": "2026-12-14T19:07:25.926Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.6232016,
+   "minutes": 3.0733166666666665,
+   "at": "2026-12-14T19:10:30.702Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -87,7 +142,8 @@
     "src/react/dnd/useDropIntentTarget.ts",
     "src/react/focus/useFlowGeometry.ts",
     "src/react/presets.dropIntent.test.tsx",
-    "src/dnd/insertionIndex-dom.ts"
+    "src/dnd/insertionIndex-dom.ts",
+    "src/dnd/insertionIndex.ts"
    ],
    "size": "design",
    "cause": "measurement mixed with insertion arithmetic",
@@ -97,7 +153,12 @@
     2,
     3,
     4,
-    5
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
    ],
    "sources": {
     "codex": [
@@ -105,7 +166,12 @@
      2,
      3,
      4,
-     5
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
     ]
    },
    "carried": {
@@ -126,14 +192,24 @@
    "where": "src/dnd/structuralDrop.ts:65 (dropSplit)",
    "severity": "medium",
    "scenario": "Supply a makeStackId callback returning a wrapper ID the store already holds, and make a split with drop.wrap enabled. splitInto moves both panes and creates the strip before wrapInPlace tries to register that ID and throws. The transaction keeps the split and the dragged pane lands bare. Validate the wrapper ID before mutating.",
-   "size": "function",
+   "size": "design",
    "cause": "wrapper identity validated after the first mutation",
    "confidence": "sure",
    "fix": [
-    "src/dnd/DragEngine.ts"
+    "src/dnd/DragEngine.ts",
+    "src/store/wrap.ts",
+    "src/dnd/structuralDrop.ts"
    ],
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   },
    "carried": {
     "area": "dnd",
     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
@@ -143,7 +219,8 @@
      2,
      3
     ]
-   }
+   },
+   "firstOccasion": 6
   },
   {
    "id": "D3",
@@ -246,8 +323,22 @@
    "size": "design",
    "cause": "axis and bounds are typed independently",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   },
    "carried": {
     "area": "dnd",
     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
@@ -255,7 +346,11 @@
     "sightings": [
      2
     ]
-   }
+   },
+   "firstOccasion": 6,
+   "fix": [
+    "src/dnd/dropIntent.ts"
+   ]
   },
   {
    "id": "D8",
@@ -658,11 +753,15 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2
+    2,
+    6,
+    8
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     6,
+     8
     ]
    }
   },
@@ -758,18 +857,397 @@
    "severity": "medium",
    "scenario": "In a horizontal CSS flex row with two reorderable children and no declared axis, drag one past the other while keeping the pointer above the other child's vertical midpoint. The flow drop-target hook filters out the source before inference. The single remaining rect forces the y default, so dragging to the far right still proposes the before seam. Infer from the two measured children before removing the source from the insertion list.",
    "fix": [
-    "src/react/dnd/useDropIntentTarget.ts"
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/dnd/insertionIndex.ts"
    ],
-   "size": "line",
+   "size": "function",
    "cause": "axis inference runs after source filtering",
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5
+    5,
+    6,
+    7
    ],
    "sources": {
     "codex": [
-     5
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Edge scrolling keeps scheduling frames after a scroller stops moving",
+   "where": "src/dnd/DragEngine.ts:482 (autoScroll)",
+   "severity": "low",
+   "scenario": "Keep the pointer at the bottom of a scroller after reaching its last row. The requested delta stays positive, and the browser clamps scrollTop each time. The engine still measures, hit-tests and requeues every frame until the pointer leaves or the drag ends.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "design",
+   "cause": "rescheduling depends on requested delta instead of actual movement",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "dnd_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D13",
+    "sightings": [],
+    "from": {
+     "area": "dnd",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D14",
+     "sightings": [
+      1
+     ]
+    }
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Pin-adjusted hover seams lose the requested slot around hidden siblings",
+   "where": "src/dnd/DragEngine.ts:662 (landingIndex)",
+   "severity": "low",
+   "scenario": "A target has order [A, P, H, B], with P pinned at index 1 and H hidden. Insert an external child at the visible seam before P. Pin resolution moves the requested order index from 1 to 2, immediately before H, and hover reports the visible seam before B. The release translates that adjusted seam to index 3 and inserts after H. Showing H later exposes the difference. Keep the original commit index alongside the visible preview seam.",
+   "size": "design",
+   "cause": "lossy conversion from resolved order index to visible seam and back",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "dnd_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D15",
+    "sightings": [],
+    "from": {
+     "area": "dnd",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D19",
+     "sightings": [
+      1,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A stack can cede a split drop to an unrelated overlapping container",
+   "where": "src/dnd/DragEngine.ts:431 (sample)",
+   "severity": "medium",
+   "scenario": "An app renders a stack in a deep overlay above a different split-enabled container. A pointer over the stack body is also within the background container's bounds. When the stack cedes, the engine considers any shallower hit a candidate and applies the background split. The ceded drop should go only to an enclosing split target.",
+   "size": "function",
+   "cause": "depth comparison substitutes for an enclosure check",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "dnd_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D19",
+    "sightings": [],
+    "from": {
+     "area": "dnd",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D25",
+     "sightings": [
+      1
+     ]
+    }
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "During throttled publication, a drop seam can commit the pane on the wrong side of its target",
+   "where": "src/dnd/DragEngine/tree.ts:117 (orderIndexFor)",
+   "severity": "medium",
+   "scenario": "In a store with notifyMs, the drawn and published order is [A, B, C]. A host calls setChildOrder to swap A and B just before a drop, while the new order is still pending publication. A drop immediately before drawn B supplies seam 1. orderIndexFor returns 1 against the published order, but moveNode inserts at index 1 in truth [B, A, C]. The source lands after B, even though B was the seam's anchor.",
+   "fix": [
+    "src/dnd/seamIndex.ts",
+    "src/dnd/DragEngine/commit/drop.ts",
+    "src/dnd/DragEngine/tree.ts"
+   ],
+   "size": "function",
+   "cause": "a positional index in published order is used directly in truth order",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Replacing a stack's seam resolver also drops the stack body's handoff, so the body no longer passes the drop on",
+   "where": "src/dnd/DragEngine/targets.ts:19 (mergedTarget)",
+   "severity": "medium",
+   "scenario": "A stack nested in a splitting strip registers its normal body cedes callback. A later registration supplies a custom getInsertionIndex to change the stack's tab order. It omits cedes, but the merger deletes the earlier callback anyway. A drop over the stack body now stays in the stack even where the enclosing strip resolves a split. The registration contract replaces the two seam resolvers together and inherits an omitted handoff callback.",
+   "size": "line",
+   "cause": "the position-resolver override also clears the independent cedes callback",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Midpoint insertion in a right-to-left flow reads rows in the wrong direction",
+   "where": "src/dnd/insertionIndex.ts:29 (insertionIndexByMidpoint)",
+   "severity": "medium",
+   "scenario": "In a CSS flow row under dir=\"rtl\", the first pane spans x=100–200 and the second x=0–100. Drop at x=175, on the leading half of the first pane → the ascending midpoint comparisons skip both panes and append. The source should land before the first pane in child order and appear at the right.",
+   "fix": [
+    "src/dnd/insertionIndex.ts",
+    "src/dnd/dropIntent.ts",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "design",
+   "cause": "midpoint comparisons assume physical coordinates increase in child order",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "An implicit append preview can place a pane after a pinned last sibling",
+   "where": "src/dnd/DragEngine/targets.ts:114 (candidateFor)",
+   "severity": "medium",
+   "scenario": "A target's supported custom dropIntent callback returns undefined for its default append behavior. Reorder A in [A, B, P] with P pinned at index 2 → the hover omits an index, so the insert preview appends A after P. The store must keep P at index 2 and commits [B, A, P]. The preview should use the same pinned landing as the commit.",
+   "fix": [
+    "src/dnd/DragEngine/targets.ts",
+    "src/dnd/DragEngine/tree.ts"
+   ],
+   "size": "function",
+   "cause": "pin correction runs only for explicit seams",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Capacity checks admit one visible child too many while publication is delayed",
+   "where": "src/dnd/acceptsConfig.ts:53 (acceptsConfigAdmits)",
+   "severity": "medium",
+   "scenario": "Set accepts.max to 1 on a target with one hidden child and configure lifecycle publication dwell. Show that child during a drag and drop a visible source into the target before the show publishes → prospectiveCount still excludes the child because prospectiveItems reads published children. The drop commits with two visible children in truth. Rechecking on release should use the occupancy that the write will affect.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "size": "function",
+   "cause": "acceptance counts published lifecycle state before a truth mutation",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "A controlled grid reorder leaves the dragged child's fixed cell placement in place",
+   "where": "src/dnd/controlledOrder.ts:65 (commitControlled)",
+   "severity": "medium",
+   "scenario": "In a same-parent controlled grid, drag a child with placement.cell onto a normal insertion seam. The onChildOrderChange callback receives only the order and move IDs. The host applies the order through its declared children as documented → setChildOrder preserves the cell, so the pane stays fixed to its old cell. The equivalent uncontrolled insert clears the cell and enters flow.",
+   "fix": [
+    "src/dnd/controlledOrder.ts",
+    "src/dnd/DragEngine/commit/drop.ts",
+    "src/react/Container.tsx",
+    "src/react/stories/Controlled.stories.tsx",
+    "README.md"
+   ],
+   "size": "design",
+   "cause": "the controlled callback represents order but omits placement effects",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "A split wrapper can apply its rotation to the pane twice",
+   "where": "src/dnd/structuralDrop.ts:98 (wrapInPlace)",
+   "severity": "low",
+   "scenario": "Split-drop a leaf with hints.turn of 15 degrees into a strip with drop.wrap selecting another strip. The split strip renders the wrapper turned 15 degrees and the wrapper strip renders the original pane turned 15 degrees inside it → the nested transforms display 30 degrees, although the pane's intrinsic turn is 15.",
+   "size": "design",
+   "cause": "the wrapper copies a rendered transform that its child still carries",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "A store node with no registered drop target keeps claiming hover, which blocks its live parent from receiving the drop",
+   "where": "src/dnd/DragEngine/targets.ts:70 (hitTargetAt)",
+   "severity": "medium",
+   "scenario": "A headless host registers a root and its deeper child with fixed bounds, then unregisters the child from the store while retaining its target registration. The deeper target still wins hit-testing inside its old bounds, so acceptance rejects the missing node instead of finding the live root underneath.",
+   "size": "line",
+   "cause": "hit-testing only checks registration geometry and collapse",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Docking onto a tab can dissolve the destination container partway through the drop, which leaves the drop half-applied",
+   "where": "src/dnd/DragEngine/tree.ts:45 (dockingFromFor)",
+   "severity": "medium",
+   "scenario": "Inside a root, create a tear-enabled stack with autoUnsplit and give it one tab, an autoPrune desktop containing one window. Drag that window onto its desktop tab with a stack intent. The desktop's float hook selects the dock-and-activate path. The move empties and prunes the desktop, which leaves the stack with one child and dissolves it. Activating the window in the vanished stack then throws after the tree has changed. The ordinary stackNodes path preflights this topology and refuses before mutation.",
+   "fix": [
+    "src/dnd/DragEngine/accept/intent.ts",
+    "src/dnd/DragEngine/commit/drop.ts",
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "special docking path bypasses destination coalescence validation",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A hidden pinned child makes an empty target advertise a visible seam that does not exist",
+   "where": "src/dnd/seamIndex.ts:49 (seamOfOrderIndex)",
+   "severity": "low",
+   "scenario": "A target has one hidden child pinned in slot 0. Drag a visible pane from another parent into its empty body → the resolver asks for seam 0 and the pin correctly moves the pane to order index 1, but the hover reports visible seam 1. With zero visible siblings there is only seam 0, and the drop leaves the pane first among the visible children.",
+   "size": "function",
+   "cause": "zero rendered children and fully rendered order share the same conversion shortcut",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A lock installed on the new split wrapper can leave the wrapper empty after the drop",
+   "where": "src/dnd/structuralDrop.ts:114 (wrapInPlace)",
+   "severity": "medium",
+   "scenario": "Configure `drop.wrap` with kind 'tab-group' and have a synchronous `node.registered` listener apply `lock.accept` to that kind to prevent user drops into these groups → the split succeeds, the wrapper is registered, shown and reordered, and then its first child move throws. The outer transaction retains an empty wrapper alongside the source and onto pane. Creating the wrapper and putting the pane inside it need to succeed together or leave the original tree intact.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "design",
+   "cause": "the wrapper is exposed to registration listeners before its child is installed",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "Auto-scroll stops when the pointer overshoots two edges of the scroller at once",
+   "where": "src/dnd/DragEngine/targets.ts:141 (scrollStepFor)",
+   "severity": "low",
+   "scenario": "Drag through the bottom-right corner of a scrollable target and hold the pointer a few pixels past both edges, with no other target under it → the previous target is still selected for edge scrolling, and edgeScrollDelta returns positive rates on both axes, but pastEdgeOnly zeros both. The documented ramp holds its rate beyond an edge, so a scrollable axis should keep moving through this corner overshoot.",
+   "size": "line",
+   "cause": "outside-edge checks require perpendicular containment",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "A headless inner target cannot cede the drop to its enclosing target at the default depth",
+   "where": "src/dnd/DragEngine/targets.ts:80 (hitTargetAt)",
+   "severity": "low",
+   "scenario": "A headless host registers a nested stack first with cedes returning true over its body, then registers its enclosing container with splits and a split intent there. Both omit the optional depth callback. The stack wins the depth tie by registration order, but the ceding pass excludes its actual ancestor because both depths are zero. Once the stack explicitly cedes, its enclosing split target should be eligible.",
+   "size": "function",
+   "cause": "strict depth comparison duplicates the ancestry check",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
     ]
    }
   }
@@ -826,6 +1304,34 @@
    "from": "77edb81fc61138432414a376b43f93d82123aabf",
    "to": "77edb81fc61138432414a376b43f93d82123aabf",
    "changed": false
+  },
+  {
+   "id": "D9",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "673e54609db2140bbbfd7eadeba60417782839b8",
+   "to": "e454fc8afd036faf7a188771d2d0c694952c677d",
+   "changed": false
+  },
+  {
+   "id": "D7",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "e454fc8afd036faf7a188771d2d0c694952c677d",
+   "to": "cb0faf9d15aa079e28f59b0bcc923fddc245a6c4",
+   "changed": true
+  }
+ ],
+ "reviewAt": "cb0faf9d15aa079e28f59b0bcc923fddc245a6c4",
+ "fixMoves": [
+  {
+   "run": 39,
+   "after": 5,
+   "from": "77edb81fc61138432414a376b43f93d82123aabf",
+   "to": "673e54609db2140bbbfd7eadeba60417782839b8",
+   "changed": true
   }
  ]
 }

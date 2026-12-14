@@ -11,6 +11,8 @@ export interface ChildOrderChange {
   fromParentId: NodeId;
   /** Where it is going. Equal to the controlled parent on a reorder. */
   toParentId: NodeId;
+  /** This insert releases the source’s fixed grid cell. Apply with the order. */
+  clearsCell?: true;
 }
 
 /**
@@ -37,13 +39,19 @@ export function commitControlled(
   toParentId: NodeId,
   insertIndex: number | undefined,
 ): boolean {
-  const fromParentId = store.getNodeTruth(movedId)?.membership?.parentId;
+  const membership = store.getNodeTruth(movedId)?.membership;
+  const fromParentId = membership?.parentId;
   if (fromParentId === undefined) return false;
   const toCommit = orderControls.get(toParentId);
   const fromCommit = fromParentId === toParentId ? undefined : orderControls.get(fromParentId);
   if (!toCommit && !fromCommit) return false;
 
-  const change: ChildOrderChange = { movedId, fromParentId, toParentId };
+  const change: ChildOrderChange = {
+    movedId,
+    fromParentId,
+    toParentId,
+    ...(membership?.placement.cell !== undefined ? { clearsCell: true } : {}),
+  };
   const pinnedIndexOf = (id: NodeId) => store.getPinnedIndex(id);
   const sourceOrder = fromCommit
     ? preservePinsAfterRemoval(

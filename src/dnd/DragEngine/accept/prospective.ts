@@ -20,7 +20,7 @@ export function prospectiveItems(
   projection?: PlacementProjection,
 ): AcceptItem[] {
   const { store } = world;
-  const order = store.getChildren(targetId).map((child) => child.id);
+  const order = [...(store.getNodeTruth(targetId)?.container?.childOrder ?? [])];
   const intent = drop?.intent;
   const wrap = intent !== undefined && wraps(world, intent);
   const currentIndex = order.indexOf(draggingId);

@@ -1,0 +1,216 @@
+{
+ "run": 64,
+ "areas": [
+  {
+   "area": "core.split-snapshot",
+   "ledgerCommit": "47810625ac05fef20515efa92473d53c0495aa56",
+   "size": 13,
+   "batches": [
+    {
+     "n": 1,
+     "on": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+     "defects": [
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/split.ts",
+        "src/split-fit.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/split-fit.ts",
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/tiling.ts",
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/split.ts",
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] (scour): fixed ff156a9f6a (guided)",
+       "sha": "ff156a9f6a"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] (scour): fixed ff156a9f6a (guided)",
+       "sha": "ff156a9f6a"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] (scour): fixed ff156a9f6a (guided)",
+       "sha": "ff156a9f6a"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] (scour): fixed ff156a9f6a (guided)",
+       "sha": "ff156a9f6a"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] (scour): fixed ff156a9f6a (guided)",
+       "sha": "ff156a9f6a"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] (scour): fixed ff156a9f6a (guided)",
+       "sha": "ff156a9f6a"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] (scour): fixed ff156a9f6a (guided)",
+       "sha": "ff156a9f6a"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] (scour): fixed ff156a9f6a (guided)",
+       "sha": "ff156a9f6a"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] (scour): fixed ff156a9f6a (guided)",
+       "sha": "ff156a9f6a"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] (scour): fixed ff156a9f6a (guided)",
+       "sha": "ff156a9f6a"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] (scour): fixed ff156a9f6a (guided)",
+       "sha": "ff156a9f6a"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] (scour): fixed ff156a9f6a (guided)",
+       "sha": "ff156a9f6a"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] (scour): fixed ff156a9f6a (guided)",
+       "sha": "ff156a9f6a"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour64-core.split-snapshot-b1",
+     "verify": {
+      "ok": true,
+      "files": 7,
+      "testFiles": {
+       "failed": 0,
+       "passed": 185,
+       "total": 185
+      },
+      "tip": "ff156a9f6ac4d92d4ed558a930dd8f0b105ea0a1"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 6.301166666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T19:33:09.651Z"
+}

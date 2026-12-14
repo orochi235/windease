@@ -5,7 +5,7 @@
  *  - env (Node):  WINDEASE_TRACE=dnd,history npm test
  *  - browser:     localStorage.setItem('windease.trace', 'dnd,history,*')
  *  - browser:     window.WINDEASE_TRACE = 'dnd'
- *  - runtime:     import { configureTrace } from '@windease/core'; configureTrace('*');
+ *  - runtime:     import { configureTrace } from 'windease'; configureTrace('*');
  *
  * Categories are checked at call time, so toggling at runtime takes effect
  * immediately.

@@ -3,7 +3,7 @@ import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import type { DropIntent } from '../dropIntent.js';
 import { edgeScrollDelta } from '../edgeScroll.js';
-import { isWithin, landingIndexFor, tearStrategyFor } from './tree.js';
+import { landingIndexFor, tearStrategyFor } from './tree.js';
 import type { DropCandidate, DropTarget, DropWorld, Point } from './types.js';
 
 /**
@@ -20,7 +20,6 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
       delete merged.getInsertionIndex;
       delete merged.getDropIntent;
       delete merged.splits;
-      delete merged.cedes;
     }
     const keys = [
       'bounds',
@@ -67,6 +66,7 @@ export function hitTargetAt(
 ): Hit | null {
   const under: { id: NodeId; depth: number; target: DropTarget }[] = [];
   for (const [id, target] of world.dropTargets) {
+    if (!world.store.getNodeTruth(id)) continue;
     const r = target.bounds();
     if (!r || !contains(r, x, y) || shut(id)) continue;
     under.push({ id, depth: target.depth?.() ?? 0, target });
@@ -77,16 +77,22 @@ export function hitTargetAt(
   for (const u of under) if (u.depth > best.depth) best = u;
   let ceded: DropIntent | undefined;
   if (!best.target.splits && best.target.cedes?.({ x, y })) {
-    const outer = under
-      .filter((u) => u.depth < best.depth && u.target.splits && isWithin(world, best.id, u.id))
-      .sort((a, b) => b.depth - a.depth);
-    for (const u of outer) {
-      const asked = u.target.getDropIntent?.({ x, y });
-      if (asked?.kind !== 'split') continue;
-      trace('dnd', `hover: ${best.id} cedes to ${u.id}'s split of ${asked.ontoId}`);
-      best = u;
-      ceded = asked;
-      break;
+    // An ancestor can take the handoff even when the host supplied no DOM
+    // depths. Visit the actual enclosing containers from nearest to farthest.
+    const byId = new Map(under.map((u) => [u.id, u]));
+    let parent = world.store.getNodeTruth(best.id)?.membership?.parentId;
+    while (parent !== undefined) {
+      const outer = byId.get(parent);
+      if (outer?.target.splits) {
+        const asked = outer.target.getDropIntent?.({ x, y });
+        if (asked?.kind === 'split') {
+          trace('dnd', `hover: ${best.id} cedes to ${parent}'s split of ${asked.ontoId}`);
+          best = outer;
+          ceded = asked;
+          break;
+        }
+      }
+      parent = world.store.getNodeTruth(parent)?.membership?.parentId;
     }
   }
   return { id: best.id, ceded };
@@ -119,7 +125,9 @@ export function candidateFor(
         ? intent.index
         : undefined;
   const insertIndex =
-    asked === undefined ? undefined : landingIndexFor(world, draggingId, hit.id, asked);
+    intent === undefined || intent.kind === 'insert'
+      ? landingIndexFor(world, draggingId, hit.id, asked)
+      : undefined;
   const candidate: DropCandidate = { targetId: hit.id };
   if (insertIndex !== undefined) candidate.insertIndex = insertIndex;
   if (asked !== undefined) candidate.asked = asked;
@@ -145,8 +153,8 @@ export function scrollStepFor(
   if (pastEdgeOnly) {
     const acrossX = point.x >= box.x && point.x <= box.x + box.w;
     const acrossY = point.y >= box.y && point.y <= box.y + box.h;
-    if (acrossX || !acrossY) dx = 0;
-    if (acrossY || !acrossX) dy = 0;
+    if (acrossX) dx = 0;
+    if (acrossY) dy = 0;
   }
   if (dx === 0 && dy === 0) return null;
   return { scroll, dx, dy };

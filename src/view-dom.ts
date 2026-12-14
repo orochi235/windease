@@ -1,15 +1,13 @@
 import { type AxisScale, type FitMode, fitView, toLocalPoint, type View } from './view.js';
 
-const UNSCALED: AxisScale = Object.freeze({ x: 1, y: 1 }) as AxisScale;
-
 function pixels(value: string): number {
   return value.endsWith('px') ? Number.parseFloat(value) : Number.NaN;
 }
 
 /**
- * How many screen pixels one of `el`'s own CSS pixels covers, per axis: every
- * transform between it and the page, composed — a view's scale, a nested
- * view's inside it, or one the consumer applied. SVG elements use the
+ * How many screen pixels one of `el`'s own CSS pixels covers, per axis, after
+ * the axis-aligned scales and translations between the element and page.
+ * Rotated or skewed elements are outside this mapping. SVG elements use the
  * nearest HTMLElement ancestor. An axis without a layout box returns 1.
  *
  * Divide a pointer delta taken against `el` by this to get `el`'s own pixels.
@@ -18,13 +16,13 @@ export function elementScale(el: Element): AxisScale {
   const view = el.ownerDocument?.defaultView;
   let target = el;
   while (view && !(target instanceof view.HTMLElement)) {
-    if (!target.parentElement) return UNSCALED;
+    if (!target.parentElement) return { x: 1, y: 1 };
     target = target.parentElement;
   }
   // A headless binding may supply box metrics without a document view.
   const box = target as HTMLElement;
   const { offsetWidth, offsetHeight } = box;
-  if (!(offsetWidth > 0) && !(offsetHeight > 0)) return UNSCALED;
+  if (!(offsetWidth > 0) && !(offsetHeight > 0)) return { x: 1, y: 1 };
   const style = view?.getComputedStyle(box);
   const length = (measure: string, fallback: number, sides: string[]): number => {
     const cssSize = pixels(measure);
@@ -48,24 +46,25 @@ export function elementScale(el: Element): AxisScale {
         style.borderBottomWidth,
       ])
     : offsetHeight;
-  if (!(ow > 0) && !(oh > 0)) return UNSCALED;
+  if (!(ow > 0) && !(oh > 0)) return { x: 1, y: 1 };
   const r = box.getBoundingClientRect();
   const x = ow > 0 && r.width > 0 ? r.width / ow : 1;
   const y = oh > 0 && r.height > 0 ? r.height / oh : 1;
-  return x === 1 && y === 1 ? UNSCALED : { x, y };
+  return { x, y };
 }
 
 /**
- * A screen point in `el`'s own layout pixels: offset by its box and divided by
- * every scale between it and the page. What a strategy's `cursor` and
- * `cellAt` take.
+ * A screen point in `el`'s own layout pixels, measured from the inside of its
+ * border. Uses the axis-aligned mapping of `elementScale`, as expected by
+ * strategy `cursor` and `cellAt` inputs.
  */
 export function layoutPointIn(
   point: { x: number; y: number },
   el: Element,
 ): { x: number; y: number } {
   const r = el.getBoundingClientRect();
-  return toLocalPoint(point, { x: r.left, y: r.top }, elementScale(el));
+  const local = toLocalPoint(point, { x: r.left, y: r.top }, elementScale(el));
+  return { x: local.x - (el.clientLeft ?? 0), y: local.y - (el.clientTop ?? 0) };
 }
 
 /**

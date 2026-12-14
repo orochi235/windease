@@ -13,7 +13,7 @@ import {
   runStoreCallback,
   type StoreCore,
 } from '../core.js';
-import type { MoveOptions, MutateOptions } from '../options.js';
+import { FILL_NEW_WRAPPER, type WrapperMoveOptions } from '../options.js';
 import { assertPlacementPatch, patchPlacement, releaseCell } from '../patches.js';
 import { reorderInParent } from './reorder.js';
 import { fallback, settle, showArrival } from './settle.js';
@@ -23,7 +23,7 @@ export function moveNode(
   id: NodeId,
   newParentId: NodeId,
   at?: number,
-  opts?: MoveOptions,
+  opts?: WrapperMoveOptions,
 ): void {
   const from = c.nodes.get(id)?.membership?.parentId;
   const source = from === undefined ? undefined : c.nodes.get(from)?.container;
@@ -39,7 +39,7 @@ function moveOne(
   id: NodeId,
   newParentId: NodeId,
   at: number | undefined,
-  opts: MoveOptions | undefined,
+  opts: WrapperMoveOptions | undefined,
 ): void {
   const node = requireNode(c, id);
   if (!node.membership) {
@@ -154,9 +154,11 @@ export function assertMoveUnlocked(
   fromParentId: NodeId,
   toParentId: NodeId,
   operation: string,
-  opts?: MutateOptions,
+  opts?: WrapperMoveOptions,
 ): void {
   assertUnlocked(c, id, 'move', operation, opts);
-  assertUnlocked(c, toParentId, 'accept', operation, opts);
+  if (opts?.[FILL_NEW_WRAPPER] !== toParentId) {
+    assertUnlocked(c, toParentId, 'accept', operation, opts);
+  }
   assertUnlocked(c, fromParentId, 'dragOut', operation, opts);
 }

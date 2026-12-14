@@ -78,27 +78,47 @@ function measuredChild(element: Element, readDepth: boolean): Rect {
 
 /** A wrapped CSS layout inserts within the row or column under the pointer. */
 function flowDropIntent(
+  el: Element,
   children: readonly { id: string; rect: Rect }[],
+  rects: readonly { id: string; rect: Rect }[],
   point: Point,
   axis: 'x' | 'y',
   options: { stack?: boolean; split?: boolean },
 ): DropIntent {
   const across = axis === 'x' ? 'y' : 'x';
   const extent = axis === 'x' ? 'h' : 'w';
+  const onTrack = ({ rect }: { rect: Rect }) =>
+    point[across] >= rect[across] && point[across] <= rect[across] + rect[extent];
   const row = children
     .map((child, index) => ({ child, index }))
-    .filter(
-      ({ child: { rect } }) =>
-        point[across] >= rect[across] && point[across] <= rect[across] + rect[extent],
-    );
-  if (row.length === 0) return resolveDropIntent(children, point, axis, options);
+    .filter(({ child }) => onTrack(child));
+  // Keep the source in this inference: during a two-pane reorder the row to
+  // resolve contains only the remaining pane, whose rect cannot tell direction.
+  const track = rects.filter(onTrack);
+  const start = track[0]?.rect[axis];
+  const finish = track.at(-1)?.rect[axis];
+  let descending = start !== undefined && finish !== undefined && start > finish;
+  if (start === finish) {
+    const css = el.ownerDocument.defaultView?.getComputedStyle(el);
+    const rtl = axis === 'x' && css?.direction === 'rtl';
+    const reversed = css?.flexDirection === (axis === 'x' ? 'row-reverse' : 'column-reverse');
+    descending = rtl !== reversed;
+  }
+  const selected = row.length > 0 ? row.map(({ child }) => child) : children;
+  const mainExtent = axis === 'x' ? 'w' : 'h';
+  const read = descending
+    ? selected.map(({ id, rect }) => ({
+        id,
+        rect: { ...rect, [axis]: -rect[axis] - rect[mainExtent] },
+      }))
+    : selected;
   const intent = resolveDropIntent(
-    row.map(({ child }) => child),
-    point,
+    read,
+    descending ? { ...point, [axis]: -point[axis] } : point,
     axis,
     options,
   );
-  if (intent.kind !== 'insert') return intent;
+  if (intent.kind !== 'insert' || row.length === 0) return intent;
   return { kind: 'insert', index: row[intent.index]?.index ?? row[row.length - 1]!.index + 1 };
 }
 
@@ -230,7 +250,7 @@ export function useDropIntentTarget(
             ...(splitOnDrop ? { split: true } : {}),
           };
           const intent = isFlow
-            ? flowDropIntent(mapped, point, axis, options)
+            ? flowDropIntent(el, mapped, rects, point, axis, options)
             : resolveDropIntent(mapped, point, axis, options);
           if (intent.kind !== 'insert') return intent;
           const index = visibleIndex(intent.index);
