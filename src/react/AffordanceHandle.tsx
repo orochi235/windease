@@ -336,7 +336,7 @@ export function AffordanceHandle({
     setMoved(false);
     // A pointer gesture owns its accumulation; focus leaving mid-drag is not
     // the user abandoning it.
-    if (last.current) return;
+    if (pointer.current) return;
     endGesture(false, 'blur');
   }, [endGesture]);
 
