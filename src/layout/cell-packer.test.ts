@@ -80,6 +80,18 @@ describe('CellPacker', () => {
     expect(p.place(40, 1)).toEqual({ col: 0, row: 1 });
   });
 
+  it('rolls back reservations made during a without probe', () => {
+    const p = new CellPacker(2, undefined);
+    p.reserve(0, 0, 1, 1);
+    const block = { col: 0, row: 0, cols: 1, rows: 1 };
+    p.without(block, (q) => {
+      expect(q.place(1, 1)).toEqual({ col: 0, row: 0 });
+      expect(q.place(1, 1)).toEqual({ col: 1, row: 0 });
+    });
+    expect(p.takenCount).toBe(1);
+    expect(p.place(1, 1)).toEqual({ col: 1, row: 0 });
+  });
+
   it('frees a held block for a probe and takes it back after', () => {
     const p = new CellPacker(36, undefined);
     p.place(30, 1);

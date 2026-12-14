@@ -73,6 +73,7 @@ export function ZoneShell(props: ZoneShellProps) {
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
     layoutInfo.scroll = layoutScroll;
+    layoutInfo.viewport = layout.viewport;
   }
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
 
@@ -200,6 +201,7 @@ export function ZoneShell(props: ZoneShellProps) {
           scroll={layoutScroll}
           placements={layout.placements}
           sticky={layout.sticky}
+          viewport={layout.viewport}
           writePlacement={layout.writePlacement}
         />
       </PresetShell>

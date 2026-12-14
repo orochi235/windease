@@ -6,7 +6,11 @@ import type { Affordance, LayoutItem, LayoutStrategy, Size } from '../layout-typ
 import { asNodeId } from '../node.js';
 import { Store } from '../store.js';
 import { desktopStrategy } from './desktop.js';
+import { gridStrategy } from './grid.js';
+import { pageStrategy } from './page.js';
 import { shelfStrategy } from './shelf.js';
+import { stuckRect } from './sticky.js';
+import { stripStrategy } from './strip.js';
 
 const Z = asNodeId('z');
 const CONTAINER = { w: 400, h: 300 };
@@ -272,6 +276,29 @@ describe('desktop resize', () => {
     expect(layoutOf(s).placements.get('a')).toEqual({ x: 10, y: 20, z: 1, w: 130, h: 80 });
   });
 
+  it('preserves the opposite displayed edge when shrinking a clamped window', () => {
+    const s = desktop({ resizable: true, clamp: 'all' }, [
+      { id: 'a', placement: { x: 350, y: 20 }, w: 200 },
+    ]);
+    expect(layoutOf(s).placements.get('a')).toMatchObject({ x: 200, w: 200 });
+    drag(s, 'desktop:resize:e:a', -50, 0);
+    expect(layoutOf(s).placements.get('a')).toMatchObject({ x: 200, w: 150 });
+  });
+
+  it('keeps a pane with zero minimum visible after shrinking it', () => {
+    const s = desktop({ resizable: true }, [{ id: 'a', minSize: { w: 0, h: 40 } }]);
+    drag(s, 'desktop:resize:e:a', -100, 0);
+    expect(layoutOf(s).placements.get('a')?.w).toBe(1);
+  });
+
+  it('omits resize handles and ranges that require moving a locked window', () => {
+    const s = desktop({ resizable: true }, [{ id: 'a' }]);
+    s.setLock(asNodeId('a'), { move: true });
+    expect(ids(s)).not.toContain('desktop:resize:w:a');
+    expect(ids(s)).not.toContain('desktop:resize:n:a');
+    expect(affordance(s, 'desktop:resize:ne:a').kind).toBe('resize-x');
+  });
+
   it('resizes through a ContainerHost with no DOM', () => {
     const s = desktop({ resizable: true }, [{ id: 'a', placement: { x: 10, y: 20 } }]);
     const host = new ContainerHost(s, Z, new Map([['desktop', strategy as never]]));
@@ -358,6 +385,205 @@ describe('desktop layer', () => {
   });
 });
 
+describe('projected desktop icons', () => {
+  it('forwards only icon-layer arrivals to the inner page strategy', () => {
+    const strategy = desktopStrategy(pageStrategy(gridStrategy));
+    const config = {};
+    const s = desktop(config, [{ id: 'a', placement: { page: 2 } }]);
+    const a = asNodeId('a');
+    const items = s.getChildren(Z).map((node) => nodeToLayoutItem(node));
+    const state = strategy.initialState(items, config);
+    const next = strategy.land?.({
+      ids: [a],
+      state,
+      store: s,
+      parentId: Z,
+      container: CONTAINER,
+      options: config,
+      items,
+    });
+    expect(next).toBe(state);
+    expect(placementOf(s, 'a').page).toBe(2);
+  });
+
+  it('keeps window drops independent from icon capacity and cell previews', () => {
+    const strategy = desktopStrategy(gridStrategy);
+    const options = { inner: { maxItems: 1, cols: 2, drop: { cell: true } } };
+    const icon: LayoutItem = { id: 'icon', placement: { icon: true } };
+    const window: LayoutItem = { id: 'window', natural: { w: 100, h: 80 } };
+    const items = [icon, window];
+    const state = strategy.initialState(items, options);
+    expect(strategy.canAccept?.(items, options, { sourceId: 'window', state })).toBe(true);
+    expect(
+      strategy.canAccept?.([icon, { id: 'icon2', placement: { icon: true } }], options, {
+        sourceId: 'icon2',
+        state,
+      }),
+    ).toBe(false);
+    expect(
+      strategy.cellAt?.({
+        items: [icon],
+        options,
+        state,
+        sourceId: 'window',
+        insertItem: window,
+        point: { x: 270, y: 20 },
+        container: CONTAINER,
+      }),
+    ).toBeUndefined();
+    const preview = strategy.layout({
+      items,
+      options,
+      state,
+      container: CONTAINER,
+      preview: { insertId: 'window', cell: { col: 1, row: 0 }, cursor: { x: 270, y: 20 } },
+    });
+    expect(preview.isPreview).toBeUndefined();
+    expect(preview.placements.has('window')).toBe(true);
+    expect(preview.unplaced).toBeUndefined();
+  });
+
+  it('keeps the actual window above icons with positive inner depth', () => {
+    const config = {};
+    const { layoutOf } = harness({
+      name: 'layered',
+      layout: ({ items }) => ({
+        placements: new Map(items.map((item) => [item.id, { x: 0, y: 0, w: 64, h: 64, z: 4 }])),
+        affordances: [],
+      }),
+    });
+    const s = desktop(config, [{ id: 'icon', placement: { icon: true } }, { id: 'window' }]);
+    const layout = layoutOf(s);
+    expect(layout.placements.get('window')!.z).toBeGreaterThan(layout.placements.get('icon')!.z);
+  });
+
+  it('can restore a shaded window that could not reserve an icon slot', () => {
+    const { strategy, layoutOf, affordance } = harness(gridStrategy as Inner);
+    const options = { minimize: 'icon', controls: ['minimize'], inner: { maxItems: 1, cols: 1 } };
+    const s = desktop(options, [
+      { id: 'icon', placement: { icon: true } },
+      { id: 'a', placement: { minimized: true } },
+    ]);
+    const id = 'desktop:minimize:a';
+    expect(layoutOf(s).placements.get('a')?.h).toBe(28);
+    expect(affordance(s, id).label).toBe('restore');
+    strategy.dispatchAffordance?.({
+      event: { affordanceId: id, kind: 'click', payload: {} },
+      affordance: affordance(s, id),
+      store: s,
+      parentId: Z,
+      container: CONTAINER,
+      options,
+      items: s.getChildren(Z).map((node) => nodeToLayoutItem(node)),
+    });
+    expect(layoutOf(s).placements.get('a')?.h).toBe(80);
+  });
+
+  it('forwards the mirrored pointer to both inner layout paths', () => {
+    const seen: unknown[] = [];
+    const strategy = desktopStrategy({
+      name: 'pointer',
+      layout: ({ pointer }) => {
+        seen.push(pointer);
+        return { placements: new Map(), affordances: [] };
+      },
+      getDropPreview: ({ pointer }) => {
+        seen.push(pointer);
+        return { accepted: true, placements: new Map() };
+      },
+    });
+    const items: LayoutItem[] = [{ id: 'icon', placement: { icon: true } }];
+    const options = { iconFrom: 'top-right' };
+    const input = { items, options, container: CONTAINER, pointer: { x: 20, y: 42 } };
+    strategy.layout({ ...input, state: strategy.initialState(items, options) });
+    strategy.getDropPreview?.({
+      ...input,
+      insertId: 'icon',
+      insertIndex: 0,
+      cursor: { x: 20, y: 42 },
+    });
+    expect(seen).toEqual([
+      { x: 380, y: 42 },
+      { x: 380, y: 42 },
+    ]);
+  });
+
+  it('skips hidden windows and reverses the reveal direction of a mirrored icon', () => {
+    const strategy = desktopStrategy(stripStrategy);
+    const items: LayoutItem[] = [
+      { id: 'icon', placement: { icon: true }, natural: { w: 64, h: 64 } },
+    ];
+    const options = {
+      iconFrom: 'top-right',
+      inner: { axis: 'x', resizeMode: 'neighbor', overshoot: 'hide' },
+    };
+    const r = strategy.layout({
+      items,
+      options,
+      state: strategy.initialState(items, options),
+      container: CONTAINER,
+      hidden: [
+        { id: 'disk', before: 0, placement: { icon: true } },
+        { id: 'window', before: 0 },
+      ],
+    });
+    expect(r.affordances.filter((handle) => handle.reveal).map(({ reveal }) => reveal)).toEqual([
+      { id: 'disk', direction: -1, threshold: 24 },
+    ]);
+  });
+
+  it('stores grid-track edits under the nested icon options', () => {
+    const { drag } = harness(gridStrategy as Inner);
+    const options = { inner: { resizable: true, tracks: { cols: [100, 100] } } };
+    const s = desktop(options, [
+      { id: 'one', placement: { icon: true } },
+      { id: 'two', placement: { icon: true } },
+    ]);
+    drag(s, 'track-x-0', -8, 0);
+    expect(s.getContainerView(Z)?.config).toEqual({
+      inner: { resizable: true, tracks: { cols: [92, 100] } },
+    });
+  });
+
+  it('routes a nested window control back to the desktop that drew it', () => {
+    const { strategy, affordance } = harness(desktopStrategy() as Inner);
+    const config = { minimize: 'icon', inner: { controls: ['zoom'] } };
+    const s = desktop(config, [{ id: 'a', placement: { minimized: true } }]);
+    const id = 'inner:desktop:zoom:a';
+
+    strategy.dispatchAffordance?.({
+      event: { affordanceId: id, kind: 'click', payload: {} },
+      affordance: affordance(s, id),
+      store: s,
+      parentId: Z,
+      container: CONTAINER,
+      options: config,
+      items: s.getChildren(Z).map((node) => nodeToLayoutItem(node)),
+    });
+
+    expect(placementOf(s, 'a').size).toEqual(CONTAINER);
+  });
+
+  it('preserves hide locks and withholds resize handles over minimized windows', () => {
+    const inner: Inner = {
+      name: 'icons',
+      layout: ({ items }) => {
+        const icon = items[0]!;
+        expect(icon.lock?.hide).toBe(true);
+        const rect = { x: 0, y: 0, z: 0, w: 64, h: 64 };
+        return {
+          placements: new Map([[icon.id, rect]]),
+          affordances: [{ id: 'icon:resize', kind: 'resize-x', rect, affects: [icon.id] }],
+        };
+      },
+    };
+    const { layoutOf } = harness(inner);
+    const s = desktop({ minimize: 'icon' }, [{ id: 'a', placement: { minimized: true } }]);
+    s.setLock(asNodeId('a'), { hide: true });
+    expect(layoutOf(s).affordances).toEqual([]);
+  });
+});
+
 describe('desktop iconFrom', () => {
   const icon = (id: string): LayoutItem => ({
     id,
@@ -433,6 +659,33 @@ describe('desktop iconFrom', () => {
     expect(toggle?.rect).toMatchObject({ x: 0, y: 236, w: 64, h: 64 });
   });
 
+  it('moves sticky items and seams to the mirrored edge', () => {
+    const r = run(
+      [icon('i1')],
+      { iconFrom: 'bottom-left' },
+      {
+        name: 'sticky',
+        layout: () => ({
+          placements: new Map([['i1', { x: 0, y: 0, z: 0, w: 40, h: 20 }]]),
+          affordances: [
+            {
+              id: 'sticky:seam',
+              kind: 'resize-x',
+              rect: { x: 40, y: 0, z: 0, w: 1, h: 20 },
+              sticky: { y: 4 },
+            },
+          ],
+          sticky: new Map([['i1', { y: 4 }]]),
+        }),
+      },
+    );
+    expect(r.sticky?.get('i1')).toEqual({ y: 4, trailingY: true });
+    expect(r.affordances[0]?.sticky).toEqual({ y: 4, trailingY: true });
+    expect(
+      stuckRect(r.placements.get('i1')!, r.sticky?.get('i1'), { x: 0, y: -50 }, CONTAINER).y,
+    ).toBe(226);
+  });
+
   describe('with an inner seam that reports a value', () => {
     const bounds = (orientation: 'horizontal' | 'vertical') => ({
       orientation,
@@ -453,6 +706,7 @@ describe('desktop iconFrom', () => {
             kind: 'resize-x',
             rect: { x: 0, y: 0, z: 0, w: 4, h: 20 },
             bounds: bounds(orientation),
+            bury: { threshold: 24, atMin: 'left', atMax: 'right' },
           },
         ],
       }),
@@ -466,6 +720,11 @@ describe('desktop iconFrom', () => {
     it('reads it from the mirrored side on the axis the mirror flips', () => {
       expect(seamOf('horizontal', 'top-right')).toMatchObject({ valueNow: 70 });
       expect(seamOf('vertical', 'bottom-left')).toMatchObject({ valueNow: 70 });
+    });
+
+    it('swaps bury targets when screen travel reverses', () => {
+      const r = run([icon('i1')], { iconFrom: 'top-right' }, seamy('horizontal'));
+      expect(r.affordances[0]?.bury).toEqual({ threshold: 24, atMin: 'right', atMax: 'left' });
     });
 
     it('leaves it alone on the axis the mirror keeps', () => {

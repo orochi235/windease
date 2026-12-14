@@ -4,6 +4,7 @@ import {
   IDENTITY_VIEW,
   type NodeId,
   type Rect,
+  type Size,
   type StickyInset,
   stuckRect,
   toLayoutScroll,
@@ -36,6 +37,7 @@ export interface PublishableLayout {
   /** The container's pan and zoom. Absent reads as the identity. */
   view?: View;
   sticky?: ReadonlyMap<NodeId, StickyInset>;
+  viewport?: Size | null;
 }
 
 /**
@@ -154,6 +156,7 @@ export function usePublishGeometry(
   const scroll = layout.scroll;
   const view = layout.view ?? IDENTITY_VIEW;
   const sticky = layout.sticky;
+  const viewport = layout.viewport;
   useEffect(() => {
     // A laid-out parent withholds its rectangle for an unplaced child.
     // Until that child has an origin, none of its descendants can be visible.
@@ -178,7 +181,7 @@ export function usePublishGeometry(
     const held = toLayoutScroll(scroll, view);
     const owned = new Map<string, Rect>();
     for (const [cid, placed] of placements) {
-      const r = stuckRect(placed, sticky?.get(cid), held);
+      const r = stuckRect(placed, sticky?.get(cid), held, viewport);
       const key = String(cid);
       const next = {
         x: originX + r.x * own.x,
@@ -203,6 +206,7 @@ export function usePublishGeometry(
     placements,
     scroll,
     sticky,
+    viewport,
     view,
     isRoot,
     elementRef,
