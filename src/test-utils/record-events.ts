@@ -6,12 +6,15 @@ type RecordedEvent<K extends EventName> = {
   [N in K]: { name: N; payload: StoreEvents[N] };
 }[K];
 
+type Capture = (name: EventName, payload: StoreEvents[EventName]) => void;
+const recorders = new WeakMap<Store['events'], { captures: Set<Capture>; restore: () => void }>();
+
 export interface EventRecorder<K extends EventName> {
   /** Every recorded event, in emission order across all recorded names. */
   readonly log: readonly RecordedEvent<K>[];
   /** Payloads for one recorded name, in emission order. */
   of<N extends K>(name: N): readonly StoreEvents[N][];
-  /** Unsubscribe. Anything already recorded stays readable. */
+  /** Stop recording. Anything already recorded stays readable. */
   stop(): void;
 }
 
@@ -25,18 +28,42 @@ export interface EventRecorder<K extends EventName> {
  */
 export function recordEvents<K extends EventName>(store: Store, ...names: K[]): EventRecorder<K> {
   const log: RecordedEvent<K>[] = [];
-  const offs = [...new Set(names)].map((name) =>
-    store.events.on(name, (payload) => {
-      log.push({ name, payload } as RecordedEvent<K>);
-    }),
-  );
+  const events = store.events;
+  let binding = recorders.get(events);
+  if (!binding) {
+    const captures = new Set<Capture>();
+    const original = events.emit;
+    const descriptor = Object.getOwnPropertyDescriptor(events, 'emit');
+    const wrapped: typeof original = (name, payload) => {
+      for (const capture of captures) capture(name, payload);
+      original.call(events, name, payload);
+    };
+    events.emit = wrapped;
+    binding = {
+      captures,
+      restore: () => {
+        if (events.emit === wrapped) {
+          if (descriptor) Object.defineProperty(events, 'emit', descriptor);
+          else Reflect.deleteProperty(events, 'emit');
+        }
+        recorders.delete(events);
+      },
+    };
+    recorders.set(events, binding);
+  }
+  const watched = new Set<EventName>(names);
+  const capture: Capture = (name, payload) => {
+    if (watched.has(name)) log.push({ name, payload } as RecordedEvent<K>);
+  };
+  const { captures, restore } = binding;
+  captures.add(capture);
   return {
     log,
     of<N extends K>(name: N): readonly StoreEvents[N][] {
       return log.filter((e) => e.name === name).map((e) => e.payload as StoreEvents[N]);
     },
     stop() {
-      for (const off of offs) off();
+      if (captures.delete(capture) && captures.size === 0) restore();
     },
   };
 }

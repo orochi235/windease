@@ -55,6 +55,36 @@ const drag = (id: string, dx: number, dy = 0) =>
   ({ affordanceId: id, kind: 'drag', payload: { dx, dy } }) as const;
 
 describe('a workspace seam beside a root with lock.resize', () => {
+  it('shares sizing limits and locks across seams on one root axis', () => {
+    const store = build({
+      side: { size: { w: 350 } },
+      main: { minSize: { w: 350, h: 0 } },
+      dock: { minSize: { w: 150, h: 0 } },
+    });
+    const rects = new Map([
+      [SIDE, rect(0, 0, 200, 400)],
+      [MAIN, rect(200, 0, 400, 200)],
+      [DOCK, rect(200, 200, 400, 200)],
+    ]);
+    const seams = [SIDE_SEAM, { before: SIDE, after: DOCK, axis: 'x' }] as const;
+    const row = input(store, { rects, seams });
+    expect(arrangeWorkspace(row).roots.get(SIDE)?.size).toEqual({ w: 250 });
+    expect(arrangeWorkspace(row).affordances.map((aff) => aff.bounds?.valueMax)).toEqual([
+      250, 250,
+    ]);
+    expect(arrangeWorkspace({ ...row, seams: [...seams].reverse() }).roots.get(SIDE)?.size).toEqual(
+      {
+        w: 250,
+      },
+    );
+    store.setLock(MAIN, { resize: true });
+    expect(arrangeWorkspace(row).affordances).toEqual([]);
+    dispatchWorkspaceSeam(row, drag('workspace-seam-side-dock', -50));
+    expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 350 });
+    store.hideNode(MAIN);
+    expect(arrangeWorkspace(row).roots.get(SIDE)).toEqual({ state: 'placed', size: { w: 350 } });
+  });
+
   it.each([SIDE, MAIN])('is not drawn when %s is locked', (locked) => {
     const s = build();
     s.setLock(locked, { resize: true });
@@ -457,7 +487,7 @@ describe('arrangeWorkspace — a sized root whose neighbor is hidden', () => {
     });
   });
 
-  it.each([true, false])('lets fill override another seam sizing the same axis (%s)', (flip) => {
+  it.each([true, false])('fills when the other seam has no measured overlap (%s)', (flip) => {
     const store = build();
     store.setHints(MAIN, { size: { w: 300 } });
     store.hideNode(SIDE);
