@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.gesture-binding` (8 files, 1280 lines)
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.69, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (19.7%). The next defect should cost about $0.14. `skulkr scour report react.gesture-binding` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.09. `skulkr scour report react.gesture-binding` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -19,6 +19,8 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   2 | codex  |       17 |   8 |       25 |  16 |   9 |       32.1 |    7.1 |    22.1% | $0.51 |    $0.03 |     2.5 |
 |   3 | codex  |       14 |   3 |       28 |  16 |   4 |       49.3 |   21.3 |    26.7% | $0.45 |    $0.04 |     2.4 |
 |   4 | codex  |       17 |   4 |       32 |  16 |   6 |       48.0 |   16.0 |    19.7% | $0.50 |    $0.05 |     2.3 |
+|   5 | codex  |       10 |   8 |       40 |  23 |   7 |       70.2 |   30.2 |    26.6% | $0.53 |    $0.06 |     2.8 |
+|   6 | codex  |       12 |   7 |       47 |  26 |  11 |       72.6 |   25.6 |    25.6% | $0.53 |    $0.06 |     2.5 |
 
 ## Estimates
 
@@ -27,8 +29,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         4 |       32 |       48.0 |   16.0 |    19.7% |       – |
-| all sources | Chao2     |         4 |       32 |        4.0 |   16.0 |    19.7% |       – |
+| all sources | Chao2     |         6 |       47 |        6.0 |   25.6 |    25.6% |       – |
 
 ## Defects
 
@@ -42,7 +43,7 @@ Each source's column counts the occasions that found the defect.
 | D4  | A stale reveal handle can throw after the pane has already been shown                                                        | src/react/RevealHandle.tsx:58 (RevealHandle)                          |     1 |     4 | medium   |
 | D5  | Escape ends reveal state but leaves its pointer captured                                                                     | src/react/RevealHandle.tsx:175 (RevealHandle)                         |     1 |     2 | low      |
 | D6  | Assistive technology cannot activate a reveal through the button's click action                                              | src/react/RevealHandle.tsx:199 (RevealHandle)                         |     1 |     1 | medium   |
-| D7  | A covered floating window's drag band intercepts the front window                                                            | src/react/affordance-hit.ts:74 (hitArea)                              |     1 |     3 | medium   |
+| D7  | A covered floating window's drag band intercepts the front window                                                            | src/react/affordance-hit.ts:74 (hitArea)                              |     1 |     5 | medium   |
 | D8  | Inline root positioning and size defeat workspace zoom                                                                       | src/react/Workspace.tsx:281 (WorkspaceRoot)                           |     1 |     3 | medium   |
 | D9  | Workspace seams can stay at their old position after a CSS-only move                                                         | src/react/Workspace.tsx:196 (Workspace)                               |     1 |     3 | medium   |
 | D10 | An explicit focus move from a child to its ancestor leaves the child focused in the DOM                                      | src/react/focus/domFocusAdapter.ts:28 (createDomFocusAdapter.present) |     1 |     2 | medium   |
@@ -64,7 +65,22 @@ Each source's column counts the occasions that found the defect.
 | D26 | A nested workspace hides an ancestor's active resize signal                                                                  | src/react/Workspace.tsx:216 (Workspace)                               |     3 |     1 | low      |
 | D27 | Focus already set in the store is never presented to the DOM when the provider mounts                                        | src/react/focus/FocusProvider.tsx:143 (FocusProvider)                 |     3 |     1 | medium   |
 | D28 | Clicking an unfocusable nested node fails to focus its enclosing pane                                                        | src/react/focus/FocusProvider.tsx:85 (FocusProvider.onFocusIn)        |     3 |     1 | medium   |
-| D29 | FocusProvider acts on an F6 keydown that a child widget has already consumed                                                 | src/react/focus/FocusProvider.tsx:194 (onKeyDown)                     |     4 |     1 | medium   |
+| D29 | FocusProvider acts on an F6 keydown that a child widget has already consumed                                                 | src/react/focus/FocusProvider.tsx:194 (onKeyDown)                     |     4 |     2 | medium   |
 | D30 | Keyboard focus navigation can move model focus outside the provider's subtree while DOM focus stays where it was             | src/react/focus/FocusProvider.tsx:232 (onKeyDown)                     |     4 |     1 | medium   |
 | D31 | A plain flow root reports its panes' rects as if the root sat at the document origin                                         | src/react/focus/useFlowGeometry.ts:33 (measure)                       |     4 |     1 | medium   |
 | D32 | Floating handles keep their creation order for stacking after windows are raised, so the order no longer matches the windows | src/react/affordances.tsx:110 (AffordanceLayer)                       |     4 |     1 | medium   |
+| D33 | Workspace draws a live seam for a root that is not registered                                                                | src/react/Workspace.tsx:199 (Workspace)                               |     5 |     1 | medium   |
+| D34 | Seam and reveal labels keep a pane's old name after it is renamed, because arrangementKey ignores names                      | src/react/Workspace.tsx:131 (arrangementKey)                          |     5 |     2 | low      |
+| D35 | When the reveal handle is portaled into an iframe, its gesture listens for release and Escape on the wrong window            | src/react/RevealHandle.tsx:155 (onPointerDown)                        |     5 |     2 | medium   |
+| D36 | A flow pane that becomes visible can stay out of resize observation, so its geometry goes stale                              | src/react/focus/useFlowGeometry.ts:76 (useFlowGeometry)               |     5 |     1 | medium   |
+| D37 | A navigation override can move model focus into a root that zoom has withheld                                                | src/react/focus/FocusProvider.tsx:285 (FocusProvider)                 |     5 |     2 | medium   |
+| D38 | Turning on desktop resize adds handles that can cover existing title-bar controls                                            | src/react/affordances.tsx:113 (AffordanceLayer)                       |     5 |     1 | medium   |
+| D39 | The final reveal movement is checked against the threshold captured at pointerdown, not the current one                      | src/react/RevealHandle.tsx:159 (onPointerDown)                        |     5 |     1 | low      |
+| D40 | Disarming one seam clears the armed-pane marker that belongs to another seam                                                 | src/react/affordances.tsx:165 (AffordanceLayer)                       |     5 |     2 | low      |
+| D41 | Changing the reveal axis mid-drag applies the release movement to the axis captured at pointerdown                           | src/react/RevealHandle.tsx:159 (RevealHandle)                         |     6 |     1 | low      |
+| D42 | Inline display styles keep hidden and withheld workspace roots visible                                                       | src/react/Workspace.tsx:312 (WorkspaceRoot)                           |     6 |     1 | medium   |
+| D43 | Click-to-raise acts on a stale mode when the parent config changes during the click                                          | src/react/affordance-hit.ts:98 (clickRaiseHandler)                    |     6 |     1 | low      |
+| D44 | Padded grid seams can intercept presses on a frozen column                                                                   | src/react/affordances.tsx:129 (AffordanceLayer)                       |     6 |     1 | medium   |
+| D45 | React autofocus can leave DOM focus and model focus on different panes                                                       | src/react/focus/FocusProvider.tsx:81 (FocusProvider)                  |     6 |     1 | medium   |
+| D46 | Presenting focus when DOM focus is inside a shadow root steals it from the selected pane's input                             | src/react/focus/domFocusAdapter.ts:37 (createDomFocusAdapter)         |     6 |     1 | medium   |
+| D47 | Moving a flow root without resizing it leaves navigation coordinates stale                                                   | src/react/focus/useFlowGeometry.ts:73 (useFlowGeometry)               |     6 |     1 | medium   |

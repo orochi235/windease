@@ -54,6 +54,28 @@
    "at": "2026-12-14T03:35:13.536Z",
    "matcher": "claude-opus-5-5",
    "findings": 17
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.53464,
+   "minutes": 2.7630999999999997,
+   "at": "2026-12-14T14:33:01.463Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.5294551999999999,
+   "minutes": 2.4887166666666665,
+   "at": "2026-12-14T14:35:30.988Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
   }
  ],
  "defects": [
@@ -229,13 +251,17 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    5,
+    6
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     5,
+     6
     ]
    }
   },
@@ -719,16 +745,18 @@
    "where": "src/react/focus/FocusProvider.tsx:194 (onKeyDown)",
    "severity": "medium",
    "scenario": "An editor in a focused pane uses a native keydown handler to handle F6 and calls preventDefault. The provider's bubbling handler still cycles to the next pane, pulling focus out after the editor has acted. A canceled key event should leave the editor in control.",
-   "size": "line",
+   "size": "function",
    "cause": "ignored defaultPrevented flag",
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
-    4
+    4,
+    5
    ],
    "sources": {
     "codex": [
-     4
+     4,
+     5
     ]
    }
   },
@@ -795,9 +823,347 @@
      4
     ]
    }
+  },
+  {
+   "id": "D33",
+   "claim": "Workspace draws a live seam for a root that is not registered",
+   "where": "src/react/Workspace.tsx:199 (Workspace)",
+   "severity": "medium",
+   "scenario": "Unregister a store-owned root while its WorkspaceRoot shell remains mounted, such as while a host transitions the corresponding JSX out → registration in Workspace is tied to the shell, so it still supplies that root's measured box and the stale seam. The core treats a missing record as not hidden and emits a seam; dragging it with the default sizes target on the missing root makes setHints throw. The seam should stop being interactive when either root ceases to exist.",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "size": "function",
+   "cause": "measured shells stand in for live roots",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Seam and reveal labels keep a pane's old name after it is renamed, because arrangementKey ignores names",
+   "where": "src/react/Workspace.tsx:131 (arrangementKey)",
+   "severity": "low",
+   "scenario": "Rename a root with store.setMeta while leaving its size and lifecycle alone → the Workspace subscription's snapshot stays equal, so the sibling AffordanceLayer keeps the old aria-label assembled from the root's title. A store-driven rename should update the handle's accessible name even when geometry stays fixed.",
+   "fix": [
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "handle naming has no subscription to title changes",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "When the reveal handle is portaled into an iframe, its gesture listens for release and Escape on the wrong window",
+   "where": "src/react/RevealHandle.tsx:155 (onPointerDown)",
+   "severity": "medium",
+   "scenario": "Render the workspace or strip into a same-origin iframe with a React portal and drag a reveal handle past its threshold → the button gets pointermove through React and arms, but pointerup and Escape stay in the iframe while watchRelease and cancelOnEscape listen in the module's window. The handle stays active and refuses a second press. It should finish from events in the pressed button's document.",
+   "fix": [
+    "src/gesture-dom.ts"
+   ],
+   "size": "function",
+   "cause": "global window used for a document-specific gesture",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A flow pane that becomes visible can stay out of resize observation, so its geometry goes stale",
+   "where": "src/react/focus/useFlowGeometry.ts:76 (useFlowGeometry)",
+   "severity": "medium",
+   "scenario": "In a flow Container, hide a child before the observer binds and show it later without adding or removing any store children. The per-commit pass measures its new wrapper but childKey still contains the same IDs, so the observer never attaches to that element. If an image subsequently loads and grows the pane within a fixed-size flex container, sibling positions can move without any observed box resizing. Directional focus then uses the earlier positions until another measurement happens.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/shell/PresetShell.tsx"
+   ],
+   "size": "function",
+   "cause": "resize observation follows store membership instead of mounted wrappers",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "A navigation override can move model focus into a root that zoom has withheld",
+   "where": "src/react/focus/FocusProvider.tsx:285 (FocusProvider)",
+   "severity": "medium",
+   "scenario": "With two workspace roots, a navigationPolicy maps ArrowRight to a pane in the second root. Zoom the first root and press Right from one of its panes → the target is still lifecycle-visible, so the resolver accepts it and the provider updates model focus even though the target's wrapper is inside a display:none workspace root. DOM focus stays on the source and subsequent keys use the hidden pane as their starting point. Arrow navigation should stay within the visible layout under workspace zoom.",
+   "size": "function",
+   "cause": "keyboard destination skips the workspace visibility check used for tab entry",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Turning on desktop resize adds handles that can cover existing title-bar controls",
+   "where": "src/react/affordances.tsx:113 (AffordanceLayer)",
+   "severity": "medium",
+   "scenario": "Show a desktop window with a close button, then enable resize in the container config. The new edge and corner handles sort after the existing button and share its z-index, so their padded hit boxes cover part of the button and turn presses there into resize gestures. When the same options are enabled at mount, desktop emits the button last and it wins the overlap. The hit priority should be the same for either configuration sequence.",
+   "fix": [
+    "src/react/affordance-hit.ts"
+   ],
+   "size": "function",
+   "cause": "mount order determines priority between overlapping handle types",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "The final reveal movement is checked against the threshold captured at pointerdown, not the current one",
+   "where": "src/react/RevealHandle.tsx:159 (onPointerDown)",
+   "severity": "low",
+   "scenario": "Start dragging a workspace reveal handle, then have the host raise buryThreshold from 24 to 48 while the handle remains mounted. Move to 30px after the update so the current pointermove handler leaves it unarmed, then release at 31px. The release listener runs the step closure from pointerdown, arms under 24px and shows the root. The final delta should use the same current threshold as pointermove.",
+   "size": "function",
+   "cause": "window release listener captures outdated movement logic",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Disarming one seam clears the armed-pane marker that belongs to another seam",
+   "where": "src/react/affordances.tsx:165 (AffordanceLayer)",
+   "severity": "low",
+   "scenario": "In a workspace with two disjoint hide seams, grab one seam per finger and arm both. Back the first finger out of its threshold while holding the second in place → the first handle reports null to the shared callback, so the marker on the second victim disappears even though releasing the second gesture still hides it. The pane marker should reflect a gesture that is still armed.",
+   "size": "function",
+   "cause": "arm notifications share a slot without tracking which handle owns it",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Changing the reveal axis mid-drag applies the release movement to the axis captured at pointerdown",
+   "where": "src/react/RevealHandle.tsx:159 (RevealHandle)",
+   "severity": "low",
+   "scenario": "Hide a Workspace root with an x-axis seam, start revealing it, then change the Workspace to a y-axis seam for the same root during a responsive layout change. The reveal keeps its root-based key. Pointer moves use the new axis, but the window pointerup listener still uses the x-axis step it captured at pointerdown. A final horizontal movement can show the root even though the gesture never reached the threshold on the new vertical seam.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "active reveal survives a change of gesture geometry with a stale release closure",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Inline display styles keep hidden and withheld workspace roots visible",
+   "where": "src/react/Workspace.tsx:312 (WorkspaceRoot)",
+   "severity": "medium",
+   "scenario": "Give a WorkspaceRoot `style={{ display: 'flex' }}` to arrange its contents and zoom a different root or hide this one with a seam. The inline display survives, beating the stylesheet's `display: none` for the resulting hidden or withheld state. The root still paints and occupies layout space.",
+   "size": "line",
+   "cause": "host inline display overrides workspace visibility",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Click-to-raise acts on a stale mode when the parent config changes during the click",
+   "where": "src/react/affordance-hit.ts:98 (clickRaiseHandler)",
+   "severity": "low",
+   "scenario": "A button inside a panel uses its click handler to turn off the parent's `raise: 'click'` config through the store. The event bubbles to the wrapper before its handler is replaced, and the wrapper still raises the panel even though the current mode is off. Affordance presses already read the current mode.",
+   "size": "function",
+   "cause": "click handler only checks raise mode during render",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "Padded grid seams can intercept presses on a frozen column",
+   "where": "src/react/affordances.tsx:129 (AffordanceLayer)",
+   "severity": "medium",
+   "scenario": "Scroll a grid with a frozen column until a column seam's visual strip sits 1px beyond the frozen column. The raw rect does not intersect the frozen band, so clipping leaves it alone. The built-in 4px hit pad covers the last 3px of the frozen column, and the seam's z-index 3 beats the frozen cell's 2. A press on that part of a frozen cell starts a resize.",
+   "fix": [
+    "src/react/affordance-hit.ts",
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "clipping uses the drawn seam instead of the pointer hit area",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "React autofocus can leave DOM focus and model focus on different panes",
+   "where": "src/react/focus/FocusProvider.tsx:81 (FocusProvider)",
+   "severity": "medium",
+   "scenario": "Mount an unfocused layout whose second pane contains an input with `autoFocus`. React focuses the input in the mount commit before the provider's passive focusin listener attaches. The store stays unfocused and the provider can give the first pane the entry tab stop. Pressing F6 from the autofocus input does nothing because the store has no current pane.",
+   "size": "function",
+   "cause": "binding subscribes to future focus events without reading the initial active element",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Presenting focus when DOM focus is inside a shadow root steals it from the selected pane's input",
+   "where": "src/react/focus/domFocusAdapter.ts:37 (createDomFocusAdapter)",
+   "severity": "medium",
+   "scenario": "Render the layout inside a shadow root, focus an input in a pane, then change that pane's metadata in the store. The provider re-presents the same pane while its caret belongs to the layout. The document's active element is the shadow host, so the adapter misses that the input is already in the selected pane and focuses the wrapper instead. Clearing model focus likewise cannot blur the active input through the shadow host.",
+   "size": "function",
+   "cause": "active element lookup is scoped to the document instead of the wrapper's root",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Moving a flow root without resizing it leaves navigation coordinates stale",
+   "where": "src/react/focus/useFlowGeometry.ts:73 (useFlowGeometry)",
+   "severity": "medium",
+   "scenario": "Place a fixed-size flow root below a native details element and a second root beside it. Open the details element so the browser pushes the flow root down without resizing it or committing any React update. The flow root and pane ResizeObservers see no size change, and no scroll event is required. An arrow crossing roots still scores the flow panes at their former positions.",
+   "size": "function",
+   "cause": "geometry invalidation misses position-only moves driven by browser layout",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
- "lines": 1280
+ "lines": 1280,
+ "reviewAt": "c3840dfb6e6e7dba633eac36309716c1ab2c7899",
+ "fixMoves": [
+  {
+   "run": 2,
+   "after": 4,
+   "from": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "to": "0cf4f8d5d742b0f2edd61605c26a3dcde1a9adc8",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D7",
+   "run": null,
+   "verdict": "fixed",
+   "after": 6,
+   "from": "0cf4f8d5d742b0f2edd61605c26a3dcde1a9adc8",
+   "to": "c3840dfb6e6e7dba633eac36309716c1ab2c7899",
+   "changed": true
+  }
+ ]
 }
