@@ -30,6 +30,22 @@ function seeded(): { s: Store; z: NodeId; a: NodeId; b: NodeId; c: NodeId } {
 const order = (s: Store, parent: NodeId) => s.getContainerView(parent)?.childOrder ?? [];
 
 describe('Store.stackNodes', () => {
+  it('keeps the dropped pane active when it leaves the target subtree first', () => {
+    const { s, z, a, b } = seeded();
+    const group = id('group');
+    const wrapper = id('stack');
+    s.registerNode(
+      createNode({ id: group, parentId: z, container: { strategyId: 'strip', config: {} } }),
+    );
+    s.showNode(group);
+    s.moveNodes([a, b], group);
+
+    s.stackNodes(a, group, { id: wrapper, config: { show: 'dropped' } });
+
+    expect(order(s, wrapper)).toEqual([group, a]);
+    expect(order(s, group)).toEqual([b]);
+    expect(s.getContainerView(wrapper)?.config).toMatchObject({ activeId: a });
+  });
   it('refuses to stack into the previous parent when the target tab moves during begin', () => {
     const { s, z, a, b, c } = seeded();
     const first = id('first');

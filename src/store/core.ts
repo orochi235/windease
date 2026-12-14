@@ -64,7 +64,7 @@ export function assertStructuralChange(c: StoreCore, operation: string): void {
   if (depth !== null && c.callbackDepth > depth) {
     throw new InvariantViolationError(
       'structural-reentrancy',
-      `${operation} cannot run from a synchronous listener during a move or unregister; defer it to a microtask`,
+      `${operation} cannot run from a synchronous listener during a structural change; defer it to a microtask`,
       { operation },
     );
   }

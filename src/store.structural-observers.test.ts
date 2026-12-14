@@ -24,6 +24,73 @@ function panel(store: Store, key: string, parentId?: NodeId) {
 }
 
 describe('Store structural observers', () => {
+  describe.each(['stackNodes', 'splitInto'] as const)('%s wrapper', (operation) => {
+    function setup() {
+      const store = new Store();
+      const parent = id('parent');
+      const wrapper = id('wrapper');
+      store.registerNode(zone(parent));
+      store.setStrategy(parent, 'strip');
+      const source = panel(store, 'source', parent).id;
+      const target = panel(store, 'target', parent).id;
+      const wrap = () =>
+        operation === 'stackNodes'
+          ? store.stackNodes(source, target, { id: wrapper })
+          : store.splitInto(source, target, { id: wrapper, axis: 'x', edge: 'end' });
+      return { store, parent, wrapper, source, target, wrap };
+    }
+
+    it('publishes only after the wrapper is full and rejects removal during registration', () => {
+      const { store, parent, wrapper, source, target, wrap } = setup();
+      store.flushNow();
+      const snapshots: Array<readonly NodeId[]> = [];
+      store.subscribe(() => snapshots.push(store.getNode(wrapper)?.container?.childOrder ?? []));
+      let notifiedAtRegistration: number | undefined;
+      let rejected: unknown;
+      store.events.on('node.registered', ({ id }) => {
+        if (id !== wrapper) return;
+        store.flushNow();
+        notifiedAtRegistration = snapshots.length;
+        try {
+          store.unregisterNode(target);
+        } catch (error) {
+          rejected = error;
+        }
+      });
+
+      wrap();
+
+      expect(notifiedAtRegistration).toBe(0);
+      expect(rejected).toMatchObject({ code: 'structural-reentrancy' });
+      expect(snapshots).toEqual([[target, source]]);
+      expect(store.getNode(parent)?.container?.childOrder).toEqual([wrapper]);
+    });
+
+    it('rechecks new source locks before creating the wrapper', () => {
+      const { store, parent, wrapper, source, target, wrap } = setup();
+      store.events.on('transaction.begin', ({ label }) => {
+        if (label === operation) store.setLock(source, { move: true });
+      });
+
+      expect(wrap).toThrow(/move/);
+      expect(store.getNodeTruth(wrapper)).toBeUndefined();
+      expect(store.getContainerView(parent)?.childOrder).toEqual([source, target]);
+    });
+
+    it('leaves a target where a begin observer has already moved it', () => {
+      const { store, parent, wrapper, source, target, wrap } = setup();
+      const other = id('other');
+      store.registerNode(zone(other));
+      store.events.on('transaction.begin', ({ label }) => {
+        if (label === operation) store.moveNode(target, other);
+      });
+
+      expect(wrap).toThrow(/source or target changed/);
+      expect(store.getNodeTruth(wrapper)).toBeUndefined();
+      expect(store.getContainerView(parent)?.childOrder).toEqual([source]);
+      expect(store.getContainerView(other)?.childOrder).toEqual([target]);
+    });
+  });
   it('applies arrival placement to an indexed reorder', () => {
     const store = new Store();
     const parent = id('parent');

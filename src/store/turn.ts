@@ -25,7 +25,16 @@ export function turnTo(c: StoreCore, id: NodeId, deg: number, opts: TurnOptions 
   if (ms === 0) {
     if (existing) commitTurn(c, id, existing, deg);
     else if (node.hints?.turn !== deg) {
-      c.store.transact(() => c.store.setHints(id, { turn: deg }), 'turn');
+      c.store.transact(() => {
+        const live = c.nodes.get(id);
+        if (
+          live?.lifecycle !== node.lifecycle ||
+          live.hints?.turn !== node.hints?.turn ||
+          c.turning.has(id)
+        )
+          return;
+        c.store.setHints(id, { turn: deg });
+      }, 'turn');
     }
     return;
   }
