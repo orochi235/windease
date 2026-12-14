@@ -40,6 +40,37 @@ export function assertPlacementPatch(
   return node.membership;
 }
 
+function mergeFields(
+  prev: Readonly<Record<string, unknown>>,
+  patch: Readonly<Record<string, unknown>>,
+  equal: (left: unknown, right: unknown) => boolean = (left, right) => left === right,
+) {
+  const next = new Map(Object.entries(prev));
+  const changes = new Map<string, { from: unknown; to: unknown }>();
+  for (const [key, value] of Object.entries(patch)) {
+    const from = next.get(key);
+    if (value === undefined) {
+      if (next.delete(key)) changes.set(key, { from, to: undefined });
+    } else if (!next.has(key) || !equal(from, value)) {
+      next.set(key, value);
+      changes.set(key, { from, to: value });
+    }
+  }
+  return { next: Object.fromEntries(next), changes: Object.fromEntries(changes) };
+}
+
+function stableHint(value: unknown): string | undefined {
+  return JSON.stringify(value, (_key, entry: unknown) =>
+    entry !== null && typeof entry === 'object' && !Array.isArray(entry)
+      ? Object.fromEntries(
+          Object.keys(entry)
+            .sort()
+            .map((key) => [key, (entry as Record<string, unknown>)[key]]),
+        )
+      : entry,
+  );
+}
+
 export function patchPlacement(
   c: StoreCore,
   id: NodeId,
@@ -47,20 +78,7 @@ export function patchPlacement(
   opts?: MutateOptions,
 ): void {
   const prev = assertPlacementPatch(c, id, patch, opts).placement;
-  const changes: Record<string, { from: unknown; to: unknown }> = {};
-  const next: Record<string, unknown> = { ...prev };
-  for (const [k, v] of Object.entries(patch)) {
-    const from = prev[k];
-    if (v === undefined) {
-      if (k in next) {
-        delete next[k];
-        changes[k] = { from, to: undefined };
-      }
-    } else if (from !== v) {
-      next[k] = v;
-      changes[k] = { from, to: v };
-    }
-  }
+  const { next, changes } = mergeFields(prev, patch);
   if (Object.keys(changes).length === 0) return;
   replaceMembership(c, id, (s) => ({ ...s, placement: next }));
   c.store.events.emit('node.placementChanged', { id, changes });
@@ -70,19 +88,11 @@ export function patchPlacement(
 export function setHints(c: StoreCore, id: NodeId, patch: Record<string, unknown>): void {
   const node = requireNode(c, id);
   const prev = (node.hints ?? {}) as Record<string, unknown>;
-  const changes: Record<string, { from: unknown; to: unknown }> = {};
-  const next: Record<string, unknown> = { ...prev };
-  for (const [k, v] of Object.entries(patch)) {
-    const from = prev[k];
-    if (v === undefined) {
-      if (k in next) {
-        delete next[k];
-        changes[k] = { from, to: undefined };
-      }
-    } else if (JSON.stringify(from) !== JSON.stringify(v)) {
-      next[k] = v;
-      changes[k] = { from, to: v };
-    }
+  const turn = Object.hasOwn(patch, 'turn') ? c.turning.get(id) : undefined;
+  if (turn) c.turning.delete(id);
+  const { next, changes } = mergeFields(prev, patch, (a, b) => stableHint(a) === stableHint(b));
+  if (turn && turn.committed !== next.turn) {
+    changes.turn = { from: turn.committed, to: next.turn };
   }
   if (Object.keys(changes).length === 0) return;
   replaceNode(c, id, (n) => ({ ...n, hints: next as NodeHints }));
@@ -93,20 +103,7 @@ export function setHints(c: StoreCore, id: NodeId, patch: Record<string, unknown
 export function setMeta(c: StoreCore, id: NodeId, patch: Record<string, unknown>): void {
   const node = requireNode(c, id);
   const prev = node.meta ?? {};
-  const changes: Record<string, { from: unknown; to: unknown }> = {};
-  const next: Record<string, unknown> = { ...prev };
-  for (const [k, v] of Object.entries(patch)) {
-    const from = prev[k];
-    if (v === undefined) {
-      if (k in next) {
-        delete next[k];
-        changes[k] = { from, to: undefined };
-      }
-    } else if (from !== v) {
-      next[k] = v;
-      changes[k] = { from, to: v };
-    }
-  }
+  const { next, changes } = mergeFields(prev, patch);
   if (Object.keys(changes).length === 0) return;
   replaceNode(c, id, (n) => ({ ...n, meta: next }));
   c.store.events.emit('node.metaChanged', { id, changes });
@@ -116,13 +113,17 @@ export function setMeta(c: StoreCore, id: NodeId, patch: Record<string, unknown>
 export function setActivity(c: StoreCore, id: NodeId, value: Record<string, unknown>): void {
   const node = requireNode(c, id);
   const prev = node.activity ?? {};
-  const changes: Record<string, { from: unknown; to: unknown }> = {};
-  for (const k of Object.keys(prev)) {
-    if (!(k in value)) changes[k] = { from: prev[k], to: undefined };
-  }
-  for (const [k, v] of Object.entries(value)) {
-    if (prev[k] !== v) changes[k] = { from: prev[k], to: v };
-  }
+  const changes = Object.fromEntries([
+    ...Object.keys(prev)
+      .filter((key) => !Object.hasOwn(value, key))
+      .map((key) => [key, { from: prev[key], to: undefined }]),
+    ...Object.entries(value)
+      .filter(([key, next]) => !Object.hasOwn(prev, key) || prev[key] !== next)
+      .map(([key, next]) => [
+        key,
+        { from: Object.hasOwn(prev, key) ? prev[key] : undefined, to: next },
+      ]),
+  ]);
   if (Object.keys(changes).length === 0) return;
   const nextActivity = Object.keys(value).length === 0 ? undefined : { ...value };
   replaceNode(c, id, (n) => {
@@ -139,20 +140,7 @@ export function setActivity(c: StoreCore, id: NodeId, value: Record<string, unkn
 export function patchActivity(c: StoreCore, id: NodeId, patch: Record<string, unknown>): void {
   const node = requireNode(c, id);
   const prev = node.activity ?? {};
-  const changes: Record<string, { from: unknown; to: unknown }> = {};
-  const next: Record<string, unknown> = { ...prev };
-  for (const [k, v] of Object.entries(patch)) {
-    const from = prev[k];
-    if (v === undefined) {
-      if (k in next) {
-        delete next[k];
-        changes[k] = { from, to: undefined };
-      }
-    } else if (from !== v) {
-      next[k] = v;
-      changes[k] = { from, to: v };
-    }
-  }
+  const { next, changes } = mergeFields(prev, patch);
   if (Object.keys(changes).length === 0) return;
   const nextActivity = Object.keys(next).length === 0 ? undefined : next;
   replaceNode(c, id, (n) => {

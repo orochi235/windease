@@ -51,6 +51,33 @@ describe('Store.stackNodes', () => {
     expect(s.getNode(id('s1'))?.membership?.placement).toMatchObject({ size: { w: 120 } });
   });
 
+  it('keeps the survivor of a dissolved neighbor ahead of the new stack', () => {
+    const { s, z, a, b, c } = seeded();
+    const oldStack = id('old-stack');
+    const newStack = id('new-stack');
+    s.stackNodes(b, a, { id: oldStack });
+
+    s.stackNodes(a, c, { id: newStack });
+
+    expect(order(s, z)).toEqual([b, newStack]);
+    expect(s.getNodeTruth(oldStack)).toBeUndefined();
+  });
+
+  it('keeps the inherited pin when the trailing pin must shrink', () => {
+    const { s, z, a, c } = seeded();
+    const tail = id('tail');
+    const stack = id('stack');
+    s.registerNode(createNode({ id: tail, parentId: z }));
+    s.setPinned(c, 2);
+    s.setPinned(tail, 3);
+
+    s.stackNodes(a, c, { id: stack });
+
+    expect(order(s, z).at(2)).toBe(stack);
+    expect(s.getPinnedIndex(stack)).toBe(2);
+    expect(s.getPinnedIndex(tail)).toBe(order(s, z).indexOf(tail));
+  });
+
   it('takes a pinned cell without displacing its pinned neighbor', () => {
     const { s, z, a, b, c } = seeded();
     const source = id('source');

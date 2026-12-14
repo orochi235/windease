@@ -18,6 +18,7 @@ import {
   type StoreCore,
 } from './core.js';
 import { assertMoveUnlocked } from './move/move-node.js';
+import { clampPins } from './move/settle.js';
 import { type MutateOptions, SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from './options.js';
 import { changePin } from './pins.js';
 import { getPinnedIndex } from './reads.js';
@@ -100,6 +101,25 @@ export function stackNodes(
   const store = c.store;
 
   if (t.parent.container?.strategyId === STACK_STRATEGY_ID) {
+    const outerId = t.parent.membership?.parentId;
+    if (
+      outerId !== undefined &&
+      t.parent.container.autoUnsplit &&
+      t.parent.container.childOrder.length === 1 &&
+      t.sourceParentId === ontoId &&
+      t.onto.container?.autoPrune &&
+      t.onto.container.childOrder.length === 1 &&
+      !store.isLocked(ontoId, 'destroy') &&
+      !store.isLocked(parentId, 'destroy') &&
+      !store.isLocked(parentId, 'dragOut') &&
+      !store.isLocked(outerId, 'arrange')
+    ) {
+      throw new InvariantViolationError(
+        'stack-coalesces-target',
+        `stackNodes: moving ${sourceId} would dissolve the target stack ${parentId}`,
+        { sourceId, ontoId, parentId },
+      );
+    }
     // Checked here, not by the move: `transact` does not roll back. The
     // activeId write is ungated, as `setActiveChild` is.
     assertMoveUnlocked(c, sourceId, t.sourceParentId, parentId, 'stackNodes', opts);
@@ -144,11 +164,12 @@ export function stackNodes(
     );
     store.showNode(opts.id);
     store.setAutoUnsplit(opts.id, true);
+    if (pinned === null) store.reorderInParent(opts.id, at, force);
     store.moveNode(ontoId, opts.id, undefined, force);
     store.moveNode(sourceId, opts.id, undefined, force);
     store.unpin(ontoId, force);
     store.unpin(sourceId, force);
-    restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
+    if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
   }, 'stackNodes');
   trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${at}`);
 }
@@ -209,6 +230,7 @@ export function splitInto(
     );
     store.showNode(opts.id);
     store.setAutoUnsplit(opts.id, true);
+    if (pinned === null) store.reorderInParent(opts.id, at, force);
     const [first, second] = opts.edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
     store.moveNode(first, opts.id, undefined, force);
     store.moveNode(second, opts.id, undefined, force);
@@ -220,7 +242,7 @@ export function splitInto(
     store.patchPlacement(ontoId, cleared, { force: true });
     store.unpin(sourceId, force);
     store.unpin(ontoId, force);
-    restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
+    if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
   }, 'splitInto');
   trace(
     'store',
@@ -269,10 +291,17 @@ export function restoreWrappedSlot(
   const parent = c.nodes.get(parentId)?.container;
   if (!parent || c.nodes.get(wrapperId)?.membership?.parentId !== parentId) return;
   const { childOrder, allowsPinning } = parent;
-  const pin = allowsPinning ? inheritedPin : null;
+  const pin =
+    allowsPinning && inheritedPin !== null ? Math.min(inheritedPin, childOrder.length - 1) : null;
   const stillThere = new Set(childOrder);
   const slot = originalOrder.slice(0, at).filter((id) => stillThere.has(id)).length;
-  const order = placeRespectingPins(childOrder, wrapperId, pin ?? slot, c.pinnedIndexOf);
+  // The replacement takes the original held slot even when an intermediate
+  // removal already clamped a different pin into it.
+  const held = (id: NodeId) => {
+    const index = c.pinnedIndexOf(id);
+    return index === pin ? null : index;
+  };
+  const order = placeRespectingPins(childOrder, wrapperId, pin ?? slot, held);
   const fromIndex = childOrder.indexOf(wrapperId);
   const toIndex = order.indexOf(wrapperId);
   if (fromIndex !== toIndex) {
@@ -280,5 +309,8 @@ export function restoreWrappedSlot(
     c.publisher.markDirty(parentId, { bypass: true });
     c.store.events.emit('node.reordered', { parentId, id: wrapperId, fromIndex, toIndex });
   }
-  if (pin !== null) changePin(c, wrapperId, toIndex);
+  if (pin !== null) {
+    changePin(c, wrapperId, toIndex);
+    clampPins(c, parentId);
+  }
 }

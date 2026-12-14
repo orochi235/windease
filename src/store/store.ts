@@ -509,9 +509,10 @@ export class Store {
   /** An arrow property, not a method: `useSyncExternalStore(store.subscribe, …)`
    *  passes it detached, and a prototype method loses `this` there. */
   subscribe = (fn: () => void): (() => void) => {
-    this.#c.subscribers.add(fn);
+    const notify = () => fn();
+    this.#c.subscribers.add(notify);
     return () => {
-      this.#c.subscribers.delete(fn);
+      this.#c.subscribers.delete(notify);
     };
   };
 
