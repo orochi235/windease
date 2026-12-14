@@ -47,8 +47,9 @@ Record each `fix`/`dismiss`/`fixed` line with `node $S scour rule <area> <ids…
 with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
 fix, say "batch with <area> Dn" in its why.
 
-Three rounds are done: nothing awaited a ruling after the third (the `stories.*` areas).
-Next round: whatever delves have filed since.
+Four rounds are done; the fourth (2026-12-14) ruled 44 defects in 9 areas and left nothing awaiting a ruling.
+Next round: whatever delves have filed since. A `$C`-style unquoted flag variable doesn't split in zsh, so
+pass `--config .skulkr/config.mjs` literally.
 
 ## Decided in conversation, not in the code
 
@@ -58,7 +59,13 @@ Next round: whatever delves have filed since.
   `ContainerProps` becomes a union for the `children` form. The rulings' whys say what each needs
   (README/CHANGELOG notes). Additive, from the third round: `ZoneProps` gains `allowsPinning`,
   `autoPrune`, and `autoUnsplit`; `PanelProps` gains `kind`; keyboard moves honor accept policies.
-  The rest of his calls change visible behavior without breaking types.
+  The rest of his calls change visible behavior without breaking types. Fourth round (2026-12-14), breaking:
+  a listener that registers, unregisters, or moves a node while a move or unregister cascade is in flight
+  throws; `transact` and `withLocksSuspended` refuse async callbacks (type and runtime); `lock.resize` lets a
+  write through that only holds a pane at its rendered size; `LayoutResult.channels` gains declared geometric
+  keys that mirror and warp map. Additive: `DropTarget.frame()`, `MoveOptions.placement`, a column-first
+  `GridConfig` fill, store methods to change a node's kind and remove its container capability; a drop's
+  wrapper inherits the pane's size hints.
 - **Delves review with Codex** in every skulkr project (skulkr's default since `5336fe1`);
   matchers and fixers still run on Claude. windease's lanes say `codex` too.
 - **windease's scour areas have names** (`.skulkr/scour/names.json`), e.g. `core.store`,
