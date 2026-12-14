@@ -1,0 +1,71 @@
+{
+ "run": 100,
+ "areas": [
+  {
+   "area": "react.presets-hooks",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 2,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f57ce1ddfb62b559c67d5a66f04442f10184363a",
+     "defects": [
+      {
+       "id": "D67",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useGeometrySource.ts",
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D69",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useGeometrySource.ts",
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D67",
+       "verdict": "fixed",
+       "line": "[D67] (scour): fixed f4d2a6e4cc (guided)",
+       "sha": "f4d2a6e4cc"
+      },
+      {
+       "id": "D69",
+       "verdict": "fixed",
+       "line": "[D69] (scour): fixed f4d2a6e4cc (guided)",
+       "sha": "f4d2a6e4cc"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour100-react.presets-hooks-b1",
+     "verify": {
+      "ok": true,
+      "files": 4,
+      "testFiles": {
+       "failed": 0,
+       "passed": 59,
+       "total": 59
+      },
+      "tip": "012510b93bbb23655728b02052fe30a9edb521ae"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 3.6994833333333332,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "f57ce1ddfb62b559c67d5a66f04442f10184363a",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:36:52.149Z"
+}
