@@ -230,6 +230,7 @@ function unitAccepts(store: Store, hostId: NodeId, affordable: Game['affordable'
   return ({ sourceId }: { sourceId: NodeId }) =>
     sourceId !== hostId &&
     ownedCard(store, hostId) &&
+    store.getNodeTruth(hostId)?.membership?.parentId !== YOUR_HAND &&
     ownedCard(store, sourceId) &&
     store.getNodeTruth(sourceId)?.meta?.cardKind === 'aura' &&
     canPlay(store, sourceId, affordable);
@@ -924,7 +925,6 @@ function useGameState(store: Store): Game {
   const [pool, setPool] = useState(emptyMana);
   const currentPool = useRef(pool);
   const credited = useRef(new Map<NodeId, Mana>());
-  const pendingTurns = useRef(new Set<NodeId>());
   const [zoomed, setZoomed] = useState<NodeId | null>(null);
   const [library, setLibrary] = useState(DEALT_HANDS.library.length);
   const drawn = useRef(0);
@@ -947,11 +947,9 @@ function useGameState(store: Store): Game {
 
   const turn = useCallback(
     (id: NodeId) => {
-      if (pendingTurns.current.has(id)) return;
       const card = store.getNodeTruth(id);
       if (!card) return;
-      const tapping = !isTapped(store.getCommittedTurn(id));
-      pendingTurns.current.add(id);
+      const tapping = !isTapped(card.hints?.turn);
       if (!tapping) debitLand(id);
       else if (
         card.meta?.land === true &&
@@ -969,19 +967,11 @@ function useGameState(store: Store): Game {
   );
 
   useEffect(() => {
-    const pending = pendingTurns.current;
-    const offTurn = store.events.on('node.hintsChanged', ({ id, changes }) => {
-      if (changes.turn) pending.delete(id);
-    });
     const offMove = store.events.on('node.moved', ({ id, fromParentId, toParentId }) => {
       if (fromParentId === YOUR_LAND && toParentId !== YOUR_LAND) debitLand(id);
     });
-    const offRemove = store.events.on('node.unregistered', ({ id }) => {
-      pending.delete(id);
-      debitLand(id);
-    });
+    const offRemove = store.events.on('node.unregistered', ({ id }) => debitLand(id));
     return () => {
-      offTurn();
       offMove();
       offRemove();
     };

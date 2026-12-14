@@ -226,11 +226,12 @@ test.describe('duel board', () => {
   });
 
   test('a card can be dragged back to the hand', async ({ page }) => {
-    await tapAllLands(page);
-    await dragOnto(page, 'your-hand-1', 'your-land');
-    await expect.poll(() => bandUnder(page, 'your-hand-1')).toBe('your-land');
-    await dragOnto(page, 'your-hand-1', 'your-hand');
-    await expect.poll(() => bandUnder(page, 'your-hand-1')).toBe('your-hand');
+    const mana = await tapAllLands(page);
+    const { id } = await affordableInHand(page, mana);
+    await dragOnto(page, id, 'your-land');
+    await expect.poll(() => bandUnder(page, id)).toBe('your-land');
+    await dragOnto(page, id, 'your-hand');
+    await expect.poll(() => bandUnder(page, id)).toBe('your-hand');
   });
 
   test("the opponent's half refuses your cards", async ({ page }) => {
@@ -283,8 +284,7 @@ test.describe('duel board', () => {
     await card(page, 'your-field-0').click();
     await expect(card(page, 'your-field-0')).toHaveAttribute('data-tapped', 'true');
     const drawn = await page.evaluate(() => {
-      const el = document.querySelector('[data-testid="xb-card-your-field-0"]');
-      const wrapper = el?.closest('.xb-card-drag')?.parentElement as HTMLElement;
+      const wrapper = document.querySelector<HTMLElement>('[data-node="your-field-0"]')!;
       return {
         transform: getComputedStyle(wrapper).transform,
         width: wrapper.style.width,
@@ -493,6 +493,7 @@ test.describe('duel board', () => {
     await expect(total).toHaveText('1');
     await card(page, 'your-land-1').click();
     await expect(total).toHaveText('2');
+    await expect(card(page, 'your-land-0')).toHaveAttribute('data-tapped', 'true');
     await card(page, 'your-land-0').click();
     await expect(total).toHaveText('1');
   });
