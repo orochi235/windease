@@ -17,6 +17,7 @@ export function AbsoluteWrapper({
   nodeId,
   previewSource,
   hidden,
+  measureUnplaced,
   name,
   tabIndex,
   clickRaise,
@@ -36,6 +37,8 @@ export function AbsoluteWrapper({
   previewSource?: boolean | undefined;
   /** Hidden or withheld by the strategy: kept mounted, not displayed. */
   hidden?: boolean | undefined;
+  /** Give an unplaced content-sized pane a measurable, noninteractive box. */
+  measureUnplaced?: boolean | undefined;
   name?: string | undefined;
   tabIndex?: number | undefined;
   clickRaise?: (() => void) | undefined;
@@ -50,6 +53,17 @@ export function AbsoluteWrapper({
   // shape stable, and must vanish from layout even for a consumer who never
   // loaded the stylesheet.
   if (hidden) return <div style={{ display: 'none' }}>{children}</div>;
+  if (!rect && measureUnplaced) {
+    return (
+      <div
+        inert
+        aria-hidden="true"
+        style={{ position: 'absolute', left: -100000, top: 0, visibility: 'hidden' }}
+      >
+        {children}
+      </div>
+    );
+  }
   // Stamped so the DOM harvest still reads the child as its parent's: it
   // checks a pane's immediate parent.
   if (!rect) {

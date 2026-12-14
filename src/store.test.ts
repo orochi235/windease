@@ -677,6 +677,29 @@ describe('Store — ensureContainer', () => {
   });
 });
 
+describe('Store — removeContainer', () => {
+  it('rejects a nonempty container and removes only the capability once empty', () => {
+    const s = fresh();
+    const parentId = id('tray');
+    const childId = id('child');
+    s.registerNode(createNode({ kind: 'panel', focus: true, id: parentId }));
+    s.ensureContainer(parentId, 'strip', {});
+    s.registerNode(createNode({ kind: 'panel', id: childId, parentId }));
+    const rec = recordEvents(s, 'container.removed');
+    expect(() => s.removeContainer(parentId)).toThrow(/still has children/);
+    expect(s.getContainerView(parentId)?.childOrder).toEqual([childId]);
+    expect(rec.of('container.removed')).toEqual([]);
+
+    s.unregisterNode(childId);
+    s.removeContainer(parentId);
+    s.removeContainer(parentId);
+    expect(s.getNode(parentId)?.container).toBeUndefined();
+    expect(s.getNode(parentId)?.focus).toBeDefined();
+    expect(rec.of('container.removed')).toEqual([{ id: parentId, strategyId: 'strip' }]);
+    rec.stop();
+  });
+});
+
 describe('Store — lifecycle', () => {
   it('show / hide transition lifecycle FSM', () => {
     const s = fresh();

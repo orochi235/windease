@@ -1,6 +1,6 @@
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, Store, stripStrategy } from '../index.js';
+import { asNodeId, createNode, Store, shelfStrategy, stripStrategy } from '../index.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -114,6 +114,62 @@ describe('content sizing in the declarative path', () => {
     if (!shell?.parentElement) throw new Error('no pane wrapper');
     expect((shell.parentElement as HTMLElement).style.height).toBe('120px');
   });
+
+  it.each(['imperative', 'declarative'])(
+    'measures unplaced %s shelf content before placing it',
+    async (mode) => {
+      const store = new Store();
+      const measured = vi.fn();
+      class RO {
+        constructor(private callback: ResizeObserverCallback) {}
+        observe(el: Element) {
+          if (!el.classList.contains('windease-measure--w')) return;
+          const box = el.closest('[inert]');
+          if (!box) return;
+          measured(box.getAttribute('aria-hidden'));
+          this.callback(
+            [{ target: el, contentRect: { width: 72, height: 36 } } as ResizeObserverEntry],
+            this as never,
+          );
+        }
+        disconnect() {}
+      }
+      vi.stubGlobal('ResizeObserver', RO);
+      const data = { sizing: { w: 'content', h: 'content' } } as const;
+      const attach = () => {
+        store.registerNode(createNode({ id: A, kind: 'panel', parentId: Z, hints: data }));
+        store.showNode(A);
+      };
+      const renderChild = () => <button type="button">Content</button>;
+      const { container } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ shelf: shelfStrategy as never }}>
+            <Zone
+              id={Z}
+              strategyId="shelf"
+              viewport={{ w: 200, h: 150 }}
+              {...(mode === 'imperative' ? { renderImperative: renderChild } : {})}
+            >
+              {mode === 'declarative' && (
+                <Panel id={A} hints={data}>
+                  {renderChild()}
+                </Panel>
+              )}
+            </Zone>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      if (mode === 'imperative') await act(async () => attach());
+      await waitFor(() => {
+        expect(measured).toHaveBeenCalledWith('true');
+        const live = container.querySelector<HTMLElement>('[data-node="a"]');
+        expect(live?.closest('[inert]')).toBeNull();
+        const box = mode === 'imperative' ? live : live?.parentElement;
+        expect(box?.style.width).toBe('72px');
+        expect(box?.style.height).toBe('36px');
+      });
+    },
+  );
 
   it('renders without a ResizeObserver instead of throwing', () => {
     expect(globalThis.ResizeObserver).toBeUndefined();

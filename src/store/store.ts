@@ -3,7 +3,7 @@ import type { TypedEmitter } from '../events.js';
 import type { NavigationPolicy } from '../focus/resolve.js';
 import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
 import type { LockAxis, LockSet } from '../lock.js';
-import type { MembershipCap, Node, NodeId } from '../node.js';
+import type { MembershipCap, Node, NodeId, NodeKind } from '../node.js';
 import { splitNode, unsplitNode } from '../split.js';
 import type { SplitInput, SplitStrict } from '../split-types.js';
 import { ORDER_GRAFT_ROOT, RESTORE_REPLACEMENT_SLOT } from '../store-structure.js';
@@ -299,6 +299,11 @@ export class Store {
     return this.#c.nodes.get(id)?.membership?.placement ?? {};
   }
 
+  /** Replace a node's kind label. Emits `node.kindChanged` when it changes. */
+  setKind(id: NodeId, kind: NodeKind): void {
+    patches.setKind(this.#c, id, kind);
+  }
+
   /**
    * Patch the layout hints a strategy reads (`minSize`, `sizing`, …). A patch
    * like `setMeta`, not a replace, so a binding can state one key without
@@ -416,6 +421,11 @@ export class Store {
    */
   ensureContainer(id: NodeId, strategyId: string, config: unknown, opts?: MutateOptions): void {
     container.ensureContainer(this.#c, id, strategyId, config, opts);
+  }
+
+  /** Remove an empty node's container capability. Throws if it has children. */
+  removeContainer(id: NodeId, opts?: MutateOptions): void {
+    container.removeContainer(this.#c, id, opts);
   }
 
   setLock(id: NodeId, input: boolean | LockSet): void {

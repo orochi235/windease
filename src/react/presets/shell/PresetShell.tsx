@@ -196,6 +196,7 @@ export function PresetShell({
   // Hidden or withheld: kept mounted, not displayed, and out of the DOM
   // harvests that find panes by `data-node`.
   const concealed = hidden || withheld;
+  const measureUnplaced = withheld && !hidden && measure?.observe !== undefined;
   // A root is never placed, and a pane CSS arranges never gains a rect, so
   // only a pane its parent places keeps a placement box on every render.
   const boxed =
@@ -265,7 +266,8 @@ export function PresetShell({
       selfId={id}
       parentId={parentId}
       previewSource={isPreviewSource}
-      hidden={concealed}
+      hidden={concealed && !measureUnplaced}
+      measureUnplaced={measureUnplaced}
     >
       {shell}
     </AbsoluteWrapper>

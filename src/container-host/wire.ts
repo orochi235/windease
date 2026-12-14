@@ -57,6 +57,8 @@ export function wire(s: HostState): void {
   );
 
   for (const name of [
+    'container.added',
+    'container.removed',
     'container.stateChanged',
     'container.configChanged',
     'container.strategyChanged',
@@ -75,6 +77,7 @@ export function wire(s: HostState): void {
     'node.placementChanged',
     'node.pinnedChanged',
     'node.metaChanged',
+    'node.kindChanged',
     'node.hintsChanged',
   ] as const) {
     s.unsubs.push(

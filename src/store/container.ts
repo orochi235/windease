@@ -126,6 +126,27 @@ export function ensureContainer(
   scheduleNotify(c);
 }
 
+export function removeContainer(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
+  const node = requireNode(c, id);
+  if (!node.container) return;
+  assertUnlocked(c, id, 'arrange', 'removeContainer', opts);
+  if (node.container.childOrder.length > 0) {
+    throw new InvariantViolationError(
+      'container-not-empty',
+      `removeContainer: ${id} still has children`,
+      { id },
+    );
+  }
+  const { strategyId } = node.container;
+  const next = { ...node };
+  delete next.container;
+  c.nodes.set(id, next);
+  c.populating.delete(id);
+  c.publisher.markDirty(id, { bypass: true });
+  c.store.events.emit('container.removed', { id, strategyId });
+  scheduleNotify(c);
+}
+
 export function setAutoUnsplit(
   c: StoreCore,
   id: NodeId,

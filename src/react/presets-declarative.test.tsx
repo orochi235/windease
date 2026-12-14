@@ -50,6 +50,62 @@ describe('declarative presets', () => {
     expect(store.isLocked(tray, 'arrange')).toBe(false);
   });
 
+  it('demotes a Panel after its declared children unmount', () => {
+    const store = new Store();
+    const tray = asNodeId('tray');
+    const child = asNodeId('child');
+    const tree = (promoted: boolean) => (
+      <Provider store={store}>
+        <Zone strategyId="grid">
+          <Panel id={tray} {...(promoted ? { container: { strategyId: 'grid' } } : {})}>
+            <input data-testid="editor" />
+            {promoted && <Panel id={child} />}
+          </Panel>
+        </Zone>
+      </Provider>
+    );
+    const { rerender, getByTestId } = render(tree(true));
+    const editor = getByTestId('editor');
+    expect(store.getNodeTruth(tray)?.container?.childOrder).toEqual([child]);
+    rerender(tree(false));
+    expect(store.getNodeTruth(tray)?.container).toBeUndefined();
+    expect(store.getNodeTruth(child)).toBeUndefined();
+    expect(getByTestId('editor')).toBe(editor);
+    rerender(tree(true));
+    expect(store.getNodeTruth(tray)?.container?.childOrder).toEqual([child]);
+  });
+
+  it('reconciles a mounted Zone kind with matching wrapper chrome', () => {
+    const store = new Store();
+    const id = asNodeId('root');
+    const changed = vi.fn();
+    const unsubscribe = store.events.on('node.kindChanged', changed);
+    const tree = (kind: string) => (
+      <Provider store={store}>
+        <Zone id={id} strategyId="grid" kind={kind} data-testid="root" />
+      </Provider>
+    );
+    const { rerender, getByTestId } = render(tree('group'));
+    expect(store.getNodeTruth(id)?.kind).toBe('group');
+    expect(getByTestId('root').classList.contains('windease-group')).toBe(true);
+    rerender(tree('zone'));
+    expect(store.getNodeTruth(id)?.kind).toBe('zone');
+    expect(getByTestId('root').classList.contains('windease-zone')).toBe(true);
+    expect(changed).toHaveBeenCalledExactlyOnceWith({ id, from: 'group', to: 'zone' });
+    unsubscribe();
+  });
+
+  it('rejects going from flow to placed when the Zone has no strategy', () => {
+    const store = new Store();
+    const tree = (flow: boolean) => (
+      <Provider store={store}>
+        <Zone id={asNodeId('root')} hints={{ render: flow ? 'flow' : 'placed' }} />
+      </Provider>
+    );
+    const { rerender } = render(tree(true));
+    expect(() => rerender(tree(false))).toThrow(/requires a strategyId prop/);
+  });
+
   it('keeps child content mounted when fit is enabled on a measured zone', () => {
     const store = new Store();
     const tree = (fit: boolean) => (
