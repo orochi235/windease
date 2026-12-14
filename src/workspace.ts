@@ -196,13 +196,13 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
     const other = seam.sizes === 'after' ? before : after;
     const root = limits.get(id) ?? {};
     limits.set(id, root);
-    root[seam.axis] ??= {
+    const axis = root[seam.axis] ?? {
       min: 0,
       max: Infinity,
       visibleNeighbor: false,
       hiddenNeighbor: false,
     };
-    const axis = root[seam.axis];
+    root[seam.axis] = axis;
     if (other.lifecycle.state === 'hidden') {
       axis.hiddenNeighbor = true;
       continue;
