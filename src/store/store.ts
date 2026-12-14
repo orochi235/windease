@@ -1,4 +1,5 @@
 import type { CollapsePolicy } from '../collapse.js';
+import { runSynchronous } from '../errors.js';
 import type { TypedEmitter } from '../events.js';
 import type { NavigationPolicy } from '../focus/resolve.js';
 import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
@@ -17,7 +18,6 @@ import * as container from './container.js';
 import {
   runStoreCallback,
   runStructuralChange,
-  runSynchronous,
   type StoreCore,
   type SynchronousCallback,
   transact,

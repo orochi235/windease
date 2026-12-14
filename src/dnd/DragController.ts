@@ -120,6 +120,7 @@ export class DragController {
   /** The pointer that began the drag, when the host said which. The safety
    *  net ignores every other pointer's release. */
   private pointerId: number | undefined;
+  private targetWindow: Window | null | undefined;
 
   constructor(
     store: Store,
@@ -145,7 +146,7 @@ export class DragController {
     this.engine.subscribe((state) => {
       this.reflectHover(state);
       if (state) {
-        this.unbindEscape ??= cancelOnEscape(() => this.cancel('escape'));
+        this.unbindEscape ??= cancelOnEscape(() => this.cancel('escape'), this.targetWindow);
         this.bindWindowUp();
       } else {
         this.unbindEscape?.();
@@ -153,6 +154,7 @@ export class DragController {
         this.unbindRelease?.();
         this.unbindRelease = null;
         this.pointerId = undefined;
+        this.targetWindow = undefined;
       }
     });
   }
@@ -218,12 +220,19 @@ export class DragController {
 
   /** Start dragging `sourceId`. Pass the `pointerId` of the press that began
    *  it, so another pointer's release elsewhere does not end it. */
-  tryBegin(sourceId: NodeId, options?: { pointerId?: number; cursor?: Point }): boolean {
+  tryBegin(
+    sourceId: NodeId,
+    options?: { pointerId?: number; cursor?: Point; targetWindow?: Window | null },
+  ): boolean {
     if (this.state()) return false;
     // Set first: the engine notifies subscribers, which bind the safety net, inside tryBegin.
     this.pointerId = options?.pointerId;
+    this.targetWindow = options?.targetWindow;
     if (this.engine.tryBegin(sourceId, options?.cursor)) return true;
-    if (!this.state()) this.pointerId = undefined;
+    if (!this.state()) {
+      this.pointerId = undefined;
+      this.targetWindow = undefined;
+    }
     return false;
   }
 
@@ -288,7 +297,9 @@ export class DragController {
           this.cancel('outside');
         },
       },
-      { capture: true },
+      this.targetWindow === undefined
+        ? { capture: true }
+        : { capture: true, targetWindow: this.targetWindow },
     );
   }
 }

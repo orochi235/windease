@@ -125,11 +125,13 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
     if (!gesture.begin()) return;
     pointer.current = { id: e.pointerId, x: e.clientX };
     e.currentTarget.setPointerCapture(e.pointerId);
-    const offRelease = watchRelease(e.pointerId, {
-      up: () => gesture.release(),
-      cancel: () => gesture.cancel('pointercancel'),
-    });
-    const offEscape = cancelOnEscape(() => gesture.cancel('escape'));
+    const targetWindow = e.currentTarget.ownerDocument.defaultView;
+    const offRelease = watchRelease(
+      e.pointerId,
+      { up: () => gesture.release(), cancel: () => gesture.cancel('pointercancel') },
+      { targetWindow },
+    );
+    const offEscape = cancelOnEscape(() => gesture.cancel('escape'), targetWindow);
     unbind.current = () => {
       offRelease();
       offEscape();

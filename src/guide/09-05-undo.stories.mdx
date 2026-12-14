@@ -35,6 +35,10 @@ The restore callback hydrates the same store, keeping its subscribers
 History suppresses their pushes while the callback runs so undo retains the
 redo tail. An `equals` comparison skips snapshots that match the current step.
 
+Treat stored snapshots as immutable. Serialized container config and state,
+along with nested metadata and hints, can share values with the live store.
+Copy the fields you intend to change before editing an export.
+
 ## The cursor
 
 A bounded stack with a cursor. Pushing after an undo **discards the redo tail**,
@@ -54,7 +58,7 @@ history.endTransaction(serialize(store, { settledTurns: true }));
 ```
 
 Pushes between the pair fold into one entry, so a multi-step operation undoes as
-a unit.
+a unit. Undo and redo are unavailable until the outermost transaction ends.
 
 The store emits `transaction.begin` / `transaction.end` around `store.transact`,
 so a host can bracket history on those events and get this for free. Every

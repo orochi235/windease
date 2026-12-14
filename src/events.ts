@@ -7,8 +7,8 @@ export type EventMap = Record<string, unknown>;
  * Each call to `on` registers one listener and returns its own unsubscribe.
  * An emission uses the subscriptions present when it starts.
  *
- * A throwing listener is logged and skipped so it can't take out the others,
- * which also means a thrown error will not reach the code that emitted.
+ * Listener throws and promise rejections are logged. Emission stays
+ * synchronous and continues delivering to the other listeners.
  */
 export class TypedEmitter<M extends object = EventMap> {
   private readonly listeners = new Map<keyof M, Set<(payload: unknown) => void>>();
@@ -29,12 +29,15 @@ export class TypedEmitter<M extends object = EventMap> {
   emit<K extends keyof M>(event: K, payload: M[K]): void {
     const set = this.listeners.get(event);
     if (!set) return;
+    const report = (err: unknown) => console.error('[windease] event listener threw', err);
     for (const fn of [...set]) {
       try {
-        fn(payload);
+        const result: unknown = fn(payload);
+        if (result != null && typeof (result as PromiseLike<unknown>).then === 'function') {
+          void Promise.resolve(result).catch(report);
+        }
       } catch (err) {
-        // Listener errors are swallowed so one bad listener doesn't break others.
-        console.error('[windease] event listener threw', err);
+        report(err);
       }
     }
   }

@@ -1,3 +1,4 @@
+import { runSynchronous } from './errors.js';
 import { trace } from './trace.js';
 
 /** How a gesture ended: its armed target was carried out, or it was not.
@@ -14,7 +15,7 @@ export interface GestureOptions<T> {
   refuse?: () => string | null;
   /** The lock check on one target. Runs when offered and again on release. */
   permits?: (target: T) => boolean;
-  /** Carry the gesture out on release. Runs while the gesture is still active. */
+  /** Carry the gesture out synchronously on release while it is still active. */
   commit: (target: T) => void;
   /** Make the commit one undo step. A `label` that answers undefined for a
    *  target leaves the commit to be one already, through the store call it
@@ -154,7 +155,7 @@ export class Gesture<T> {
           if (this.current !== current || this.releasing !== generation || committed) return;
           if (permits && !permits(armed)) return;
           if (this.current !== current || this.releasing !== generation) return;
-          commit(armed);
+          runSynchronous('Gesture.commit', () => commit(armed));
           committed = true;
         };
         if (undo && label !== undefined) undo.transact(apply, label);

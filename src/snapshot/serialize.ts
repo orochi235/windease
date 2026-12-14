@@ -58,6 +58,9 @@ export interface SerializeOptions {
  * Serialize a Store into a v5 snapshot. Destroyed nodes and
  * transit state are deliberately not included — see spec section 8.
  * Pass `{ root }` to serialize only that node's subtree.
+ * Treat the snapshot as immutable. Strategy config and state are shared
+ * references, and nested metadata and hint values can also be shared.
+ * Copy the fields you intend to edit before preparing an export.
  *
  * @group Snapshots
  */
