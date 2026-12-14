@@ -1,5 +1,5 @@
 import { act, render } from '@testing-library/react';
-import { Suspense } from 'react';
+import { Component, type ReactNode, Suspense } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, Store, stripStrategy } from '../index.js';
 import { Provider } from './Provider.js';
@@ -10,7 +10,45 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override render() {
+    return this.state.failed ? <output>fallback</output> : this.props.children;
+  }
+}
+
 describe('a child that throws while rendering', () => {
+  it('leaves no node when a boundary abandons a render and registers fresh inputs on retry', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const store = new Store();
+    const id = asNodeId('retry');
+    function FailingChild(): never {
+      throw new Error('abort the preset');
+    }
+    const tree = (retry: boolean) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Boundary key={retry ? 'retry' : 'initial'}>
+            <Zone id={id} strategyId={retry ? 'split' : 'strip'}>
+              {retry ? null : <FailingChild />}
+            </Zone>
+          </Boundary>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+
+    const { getByText, rerender } = render(tree(false));
+    expect(getByText('fallback')).toBeDefined();
+    expect(store.getNodeTruth(id)).toBeUndefined();
+    rerender(tree(true));
+    expect(store.getNodeTruth(id)?.container?.strategyId).toBe('split');
+  });
+
   it('surfaces its own error, not a collision on the parent it aborted', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() =>
@@ -83,6 +121,7 @@ describe('a child that throws while rendering', () => {
       </Provider>,
     );
     expect(tree.getByText('waiting')).toBeTruthy();
+    expect(store.getNodeTruth(asNodeId('pending'))).toBeUndefined();
     await act(async () => {
       ready = true;
       resume();
