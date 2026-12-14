@@ -85,6 +85,28 @@
    "at": "2026-12-14T18:40:31.086Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4301099,
+   "minutes": 2.3509,
+   "at": "2026-12-14T20:44:32.046Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4793219,
+   "minutes": 2.6455666666666664,
+   "at": "2026-12-14T20:47:11.279Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -597,14 +619,16 @@
     4,
     5,
     6,
-    7
+    7,
+    9
    ],
    "sources": {
     "codex": [
      4,
      5,
      6,
-     7
+     7,
+     9
     ]
    },
    "movedTo": {
@@ -1073,18 +1097,176 @@
      7
     ]
    }
+  },
+  {
+   "id": "D41",
+   "claim": "A measured floating panel with no preferred size is refused when dropped into a floating grid",
+   "where": "src/layout/floating.ts:470 (floatingStrategy.canAccept)",
+   "severity": "medium",
+   "scenario": "Render a floating panel with content sizing and no preferredSize, then drag it from one parent into another using floatingStrategy(gridStrategy). The source host can lay it out using its measured natural size, but prospectiveItems in src/dnd/DragEngine/accept/prospective.ts projects from store nodes without host measurements. The destination tests that incomplete record as if it were a layout input and rejects the valid drop before its own host can measure the panel.",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "size": "function",
+   "cause": "acceptance requires a measurement absent from prospective items",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A floating panel dragged off a scrolled sticky zone fills the wrong row because dragFill ignores the scroll offset",
+   "where": "src/layout/floating.ts:252 (dragFill)",
+   "severity": "medium",
+   "scenario": "Use fill snapping over a scrolling grid with 50px rows and a sticky first row. At scroll y=100 the first row occupies content coordinates 100–150 on screen. Drag a float filling that row down to content y=160, over the ordinary row at y=150–200. The sticky handle dispatcher in src/react/affordances.tsx subtracts the source row's 100px displacement, so paneAt receives y=60 and fills the offscreen row at y=50–100 instead of the row under the pointer.",
+   "fix": [
+    "src/react/affordances.tsx",
+    "src/container-host/strategy-calls.ts",
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "pointer hit testing uses source-handle coordinates against all unscrolled panes",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Switching to fill snapping leaves the old corner anchors active in rectOf",
+   "where": "src/layout/floating.ts:198 (rectOf)",
+   "severity": "low",
+   "scenario": "Snap a panel to the bottom-right of a board in corner mode, update the board config to snap: 'fill', then resize the board. The saved corner still controls the panel, so it moves with the bottom-right corner without ever being assigned to a fill pane. Fill mode is documented as replacing corner snapping and should use the free coordinates for an item without a fill target.",
+   "size": "function",
+   "cause": "fill mode gates pane fill but still resolves saved corner anchors",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A forwarded fast preview is given the already-reordered children as its current order",
+   "where": "src/layout/forward.ts:331 (forwardPreview)",
+   "severity": "medium",
+   "scenario": "Wrap a custom strategy in warp and preview moving A from index 0 to index 2 in [A, B, C]. A fast hook that compares the source's current index with insertIndex to detect a no-op sees [B, C, A] and index 2, so it takes its no-op path for a real move. The same hook used directly sees the current [A, B, C] and index 2, as the LayoutStrategy.getDropPreview contract specifies.",
+   "fix": [
+    "src/layout/warp.ts",
+    "src/layout/floating.ts",
+    "src/layout/page.ts",
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "design",
+   "cause": "preview composition moves incumbent source before forwarding the fast hook",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Floating move handles check the resize lock instead of the move lock",
+   "where": "src/layout/floating.ts:428 (floatingStrategy)",
+   "severity": "medium",
+   "scenario": "A floating panel with lock.move set still moves when its own handle is dragged or used with the arrow keys. A panel with only lock.resize set loses the same move handle, because the host treats every entry in affects as a resize dependency. The handle should follow the panel's move permission, as desktop's title-band drag does.",
+   "size": "function",
+   "cause": "the drag advertises a resize dependency and reduce omits the move guard",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "A corner position can be unreachable by a drag even though a float would render at that same position",
+   "where": "src/layout/floating.ts:557 (floatingStrategy.reduce)",
+   "severity": "medium",
+   "scenario": "Use a 100 × 100 viewport, a 90 × 90 panel, inset 20, snapThreshold 5, and allow only top-left snapping. The anchored panel draws at (10, 10) after clamping. Once dragged away, it can never snap back, even at (10, 10), because the snap test measures against the unreachable (20, 20). A panel returned to the displayed snap origin should regain its anchor and follow later viewport resizes.",
+   "size": "function",
+   "cause": "snap detection and anchor rendering use different origins",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "When two children tie in a compact grid and the later one is pinned, the earlier child can be dropped",
+   "where": "src/layout/grid/cells.ts:146 (compactCells)",
+   "severity": "medium",
+   "scenario": "In a two-column compact grid capped at one row, A and B both declare cell (0, 0), with A earlier in childOrder and B pinned at its existing later index. The first pass sends the pin-priority array to compactCells, which puts B first and withholds A. The second pass only receives survivors, so it cannot restore the documented childOrder tiebreak even though B's pin never changed the order.",
+   "size": "function",
+   "cause": "the compact tiebreak uses capacity order",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1298,
- "reviewAt": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+ "reviewAt": "9fc7ce742ed4d7ff31cb07518f6314e4e04bc2ff",
  "fixMoves": [
   {
    "run": 21,
    "after": 3,
    "from": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
    "to": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+   "changed": true
+  },
+  {
+   "run": 61,
+   "after": 7,
+   "from": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+   "to": "9fc7ce742ed4d7ff31cb07518f6314e4e04bc2ff",
    "changed": true
   }
  ]
