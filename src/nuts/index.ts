@@ -17,7 +17,7 @@ import { PRESETS as GRID_PRESETS } from './grid-scenarios/index.js';
 import { PRESETS as OVERLAP_PRESETS } from './overlap-scenarios.js';
 import { PRESETS as PACK_PRESETS } from './pack-scenarios.js';
 import type { Preset } from './preset.js';
-import { PRESETS as STRIP_PRESETS } from './strip-scenarios.js';
+import { PRESETS as STRIP_PRESETS } from './strip-scenarios/index.js';
 import { PRESETS as TREE_PRESETS } from './tree-scenarios/index.js';
 
 export { gridContainerIds, presetGridScenarios } from './grid-scenarios/index.js';
@@ -83,7 +83,7 @@ export {
   PACK_STRATEGIES,
   PATHOLOGY_PRESETS as PACK_PATHOLOGY_PRESETS,
 } from './pack-scenarios.js';
-export { PATHOLOGICAL as STRIP_PATHOLOGY } from './strip-scenarios.js';
+export { PATHOLOGICAL as STRIP_PATHOLOGY } from './strip-scenarios/index.js';
 
 export {
   type DockviewGridNode,

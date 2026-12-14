@@ -4,7 +4,7 @@ import type { Story } from '@ladle/react';
 import { useMemo, useRef, useSyncExternalStore } from 'react';
 import { asNodeId, type Node, stripStrategy } from '../../index.js';
 import { type Preset, presetNodes, presetToStore } from '../../nuts/preset.js';
-import { PRESETS } from '../../nuts/strip-scenarios.js';
+import { PRESETS } from '../../nuts/strip-scenarios/index.js';
 import {
   type ChromeMap,
   Container,
@@ -116,7 +116,7 @@ interface Args {
   preset: string;
 }
 
-/** Each pick is one real-software layout from `strip-scenarios.ts`, built into
+/** Each pick is one real-software layout from `strip-scenarios/`, built into
  *  a store and rendered with draggable seams. */
 export const Presets: Story<Args> = ({ preset: presetId }) => {
   const [preset, pick, run] = usePresetPick(PRESETS, presetId);

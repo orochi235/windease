@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { PRESETS } from '../src/nuts/strip-scenarios.js';
+import { PRESETS } from '../src/nuts/strip-scenarios/index.js';
 import { boxOf, centerOf, expectStill, openStory, settledBox } from './fixtures.js';
 
 /**
