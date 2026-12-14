@@ -79,7 +79,9 @@ describe('declarative DnD opt-in props', () => {
     const { rerender, getByTestId } = render(tree(false));
     const editor = getByTestId('editor') as HTMLInputElement;
     const pane = getByTestId('editor-pane');
-    expect(editor.parentElement).toBe(pane);
+    const content = editor.parentElement;
+    expect(content?.style.display).toBe('contents');
+    expect(content?.parentElement).toBe(pane);
     editor.value = 'edited';
     editor.focus();
     rerender(tree(true));
@@ -87,7 +89,8 @@ describe('declarative DnD opt-in props', () => {
     expect(editor.value).toBe('edited');
     expect(document.activeElement).toBe(editor);
     expect(editor.closest('[data-windease-drag-handle]')).toBe(pane);
-    expect(editor.parentElement).toBe(pane);
+    expect(editor.parentElement).toBe(content);
+    expect(content?.style.display).toBe('contents');
     expect(pane.style.display).toBe('flex');
     expect(pane.style.getPropertyValue('touch-action') || pane.style.touchAction).toBe('none');
     rerender(tree(false));

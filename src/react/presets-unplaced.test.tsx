@@ -124,7 +124,10 @@ describe('a child a strategy withheld', () => {
     expect(box?.getAttribute('data-node')).toBe('a');
     expect(box?.style.position).toBe('');
     expect(box?.style.order).toBe('0');
-    act(() => store.reorderInParent(asNodeId('a'), 1));
+    act(() => {
+      store.reorderInParent(asNodeId('a'), 1);
+      store.flushNow();
+    });
     expect(box?.style.order).toBe('1');
   });
 
