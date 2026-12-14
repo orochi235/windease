@@ -1,0 +1,84 @@
+{
+ "run": 88,
+ "areas": [
+  {
+   "area": "core.events-history",
+   "ledgerCommit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+   "size": 3,
+   "batches": [
+    {
+     "n": 1,
+     "on": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
+     "defects": [
+      {
+       "id": "D66",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts",
+        "src/react/useGesture.ts"
+       ]
+      },
+      {
+       "id": "D75",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D68",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts",
+        "src/react/Container.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D66",
+       "verdict": "fixed",
+       "line": "[D66] (scour): fixed 6232d0bb5f (guided)",
+       "sha": "6232d0bb5f"
+      },
+      {
+       "id": "D75",
+       "verdict": "fixed",
+       "line": "[D75] (scour): fixed 6232d0bb5f (guided)",
+       "sha": "6232d0bb5f"
+      },
+      {
+       "id": "D68",
+       "verdict": "fixed",
+       "line": "[D68] (scour): fixed 6232d0bb5f (guided)",
+       "sha": "6232d0bb5f"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour88-core.events-history-b1",
+     "verify": {
+      "ok": true,
+      "files": 5,
+      "testFiles": {
+       "failed": 0,
+       "passed": 170,
+       "total": 170
+      },
+      "tip": "6232d0bb5f74c4eb3533619d5cef3e03c23354ef"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 1.1701833333333334,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:22:17.914Z"
+}
