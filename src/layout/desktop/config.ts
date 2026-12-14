@@ -1,4 +1,5 @@
 import { type DesktopControlsConfig, parseControl } from '../desktop-controls.js';
+import type { Edge } from './resize.js';
 
 /** The values `container.config.minimize` accepts. */
 export const DESKTOP_MINIMIZE = ['shade', 'icon'] as const;
