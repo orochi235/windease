@@ -167,8 +167,9 @@ export function stackNodes(
     if (pinned === null) store.reorderInParent(opts.id, at, force);
     store.moveNode(ontoId, opts.id, undefined, fill);
     store.moveNode(sourceId, opts.id, undefined, fill);
-    store.unpin(ontoId, force);
-    store.unpin(sourceId, force);
+    // These pins belong to the panes’ old containers, not to the new stack.
+    store.unpin(ontoId, { force: true });
+    store.unpin(sourceId, { force: true });
     if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
   }, 'stackNodes');
   trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${at}`);
@@ -246,8 +247,8 @@ export function splitInto(
     const cleared = { size: undefined, share: undefined };
     store.patchPlacement(sourceId, cleared, { force: true });
     store.patchPlacement(ontoId, cleared, { force: true });
-    store.unpin(sourceId, force);
-    store.unpin(ontoId, force);
+    store.unpin(sourceId, { force: true });
+    store.unpin(ontoId, { force: true });
     if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
     if (keepZoom) store.updateContainerConfig(parentId, { zoom: opts.id }, { force: true });
     if (keepActiveTab)

@@ -224,15 +224,15 @@ describe('DragEngine — acceptPolicy', () => {
     s.registerNode(
       createNode({ kind: 'panel', focus: true, id: asNodeId('p'), parentId: asNodeId('z1') }),
     );
+    const existing = asNodeId('existing');
+    s.registerNode(createNode({ id: existing, parentId: asNodeId('z2') }));
     const e = new DragEngine(s);
     e.addDropTarget(asNodeId('z2'), at(SQUARE));
     e.tryBegin(asNodeId('p'));
-    // Spy after tryBegin: the begin path calls getChildren itself, so a spy
-    // installed earlier is already dirty by the time the hover runs.
-    const spy = vi.spyOn(s, 'getChildren');
+    const spy = vi.spyOn(s, 'getNodeTruth');
     e.updateHoverByPoint(50, 50);
     expect(e.state()?.hover?.accepted).toBe(true);
-    expect(spy).not.toHaveBeenCalled();
+    expect(spy).not.toHaveBeenCalledWith(existing);
   });
 });
 
@@ -594,11 +594,11 @@ describe('DragEngine — config.accepts', () => {
 
   it('builds the child list once for max, acceptPolicy and canAccept together', () => {
     const s = acceptsStore({ max: 5 });
-    const seen: number[] = [];
+    const seen: (readonly LayoutItem[])[] = [];
     const strategy: LayoutStrategy<unknown, string, unknown> = {
       name: 'probe',
       canAccept: (items) => {
-        seen.push(items.length);
+        seen.push(items);
         return true;
       },
       layout: () => ({ placements: new Map(), affordances: [] }),
@@ -608,17 +608,16 @@ describe('DragEngine — config.accepts', () => {
       asNodeId('z2'),
       at(SQUARE, {
         acceptPolicy: (ctx) => {
-          seen.push(ctx.items.length);
+          seen.push(ctx.items);
           return undefined;
         },
       }),
     );
     e.tryBegin(asNodeId('p'));
-    const spy = vi.spyOn(s, 'getChildren');
     e.updateHoverByPoint(50, 50);
     expect(e.state()?.hover?.accepted).toBe(true);
-    expect(seen).toEqual([3, 3]);
-    expect(spy).toHaveBeenCalledTimes(1);
+    expect(seen.map((items) => items.length)).toEqual([3, 3]);
+    expect(seen[0]).toBe(seen[1]);
   });
 
   it('builds no child list for false or kinds alone', () => {
@@ -627,9 +626,10 @@ describe('DragEngine — config.accepts', () => {
       const e = new DragEngine(s);
       e.addDropTarget(asNodeId('z2'), at(SQUARE));
       e.tryBegin(asNodeId('p'));
-      const spy = vi.spyOn(s, 'getChildren');
+      const spy = vi.spyOn(s, 'getNodeTruth');
       e.updateHoverByPoint(50, 50);
-      expect(spy).not.toHaveBeenCalled();
+      expect(spy).not.toHaveBeenCalledWith(asNodeId('a'));
+      expect(spy).not.toHaveBeenCalledWith(asNodeId('b'));
     }
   });
 
