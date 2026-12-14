@@ -87,13 +87,20 @@ function toStored(
     });
   };
   const first = applyStored(items, out, axis);
-  const total = first.reduce((sum, it) => sum + (shareAxis(it, axis) ?? 0), 0);
-  for (const it of mismatchedShares(first)) {
-    const target = writes.get(it.id)!;
-    const otherShares = total - (shareAxis(it, axis) ?? 0);
-    if (otherShares > 0 && target < shareSpace) {
-      const share = (target * otherShares) / (shareSpace - target);
-      if (Number.isFinite(share) && share > 0) out.set(it.id, { share });
+  if (mismatchedShares(first).length > 0) {
+    const writtenIds = [...out].flatMap(([id, record]) => ('share' in record ? [id] : []));
+    const remainingSpace = shareSpace - writtenIds.reduce((sum, id) => sum + writes.get(id)!, 0);
+    const unwrittenShares = first.reduce(
+      (sum, it) => sum + (out.has(it.id) ? 0 : (shareAxis(it, axis) ?? 0)),
+      0,
+    );
+    // All the written shares face the same normalization factor. Solve them
+    // together against the weights and extent left to the unwritten panes.
+    if (remainingSpace > 0 && unwrittenShares > 0) {
+      for (const id of writtenIds) {
+        const share = (writes.get(id)! / remainingSpace) * unwrittenShares;
+        if (Number.isFinite(share) && share > 0) out.set(id, { share });
+      }
     }
   }
   // A pixel fallback can change the available share budget. Keep checking

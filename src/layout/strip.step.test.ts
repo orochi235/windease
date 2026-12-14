@@ -69,7 +69,7 @@ describe('strip step: pane sizes', () => {
   });
 
   it('gives the remainder to the last fill pane, not the last pane', () => {
-    const w = widths([{ id: 'a' }, { id: 'b' }, sized('c', 64)], { step: 10, fill: true });
+    const w = widths([{ id: 'a' }, { id: 'b' }, sized('c', 60)], { step: 10, fill: true });
     expect(w.c).toBe(60);
     expect(w.a).toBe(120);
     expect(w.b).toBe(125);
@@ -161,6 +161,13 @@ describe('strip step: seam drags', () => {
     // b starts at 10 + 80 + 10 = 100.
     const out = drag(rows, cfg, 'b', { dx: 1, point: { x: 201, y: 10 } }, 300);
     expect(widths(out, cfg, 300)).toMatchObject({ a: 80, b: 100, c: 60 });
+  });
+
+  it('keeps the remainder on the pane resized by its neighbor', () => {
+    const rows = [sized('a', 50), { id: 'b' }, sized('c', 50)];
+    expect(widths(rows, neighbor, 154)).toEqual({ a: 50, b: 54, c: 50 });
+    const out = drag(rows, neighbor, 'a', { dx: 10 }, 154);
+    expect(widths(out, neighbor, 154)).toEqual({ a: 60, b: 44, c: 50 });
   });
 
   it('moves a keyboard step by exactly one step', () => {

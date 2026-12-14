@@ -47,8 +47,9 @@ export function shareOut(
     }
     return remaining;
   };
-  const after = items.map((_, i) => i).filter((i) => i > index);
-  const before = items.map((_, i) => i).filter((i) => i < index);
+  const unlocked = items.flatMap((it, i) => (it.lock?.resize === true ? [] : [i]));
+  const after = unlocked.filter((i) => i > index);
+  const before = unlocked.filter((i) => i < index);
   spread(before, spread(after, delta));
   return out;
 }
