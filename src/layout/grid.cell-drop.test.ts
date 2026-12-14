@@ -12,6 +12,32 @@ const cellAt = (items: LayoutItem[], point: { x: number; y: number }, options = 
   gridStrategy.cellAt?.({ items, container: CONTAINER, options, point, sourceId: 'drag' });
 
 describe('gridStrategy.cellAt', () => {
+  it('previews a same-grid cell drop in the committed compacting order', () => {
+    const items = [
+      { id: 'source', placement: { cell: { col: 1, row: 0 } } },
+      { id: 'earlier-row', placement: { cell: { col: 0, row: 1 } } },
+    ];
+    const cell = { col: 0, row: 1 };
+    const options = { cols: 2, rows: 2, compact: 'up' };
+    const preview = gridStrategy.getDropPreview?.({
+      items,
+      container: CONTAINER,
+      options,
+      insertId: 'source',
+      insertIndex: 1,
+      cursor: { x: 20, y: 75 },
+      cell,
+    });
+    expect(preview?.accepted).toBe(true);
+    const committed = gridStrategy.layout({
+      items: [{ id: 'source', placement: { cell } }, items[1]!],
+      container: CONTAINER,
+      options,
+      state: undefined,
+    });
+    expect(preview?.placements).toEqual(committed.placements);
+    expect(preview?.placements.get('source')?.y).toBe(0);
+  });
   it('names the empty cell under the point', () => {
     expect(cellAt([low], { x: 230, y: 80 })).toEqual({ col: 2, row: 1 });
     expect(cellAt([low], { x: 120, y: 20 })).toEqual({ col: 1, row: 0 });

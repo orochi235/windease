@@ -328,17 +328,21 @@ export function forwardPreview<TState, TInner>(
         ...(input.insertItem ? { insertItem: input.insertItem } : {}),
         reorder: input.reorder ?? input.items.some((item) => item.id === input.insertId),
       };
-      const result = compose(
-        {
-          items: withPreviewItem(input.items, preview),
-          container: input.container,
-          state: input.state ?? seed(input.items, input.options),
-          options: input.options,
-          preview,
-          ...(input.pointer ? { pointer: input.pointer } : {}),
-        },
+      const current: LayoutInput<TState> = {
+        items: input.items,
+        container: input.container,
+        state: input.state ?? seed(input.items, input.options),
+        options: input.options,
+        ...(input.pointer ? { pointer: input.pointer } : {}),
+      };
+      const projected = compose(
+        { ...current, items: withPreviewItem(input.items, preview), preview },
         run,
       );
+      // A rejected inner preview was handed the speculative child order.
+      // Compose again from the original children so the incumbent survives.
+      const result =
+        projected.isPreview === false ? compose(current, (args) => inner.layout(args)) : projected;
       trace(
         'layout',
         `preview: ${input.insertId}@${input.insertIndex ?? 'end'} through ${inner.name}`,
@@ -346,7 +350,7 @@ export function forwardPreview<TState, TInner>(
       const out: DropPreview = {
         placements: result.placements,
         affordances: result.affordances,
-        accepted: result.isPreview ?? false,
+        accepted: projected.isPreview ?? false,
       };
       if (result.unplaced) out.unplaced = result.unplaced;
       if (result.overflow) out.overflow = result.overflow;

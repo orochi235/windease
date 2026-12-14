@@ -11,6 +11,20 @@ import { pageStrategy } from './page.js';
 import { stripStrategy } from './strip.js';
 import { swell, tilt, warp } from './warp.js';
 
+it('keeps the incumbent when a wrapped grid rejects an inserted preview', () => {
+  const strategy = floatingStrategy(gridStrategy);
+  const rejected = strategy.getDropPreview?.({
+    items: [{ id: 'incumbent' }],
+    container: { w: 200, h: 100 },
+    options: { inner: { cols: 1, maxItems: 1 } },
+    insertId: 'newcomer',
+    insertIndex: 0,
+    cursor: { x: 20, y: 30 },
+  });
+  expect(rejected?.accepted).toBe(false);
+  expect([...(rejected?.placements.keys() ?? [])]).toEqual(['incumbent']);
+});
+
 /** `gridStrategy`, counting how often its fast path answers. */
 function countingGrid() {
   const counter = { calls: 0 };

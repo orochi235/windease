@@ -35,6 +35,24 @@ function build(): Store {
 }
 
 describe('floatingStrategy over a strip', () => {
+  it("routes a nested floating child's drag to the strategy that placed it", () => {
+    const strategy = floatingStrategy(floatingStrategy());
+    const items = [{ id: 'nested', natural: { w: 40, h: 30 } }];
+    const container = { w: 200, h: 100 };
+    const options = { inner: { snapThreshold: 0 } };
+    const state = strategy.initialState(items);
+    const before = strategy.layout({ items, container, options, state });
+    const handle = before.affordances[0]!;
+    const next = strategy.reduce?.(
+      state,
+      { affordanceId: handle.id, kind: 'drag', payload: { dx: 20 } },
+      { items, container, options },
+    );
+    if (!next) throw new Error('floating fixture has no reducer');
+    const after = strategy.layout({ items, container, options, state: next });
+    expect(after.placements.get('nested')?.x).toBe(before.placements.get('nested')!.x + 20);
+    expect(next.at).toEqual({});
+  });
   it("routes a drag on the strip's seam to the strip", () => {
     const store = build();
     const h = new ContainerHost(store, Z, REGISTRY);

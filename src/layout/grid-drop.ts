@@ -13,9 +13,10 @@ export function projectGridDrop(
   const at = items.findIndex((it) => it.id === preview.insertId);
   const ghost = at >= 0 ? items[at] : undefined;
   if (preview.cell) {
-    const rest = items.filter((_, i) => i !== at);
     const placement = { ...ghost?.placement, cell: preview.cell };
-    return [...rest, { ...(ghost ?? { id: preview.insertId }), placement }];
+    return ghost
+      ? items.map((item, i) => (i === at ? { ...ghost, placement } : item))
+      : [...items, { id: preview.insertId, placement }];
   }
   if (!ghost?.placement?.cell) return [...items];
   const { cell: _cell, ...placement } = ghost.placement;

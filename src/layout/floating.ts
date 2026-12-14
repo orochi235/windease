@@ -15,6 +15,7 @@ import {
   innerHidden,
   type LayoutInput,
   type RunInner,
+  scopedAffordance,
 } from './forward.js';
 import { compositeSpec, innerConfig, innerConfigPatch } from './inner-config.js';
 import { dragDelta } from './item-place.js';
@@ -298,11 +299,13 @@ export function floatingStrategy<TInner>(
   inner?: LayoutStrategy<TInner, string, unknown>,
 ): StatefulLayoutStrategy<FloatingState<TInner | undefined>, string> {
   const floats = inner ? isFloating : () => true;
+  const owns = (id: string) => id.startsWith(FLOATING_DRAG_PREFIX);
   const fwd = forwardInner<FloatingState<TInner | undefined>, TInner>(inner, {
     items: ({ items }) => items.filter((i) => !isFloating(i)),
     options: (o) => innerConfig(o, true),
     writeOptions: (patch, options) => innerConfigPatch(patch, options, true),
-    owns: (id) => id.startsWith(FLOATING_DRAG_PREFIX),
+    owns,
+    scopedAffordances: true,
     state: { inner: (s) => s.inner as TInner, wrap: (s, next) => ({ ...s, inner: next }) },
   });
   const initialState = (
@@ -357,7 +360,7 @@ export function floatingStrategy<TInner>(
     // The panes are the inner strategy's own placements; a floating item is
     // never one of them, so this cannot anchor an item to itself.
     const panes = cfg.snapToPanes || cfg.snap === 'fill' ? result.placements : undefined;
-    const affordances: Affordance[] = [...result.affordances];
+    const affordances: Affordance[] = result.affordances.map((aff) => scopedAffordance(aff, owns));
     const unplaced = [...(result.unplaced ?? [])];
     let innerRank = 0;
     for (const rect of result.placements.values()) innerRank = Math.max(innerRank, rect.z);
@@ -439,7 +442,7 @@ export function floatingStrategy<TInner>(
     },
 
     reduce(state, event, context) {
-      if (!event.affordanceId.startsWith(FLOATING_DRAG_PREFIX)) {
+      if (!owns(event.affordanceId)) {
         return fwd.reduce ? fwd.reduce(state, event, context) : state;
       }
 

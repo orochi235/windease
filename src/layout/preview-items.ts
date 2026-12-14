@@ -5,16 +5,20 @@ import type { LayoutItem, LayoutPreview } from '../layout-types.js';
  * `preview.insertIndex` (or appended) when it comes from elsewhere, moved there
  * when it is already a child. Strategies that never read `preview` still see
  * the item count the drop will leave. A split preview is not an insert, so it
- * is not handled here.
+ * is not handled here. A cell drop keeps an existing child's place in order
+ * and appends incoming children, as the cell commit does.
  */
 export function withPreviewItem(
   items: readonly LayoutItem[],
-  preview: Pick<LayoutPreview, 'insertId' | 'insertIndex' | 'insertItem'>,
+  preview: Pick<LayoutPreview, 'insertId' | 'insertIndex' | 'insertItem' | 'cell'>,
 ): LayoutItem[] {
   const out = [...items];
   const from = out.findIndex((it) => it.id === preview.insertId);
+  if (preview.cell && from !== -1) return out;
   const [picked] = from === -1 ? [] : out.splice(from, 1);
-  const index = Math.max(0, Math.min(out.length, preview.insertIndex ?? out.length));
+  const index = preview.cell
+    ? out.length
+    : Math.max(0, Math.min(out.length, preview.insertIndex ?? out.length));
   out.splice(index, 0, picked ?? { ...preview.insertItem, id: preview.insertId });
   return out;
 }
