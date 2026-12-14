@@ -108,12 +108,13 @@ export function command(s: HostState, cmd: StrategyCommand): void {
   s.store.setContainerState(s.parentId, next);
 }
 
-export function land(s: HostState, id: NodeId, arriving: ReadonlySet<NodeId>): void {
+export function land(s: HostState, ids: NodeId[]): void {
   if (s.destroyed) return;
   const container = s.store.getNodeTruth(s.parentId)?.container;
   if (!container) return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.land) return;
+  const arriving = new Set(ids);
   const items = s.store
     .getChildren(s.parentId)
     .filter((child) => child.lifecycle.state === 'visible' && !arriving.has(child.id))
@@ -121,7 +122,7 @@ export function land(s: HostState, id: NodeId, arriving: ReadonlySet<NodeId>): v
   const options = (container.config ?? {}) as Record<string, unknown>;
   const current = currentState(s, strategy, items, options);
   const next = strategy.land({
-    ids: [id],
+    ids,
     state: current as never,
     store: s.store,
     parentId: s.parentId,

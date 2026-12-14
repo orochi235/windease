@@ -128,7 +128,8 @@ export function applyPlacements(
   const commitState = prepareState?.();
   const write = () => {
     for (const { id, patch, hold } of uncontrolled) {
-      s.store.patchPlacement(id, patch, hold ? { force: true } : undefined);
+      // Locks were checked for the entire gesture before any placement event.
+      s.store.patchPlacement(id, patch, { force: true });
       if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
     }
     commitState?.();

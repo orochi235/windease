@@ -123,19 +123,27 @@ export function wire(s: HostState): void {
       if (e.parentId === s.parentId) invalidate(s);
     }),
   );
-  // `node.moved` fires mid-move; the transit settling to idle is its end.
+  // Every member of a multi-move emits `node.moved` before any settles.
   const arriving = new Set<NodeId>();
+  let arrivalIds: NodeId[] = [];
   s.unsubs.push(
     store.events.on('node.moved', (e) => {
       if (e.toParentId === s.parentId && e.fromParentId !== s.parentId) {
         arriving.add(e.id);
+        arrivalIds.push(e.id);
       }
     }),
-  );
-  s.unsubs.push(
     store.events.on('node.transitioned', (e) => {
-      if (e.machine === 'transit' && e.to === 'idle' && arriving.delete(e.id))
-        land(s, e.id, arriving);
+      if (e.machine !== 'transit' || e.to !== 'idle' || !arriving.delete(e.id)) return;
+      if (arriving.size !== 0) return;
+      const ids = arrivalIds;
+      arrivalIds = [];
+      land(s, ids);
+    }),
+    store.events.on('transaction.end', ({ threw }) => {
+      if (!threw) return;
+      arriving.clear();
+      arrivalIds = [];
     }),
   );
   // A resize lock lands on a *child*, leaving the parent's reference
