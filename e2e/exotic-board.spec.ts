@@ -663,3 +663,16 @@ async function handBoxes(page: Page): Promise<Array<{ x: number; w: number }>> {
     })),
   );
 }
+
+test.describe('touch card inspection', () => {
+  test.use({ hasTouch: true });
+
+  test('a tap can inspect the first fanned card without turning it', async ({ page }) => {
+    await openStory(page, STORY);
+    const hand = card(page, 'your-hand-0');
+    const inspect = hand.locator('..').getByRole('button', { name: /^Inspect / });
+    await inspect.tap();
+    await expect(page.getByTestId('xb-lightbox-card')).toBeVisible();
+    await expect(hand).toHaveAttribute('aria-pressed', 'false');
+  });
+});
