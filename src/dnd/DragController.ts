@@ -47,8 +47,8 @@ export interface DropTargetOptions {
   cedes?: (point: Point) => boolean;
   /**
    * The element that scrolls this target's content — the wrapper carrying
-   * `overflow: auto`. Dragging toward its edge scrolls it. Omit and the
-   * target never auto-scrolls.
+   * `overflow: auto`. Dragging toward its edge scrolls it. If this wrapper
+   * contains the target, its viewport also clips the target's hit bounds.
    */
   scrollEl?: Element | null;
   /** Ramp shape for that scrolling. See `edgeScrollDelta`. */
@@ -60,6 +60,17 @@ export interface DropTargetOptions {
 function rectOf(el: Element): { x: number; y: number; z: number; w: number; h: number } {
   const r = el.getBoundingClientRect();
   return { x: r.left, y: r.top, z: 0, w: r.right - r.left, h: r.bottom - r.top };
+}
+
+function targetBounds(el: Element, scrollEl: Element | null | undefined) {
+  const bounds = rectOf(el);
+  if (!scrollEl?.contains(el)) return bounds;
+  const viewport = rectOf(scrollEl);
+  const x = Math.max(bounds.x, viewport.x);
+  const y = Math.max(bounds.y, viewport.y);
+  const w = Math.min(bounds.x + bounds.w, viewport.x + viewport.w) - x;
+  const h = Math.min(bounds.y + bounds.h, viewport.y + viewport.h) - y;
+  return w > 0 && h > 0 ? { x, y, z: 0, w, h } : null;
 }
 
 const rafScheduler: FrameScheduler = {
@@ -160,7 +171,7 @@ export class DragController {
     layers.push(registration);
     this.elements.set(id, layers);
     const off = this.engine.addDropTarget(id, {
-      bounds: () => rectOf(el),
+      bounds: () => targetBounds(el, options?.scrollEl),
       scale: () => elementScale(el),
       depth: () => ancestorDepth(el),
       ...(options?.acceptPolicy ? { acceptPolicy: options.acceptPolicy } : {}),

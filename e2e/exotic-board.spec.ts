@@ -199,6 +199,13 @@ test.describe('duel board', () => {
     await expect(page.getByTestId('xb-pile-graveyard')).toBeVisible();
   });
 
+  test('the library retains every card not dealt to an opening band', async ({ page }) => {
+    const library = page.getByTestId('xb-pile-library');
+    await expect(library).toContainText('299');
+    await draw(page, 3);
+    await expect(library).toContainText('296');
+  });
+
   test('the table recedes: a far band draws its cards smaller than a near one', async ({
     page,
   }) => {
@@ -219,11 +226,12 @@ test.describe('duel board', () => {
   });
 
   test('a card can be dragged back to the hand', async ({ page }) => {
-    await tapAllLands(page);
-    await dragOnto(page, 'your-hand-1', 'your-land');
-    await expect.poll(() => bandUnder(page, 'your-hand-1')).toBe('your-land');
-    await dragOnto(page, 'your-hand-1', 'your-hand');
-    await expect.poll(() => bandUnder(page, 'your-hand-1')).toBe('your-hand');
+    const mana = await tapAllLands(page);
+    const { id } = await affordableInHand(page, mana);
+    await dragOnto(page, id, 'your-land');
+    await expect.poll(() => bandUnder(page, id)).toBe('your-land');
+    await dragOnto(page, id, 'your-hand');
+    await expect.poll(() => bandUnder(page, id)).toBe('your-hand');
   });
 
   test("the opponent's half refuses your cards", async ({ page }) => {
@@ -240,6 +248,18 @@ test.describe('duel board', () => {
     await page.mouse.move(rail.x, rail.y, { steps: 8 });
     await page.mouse.up();
     await expect.poll(() => bandUnder(page, 'your-hand-2')).toBe('your-hand');
+  });
+
+  test('an overflowing hand does not accept a card over the pile rail', async ({ page }) => {
+    await draw(page, 30);
+    const id = 'your-field-0';
+    await hoverCard(page, id);
+    const dock = await settledBox(page.getByTestId('xb-hand-dock'));
+    const rail = await settledBox(page.locator('.xb-rail'));
+    await page.mouse.down();
+    await page.mouse.move(rail.x + rail.w / 2, dock.y + dock.h / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(() => bandUnder(page, id)).toBe('your-field');
   });
 
   test('a turned card swaps its footprint rather than growing square', async ({ page }) => {
@@ -263,19 +283,17 @@ test.describe('duel board', () => {
   test('the card keeps its own size and is rotated to lie down', async ({ page }) => {
     await card(page, 'your-field-0').click();
     await expect(card(page, 'your-field-0')).toHaveAttribute('data-tapped', 'true');
-    const drawn = await page.evaluate(() => {
-      const el = document.querySelector('[data-testid="xb-card-your-field-0"]');
-      const wrapper = el?.closest('.xb-card-drag')?.parentElement as HTMLElement;
-      return {
-        transform: getComputedStyle(wrapper).transform,
-        width: wrapper.style.width,
-        height: wrapper.style.height,
-      };
-    });
-    // Drawn at its portrait box and rotated — the library reserved the wider
-    // box for it, so nothing here had to resize the card to fake the turn.
-    expect(drawn.transform).not.toBe('none');
-    expect(Number.parseFloat(drawn.width)).toBeLessThan(Number.parseFloat(drawn.height));
+    // The positioned pane retains its portrait size and rotates within the
+    // wider footprint that its band reserved.
+    const wrapper = card(page, 'your-field-0').locator(
+      'xpath=ancestor::*[@data-node="your-field-0"][1]',
+    );
+    await expect(wrapper).toHaveCSS('transform', /^matrix\(/);
+    const { width, height } = await wrapper.evaluate((el) => ({
+      width: Number.parseFloat(getComputedStyle(el).width),
+      height: Number.parseFloat(getComputedStyle(el).height),
+    }));
+    expect(width).toBeLessThan(height);
   });
 
   test('the band reflows around a turn as it happens', async ({ page }) => {
@@ -368,10 +386,10 @@ test.describe('duel board', () => {
     const fits = async () =>
       scroller.evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }));
 
-    // The dealt hand fans inside the band, with nothing to scroll.
+    // Rotated cards can overhang the opening hand. Drawing should increase
+    // the scroll range once there is no room to fan the new cards.
     const dealt = await fits();
-    expect(dealt.scroll).toBeLessThanOrEqual(dealt.client + 1);
-
+    const initialOverflow = dealt.scroll - dealt.client;
     await draw(page, 30);
 
     // Past the peek floor the row reports overflow, and the wrapper grows.
@@ -380,7 +398,7 @@ test.describe('duel board', () => {
         const full = await fits();
         return full.scroll - full.client;
       })
-      .toBeGreaterThan(0);
+      .toBeGreaterThan(initialOverflow);
 
     // And it really scrolls, rather than reporting an extent nothing reaches.
     await scroller.evaluate((el) => {
@@ -474,8 +492,24 @@ test.describe('duel board', () => {
     await expect(total).toHaveText('1');
     await card(page, 'your-land-1').click();
     await expect(total).toHaveText('2');
+    await expect(card(page, 'your-land-0')).toHaveAttribute('data-tapped', 'true');
     await card(page, 'your-land-0').click();
     await expect(total).toHaveText('1');
+  });
+
+  test('two fast clicks on the same land credit mana once', async ({ page }) => {
+    await card(page, 'your-land-0').evaluate((button) => {
+      (button as HTMLButtonElement).click();
+      (button as HTMLButtonElement).click();
+    });
+    await expect(page.getByTestId('xb-mana-total')).toHaveText('1');
+  });
+
+  test('a costed unit cannot leave the hand without mana', async ({ page }) => {
+    const { id } = await affordableInHand(page, 100);
+    await dragOnto(page, id, 'your-field');
+    await expect.poll(() => bandUnder(page, id)).toBe('your-hand');
+    await expect(page.getByTestId('xb-mana-total')).toHaveText('0');
   });
 
   test('playing a card from hand spends its cost', async ({ page }) => {
@@ -498,6 +532,7 @@ test.describe('duel board', () => {
     const host = centerOf(await settledBox(card(page, hostId)));
     await page.mouse.down();
     await page.mouse.move(host.x, host.y, { steps: 8 });
+    await expect(band(page, 'opp-field').locator('.xb-card__auras--live')).toHaveCount(0);
     await page.mouse.up();
 
     // It now belongs to the creature, and is drawn as a tab rather than a card.
@@ -515,6 +550,15 @@ test.describe('duel board', () => {
 
     // And it is no longer a card in the hand.
     await expect(page.getByTestId(`xb-card-${auraId}`)).toHaveCount(0);
+
+    const tab = centerOf(await settledBox(page.getByTestId(`xb-aura-${auraId}`)));
+    const dock = centerOf(await settledBox(page.getByTestId('xb-hand-dock')));
+    await page.mouse.move(tab.x, tab.y);
+    await page.mouse.down();
+    await page.mouse.move(dock.x, dock.y, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(() => bandUnder(page, auraId)).toBe('your-hand');
+    await expect.poll(() => bandUnder(page, hostId)).toBe('your-field');
   });
 
   test('a unit does not swallow a drop meant for the row it stands in', async ({ page }) => {
@@ -536,6 +580,15 @@ test.describe('duel board', () => {
     const onTable = await card(page, 'your-hand-0').locator('.xb-card__name').innerText();
     expect(name).toBe(onTable);
 
+    await page.keyboard.press('Tab');
+    const dialog = page.getByTestId('xb-lightbox');
+    await expect
+      .poll(() =>
+        dialog.evaluate(
+          (el) => el.contains(document.activeElement) || document.activeElement === document.body,
+        ),
+      )
+      .toBe(true);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('xb-lightbox')).toHaveCount(0);
   });

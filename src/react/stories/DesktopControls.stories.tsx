@@ -84,17 +84,23 @@ function useControlsStore(args: Args): Store {
       controls,
       controlsSide: args.side,
     });
+    for (const node of store.getChildren(ZONE)) {
+      const placement = node.membership?.placement;
+      const lights = (placement?.controls as DesktopControl[] | undefined) ?? controls;
+      if (
+        placement?.minimized === true &&
+        !lights.includes('minimize') &&
+        !lights.includes('zoom')
+      ) {
+        store.patchPlacement(node.id, { minimized: undefined });
+      }
+    }
   }, [store, key]);
   return store;
 }
 
 /** Draws the bar and a light under each box; the affordances over them do the work. */
-function chrome(
-  controls: DesktopControl[],
-  side: Args['side'],
-  confirming: NodeId | null,
-  answer: (id: NodeId, close: boolean) => void,
-): ChromeMap {
+function chrome(controls: DesktopControl[], side: Args['side']): ChromeMap {
   return {
     window: ({ node }) => {
       const own = node.membership?.placement.controls as DesktopControl[] | undefined;
@@ -110,21 +116,7 @@ function chrome(
             </span>
             <span className="stoplights-title">{title}</span>
           </header>
-          <div className="desktop-window__body">
-            {confirming === node.id ? (
-              <div className="stoplights-confirm" data-testid={`confirm-${node.id}`}>
-                Close {title}?{' '}
-                <button type="button" onClick={() => answer(node.id, true)}>
-                  Close
-                </button>{' '}
-                <button type="button" onClick={() => answer(node.id, false)}>
-                  Cancel
-                </button>
-              </div>
-            ) : (
-              String(node.id)
-            )}
-          </div>
+          <div className="desktop-window__body">{String(node.id)}</div>
         </div>
       );
     },
@@ -138,20 +130,20 @@ function ControlsDesktop(args: Args) {
   const [confirming, setConfirming] = useState<NodeId | null>(null);
   const action = args.onClose;
 
-  useEffect(
-    () =>
-      store.events.on('node.closeRequested', ({ id }) => {
-        if (action === 'confirm') setConfirming(id);
-        else if (action === 'hide') {
-          store.hideNode(id);
-          setHidden((h) => [...h, id]);
-        } else {
-          store.unregisterNode(id);
-          setGone((g) => [...g, id]);
-        }
-      }),
-    [store, action],
-  );
+  useEffect(() => {
+    if (action !== 'confirm') setConfirming(null);
+    return store.events.on('node.closeRequested', ({ id }) => {
+      if (action === 'confirm') {
+        setConfirming(id);
+      } else if (action === 'hide') {
+        store.hideNode(id);
+        setHidden((h) => [...h, id]);
+      } else {
+        store.unregisterNode(id);
+        setGone((g) => [...g, id]);
+      }
+    });
+  }, [store, action]);
 
   const answer = (id: NodeId, close: boolean) => {
     setConfirming(null);
@@ -171,7 +163,7 @@ function ControlsDesktop(args: Args) {
   };
 
   const controls = controlsOf(args);
-  const map = chrome(controls, args.side, confirming, answer);
+  const map = chrome(controls, args.side);
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
@@ -184,6 +176,17 @@ function ControlsDesktop(args: Args) {
             affordances
           />
         </div>
+        {action === 'confirm' && confirming !== null ? (
+          <div className="stoplights-confirm" data-testid={`confirm-${confirming}`}>
+            Close {String(store.getNodeTruth(confirming)?.meta?.title ?? confirming)}?{' '}
+            <button type="button" onClick={() => answer(confirming, true)}>
+              Close
+            </button>{' '}
+            <button type="button" onClick={() => answer(confirming, false)}>
+              Cancel
+            </button>
+          </div>
+        ) : null}
         <div className="stoplights-closed">
           {[...hidden, ...gone].map((id) => (
             <button key={id} type="button" data-testid={`reopen-${id}`} onClick={() => reopen(id)}>

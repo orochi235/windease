@@ -809,11 +809,22 @@
   position: fixed;
   inset: 0;
   z-index: 50;
-  display: grid;
-  place-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
   background: #06100bd9;
   backdrop-filter: blur(2px);
   cursor: zoom-out;
+}
+
+.xb-lightbox[open] {
+  display: grid;
+  place-items: center;
 }
 
 /* The scrim is the close button, sitting behind the card it dims. */
