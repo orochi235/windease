@@ -1,0 +1,301 @@
+{
+ "run": 23,
+ "areas": [
+  {
+   "area": "stories.custom-desktop",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 19,
+   "batches": [
+    {
+     "n": 1,
+     "on": "0e9b486533bae02ed2eed48371f9712bb0876eb5",
+     "defects": [
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Desktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CustomSeam.stories.tsx"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CustomSeam.stories.tsx"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CustomSeam.stories.tsx"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CustomSeam.stories.tsx"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DeclarativeDrop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DeclarativeDrop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DeclarativeDrop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DeclarativeDrop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DeclarativePlayground.stories.tsx"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DeclarativePlayground.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] (scour): fixed 93cc173a96 (guided)",
+       "sha": "93cc173a96"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour23-stories.custom-desktop-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 3.5418333333333334,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "93cc173a96f90deb9e4254dbd78d0c7205e0a374",
+     "defects": [
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/CustomStrategy.stories.tsx"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/declarative-drop.css"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] (scour): fixed 77fe0feb8d (guided)",
+       "sha": "77fe0feb8d"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] (scour): fixed 77fe0feb8d (guided)",
+       "sha": "77fe0feb8d"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed 77fe0feb8d (guided)",
+       "sha": "77fe0feb8d"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour23-stories.custom-desktop-b2",
+     "verify": {
+      "ok": true,
+      "files": 12,
+      "tip": "77fe0feb8d1436ffabc3687532260fb4f3450dfa"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 4.337416666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "0e9b486533bae02ed2eed48371f9712bb0876eb5",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-14T05:43:56.947Z"
+ },
+ "started": "2026-12-14T05:40:24.412Z"
+}
