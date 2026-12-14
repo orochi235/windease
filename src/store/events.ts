@@ -1,6 +1,6 @@
 import { TypedEmitter } from '../events.js';
 import type { LockSet } from '../lock.js';
-import type { NodeId } from '../node.js';
+import type { NodeId, NodeKind } from '../node.js';
 import type {
   MachineName,
   ThrottlePendingPayload,
@@ -18,7 +18,7 @@ import { runStoreCallback, type StoreCore } from './core.js';
 export interface StoreEvents {
   'node.registered': { id: NodeId };
   'node.unregistered': { id: NodeId };
-  'node.kindChanged': { id: NodeId; from: string; to: string };
+  'node.kindChanged': { id: NodeId; from: NodeKind | undefined; to: NodeKind };
   'node.transitioned': {
     id: NodeId;
     machine: MachineName;

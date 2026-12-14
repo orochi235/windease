@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, useRef } from 'react';
 import type { ChildSort } from '../../../child-sort.js';
-import type { FitMode, Node, View } from '../../../index.js';
+import type { FitMode, Node, NodeId, View } from '../../../index.js';
 import { createNode, reconcileContainerConfig, reconcileContainerState } from '../../../index.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { useStore } from '../../Provider.js';
