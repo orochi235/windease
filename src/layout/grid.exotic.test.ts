@@ -55,6 +55,7 @@ interface Cfg {
   gap?: number;
   padding?: number;
   cell?: { w?: number; h?: number };
+  overflowMode?: 'scroll' | 'unplaced' | 'squeeze';
   justify?: 'start' | 'center' | 'end' | 'between' | 'evenly';
   tracks?: { cols?: Track[]; rows?: Track[] };
 }
@@ -144,8 +145,17 @@ function cellsOf(s: Scenario, result: LayoutResult<string>) {
   const gap = cfg.gap ?? 0;
   const pad = cfg.padding ?? 0;
   const usableW = s.container.w - 2 * pad;
-  const cellW = cfg.cell?.w ?? Math.max((usableW - gap * (cols - 1)) / cols, 0);
-  const cellH = cfg.cell?.h ?? Math.max((s.container.h - 2 * pad - gap * (rows - 1)) / rows, 0);
+  const floor = (axis: 'w' | 'h') =>
+    cfg.overflowMode && cfg.overflowMode !== 'squeeze'
+      ? s.items.reduce(
+          (min, item) =>
+            result.placements.has(item.id) ? Math.max(min, item.hints?.minSize?.[axis] ?? 0) : min,
+          0,
+        )
+      : 0;
+  const cellW = cfg.cell?.w ?? Math.max((usableW - gap * (cols - 1)) / cols, floor('w'));
+  const cellH =
+    cfg.cell?.h ?? Math.max((s.container.h - 2 * pad - gap * (rows - 1)) / rows, floor('h'));
   const whole = (v: number) => Math.abs(v - Math.round(v)) < 1e-6;
   // The occupied column count `justify` spread over is not in the result, so
   // try each and keep the one the rects agree with.
@@ -375,6 +385,12 @@ describe('fixed rows (Windows 8 Start screen)', () => {
     const r = run(s);
     expect(r.unplaced).toBeUndefined();
     expect(gridStrategy.canAccept?.(s.items, s.options)).toBe(true);
+
+    const extra = Array.from({ length: 30 }, (_, i) => ({ id: `new-${i}` }));
+    const grown = run({ ...s, items: [...s.items, ...extra] });
+    expect(grown.unplaced).toBeUndefined();
+    expect(grown.placements.get('desktop')?.w).toBe(r.placements.get('desktop')?.w);
+    expect(grown.overflow?.w).toBeGreaterThan(r.overflow?.w ?? 0);
   });
 });
 
@@ -409,9 +425,27 @@ describe('Android home screen: cells, not items', () => {
 
   it('a fragmented page accepts a 3×3 widget by count that layout cannot place (documented O(n) approximation)', () => {
     const s = scenario('android-fragmented', 'page');
-    const grown = [...s.items, { id: 'big', placement: { span: { cols: 3, rows: 3 } } }];
+    const arriving = scenario('android-fragmented', 'picker').items.find(
+      (item) => item.id === 'widget-weather',
+    );
+    expect(arriving?.placement?.span).toEqual({ cols: 3, rows: 3 });
+    if (!arriving) throw new Error('Expected the picker to contain a weather widget');
+    const grown = [...s.items, arriving];
     expect(gridStrategy.canAccept?.(grown, s.options)).toBe(true);
-    expect(run({ ...s, items: grown }).unplaced).toEqual(['big']);
+    expect(run({ ...s, items: grown }).unplaced).toEqual(['widget-weather']);
+  });
+
+  it('keeps all five page rows sized when an app reaches a previously empty row', () => {
+    const s = scenario('android-fragmented', 'page');
+    const initial = run(s);
+    const items = [
+      ...s.items,
+      { id: 'recorder', placement: { cell: { col: 3, row: 0 } } },
+      { id: 'from-hotseat' },
+    ];
+    const grown = run({ ...s, items });
+    expect(grown.placements.get('clock-4x2')).toEqual(initial.placements.get('clock-4x2'));
+    expect(cellsOf({ ...s, items }, grown).cells.get('from-hotseat')).toMatchObject({ row: 3 });
   });
 
   it('maxItems counts children, not cells: 19 icons and a 4×2 widget fit a 20-item page by growing rows', () => {

@@ -40,6 +40,10 @@ section below.
 - Paged layouts keep sticky headings below the top bar, expose hidden panes'
   reveal handles through wrappers, and place floated panes on the shown page.
   A nested page switcher uses an `inner:` prefix when its ID would collide.
+- Grid preset scenarios use their actual nested pane sizes. The Windows
+  Start and Grafana presets scroll when their layouts grow. Pixel pages keep
+  five rows, let full-page icons reorder, and show the intended widget in
+  the fragmented page's picker. Scenario runs preserve explicit null state.
 
 ### Added
 
