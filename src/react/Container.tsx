@@ -459,7 +459,9 @@ function StoreContainer({
     stackOnDrop: stackOnDrop ?? dropCfg.stack === true,
     splitOnDrop: splitOnDrop ?? dropCfg.split === true,
     ...(dropIntent ? { dropIntent } : {}),
-    ...(dropCfg.cell === true ? { cellAt: layout.cellAt } : {}),
+    ...(dropCfg.cell === true || dropCfg.cell === 'displace'
+      ? { cellAt: layout.cellAt, requireCell: dropCfg.fit === 'refuse' }
+      : {}),
     ...(scrollRef ? { scrollRef } : {}),
     sticky: layout.sticky,
     ...(acceptPolicy ? { acceptPolicy } : {}),

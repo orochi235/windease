@@ -6,9 +6,12 @@ function sameIntent(a: DropIntent | undefined, b: DropIntent | undefined): boole
   if (a === b) return true;
   if (!a || !b) return false;
   if (a.kind !== b.kind) return false;
+  if (a.kind === 'reject') return true;
   if (a.kind === 'insert' && b.kind === 'insert') return a.index === b.index;
   if (a.kind === 'cell' && b.kind === 'cell') {
-    return a.cell.col === b.cell.col && a.cell.row === b.cell.row;
+    return (
+      a.cell.col === b.cell.col && a.cell.row === b.cell.row && a.cell.priority === b.cell.priority
+    );
   }
   if (a.kind === 'stack' && b.kind === 'stack') return a.ontoId === b.ontoId;
   if (a.kind === 'split' && b.kind === 'split') {

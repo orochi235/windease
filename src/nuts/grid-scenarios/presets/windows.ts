@@ -1,5 +1,5 @@
 import { type Preset, type PresetNode, styled, titles } from '../../preset.js';
-import { type Halves, span, tile } from './nodes.js';
+import { at, type Halves, span, tile } from './nodes.js';
 
 // Windows 10 Start: small 1×1, medium 2×2, wide 4×2, large 4×4, in small-tile units.
 const small = (id: string, title = id) => tile(id, 1, 1, title);
@@ -8,6 +8,7 @@ const wide = (id: string, title = id) => tile(id, 4, 2, title);
 const large = (id: string, title = id) => tile(id, 4, 4, title);
 
 const WIN10_TILE_GAP = 4;
+const WIN10_TILE_HEIGHT = 56;
 
 /** The Start menu's two groups are mechanics; the tiles pinned in them are the user's. */
 function win10Start(groupCols: 6 | 8): Halves {
@@ -15,7 +16,13 @@ function win10Start(groupCols: 6 | 8): Halves {
     id,
     kind: 'group',
     strategy: 'grid',
-    config: { cols: groupCols, gap: WIN10_TILE_GAP, resizable: true, reorder: true },
+    config: {
+      cols: groupCols,
+      gap: WIN10_TILE_GAP,
+      cell: { h: WIN10_TILE_HEIGHT },
+      resizable: true,
+      reorder: true,
+    },
   });
   return {
     mechanics: {
@@ -169,14 +176,18 @@ export const WINDOWS_SNAP_PRESETS: Preset[] = [
       source: 'Windows 11 Snap Layouts, "one tall left, two stacked right"',
       stress: 'a 1×2 span in a 2×2 capped grid; a fourth window must be refused',
       description:
-        "Windows 11 Snap Layouts appear when the user hovers over a window's maximize button and offer a few ways to divide the screen; this one puts one tall window on the left and two stacked on the right. Clicking a zone snaps the current window into it, and Windows then offers the other open windows to fill the remaining zones. The layout has exactly three places for windows.",
+        "Windows 11 Snap Layouts appear when the user hovers over a window's maximize button and offer a few ways to divide the screen; this one puts one tall window on the left and two stacked on the right. Clicking a zone snaps the current window into it, and Windows then offers the other open windows to fill the remaining zones. This demo holds the three zones in place once the windows are snapped.",
       viewport: { w: 1280, h: 720 },
       mechanics: {
         id: 'snap',
         kind: 'group',
         strategy: 'grid',
-        config: { maxCols: 2, maxRows: 2, reorder: 'handle' },
-        children: [span('snap-left', 1, 2), span('snap-tr', 1, 1), span('snap-br', 1, 1)],
+        config: { maxCols: 2, maxRows: 2, reorder: false },
+        children: [
+          at(span('snap-left', 1, 2), 0, 0),
+          at(span('snap-tr', 1, 1), 1, 0),
+          at(span('snap-br', 1, 1), 1, 1),
+        ],
       },
       data: {
         nodes: titles({

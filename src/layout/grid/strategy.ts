@@ -1,7 +1,7 @@
 import type { LayoutResult, LayoutStrategy } from '../../layout-types.js';
 import { withPreviewItem } from '../preview-items.js';
 import { trackAt } from './axis.js';
-import { clampSpan } from './cells.js';
+import { cellPriority, clampSpan } from './cells.js';
 import type { GridConfig } from './config.js';
 import { fitsCapacity } from './dims.js';
 import { projectGridDrop } from './drop.js';
@@ -78,7 +78,8 @@ export const gridStrategy: LayoutStrategy<void, string> = {
   cellAt({ items, container, options, point, sourceId, insertItem }) {
     // Tracks come from the grid on screen; only occupancy forgets the source,
     // so it can drop onto a cell of its own.
-    const geom = gridGeometry(items, container, options as GridConfig);
+    const cfg = options as GridConfig;
+    const geom = gridGeometry(items, container, cfg);
     const col = trackAt(geom.x, point.x);
     const row = trackAt(geom.y, point.y);
     if (col === undefined || row === undefined) return undefined;
@@ -91,6 +92,14 @@ export const gridStrategy: LayoutStrategy<void, string> = {
         )
       : { cols: 1, rows: 1 };
     if (geom.spanRowCap !== undefined && row + span.rows > geom.spanRowCap) return undefined;
+    if (source && cfg.drop?.fit === 'refuse') {
+      const full = clampSpan(source, geom.cols, geom.rowCap);
+      if (span.cols < full.cols || span.rows < full.rows) return undefined;
+    }
+    if (cfg.compact === 'up' && cfg.drop?.cell === 'displace') {
+      const priority = items.reduce((highest, item) => Math.max(highest, cellPriority(item)), 0);
+      return { col, row, priority: priority + 1 };
+    }
     for (const [id, c] of geom.cells) {
       if (id === sourceId) continue;
       if (

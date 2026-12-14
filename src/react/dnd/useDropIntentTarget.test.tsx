@@ -50,6 +50,7 @@ function Fixture({
   flow = false,
   resolve,
   cellAt,
+  requireCell,
   readBaseLayout,
   measureSource,
 }: {
@@ -59,7 +60,8 @@ function Fixture({
   capture: (controller: DragController) => void;
   flow?: boolean | 'inferred';
   resolve?: (ctx: DropIntentContext) => DropIntent;
-  cellAt?: (point: { x: number; y: number }) => { col: number; row: number };
+  cellAt?: (point: { x: number; y: number }) => { col: number; row: number } | undefined;
+  requireCell?: boolean;
   readBaseLayout?: () => ContainerLayout;
   measureSource?: boolean;
 }) {
@@ -78,7 +80,7 @@ function Fixture({
     ...(flow
       ? { isFlow: true, ...(flow === true ? { axis: 'x' as const } : {}) }
       : cellAt
-        ? { cellAt }
+        ? { cellAt, requireCell }
         : {
             dropIntent: (ctx: DropIntentContext) => {
               observe(ctx);
@@ -455,6 +457,43 @@ it('passes the scrolled box content point to the grid cell resolver', async () =
   await sample(c, 20, 15);
   expect(cellAt).toHaveBeenCalledWith({ x: 20, y: 115 }, SOURCE);
   expect(c.state()?.hover?.intent).toEqual({ kind: 'cell', cell: { col: 0, row: 2 } });
+});
+
+it('refuses a release that moved from a fitting cell to a refused cell', async () => {
+  const store = storeWithNodes();
+  const from = asNodeId('from');
+  store.registerNode(
+    createNode({ kind: 'zone', id: from, container: { strategyId: 'strip', config: {} } }),
+  );
+  store.moveNode(SOURCE, from);
+  let c!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            c = ctl;
+          }}
+          preview={false}
+          observe={() => {}}
+          retarget={false}
+          cellAt={(point) => (point.y < 50 ? { col: 0, row: 0 } : undefined)}
+          requireCell
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  bounds(getByTestId('inner'), 0, 100, 100);
+  bounds(getByTestId('target'), 0, 100, 100);
+  act(() => {
+    expect(c.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(c, 20, 25);
+  expect(c.state()?.hover).toMatchObject({ accepted: true, intent: { kind: 'cell' } });
+  await sample(c, 20, 75);
+  expect(c.state()?.hover).toMatchObject({ accepted: false, intent: { kind: 'reject' } });
+  act(() => c.drop());
+  expect(store.getNodeTruth(SOURCE)?.membership?.parentId).toBe(from);
 });
 
 it('gives depth to a custom splitter and lets it take a nested stack handoff', async () => {

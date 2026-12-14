@@ -74,8 +74,8 @@ const LAUNCHPAD_CSS = `
 }
 .xg-tile::before {
   content: '';
-  width: 80px;
-  height: 80px;
+  width: 96px;
+  height: 96px;
   border-radius: 18px;
   background: linear-gradient(#f5f5f7, #c8ccd4);
   box-shadow: 0 2px 6px rgb(0 0 0 / 30%);

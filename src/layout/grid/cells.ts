@@ -14,6 +14,11 @@ export function explicitCell(item: LayoutItem): { col: number; row: number } | u
   return { col: Math.floor(col), row: Math.floor(row) };
 }
 
+export function cellPriority(item: LayoutItem): number {
+  const priority = placementOf(item).cell?.priority ?? 0;
+  return Number.isFinite(priority) ? priority : 0;
+}
+
 /** One span axis as a whole cell count: at least 1, at most `limit`. An
  *  infinite span fills a bounded axis; any other non-finite value reads as 1. */
 export function wholeSpan(
@@ -79,6 +84,7 @@ export function reserveCells(
   compact = false,
   childOrder = order,
   columnMajor = false,
+  displace = false,
 ): Map<string, ReservedCell> {
   const packer = new CellPacker(cols, rowCap, columnMajor);
   const placed = new Map<string, ReservedCell>();
@@ -93,7 +99,7 @@ export function reserveCells(
     // Pins win a count limit. When every item can enter, the compacting
     // skyline resolves cell ties in the actual child order.
     const prioritizePins = childOrder !== order && itemCap < order.length;
-    compactCells(packer, childOrder, itemCap, placed, prioritizePins);
+    compactCells(packer, childOrder, itemCap, placed, prioritizePins, displace);
   } else if (childOrder !== order) {
     // Settle the cell owners in child order before deciding which ones the
     // capacity budget admits. Keep slots for pins that will be placed by flow.
@@ -146,8 +152,8 @@ export function reserveCells(
 }
 
 /**
- * Gravity over the celled items: in order of their stated row, then column,
- * then `order`, each lands on the lowest row its columns leave free beneath
+ * Gravity over the celled items: in order of their stated row, drop priority,
+ * column, then `order`, each lands on the lowest row its columns leave free beneath
  * the items already landed — up into empty rows, or down below one that grew
  * into it. A skyline of each column's lowest landed edge answers that without
  * searching, and nothing landed later can sit above anything landed earlier
@@ -159,6 +165,7 @@ function compactCells(
   itemCap: number,
   placed: Map<string, ReservedCell>,
   prioritizePins: boolean,
+  displace: boolean,
 ): void {
   const { cols, rowCap } = packer;
   const celled: { item: LayoutItem; col: number; row: number; index: number }[] = [];
@@ -169,7 +176,8 @@ function compactCells(
   }
   celled.sort((a, b) => {
     const priority = prioritizePins ? Number(isPinned(b.item)) - Number(isPinned(a.item)) : 0;
-    return priority || a.row - b.row || a.col - b.col || a.index - b.index;
+    const drop = displace ? cellPriority(b.item) - cellPriority(a.item) : 0;
+    return priority || a.row - b.row || drop || a.col - b.col || a.index - b.index;
   });
   const skyline = new Array<number>(cols).fill(0);
   let moved = 0;
