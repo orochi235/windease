@@ -1,0 +1,57 @@
+{
+ "run": 81,
+ "areas": [
+  {
+   "area": "store_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 1,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
+     "defects": [
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-nodes.ts",
+        "src/store/store.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] (scour): fixed 0ad5ee157e (guided)",
+       "sha": "0ad5ee157e"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour81-store_2-b1",
+     "verify": {
+      "ok": true,
+      "files": 3,
+      "testFiles": {
+       "failed": 0,
+       "passed": 169,
+       "total": 169
+      },
+      "tip": "0ad5ee157e0784b2ac1294d16ab1e893b2fa44b7"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 1.4859,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:10:04.033Z"
+}
