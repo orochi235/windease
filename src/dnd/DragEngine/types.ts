@@ -35,9 +35,9 @@ export interface DragState {
     targetId: NodeId;
     accepted: boolean;
     /** 0-based prospective insertion index, counted among the target's
-     *  `visible` children with the dragged node left out — the children a host
-     *  renders. The drop translates it to a `childOrder` position, past any
-     *  hidden or never-shown children. Undefined when the strategy
+     *  lifecycle-visible children with the dragged node left out, including
+     *  children a strategy withholds. The drop translates it to a `childOrder`
+     *  position, past any hidden or never-shown children. Undefined when the strategy
      *  gives no positional answer (e.g. splits) or when the target didn't
      *  register a `getInsertionIndex`. */
     insertIndex?: number;
@@ -117,7 +117,7 @@ export interface DropTarget {
     bounds(): Rect | null;
     /** Return false when the scroller cannot move any farther. */
     by(dx: number, dy: number): boolean | void;
-    options?: EdgeScrollOptions;
+    options?: EdgeScrollOptions | undefined;
   };
 }
 

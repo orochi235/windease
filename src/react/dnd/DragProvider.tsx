@@ -4,12 +4,15 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useInsertionEffect,
   useMemo,
+  useRef,
   useSyncExternalStore,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { DragController, type DragState } from '../../dnd/DragController.js';
 import type { TouchHoldOptions } from '../../dnd/touchHold.js';
+import { sameConfig } from '../../same-config.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import { type DragOverlayRenderer, defaultDragOverlay } from './defaultDragOverlay.js';
@@ -75,16 +78,29 @@ export function DragProvider({
 }: DragProviderProps) {
   const store = useStore();
   const registry = useOptionalStrategyRegistry();
-  const controller = useMemo(
-    () =>
-      new DragController(
-        store,
-        registry ? (sid) => registry.get(sid) : undefined,
-        stackConfig,
-        splitConfig,
-      ),
-    [store, registry, stackConfig, splitConfig],
-  );
+  const committed = useRef<{
+    store: typeof store;
+    registry: typeof registry;
+    stackConfig: typeof stackConfig;
+    splitConfig: typeof splitConfig;
+    controller: DragController;
+  } | null>(null);
+  const previous = committed.current;
+  const controller =
+    previous?.store === store &&
+    previous.registry === registry &&
+    sameConfig(previous.stackConfig, stackConfig) &&
+    sameConfig(previous.splitConfig, splitConfig)
+      ? previous.controller
+      : new DragController(
+          store,
+          registry ? (sid) => registry.get(sid) : undefined,
+          stackConfig,
+          splitConfig,
+        );
+  useInsertionEffect(() => {
+    committed.current = { store, registry, stackConfig, splitConfig, controller };
+  }, [store, registry, stackConfig, splitConfig, controller]);
 
   const delay = touchHold?.delay;
   const slop = touchHold?.slop;

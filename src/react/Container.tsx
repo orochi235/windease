@@ -420,6 +420,7 @@ function StoreContainer({
     ...(dropIntent ? { dropIntent } : {}),
     ...(dropCfg.cell === true ? { cellAt: layout.cellAt } : {}),
     ...(scrollRef ? { scrollRef } : {}),
+    sticky: layout.sticky,
     ...(acceptPolicy ? { acceptPolicy } : {}),
     ...(edgeScroll ? { edgeScroll } : {}),
   });
@@ -585,7 +586,7 @@ function StoreContainer({
     seen.clear();
   }
 
-  const splitStyle = splitPreviewStyle(layout.placements, dropPreview);
+  const splitStyle = splitPreviewStyle(layout.placements, dropPreview, layoutInfo);
 
   return box(
     <>

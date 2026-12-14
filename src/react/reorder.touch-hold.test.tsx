@@ -12,6 +12,7 @@ import {
 import { Container } from './Container.js';
 import { DragHandle } from './dnd/DragHandle.js';
 import { DragProvider, useDragController } from './dnd/DragProvider.js';
+import { useDragHandle } from './dnd/useDragHandle.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
@@ -111,6 +112,25 @@ describe("touchScroll: 'hold'", () => {
     const handle = getByTestId('grip').parentElement as HTMLElement;
     expect(handle.style.touchAction).toBe('');
     expect(handle.getAttribute('data-windease-touch-scroll')).toBe('hold');
+  });
+
+  it('marks a hold-to-drag grip built directly with the hook', () => {
+    function Grip() {
+      const grip = useDragHandle(asNodeId('a'), { touchScroll: 'hold' });
+      return (
+        <button type="button" {...grip}>
+          Drag tab
+        </button>
+      );
+    }
+    const { getByRole } = render(
+      <Provider store={makeStore('hold')}>
+        <DragProvider>
+          <Grip />
+        </DragProvider>
+      </Provider>,
+    );
+    expect(getByRole('button').getAttribute('data-windease-touch-scroll')).toBe('hold');
   });
 
   it('starts a touch drag once the press holds still, then follows the finger', () => {

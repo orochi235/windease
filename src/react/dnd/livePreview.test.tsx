@@ -1,12 +1,13 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, Store } from '../../index.js';
+import { asNodeId, createNode, Store, stackStrategy } from '../../index.js';
 import { gridStrategy } from '../../layout/grid/index.js';
 import { stripStrategy } from '../../layout/strip/index.js';
 import { Container } from '../Container.js';
 import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { DragProvider, useDragController } from './DragProvider.js';
+import { useStack } from './useStack.js';
 
 afterEach(cleanup);
 
@@ -340,4 +341,57 @@ describe('Container — getDropPreview fast path', () => {
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
   });
+});
+
+it('reports the tab the stack lays out during a same-stack insert preview', async () => {
+  const parent = asNodeId('stack');
+  const store = new Store();
+  store.registerNode(
+    createNode({ id: parent, kind: 'group', container: { strategyId: 'stack', config: {} } }),
+  );
+  store.showNode(parent);
+  for (const id of [asNodeId('a'), asNodeId('b')]) {
+    store.registerNode(createNode({ id, kind: 'panel', parentId: parent }));
+    store.showNode(id);
+  }
+  let c!: ReturnType<typeof useDragController>;
+  function Selection() {
+    return <output data-testid="selected-tab">{useStack(parent).activeId}</output>;
+  }
+  const { container, getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ stack: stackStrategy as never }}>
+        <DragProvider dragOverlay={null}>
+          <Handle
+            onReady={(ctrl) => {
+              c = ctrl;
+            }}
+          />
+          <Container
+            parentId={parent}
+            viewport={{ w: 200, h: 100 }}
+            chrome={{}}
+            overlay={<Selection />}
+            dropIntent={() => ({ kind: 'insert', index: 0 })}
+          />
+        </DragProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const box = container.querySelector('[data-node-container="stack"]');
+  if (!box) throw new Error('Expected a stack layout');
+  box.getBoundingClientRect = () => new DOMRect(0, 0, 200, 100);
+  expect(getByTestId('selected-tab').textContent).toBe('a');
+  await act(async () => {
+    expect(c.tryBegin(asNodeId('b'))).toBe(true);
+    c.updateHoverByPoint(50, 50);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  });
+  expect(c.state()?.hover).toMatchObject({ targetId: parent, accepted: true, insertIndex: 0 });
+  expect(container.querySelector('[data-node="b"]')).not.toBeNull();
+  expect(container.querySelector('[data-node="a"]')).toBeNull();
+  expect(getByTestId('selected-tab').textContent).toBe('b');
+  expect(store.getContainerView(parent)?.childOrder).toEqual(['a', 'b']);
+  act(() => c.cancel());
+  expect(getByTestId('selected-tab').textContent).toBe('a');
 });

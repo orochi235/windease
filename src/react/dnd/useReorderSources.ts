@@ -41,19 +41,44 @@ function within(target: Element, selector: string, wrapper: Element): boolean {
   return hit !== null && wrapper.contains(hit);
 }
 
+function ownHandle(target: Element, wrapper: Element): boolean {
+  const handle = target.closest('[data-windease-handle]');
+  return (
+    handle !== null &&
+    wrapper.contains(handle) &&
+    handle.closest('[data-node]') === wrapper.closest('[data-node]')
+  );
+}
+
 function isReorderGrip(
   target: EventTarget,
   wrapper: Element,
   mode: true | 'handle' | undefined,
 ): boolean {
-  if (!(target instanceof Element) || target.closest('[data-windease-reorder]') !== wrapper)
+  if (
+    !(target instanceof (wrapper.ownerDocument?.defaultView?.Element ?? Element)) ||
+    target.closest('[data-windease-reorder]') !== wrapper
+  )
     return false;
   if (
     within(target, '[data-affordance], [data-affordance-hit], [data-windease-drag-handle]', wrapper)
   )
     return false;
   if (within(target, EDITABLE, wrapper)) return false;
-  return mode === true || (mode === 'handle' && within(target, '[data-windease-handle]', wrapper));
+  return mode === true || (mode === 'handle' && ownHandle(target, wrapper));
+}
+
+/** An implicit grip inside an explicit handle belongs to its own reorder source. */
+export function isNestedReorderGrip(target: EventTarget, outer: Element): boolean {
+  if (!(target instanceof (outer.ownerDocument?.defaultView?.Element ?? Element))) return false;
+  const source = target.closest('[data-windease-reorder]');
+  if (!source || source === outer || !outer.contains(source)) return false;
+  const mode = source.getAttribute('data-windease-reorder');
+  return isReorderGrip(
+    target,
+    source,
+    mode === 'true' ? true : mode === 'handle' ? mode : undefined,
+  );
 }
 
 /**
@@ -69,20 +94,13 @@ export function useReorderSources(
   const controller = useContext(DragContext);
   const threshold = useContext(DragThresholdContext);
   const touchHold = useContext(DragTouchHoldContext);
-  const mode = useSyncExternalStore(
-    (cb) => store.subscribe(cb),
-    () =>
-      parentId === undefined
-        ? undefined
-        : readReorderConfig(store.getNode(parentId)?.container?.config),
-  );
-  const touchScroll = useSyncExternalStore(
-    (cb) => store.subscribe(cb),
-    () =>
-      parentId === undefined
-        ? undefined
-        : readTouchScroll(store.getNode(parentId)?.container?.config),
-  );
+  const subscribe = useCallback((cb: () => void) => store.subscribe(cb), [store]);
+  const config = () =>
+    parentId === undefined ? undefined : store.getNode(parentId)?.container?.config;
+  const readMode = () => readReorderConfig(config());
+  const readScroll = () => readTouchScroll(config());
+  const mode = useSyncExternalStore(subscribe, readMode, readMode);
+  const touchScroll = useSyncExternalStore(subscribe, readScroll, readScroll);
   const holds = Boolean(mode && controller && touchScroll === 'hold');
   const dispose = useRef<(() => void) | null>(null);
 
@@ -112,10 +130,10 @@ export function useReorderSources(
           e.pointerType === 'touch' &&
           !touchScroll &&
           mode === 'handle' &&
-          target instanceof Element &&
+          target instanceof (currentTarget.ownerDocument?.defaultView?.Element ?? Element) &&
           target.closest('[data-windease-reorder]') === currentTarget &&
           within(target, EDITABLE, currentTarget) &&
-          within(target, '[data-windease-handle]', currentTarget)
+          ownHandle(target, currentTarget)
         ) {
           trace(
             'dnd',

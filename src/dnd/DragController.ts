@@ -50,9 +50,9 @@ export interface DropTargetOptions {
    * `overflow: auto`. Dragging toward its edge scrolls it. If this wrapper
    * contains the target, its viewport also clips the target's hit bounds.
    */
-  scrollEl?: Element | null;
+  scrollEl?: Element | null | (() => Element | null);
   /** Ramp shape for that scrolling. See `edgeScrollDelta`. */
-  edgeScroll?: EdgeScrollOptions;
+  edgeScroll?: EdgeScrollOptions | undefined;
   /** Overrides `strategy.canAccept` for this target. See `DropTarget.acceptPolicy`. */
   acceptPolicy?: AcceptPolicy;
 }
@@ -177,8 +177,10 @@ export class DragController {
     const registration = { el };
     layers.push(registration);
     this.elements.set(id, layers);
+    const scroll = options?.scrollEl;
+    const scrollElement = typeof scroll === 'function' ? scroll : () => scroll;
     const off = this.engine.addDropTarget(id, {
-      bounds: () => targetBounds(el, options?.scrollEl),
+      bounds: () => targetBounds(el, scrollElement()),
       frame: () => rectOf(el),
       scale: () => elementScale(el),
       depth: () => ancestorDepth(el),
@@ -187,14 +189,18 @@ export class DragController {
       ...(options?.getDropIntent ? { getDropIntent: options.getDropIntent } : {}),
       ...(options?.splits !== undefined ? { splits: options.splits } : {}),
       ...(options?.cedes ? { cedes: options.cedes } : {}),
-      ...(options?.scrollEl
+      ...(scroll
         ? {
             scroll: {
-              bounds: () => rectOf(options.scrollEl as Element),
+              bounds: () => {
+                const box = scrollElement();
+                return box ? rectOf(box) : null;
+              },
               // The ramp runs in screen pixels; a scroller inside a scaled view
               // scrolls in its own, so the same rate on screen needs dividing.
               by: (dx: number, dy: number) => {
-                const box = options.scrollEl as Element;
+                const box = scrollElement();
+                if (!box) return false;
                 const local = toLayoutDelta(dx, dy, elementScale(box));
                 const left = box.scrollLeft;
                 const top = box.scrollTop;
@@ -202,7 +208,9 @@ export class DragController {
                 box.scrollTop += local.dy;
                 return box.scrollLeft !== left || box.scrollTop !== top;
               },
-              ...(options.edgeScroll ? { options: options.edgeScroll } : {}),
+              get options() {
+                return options?.edgeScroll;
+              },
             },
           }
         : {}),

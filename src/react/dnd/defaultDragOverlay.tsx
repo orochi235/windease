@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
-import type { DropIntent, Node, NodeId } from '../../index.js';
+import type { DragState } from '../../dnd/DragController.js';
+import type { Node, NodeId } from '../../index.js';
 
 /** What a {@link DragOverlayRenderer} is given: the node being dragged, where
  *  the cursor is, and whether the current target would refuse it. */
@@ -7,14 +8,7 @@ export interface DragOverlayContext {
   draggingId: NodeId;
   cursor: { x: number; y: number };
   node: Node | undefined;
-  hover: {
-    targetId: NodeId;
-    accepted: boolean;
-    insertIndex?: number;
-    /** What kind of drop this would be. Resolve `ontoId` to an element the way
-     *  you resolve any node id — `[data-node="…"]` — to draw over it. */
-    intent?: DropIntent;
-  } | null;
+  hover: DragState['hover'];
   rejected: boolean;
 }
 

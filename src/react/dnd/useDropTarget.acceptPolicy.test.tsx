@@ -95,6 +95,35 @@ describe('useDropTarget — acceptPolicy', () => {
     expect(c.state()?.hover?.accepted).toBe(false);
   });
 
+  it('keeps the later registration on top across inline callback and config updates', async () => {
+    const store = storeWithZone();
+    const top = vi.fn(() => false);
+    const capture = vi.fn<(c: ReturnType<typeof useDragController>) => void>();
+    const tree = (value: boolean) => (
+      <Provider store={store}>
+        <DragProvider
+          dragOverlay={null}
+          stackConfig={{ headerSize: 30 }}
+          splitConfig={{ axis: 'x' }}
+        >
+          <ControllerCapture onReady={capture} />
+          <Target nodeId="z" acceptPolicy={() => value} />
+          <Target nodeId="z" acceptPolicy={top} />
+        </DragProvider>
+      </Provider>
+    );
+    const { rerender } = render(tree(false));
+    const c = capture.mock.lastCall?.[0];
+    expect(c?.tryBegin(asNodeId('src'))).toBe(true);
+    rerender(tree(true));
+    expect(capture.mock.lastCall?.[0]).toBe(c);
+    expect(c?.state()?.draggingId).toBe('src');
+    c?.updateHoverByPoint(10, 10);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(top).toHaveBeenCalled();
+    expect(c?.state()?.hover?.accepted).toBe(false);
+  });
+
   it('deferring leaves the drop accepted', async () => {
     const c = await hover(() => undefined);
     expect(c.state()?.hover?.accepted).toBe(true);
