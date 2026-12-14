@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { HistoryController } from './history.js';
-import { asNodeId } from './node.js';
+import { asNodeId, type NodeId } from './node.js';
 import { deserialize, type SerializedStore, serialize } from './snapshot.js';
 import { Store } from './store.js';
 import { FakeClock } from './test-utils/fake-clock.js';
@@ -314,6 +314,188 @@ describe('Store stagger', () => {
 
     clock.advance(200);
     expect(visible()).toBe(9);
+  });
+});
+
+describe('Store publication invariants', () => {
+  it('publishes unrelated writes within their own notify window during a dwell', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 10, dwell: { lifecycle: 200 } }, clock });
+    const a = nid('a');
+    const b = nid('b');
+    store.registerNode(zone(a));
+    store.registerNode(zone(b));
+    store.showNode(a);
+    store.flushNow();
+
+    store.hideNode(a);
+    clock.advance(20);
+    store.setMeta(b, { updated: true });
+    clock.advance(10);
+
+    expect(store.getNode(b)?.meta).toEqual({ updated: true });
+    expect(store.getNode(a)?.lifecycle.state).toBe('visible');
+  });
+
+  it('uses registration order to break timestamp ties without skipping a stagger interval', async () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { stagger: { batch: 1, ms: 40 } }, clock });
+    const [a, b, c] = ['a', 'b', 'c'].map(nid) as [NodeId, NodeId, NodeId];
+    for (const id of [a, b, c]) store.registerNode(zone(id));
+    store.flushNow();
+    const events = recordEvents(store, 'throttle.published');
+    store.events.on('throttle.published', ({ id }) => {
+      if (id === a) store.setMeta(c, { updated: true });
+    });
+    store.setMeta(b, { updated: true });
+    store.setMeta(a, { updated: true });
+    await tick();
+    await tick();
+    expect(events.of('throttle.published').map(({ id }) => id)).toEqual([a]);
+    clock.advance(40);
+    expect(events.of('throttle.published').map(({ id }) => id)).toEqual([a, b]);
+    clock.advance(40);
+    expect(events.of('throttle.published').map(({ id }) => id)).toEqual([a, b, c]);
+  });
+
+  it('publishes focus ownership with both machine states under dwell and stagger', () => {
+    const clock = new FakeClock();
+    const store = new Store({
+      throttle: {
+        notifyMs: 10,
+        dwell: { focus: 150 },
+        stagger: { batch: 1, ms: 40 },
+      },
+      clock,
+    });
+    const a = nid('a');
+    const b = nid('b');
+    store.registerNode(createNode({ kind: 'panel', id: a, focus: true }));
+    store.registerNode(createNode({ kind: 'panel', id: b, focus: true }));
+    store.focusNode(a);
+    store.flushNow();
+    store.focusNode(b);
+    clock.advance(10);
+    expect(store.focusedId).toBe(a);
+    expect(store.getNode(a)?.focus?.state).toBe('focused');
+    expect(store.getNode(b)?.focus?.state).toBe('blurred');
+    clock.advance(140);
+    expect(store.focusedId).toBe(b);
+    expect(store.getNode(a)?.focus?.state).toBe('blurred');
+    expect(store.getNode(b)?.focus?.state).toBe('focused');
+  });
+
+  it('only lists roots while their records have published', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } }, clock });
+    const a = nid('a');
+    const b = nid('b');
+    store.registerNode(zone(a));
+    store.registerNode(zone(b));
+    clock.advance(10);
+    expect(store.rootIds).toEqual([a]);
+    expect(store.getNode(b)).toBeUndefined();
+    clock.advance(40);
+    expect(store.rootIds).toEqual([a, b]);
+
+    store.unregisterNode(a);
+    store.unregisterNode(b);
+    clock.advance(10);
+    expect(store.rootIds).toEqual([b]);
+    expect(store.getNode(b)).toBeDefined();
+    clock.advance(40);
+    expect(store.rootIds).toEqual([]);
+  });
+
+  it('publishes a move and both parent orders even when they exceed the wave size', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 10, stagger: { batch: 1, ms: 40 } }, clock });
+    const a = nid('a');
+    const b = nid('b');
+    const child = nid('child');
+    store.registerNode(zone(a));
+    store.registerNode(zone(b));
+    store.registerNode(panel(child, a));
+    store.flushNow();
+    const views: unknown[] = [];
+    store.events.on('throttle.published', () => {
+      views.push([
+        store.getNode(child)?.membership?.parentId,
+        store.getNode(a)?.container?.childOrder,
+        store.getNode(b)?.container?.childOrder,
+      ]);
+    });
+    store.moveNode(child, b);
+    clock.advance(10);
+    expect(views).toEqual([
+      [b, [], [child]],
+      [b, [], [child]],
+      [b, [], [child]],
+    ]);
+  });
+
+  it('holds a restarted dwell when an earlier publication changes another pending node', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 10, dwell: { lifecycle: 100 } }, clock });
+    const a = nid('a');
+    const b = nid('b');
+    store.registerNode(zone(a));
+    store.registerNode(zone(b));
+    store.showNode(a);
+    store.showNode(b);
+    store.flushNow();
+    store.events.on('throttle.published', ({ id }) => {
+      if (id === a) {
+        store.showNode(b);
+        store.hideNode(b);
+      }
+    });
+    store.hideNode(a);
+    store.hideNode(b);
+    clock.advance(100);
+    expect(store.getNode(a)?.lifecycle.state).toBe('hidden');
+    expect(store.getNode(b)?.lifecycle.state).toBe('visible');
+    clock.advance(100);
+    expect(store.getNode(b)?.lifecycle.state).toBe('hidden');
+  });
+
+  it('leaves a new pending episode alone when a nested flush drained the old one', () => {
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 10, dwell: { lifecycle: 100 } }, clock });
+    const a = nid('a');
+    const b = nid('b');
+    store.registerNode(zone(a));
+    store.registerNode(zone(b));
+    store.showNode(b);
+    store.flushNow();
+    store.events.on('throttle.published', ({ id }) => {
+      if (id !== a) return;
+      store.flushNow();
+      store.hideNode(b);
+    });
+    store.setMeta(a, { updated: true });
+    store.setMeta(b, { updated: true });
+    clock.advance(10);
+    expect(store.getNode(b)?.lifecycle.state).toBe('visible');
+    clock.advance(100);
+    expect(store.getNode(b)?.lifecycle.state).toBe('hidden');
+  });
+
+  it('does not let a drained microtask consume a later batch', async () => {
+    const store = new Store({ throttle: {} });
+    const a = nid('a');
+    store.registerNode(zone(a));
+    store.flushNow();
+    store.setMeta(a, { drained: true });
+    store.flushNow();
+
+    const snapshots: unknown[] = [];
+    store.subscribe(() => snapshots.push(store.getNode(a)?.meta));
+    queueMicrotask(() => store.setMeta(a, { queued: true }));
+    store.setMeta(a, { immediate: true });
+
+    await tick();
+    expect(snapshots).toEqual([{ drained: true, immediate: true, queued: true }]);
   });
 });
 

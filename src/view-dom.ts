@@ -2,20 +2,47 @@ import { type AxisScale, type FitMode, fitView, toLocalPoint, type View } from '
 
 const UNSCALED: AxisScale = Object.freeze({ x: 1, y: 1 }) as AxisScale;
 
+function pixels(value: string): number {
+  return value.endsWith('px') ? Number.parseFloat(value) : Number.NaN;
+}
+
 /**
  * How many screen pixels one of `el`'s own CSS pixels covers, per axis: every
  * transform between it and the page, composed — a view's scale, a nested
- * view's inside it, or one the consumer applied. 1 where it cannot tell (an
- * element with no layout box, or jsdom, which lays nothing out).
+ * view's inside it, or one the consumer applied. SVG elements use the
+ * nearest HTMLElement ancestor. An axis without a layout box returns 1.
  *
  * Divide a pointer delta taken against `el` by this to get `el`'s own pixels.
  */
 export function elementScale(el: Element): AxisScale {
-  const box = el as HTMLElement;
-  const ow = box.offsetWidth;
-  const oh = box.offsetHeight;
+  const view = el.ownerDocument.defaultView;
+  if (!view) return UNSCALED;
+  let box = el;
+  while (!(box instanceof view.HTMLElement)) {
+    if (!box.parentElement) return UNSCALED;
+    box = box.parentElement;
+  }
+  const style = view.getComputedStyle(box);
+  const length = (measure: string, fallback: number, sides: string[]): number => {
+    const cssSize = pixels(measure);
+    if (!Number.isFinite(cssSize)) return fallback;
+    const decoration = sides.reduce((sum, side) => sum + (pixels(side) || 0), 0);
+    return style.boxSizing === 'border-box' ? cssSize : cssSize + decoration;
+  };
+  const ow = length(style.width, box.offsetWidth, [
+    style.paddingLeft,
+    style.paddingRight,
+    style.borderLeftWidth,
+    style.borderRightWidth,
+  ]);
+  const oh = length(style.height, box.offsetHeight, [
+    style.paddingTop,
+    style.paddingBottom,
+    style.borderTopWidth,
+    style.borderBottomWidth,
+  ]);
   if (!(ow > 0) && !(oh > 0)) return UNSCALED;
-  const r = el.getBoundingClientRect();
+  const r = box.getBoundingClientRect();
   const x = ow > 0 && r.width > 0 ? r.width / ow : 1;
   const y = oh > 0 && r.height > 0 ? r.height / oh : 1;
   return x === 1 && y === 1 ? UNSCALED : { x, y };
@@ -49,8 +76,13 @@ export function observeFit(
   onView: (view: View) => void,
 ): () => void {
   const report = (w: number, h: number) => onView(fitView(viewport, { w, h }, mode));
-  const box = frame as HTMLElement;
-  report(box.clientWidth ?? 0, box.clientHeight ?? 0);
+  const style = frame.ownerDocument.defaultView?.getComputedStyle(frame);
+  const content = (client: number, start = '', end = '') =>
+    Math.max(0, client - (pixels(start) || 0) - (pixels(end) || 0));
+  report(
+    content(frame.clientWidth, style?.paddingLeft, style?.paddingRight),
+    content(frame.clientHeight, style?.paddingTop, style?.paddingBottom),
+  );
   if (typeof ResizeObserver === 'undefined') return () => {};
   const ro = new ResizeObserver((entries) => {
     const r = entries[0]?.contentRect;

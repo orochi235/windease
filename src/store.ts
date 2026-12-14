@@ -488,6 +488,7 @@ export class Store {
     if (this.turning.delete(id)) trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
     this.nodesMap.delete(id);
     this.publisher.markDirty(id, { bypass: true });
+    if (membership) this.publisher.joinStructuralChanges([id, membership.parentId]);
     this.publisher.markGlobalsDirty();
     if (this.focusedIdValue === id) this.focusedIdValue = null;
   }
@@ -567,6 +568,7 @@ export class Store {
         childOrder: placeRespectingPins(spliced, id, insertIndex, this.pinnedIndexOf),
       };
     });
+    this.publisher.joinStructuralChanges([id, fromParentId, newParentId]);
     const toIndex =
       this.nodesMap.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
     if (opts?.clearCell || newParentId !== fromParentId || toIndex !== fromIndex) {
@@ -798,6 +800,7 @@ export class Store {
         };
       });
 
+      this.publisher.joinStructuralChanges([...ordered, ...sources, toParentId]);
       const landed = this.nodesMap.get(toParentId)?.container?.childOrder ?? [];
       for (const id of ordered) {
         const from = sourceOf.get(id) as NodeId;

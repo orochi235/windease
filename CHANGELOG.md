@@ -43,6 +43,15 @@ section below.
 
 ### Fixed
 
+- Throttled publication keeps focus ownership, root IDs, and moved children
+  aligned with their published records. Unrelated updates keep their notify
+  window during dwell, and reentrant listeners respect fresh dwell episodes
+  and stagger intervals.
+- DOM helpers measure fractional and SVG handles against the correct CSS
+  scale, and fitting starts from the frame's content box. Trace messages
+  recognize the `zone` alias and run in contexts that deny storage access.
+
+
 - Store unregister now transitions retained lifecycle machines to
   `destroyed`. Repeated show and hide requests are safe, and synchronous
   focus forwarding keeps one focused node. Moving a pane clears stale focus
