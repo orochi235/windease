@@ -41,6 +41,21 @@ function engineWith(s: Store, extra: Partial<DragEngineOptions> = {}): DragEngin
 }
 
 describe('DragEngine — drop intent', () => {
+  it('does not republish a fresh intent for the same cell at the same point', () => {
+    const store = buildStore();
+    const engine = engineWith(store);
+    engine.addDropTarget(asNodeId('z'), {
+      bounds: () => SQUARE,
+      getDropIntent: () => ({ kind: 'cell', cell: { col: 0, row: 0 } }),
+    });
+    engine.tryBegin(asNodeId('p'));
+    engine.updateHoverByPoint(50, 50);
+    const listener = vi.fn();
+    engine.subscribe(listener);
+    engine.updateHoverByPoint(50, 50);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
   it('carries the resolved intent on hover', () => {
     const s = buildStore();
     const e = engineWith(s);
@@ -342,14 +357,22 @@ describe('DragEngine — drop intent', () => {
 
 describe('DragEngine — an inner target ceding to an enclosing split', () => {
   const SPLIT: DropIntent = { kind: 'split', ontoId: 'b', edge: 'end', axis: 'y' };
-  const setup = (inner: Partial<DropTarget>, outer: Partial<DropTarget> = {}) => {
+  const setup = (inner: Partial<DropTarget>, outer: Partial<DropTarget> = {}, enclosed = true) => {
     const s = buildStore();
     const e = engineWith(s);
+    const targetId = enclosed ? asNodeId('inner') : asNodeId('other');
+    if (enclosed) {
+      s.registerNode(
+        createNode({
+          id: targetId,
+          parentId: asNodeId('z'),
+          container: { strategyId: 'strip', config: {} },
+        }),
+      );
+      s.showNode(targetId);
+    }
     e.addDropTarget(asNodeId('z'), target(SPLIT, { splits: true, ...outer }));
-    e.addDropTarget(
-      asNodeId('other'),
-      target({ kind: 'insert', index: 0 }, { depth: () => 1, ...inner }),
-    );
+    e.addDropTarget(targetId, target({ kind: 'insert', index: 0 }, { depth: () => 1, ...inner }));
     e.tryBegin(asNodeId('p'));
     e.updateHoverByPoint(50, 50);
     return e.state()?.hover;
@@ -362,12 +385,12 @@ describe('DragEngine — an inner target ceding to an enclosing split', () => {
   });
 
   it('keeps the hover where the inner target does not cede', () => {
-    expect(setup({ cedes: () => false })?.targetId).toBe('other');
-    expect(setup({})?.targetId).toBe('other');
+    expect(setup({ cedes: () => false })?.targetId).toBe('inner');
+    expect(setup({})?.targetId).toBe('inner');
   });
 
   it('never takes the hover from an inner target that splits itself', () => {
-    expect(setup({ cedes: () => true, splits: true })?.targetId).toBe('other');
+    expect(setup({ cedes: () => true, splits: true })?.targetId).toBe('inner');
   });
 
   it('leaves the hover inside when the enclosing target asks for no split there', () => {
@@ -375,7 +398,11 @@ describe('DragEngine — an inner target ceding to an enclosing split', () => {
       { cedes: () => true },
       { getDropIntent: () => ({ kind: 'insert', index: 1 }) },
     );
-    expect(hover?.targetId).toBe('other');
+    expect(hover?.targetId).toBe('inner');
+  });
+
+  it('keeps a ceded drop away from unrelated overlapping targets', () => {
+    expect(setup({ cedes: () => true }, {}, false)?.targetId).toBe('other');
   });
 });
 

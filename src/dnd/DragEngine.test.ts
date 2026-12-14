@@ -100,6 +100,8 @@ describe('DragEngine', () => {
     zone(s, 'z2', 'exactly-two');
     panel(s, 'a', 'z2');
     panel(s, 'b', 'z2');
+    s.showNode(asNodeId('a'));
+    s.showNode(asNodeId('b'));
     panel(s, 'p', 'z1');
     const e = new DragEngine(s, {
       getStrategy: (id) => (id === 'exactly-two' ? exactlyTwoStrategy : undefined),
@@ -363,6 +365,18 @@ describe('DragEngine — a hovered target that goes away', () => {
 });
 
 describe('DragEngine — drop re-checks the verdict', () => {
+  it('leaves the item in place when a subscriber cancels during the release sample', () => {
+    const s = buildStore();
+    const e = new DragEngine(s);
+    e.addDropTarget(asNodeId('z2'), at(SQUARE));
+    e.tryBegin(asNodeId('p'));
+    e.subscribe((state) => {
+      if (state?.hover) e.cancel();
+    });
+    e.drop({ x: 50, y: 50 });
+    expect(s.getContainerView(asNodeId('z1'))?.childOrder).toEqual(['p']);
+  });
+
   it('refuses a drop the target stopped accepting since the last sample', () => {
     const log = captureTrace('dnd');
     const s = buildStore();
@@ -373,6 +387,7 @@ describe('DragEngine — drop re-checks the verdict', () => {
     e.updateHoverByPoint(50, 50);
     expect(e.state()?.hover?.accepted).toBe(true);
     panel(s, 'q', 'z2');
+    s.showNode(asNodeId('q'));
     e.drop();
     expect(s.getContainerView(asNodeId('z2'))?.childOrder).toEqual(['q']);
     expect(log.matching(/cancel \(rejected\)/)).toHaveLength(1);

@@ -69,8 +69,7 @@ function domRectToRect(r: DOMRect): Rect {
  *
  * The hit-test both `<Container>` and the declarative presets run: harvest the
  * direct chrome children, drop the dragged node from the list, infer the axis,
- * and resolve. A host element publishing no `data-node-container` harvests its
- * grandchildren too — see `childRectsForContainer`.
+ * and resolve.
  */
 export function useDropIntentTarget(
   parentId: NodeId,
@@ -137,6 +136,11 @@ export function useDropIntentTarget(
         const axis: 'x' | 'y' =
           declaredAxis ?? (isFlow ? axisFromRects(filtered) : strategyId === 'strip' ? 'x' : 'y');
         const mapped = filtered.map((r) => ({ id: r.id, rect: domRectToRect(r.rect) }));
+        // Strip children keep their DOM order through a raise, while layout
+        // places them in the new order. Midpoint scanning needs that order.
+        if (strategyId === 'strip' && !dropIntent) {
+          mapped.sort((a, b) => a.rect[axis] - b.rect[axis]);
+        }
         const drawn = mapped.map((r) => r.id);
         const visibleIndex = (seam: number): number => {
           const index = visibleSeamOf(store, parentId, sourceId, drawn, seam);

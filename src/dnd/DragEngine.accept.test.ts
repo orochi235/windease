@@ -44,6 +44,7 @@ function fullStore(): Store {
     s.registerNode(
       createNode({ kind: 'panel', focus: true, id: asNodeId(p), parentId: asNodeId(parent) }),
     );
+    s.showNode(asNodeId(p));
   }
   return s;
 }
@@ -262,6 +263,7 @@ describe('DragEngine — the items canAccept sees', () => {
           ...(span ? { placement: { span } } : {}),
         }),
       );
+      s.showNode(asNodeId(id));
     }
     return s;
   }
@@ -315,7 +317,6 @@ describe('DragEngine — the items canAccept sees', () => {
 
   it('leaves out hidden children, as layout does', () => {
     const s = spannedStore();
-    s.showNode(asNodeId('b'));
     s.hideNode(asNodeId('b'));
     const [items] = probe(s, 'p');
     expect(items?.map((i) => i.id)).toEqual(['a', 'p']);
@@ -411,6 +412,7 @@ describe('DragEngine — config.accepts', () => {
       s.registerNode(
         createNode({ kind, focus: true, id: asNodeId(id), parentId: asNodeId(parent) }),
       );
+      s.showNode(asNodeId(id));
     }
     return s;
   }
@@ -459,8 +461,13 @@ describe('DragEngine — config.accepts', () => {
 
   it('max counts only visible children', () => {
     const s = acceptsStore({ max: 2 });
-    s.showNode(asNodeId('b'));
     s.hideNode(asNodeId('b'));
+    expect(hover(s, 'p')).toBe(true);
+  });
+
+  it('leaves capacity for a drop when another child has never been shown', () => {
+    const s = acceptsStore({ max: 3 });
+    s.registerNode(createNode({ id: asNodeId('mounted'), parentId: asNodeId('z2') }));
     expect(hover(s, 'p')).toBe(true);
   });
 

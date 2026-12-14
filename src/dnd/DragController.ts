@@ -102,8 +102,8 @@ export class DragController {
    */
   readonly splitConfig: Record<string, unknown> | undefined;
   private readonly engine: DragEngine;
-  private readonly elements = new Map<NodeId, Element>();
-  private stamped: NodeId | null = null;
+  private readonly elements = new Map<NodeId, { el: Element }[]>();
+  private stamped: Element | null = null;
   private unbindEscape: (() => void) | null = null;
   private unbindRelease: (() => void) | null = null;
   /** The pointer that began the drag, when the host said which. The safety
@@ -155,10 +155,13 @@ export class DragController {
   }
 
   registerDropTarget(id: NodeId, el: Element, options?: DropTargetOptions): () => void {
-    const below = this.elements.get(id);
-    this.elements.set(id, el);
+    const layers = this.elements.get(id) ?? [];
+    const registration = { el };
+    layers.push(registration);
+    this.elements.set(id, layers);
     const off = this.engine.addDropTarget(id, {
       bounds: () => rectOf(el),
+      scale: () => elementScale(el),
       depth: () => ancestorDepth(el),
       ...(options?.acceptPolicy ? { acceptPolicy: options.acceptPolicy } : {}),
       ...(options?.getInsertionIndex ? { getInsertionIndex: options.getInsertionIndex } : {}),
@@ -174,27 +177,25 @@ export class DragController {
               by: (dx: number, dy: number) => {
                 const box = options.scrollEl as Element;
                 const local = toLayoutDelta(dx, dy, elementScale(box));
+                const left = box.scrollLeft;
+                const top = box.scrollTop;
                 box.scrollLeft += local.dx;
                 box.scrollTop += local.dy;
+                return box.scrollLeft !== left || box.scrollTop !== top;
               },
               ...(options.edgeScroll ? { options: options.edgeScroll } : {}),
             },
           }
         : {}),
     });
+    this.reflectHover(this.engine.state());
     return () => {
-      // An earlier registration for this id is still standing: hand it back.
-      if (this.elements.get(id) === el) {
-        if (below && below !== el) this.elements.set(id, below);
-        else this.elements.delete(id);
-      }
-      // The element may stay mounted after it stops being a target, and would
-      // keep painting as one.
-      if (this.elements.get(id) !== el) {
-        el.removeAttribute('data-drop-target');
-        el.removeAttribute('data-drop-rejected');
-      }
+      const at = layers.indexOf(registration);
+      if (at < 0) return;
+      layers.splice(at, 1);
+      if (layers.length === 0) this.elements.delete(id);
       off();
+      this.reflectHover(this.engine.state());
     };
   }
 
@@ -224,8 +225,8 @@ export class DragController {
     this.engine.updateHoverByPoint(x, y);
   }
 
-  drop(): void {
-    this.engine.drop();
+  drop(point?: Point): void {
+    this.engine.drop(point);
   }
 
   cancel(reason: DragCancelReason = 'outside'): void {
@@ -236,15 +237,13 @@ export class DragController {
    *  so CSS can paint affordances. Clears them on hover-leave / drop / cancel. */
   private reflectHover(state: DragState | null): void {
     const next = state?.hover ?? null;
-    if (this.stamped !== null && this.stamped !== next?.targetId) {
-      const prev = this.elements.get(this.stamped);
-      prev?.removeAttribute('data-drop-target');
-      prev?.removeAttribute('data-drop-rejected');
+    const el = next ? (this.elements.get(next.targetId)?.at(-1)?.el ?? null) : null;
+    if (this.stamped !== null && this.stamped !== el) {
+      this.stamped.removeAttribute('data-drop-target');
+      this.stamped.removeAttribute('data-drop-rejected');
     }
-    this.stamped = next?.targetId ?? null;
-    if (!next) return;
-    const el = this.elements.get(next.targetId);
-    if (!el) return;
+    this.stamped = el;
+    if (!next || !el) return;
     el.setAttribute(next.accepted ? 'data-drop-target' : 'data-drop-rejected', 'true');
     el.removeAttribute(next.accepted ? 'data-drop-rejected' : 'data-drop-target');
   }
@@ -256,10 +255,10 @@ export class DragController {
    *  the controller permanently active — ghost stuck, future drags rejected. */
   private bindWindowUp(): void {
     this.unbindRelease ??= watchRelease(this.pointerId, {
-      up: () => {
+      up: (event) => {
         if (!this.state()) return;
         trace('dnd', 'window pointerup safety net fired — dispatching drop');
-        this.drop();
+        this.drop({ x: event.clientX, y: event.clientY });
       },
       // The browser took the pointer away (a scroll, a system gesture), which
       // the user did not mean as a release, so nothing commits.

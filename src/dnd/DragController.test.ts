@@ -146,6 +146,8 @@ describe('DragController', () => {
         parentId: asNodeId('z1'),
       }),
     );
+    s.showNode(asNodeId('a'));
+    s.showNode(asNodeId('b'));
     const getStrategy = (sid: string): LayoutStrategy<unknown, string, unknown> | undefined =>
       sid === 'exactly-two' ? exactlyTwoStrategy : undefined;
     const c = new DragController(s, getStrategy);
@@ -322,7 +324,7 @@ function stubWindow(): EventTarget {
 }
 
 function pointer(type: string, pointerId: number): Event {
-  return Object.assign(new Event(type), { pointerId });
+  return Object.assign(new Event(type), { pointerId, clientX: 50, clientY: 50 });
 }
 
 /** p in z1, dragged over z2 and hovering it, accepted. */
