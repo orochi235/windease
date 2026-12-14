@@ -56,6 +56,17 @@ describe('gridStrategy — overflowMode', () => {
     expect(out.overflow).toBeUndefined();
   });
 
+  it('rechecks the retained row floors when a taller lower row is withheld', () => {
+    const panes = [20, 20, 80].map((h, index) => ({
+      id: String(index),
+      hints: { minSize: { w: 0, h } },
+    }));
+    const out = run(panes, { cols: 1, overflowMode: 'unplaced' });
+    expect([...out.placements.keys()]).toEqual(['0', '1']);
+    expect(out.placements.get('1')).toMatchObject({ y: 50, h: 50 });
+    expect(out.unplaced).toEqual(['2']);
+  });
+
   it('withholds spans crossing the row cutoff', () => {
     const out = run([{ id: 'span', placement: { span: { rows: 3 } } }], {
       cols: 2,

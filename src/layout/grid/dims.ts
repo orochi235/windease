@@ -2,6 +2,7 @@ import { WindeaseError } from '../../errors.js';
 import type { LayoutItem, Size } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import { readCount } from '../capacity.js';
+import { placementOf } from '../placement-of.js';
 import { explicitCell, wholeSpan } from './cells.js';
 import type { GridConfig } from './config.js';
 
@@ -74,14 +75,17 @@ export function requestedArea(
   items: LayoutItem[],
   colLimit: number | undefined,
   rowCap: number | undefined,
-  clipCells = false,
+  clipCells: boolean | 'compact' = false,
 ): number {
   let sum = 0;
   for (const item of items) {
-    const span = item.placement?.span;
+    const span = placementOf(item).span;
     const at = clipCells ? explicitCell(item) : undefined;
     const width = colLimit === undefined ? undefined : Math.max(0, colLimit - (at?.col ?? 0));
-    const height = rowCap === undefined ? undefined : Math.max(0, rowCap - (at?.row ?? 0));
+    const height =
+      rowCap === undefined
+        ? undefined
+        : Math.max(0, rowCap - (clipCells === 'compact' ? 0 : (at?.row ?? 0)));
     if (width === 0 || height === 0) continue;
     sum +=
       wholeSpan(span?.cols, width, item.id, 'cols') *
@@ -173,5 +177,8 @@ export function fitsCapacity(cfg: GridConfig, items: LayoutItem[]): boolean {
   // ignoring row-wrap fragmentation. `canAccept` runs on every drag
   // pointermove and can't afford a full reservation pack; `layout()` still
   // pushes anything that doesn't actually fit to `unplaced`.
-  return requestedArea(items, colLimit, rowCap, true) <= colLimit * rowCap;
+  return (
+    requestedArea(items, colLimit, rowCap, cfg.compact === 'up' ? 'compact' : true) <=
+    colLimit * rowCap
+  );
 }

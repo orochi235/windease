@@ -27,6 +27,34 @@ describe('grid cell capacity', () => {
     expect([...out.placements.keys()]).toEqual(['pin']);
   });
 
+  it('reuses a reserved capacity slot when the flowing pin cannot fit', () => {
+    const out = gridStrategy.layout({
+      items: [
+        { id: 'a', placement: { cell: { col: 0, row: 0 } } },
+        { id: 'b', placement: { cell: { col: 1, row: 1 } } },
+        { id: 'blocked', placement: { pinned: 2, span: { cols: 2, rows: 2 } } },
+      ],
+      container: { w: 200, h: 100 },
+      state: undefined,
+      options: { rows: 2, cell: { w: 100 }, maxItems: 2 },
+    });
+    expect([...out.placements.keys()]).toEqual(['a', 'b']);
+    expect(out.unplaced).toEqual(['blocked']);
+  });
+
+  it('reserves a legacy meta span through layout and capacity checks', () => {
+    const wide: LayoutItem = { id: 'wide', meta: { span: { cols: 2 } } };
+    const out = gridStrategy.layout({
+      items: [wide, { id: 'next' }],
+      container: { w: 300, h: 100 },
+      state: undefined,
+      options: { cols: 3 },
+    });
+    expect(out.placements.get('wide')).toMatchObject({ x: 0, w: 200 });
+    expect(out.placements.get('next')?.x).toBe(200);
+    expect(gridStrategy.canAccept?.([wide, { id: 'next' }], { cols: 2, maxRows: 1 })).toBe(false);
+  });
+
   it('gives the contested cell to the earlier child before considering capacity', () => {
     const items = [cell('first'), cell('pin', 1)];
     const out = gridStrategy.layout({
