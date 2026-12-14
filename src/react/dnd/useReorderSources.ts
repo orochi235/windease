@@ -56,7 +56,7 @@ function isReorderGrip(
   mode: true | 'handle' | undefined,
 ): boolean {
   if (
-    !(target instanceof (wrapper.ownerDocument.defaultView?.Element ?? Element)) ||
+    !(target instanceof (wrapper.ownerDocument?.defaultView?.Element ?? Element)) ||
     target.closest('[data-windease-reorder]') !== wrapper
   )
     return false;
@@ -70,7 +70,7 @@ function isReorderGrip(
 
 /** An implicit grip inside an explicit handle belongs to its own reorder source. */
 export function isNestedReorderGrip(target: EventTarget, outer: Element): boolean {
-  if (!(target instanceof (outer.ownerDocument.defaultView?.Element ?? Element))) return false;
+  if (!(target instanceof (outer.ownerDocument?.defaultView?.Element ?? Element))) return false;
   const source = target.closest('[data-windease-reorder]');
   if (!source || source === outer || !outer.contains(source)) return false;
   const mode = source.getAttribute('data-windease-reorder');
@@ -130,7 +130,7 @@ export function useReorderSources(
           e.pointerType === 'touch' &&
           !touchScroll &&
           mode === 'handle' &&
-          target instanceof (currentTarget.ownerDocument.defaultView?.Element ?? Element) &&
+          target instanceof (currentTarget.ownerDocument?.defaultView?.Element ?? Element) &&
           target.closest('[data-windease-reorder]') === currentTarget &&
           within(target, EDITABLE, currentTarget) &&
           ownHandle(target, currentTarget)

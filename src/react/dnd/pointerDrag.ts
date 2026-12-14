@@ -72,7 +72,7 @@ export function trackPress(
   options?: TrackPressOptions,
 ): () => void {
   const targetWindow =
-    start.currentTarget?.ownerDocument.defaultView ??
+    start.currentTarget?.ownerDocument?.defaultView ??
     (typeof window === 'undefined' ? undefined : window);
   if (!targetWindow) return () => {};
   let begun = false;

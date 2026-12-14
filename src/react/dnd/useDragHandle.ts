@@ -92,7 +92,7 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
       )
         return;
       const grip =
-        e.target instanceof (e.currentTarget.ownerDocument.defaultView?.Element ?? Element)
+        e.target instanceof (e.currentTarget.ownerDocument?.defaultView?.Element ?? Element)
           ? e.target.closest('[data-windease-drag-handle]')
           : null;
       if (grip && grip !== e.currentTarget && e.currentTarget.contains(grip)) return;
