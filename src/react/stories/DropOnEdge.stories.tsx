@@ -1,7 +1,7 @@
 export default { title: 'Drop on edge' };
 
 import type { Story } from '@ladle/react';
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { asNodeId, createNode, type NodeId, Store, stripStrategy } from '../../index.js';
 import {
   type ChromeMap,
@@ -89,17 +89,26 @@ type PreviewMode = (typeof PREVIEW_MODES)[number];
 export const SplitOnDrop: Story = () => {
   const store = useMemo(() => makeStore(), []);
   const [mode, setMode] = useState<PreviewMode>('layout');
+  const modeGroup = useId();
 
   const chrome: ChromeMap = useMemo(
     () => ({
-      panel: ({ node }) => (
-        <DragHandle nodeId={node.id} className="doe-panel">
-          <header className="doe-panel__title" data-testid={`pane-${node.id}`}>
-            {String(node.meta?.title ?? node.id)}
-          </header>
-          <div className="doe-panel__body">Drop me on a pane's top or bottom edge.</div>
-        </DragHandle>
-      ),
+      panel: ({ node }) => {
+        const parentId = node.membership?.parentId;
+        const cfg =
+          parentId === undefined
+            ? undefined
+            : (store.getNode(parentId)?.container?.config as { axis?: 'x' | 'y' } | undefined);
+        const edges = cfg?.axis === 'y' ? 'left or right' : 'top or bottom';
+        return (
+          <DragHandle nodeId={node.id} className="doe-panel">
+            <header className="doe-panel__title" data-testid={`pane-${node.id}`}>
+              {String(node.meta?.title ?? node.id)}
+            </header>
+            <div className="doe-panel__body">Drop on the {edges} edge to split.</div>
+          </DragHandle>
+        );
+      },
       group: ({ node }) => (
         <div className="doe-group" data-testid={`group-${node.id}`}>
           <Container
@@ -112,7 +121,7 @@ export const SplitOnDrop: Story = () => {
         </div>
       ),
     }),
-    [mode],
+    [mode, store],
   );
 
   return (
@@ -136,7 +145,7 @@ export const SplitOnDrop: Story = () => {
               <label key={m} className="doe-modes__option">
                 <input
                   type="radio"
-                  name="splitPreview"
+                  name={modeGroup}
                   value={m}
                   checked={mode === m}
                   onChange={() => setMode(m)}
@@ -151,7 +160,8 @@ export const SplitOnDrop: Story = () => {
             <p>
               Drag a pane by its header onto the <b>top or bottom edge</b> of another: that pane's
               slot becomes a two-pane column holding both. Drop near a <b>left or right</b> edge
-              instead and it inserts beside it, as it always did.
+              instead to insert beside it. Inside a column the directions swap, so the
+              <b> left or right</b> edge splits the pane and the <b>top or bottom</b> edge inserts.
             </p>
             <p>
               The shaded band shows which half the drop would take. Under <code>layout</code>, the

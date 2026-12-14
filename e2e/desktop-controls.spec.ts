@@ -25,6 +25,14 @@ test.describe('desktop window controls', () => {
     await expect(node(page, 'mail')).toBeHidden();
   });
 
+  test('a shaded window can be closed without restoring its body', async ({ page }) => {
+    await openStory(page, `${STORY}&arg-onClose=confirm`);
+    await page.getByRole('button', { name: 'minimize mail' }).click();
+    await page.getByRole('button', { name: 'close mail' }).click();
+    await page.getByTestId('confirm-mail').getByRole('button', { name: 'Close' }).click();
+    await expect(node(page, 'mail')).toBeHidden();
+  });
+
   test('close works from the keyboard', async ({ page }) => {
     await openStory(page, STORY);
     await page.getByRole('button', { name: 'close notes' }).focus();

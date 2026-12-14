@@ -199,6 +199,13 @@ test.describe('duel board', () => {
     await expect(page.getByTestId('xb-pile-graveyard')).toBeVisible();
   });
 
+  test('the library retains every card not dealt to an opening band', async ({ page }) => {
+    const library = page.getByTestId('xb-pile-library');
+    await expect(library).toContainText('299');
+    await draw(page, 3);
+    await expect(library).toContainText('296');
+  });
+
   test('the table recedes: a far band draws its cards smaller than a near one', async ({
     page,
   }) => {
@@ -240,6 +247,18 @@ test.describe('duel board', () => {
     await page.mouse.move(rail.x, rail.y, { steps: 8 });
     await page.mouse.up();
     await expect.poll(() => bandUnder(page, 'your-hand-2')).toBe('your-hand');
+  });
+
+  test('an overflowing hand does not accept a card over the pile rail', async ({ page }) => {
+    await draw(page, 30);
+    const id = 'your-field-0';
+    await hoverCard(page, id);
+    const dock = await settledBox(page.getByTestId('xb-hand-dock'));
+    const rail = await settledBox(page.locator('.xb-rail'));
+    await page.mouse.down();
+    await page.mouse.move(rail.x + rail.w / 2, dock.y + dock.h / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(() => bandUnder(page, id)).toBe('your-field');
   });
 
   test('a turned card swaps its footprint rather than growing square', async ({ page }) => {
@@ -478,6 +497,21 @@ test.describe('duel board', () => {
     await expect(total).toHaveText('1');
   });
 
+  test('two fast clicks on the same land credit mana once', async ({ page }) => {
+    await card(page, 'your-land-0').evaluate((button) => {
+      (button as HTMLButtonElement).click();
+      (button as HTMLButtonElement).click();
+    });
+    await expect(page.getByTestId('xb-mana-total')).toHaveText('1');
+  });
+
+  test('a costed unit cannot leave the hand without mana', async ({ page }) => {
+    const { id } = await affordableInHand(page, 100);
+    await dragOnto(page, id, 'your-field');
+    await expect.poll(() => bandUnder(page, id)).toBe('your-hand');
+    await expect(page.getByTestId('xb-mana-total')).toHaveText('0');
+  });
+
   test('playing a card from hand spends its cost', async ({ page }) => {
     const before = await tapAllLands(page);
     const { id, cost } = await affordableInHand(page, before);
@@ -498,6 +532,7 @@ test.describe('duel board', () => {
     const host = centerOf(await settledBox(card(page, hostId)));
     await page.mouse.down();
     await page.mouse.move(host.x, host.y, { steps: 8 });
+    await expect(band(page, 'opp-field').locator('.xb-card__auras--live')).toHaveCount(0);
     await page.mouse.up();
 
     // It now belongs to the creature, and is drawn as a tab rather than a card.
@@ -515,6 +550,15 @@ test.describe('duel board', () => {
 
     // And it is no longer a card in the hand.
     await expect(page.getByTestId(`xb-card-${auraId}`)).toHaveCount(0);
+
+    const tab = centerOf(await settledBox(page.getByTestId(`xb-aura-${auraId}`)));
+    const dock = centerOf(await settledBox(page.getByTestId('xb-hand-dock')));
+    await page.mouse.move(tab.x, tab.y);
+    await page.mouse.down();
+    await page.mouse.move(dock.x, dock.y, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(() => bandUnder(page, auraId)).toBe('your-hand');
+    await expect.poll(() => bandUnder(page, hostId)).toBe('your-field');
   });
 
   test('a unit does not swallow a drop meant for the row it stands in', async ({ page }) => {
@@ -536,6 +580,15 @@ test.describe('duel board', () => {
     const onTable = await card(page, 'your-hand-0').locator('.xb-card__name').innerText();
     expect(name).toBe(onTable);
 
+    await page.keyboard.press('Tab');
+    const dialog = page.getByTestId('xb-lightbox');
+    await expect
+      .poll(() =>
+        dialog.evaluate(
+          (el) => el.contains(document.activeElement) || document.activeElement === document.body,
+        ),
+      )
+      .toBe(true);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('xb-lightbox')).toHaveCount(0);
   });

@@ -809,11 +809,22 @@
   position: fixed;
   inset: 0;
   z-index: 50;
-  display: grid;
-  place-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
   background: #06100bd9;
   backdrop-filter: blur(2px);
   cursor: zoom-out;
+}
+
+.xb-lightbox[open] {
+  display: grid;
+  place-items: center;
 }
 
 /* The scrim is the close button, sitting behind the card it dims. */
@@ -987,14 +998,22 @@
  * a card could not be put back. The cards overflow it upward and stay visible,
  * because the surface is what clips, not this.
  */
-.xb-hand-dock {
+.xb-hand-dock,
+.xb-hand-target {
   position: absolute;
   /* Held off the floor by the depth `bow` dips the outer cards to. Sitting on
      it, the ends of the fan hang below the surface and are clipped by the one
      edge a scroller cannot spill past. */
   inset: auto 0 var(--xb-hand-dip, 22px) 0;
   height: var(--xb-hand-dock-h, 216px);
+}
+
+.xb-hand-dock {
   pointer-events: auto;
+}
+
+.xb-hand-target {
+  pointer-events: none;
 }
 
 .xb-hand-surface .xb-card-drag,
