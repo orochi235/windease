@@ -110,12 +110,13 @@ export function flipResult(
 
 export function flipEvent(e: LayoutEvent, m: Mirror | null, c: Size): LayoutEvent {
   if (!m) return e;
-  const { dx, dy, point, grabOffset, grabRatio } = e.payload;
+  const { dx, dy, point, rawPoint, grabOffset, grabRatio } = e.payload;
   const payload = {
     ...e.payload,
     ...(dx !== undefined ? { dx: m.x ? -dx : dx } : {}),
     ...(dy !== undefined ? { dy: m.y ? -dy : dy } : {}),
     ...(point ? { point: flipPoint(point, m, c) } : {}),
+    ...(rawPoint ? { rawPoint: flipPoint(rawPoint, m, c) } : {}),
     ...(grabOffset
       ? {
           grabOffset: {

@@ -752,7 +752,7 @@ function invertEvent(
   mapped?: WarpFrames,
   affordance?: Affordance,
 ): LayoutEvent {
-  const { point, dx, dy, grabOffset } = event.payload;
+  const { point, rawPoint, dx, dy, grabOffset } = event.payload;
   const at: PassArgs = { ...args, pointer: args.pointer ?? event.layoutPointer };
   const innerPointer = pointersFor(passes, at.pointer, at)[0];
   const forwarded = innerPointer ? { ...event, layoutPointer: innerPointer } : event;
@@ -787,6 +787,7 @@ function invertEvent(
     if (dx !== undefined || Math.abs(to.x - from.x) > 1e-9) payload.dx = to.x - from.x;
     if (dy !== undefined || Math.abs(to.y - from.y) > 1e-9) payload.dy = to.y - from.y;
   }
+  if (rawPoint) payload.rawPoint = invertPoint(passes, rawPoint, at);
   return { ...forwarded, payload };
 }
 

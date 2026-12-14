@@ -454,6 +454,8 @@ export interface LayoutEvent {
     dx?: number;
     dy?: number;
     point?: { x: number; y: number };
+    /** Pointer before translating it to a displaced sticky affordance’s track. */
+    rawPoint?: { x: number; y: number };
     /** Offset from the affordance's center at the initial grab. */
     grabOffset?: { x: number; y: number };
     /** Pointer position as a fraction of the dragged child's initial rect. */

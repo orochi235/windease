@@ -56,6 +56,10 @@ section below.
   child that does not fit. If the inner strategy sorts items, page boundaries
   can change.
 
+- Floating panes snap to the pane under the pointer when dragged away from a
+  scrolled sticky pane. Sticky drag events can provide
+  `LayoutEvent.payload.rawPoint` before the pointer is adjusted to the track.
+
 ## 2.6.0
 
 - Workspace seams that size the same root share their resize limits and locks.

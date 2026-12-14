@@ -96,7 +96,7 @@ describe('grid gutters in the React layer', () => {
       {
         affordanceId: 'track-x-0',
         kind: 'drag',
-        payload: { dx: 1, dy: 0, point: { x: 101, y: 5 } },
+        payload: { dx: 1, dy: 0, point: { x: 101, y: 5 }, rawPoint: { x: 221, y: 5 } },
       },
     ]);
   });

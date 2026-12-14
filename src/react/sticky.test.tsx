@@ -315,7 +315,12 @@ it('forwards a custom sticky seam drag with its write set and unscrolled coordin
     {
       affordanceId: 'resize-x-sticky',
       kind: 'drag',
-      payload: { dx: 2, point: { x: 102, y: 20 }, grabOffset: { x: 0, y: 0 } },
+      payload: {
+        dx: 2,
+        point: { x: 102, y: 20 },
+        rawPoint: { x: 177, y: 20 },
+        grabOffset: { x: 0, y: 0 },
+      },
     },
     written,
   );

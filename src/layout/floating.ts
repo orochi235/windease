@@ -1,5 +1,6 @@
 import type {
   Affordance,
+  LayoutEvent,
   LayoutItem,
   LayoutResult,
   LayoutStrategy,
@@ -230,13 +231,14 @@ function paneAt(point: Point, panes: ReadonlyMap<string, Rect>): string | undefi
 function dragFill(
   item: LayoutItem,
   place: FloatingPlacement,
-  { dx, dy, point, grabRatio }: { dx: number; dy: number; point?: Point; grabRatio?: Point },
+  { dx, dy, point, rawPoint, grabRatio }: LayoutEvent['payload'] & { dx: number; dy: number },
   ctx: { container: Size; inset: number; panes: ReadonlyMap<string, Rect> },
 ): FloatingPlacement {
   const size = sizeOf(item);
   const shown = rectOf(item, place, ctx.container, ctx.inset, ctx.panes, true);
   const filled = place.fill !== undefined && ctx.panes.has(place.fill);
-  let hit = point;
+  let hit = rawPoint ?? point;
+  let panes = ctx.panes;
   let free: Point;
   let fillNudge: Point | undefined;
   if (point) {
@@ -244,7 +246,18 @@ function dragFill(
       x: shown.w > 0 ? (point.x - dx - shown.x) / shown.w : 0,
       y: shown.h > 0 ? (point.y - dy - shown.y) / shown.h : 0,
     };
-    free = { x: point.x - ratio.x * size.w, y: point.y - ratio.y * size.h };
+    const origin = rawPoint ?? point;
+    free = { x: origin.x - ratio.x * size.w, y: origin.y - ratio.y * size.h };
+    const filledPane = place.fill === undefined ? undefined : panes.get(place.fill);
+    if (rawPoint && filledPane && place.fill !== undefined) {
+      // The filled pane and its handle share the same sticky displacement.
+      // Compare the displayed pane with the unshifted pointer.
+      panes = new Map(panes).set(place.fill, {
+        ...filledPane,
+        x: filledPane.x + rawPoint.x - point.x,
+        y: filledPane.y + rawPoint.y - point.y,
+      });
+    }
   } else if (filled) {
     fillNudge = { x: (place.fillNudge?.x ?? 0) + dx, y: (place.fillNudge?.y ?? 0) + dy };
     hit = { x: shown.x + shown.w / 2 + fillNudge.x, y: shown.y + shown.h / 2 + fillNudge.y };
@@ -253,7 +266,7 @@ function dragFill(
     free = { x: shown.x + dx, y: shown.y + dy };
   }
   const next = clampToContainer(free, size, ctx.container);
-  const pane = paneAt(hit ?? { x: next.x + size.w / 2, y: next.y + size.h / 2 }, ctx.panes);
+  const pane = paneAt(hit ?? { x: next.x + size.w / 2, y: next.y + size.h / 2 }, panes);
   const placed: FloatingPlacement = { ...next, anchor: null };
   if (pane !== undefined) placed.fill = pane;
   if (fillNudge && pane === place.fill) placed.fillNudge = fillNudge;
