@@ -45,8 +45,10 @@ export interface ZoomRecord {
     x: number;
     y: number;
     size: { w?: number; h?: number } | null;
-    /** Restore this window's place in the cascade by clearing its coordinates. */
+    /** Restore this window's place in the cascade. */
     cascaded?: true;
+    /** Stored axes of a cascaded window that was only partially positioned. */
+    coordinates?: Partial<Pick<Rect, 'x' | 'y'>>;
   };
 }
 
@@ -152,8 +154,8 @@ export function iconRestore(item: LayoutItem, rect: Rect): Affordance {
   return controlBox('minimize', item, rect, true);
 }
 
-/** One square box per control, `handleSize` on a side, packed against the
- *  band's start or end in listed order. */
+/** One square box per control, `handleSize` on a side, packed in listed order
+ *  against the band's start or end after reserving live resize corners. */
 export function controlAffordances(
   item: LayoutItem,
   rect: Rect,
@@ -161,11 +163,17 @@ export function controlAffordances(
   cfg: DesktopControlsConfig,
   handleSize: number,
   draggable: boolean,
+  corners: { start: number; end: number },
 ): Affordance[] {
   const list = windowControls(item, cfg);
   if (list.length === 0) return [];
-  const side = Math.min(handleSize, rect.h, rect.w / (list.length + Number(draggable)));
-  const start = cfg.controlsSide === 'start' ? rect.x : rect.x + rect.w - list.length * side;
+  const room = rect.w - corners.start - corners.end;
+  const side = Math.min(handleSize, rect.h, room / (list.length + Number(draggable)));
+  if (side <= 0) return [];
+  const start =
+    cfg.controlsSide === 'start'
+      ? rect.x + corners.start
+      : rect.x + rect.w - corners.end - list.length * side;
   return list.map((control, i) =>
     controlBox(
       control,
@@ -208,11 +216,11 @@ export function dispatchControl(
   }
   const zoomed = zoomOf(placement);
   if (zoomed) {
-    const { x, y, size, cascaded } = zoomed.prior;
+    const { x, y, size, cascaded, coordinates } = zoomed.prior;
     trace('layout', `desktop: ${id} unzoomed to ${cascaded ? 'the cascade' : `${x},${y}`}`);
     const patch: Record<string, unknown> = {
-      x: cascaded ? undefined : x,
-      y: cascaded ? undefined : y,
+      x: cascaded ? coordinates?.x : x,
+      y: cascaded ? coordinates?.y : y,
       size: size ?? undefined,
       [ZOOM_RECORD_KEY]: undefined,
     };
@@ -229,13 +237,21 @@ export function dispatchControl(
   if (!Number.isFinite(size.w) || !Number.isFinite(size.h) || size.w <= 0 || size.h <= 0) return;
   const prior = (placement.size as ZoomRecord['prior']['size'] | undefined) ?? null;
   const { x, y } = placement;
-  const positioned =
-    typeof x === 'number' && Number.isFinite(x) && typeof y === 'number' && Number.isFinite(y);
+  const storedX = typeof x === 'number' && Number.isFinite(x) ? x : undefined;
+  const storedY = typeof y === 'number' && Number.isFinite(y) ? y : undefined;
   const record: ZoomRecord = {
     wrote: { x: 0, y: 0, size },
-    prior: positioned
-      ? { x, y, size: prior }
-      : { x: rect.x, y: rect.y, size: prior, cascaded: true },
+    prior:
+      storedX !== undefined && storedY !== undefined
+        ? { x: storedX, y: storedY, size: prior }
+        : {
+            x: rect.x,
+            y: rect.y,
+            size: prior,
+            cascaded: true,
+            ...(storedX !== undefined ? { coordinates: { x: storedX } } : {}),
+            ...(storedY !== undefined ? { coordinates: { y: storedY } } : {}),
+          },
   };
   const patch: Record<string, unknown> = { x: 0, y: 0, size, [ZOOM_RECORD_KEY]: record };
   if (placement.minimized === true) patch.minimized = undefined;

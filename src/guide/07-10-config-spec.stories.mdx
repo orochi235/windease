@@ -24,7 +24,8 @@ Catches an unknown key, a misspelled enum value, and a string where a number
 belongs. Without it, a typo falls back to the default and the strategy looks like
 it is ignoring a setting for no reason.
 
-Use `'number >= 1'` for a finite numeric key with a minimum of one, such as
+Use `'number > 0'` for strictly positive values that may be fractional, such
+as `columnWidth`. Use `'number >= 1'` for a finite numeric key with a minimum of one, such as
 a column count.
 
 A key that takes one value of a set or a list of them, as a packer's

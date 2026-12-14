@@ -49,6 +49,7 @@ export function oneOrList(values: readonly string[]): ListSpec {
 export type ConfigFieldSpec =
   | 'number'
   | 'number >= 1'
+  | 'number > 0'
   | 'boolean'
   | 'string'
   | 'object'
@@ -138,10 +139,17 @@ function article(word: string): string {
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  if (!isOptionBag(value)) return false;
   const prototype = Object.getPrototypeOf(value);
   return prototype === null || prototype === Object.prototype;
 }
+
+function isOptionBag(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+const validPositiveNumber = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0;
 
 const validMinimumNumber = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) && value >= 1;
@@ -153,7 +161,7 @@ function describe(spec: readonly (string | boolean)[] | string): string {
 }
 
 function hasValidValue(config: unknown, spec: ConfigSpec, key: string): boolean {
-  if (!isPlainObject(config)) return false;
+  if (!isOptionBag(config)) return false;
   // A literal declared key takes precedence over the dotted path syntax
   // used for conflicts forwarded through nested specs.
   const dot = Object.hasOwn(spec, key) ? -1 : key.indexOf('.');
@@ -167,6 +175,7 @@ function hasValidValue(config: unknown, spec: ConfigSpec, key: string): boolean 
       typeof field === 'object' &&
       !Array.isArray(field) &&
       !(field instanceof ListSpec) &&
+      isPlainObject(value) &&
       hasValidValue(value, field as ConfigSpec, key.slice(dot + 1))
     );
   }
@@ -179,6 +188,7 @@ function hasValidValue(config: unknown, spec: ConfigSpec, key: string): boolean 
   if (Array.isArray(field)) return field.includes(value as string | boolean);
   if (typeof field === 'object' || field === 'object') return isPlainObject(value);
   if (field === 'number >= 1') return validMinimumNumber(value);
+  if (field === 'number > 0') return validPositiveNumber(value);
   return typeof value === field && (typeof value !== 'number' || Number.isFinite(value));
 }
 
@@ -205,13 +215,13 @@ function checkKeys(
   conflicts: readonly ConfigConflict[] | undefined,
   prefix: string,
 ): string[] {
-  if (typeof config !== 'object' || config === null || Array.isArray(config)) return [];
+  if (!isOptionBag(config)) return [];
   // Container-level keys belong to the container, not to a nested strategy.
   const top = prefix === '';
   const known = [...Object.keys(spec), ...(top ? CONTAINER_CONFIG_KEYS : [])];
   const problems: string[] = [];
 
-  for (const [name, value] of Object.entries(config as Record<string, unknown>)) {
+  for (const [name, value] of Object.entries(config)) {
     if (value === undefined) continue;
     const key = `${prefix}${name}`;
     const field = Object.hasOwn(spec, name) ? spec[name] : undefined;
@@ -271,10 +281,13 @@ function checkKeys(
       }
       continue;
     }
-    if (field === 'number >= 1') {
-      if (!validMinimumNumber(value)) {
+    if (field === 'number >= 1' || field === 'number > 0') {
+      const positive = field === 'number > 0';
+      const valid = positive ? validPositiveNumber(value) : validMinimumNumber(value);
+      if (!valid) {
+        const range = positive ? 'greater than 0' : 'at least 1';
         problems.push(
-          `${strategyName}: config '${key}' is ${describeValue(value)}, expected a finite number at least 1`,
+          `${strategyName}: config '${key}' is ${describeValue(value)}, expected a finite number ${range}`,
         );
       }
       continue;
@@ -304,7 +317,7 @@ function checkKeys(
       continue;
     }
     if (!set(conflict.key)) continue;
-    const blockers = conflict.when.filter(set);
+    const blockers = conflict.when.filter((key) => !suppressed.has(key) && set(key));
     if (blockers.length > 0) {
       problems.push(
         `${strategyName}: config '${conflict.key}' is ignored when ${list(blockers)} is set`,

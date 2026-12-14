@@ -7,6 +7,7 @@ import { placementOf } from '../placement-of.js';
 import {
   DEFAULT_HANDLE_SIZE,
   DESKTOP_DRAG_PREFIX,
+  DESKTOP_RESIZE_PREFIX,
   type DesktopConfig,
   type DesktopState,
   isOwnAffordance,
@@ -140,9 +141,12 @@ export function composeDesktop<TInner>(
         travel: { x: axes !== 'y', y: axes !== 'x' },
       });
     }
-    if (!minimized) {
-      affordances.push(...resizeAffordances(item, rect, container, cfg, resizeEdges(item, cfg)));
-    }
+    const resize = minimized
+      ? []
+      : resizeAffordances(item, rect, container, cfg, resizeEdges(item, cfg));
+    affordances.push(...resize);
+    const cornerWidth = (edge: 'nw' | 'ne') =>
+      resize.find(({ id }) => id === `${DESKTOP_RESIZE_PREFIX}${edge}:${item.id}`)?.rect.w ?? 0;
     const controls = controlAffordances(
       item,
       rect,
@@ -150,6 +154,7 @@ export function composeDesktop<TInner>(
       cfg,
       handleSize,
       axes !== null && !item.lock?.move,
+      { start: cornerWidth('nw'), end: cornerWidth('ne') },
     );
     affordances.push(...controls);
     overW = Math.max(overW, rect.x + rect.w - container.w);

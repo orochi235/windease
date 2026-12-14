@@ -58,7 +58,13 @@ describe('specFor', () => {
       useHints: false,
       fit: 'width',
     });
-    expect(spec.options).toEqual({ gap: 4, columnWidth: 0 });
+    expect(spec.options).toEqual({ gap: 4 });
+    const fixed = specFor(dataset, packerById('column'), {
+      ...settings,
+      useHints: false,
+      columnWidth: 4.5,
+    });
+    expect(fixed.options).toEqual({ gap: 4, columnWidth: 4.5 });
     expect(spec.fit).toEqual({ kind: 'width', width: 400 });
   });
 });

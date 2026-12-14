@@ -73,7 +73,7 @@ export const columnStrategy: LayoutStrategy<void, string> = {
     sort: PACK_SORT_SPEC,
     rotate: 'boolean',
     overflowMode: PACK_OVERFLOW_MODES,
-    columnWidth: 'number',
+    columnWidth: 'number > 0',
     cols: 'number >= 1',
     justify: ['start', 'center', 'end'],
     pocket: { w: 'number', h: 'number' },

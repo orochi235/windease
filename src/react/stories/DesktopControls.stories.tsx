@@ -10,6 +10,7 @@ import {
   type NodeId,
   Store,
 } from '../../index.js';
+import { DEFAULT_EDGE_SIZE } from '../../layout/desktop/config.js';
 import { type ChromeMap, Container, Provider, StrategyRegistryProvider } from '../index.js';
 import './desktop.css';
 import './desktop-controls.css';
@@ -106,9 +107,13 @@ function chrome(controls: DesktopControl[], side: Args['side']): ChromeMap {
       const own = node.membership?.placement.controls as DesktopControl[] | undefined;
       const lights = own ?? controls;
       const title = String(node.meta?.title ?? node.id);
+      const inset = node.membership?.placement.minimized === true ? 0 : 2 * DEFAULT_EDGE_SIZE;
       return (
         <div className="desktop-window">
-          <header className={`desktop-window__bar stoplights-bar stoplights-bar--${side}`}>
+          <header
+            className={`desktop-window__bar stoplights-bar stoplights-bar--${side}`}
+            style={side === 'start' ? { paddingLeft: inset } : { paddingRight: inset }}
+          >
             <span className="stoplights" aria-hidden="true">
               {lights.map((c) => (
                 <span key={c} className={`stoplight stoplight--${c}`} />
