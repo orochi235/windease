@@ -176,6 +176,8 @@ describe('<Zone splitPreview>', () => {
     const wrapper = container.querySelector(`[data-node="${A}"]`)?.parentElement as HTMLElement;
     expect(wrapper.style.opacity).toBe('0');
     expect(wrapper.getAttribute('data-preview-source')).toBe('true');
+    expect(wrapper.hasAttribute('inert')).toBe(true);
+    expect(wrapper.getAttribute('aria-hidden')).toBe('true');
   });
 
   it("leaves the onto-pane at full size and shades its near half under 'element'", async () => {

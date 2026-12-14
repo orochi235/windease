@@ -5,6 +5,7 @@ import { AffordanceLayer } from '../../affordances.js';
 import { DragHandle } from '../../dnd/DragHandle.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
 import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
+import { useChildren } from '../../hooks.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
 import { ScrollExtent } from '../../measure.js';
 import { useStore } from '../../Provider.js';
@@ -19,6 +20,7 @@ import {
 } from '../../useContainerLayout.js';
 import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
+import { usePresetFlowOrder } from '../layout-hooks.js';
 import { PresetShell } from '../shell/PresetShell.js';
 import { SplitPreview } from '../shell/SplitPreview.js';
 import type { PresetShellProps } from '../shell/types.js';
@@ -35,11 +37,11 @@ export function PanelShell(props: PanelShellProps) {
   const store = useStore();
   const registry = useOptionalStrategyRegistry();
   const initialStrategy = props.container?.strategyId;
+  const live = store.getNodeTruth(props.id);
+  const ownsChildren = props.container !== undefined || live?.container !== undefined;
   const hostsLayout =
     props.hostsLayout ||
-    (!store.getNodeTruth(props.id) &&
-      initialStrategy !== undefined &&
-      registry?.has(initialStrategy) === true);
+    (!live && initialStrategy !== undefined && registry?.has(initialStrategy) === true);
   const ref = useRef<HTMLDivElement | null>(null);
   const measuresOwnBox = props.scrollRef === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
@@ -69,6 +71,8 @@ export function PanelShell(props: PanelShellProps) {
     mode: layout.mode,
     preserveChildBoxes: true,
   };
+  const flowOrder = usePresetFlowOrder(props.id, layout.mode === 'flow', useChildren(props.id));
+  if (flowOrder) layoutInfo.flowOrder = flowOrder;
   if (layout.mode === 'placed') layoutInfo.observeNatural = layout.observeNatural;
   if (layout.channels) layoutInfo.channels = layout.channels;
   if (layout.sticky) {
@@ -83,6 +87,7 @@ export function PanelShell(props: PanelShellProps) {
     ? {
         position: 'relative',
         ...extent,
+        ...(extent ? { overflow: 'visible' } : null),
         ...props.style,
       }
     : props.style;
@@ -91,7 +96,7 @@ export function PanelShell(props: PanelShellProps) {
   return (
     <ResizeGestureContext.Provider value={resizing}>
       <PresetShell
-        provide={props.container ? layoutInfo : undefined}
+        provide={ownsChildren ? layoutInfo : undefined}
         kind="panel"
         id={props.id}
         initialParentId={props.parentId}
@@ -112,7 +117,7 @@ export function PanelShell(props: PanelShellProps) {
       >
         <DragHandle
           nodeId={props.id}
-          ownsChildren={props.container !== undefined}
+          ownsChildren={ownsChildren}
           enabled={props.draggable === true}
         >
           {props.children}

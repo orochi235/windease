@@ -1,7 +1,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, Store, stackStrategy, stripStrategy } from '../index.js';
+import { asNodeId, createNode, Store, stackStrategy, stripStrategy } from '../index.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -17,6 +17,70 @@ const displayed = (el: HTMLElement | null) => {
 };
 
 describe('a child a strategy withheld', () => {
+  it('keeps a rendered imperative tab mounted when the stack withholds it', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Zone
+            id={root}
+            strategyId="stack"
+            viewport={{ w: 200, h: 150 }}
+            renderImperative={(node) => <input data-testid={node.id} />}
+          />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    act(() => {
+      for (const id of [a, b]) {
+        store.registerNode(createNode({ id, parentId: root }));
+        store.showNode(id);
+      }
+      store.setActiveChild(root, a);
+      store.flushNow();
+    });
+    const editor = getByTestId('a') as HTMLInputElement;
+    editor.value = 'draft';
+
+    act(() => {
+      store.setActiveChild(root, b);
+      store.flushNow();
+    });
+    expect(displayed(editor)).toBe(false);
+    expect(editor.isConnected).toBe(true);
+    act(() => {
+      store.setActiveChild(root, a);
+      store.flushNow();
+    });
+    expect(getByTestId('a')).toBe(editor);
+    expect(editor.value).toBe('draft');
+    expect(displayed(editor)).toBe(true);
+  });
+
+  it('does not mount offscreen imperative measurements for a flow Zone', () => {
+    const store = new Store();
+    const root = asNodeId('flow');
+    const renderImperative = vi.fn(() => <p>Offscreen</p>);
+    render(
+      <Provider store={store}>
+        <Zone id={root} hints={{ render: 'flow' }} renderImperative={renderImperative} />
+      </Provider>,
+    );
+    const child = asNodeId('sized');
+    act(() => {
+      store.registerNode(
+        createNode({ id: child, parentId: root, hints: { sizing: { h: 'content' } } }),
+      );
+      store.showNode(child);
+      store.flushNow();
+    });
+
+    expect(renderImperative).not.toHaveBeenCalled();
+  });
+
   it('is not displayed', () => {
     const { queryByTestId } = render(
       <Provider store={new Store()}>

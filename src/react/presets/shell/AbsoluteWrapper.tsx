@@ -81,8 +81,6 @@ export function AbsoluteWrapper({
   if (settleMs > 0) style.transition = settleTransition(settleMs, stick !== undefined);
   if (previewSource) style.opacity = 0;
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: click raises the pane; focus raising is a separate keyboard route.
-    // biome-ignore lint/a11y/noStaticElementInteractions: the pane listens to click for stacking, not button activation.
     // biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label accompanies role="group".
     <div
       {...reorderSource}
@@ -96,6 +94,8 @@ export function AbsoluteWrapper({
       aria-label={name}
       data-node-container={parentId}
       data-preview-source={previewSource ? 'true' : undefined}
+      inert={previewSource || undefined}
+      aria-hidden={previewSource || undefined}
     >
       {children}
     </div>
