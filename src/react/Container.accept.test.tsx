@@ -180,7 +180,7 @@ describe('<Container acceptPolicy>', () => {
 
     const last = seen.at(-1) as AcceptContext;
     expect(last.items).toHaveLength(3);
-    expect(last.items.map((i) => i.id)).toEqual(['a', 'b', SOURCE]);
+    expect(last.items.map((i) => i.id)).toEqual(['a', SOURCE, 'b']);
     expect(last.options.maxItems).toBe(2);
     expect(last.sourceId).toBe(SOURCE);
   });
@@ -381,7 +381,7 @@ describe('<Zone acceptPolicy>', () => {
 
     expect(seen.length).toBeGreaterThan(0);
     const last = seen.at(-1) as AcceptContext;
-    expect(last.items.map((i) => i.id)).toEqual(['a', 'b', SOURCE]);
+    expect(last.items.map((i) => i.id)).toEqual(['a', SOURCE, 'b']);
     expect(last.options.maxItems).toBe(2);
     expect(last.sourceId).toBe(SOURCE);
   });

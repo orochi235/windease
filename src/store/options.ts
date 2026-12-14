@@ -20,6 +20,8 @@ export interface MutateOptions {
 export interface MoveOptions extends MutateOptions {
   /** Release a grid cell even when inserting at the existing child-order index. */
   clearCell?: boolean;
+  /** Patch to apply in the destination before its arrival hooks run. */
+  arrivalPlacement?: Record<string, unknown>;
 }
 
 /** Options for {@link Store.unregisterNode}. */

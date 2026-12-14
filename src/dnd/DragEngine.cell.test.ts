@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { asNodeId, createNode, type LayoutStrategy, type Rect, Store } from '../index.js';
+import {
+  asNodeId,
+  ContainerHost,
+  createNode,
+  type LayoutStrategy,
+  type Rect,
+  Store,
+} from '../index.js';
 import { recordEvents } from '../test-utils/record-events.js';
 import { DragEngine } from './DragEngine/index.js';
 
@@ -13,8 +20,7 @@ const TRAY = asNodeId('tray');
 const CELL = { col: 2, row: 1 };
 
 /** `board` (a grid) holds `a`, celled at 0,0; `p` waits in `tray`. */
-function build(): Store {
-  const s = new Store();
+function build(s = new Store()): Store {
   for (const z of [BOARD, TRAY]) {
     s.registerNode(
       createNode({ kind: 'zone', container: { strategyId: 'anything', config: {} }, id: z }),
@@ -29,11 +35,13 @@ function build(): Store {
     }),
   );
   s.registerNode(createNode({ kind: 'panel', id: asNodeId('p'), parentId: TRAY }));
+  s.showNode(asNodeId('a'));
+  s.showNode(asNodeId('p'));
   return s;
 }
 
-function dropOnCell(s: Store, dragging: string) {
-  const e = new DragEngine(s, { getStrategy: () => anything });
+function dropOnCell(s: Store, dragging: string, strategy = anything) {
+  const e = new DragEngine(s, { getStrategy: () => strategy });
   e.addDropTarget(BOARD, {
     bounds: () => SQUARE,
     getDropIntent: () => ({ kind: 'cell', cell: CELL }),
@@ -57,6 +65,48 @@ describe('DragEngine — a drop onto an empty grid cell', () => {
     expect(s.getParent(asNodeId('p'))?.id).toBe(BOARD);
     expect(s.getNode(asNodeId('p'))?.membership?.placement.cell).toEqual(CELL);
     expect(rec.of('transaction.begin')).toEqual([{ label: 'drop to cell' }]);
+  });
+
+  it('honors strategy acceptance for a new cell in the current parent', () => {
+    const s = build();
+    const engine = dropOnCell(s, 'a', {
+      ...anything,
+      canAccept: (items) => items.find((item) => item.id === 'a')?.placement?.cell?.row !== 1,
+    });
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    engine.drop();
+    expect(s.getPlacement(asNodeId('a')).cell).toEqual({ col: 0, row: 0 });
+  });
+
+  it('moves a child back from its live parent while publication is delayed', () => {
+    const s = build(new Store({ throttle: { notifyMs: 1000 } }));
+    const a = asNodeId('a');
+    s.flushNow();
+    const engine = dropOnCell(s, 'a');
+    s.moveNode(a, TRAY);
+    expect(s.getNode(a)?.membership?.parentId).toBe(BOARD);
+
+    engine.drop();
+    expect(s.getNodeTruth(a)?.membership).toMatchObject({
+      parentId: BOARD,
+      placement: { cell: CELL },
+    });
+  });
+
+  it('gives the arrival hook the destination cell', () => {
+    const s = build();
+    const arrivals: unknown[] = [];
+    const strategy: typeof anything = {
+      ...anything,
+      land: ({ ids }) => {
+        for (const id of ids) arrivals.push(s.getNodeTruth(id)?.membership?.placement.cell);
+      },
+    };
+    const host = new ContainerHost(s, BOARD, new Map([['anything', strategy]]));
+    host.setViewport(SQUARE);
+    dropOnCell(s, 'p', strategy).drop();
+    expect(arrivals).toEqual([CELL]);
+    host.destroy();
   });
 
   it('moves a child already in the grid to the cell without reordering it', () => {

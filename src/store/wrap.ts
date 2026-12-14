@@ -22,6 +22,7 @@ import { clampPins } from './move/settle.js';
 import { type MutateOptions, SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from './options.js';
 import { changePin } from './pins.js';
 import { getPinnedIndex } from './reads.js';
+import type { Store } from './store.js';
 
 /** What `stackNodes` and `splitInto` both check and read before they wrap
  *  `ontoId`: the two nodes, their memberships, and the parent the wrapper joins. */
@@ -259,23 +260,39 @@ function assertWrapKeepsTarget(
   ontoId: NodeId,
   operation: string,
 ): void {
-  if (!isDescendantOf(c, sourceId, ontoId)) return;
-  const from = c.nodes.get(fromId);
-  const container = from?.container;
-  if (!container || !from.membership || c.store.isLocked(fromId, 'destroy')) return;
-  const prunes = container.autoPrune && container.childOrder.length === 1;
-  const dissolves =
-    container.autoUnsplit &&
-    container.childOrder.length === 2 &&
-    !c.store.isLocked(fromId, 'dragOut') &&
-    (fromId === ontoId || !c.store.isLocked(from.membership.parentId, 'arrange'));
-  if (prunes || dissolves) {
+  if (!wrapKeepsTarget(c.store, sourceId, ontoId)) {
     throw new InvariantViolationError(
       'wrap-coalesces-source-parent',
       `${operation}: moving ${sourceId} would dissolve ${fromId} inside ${ontoId}`,
       { sourceId, ontoId, fromParentId: fromId },
     );
   }
+}
+
+/** Whether removing the source leaves the onto-child available to wrap. */
+export function wrapKeepsTarget(store: Store, sourceId: NodeId, ontoId: NodeId): boolean {
+  let cursor = store.getNodeTruth(sourceId)?.membership?.parentId;
+  while (cursor !== undefined) {
+    const node = store.getNodeTruth(cursor);
+    const container = node?.container;
+    if (!container || !node.membership || store.isLocked(cursor, 'destroy')) return true;
+
+    // Empty auto-pruning groups remove a child from their own parent, which
+    // can in turn prune or dissolve. Unsplit replaces its slot with the
+    // survivor, so it can only remove the target when the group is the target.
+    if (container.autoPrune && container.childOrder.length === 1) {
+      if (cursor === ontoId) return false;
+      cursor = node.membership.parentId;
+      continue;
+    }
+    return (
+      cursor !== ontoId ||
+      !container.autoUnsplit ||
+      container.childOrder.length !== 2 ||
+      store.isLocked(cursor, 'dragOut')
+    );
+  }
+  return true;
 }
 
 /** Insert the wrapper after both panes have left their old slots. This

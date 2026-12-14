@@ -1,4 +1,5 @@
 import type { NodeId } from '../../../node.js';
+import { wrapKeepsTarget } from '../../../store/wrap.js';
 import { trace } from '../../../trace.js';
 import type { DropIntent } from '../../dropIntent.js';
 import { isWithin, wraps } from '../tree.js';
@@ -32,6 +33,7 @@ export function checkIntent(
   const onto = store.getNodeTruth(ontoId)?.membership;
   if (!onto) return false;
   const wrap = wraps(world, intent);
+  if (wrap && !wrapKeepsTarget(store, draggingId, ontoId)) return false;
   if (wrap && store.isLocked(ontoId, 'move')) {
     trace('dnd', `checkAccept ${targetId}: REJECT (${intent.kind} onto ${ontoId} with lock.move)`);
     return false;

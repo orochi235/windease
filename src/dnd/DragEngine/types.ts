@@ -81,6 +81,8 @@ export interface DropTarget {
   /** Where the target is, in the space the host samples cursors in. Null while
    *  the target has no geometry — it is skipped. */
   bounds(): Rect | null;
+  /** The unclipped layout frame, in cursor coordinates. Defaults to bounds. */
+  frame?(): Rect | null;
   /** Screen pixels per layout pixel, when the target is in a scaled view. */
   scale?(): AxisScale;
   /** Innermost-wins tiebreak between overlapping targets: the largest depth
@@ -150,7 +152,10 @@ export interface DragEngineOptions {
 export type Listener = (state: DragState | null) => void;
 
 /** A hover before the accept check has answered: where the drop would land. */
-export type DropCandidate = Omit<NonNullable<DragState['hover']>, 'accepted'> & { asked?: number };
+export type DropCandidate = Omit<NonNullable<DragState['hover']>, 'accepted'> & {
+  asked?: number;
+  cursor?: Point;
+};
 
 /** What the engine's helpers read: the store, the strategy lookup, and the
  *  engine's two registries. The maps are the engine's own, shared live. */

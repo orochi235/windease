@@ -103,6 +103,7 @@ describe('DragEngine', () => {
     s.showNode(asNodeId('a'));
     s.showNode(asNodeId('b'));
     panel(s, 'p', 'z1');
+    s.showNode(asNodeId('p'));
     const e = new DragEngine(s, {
       getStrategy: (id) => (id === 'exactly-two' ? exactlyTwoStrategy : undefined),
     });
@@ -141,6 +142,79 @@ describe('DragEngine', () => {
     e.drop();
     expect(s.getContainerView(asNodeId('z1'))?.childOrder).toEqual(['p']);
     expect(e.state()).toBeNull();
+  });
+
+  it('re-hits the last outside cursor when a target moved under it', () => {
+    const s = buildStore();
+    const e = new DragEngine(s);
+    let bounds = SQUARE;
+    e.addDropTarget(asNodeId('z2'), { bounds: () => bounds });
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(150, 50);
+    expect(e.state()?.hover).toBeNull();
+    bounds = { ...SQUARE, x: 100 };
+
+    e.drop();
+    expect(s.getParent(asNodeId('p'))?.id).toBe('z2');
+  });
+
+  it('clears a drag when a strategy throws during release sampling', () => {
+    const s = buildStore();
+    let invalid = false;
+    const e = new DragEngine(s, {
+      getStrategy: () => ({
+        ...exactlyTwoStrategy,
+        canAccept: () => {
+          if (invalid) throw new Error('invalid target configuration');
+          return true;
+        },
+      }),
+    });
+    e.addDropTarget(asNodeId('z2'), at(SQUARE));
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    invalid = true;
+
+    expect(() => e.drop()).toThrow('invalid target configuration');
+    expect(e.state()).toBeNull();
+    expect(e.tryBegin(asNodeId('p'))).toBe(true);
+  });
+
+  it('does not let a stale cleanup remove another registration of the same target', () => {
+    const s = buildStore();
+    const e = new DragEngine(s);
+    const target = at(SQUARE, { acceptPolicy: () => true });
+    const id = asNodeId('z2');
+    const disposeFirst = e.addDropTarget(id, target);
+    e.addDropTarget(id, at(SQUARE, { acceptPolicy: () => false }));
+    const disposeLatest = e.addDropTarget(id, target);
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(true);
+
+    disposeLatest();
+    expect(e.state()?.hover?.accepted).toBe(false);
+    disposeFirst();
+    disposeFirst();
+    expect(e.state()?.hover).toMatchObject({ targetId: id, accepted: false });
+  });
+
+  it('does not let old control cleanup drop a replacement using the same callback', () => {
+    const s = buildStore();
+    const e = new DragEngine(s);
+    const id = asNodeId('z2');
+    const commit = vi.fn();
+    const disposeOld = e.registerOrderControl(id, commit);
+    e.registerOrderControl(id, commit);
+    disposeOld();
+    e.addDropTarget(id, at(SQUARE));
+
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    e.drop();
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(s.getParent(asNodeId('p'))?.id).toBe('z1');
   });
 
   it('refuses a second drag while one is active', () => {
@@ -381,6 +455,7 @@ describe('DragEngine — drop re-checks the verdict', () => {
     const log = captureTrace('dnd');
     const s = buildStore();
     s.updateContainerConfig(asNodeId('z2'), { accepts: { max: 1 } });
+    s.showNode(asNodeId('p'));
     const e = new DragEngine(s);
     e.addDropTarget(asNodeId('z2'), at(SQUARE));
     e.tryBegin(asNodeId('p'));
@@ -549,6 +624,50 @@ describe('DragEngine — auto-scroll', () => {
     // One per frame, with no further pointer input.
     expect(by.mock.calls.length).toBeGreaterThanOrEqual(3);
   });
+
+  it.each([false, true])(
+    'uses the post-scroll hit within the same sample (deferred=%s)',
+    (deferred) => {
+      const s = buildStore();
+      const outer = asNodeId('z2');
+      const inner = asNodeId('inner');
+      s.registerNode(
+        createNode({
+          id: inner,
+          parentId: outer,
+          container: { strategyId: 'stack', config: {} },
+        }),
+      );
+      const frames: (() => void)[] = [];
+      const e = new DragEngine(
+        s,
+        deferred
+          ? {
+              schedule: {
+                request(cb) {
+                  frames.push(cb);
+                  return frames.length;
+                },
+                cancel() {},
+              },
+            }
+          : {},
+      );
+      const by = vi.fn();
+      e.addDropTarget(outer, at(SQUARE));
+      e.addDropTarget(inner, {
+        bounds: () => ({ ...SQUARE, h: by.mock.calls.length ? 90 : 100 }),
+        depth: () => 2,
+        scroll: { bounds: () => SQUARE, by, options: { margin: 15 } },
+      });
+
+      e.tryBegin(asNodeId('p'));
+      e.updateHoverByPoint(50, 96);
+      if (deferred) frames.shift()?.();
+      expect(by).toHaveBeenCalledTimes(1);
+      expect(e.state()?.hover?.targetId).toBe(outer);
+    },
+  );
 
   it('does not recurse under an inline scheduler', () => {
     const s = buildStore();

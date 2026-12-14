@@ -5,6 +5,7 @@ import {
   desktopStrategy,
   type FloatingState,
   floatingStrategy,
+  type LayoutStrategy,
   type Rect,
   Store,
   stackStrategy,
@@ -30,10 +31,16 @@ interface Setup {
   root?: string;
   rootConfig?: Record<string, unknown>;
   stackConfig?: Record<string, unknown>;
+  floatStrategy?: LayoutStrategy<unknown, string, unknown>;
 }
 
 /** root → stack → a, b; the stack docked at the root's left edge. */
-function setup({ root = 'floating-strip', rootConfig = {}, stackConfig }: Setup = {}) {
+function setup({
+  root = 'floating-strip',
+  rootConfig = {},
+  stackConfig,
+  floatStrategy,
+}: Setup = {}) {
   const s = new Store();
   s.registerNode(
     createNode({ id: ROOT, kind: 'zone', container: { strategyId: root, config: rootConfig } }),
@@ -54,7 +61,10 @@ function setup({ root = 'floating-strip', rootConfig = {}, stackConfig }: Setup 
     s.registerNode(createNode({ id: id(t), kind: 'panel', focus: true, parentId: STACK }));
     s.showNode(id(t));
   }
-  const e = new DragEngine(s, { getStrategy: (sid) => STRATEGIES[sid] as never });
+  const e = new DragEngine(s, {
+    getStrategy: (sid) =>
+      sid === root && floatStrategy ? floatStrategy : (STRATEGIES[sid] as never),
+  });
   // The stack is inside the root, so it claims its own box.
   e.addDropTarget(ROOT, { bounds: () => ROOT_BOX, depth: () => 1 });
   e.addDropTarget(STACK, {
@@ -104,12 +114,83 @@ describe('DragEngine — tear: float', () => {
     expect(e.state()).toBeNull();
   });
 
+  it('projects the same unclipped float position, viewport and siblings as release', () => {
+    const floatStrategy: LayoutStrategy<unknown, string, unknown> = {
+      name: 'on-right',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['x', 'y', 'open'],
+        place: ({ at, container, items }) => ({
+          placement: {
+            ...at,
+            open: at.x > 200 && container?.h === 500 && items?.some(({ id }) => id === STACK),
+          },
+        }),
+      },
+      canAccept: (items) =>
+        items.find(({ id: itemId }) => itemId === 'a')?.placement?.open === true,
+    };
+    const { s, e } = setup({ floatStrategy });
+    e.addDropTarget(ROOT, {
+      bounds: () => ROOT_BOX,
+      frame: () => ({ ...ROOT_BOX, y: -50, h: 500 }),
+    });
+    e.addDropTarget(STACK, {
+      bounds: () => STACK_BOX,
+      frame: () => ({ ...STACK_BOX, y: -50, h: 400 }),
+    });
+
+    e.tryBegin(id('a'));
+    e.updateHoverByPoint(305, 200);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getPlacement(id('a'))).toMatchObject({ x: 205, y: 250, open: true });
+    expect(s.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 192, h: 368 });
+  });
+
+  it('refuses a locked floating size before changing source sizing hints', () => {
+    const floatStrategy: LayoutStrategy<unknown, string, unknown> = {
+      name: 'float-size',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: ['size'],
+        place: () => ({ placement: { size: { w: 150 } } }),
+      },
+    };
+    const { s, e } = setup({
+      floatStrategy,
+      stackConfig: { tear: 'float', tearSize: { w: 240, h: 160 } },
+    });
+    s.setHints(id('a'), { preferredSize: { w: 50, h: 80 } });
+    s.setLock(id('a'), { resize: true });
+
+    e.tryBegin(id('a'));
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover?.accepted).toBe(false);
+    e.drop();
+
+    expect(s.getParent(id('a'))?.id).toBe(STACK);
+    expect(s.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 50, h: 80 });
+  });
+
   it('a configured tearSize wins over the body size', () => {
     const { s, e } = setup({ stackConfig: { tear: 'float', tearSize: { w: 240, h: 160 } } });
     e.tryBegin(id('b'));
     e.updateHoverByPoint(500, 200);
     e.drop();
     expect(s.getNode(id('b'))?.hints?.preferredSize).toEqual({ w: 240, h: 160 });
+  });
+
+  it('uses the configured tear size instead of a carried desktop placement size', () => {
+    const size = { w: 300, h: 200 };
+    const { s, e } = setup({ root: 'desktop', stackConfig: { tear: 'float', tearSize: size } });
+    s.patchPlacement(id('a'), { size: { w: 120, h: 90 } });
+    e.tryBegin(id('a'));
+    e.updateHoverByPoint(400, 200);
+    e.drop();
+
+    expect(s.getPlacement(id('a'))).not.toHaveProperty('size');
+    expect(s.getNode(id('a'))?.hints?.preferredSize).toEqual(size);
   });
 
   it('a desktop ancestor takes the tab at placement x / y', () => {
@@ -215,6 +296,50 @@ describe('DragEngine — docking back', () => {
     e.drop();
     expect(s.getNode(STACK)?.container?.childOrder).toEqual(['a', 'b']);
     expect('floating' in s.getPlacement(id('a'))).toBe(false);
+  });
+
+  it('gives the receiving stack the cleaned placement and restored preferred size', () => {
+    const { s, e } = setup();
+    s.setHints(id('a'), { preferredSize: { w: 80, h: 50 } });
+    e.tryBegin(id('a'));
+    e.updateHoverByPoint(500, 200);
+    e.drop();
+    e.addDropTarget(STACK, {
+      bounds: () => STACK_BOX,
+      getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
+      acceptPolicy: ({ items }) => {
+        const incoming = items.find((item) => item.id === 'a');
+        return (
+          incoming?.hints?.preferredSize?.w === 80 &&
+          incoming?.placement?.floating === undefined &&
+          incoming?.placement?.sizeRecord === undefined
+        );
+      },
+    });
+    e.tryBegin(id('a'));
+    e.updateHoverByPoint(155, 100);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getParent(id('a'))?.id).toBe(STACK);
+  });
+
+  it('refuses docking a panel whose saved size cannot be restored', () => {
+    const { s, e } = setup();
+    s.patchPlacement(id('a'), { size: { w: 90 } });
+    e.tryBegin(id('a'));
+    e.updateHoverByPoint(500, 200);
+    e.drop();
+    s.setLock(id('a'), { resize: true });
+    e.addDropTarget(STACK, {
+      bounds: () => STACK_BOX,
+      getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
+    });
+    e.tryBegin(id('a'));
+    e.updateHoverByPoint(150, 100);
+    expect(e.state()?.hover?.accepted).toBe(false);
+    e.drop();
+    expect(s.getParent(id('a'))?.id).toBe(ROOT);
+    expect(s.getPlacement(id('a'))).toHaveProperty('floating', true);
   });
 
   it('docking is one undoable step', () => {

@@ -238,8 +238,7 @@ describe('DragEngine — acceptPolicy', () => {
 
 describe('DragEngine — the items canAccept sees', () => {
   /** z2 holds `a` (2×1) and `b`; `p` (1×2) waits in z1. */
-  function spannedStore(): Store {
-    const s = new Store();
+  function spannedStore(s = new Store()): Store {
     for (const z of ['z1', 'z2']) {
       s.registerNode(
         createNode({
@@ -315,6 +314,52 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(e.state()?.hover?.accepted).toBe(false);
   });
 
+  it('shows a same-parent insert at the requested seam without its old cell', () => {
+    const s = spannedStore();
+    const source = asNodeId('b');
+    s.patchPlacement(source, { cell: { col: 1, row: 1 } });
+    const acceptPolicy = vi.fn(
+      ({ items }: AcceptContext) =>
+        items[0]?.id === source && items[0].placement?.cell === undefined,
+    );
+    const e = new DragEngine(s);
+    e.addDropTarget(
+      asNodeId('z2'),
+      at(SQUARE, { getDropIntent: () => ({ kind: 'insert', index: 0 }), acceptPolicy }),
+    );
+    e.tryBegin(source);
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getContainerView(asNodeId('z2'))?.childOrder).toEqual(['b', 'a']);
+    expect(s.getPlacement(source)).not.toHaveProperty('cell');
+  });
+
+  it('offers live placement to a policy while lifecycle publication lags', () => {
+    const s = spannedStore(new Store({ throttle: { dwell: { lifecycle: 1000 }, notifyMs: 1000 } }));
+    const source = asNodeId('p');
+    s.flushNow();
+    s.hideNode(source);
+    s.showNode(source);
+    s.patchPlacement(source, { span: { cols: 4, rows: 2 } });
+    expect(s.getNode(source)?.membership?.placement.span).toEqual({ cols: 1, rows: 2 });
+
+    const [items] = probe(s, source);
+    expect(items?.find((item) => item.id === source)?.placement?.span).toEqual({
+      cols: 4,
+      rows: 2,
+    });
+  });
+
+  it('leaves a hidden incoming source out of the destination capacity count', () => {
+    const s = fullStore();
+    const e = engineWith(s, {});
+    s.hideNode(asNodeId('p'));
+    e.drop();
+    expect(s.getParent(asNodeId('p'))?.id).toBe('z2');
+    expect(s.getNode(asNodeId('p'))?.lifecycle.state).toBe('hidden');
+  });
+
   it('leaves out hidden children, as layout does', () => {
     const s = spannedStore();
     s.hideNode(asNodeId('b'));
@@ -359,7 +404,7 @@ describe('DragEngine — wrap drops', () => {
 
   it('an insert into a full container is still refused', () => {
     const { seen, accepted } = seenBy({ kind: 'insert', index: 1 }, fullStore());
-    expect(seen).toEqual(['a', 'b', 'p']);
+    expect(seen).toEqual(['a', 'p', 'b']);
     expect(accepted).toBe(false);
   });
 
@@ -374,6 +419,29 @@ describe('DragEngine — wrap drops', () => {
     const { seen, accepted } = seenBy({ kind: 'stack', ontoId: 'a' }, s);
     expect(seen).toEqual(['a', 'b', 'p']);
     expect(accepted).toBe(false);
+  });
+
+  it('checks the inner stack capacity when an outer resolver names one of its tabs', () => {
+    const s = fullStore();
+    const inner = asNodeId('inner');
+    s.registerNode(
+      createNode({
+        id: inner,
+        parentId: asNodeId('z2'),
+        container: { strategyId: 'stack', config: {} },
+      }),
+    );
+    s.showNode(inner);
+    s.moveNode(asNodeId('a'), inner);
+    const outerPolicy = vi.fn(() => false);
+    const e = engineWith(s, {
+      getDropIntent: () => ({ kind: 'stack', ontoId: 'a' }),
+      acceptPolicy: outerPolicy,
+    });
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getParent(asNodeId('p'))?.id).toBe(inner);
+    expect(outerPolicy).not.toHaveBeenCalled();
   });
 
   it('accepts.max counts a wrap drop as no new child', () => {

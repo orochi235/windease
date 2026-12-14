@@ -6,8 +6,7 @@ import type { DropIntent } from './dropIntent.js';
 const SQUARE: Rect = { x: 0, y: 0, z: 0, w: 100, h: 100 };
 
 /** strip zone `z` holding panels `a`, `b`, plus a loose panel `p` in `other`. */
-function buildStore(): Store {
-  const s = new Store();
+function buildStore(s = new Store()): Store {
   for (const z of ['z', 'other']) {
     s.registerNode(
       createNode({ kind: 'zone', container: { strategyId: 'strip', config: {} }, id: asNodeId(z) }),
@@ -56,6 +55,24 @@ describe('DragEngine — drop intent', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  it('publishes changed values from a resolver that reuses its cell object', () => {
+    const engine = engineWith(buildStore());
+    const cell = { col: 0, row: 0 };
+    const reused: DropIntent = { kind: 'cell', cell };
+    engine.addDropTarget(asNodeId('z'), target(reused));
+    engine.tryBegin(asNodeId('p'));
+    engine.updateHoverByPoint(50, 50);
+    const before = engine.state();
+    const listener = vi.fn();
+    engine.subscribe(listener);
+
+    cell.col = 1;
+    engine.updateHoverByPoint(50, 50);
+    expect(before?.hover?.intent).toEqual({ kind: 'cell', cell: { col: 0, row: 0 } });
+    expect(engine.state()?.hover?.intent).toEqual({ kind: 'cell', cell: { col: 1, row: 0 } });
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
   it('carries the resolved intent on hover', () => {
     const s = buildStore();
     const e = engineWith(s);
@@ -95,6 +112,119 @@ describe('DragEngine — drop intent', () => {
     e.drop();
     expect(order(s, 'z')).toEqual([asNodeId('a'), asNodeId('s1')]);
     expect(order(s, 's1')).toEqual([asNodeId('b'), asNodeId('p')]);
+  });
+
+  it('skips a generated group ID held by an unpublished registration', () => {
+    const s = buildStore(new Store({ throttle: { notifyMs: 1000 } }));
+    s.flushNow();
+    s.registerNode(createNode({ id: asNodeId('stack-1') }));
+    expect(s.getNode(asNodeId('stack-1'))).toBeUndefined();
+    const e = new DragEngine(s);
+    e.addDropTarget(asNodeId('z'), target({ kind: 'stack', ontoId: 'b' }));
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    e.drop();
+    expect(s.getNodeTruth(asNodeId('p'))?.membership?.parentId).toBe('stack-2');
+  });
+
+  it.each(['stack', 'split'] as const)(
+    'refuses a %s whose source ancestor would coalesce',
+    (kind) => {
+      const s = buildStore();
+      const parent = asNodeId('prunable');
+      s.registerNode(
+        createNode({
+          id: parent,
+          parentId: asNodeId('z'),
+          container: { strategyId: 'stack', config: {}, autoPrune: true },
+        }),
+      );
+      s.showNode(parent);
+      s.moveNode(asNodeId('a'), parent);
+      const intent: DropIntent =
+        kind === 'stack'
+          ? { kind, ontoId: parent }
+          : { kind, ontoId: parent, axis: 'x', edge: 'end' };
+      const e = engineWith(s);
+      e.addDropTarget(asNodeId('z'), target(intent));
+      e.tryBegin(asNodeId('a'));
+      e.updateHoverByPoint(50, 50);
+      expect(e.state()?.hover?.accepted).toBe(false);
+    },
+  );
+
+  it.each(['stack', 'split'] as const)('allows a %s when only an inner group dissolves', (kind) => {
+    const s = buildStore();
+    const targetId = asNodeId('onto');
+    const row = asNodeId('row');
+    s.registerNode(
+      createNode({
+        id: targetId,
+        parentId: asNodeId('z'),
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    s.registerNode(
+      createNode({
+        id: row,
+        parentId: targetId,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    s.showNode(targetId);
+    s.showNode(row);
+    s.moveNode(asNodeId('a'), row);
+    s.moveNode(asNodeId('b'), row);
+    s.setAutoUnsplit(row, true);
+    const intent: DropIntent =
+      kind === 'stack'
+        ? { kind, ontoId: targetId }
+        : { kind, ontoId: targetId, axis: 'x', edge: 'start' };
+    const e = engineWith(s);
+    e.addDropTarget(asNodeId('z'), target(intent));
+    e.tryBegin(asNodeId('a'));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getNodeTruth(row)).toBeUndefined();
+    expect(s.getParent(asNodeId('b'))?.id).toBe(targetId);
+    expect(s.getParent(targetId)?.id).toBe(kind === 'stack' ? 's1' : 'g1');
+  });
+
+  it('refuses a wrap when pruning an inner group would unsplit the target itself', () => {
+    const s = buildStore();
+    const targetId = asNodeId('onto');
+    const inner = asNodeId('inner');
+    s.registerNode(
+      createNode({
+        id: targetId,
+        parentId: asNodeId('z'),
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    s.registerNode(
+      createNode({
+        id: inner,
+        parentId: targetId,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    s.moveNode(asNodeId('a'), inner);
+    s.moveNode(asNodeId('b'), targetId);
+    s.setAutoPrune(inner, true);
+    s.setAutoUnsplit(targetId, true);
+    const e = engineWith(s);
+    e.addDropTarget(
+      asNodeId('z'),
+      target({ kind: 'split', ontoId: targetId, axis: 'x', edge: 'start' }),
+    );
+    e.tryBegin(asNodeId('a'));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(false);
+    expect(() =>
+      s.splitInto(asNodeId('a'), targetId, { id: asNodeId('g1'), axis: 'x', edge: 'start' }),
+    ).toThrow('would dissolve');
+    expect(s.getNodeTruth(asNodeId('g1'))).toBeUndefined();
   });
 
   it('refuses to stack a node onto itself', () => {

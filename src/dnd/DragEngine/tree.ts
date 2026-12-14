@@ -96,7 +96,7 @@ export function landingIndexFor(
   seam: number,
 ): number {
   const { store } = world;
-  const order = store.getNode(targetId)?.container?.childOrder;
+  const order = store.getNodeTruth(targetId)?.container?.childOrder;
   if (dragging === undefined || !order) return seam;
   const pinnedIndexOf = (id: NodeId) => store.getPinnedIndex(id);
   if (!order.some((id) => id !== dragging && pinnedIndexOf(id) !== null)) return seam;
@@ -115,7 +115,7 @@ export function landingIndexFor(
 /** Where in `targetId`'s `childOrder` a drop at `seam` inserts. The one
  *  translation every insert commit goes through. */
 export function orderIndexFor(
-  world: DropWorld,
+  world: Pick<DropWorld, 'store'>,
   dragging: NodeId | undefined,
   targetId: NodeId,
   seam: number | undefined,

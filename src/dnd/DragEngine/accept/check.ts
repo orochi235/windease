@@ -1,11 +1,12 @@
 import type { ContainerCap, NodeId } from '../../../node.js';
+import { dockPlacementFor, dockPreferredSize, floatPlacementFor } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
-import type { DropIntent } from '../../dropIntent.js';
-import { isWithin } from '../tree.js';
-import type { AcceptItem, AcceptPolicy, DropWorld } from '../types.js';
+import { tearInputAt } from '../commit/tear.js';
+import { dockingFromFor, isWithin, tearStrategyFor, wraps } from '../tree.js';
+import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { checkIntent } from './intent.js';
-import { prospectiveItems } from './prospective.js';
+import { type PlacementProjection, prospectiveItems } from './prospective.js';
 
 /** Whether `draggingId` may drop on `targetId` with `intent`: locks, the
  *  intent's own rules, `config.accepts`, the target's `acceptPolicy`, then
@@ -13,10 +14,10 @@ import { prospectiveItems } from './prospective.js';
 export function checkAccept(
   world: DropWorld,
   draggingId: NodeId | undefined,
-  targetId: NodeId,
-  intent?: DropIntent,
-  tear = false,
+  drop: DropCandidate,
 ): boolean {
+  const { intent, tear = false } = drop;
+  let { targetId } = drop;
   if (draggingId === undefined) return false;
   const { store, orderControls } = world;
   const parentId = store.getNodeTruth(draggingId)?.membership?.parentId;
@@ -32,11 +33,9 @@ export function checkAccept(
   if (intent && !checkIntent(world, targetId, draggingId, intent)) return false;
   if (intent?.kind === 'stack' || intent?.kind === 'split') {
     const parent = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
-    if (
-      parent === undefined ||
-      (parent !== targetId && !checkAccept(world, draggingId, parent, intent, tear))
-    )
-      return false;
+    if (parent === undefined) return false;
+    if (parent !== targetId && !checkIntent(world, parent, draggingId, intent)) return false;
+    targetId = parent;
   }
   if (tear && store.isLocked(targetId, 'arrange')) {
     trace('dnd', `checkAccept ${targetId}: REJECT (tear into lock.arrange)`);
@@ -57,6 +56,32 @@ export function checkAccept(
     return false;
   }
 
+  let projection: PlacementProjection | undefined;
+  try {
+    if (tear) {
+      const strategy = tearStrategyFor(world, draggingId, targetId);
+      const input = tearInputAt(world, draggingId, targetId, drop.cursor);
+      if (!strategy || !input) return false;
+      const { patch } = floatPlacementFor(store, strategy, draggingId, targetId, input);
+      projection = { patch, ...(input.size ? { preferredSize: input.size } : {}) };
+    } else if (
+      !intent ||
+      intent.kind === 'insert' ||
+      (intent.kind === 'stack' && !wraps(world, intent))
+    ) {
+      const from = dockingFromFor(world, draggingId, targetId);
+      if (from) {
+        const { patch, record } = dockPlacementFor(store, draggingId, from);
+        const preferredSize = dockPreferredSize(store, draggingId, record);
+        projection = { patch, ...(preferredSize !== undefined ? { preferredSize } : {}) };
+      }
+    }
+    if (projection) store.assertPlacementPatch(draggingId, projection.patch);
+  } catch (error) {
+    trace('dnd', `checkAccept ${targetId}: REJECT (${error})`);
+    return false;
+  }
+
   return checkTargetPolicy(
     world,
     draggingId,
@@ -64,8 +89,8 @@ export function checkAccept(
     container,
     parentId === targetId,
     world.dropTargets.get(targetId)?.acceptPolicy,
-    tear,
-    intent,
+    drop,
+    projection,
   );
 }
 
@@ -90,15 +115,15 @@ function checkTargetPolicy(
   container: ContainerCap,
   withinParent: boolean,
   acceptPolicy: AcceptPolicy | undefined,
-  tear = false,
-  intent?: DropIntent,
+  drop?: DropCandidate,
+  projection?: PlacementProjection,
 ): boolean {
   const { store } = world;
   const options = (container.config ?? {}) as Record<string, unknown>;
   // Build the prospective child list at most once, only when a policy needs it.
   let items: AcceptItem[] | undefined;
   const prospective = (): AcceptItem[] => {
-    items ??= prospectiveItems(world, targetId, draggingId, tear, intent);
+    items ??= prospectiveItems(world, targetId, draggingId, drop, projection);
     return items;
   };
 
@@ -110,7 +135,7 @@ function checkTargetPolicy(
       accepts: options.accepts,
       withinParent,
       prospectiveCount: () => prospective().length,
-      tear,
+      tear: drop?.tear === true,
     })
   ) {
     return false;
@@ -135,7 +160,7 @@ function checkTargetPolicy(
     }
     if (
       verdict !== true &&
-      !withinParent &&
+      (!withinParent || drop?.intent?.kind === 'cell') &&
       strategy?.canAccept &&
       !strategy.canAccept(items, options, {
         state: store.getContainerState(targetId),

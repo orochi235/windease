@@ -148,6 +148,7 @@ describe('DragController', () => {
     );
     s.showNode(asNodeId('a'));
     s.showNode(asNodeId('b'));
+    s.showNode(asNodeId('p'));
     const getStrategy = (sid: string): LayoutStrategy<unknown, string, unknown> | undefined =>
       sid === 'exactly-two' ? exactlyTwoStrategy : undefined;
     const c = new DragController(s, getStrategy);
@@ -157,6 +158,35 @@ describe('DragController', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(c.state()?.hover?.targetId).toBe('z2');
     expect(c.state()?.hover?.accepted).toBe(false);
+  });
+
+  it('lets a replacement disable its inherited split claim', async () => {
+    const s = buildStore();
+    const outer = asNodeId('z2');
+    const inner = asNodeId('inner');
+    s.registerNode(
+      createNode({
+        id: inner,
+        parentId: outer,
+        container: { strategyId: 'stack', config: {} },
+      }),
+    );
+    s.showNode(inner);
+    const c = new DragController(s);
+    const outerEl = makeFakeElement(0, 0, 100, 100);
+    const innerEl = makeFakeElement(0, 0, 100, 100);
+    Object.defineProperty(innerEl, 'parentElement', { value: outerEl });
+    c.registerDropTarget(outer, outerEl, {
+      splits: true,
+      getDropIntent: () => ({ kind: 'split', ontoId: inner, axis: 'x', edge: 'start' }),
+    });
+    c.registerDropTarget(inner, innerEl, { splits: true, cedes: () => true });
+    c.registerDropTarget(inner, innerEl, { splits: false });
+
+    c.tryBegin(asNodeId('p'));
+    c.updateHoverByPoint(50, 50);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(c.state()?.hover).toMatchObject({ targetId: outer, intent: { kind: 'split' } });
   });
 
   it('subscribers fire on state change', () => {

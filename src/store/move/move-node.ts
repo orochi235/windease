@@ -14,6 +14,7 @@ import {
   type StoreCore,
 } from '../core.js';
 import type { MoveOptions, MutateOptions } from '../options.js';
+import { assertPlacementPatch, patchPlacement } from '../patches.js';
 import { fallback, settle, showArrival } from './settle.js';
 
 export function moveNode(
@@ -67,6 +68,8 @@ function moveOne(
       { id, fromParentId },
     );
   }
+  const arrival = opts?.arrivalPlacement;
+  if (arrival) assertPlacementPatch(c, id, arrival, opts);
   const fromIndex = fromContainer.childOrder.indexOf(id);
   const events = c.store.events;
 
@@ -114,9 +117,13 @@ function moveOne(
   });
   c.publisher.joinStructuralChanges([id, fromParentId, newParentId]);
   const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
-  if (opts?.clearCell || newParentId !== fromParentId || toIndex !== fromIndex) {
+  if (
+    !(arrival && 'cell' in arrival) &&
+    (opts?.clearCell || newParentId !== fromParentId || toIndex !== fromIndex)
+  ) {
     releaseCell(c, id);
   }
+  if (arrival) patchPlacement(c, id, arrival, opts);
 
   if (fromParentId !== newParentId || fromIndex !== toIndex) {
     events.emit('node.moved', { id, fromParentId, toParentId: newParentId, fromIndex, toIndex });

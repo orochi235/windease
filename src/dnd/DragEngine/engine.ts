@@ -1,11 +1,9 @@
 import { type CollapseDrag, resolveCollapse } from '../../collapse.js';
 import { Gesture } from '../../gesture.js';
-import type { LayoutStrategy } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
 import { trace } from '../../trace.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
-import type { DropIntent } from '../dropIntent.js';
 import { checkAccept } from './accept/check.js';
 import { commitDrop, createIdMaker, type GroupMakers } from './commit/drop.js';
 import { sameCandidate, traceHover, withHover } from './hover.js';
@@ -35,7 +33,7 @@ export class DragEngine {
   private inFlight: CollapseDrag | null = null;
   private readonly listeners = new Set<Listener>();
   private readonly dropTargets = new Map<NodeId, DropTarget>();
-  private targetLayers = new Map<NodeId, DropTarget[]>();
+  private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
   private readonly samples: SampleQueue;
   private readonly world: DropWorld;
@@ -91,26 +89,26 @@ export class DragEngine {
   addDropTarget(id: NodeId, target: DropTarget): () => void {
     const layers = this.targetLayers.get(id) ?? [];
     this.targetLayers.set(id, layers);
-    layers.push(target);
+    const registration = { target };
+    layers.push(registration);
     this.mergeTarget(id);
     trace(
       'dnd',
       `registerDropTarget: ${id}${layers.length > 1 ? ` (over ${layers.length - 1} earlier)` : ''} (total: ${this.dropTargets.size})`,
     );
+    if (this.active?.hover?.targetId === id) this.resample();
     return () => {
-      const at = layers.indexOf(target);
-      if (at >= 0) layers.splice(at, 1);
+      const at = layers.indexOf(registration);
+      if (at === -1) return;
+      layers.splice(at, 1);
       this.mergeTarget(id);
       trace('dnd', `unregisterDropTarget: ${id} (total: ${this.dropTargets.size})`);
-      if (this.active?.hover?.targetId === id && !this.dropTargets.has(id)) {
-        trace('dnd', `hovered target ${id} unregistered mid-drag — re-sampling at the cursor`);
-        this.resample();
-      }
+      if (this.active?.hover?.targetId === id) this.resample();
     };
   }
 
   private mergeTarget(id: NodeId): void {
-    const merged = mergedTarget(this.targetLayers.get(id) ?? []);
+    const merged = mergedTarget(this.targetLayers.get(id)?.map(({ target }) => target) ?? []);
     if (merged) {
       this.dropTargets.set(id, merged);
       return;
@@ -128,10 +126,11 @@ export class DragEngine {
    * by a different component, on its own lifetime.
    */
   registerOrderControl(id: NodeId, commit: ChildOrderCommit): () => void {
-    this.orderControls.set(id, commit);
+    const registration: ChildOrderCommit = (...args) => commit(...args);
+    this.orderControls.set(id, registration);
     trace('dnd', `registerOrderControl: ${id} (total: ${this.orderControls.size})`);
     return () => {
-      if (this.orderControls.get(id) === commit) this.orderControls.delete(id);
+      if (this.orderControls.get(id) === registration) this.orderControls.delete(id);
       trace('dnd', `unregisterOrderControl: ${id} (total: ${this.orderControls.size})`);
     };
   }
@@ -174,7 +173,7 @@ export class DragEngine {
             : this.store.isLocked(parentId, 'dragOut')
               ? 'parent lock.dragOut'
               : null,
-      permits: (c) => this.checkAccept(c.targetId, c.intent, c.tear === true),
+      permits: (c) => this.checkAccept(c),
       commit: (c) => this.commitDrop(c),
       undo: {
         transact: (fn, label) => this.store.transact(fn, label),
@@ -192,7 +191,10 @@ export class DragEngine {
     this.inFlight = {
       ids: [sourceId],
       accepts: (targetId) =>
-        this.checkAccept(targetId, undefined, this.tearStrategy(targetId) !== undefined),
+        checkAccept(this.world, sourceId, {
+          targetId,
+          ...(tearStrategyFor(this.world, sourceId, targetId) ? { tear: true } : {}),
+        }),
     };
     trace(
       'dnd',
@@ -278,12 +280,8 @@ export class DragEngine {
     }
   }
 
-  private tearStrategy(targetId: NodeId): LayoutStrategy<unknown, string, unknown> | undefined {
-    return tearStrategyFor(this.world, this.active?.draggingId, targetId);
-  }
-
-  private checkAccept(targetId: NodeId, intent?: DropIntent, tear = false): boolean {
-    return checkAccept(this.world, this.active?.draggingId, targetId, intent, tear);
+  private checkAccept(drop: DropCandidate): boolean {
+    return checkAccept(this.world, this.active?.draggingId, drop);
   }
 
   private setHover(hover: NonNullable<DragState['hover']> | null, cursor: Point): void {
@@ -302,10 +300,14 @@ export class DragEngine {
     const before = this.active.hover?.targetId;
     // Resolve the release even if the cursor stayed still: targets and their
     // intents can change between the last move and the release.
-    const latest =
-      point ?? this.samples.queued() ?? (before === undefined ? null : this.active.cursor);
+    const latest = point ?? this.samples.queued() ?? this.lastSample;
     this.samples.clear();
-    if (latest) this.sample(latest.x, latest.y, false);
+    try {
+      if (latest) this.sample(latest.x, latest.y, false);
+    } catch (error) {
+      if (this.gesture === gesture) this.cancel('rejected');
+      throw error;
+    }
     if (!this.active || this.gesture !== gesture) return;
     const hover = this.active.hover;
     if (!hover || !this.dropTargets.has(hover.targetId)) {
