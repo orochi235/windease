@@ -62,16 +62,12 @@ export function AffordanceHandle({
   onBuryArmChange,
   writePlacement,
 }: AffordanceHandleProps) {
-  const pointer = useRef<{
-    id: number;
-    target: HTMLDivElement;
-    x: number;
-    y: number;
-  } | null>(null);
+  const last = useRef<{ x: number; y: number } | null>(null);
   // Screen pixels per layout pixel, read once per gesture: a view that zooms
   // mid-drag is not something a pointer delta can be reconciled against.
   const scale = useRef<AxisScale>({ x: 1, y: 1 });
   const overshoot = useRef<number | null>(null);
+  const pointer = useRef<{ id: number; target: HTMLDivElement } | null>(null);
   const [dragging, setDragging] = useState(false);
   // What a hiding bury restores. Taken when the gesture begins, before it
   // writes anything.
@@ -143,7 +139,8 @@ export function AffordanceHandle({
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.button > 0 || pointer.current !== null) return;
-      pointer.current = { id: e.pointerId, target: e.currentTarget, x: e.clientX, y: e.clientY };
+      pointer.current = { id: e.pointerId, target: e.currentTarget };
+      last.current = { x: e.clientX, y: e.clientY };
       scale.current = elementScale(e.currentTarget);
       raiseOnPress(store, affordance);
       gesture.cancel('pressed again');
@@ -161,13 +158,11 @@ export function AffordanceHandle({
   );
   const onPointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
-      const drag = pointer.current;
-      if (!drag || drag.id !== e.pointerId) return;
-      const sx = e.clientX - drag.x;
-      const sy = e.clientY - drag.y;
+      if (!last.current || pointer.current?.id !== e.pointerId) return;
+      const sx = e.clientX - last.current.x;
+      const sy = e.clientY - last.current.y;
       if (sx === 0 && sy === 0) return;
-      drag.x = e.clientX;
-      drag.y = e.clientY;
+      last.current = { x: e.clientX, y: e.clientY };
       // The pointer moves in screen pixels and the strategy in layout pixels;
       // under a view they differ by the scale, nested views' included.
       const { dx, dy } = toLayoutDelta(sx, sy, scale.current);
@@ -195,6 +190,7 @@ export function AffordanceHandle({
       const drag = pointer.current;
       if (!drag || drag.id !== id) return;
       pointer.current = null;
+      last.current = null;
       setDragging(false);
       try {
         drag.target.releasePointerCapture(id);
@@ -238,6 +234,7 @@ export function AffordanceHandle({
       const drag = pointer.current;
       if (drag === null) return;
       pointer.current = null;
+      last.current = null;
       try {
         drag.target.releasePointerCapture(drag.id);
       } catch {

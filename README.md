@@ -2677,13 +2677,6 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
-### Unreleased — Declarative Container props
-
-A `<Container>` with JSX children accepts `parentId`, `viewport`, `className`,
-and `style`. Remove strategy and gesture props from that form. To lay out
-store-managed children with those props, use `<Container chrome={...}>`
-without JSX children.
-
 ### 2.5.0 — `LayoutItem.meta` renamed `placement`
 
 A custom strategy reads a child's placement from `item.placement`, which now
@@ -2695,6 +2688,13 @@ when it carries the node's own `node.meta`, as `LayoutNode.meta` does.
 - if (typeof item.meta?.pinned === 'number') …
 + if (typeof item.placement?.pinned === 'number') …
 ```
+
+### Unreleased — Declarative Container props
+
+A `<Container>` with JSX children accepts `parentId`, `viewport`, `className`,
+and `style`. Remove strategy and gesture props from that form. To lay out
+store-managed children with those props, use `<Container chrome={...}>`
+without JSX children.
 
 ### 2.4.0 — desktop's `overflow` and `resize` renamed
 

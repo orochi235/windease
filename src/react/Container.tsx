@@ -525,7 +525,7 @@ function StoreContainer({
   return box(
     <>
       {ordered.map(([id, { isReal }]) => {
-        const placed = layout.placements.get(id);
+        const placement = layout.placements.get(id);
         const sizing = isReal ? store.getNode(id)?.hints?.sizing : undefined;
         const chromeContent = sizing ? (
           <MeasuredContent
@@ -538,44 +538,56 @@ function StoreContainer({
         ) : isReal ? (
           <NodeRenderer id={id} chrome={chrome} />
         ) : null;
-        if (!placed && !sizing) return null;
+        if (!placement && !sizing) return null;
+        const placed = placement ?? { x: -100000, y: 0, w: 0, h: 0, z: 0 };
         const stick = layout.sticky?.get(id);
-        const rect = placed ? stuckRect(placed, stick, layoutScroll) : undefined;
-        const childStyle: CSSProperties = rect
-          ? placedPaneStyle(rect)
-          : {
-              position: 'absolute',
-              left: -100000,
-              top: 0,
-              visibility: 'hidden',
-              pointerEvents: 'none',
-            };
-        if (rect && rect.z !== 0) childStyle.zIndex = Math.round(rect.z);
-        if (rect && effectiveSettleMs > 0) {
+        const rect = stuckRect(placed, stick, layoutScroll);
+        const childStyle = placedPaneStyle(rect);
+        if (rect.z !== 0) childStyle.zIndex = Math.round(rect.z);
+        if (effectiveSettleMs > 0) {
           childStyle.transition = settleTransition(effectiveSettleMs, stick !== undefined);
         }
-        const isPreviewSource = id === previewSourceId;
+        if (id === previewSourceId && isReal && placement) {
+          return (
+            <div
+              key={id}
+              {...reorderSource(id)}
+              style={{ ...childStyle, ...reorderSource(id).style, opacity: 0 }}
+              data-node={id}
+              data-preview-source="true"
+            >
+              {chromeContent}
+            </div>
+          );
+        }
+        if (!placement) {
+          Object.assign(childStyle, {
+            left: -100000,
+            width: 'auto',
+            height: 'auto',
+            visibility: 'hidden',
+            pointerEvents: 'none',
+            transition: undefined,
+          });
+        }
         if (!isReal) {
           return <div key={id} style={childStyle} data-node={id} data-preview-source="true" />;
         }
-        const source = placed ? reorderSource(id) : undefined;
-        // An invisible preview source keeps its chrome and pointer capture.
-        if (isPreviewSource) childStyle.opacity = 0;
+        const source = placement ? reorderSource(id) : undefined;
         return (
           // biome-ignore lint/a11y/useSemanticElements: <fieldset> carries form semantics and UA styling; this is a layout pane.
           <div
             key={id}
             {...source}
             style={{ ...childStyle, ...source?.style }}
-            onClick={placed ? clickRaiseHandler(store, parentId, id) : undefined}
-            data-node={placed ? id : undefined}
-            data-preview-source={placed && isPreviewSource ? 'true' : undefined}
+            onClick={placement ? clickRaiseHandler(store, parentId, id) : undefined}
+            data-node={placement ? id : undefined}
             {...buryArmed(buryArmedId === id)}
-            tabIndex={placed ? (rovingId === id ? 0 : -1) : undefined}
+            tabIndex={placement ? (rovingId === id ? 0 : -1) : undefined}
             role="group"
-            aria-label={placed ? accessibleName(store, id) : undefined}
-            aria-hidden={placed ? undefined : true}
-            inert={placed ? undefined : true}
+            aria-label={placement ? accessibleName(store, id) : undefined}
+            aria-hidden={placement ? undefined : true}
+            inert={placement ? undefined : true}
           >
             {chromeContent}
           </div>

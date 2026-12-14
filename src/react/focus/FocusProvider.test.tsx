@@ -1,4 +1,4 @@
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
 import { Container } from '../Container.js';
@@ -97,7 +97,9 @@ describe('FocusProvider — the caret across a remount', () => {
     act(() => store.focusNode(asNodeId('a')));
     const gutter = getByRole('separator');
     gutter.focus();
-    fireEvent.keyDown(gutter, { key: 'ArrowRight' });
+    act(() => {
+      gutter.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
     expect(store.focusedId).toBe('b');
     await waitFor(() => expect(activeNode()).toBe('b'));
   });
