@@ -10,6 +10,8 @@ import {
 import { readCount } from './layout/capacity.js';
 import type { GridConfig } from './layout/grid/config.js';
 import { resolveTiling } from './layout/grid/tiling.js';
+import { stripStrategy } from './layout/strip/index.js';
+import { nodeToLayoutItem } from './layout-node-adapter.js';
 import type { Size } from './layout-types.js';
 import type { Node, NodeHints, NodeId } from './node.js';
 import { placeRunRespectingPins } from './pinning.js';
@@ -117,6 +119,13 @@ export function validateSplit(store: Store, id: NodeId, input: SplitInput): Spli
         'split-missing-group-id',
         `direction 'both' into [${input.into[0]}, ${input.into[1]}] needs ${needed} groupIds, got ${input.groupIds.length}`,
         { expected: needed, actual: input.groupIds.length },
+      );
+    }
+    if (mode === 'wrap' && !input.groupIds[0]) {
+      throw new InvariantViolationError(
+        'split-missing-group-id',
+        `split of ${id} needs a nonempty outer groupId`,
+        { id },
       );
     }
   } else if (mode === 'wrap' && !input.groupId) {
@@ -304,6 +313,24 @@ function floorOf(...sizes: (Partial<Size> | undefined)[]): Size {
   };
 }
 
+/** A strict split cannot demand more than an existing pane can draw. */
+function checkedFloor(
+  id: NodeId,
+  operation: string,
+  node: Node | undefined,
+  minSize: Partial<Size> | undefined,
+): Size {
+  const floor = floorOf(node?.hints?.minSize, minSize);
+  for (const axis of ['x', 'y'] as const) {
+    const key = axis === 'x' ? 'w' : 'h';
+    const max = node?.hints?.maxSize?.[key];
+    if (typeof max === 'number' && Number.isFinite(max) && max >= 0 && floor[key] > max) {
+      refuse(id, operation, { axis, needed: floor[key], available: max });
+    }
+  }
+  return floor;
+}
+
 /** Apply the same strict floor used for admission to an existing pane. */
 export function applyStrictFloor(store: Store, id: NodeId, strict: SplitStrict | undefined): void {
   if (strict?.minSize) {
@@ -373,7 +400,7 @@ function assertSplitFits(
         : [];
   const floors = [
     ...existing.map((child) =>
-      floorOf(child.hints?.minSize, mode === 'reconfigure' ? undefined : strict.minSize),
+      checkedFloor(id, 'split', child, mode === 'reconfigure' ? undefined : strict.minSize),
     ),
     ...input.newIds.map(() => newFloor),
   ];
@@ -385,16 +412,34 @@ function assertSplitFits(
       columnFloors.slice(c * rows, (c + 1) * rows),
     );
     const retained = mode === 'reconfigure' ? retainedFloors(id, existing, 'x') : [];
+    const outerConfig = columnConfig('x', extra);
     const innerConfig = columnConfig('y', input.config);
-    assertStripCapacity(id, 'split', extra, cols + retained.length, 'x');
+    assertStripCapacity(id, 'split', outerConfig, cols + retained.length, 'x');
     for (const column of columns) assertStripCapacity(id, 'split', innerConfig, column.length, 'y');
     short = columnsShortfall(
       strict.size,
       columns,
-      spacingOf(extra),
+      spacingOf(outerConfig),
       spacingOf(innerConfig),
       retained,
     );
+    if (!short && !outerConfig.fill) {
+      // The outer strip only gives an unhinted column its default item size
+      // when fill is off. Check the widths it will actually give the columns.
+      const groups = input.groupIds.slice(1).map((id) => ({ id }));
+      const layout = stripStrategy.layout({
+        items: [...(mode === 'reconfigure' ? existing.map(nodeToLayoutItem) : []), ...groups],
+        options: outerConfig,
+        state: undefined,
+        container: strict.size,
+      });
+      for (const [i, group] of groups.entries()) {
+        const widest = Math.max(0, ...columns[i]!.map((floor) => floor.w));
+        const needed = widest + 2 * spacingOf(innerConfig).padding;
+        const available = layout.placements.get(group.id)?.w ?? 0;
+        if (needed > available + 1e-6) refuse(id, 'split', { axis: 'x', needed, available });
+      }
+    }
   } else if (input.direction === 'grid') {
     const cfg = gridConfig(input.cols, input.config);
     const options = { ...(isRecord(retained) ? retained : {}), ...cfg };
@@ -437,14 +482,19 @@ function assertSplitFits(
       padding: 0,
     };
     const axis = input.direction;
-    const count = store
+    const visible = store
       .getChildren(parentId)
-      .filter((child) => child.lifecycle.state === 'visible').length;
+      .filter((child) => child.lifecycle.state === 'visible');
+    const capacity = visible.length + input.newIds.length;
+    const zoom = isRecord(parentConfig) ? parentConfig.zoom : undefined;
+    if (visible.some((child) => child.id === zoom)) {
+      refuse(id, 'split', { axis, needed: capacity, available: 1, unit: 'panes' });
+    }
     assertStripCapacity(
       id,
       'split',
       isRecord(parentConfig) ? parentConfig : undefined,
-      count + input.newIds.length,
+      capacity,
       axis,
     );
     short = rowShortfall(strict.size, axis, floors, spacing);
@@ -487,7 +537,8 @@ export function assertSplitIntoFits(
   strict: SplitStrict,
 ): void {
   assertStripCapacity(ontoId, 'splitInto', config, 2, axis);
-  const floor = (nid: NodeId) => floorOf(store.getNodeTruth(nid)?.hints?.minSize, strict.minSize);
+  const floor = (nid: NodeId) =>
+    checkedFloor(nid, 'splitInto', store.getNodeTruth(nid), strict.minSize);
   const short = rowShortfall(
     strict.size,
     axis,

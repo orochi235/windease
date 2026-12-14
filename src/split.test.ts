@@ -103,6 +103,26 @@ describe('split slot handoff', () => {
     expect(s.getPlacement(pane)).toEqual({});
   });
 
+  it('keeps an autoUnsplit group inside a locked grandparent while splitting', () => {
+    const s = seeded();
+    const group = asNodeId('group');
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: root,
+        container: { strategyId: 'strip', config: { axis: 'x' }, autoUnsplit: true },
+      }),
+    );
+    s.moveNode(pane, group);
+    s.setLock(root, { arrange: true });
+
+    s.split(pane, { direction: 'y', groupId: wrapper, newIds: [first] });
+
+    expect(s.getContainerView(root)?.childOrder).toEqual([group]);
+    expect(s.getContainerView(group)?.childOrder).toEqual([wrapper]);
+    expect(s.getContainerView(wrapper)?.childOrder).toEqual([pane, first]);
+  });
+
   it('keeps the outer slot when unsplitting also dissolves the parent', () => {
     const s = seeded();
     const group = asNodeId('outer');

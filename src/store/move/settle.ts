@@ -86,8 +86,10 @@ export function coalesceParent(c: StoreCore, parentId: NodeId): void {
   }
   if (!container.autoUnsplit || container.childOrder.length !== 1) return;
   // A structural operation can suspend its own locks. That does not grant
-  // permission to destroy an unrelated parent as an automatic side effect.
-  if (node.lock?.destroy) return;
+  // permission to dissolve another group or rearrange its parent as an
+  // automatic side effect.
+  const grandparent = c.nodes.get(node.membership.parentId);
+  if (node.lock?.destroy || node.lock?.dragOut || grandparent?.lock?.arrange) return;
   c.coalescing = true;
   try {
     c.store.unsplit(parentId);
