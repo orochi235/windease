@@ -402,18 +402,22 @@ describe('root container origins', () => {
     expect(geometry.rectOf(asNodeId('left'))).toBeNull();
   });
 
-  it('holds the published rect through a sub-pixel change', async () => {
+  it('publishes root geometry through a subpixel change', async () => {
     stubRects({ left: { x: 40, y: 10, w: 100, h: 200 } });
     const { geometry } = mount(['left']);
 
-    // What a rect rounded one way and a scroll offset rounded the other
-    // produce — a move no reader can act on.
     stubRects({ left: { x: 40.4, y: 9.7, w: 100.3, h: 199.6 } });
     await inFrame(() => {
       window.dispatchEvent(new Event('scroll'));
     });
 
-    expect(geometry.rectOf(asNodeId('left'))).toEqual({ x: 40, y: 10, z: 0, w: 100, h: 200 });
+    expect(geometry.rectOf(asNodeId('left'))).toEqual({
+      x: 40.4,
+      y: 9.7,
+      z: 0,
+      w: 100.3,
+      h: 199.6,
+    });
   });
 
   it('restores a surviving root renderer when the most recent publisher unmounts', () => {
