@@ -21,10 +21,8 @@ Record each `fix`/`dismiss`/`fixed` line with `node $S scour rule <area> <ids…
 with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
 fix, say "batch with <area> Dn" in its why.
 
-Two rounds are done: every defect listed before the second round started is ruled. Next round:
-the `stories.*` areas that arrived since (`stories.helpers`, `stories.pack-split`,
-`stories.strip-tabs` at handoff). Stories are unpublished Ladle demos, so they are `fix` or
-`dismiss`, rarely a question.
+Three rounds are done: nothing awaited a ruling after the third (the `stories.*` areas).
+Next round: whatever delves have filed since.
 
 ## Decided in conversation, not in the code
 
@@ -32,7 +30,9 @@ the `stories.*` areas that arrived since (`stories.helpers`, `stories.pack-split
   refuses `placement` without `parentId` (type and runtime) and `placement.pinned` at creation;
   `LayoutStrategy.dispatchAffordance` returns proposed placements instead of writing;
   `ContainerProps` becomes a union for the `children` form. The rulings' whys say what each needs
-  (README/CHANGELOG notes). The rest of his calls change visible behavior without breaking types.
+  (README/CHANGELOG notes). Additive, from the third round: `ZoneProps` gains `allowsPinning`,
+  `autoPrune` and `autoUnsplit`; `PanelProps` gains `kind`; keyboard moves honor accept policies.
+  The rest of his calls change visible behavior without breaking types.
 - **Delves review with Codex** in every skulkr project (skulkr's default since `5336fe1`);
   matchers and fixers still run on Claude. windease's lanes say `codex` too.
 - **windease's scour areas have names** (`.skulkr/scour/names.json`), e.g. `core.store`,
