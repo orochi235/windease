@@ -1327,6 +1327,76 @@
      7
     ]
    }
+  },
+  {
+   "id": "D51",
+   "claim": "A resize lock applied during transit leaves a move half-finished",
+   "where": "src/store/move/move-node.ts:128 (moveOne)",
+   "severity": "high",
+   "scenario": "Move a pane across parents with arrivalPlacement.size. A transit releasing listener sets that pane's resize lock, for example to freeze resizing during the move. The patch initially validates, but the second lock check runs after the pane has changed parents and throws. The pane stays in claiming, no node.moved is sent, and source pin and focus repair are skipped.",
+   "fix": [
+    "src/store/patches.ts"
+   ],
+   "size": "function",
+   "cause": "placement validation repeats after structural mutation and observer callbacks",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D56",
+    "sightings": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Batch moves silently ignore the destination placement patch",
+   "where": "src/store/move/move-nodes.ts:153 (moveNodes)",
+   "severity": "medium",
+   "scenario": "Move one selected grid pane using moveNodes([id], destination, 0, { arrivalPlacement: { cell: { col: 2, row: 0 } } }). The old cell is cleared and the pane lands in automatic flow. The corresponding moveNode call writes the new cell before arrival. A resize patch or a forbidden pinned patch is likewise silently ignored by moveNodes.",
+   "fix": [
+    "src/store/store.ts",
+    "src/store/options.ts"
+   ],
+   "size": "design",
+   "cause": "the batch API accepts the single-move options but only consumes force and clearCell",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D57",
+    "sightings": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "A pin observer can make a reorder throw after the order has already changed",
+   "where": "src/store/move/reorder.ts:69 (reorderInParent)",
+   "severity": "medium",
+   "scenario": "Reorder a pinned pane and request arrivalPlacement.size. A node.pinnedChanged listener sets that pane's resize lock. The size patch validated before the reorder, but the write rechecks the lock and throws after childOrder and the held pin have changed. The resize patch and node.reordered notification are lost.",
+   "fix": [
+    "src/store/patches.ts"
+   ],
+   "size": "function",
+   "cause": "pin notification runs between the order write and a second placement validation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D58",
+    "sightings": [
+     8
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1372,13 +1442,20 @@
   "lines": 2244
  },
  "lines": 1509,
- "reviewAt": "673e54609db2140bbbfd7eadeba60417782839b8",
+ "reviewAt": "f1c699aa621c22d7af12adae9479af3ca64f9de0",
  "fixMoves": [
   {
    "run": 40,
    "after": 4,
    "from": "77edb81fc61138432414a376b43f93d82123aabf",
    "to": "673e54609db2140bbbfd7eadeba60417782839b8",
+   "changed": true
+  },
+  {
+   "run": 81,
+   "after": 4,
+   "from": "673e54609db2140bbbfd7eadeba60417782839b8",
+   "to": "f1c699aa621c22d7af12adae9479af3ca64f9de0",
    "changed": true
   }
  ]

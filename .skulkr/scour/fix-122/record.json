@@ -1,0 +1,127 @@
+{
+ "run": 122,
+ "areas": [
+  {
+   "area": "store_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 2,
+   "batches": [
+    {
+     "n": 1,
+     "on": "03f0ddad5198ed13ecd559a14e839a4dcfecd751",
+     "defects": [
+      {
+       "id": "D60",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts",
+        "src/node.ts"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D60",
+       "verdict": "fixed",
+       "line": "[D60] (scour): fixed 8506f1d842 (guided)",
+       "sha": "8506f1d842"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] (scour): fixed 8506f1d842 (guided)",
+       "sha": "8506f1d842"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour122-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 10,
+      "testFiles": {
+       "failed": 0,
+       "passed": 177,
+       "total": 177
+      },
+      "tip": "c001184b7f9ff6c9281ee833f1f7ab43ca349ceb"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 4.450283333333333,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "store_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 2,
+   "batches": [
+    {
+     "n": 1,
+     "on": "03f0ddad5198ed13ecd559a14e839a4dcfecd751",
+     "defects": [
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/store/patches.ts"
+       ]
+      },
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "src/store/patches.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] (scour): fixed c001184b7f (guided)",
+       "sha": "c001184b7f"
+      },
+      {
+       "id": "D53",
+       "verdict": "fixed",
+       "line": "[D53] (scour): fixed c001184b7f (guided)",
+       "sha": "c001184b7f"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour122-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 10,
+      "testFiles": {
+       "failed": 0,
+       "passed": 177,
+       "total": 177
+      },
+      "tip": "c001184b7f9ff6c9281ee833f1f7ab43ca349ceb"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 4.450516666666666,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "03f0ddad5198ed13ecd559a14e839a4dcfecd751",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T21:17:14.731Z"
+}

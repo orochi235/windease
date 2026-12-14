@@ -4,7 +4,7 @@ Repeated blind reviews of the area `store_2` (8 files, 1509 lines) at the frozen
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.28, or 40 occasions have run.
+finds something new falls under 20%, the next defect would cost over $0.29, or 40 occasions have run.
 Not stopped yet. The next defect should cost about $0.21. `skulkr scour report store_2` rewrites this file from the ledger.
 
 ## Yield by occasion
@@ -85,3 +85,6 @@ Each source's column counts the occasions that found the defect.
 | D48 | A nested reorder during pin clamping can leave a pin at the wrong index                                                                     | src/store/move/reorder.ts:125 (setChildOrder)                                                 |     – |     0 | medium   |
 | D49 | A batch move ignores a destination lock that its transaction-begin listener sets                                                            | src/store/move/move-nodes.ts:94 (moveNodes)                                                   |     – |     0 | medium   |
 | D50 | Flushing during a transit callback publishes a pane that is in neither parent's order                                                       | src/store/move/move-node.ts:73 (moveNode)                                                     |     – |     0 | medium   |
+| D51 | A resize lock applied during transit leaves a move half-finished                                                                            | src/store/move/move-node.ts:128 (moveOne)                                                     |     – |     0 | high     |
+| D52 | Batch moves silently ignore the destination placement patch                                                                                 | src/store/move/move-nodes.ts:153 (moveNodes)                                                  |     – |     0 | medium   |
+| D53 | A pin observer can make a reorder throw after the order has already changed                                                                 | src/store/move/reorder.ts:69 (reorderInParent)                                                |     – |     0 | medium   |
