@@ -212,6 +212,7 @@
  * would report the unwrapped line length.
  */
 .windease-measure {
+  display: flow-root;
   width: 100%;
   height: auto;
 }

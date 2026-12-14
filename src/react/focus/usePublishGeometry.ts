@@ -10,7 +10,7 @@ import {
   trace,
   type View,
 } from '../../index.js';
-import { elementTransform, transformedBounds } from '../../view-dom.js';
+import { elementTransform, transformedPlacementBounds } from '../../view-dom.js';
 import { useNode } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
@@ -79,26 +79,38 @@ export function usePublishGeometry(
       const win = el.ownerDocument.defaultView;
       if (!isRoot || !win) return unregister;
       let frame: number | null = null;
+      let refreshDescendants = false;
+      const refresh = () => {
+        const nested = refreshDescendants;
+        refreshDescendants = false;
+        if (nested) registry.refreshFlowGeometry();
+        else publish.current();
+      };
       const onViewportChange = () => {
         if (!win.requestAnimationFrame) {
-          publish.current();
+          refresh();
           return;
         }
         if (frame !== null) return;
         frame = win.requestAnimationFrame(() => {
           frame = null;
-          publish.current();
+          refresh();
         });
       };
+      const onScroll = (event: Event) => {
+        if (event.target instanceof win.Node && el.contains(event.target))
+          refreshDescendants = true;
+        onViewportChange();
+      };
       win.addEventListener('resize', onViewportChange, { passive: true });
-      win.addEventListener('scroll', onViewportChange, { passive: true, capture: true });
+      win.addEventListener('scroll', onScroll, { passive: true, capture: true });
       const observer = win.ResizeObserver && new win.ResizeObserver(onViewportChange);
       observer?.observe(el);
       return () => {
         unregister();
         observer?.disconnect();
         win.removeEventListener('resize', onViewportChange);
-        win.removeEventListener('scroll', onViewportChange, { capture: true });
+        win.removeEventListener('scroll', onScroll, { capture: true });
         if (frame !== null) win.cancelAnimationFrame(frame);
       };
     };
@@ -134,6 +146,12 @@ export function usePublishGeometry(
     };
   }, [enabled, registry]);
 
+  // Keep the same ownership the committed renderer drew, even if a
+  // throttled move publishes while a viewport refresh is pending.
+  const placedChildren =
+    enabled && registry
+      ? [...layout.placements].filter(([id]) => store.getNode(id)?.membership?.parentId === nodeId)
+      : [];
   useEffect(() => {
     if (!enabled || !registry) return;
     publish.current = () => {
@@ -181,21 +199,23 @@ export function usePublishGeometry(
       const placedBox = slot?.getBoundingClientRect();
       const parentId = node?.membership?.parentId;
       const parentShell =
-        parentId &&
+        parentId !== undefined &&
         slot?.parentElement?.closest(
           `[data-node="${CSS.escape(parentId)}"], [data-node-container="${CSS.escape(parentId)}"]`,
         );
-      let scrolledInsideParent = false;
+      let scrollXInsideParent = 0;
+      let scrollYInsideParent = 0;
       if (parentShell) {
         for (
           let ancestor = slot?.parentElement;
           ancestor && ancestor !== parentShell;
           ancestor = ancestor.parentElement
         ) {
-          if (ancestor.scrollTop !== 0 || ancestor.scrollLeft !== 0) {
-            scrolledInsideParent = true;
-            break;
-          }
+          const { scrollLeft, scrollTop } = ancestor;
+          if (scrollLeft === 0 && scrollTop === 0) continue;
+          const { a, b, c, d } = elementTransform(ancestor);
+          scrollXInsideParent += a * scrollLeft + c * scrollTop;
+          scrollYInsideParent += b * scrollLeft + d * scrollTop;
         }
       }
       // A measured origin already contains the view and any scroll above the
@@ -204,26 +224,24 @@ export function usePublishGeometry(
       let originX = (selfRect?.x ?? 0) + (placedByParent ? (view.x * project.a) / view.scale : 0);
       let originY = (selfRect?.y ?? 0) + (placedByParent ? (view.y * project.d) / view.scale : 0);
       if (measured && (measured.width > 0 || measured.height > 0)) {
-        // An unmanaged scroller moves the actual slot independently of its
-        // parent's logical placement. Follow the screen box in that case.
-        const followSlot =
-          !scrolledInsideParent &&
-          selfRect &&
-          placedBox &&
-          (placedBox.width > 0 || placedBox.height > 0);
-        originX = project.x + (followSlot ? selfRect.x - placedBox.x : (win?.scrollX ?? 0));
-        originY = project.y + (followSlot ? selfRect.y - placedBox.y : (win?.scrollY ?? 0));
+        // The strategy's slot is independent of scroll containers nested
+        // inside its shell. Apply their projected translation to that slot.
+        const followSlot = selfRect && placedBox && (placedBox.width > 0 || placedBox.height > 0);
+        originX =
+          project.x +
+          (followSlot ? selfRect.x - placedBox.x - scrollXInsideParent : (win?.scrollX ?? 0));
+        originY =
+          project.y +
+          (followSlot ? selfRect.y - placedBox.y - scrollYInsideParent : (win?.scrollY ?? 0));
       }
       const localX = left - layout.scroll.x * addScroll;
       const localY = top - layout.scroll.y * addScroll;
       const held = toLayoutScroll(layout.scroll, view);
       const owned = new Map<string, PlacedRect>();
       if (!placedByParent || selfRect) {
-        for (const [cid, placed] of layout.placements) {
-          // A foreign preview never owns the pane's live geometry.
-          if (store.getNodeTruth(cid)?.membership?.parentId !== nodeId) continue;
+        for (const [cid, placed] of placedChildren) {
           const r = stuckRect(placed, layout.sticky?.get(cid), held, layout.viewport);
-          const p = transformedBounds(project, { ...r, x: r.x + localX, y: r.y + localY });
+          const p = transformedPlacementBounds(project, { ...r, x: r.x + localX, y: r.y + localY });
           const key = String(cid);
           const next: PlacedRect = { ...p, x: originX + p.x, y: originY + p.y, z: 0 };
           if (placed.collapsed) next.collapsed = true;

@@ -1,3 +1,4 @@
+import type { PlacedRect } from './layout-types.js';
 import { type AxisScale, type FitMode, fitView, toLocalPoint, type View } from './view.js';
 
 function pixels(value: string): number {
@@ -92,6 +93,23 @@ export function transformedBounds(
     w: Math.abs(a * w) + Math.abs(c * h),
     h: Math.abs(b * w) + Math.abs(d * h),
   };
+}
+
+/** Project the drawn pane, composing its turn before flattening to bounds. */
+export function transformedPlacementBounds(matrix: LinearTransform, rect: PlacedRect) {
+  const turn = rect.turn;
+  if (!turn) return transformedBounds(matrix, rect);
+  const angle = (turn.deg * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const { a, b, c, d } = matrix;
+  const x = rect.x + rect.w / 2;
+  const y = rect.y + rect.h / 2;
+  const pane = transformedBounds(
+    { a: a * cos + c * sin, b: b * cos + d * sin, c: c * cos - a * sin, d: d * cos - b * sin },
+    { x: -turn.w / 2, y: -turn.h / 2, w: turn.w, h: turn.h },
+  );
+  return { ...pane, x: pane.x + a * x + c * y, y: pane.y + b * x + d * y };
 }
 
 /** Compose the linear part of the element's own and ancestor transforms. */

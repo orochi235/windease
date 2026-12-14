@@ -79,8 +79,7 @@ function stubScroll(x: number, y: number) {
   Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
 }
 
-function makeStore(rootIds: string[]): Store {
-  const s = new Store();
+function makeStore(rootIds: string[], s = new Store()): Store {
   for (const rid of rootIds) {
     const zone = asNodeId(rid);
     s.registerNode(
@@ -510,7 +509,7 @@ it('keeps fractional updates and rejects foreign drag-preview geometry', () => {
   expect(geometry!.rectOf(pane)).toEqual(changed);
 });
 
-it('refreshes placed descendants parent-first before a keyboard geometry read', () => {
+it('refreshes placed descendants parent-first before a keyboard read and after nested scroll', async () => {
   const outer = asNodeId('outer');
   const inner = asNodeId('inner');
   const pane = asNodeId('pane');
@@ -579,14 +578,16 @@ it('refreshes placed descendants parent-first before a keyboard geometry read', 
   expect(registry!.rects.get(pane)).toMatchObject({ x: 130, y: 55 });
 
   // The host's nested scroller moves the slot without a resize or a Store write.
-  getByTestId('inner-scroll').scrollTop = 40;
-  const shifted = { ...shell, x: 125, y: 10 };
+  const scroller = getByTestId('inner-scroll');
+  scroller.scrollTop = 40;
+  // The horizontal transition is still under way, independently of the scroll.
+  const shifted = { ...shell, y: 10 };
   stubRects({
     outer: { x: 100, y: 0, w: 300, h: 300 },
     inner: shifted,
     'inner-slot': shifted,
   });
-  act(() => registry!.refreshFlowGeometry());
+  await inFrame(() => scroller.dispatchEvent(new Event('scroll')));
   expect(registry!.rects.get(pane)).toMatchObject({ x: 130, y: 15 });
 });
 
@@ -660,4 +661,38 @@ it('keeps an explicit consumer margin ahead of generated overflow margins', () =
     width: 210,
     marginTop: 30,
   });
+});
+
+it('publishes the on-screen source pane during a throttled cross-container move', () => {
+  const source = asNodeId('source');
+  const target = asNodeId('target');
+  const pane = asNodeId('source-a');
+  const store = makeStore([source, target], new Store({ throttle: { notifyMs: 100 } }));
+  store.flushNow();
+  const original = { x: 10, y: 0, w: 40, h: 80, z: 0 };
+  const destination = { ...original, x: 120 };
+  let geometry: GeometrySource | undefined;
+  const tree = (moved: boolean) => (
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={source} child={pane} place={moved ? undefined : original} />
+        <PublishFixture id={target} child={pane} place={destination} />
+        <Probe
+          onSource={(value) => {
+            geometry = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>
+  );
+  const { rerender } = render(tree(false));
+  expect(geometry!.rectOf(pane)).toEqual(original);
+  act(() => store.moveNode(pane, target));
+  expect(store.getNodeTruth(pane)?.membership?.parentId).toBe(target);
+  expect(store.getNode(pane)?.membership?.parentId).toBe(source);
+  rerender(tree(false));
+  expect(geometry!.rectOf(pane)).toEqual(original);
+  act(() => store.flushNow());
+  rerender(tree(true));
+  expect(geometry!.rectOf(pane)).toEqual(destination);
 });

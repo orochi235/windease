@@ -40,6 +40,20 @@ test.describe('content-driven sizing', () => {
     await expect(page.getByTestId('vertical-width-measure')).toHaveCSS('width', '123px');
   });
 
+  test('the measurement box contains floated content', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.evaluate(() => {
+      const measure = document.createElement('div');
+      measure.className = 'windease-measure';
+      measure.dataset.testid = 'float-measure';
+      const content = document.createElement('div');
+      content.style.cssText = 'float: left; width: 60px; height: 96px';
+      measure.append(content);
+      document.body.append(measure);
+    });
+    await expect(page.getByTestId('float-measure')).toHaveCSS('height', '96px');
+  });
+
   test('adding content grows the pane with no size written', async ({ page }) => {
     await openStory(page, STORY);
     const pane = page.locator('[data-node="palette-1"]');
