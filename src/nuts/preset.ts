@@ -1,8 +1,9 @@
 import { createNode } from '../constructors.js';
-import { nodeToLayoutItem } from '../layout-node-adapter.js';
+import { DuplicateNodeError, PinIndexError } from '../errors.js';
+import { projectContainerChildren } from '../layout-node-adapter.js';
 import type { Size } from '../layout-types.js';
 import type { LockSet } from '../lock.js';
-import { asNodeId, type Node, type NodeHints, type NodeId } from '../node.js';
+import { asNodeId, type NodeHints, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import type { Scenario } from './invariants.js';
 
@@ -50,6 +51,9 @@ function withTemplate(template: NonNullable<PresetNode['item']>, child: PresetNo
     const c = child[key] as Record<string, unknown> | undefined;
     if (t !== undefined && c !== undefined) out[key] = { ...t, ...c };
   }
+  if (typeof template.lock === 'object' && typeof child.lock === 'object') {
+    out.lock = { ...template.lock, ...child.lock };
+  }
   return out as unknown as PresetNode;
 }
 
@@ -87,6 +91,8 @@ export interface PresetData {
   >;
   /** Children the content supplies to a container the mechanics declare, appended after its own. */
   children?: Record<string, PresetNode[]>;
+  /** Leaf node to focus after the tree has been registered and shown. */
+  initialFocus?: string;
   /** Styles scoped under the preset's root class, to look like the product. */
   css?: string;
 }
@@ -102,8 +108,14 @@ export function titles(map: Record<string, string>): NonNullable<PresetData['nod
  * returns; a literal preset writes both in its `data` directly.
  */
 export function styled(preset: Preset, css: string, classes: Record<string, string> = {}): Preset {
-  const nodes = { ...preset.data?.nodes };
-  for (const [id, className] of Object.entries(classes)) nodes[id] = { ...nodes[id], className };
+  const existing = preset.data?.nodes ?? {};
+  const overrides = Object.fromEntries(
+    Object.entries(classes).map(([id, className]) => [
+      id,
+      { ...(Object.hasOwn(existing, id) ? existing[id] : undefined), className },
+    ]),
+  );
+  const nodes = { ...existing, ...overrides };
   return {
     ...preset,
     data: { ...preset.data, ...(Object.keys(nodes).length > 0 ? { nodes } : {}), css },
@@ -137,6 +149,7 @@ export function presetTree(preset: Preset): PresetNode {
   const extra = preset.data?.children ?? {};
   const seen = new Set<string>();
   const build = (node: PresetNode): PresetNode => {
+    if (seen.has(node.id)) throw new Error(`preset ${preset.id}: duplicate node id ${node.id}`);
     seen.add(node.id);
     const out: PresetNode = { ...node };
     const d = Object.hasOwn(nodes, node.id) ? nodes[node.id] : undefined;
@@ -155,6 +168,9 @@ export function presetTree(preset: Preset): PresetNode {
       throw new Error(
         `preset ${preset.id}: data.children names ${node.id}, which is not a container`,
       );
+    }
+    if (node.children?.length && !node.strategy) {
+      throw new Error(`preset ${preset.id}: ${node.id} has children but is not a container`);
     }
     if (node.children !== undefined || added !== undefined) {
       const template = node.item;
@@ -189,20 +205,29 @@ export function presetNodes(preset: Preset): { node: PresetNode; parentId?: stri
 
 /** Registers `preset` into `store` (a new one by default). Throws on a duplicate id. */
 export function presetToStore(preset: Preset, store: Store = new Store()): Store {
-  const seen = new Set<string>();
+  const entries = presetNodes(preset);
+  const declared = new Map(entries.map(({ node }) => [node.id, node]));
   const pins: Array<{ id: NodeId; at?: number }> = [];
-  for (const { node, parentId } of presetNodes(preset)) {
-    if (seen.has(node.id)) throw new Error(`preset ${preset.id}: duplicate node id ${node.id}`);
-    seen.add(node.id);
+  const built = entries.map(({ node, parentId }) => {
     const id = asNodeId(node.id);
+    if (store.getNodeTruth(id)) throw new DuplicateNodeError(id);
     if (parentId === undefined && node.placement !== undefined) {
       throw new Error(`preset ${preset.id}: placement on ${node.id} requires a parent`);
     }
     const { pinned, ...placement } = node.placement ?? {};
-    if (pinned === true) pins.push({ id });
-    else if (typeof pinned === 'number') pins.push({ id, at: pinned });
-    store.registerNode(
-      createNode({
+    const owner = parentId === undefined ? undefined : declared.get(parentId);
+    if (owner && owner.allowsPinning !== false) {
+      if (pinned === true) pins.push({ id });
+      else if (typeof pinned === 'number') {
+        const count = owner.children?.length ?? 0;
+        if (!Number.isInteger(pinned) || pinned < 0 || pinned >= count) {
+          throw new PinIndexError(id, pinned, count);
+        }
+        pins.push({ id, at: pinned });
+      }
+    }
+    return {
+      node: createNode({
         id,
         kind: node.kind ?? (node.strategy ? 'group' : 'panel'),
         ...(parentId === undefined
@@ -222,12 +247,22 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
         hints: node.hints,
         lock: node.lock,
       }),
-    );
-    if (node.strategy && node.state !== undefined) store.setContainerState(id, node.state);
-    store.showNode(id);
-    if (node.hidden) store.hideNode(id);
+      state: node.state,
+      hidden: node.hidden,
+    };
+  });
+  for (const { node, state } of built) {
+    store.registerNode(node);
+    if (node.container && state !== undefined)
+      store.setContainerState(node.id, state, { force: true });
   }
   for (const { id, at } of pins) store.setPinned(id, at, { force: true });
+  for (const { node } of built) store.showNode(node.id);
+  // Stack fallback sees the complete, visible sibling order before hiding its active pane.
+  for (const { node, hidden } of built) {
+    if (hidden) store.hideNode(node.id, { force: true });
+  }
+  if (preset.data?.initialFocus !== undefined) store.focusNode(asNodeId(preset.data.initialFocus));
   return store;
 }
 
@@ -244,16 +279,14 @@ export function presetScenario(
   const store = presetToStore(preset);
   const parent = store.getNode(asNodeId(containerId) as NodeId);
   if (!parent?.container) throw new Error(`preset ${preset.id}: ${containerId} is not a container`);
-  const items = parent.container.childOrder
-    .map((id) => store.getNode(id))
-    .filter((n): n is Node => n !== undefined && n.lifecycle.state !== 'hidden')
-    .map(nodeToLayoutItem);
+  const { items, hidden } = projectContainerChildren(store, parent.id);
   return {
     id: containerId === preset.mechanics.id ? preset.id : `${preset.id}/${containerId}`,
     source: preset.source,
     stress: preset.stress,
     container,
     items,
+    ...(hidden.length > 0 ? { hidden } : {}),
     options: (parent.container.config ?? {}) as Record<string, unknown>,
     ...(parent.container.state === undefined ? {} : { state: parent.container.state }),
   };
@@ -266,7 +299,7 @@ export interface PresetProperty {
 }
 
 const HINT_KEYS = ['minSize', 'maxSize', 'preferredSize', 'sizing'] as const;
-const PLACEMENT_KEYS = ['size', 'span', 'pinned'] as const;
+const PLACEMENT_KEYS = ['size', 'share', 'span', 'pinned', 'sticky'] as const;
 
 /**
  * What a preset exercises, read off its tree rather than written by hand, so
@@ -321,7 +354,10 @@ export function presetProperties(preset: Preset): PresetProperty[] {
     if (n > 0) rows.push({ label: `placement.${key}`, value: `${n} node${n === 1 ? '' : 's'}` });
   }
   const extras: [string, (n: PresetNode) => boolean][] = [
-    ['Locked', (n) => n.lock !== undefined && n.lock !== false],
+    [
+      'Locked',
+      (n) => n.lock === true || Object.values(n.lock ?? {}).some((value) => value === true),
+    ],
     ['Hidden', (n) => n.hidden === true],
     ['Saved strategy state', (n) => n.state !== undefined],
     ['Auto-unsplit', (n) => n.autoUnsplit === true],

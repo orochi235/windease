@@ -22,12 +22,13 @@ const TMUX_CSS = `
 const TMUX_ZOOMED_CSS = `
 & { width: fit-content; font: 12px 'DejaVu Sans Mono', Menlo, monospace; }
 &::after {
-  content: '[0] 0:dev*Z';
+  content: '[0] 0:dev*';
   display: block;
   padding: 0 4px;
   background: #00b000;
   color: #000;
 }
+&[data-xs-zoomed]::after { content: '[0] 0:dev*Z'; }
 .xs-zone { background: #000; }
 [data-affordance] { background: #444; }
 .xs-pane { border: 0; background: #000; color: #ccc; font: inherit; }
