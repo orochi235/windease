@@ -25,6 +25,9 @@ test.describe('moveNodes', () => {
   test('the run keeps source order against one insertion point', async ({ page }) => {
     await openStory(page, STORY);
 
+    const alpha = board(page, 'loop').getByTestId('pick-alpha');
+    await alpha.uncheck();
+    await alpha.check();
     await board(page, 'loop').getByTestId('move-loop').click();
     await board(page, 'batch').getByTestId('move-batch').click();
 
@@ -35,7 +38,14 @@ test.describe('moveNodes', () => {
 
   test('a lock halfway down the set leaves the loop partly applied', async ({ page }) => {
     await openStory(page, STORY);
+    for (const which of ['loop', 'batch'] as const) {
+      await board(page, which).getByTestId(`move-${which}`).click();
+      await expect(order(page, which, 'dock')).toContainText('charlie');
+    }
     await lockCharlie(page);
+    for (const which of ['loop', 'batch'] as const) {
+      await expect(order(page, which, 'src')).toHaveText('alpha bravo charlie delta');
+    }
 
     await board(page, 'loop').getByTestId('move-loop').click();
     await board(page, 'batch').getByTestId('move-batch').click();

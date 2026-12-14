@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { openStory } from './fixtures.js';
+import { boxOf, openStory } from './fixtures.js';
 
 /**
  * `successorPolicy` and `navigationPolicy` both decide where the caret goes,
@@ -57,6 +57,20 @@ test.describe('navigationPolicy', () => {
     await board(page, 'custom').getByLabel('Alpha').click();
     await page.keyboard.press('ArrowLeft');
     await expect(focused(page, 'custom')).toHaveText('Delta');
+  });
+
+  test('a policy follows the sibling order after a keyboard reorder', async ({ page }) => {
+    await openStory(page, NAVIGATION);
+    const custom = board(page, 'custom');
+    const alpha = custom.getByLabel('Alpha', { exact: true });
+    const bravo = custom.getByLabel('Bravo', { exact: true });
+    await alpha.click();
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect
+      .poll(async () => (await boxOf(alpha)).x - (await boxOf(bravo)).x)
+      .toBeGreaterThan(0);
+    await page.keyboard.press('ArrowRight');
+    await expect(focused(page, 'custom')).toHaveText('Charlie');
   });
 
   test('returning null refuses the move outright', async ({ page }) => {

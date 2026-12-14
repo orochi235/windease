@@ -1,7 +1,7 @@
 export default { title: 'Grid' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LayoutItem, NodeId } from '../../index.js';
 import { asNodeId, createNode, gridStrategy, gridTiling, Store } from '../../index.js';
 import {
@@ -261,6 +261,7 @@ const ELEMENTS: readonly [string, number, number][] = [
 ];
 
 const TABLE = asNodeId('periodic-table');
+const LAST_PERIOD_ROW = 2;
 
 function periodicStore(): Store {
   const s = new Store();
@@ -297,6 +298,25 @@ const elementChrome: ChromeMap = {
   ),
 };
 
+function CellDropToggle({ store }: { store: Store }) {
+  const config = useNode(TABLE)?.container?.config as { drop?: { cell?: boolean } } | undefined;
+  return (
+    <label>
+      <input
+        type="checkbox"
+        data-testid="cell-drop"
+        checked={config?.drop?.cell === true}
+        onChange={(e) =>
+          store.updateContainerConfig(TABLE, {
+            drop: e.currentTarget.checked ? { cell: true } : undefined,
+          })
+        }
+      />{' '}
+      Drop onto a cell
+    </label>
+  );
+}
+
 /** Every element holds `placement.cell` at its group and period, so the gaps
  *  in periods 1–3 stay open. Move one with the form: a cell someone already
  *  holds, or past column 17, sends it to the unplaced list. Drag one, and the
@@ -309,12 +329,7 @@ export const PeriodicTable: Story = () => {
     void generation;
     return periodicStore();
   }, [generation]);
-  const [target, setTarget] = useState('ne');
-  const [cellDrop, setCellDrop] = useState(false);
-  const toggleCellDrop = (on: boolean) => {
-    setCellDrop(on);
-    store.updateContainerConfig(TABLE, { drop: on ? { cell: true } : undefined });
-  };
+  const [target, setTarget] = useState(asNodeId('ne'));
   const [col, setCol] = useState(17);
   const [row, setRow] = useState(0);
 
@@ -326,7 +341,23 @@ export const PeriodicTable: Story = () => {
             className="gc-controls"
             onSubmit={(e) => {
               e.preventDefault();
-              store.patchPlacement(target as NodeId, { cell: { col, row } });
+              const children = store.getChildren(TABLE);
+              const previous = store.getNode(target)?.membership?.placement.cell as
+                | { col: number; row: number }
+                | undefined;
+              const changingCell = previous?.col !== col || previous.row !== row;
+              const occupied = children.some((child) => {
+                const cell = child.membership?.placement.cell as
+                  | { col: number; row: number }
+                  | undefined;
+                return child.id !== target && cell?.col === col && cell.row === row;
+              });
+              store.transact(() => {
+                // Explicit cells reserve in child order. Give an existing
+                // occupant priority over an element arriving at its cell.
+                if (changingCell && occupied) store.reorderInParent(target, children.length - 1);
+                store.patchPlacement(target, { cell: { col, row } });
+              }, 'place element');
             }}
           >
             <label>
@@ -334,7 +365,7 @@ export const PeriodicTable: Story = () => {
               <select
                 data-testid="cell-target"
                 value={target}
-                onChange={(e) => setTarget(e.target.value)}
+                onChange={(e) => setTarget(asNodeId(e.target.value))}
               >
                 {ELEMENTS.map(([symbol]) => (
                   <option key={symbol} value={symbol.toLowerCase()}>
@@ -359,6 +390,7 @@ export const PeriodicTable: Story = () => {
                 data-testid="cell-row"
                 type="number"
                 min={0}
+                max={LAST_PERIOD_ROW}
                 value={row}
                 onChange={(e) => setRow(Number(e.target.value))}
               />
@@ -367,24 +399,16 @@ export const PeriodicTable: Story = () => {
             <button type="button" onClick={() => setGeneration((g) => g + 1)}>
               Reset
             </button>
-            <label>
-              <input
-                type="checkbox"
-                data-testid="cell-drop"
-                checked={cellDrop}
-                onChange={(e) => toggleCellDrop(e.currentTarget.checked)}
-              />{' '}
-              Drop onto a cell
-            </label>
+            <CellDropToggle store={store} />
           </form>
           <div className="gc-table">
             <Container
               parentId={TABLE}
               chrome={elementChrome}
               viewport={{ w: 760, h: 150 }}
-              className="windease-zone"
+              className="windease-zone windease-zone--unclipped"
               overlay={({ unplaced }) => (
-                <p className="gc-unplaced" data-testid="unplaced">
+                <p className="gc-unplaced" data-testid="unplaced" role="status">
                   Unplaced: {unplaced.length > 0 ? unplaced.join(', ') : 'none'}
                 </p>
               )}
@@ -464,7 +488,13 @@ const iconChrome: ChromeMap = {
  *  leftover height. Drag icons between the library and the dock; the dock's
  *  `maxItems: 5` refuses a sixth. */
 export const Dock: Story<{ justify: Justify; align: Justify }> = ({ justify, align }) => {
-  const store = useMemo(() => dockStore(justify, align), [justify, align]);
+  const [store] = useState(() => dockStore(justify, align));
+  useEffect(() => {
+    store.transact(() => {
+      store.updateContainerConfig(DOCK, { justify });
+      store.updateContainerConfig(LIBRARY, { align });
+    }, 'dock alignment');
+  }, [store, justify, align]);
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
@@ -669,21 +699,21 @@ const FIT_ZONE = asNodeId('grid-fitted');
 const FIT_GAP = 8;
 const FIT_PADDING = 8;
 
+type Orientation = 'wide' | 'tall' | 'fit';
+
 function FitControls({
-  store,
+  orientation,
+  onOrientation,
   count,
   width,
   height,
 }: {
-  store: Store;
+  orientation: Orientation;
+  onOrientation: (orientation: Orientation) => void;
   count: number;
   width: number;
   height: number;
 }) {
-  const config = useNode(FIT_ZONE)?.container?.config as
-    | { orientation?: 'wide' | 'tall' | 'fit' }
-    | undefined;
-  const orientation = config?.orientation ?? 'fit';
   const items: LayoutItem[] = Array.from({ length: count }, (_, i) => ({ id: `fit-${i + 1}` }));
   const { cols, rows } = gridTiling(
     items,
@@ -697,7 +727,7 @@ function FitControls({
         <select
           data-testid="fit-orientation"
           value={orientation}
-          onChange={(e) => store.updateContainerConfig(FIT_ZONE, { orientation: e.target.value })}
+          onChange={(e) => onOrientation(e.target.value as Orientation)}
         >
           <option value="fit">fit</option>
           <option value="wide">wide</option>
@@ -716,6 +746,7 @@ export const FittedGrid: Story<{ tileCount: number; width: number; height: numbe
   width,
   height,
 }) => {
+  const [orientation, setOrientation] = useState<Orientation>('fit');
   const store = useMemo(() => {
     const s = new Store();
     s.registerNode(
@@ -743,6 +774,9 @@ export const FittedGrid: Story<{ tileCount: number; width: number; height: numbe
     }
     return s;
   }, [tileCount]);
+  useEffect(() => {
+    store.updateContainerConfig(FIT_ZONE, { orientation });
+  }, [store, orientation]);
 
   const chrome: ChromeMap = {
     panel: ({ node }) => (
@@ -755,7 +789,13 @@ export const FittedGrid: Story<{ tileCount: number; width: number; height: numbe
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <FitControls store={store} count={tileCount} width={width} height={height} />
+        <FitControls
+          orientation={orientation}
+          onOrientation={setOrientation}
+          count={tileCount}
+          width={width}
+          height={height}
+        />
         <div style={{ width, height }}>
           <Container
             parentId={FIT_ZONE}

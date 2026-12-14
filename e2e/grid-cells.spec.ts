@@ -30,10 +30,27 @@ test.describe('grid placement.cell — periodic table', () => {
 
   test('a cell someone already holds sends the newcomer to unplaced', async ({ page }) => {
     await openStory(page, TABLE);
-    await place(page, 'ne', 17, 0);
-    await expect(element(page, 'ne')).toHaveCount(0);
-    await expect(page.getByTestId('unplaced')).toHaveText('Unplaced: ne');
+    await place(page, 'h', 17, 0);
+    await expect(element(page, 'h')).toHaveCount(0);
+    const status = page.getByTestId('unplaced');
+    await expect(status).toHaveText('Unplaced: h');
+    await expect(status).toBeInViewport();
     await expect(element(page, 'he')).toBeVisible();
+  });
+
+  test('a period outside the displayed table is rejected without shrinking the tiles', async ({
+    page,
+  }) => {
+    await openStory(page, TABLE);
+    const before = await settledBox(element(page, 'he'));
+    await place(page, 'ne', 17, 34);
+    expect(
+      await page
+        .getByTestId('cell-row')
+        .evaluate((el: HTMLInputElement) => el.validity.rangeOverflow),
+    ).toBe(true);
+    expect((await settledBox(element(page, 'he'))).h).toBe(before.h);
+    await expect(page.getByTestId('unplaced')).toHaveText('Unplaced: none');
   });
 
   test('a cell past the last column sends the element to unplaced', async ({ page }) => {
@@ -57,6 +74,10 @@ test.describe('grid placement.cell — periodic table', () => {
     page,
   }) => {
     await openStory(page, TABLE);
+    const cellDrop = page.getByTestId('cell-drop');
+    await cellDrop.check();
+    await page.getByRole('button', { name: 'Reset' }).click();
+    await expect(cellDrop).not.toBeChecked();
     const h = await settledBox(element(page, 'h'));
     const be = await settledBox(element(page, 'be'));
     const from = centerOf(await settledBox(element(page, 'o')));
@@ -158,6 +179,17 @@ test.describe('grid fixed cells — dock', () => {
     await dragInto(page, 'maps', 'dock');
     await page.waitForTimeout(200);
     expect(await zoneOf(page, 'maps')).toBe('app-library');
+  });
+
+  test('changing the dock alignment keeps the moved icons', async ({ page }) => {
+    await openStory(page, DOCK);
+    await dragInto(page, 'mail', 'dock');
+    await expect.poll(() => zoneOf(page, 'mail')).toBe('dock');
+    const before = await settledBox(element(page, 'phone'));
+    await page.getByRole('button', { name: 'Toggle controls addon' }).click();
+    await page.locator('input[name="justify"][value="start"]').check();
+    await expect.poll(async () => (await boxOf(element(page, 'phone'))).x).toBeLessThan(before.x);
+    await expect.poll(() => zoneOf(page, 'mail')).toBe('dock');
   });
 
   test('justify evenly spaces the dock icons, and respaces them after a drop', async ({ page }) => {
