@@ -272,6 +272,7 @@ describe('justifiedStrategy', () => {
       'maxRowHeight',
       'minRowHeight',
       'justifyLast',
+      'overflowMode',
       'pocket',
     ]);
   });
