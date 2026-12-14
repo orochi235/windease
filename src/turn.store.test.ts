@@ -57,6 +57,38 @@ describe('turnTo', () => {
     expect(turnOf(store)).toBe(90);
   });
 
+  it.each([false, true])(
+    'ignores an instant turn after the original card is removed (replace: %s)',
+    (replace) => {
+      store.events.on('transaction.begin', ({ label }) => {
+        if (label !== 'turn') return;
+        store.unregisterNode(ID);
+        if (replace)
+          store.registerNode(createNode({ kind: 'replacement', id: ID, hints: { turn: 12 } }));
+      });
+
+      expect(() => store.turnTo(ID, 90)).not.toThrow();
+
+      expect(turnOf(store)).toBe(replace ? 12 : undefined);
+    },
+  );
+
+  it('keeps a newer animated turn started by an instant turn’s begin observer', () => {
+    const stop = store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'turn') store.turnTo(ID, 45, { ms: 100, ease: (t) => t });
+    });
+
+    store.turnTo(ID, 90);
+
+    expect(turnOf(store)).toBeUndefined();
+    expect(store.tick(0)).toBe(true);
+    expect(store.tick(50)).toBe(true);
+    expect(turnOf(store)).toBe(22.5);
+    stop();
+    expect(store.tick(100)).toBe(false);
+    expect(turnOf(store)).toBe(45);
+  });
+
   it('ends a history transaction for an immediate turn', () => {
     const end = vi.fn();
     store.events.on('transaction.end', end);
