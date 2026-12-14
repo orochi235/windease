@@ -23,7 +23,7 @@ import {
   OVERLAP_STRATEGIES,
   PHOTOSHOP_PANELS,
   PRESETS,
-} from '../nuts/overlap-scenarios.js';
+} from '../nuts/overlap-scenarios/index.js';
 import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
 import type { Store } from '../store/index.js';
 import { type FloatingState, floatingStrategy } from './floating.js';

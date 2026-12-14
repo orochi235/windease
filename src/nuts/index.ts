@@ -14,7 +14,7 @@
  */
 
 import { PRESETS as GRID_PRESETS } from './grid-scenarios/index.js';
-import { PRESETS as OVERLAP_PRESETS } from './overlap-scenarios.js';
+import { PRESETS as OVERLAP_PRESETS } from './overlap-scenarios/index.js';
 import { PRESETS as PACK_PRESETS } from './pack-scenarios.js';
 import type { Preset } from './preset.js';
 import { PRESETS as STRIP_PRESETS } from './strip-scenarios/index.js';
@@ -77,7 +77,7 @@ export {
   FLOATING_PATHOLOGY,
   OVERLAP_STRATEGIES,
   STACK_PATHOLOGY,
-} from './overlap-scenarios.js';
+} from './overlap-scenarios/index.js';
 export {
   HEAVY_PRESETS as PACK_HEAVY_PRESETS,
   PACK_STRATEGIES,

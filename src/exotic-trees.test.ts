@@ -613,7 +613,7 @@ const FIXTURE_FILES = [
   'strip-scenarios/index',
   'grid-scenarios/index',
   'pack-scenarios',
-  'overlap-scenarios',
+  'overlap-scenarios/index',
   'tree-scenarios/index',
 ];
 

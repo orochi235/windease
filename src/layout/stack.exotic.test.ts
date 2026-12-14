@@ -3,7 +3,11 @@ import { createNode } from '../constructors.js';
 import type { LayoutItem, Size } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { dropped, malformedRects, prng, runScenario, type Scenario } from '../nuts/invariants.js';
-import { CHROME_150_TABS, PHOTOSHOP_PANELS, STACK_PATHOLOGY } from '../nuts/overlap-scenarios.js';
+import {
+  CHROME_150_TABS,
+  PHOTOSHOP_PANELS,
+  STACK_PATHOLOGY,
+} from '../nuts/overlap-scenarios/index.js';
 import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
 import { stackStrategy } from './stack.js';
 

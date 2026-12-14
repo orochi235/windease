@@ -3,7 +3,7 @@ export default { title: 'Exotic / Desktop' };
 import type { Story } from '@ladle/react';
 import { type ReactNode, useMemo, useRef } from 'react';
 import { asNodeId, type Node, type NodeId, type Store } from '../../index.js';
-import { OVERLAP_STRATEGIES, PRESETS } from '../../nuts/overlap-scenarios.js';
+import { OVERLAP_STRATEGIES, PRESETS } from '../../nuts/overlap-scenarios/index.js';
 import { type Preset, presetToStore } from '../../nuts/preset.js';
 import {
   type ChromeMap,

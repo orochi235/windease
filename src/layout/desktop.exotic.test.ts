@@ -23,7 +23,7 @@ import {
   TWM_ICON_MANAGER,
   UNPLUGGED_MONITOR,
   WIN31_ICONS,
-} from '../nuts/overlap-scenarios.js';
+} from '../nuts/overlap-scenarios/index.js';
 import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
 import type { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
