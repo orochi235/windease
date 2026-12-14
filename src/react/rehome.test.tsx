@@ -75,9 +75,7 @@ describe('<Zone rehome>', () => {
 
     rerender(
       <StrictMode>
-        <Provider store={store}>
-          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }} />
-        </Provider>
+        <Provider store={store}>{null}</Provider>
       </StrictMode>,
     );
     expect(store.getNodeTruth(MAIN)?.container?.childOrder).toEqual([TERM, second]);

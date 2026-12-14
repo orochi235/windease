@@ -144,6 +144,7 @@ describe('prefers-reduced-motion, followed live', () => {
 });
 
 it('resumes settling after Suspense hides a viewport with a pending resize frame', () => {
+  stubReducedMotion(false);
   const never = new Promise<never>(() => {});
   const cancel = vi.fn();
   vi.stubGlobal('requestAnimationFrame', () => 1);

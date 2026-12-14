@@ -447,16 +447,17 @@ export class ContainerHost {
    */
   observeScroll(el: Element): () => void {
     const previous = this.#scrollTeardown;
+    this.#scrollTeardown = null;
+    previous?.();
     const read = () => this.setScroll({ x: el.scrollLeft, y: el.scrollTop });
+    el.addEventListener('scroll', read, { passive: true });
     const off = () => {
       el.removeEventListener('scroll', read);
       if (this.#scrollTeardown !== off) return;
       this.#scrollTeardown = null;
-      this.setScroll({ x: 0, y: 0 });
+      this.setScroll(NO_SCROLL);
     };
     this.#scrollTeardown = off;
-    previous?.();
-    el.addEventListener('scroll', read, { passive: true });
     read();
     return off;
   }

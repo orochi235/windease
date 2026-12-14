@@ -242,11 +242,11 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const rehomed = useRef<{ to: NodeId; children: Node[] } | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentional [id]-only deps; latest values read via latestRef.
   useEffect(() => {
+    const moved = rehomed.current;
+    rehomed.current = null;
     let cancelWait: (() => void) | undefined;
     const restore = () => {
       cancelWait = undefined;
-      const moved = rehomed.current;
-      rehomed.current = null;
       if (store.getNode(id)) return;
       const { factory, reconcile, lifecycle, parentId } = latestRef.current;
       registerWithOwner(factory, parentId);
