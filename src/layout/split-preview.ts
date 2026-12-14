@@ -4,11 +4,9 @@ import { placementOf } from './placement-of.js';
 /**
  * Where the two panes land inside the slot a prospective split would take.
  *
- * `store.splitInto` gives the new group the onto-child's exact placement, so
- * the parent's layout is unchanged by a split and only this one slot's
- * interior moves. Running the group's own strategy over it — rather than
- * halving the rect — is what keeps the preview and the committed layout from
- * disagreeing over `gap` and `padding`.
+ * The parent lays out the new group using the onto-child's placement and the
+ * group's own hints. Pass that prospective slot so the group can lay out its
+ * children with the same rules for `gap` and `padding` as a committed split.
  *
  * Returns null when the strategy cannot place both children, leaving the
  * caller free to keep the unsplit layout.
