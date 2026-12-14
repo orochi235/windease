@@ -1,5 +1,5 @@
 import type { NodeId } from '../node.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { accessibleName } from './name.js';
 import { isOnScreen } from './navigable.js';

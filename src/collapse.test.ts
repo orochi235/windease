@@ -8,7 +8,7 @@ import {
 } from './collapse.js';
 import { createNode } from './constructors.js';
 import { asNodeId } from './node.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 
 const ROOT = asNodeId('root');
 const SIDE = asNodeId('side');

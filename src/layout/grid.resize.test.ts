@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import type { LayoutEvent, LayoutItem } from '../layout-types.js';
 import { asNodeId } from '../node.js';
-import { Store } from '../store.js';
+import { Store } from '../store/index.js';
 import { gridStrategy } from './grid.js';
 
 const CONTAINER = { w: 400, h: 400 };

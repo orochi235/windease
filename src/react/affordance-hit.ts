@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { readRaiseConfig } from '../container-config.js';
 import type { Affordance, NodeId } from '../index.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 
 export const AFFORDANCE_BASE: CSSProperties = {
   position: 'absolute',

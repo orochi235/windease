@@ -20,7 +20,7 @@ import {
   type Scenario,
 } from '../nuts/invariants.js';
 import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import { gridStrategy, gridTiling } from './grid.js';
 import { pageStrategy } from './page.js';
 import { stripStrategy } from './strip.js';

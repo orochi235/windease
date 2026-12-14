@@ -25,7 +25,7 @@ import {
   WIN31_ICONS,
 } from '../nuts/overlap-scenarios.js';
 import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 
 const DESKTOP_PRESETS = PRESETS.filter((p) => p.mechanics.strategy?.startsWith('desktop'));
 

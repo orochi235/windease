@@ -1,5 +1,5 @@
 import type { NodeId } from '../node.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 
 /**
  * The node's accessible name. `meta.title` is the reserved key for it; without

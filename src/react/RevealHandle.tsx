@@ -18,7 +18,7 @@ import {
   trace,
   trackReveal,
 } from '../index.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import { CLICK_RESET, hitArea } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
 import { useGesture } from './useGesture.js';

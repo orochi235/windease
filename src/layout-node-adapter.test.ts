@@ -8,7 +8,7 @@ import {
   runStrategyForContainer,
 } from './layout-node-adapter.js';
 import { asNodeId } from './node.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 
 describe('nodeToLayoutItem', () => {
   it('converts hints', () => {

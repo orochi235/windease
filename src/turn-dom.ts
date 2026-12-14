@@ -1,4 +1,4 @@
-import type { Store } from './store.js';
+import type { Store } from './store/index.js';
 
 /**
  * Drives a store's pending turns from `requestAnimationFrame`.

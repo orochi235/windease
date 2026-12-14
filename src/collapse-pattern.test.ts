@@ -3,7 +3,7 @@ import { createNode } from './constructors.js';
 import { stripStrategy } from './layout/strip.js';
 import { runStrategyForContainer } from './layout-node-adapter.js';
 import { asNodeId, type NodeId } from './node.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 
 /**
  * Pins the collapse pattern documented in the README. There is no collapse

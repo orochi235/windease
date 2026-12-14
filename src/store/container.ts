@@ -1,0 +1,180 @@
+import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
+import type { NodeId } from '../node.js';
+import { isRecord, sameConfig } from '../same-config.js';
+import { trace } from '../trace.js';
+import {
+  assertUnlocked,
+  replaceContainer,
+  requireNode,
+  type StoreCore,
+  scheduleNotify,
+} from './core.js';
+import type { MutateOptions } from './options.js';
+import { changePin } from './pins.js';
+
+export function updateContainerConfig(
+  c: StoreCore,
+  id: NodeId,
+  patch: unknown,
+  opts?: MutateOptions,
+): void {
+  assertUnlocked(c, id, 'arrange', 'updateContainerConfig', opts);
+  const node = requireNode(c, id);
+  if (!node.container) {
+    throw new CapabilityMissingError(id, 'container', 'updateContainerConfig');
+  }
+  const from = node.container.config;
+  // For object-shaped configs, merge-patch with undefined-deletes.
+  // For non-object configs, the patch replaces.
+  let next: unknown;
+  if (isRecord(from) && isRecord(patch)) {
+    const merged = { ...from };
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined) delete merged[k];
+      else merged[k] = v;
+    }
+    next = merged;
+  } else {
+    next = patch;
+  }
+  if (isRecord(patch) && 'activeId' in patch) {
+    c.populating.delete(id);
+  }
+  // Value equality, not reference: the merge branch always allocates, so a
+  // host recomputing config from a ResizeObserver would otherwise emit and
+  // notify on every tick that changed nothing.
+  if (sameConfig(next, from)) return;
+  replaceContainer(c, id, (cap) => ({ ...cap, config: next }));
+  c.store.events.emit('container.configChanged', { id, from, to: next });
+  scheduleNotify(c);
+}
+
+export function setActiveChild(
+  c: StoreCore,
+  id: NodeId,
+  childId: NodeId,
+  opts?: MutateOptions,
+): void {
+  const node = requireNode(c, id);
+  if (!node.container) throw new CapabilityMissingError(id, 'container', 'setActiveChild');
+  if (!node.container.childOrder.includes(childId)) {
+    throw new InvariantViolationError(
+      'not-a-child',
+      `setActiveChild: ${childId} is not a child of ${id}`,
+      { id, childId },
+    );
+  }
+  c.store.updateContainerConfig(id, { activeId: childId }, { ...opts, force: true });
+}
+
+export function setContainerState(
+  c: StoreCore,
+  id: NodeId,
+  state: unknown,
+  opts?: MutateOptions,
+): void {
+  assertUnlocked(c, id, 'arrange', 'setContainerState', opts);
+  const node = requireNode(c, id);
+  if (!node.container) {
+    throw new CapabilityMissingError(id, 'container', 'setContainerState');
+  }
+  const from = node.container.state;
+  if (from === state) return;
+  replaceContainer(c, id, (cap) => ({ ...cap, state }));
+  c.store.events.emit('container.stateChanged', { id, from, to: state });
+  scheduleNotify(c);
+}
+
+export function setStrategy(
+  c: StoreCore,
+  id: NodeId,
+  strategyId: string,
+  opts?: MutateOptions,
+): void {
+  assertUnlocked(c, id, 'arrange', 'setStrategy', opts);
+  const node = requireNode(c, id);
+  if (!node.container) throw new CapabilityMissingError(id, 'container', 'setStrategy');
+  const from = node.container.strategyId;
+  if (from === strategyId) return;
+  const priorState = node.container.state;
+  replaceContainer(c, id, (cap) => ({ ...cap, strategyId, state: undefined }));
+  c.store.events.emit('container.strategyChanged', { id, from, to: strategyId });
+  if (priorState !== undefined) {
+    c.store.events.emit('container.stateChanged', { id, from: priorState, to: undefined });
+  }
+  trace('store', `strategy: ${id} ${from} → ${strategyId} (state cleared)`);
+  scheduleNotify(c);
+}
+
+export function ensureContainer(
+  c: StoreCore,
+  id: NodeId,
+  strategyId: string,
+  config: unknown,
+  opts?: MutateOptions,
+): void {
+  assertUnlocked(c, id, 'arrange', 'ensureContainer', opts);
+  const node = requireNode(c, id);
+  if (node.container) return;
+  c.nodes.set(id, {
+    ...node,
+    container: { strategyId, config, childOrder: [], allowsPinning: true },
+  });
+  c.publisher.markDirty(id, { bypass: true });
+  c.store.events.emit('container.added', { id, strategyId });
+  trace('store', `ensureContainer: ${id} (${strategyId})`);
+  scheduleNotify(c);
+}
+
+export function setAutoUnsplit(
+  c: StoreCore,
+  id: NodeId,
+  enabled: boolean,
+  opts?: MutateOptions,
+): void {
+  assertUnlocked(c, id, 'arrange', 'setAutoUnsplit', opts);
+  const node = requireNode(c, id);
+  if (!node.container) {
+    throw new CapabilityMissingError(id, 'container', 'setAutoUnsplit');
+  }
+  if ((node.container.autoUnsplit ?? false) === enabled) return;
+  replaceContainer(c, id, (cap) => ({ ...cap, autoUnsplit: enabled }));
+  scheduleNotify(c);
+}
+
+export function setAutoPrune(
+  c: StoreCore,
+  id: NodeId,
+  enabled: boolean,
+  opts?: MutateOptions,
+): void {
+  assertUnlocked(c, id, 'arrange', 'setAutoPrune', opts);
+  const node = requireNode(c, id);
+  if (!node.container) {
+    throw new CapabilityMissingError(id, 'container', 'setAutoPrune');
+  }
+  if ((node.container.autoPrune ?? false) === enabled) return;
+  replaceContainer(c, id, (cap) => ({ ...cap, autoPrune: enabled }));
+  scheduleNotify(c);
+}
+
+export function setAllowsPinning(
+  c: StoreCore,
+  id: NodeId,
+  allows: boolean,
+  opts?: MutateOptions,
+): void {
+  assertUnlocked(c, id, 'arrange', 'setAllowsPinning', opts);
+  const node = requireNode(c, id);
+  if (!node.container) {
+    throw new CapabilityMissingError(id, 'container', 'setAllowsPinning');
+  }
+  const from = node.container.allowsPinning;
+  if (from === allows) return;
+  replaceContainer(c, id, (cap) => ({ ...cap, allowsPinning: allows }));
+  c.store.events.emit('container.allowsPinningChanged', { id, from, to: allows });
+  if (!allows) {
+    for (const cid of node.container.childOrder) changePin(c, cid, null);
+  }
+  scheduleNotify(c);
+}

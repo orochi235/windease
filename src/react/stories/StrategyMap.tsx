@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { runStrategyForContainer } from '../../layout-node-adapter.js';
 import type { Rect, Size } from '../../layout-types.js';
 import { asNodeId, type NodeId } from '../../node.js';
-import type { Store } from '../../store.js';
+import type { Store } from '../../store/index.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 

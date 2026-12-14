@@ -4,7 +4,7 @@ import { ContainerHost } from './container-host.js';
 import { stripStrategy } from './layout/strip.js';
 import type { LayoutPreview, StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 
 const Z = asNodeId('z');
 const A = asNodeId('a');

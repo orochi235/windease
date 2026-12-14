@@ -4,7 +4,7 @@ import { ContainerHost } from '../container-host.js';
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { LayoutItem } from '../layout-types.js';
 import { asNodeId } from '../node.js';
-import { Store } from '../store.js';
+import { Store } from '../store/index.js';
 import { configureTrace } from '../trace.js';
 import { gridStrategy, gridTiling } from './grid.js';
 

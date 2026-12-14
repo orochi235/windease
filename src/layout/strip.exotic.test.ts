@@ -13,7 +13,7 @@ import {
 } from '../nuts/invariants.js';
 import { type Preset, type PresetNode, presetToStore, presetTree } from '../nuts/preset.js';
 import { PATHOLOGICAL, PRESETS } from '../nuts/strip-scenarios.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import { captureSeam, commitBury, trackBury } from './seam-bury.js';
 import { stripStrategy } from './strip.js';
 

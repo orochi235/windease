@@ -3,7 +3,7 @@ import { createNode } from '../constructors.js';
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { LayoutItem, Rect } from '../layout-types.js';
 import { asNodeId } from '../node.js';
-import { Store } from '../store.js';
+import { Store } from '../store/index.js';
 import {
   anchorOrigin,
   containerTarget,

@@ -5,7 +5,7 @@ import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, Rect, Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { placeRespectingPins } from '../pinning.js';
-import { STACK_STRATEGY_ID, type Store } from '../store.js';
+import { STACK_STRATEGY_ID, type Store } from '../store/index.js';
 import { containerStateFor, dockNode, floatAncestor, floatNode } from '../tear.js';
 import { trace } from '../trace.js';
 import { type AxisScale, toLayoutDelta, toLocalPoint } from '../view.js';

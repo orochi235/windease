@@ -1,6 +1,6 @@
 import type { Affordance, AffordanceBury, AffordanceReveal } from '../layout-types.js';
 import type { NodeId } from '../node.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 
 /** Main-axis pixels past the clamp before a seam arms, when a strategy names

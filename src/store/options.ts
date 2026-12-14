@@ -1,0 +1,41 @@
+import type { NodeId } from '../node.js';
+
+/** `container.strategyId` a stack carries. Named here because `stackNodes`
+ *  recognises an existing stack by it. */
+export const STACK_STRATEGY_ID = 'stack';
+/**
+ * The strategy `splitInto` gives the group it mints. Exported because the drop
+ * preview runs it against the prospective slot; a preview that guessed a
+ * different one would disagree with the layout the drop produces.
+ */
+export const SPLIT_STRATEGY_ID = 'strip';
+
+/** Per-call overrides accepted by mutating store methods. */
+export interface MutateOptions {
+  /** Bypass lock guards for this call. */
+  force?: boolean;
+}
+
+/** Options for moving or reordering nodes. */
+export interface MoveOptions extends MutateOptions {
+  /** Release a grid cell even when inserting at the existing child-order index. */
+  clearCell?: boolean;
+}
+
+/** Options for {@link Store.unregisterNode}. */
+export interface UnregisterOptions extends MutateOptions {
+  /** Move the node's children here, in the same transaction, instead of
+   *  destroying them with it. A lock that would refuse the move throws unless
+   *  `force` is set, and nothing changes. */
+  rehome?: NodeId;
+}
+
+/** How a turn is eased. `t` and the return are both 0…1. */
+export type Ease = (t: number) => number;
+
+export interface TurnOptions {
+  /** Duration in ms. Absent, zero or unusable sets the angle outright. */
+  ms?: number;
+  /** Defaults to a cubic that starts and ends at rest. */
+  ease?: Ease;
+}

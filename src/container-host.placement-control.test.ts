@@ -4,7 +4,7 @@ import { ContainerHost } from './container-host.js';
 import { stripStrategy } from './layout/strip.js';
 import type { StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 
 const REGISTRY: StrategyRegistry = new Map([['stack', stripStrategy as never]]);
 const Z = asNodeId('z');

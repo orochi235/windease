@@ -10,7 +10,7 @@ import { createFocusMachine } from './machines/focus.js';
 import { createLifecycleMachine } from './machines/lifecycle.js';
 import { createTransitMachine } from './machines/transit.js';
 import { asNodeId, type Node, type NodeHints, type NodeId, type NodeKind } from './node.js';
-import { type MutateOptions, Store } from './store.js';
+import { type MutateOptions, Store } from './store/index.js';
 import { trace } from './trace.js';
 
 /**

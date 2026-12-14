@@ -10,7 +10,7 @@ import {
   type StickyInset,
   stuckRect,
 } from '../index.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import { AffordanceHandle, type WritePlacement } from './AffordanceHandle.js';
 import { AFFORDANCE_BASE, CLICK_RESET, raiseOnPress } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';

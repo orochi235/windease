@@ -4,7 +4,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host.js';
 import { stripStrategy } from './layout/strip.js';
 import { asNodeId } from './node.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 
 const ROOT = asNodeId('root');
 const SIDE = asNodeId('side');

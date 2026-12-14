@@ -9,7 +9,7 @@ import {
   reconcilePinned,
   reconcilePlacement,
 } from './reconcile.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 
 const Z = asNodeId('z');
 

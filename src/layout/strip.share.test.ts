@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode } from '../index.js';
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { LayoutItem } from '../layout-types.js';
-import { Store } from '../store.js';
+import { Store } from '../store/index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { stripStrategy } from './strip.js';
 

@@ -27,7 +27,7 @@ import {
   TREE_STRATEGIES,
 } from './nuts/tree-scenarios.js';
 import { deserialize, serialize } from './snapshot.js';
-import type { Store } from './store.js';
+import type { Store } from './store/index.js';
 
 const id = (s: string) => asNodeId(s);
 type Strategies = Record<string, LayoutStrategy<unknown, string, unknown>>;

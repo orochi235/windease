@@ -3,7 +3,7 @@ import { createNode } from './constructors.js';
 import { NoSpaceError, WindeaseError } from './errors.js';
 import { asNodeId, type NodeId } from './node.js';
 import { columnsShortfall, gridShortfall, rowShortfall } from './split-fit.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 
 const id = (s: string) => asNodeId(s);
 

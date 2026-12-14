@@ -1,6 +1,6 @@
 import type { AcceptsConfig } from '../container-config.js';
 import type { NodeId } from '../node.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 
 /** What {@link acceptsConfigAdmits} judges one drop by. */

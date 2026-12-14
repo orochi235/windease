@@ -4,7 +4,7 @@ import { ContainerHost } from '../container-host.js';
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { Affordance, LayoutEvent, LayoutItem } from '../layout-types.js';
 import { asNodeId } from '../node.js';
-import { Store } from '../store.js';
+import { Store } from '../store/index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { desktopStrategy } from './desktop.js';
 import { shelfStrategy } from './shelf.js';

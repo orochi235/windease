@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import type { Affordance, LayoutEvent, LayoutItem } from '../layout-types.js';
 import { asNodeId } from '../node.js';
-import { Store } from '../store.js';
+import { Store } from '../store/index.js';
 import { configureTrace } from '../trace.js';
 import { checkStrategyConfig } from './config-check.js';
 import { gridStrategy, gridTiling } from './grid.js';

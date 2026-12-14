@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { asNodeId, type NodeId } from '../node.js';
-import { Store } from '../store.js';
+import { Store } from '../store/index.js';
 
 function id(s: string): NodeId {
   return asNodeId(s);

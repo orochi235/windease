@@ -7,7 +7,7 @@ import {
 import { nodeToLayoutItem } from './layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, Size } from './layout-types.js';
 import type { NodeId } from './node.js';
-import type { MutateOptions, Store } from './store.js';
+import type { MutateOptions, Store } from './store/index.js';
 import { trace } from './trace.js';
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
