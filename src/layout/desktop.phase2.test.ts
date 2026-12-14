@@ -468,7 +468,7 @@ describe('projected desktop icons', () => {
     const id = 'desktop:minimize:a';
     expect(layoutOf(s).placements.get('a')?.h).toBe(28);
     expect(affordance(s, id).label).toBe('restore');
-    strategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(strategy, {
       event: { affordanceId: id, kind: 'click', payload: {} },
       affordance: affordance(s, id),
       store: s,
@@ -552,7 +552,7 @@ describe('projected desktop icons', () => {
     const s = desktop(config, [{ id: 'a', placement: { minimized: true } }]);
     const id = 'inner:desktop:zoom:a';
 
-    strategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(strategy, {
       event: { affordanceId: id, kind: 'click', payload: {} },
       affordance: affordance(s, id),
       store: s,
