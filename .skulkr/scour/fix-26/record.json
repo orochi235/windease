@@ -1,0 +1,254 @@
+{
+ "run": 26,
+ "areas": [
+  {
+   "area": "nuts.preset-strip",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ee30fdc78431d4620be68c0a595ef11086af3ef9",
+     "defects": [
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.ts"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticStrip.stories.tsx"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticStrip.stories.tsx"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/nuts/invariants.ts"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/nuts/strip-scenarios.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] (scour): fixed d2134a1582 (guided)",
+       "sha": "d2134a1582"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed d2134a1582 (guided)",
+       "sha": "d2134a1582"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] (scour): fixed d2134a1582 (guided)",
+       "sha": "d2134a1582"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] (scour): fixed d2134a1582 (guided)",
+       "sha": "d2134a1582"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] (scour): fixed d2134a1582 (guided)",
+       "sha": "d2134a1582"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] (scour): fixed d2134a1582 (guided)",
+       "sha": "d2134a1582"
+      },
+      {
+       "id": "D5",
+       "verdict": "not fixed",
+       "line": "[D5] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] (scour): fixed d2134a1582 (guided)",
+       "sha": "d2134a1582"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] (scour): fixed d2134a1582 (guided)",
+       "sha": "d2134a1582"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed d2134a1582 (guided)",
+       "sha": "d2134a1582"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] (scour): fixed d2134a1582 (guided)",
+       "sha": "d2134a1582"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] (scour): fixed d2134a1582 (guided)",
+       "sha": "d2134a1582"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] (scour): fixed d2134a1582 (guided)",
+       "sha": "d2134a1582"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] (scour): fixed d2134a1582 (guided)",
+       "sha": "d2134a1582"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed d2134a1582 (guided)",
+       "sha": "d2134a1582"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] (scour): fixed d2134a1582 (guided)",
+       "sha": "d2134a1582"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour26-nuts.preset-strip-b1",
+     "verify": {
+      "ok": true,
+      "files": 7,
+      "testFiles": {
+       "failed": 0,
+       "passed": 138,
+       "total": 138
+      },
+      "tip": "85cb0fccec79c6848e3b54af1acdfbf7e45bfad0"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 6.98555,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "ee30fdc78431d4620be68c0a595ef11086af3ef9",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T05:51:49.455Z",
+ "landing": "left out: scour26-nuts.preset-strip-b1 is not in main; main fast-forwarded to ea87a77ae6",
+ "finished": "2026-12-14T06:48:50.462Z",
+ "relanded": "2026-12-14T14:32:45.726Z"
+}
