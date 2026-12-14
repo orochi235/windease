@@ -26,6 +26,12 @@ The number this moves: the largest of them, recomputed with
 `git ls-files 'src/*.ts' 'src/*.tsx' | grep -vE '\.(test|spec)\.tsx?$|\.stories\.tsx$' | xargs wc -l | sort -rn | head`.
 One file per commit, in order; each split leaves no file in its folder past a few hundred lines.
 
+**In progress (2026-12-14, overnight, Mike: "get all the splits done. pass the baton as necessary"):** each split runs
+as one background agent at a time in worktree `.worktrees/splits` (branch `splits`), briefed by
+`/private/tmp/claude-501/s/216542599118/scratchpad/split-brief.md` plus "Your file: <path>". After each, the
+orchestrating session checks the commit, merges `splits` into `main`, and starts `onto test` in the background.
+Progress: see `git log main --oneline --grep '^split '`.
+
 The pattern is `4bf2f1c`, which split `src/react/presets.tsx` (Mike asked to "spread it out
 further. we can do another layer of subdirs if it helps"):
 
