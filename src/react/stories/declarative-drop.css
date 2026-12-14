@@ -47,6 +47,10 @@
   height: 100%;
 }
 
+.dd-nested__panel {
+  height: 100%;
+}
+
 /* The stack layout leaves a header band inside its own full-size box. */
 .dd-tabs {
   position: absolute;

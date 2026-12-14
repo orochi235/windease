@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.custom-desktop` (5 files, 1611 lines
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.46, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (10.2%). The next defect should cost about $0.36. `skulkr scour report stories.custom-desktop` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
+Stopped: the next occasion's chance of a new finding is under 20% (18.1%). The next defect should cost about $0.16. `skulkr scour report stories.custom-desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -18,6 +18,9 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   1 | codex  |       12 |  12 |       12 |  12 |   0 |          – |      – |        – | $0.30 |    $0.02 |     1.9 |
 |   2 | codex  |       13 |   3 |       15 |   5 |  10 |       15.6 |    0.6 |     4.0% | $0.52 |    $0.05 |     2.5 |
 |   3 | codex  |       12 |   4 |       19 |   7 |   6 |       21.7 |    2.7 |    10.2% | $0.55 |    $0.07 |     2.1 |
+|   4 | codex  |        9 |   9 |       28 |  16 |   6 |       44.0 |   16.0 |    27.8% | $0.49 |    $0.07 |     2.7 |
+|   5 | codex  |       10 |   3 |       31 |  12 |  13 |       35.4 |    4.4 |    13.9% | $0.57 |    $0.08 |     3.4 |
+|   6 | codex  |        8 |   4 |       35 |  15 |  11 |       43.5 |    8.5 |    18.1% | $0.44 |    $0.08 |     2.5 |
 
 ## Estimates
 
@@ -26,8 +29,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |       19 |       21.7 |    2.7 |    10.2% |       – |
-| all sources | Chao2     |         3 |       19 |        3.0 |    2.7 |    10.2% |       – |
+| codex       | Chao2     |         3 |       16 |       20.3 |    4.3 |    18.2% |       – |
+| all sources | Chao2     |         6 |       35 |        6.0 |    8.5 |    18.1% |       – |
 
 ## Defects
 
@@ -54,3 +57,19 @@ Each source's column counts the occasions that found the defect.
 | D17 | The promoted Panel snaps back to declared order after a keyboard reorder                                  | src/react/stories/DeclarativePlayground.stories.tsx:204 (KeyboardNav)     |     3 |     1 | medium   |
 | D18 | A keyboard move between columns can make the moved pane disappear                                         | src/react/stories/DeclarativePlayground.stories.tsx:204 (KeyboardNav)     |     3 |     1 | medium   |
 | D19 | Dropping a fitted pane onto the desktop makes its content disappear                                       | src/react/stories/Desktop.stories.tsx:610 (FitDesktop)                    |     3 |     1 | medium   |
+| D20 | Pressing Enter while the pointer is still down can destroy the armed pane                                 | src/react/stories/CustomSeam.stories.tsx:152 (GripSeam)                   |     4 |     3 | medium   |
+| D21 | Escape cancels the seam gesture but does not release pointer capture                                      | src/react/stories/CustomSeam.stories.tsx:100 (GripSeam)                   |     4 |     2 | low      |
+| D22 | Reordering on the board can put a card ahead of the card it was dropped below                             | src/react/stories/CustomStrategy.stories.tsx:80 (makeStore)               |     4 |     1 | medium   |
+| D23 | Stack tabs are not linked to any tab panel                                                                | src/react/stories/DeclarativeDrop.stories.tsx:114 (Tabs)                  |     4 |     3 | low      |
+| D24 | Mixed-provenance panels can be dragged but snap back to their declared order                              | src/react/stories/DeclarativePlayground.stories.tsx:67 (MixedProvenance)  |     4 |     3 | medium   |
+| D25 | The imperative ordering example ignores imp-2's order without any warning                                 | src/react/stories/DeclarativePlayground.stories.tsx:52 (MixedProvenance)  |     4 |     1 | low      |
+| D26 | Keyboard navigation announces positional names rather than the pane names shown on screen                 | src/react/stories/DeclarativePlayground.stories.tsx:207 (KeyboardNav)     |     4 |     2 | low      |
+| D27 | Minimizing a window to an icon loses keyboard focus                                                       | src/react/stories/Desktop.stories.tsx:121 (DesktopZone)                   |     4 |     2 | medium   |
+| D28 | The pan story advertises pinch zoom on touchscreens but only handles wheel events                         | src/react/stories/Desktop.stories.tsx:592 (FitDesktop)                    |     4 |     2 | low      |
+| D29 | The seam of the Terminal, which is locked against destroy, can still be armed                             | src/react/stories/CustomSeam.stories.tsx:241 (BuryWithUseGesture)         |     5 |     1 | low      |
+| D30 | Reordering a board card can leave it at a row in the other lane                                           | src/react/stories/CustomStrategy.stories.tsx:179 (PlacementKeys)          |     5 |     2 | medium   |
+| D31 | Changing the Raise Policy control does not change the store, which keeps its original raise policy        | src/react/stories/Desktop.stories.tsx:469 (RaiseDesktop)                  |     5 |     1 | medium   |
+| D32 | After pointer capture is lost, the seam stays armed, so the pane can still be closed                      | src/react/stories/CustomSeam.stories.tsx:126 (GripSeam)                   |     6 |     1 | medium   |
+| D33 | The custom seam stylesheet leaks into the board story and changes the width of both board frames          | src/react/stories/CustomStrategy.stories.tsx:169 (PlacementKeys)          |     6 |     1 | medium   |
+| D34 | Clicking a desktop disk reorders the shelf                                                                | src/react/stories/Desktop.stories.tsx:264 (useBehaviorStore)              |     6 |     1 | low      |
+| D35 | Changing the raise policy rebuilds the store and resets the window counters                               | src/react/stories/Desktop.stories.tsx:457 (RaiseDesktop)                  |     6 |     1 | low      |

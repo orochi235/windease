@@ -40,6 +40,39 @@
    "at": "2026-12-14T03:48:14.194Z",
    "matcher": "claude-opus-5-5",
    "findings": 12
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.4918524000000001,
+   "minutes": 2.7084,
+   "at": "2026-12-14T23:00:54.472Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.5690332,
+   "minutes": 3.40285,
+   "at": "2026-12-14T23:04:18.783Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.4436356,
+   "minutes": 2.4615333333333336,
+   "at": "2026-12-14T23:06:46.613Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -484,9 +517,353 @@
      3
     ]
    }
+  },
+  {
+   "id": "D20",
+   "claim": "Pressing Enter while the pointer is still down can destroy the armed pane",
+   "where": "src/react/stories/CustomSeam.stories.tsx:152 (GripSeam)",
+   "severity": "medium",
+   "scenario": "Focus the Files–Editor grip, hold the mouse button and push right until Editor arms, then press Enter without releasing the button. The keyboard handler commits the pointer gesture, destroying Editor before the pointer release that the story promises.",
+   "size": "line",
+   "cause": "Enter shares an unguarded release path across input modes",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Escape cancels the seam gesture but does not release pointer capture",
+   "where": "src/react/stories/CustomSeam.stories.tsx:100 (GripSeam)",
+   "severity": "low",
+   "scenario": "Start a mouse drag on a grip, then press Escape while keeping the button down. The end handler clears the pointer ref and detaches the listeners, but the grip keeps receiving captured pointer events until the button comes up. Cancellation should release capture immediately, as the built-in affordance does.",
+   "size": "function",
+   "cause": "teardown discards the pointer ID without releasing capture",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Reordering on the board can put a card ahead of the card it was dropped below",
+   "where": "src/react/stories/CustomStrategy.stories.tsx:80 (makeStore)",
+   "severity": "medium",
+   "scenario": "Flip Audit to Later, then drag Invoice and Refund from the inbox to the bottom of the board. Invoice and Refund now occupy the first and second Now rows after three Later entries in child order. Drop Refund in the bottom half of Invoice on the Now side. The default vertical midpoint scan stops at Payroll in Later before ever reaching Invoice, so Refund moves ahead of Invoice. An insertion on the Now side should follow the Now cards' midpoints.",
+   "size": "function",
+   "cause": "one-dimensional insertion over child order that spans independent columns",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Stack tabs are not linked to any tab panel",
+   "where": "src/react/stories/DeclarativeDrop.stories.tsx:114 (Tabs)",
+   "severity": "low",
+   "scenario": "Stack Alpha with Charlie and select Alpha with the keyboard. A screen reader can announce the selected tab, but the tabs have no aria-controls and the displayed pane is a generic group with no tabpanel relationship. The tab widget should expose the selected content as its associated panel.",
+   "size": "function",
+   "cause": "tab semantics applied only to the selectors",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Mixed-provenance panels can be dragged but snap back to their declared order",
+   "where": "src/react/stories/DeclarativePlayground.stories.tsx:67 (MixedProvenance)",
+   "severity": "medium",
+   "scenario": "Drag JSX B below the other JSX panels in the grid. The drop can write a new child order, but the zone still uses the default JSX sort and reconciles B back to the first slot because it has order 10. The story exposes draggable children without preserving the order the drop committed.",
+   "size": "function",
+   "cause": "declared sibling sorting still owns the arrangement during user reordering",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "The imperative ordering example ignores imp-2's order without any warning",
+   "where": "src/react/stories/DeclarativePlayground.stories.tsx:52 (MixedProvenance)",
+   "severity": "low",
+   "scenario": "Open the mixed-provenance grid. The story assigns imp-2 order 15 and JSX B order 10, while the other nodes have no order. The preset only sorts its registered JSX children, so imp-2 comes after those unordered children and imp-1. To demonstrate numeric order across both sources the story needs a sort that includes the imperative nodes.",
+   "size": "function",
+   "cause": "the default sort receives only JSX order entries",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Keyboard navigation announces positional names rather than the pane names shown on screen",
+   "where": "src/react/stories/DeclarativePlayground.stories.tsx:207 (KeyboardNav)",
+   "severity": "low",
+   "scenario": "With a screen reader, move focus through Alpha, Bravo, and Charlie using the story's arrow keys. The names are supplied only as visual headers, so the node naming logic falls back to positional names such as Panel 1. After Shift+Arrow, the positional name tracks the new slot instead of identifying the pane the user moved.",
+   "size": "function",
+   "cause": "pane titles are missing from node metadata",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Minimizing a window to an icon loses keyboard focus",
+   "where": "src/react/stories/Desktop.stories.tsx:121 (DesktopZone)",
+   "severity": "medium",
+   "scenario": "Tab to a window's Minimize button in IconMinimize and press Enter. The focused button unmounts when the window switches to an icon, and the new Restore button receives no focus. Restoring by keyboard repeats the loss in reverse. Focus should follow the window's replacement control so the same keyboard user can complete the round trip.",
+   "size": "function",
+   "cause": "alternate chrome branches replace the focused control without a focus handoff",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "The pan story advertises pinch zoom on touchscreens but only handles wheel events",
+   "where": "src/react/stories/Desktop.stories.tsx:592 (FitDesktop)",
+   "severity": "low",
+   "scenario": "Choose pan on a touchscreen and pinch on the desktop background. The story changes its view only in a wheel handler, so a touch pinch can zoom the browser page or do nothing, depending on where it starts, while the desktop view stays unchanged. A trackpad that emits Ctrl-wheel exercises the implemented path.",
+   "size": "line",
+   "cause": "gesture instructions omit the trackpad wheel-event requirement",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "The seam of the Terminal, which is locked against destroy, can still be armed",
+   "where": "src/react/stories/CustomSeam.stories.tsx:241 (BuryWithUseGesture)",
+   "severity": "low",
+   "scenario": "Start with all three panes and press Left repeatedly on the Editor–Terminal grip. It reaches Editor's floor and arms Editor for destruction. The story says that grip never arms, but Terminal's lock only prevents arming toward Terminal.",
+   "size": "line",
+   "cause": "help text treats a directional lock as a seam-wide lock",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Reordering a board card can leave it at a row in the other lane",
+   "where": "src/react/stories/CustomStrategy.stories.tsx:179 (PlacementKeys)",
+   "severity": "medium",
+   "scenario": "Append invoice and refund to the board, flip payroll and taxes to Now, and flip invoice and refund to Later. Drag invoice to the lower half of refund. The default vertical midpoint scan encounters taxes in Now's third row before it reaches refund in Later's second row, so invoice stays above refund instead of landing below it.",
+   "size": "function",
+   "cause": "two-lane layout uses a single ordered midpoint scan",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Changing the Raise Policy control does not change the store, which keeps its original raise policy",
+   "where": "src/react/stories/Desktop.stories.tsx:469 (RaiseDesktop)",
+   "severity": "medium",
+   "scenario": "Open Raise Policy with focus selected, then switch the live control to click. The focus adapter unmounts, and clicking a lower window no longer raises it. The provider still holds the initial store with raise set to focus, so the click handler is absent even though the story now advertises click-to-raise.",
+   "size": "function",
+   "cause": "provider retains the initial store while the story replaces its store prop",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "After pointer capture is lost, the seam stays armed, so the pane can still be closed",
+   "where": "src/react/stories/CustomSeam.stories.tsx:126 (GripSeam)",
+   "severity": "medium",
+   "scenario": "Arm Editor with a pointer and lose pointer capture before release → the story leaves the grip armed and its window-level pointerup listener can close Editor when the pointer is released elsewhere. If no release arrives, that grip remains busy. Losing capture should cancel the gesture.",
+   "size": "line",
+   "cause": "missing lostpointercapture handler",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "The custom seam stylesheet leaks into the board story and changes the width of both board frames",
+   "where": "src/react/stories/CustomStrategy.stories.tsx:169 (PlacementKeys)",
+   "severity": "medium",
+   "scenario": "Open the custom seam story and navigate within Ladle to Placement Keys → the loaded custom-seam stylesheet sets the shared .cs-frame class to width:max-content. The board frame then sizes to intrinsic card content instead of filling its 420px grid track, changing the measured lane widths and drop region. The frame should keep its width regardless of which story was opened first.",
+   "fix": [
+    "src/react/stories/custom-strategy.css",
+    "src/react/stories/CustomSeam.stories.tsx",
+    "src/react/stories/custom-seam.css"
+   ],
+   "size": "line",
+   "cause": "global class reused by unrelated story styles",
+   "confidence": "likely",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Clicking a desktop disk reorders the shelf",
+   "where": "src/react/stories/Desktop.stories.tsx:264 (useBehaviorStore)",
+   "severity": "low",
+   "scenario": "Open Behavior and click Disk → the desktop-wide click-raise moves Disk to the end of childOrder. The shelf receives Trash before Disk on the next layout, so the icons trade places even though Disk has no window to raise. Clicking a static icon should leave the shelf's order alone.",
+   "fix": [
+    "src/react/Container.tsx"
+   ],
+   "size": "function",
+   "cause": "window raise policy also runs on shelf icons",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Changing the raise policy rebuilds the store and resets the window counters",
+   "where": "src/react/stories/Desktop.stories.tsx:457 (RaiseDesktop)",
+   "severity": "low",
+   "scenario": "Press a window's counter button, then switch the RaisePolicy control from click to focus → a new store resets the stack order, and inserting FocusProvider remounts the desktop subtree so every counter returns to zero. Switching policy should let the reader compare the two behaviors with the same windows and counters.",
+   "size": "function",
+   "cause": "policy changes recreate the store and wrapper tree",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
- "lines": 1611
+ "lines": 1611,
+ "reviewAt": "72f907a9ef88dbb8bef70d4345bb868a638125aa",
+ "fixMoves": [
+  {
+   "run": 23,
+   "after": 3,
+   "from": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "to": "72f907a9ef88dbb8bef70d4345bb868a638125aa",
+   "changed": true
+  }
+ ]
 }

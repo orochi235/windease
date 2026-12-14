@@ -80,6 +80,17 @@ test.describe('desktop minimize', () => {
     await page.getByTestId('restore-win-2').click();
     await expect.poll(win).toEqual(before);
   });
+
+  test('icon minimization transfers keyboard focus to Restore and back', async ({ page }) => {
+    await openStory(page, ICON);
+    const minimize = page.getByTestId('minimize-win-2');
+    const restore = page.getByTestId('restore-win-2');
+    await minimize.focus();
+    await page.keyboard.press('Enter');
+    await expect(restore).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(minimize).toBeFocused();
+  });
 });
 
 /** Where placement `(0, 0)` lands: inside the desktop's border. */
@@ -292,6 +303,14 @@ test.describe('desktop iconFrom', () => {
     expect(trash.y).toBeCloseTo(disk.y, 0);
   });
 
+  test('clicking a static shelf icon preserves icon order', async ({ page }) => {
+    await openStory(page, BEHAVIOR);
+    const disk = node(page, 'disk');
+    const before = await settledBox(disk);
+    await disk.click();
+    await expectStill(page, () => boxOf(disk), before);
+  });
+
   test('a window minimized to an icon joins the row at the bottom', async ({ page }) => {
     await openStory(page, `${BEHAVIOR}&arg-minimize=icon`);
     const trash = await settledBox(node(page, 'trash'));
@@ -352,6 +371,28 @@ test.describe('desktop raise policy', () => {
       await expect.poll(() => hitAt(page, p)).toBe('win-1');
     });
   }
+
+  test('switching the live raise policy preserves window counters and updates how windows raise', async ({
+    page,
+  }) => {
+    await openStory(page, `${RAISE}&arg-raise=focus`);
+    const press = page.getByTestId('press-win-2');
+    await press.click();
+    await expect(press).toHaveText('1');
+
+    await page.getByTestId('addon-control').click();
+    await page.getByRole('radio', { name: 'click', exact: true }).check();
+    await page.keyboard.press('Escape');
+    await expect(press).toHaveText('1');
+
+    const one = await settledBox(node(page, 'win-1'));
+    const overlap = overlapCenter(one, await settledBox(node(page, 'win-2')));
+    await expect.poll(() => hitAt(page, overlap)).toBe('win-2');
+    await node(page, 'win-1').focus();
+    await expectStill(page, () => hitAt(page, overlap), 'win-2');
+    await page.mouse.click(one.x + 12, one.y + one.h / 2);
+    await expect.poll(() => hitAt(page, overlap)).toBe('win-1');
+  });
 
   test("raise: 'click' still delivers the press that raised the window", async ({ page }) => {
     await openStory(page, `${RAISE}&arg-raise=click`);

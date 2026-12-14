@@ -43,11 +43,58 @@ test('Escape mid-drag cancels through cancelOnEscape', async ({ page }) => {
   await openStory(page, STORY);
   await pushPast(page, 'files', 40);
   await expect(grip(page, 'files')).toHaveAttribute('data-grip-armed', '');
+  await grip(page, 'files').evaluate((element) => {
+    element.addEventListener(
+      'lostpointercapture',
+      () => {
+        element.setAttribute('data-capture-lost', 'true');
+      },
+      { once: true },
+    );
+  });
   await page.keyboard.press('Escape');
   await expect(armed(page)).toHaveCount(0);
   await expect(page.locator('[data-node][data-bury-armed]')).toHaveCount(0);
+  await page.mouse.move(20, 20);
+  await expect(grip(page, 'files')).toHaveAttribute('data-capture-lost', 'true');
   await page.mouse.up();
   await expectStill(page, () => readout(page).textContent(), 'Files, Editor, Terminal');
+});
+
+test('Enter leaves the armed pointer gesture active until pointer release', async ({ page }) => {
+  await openStory(page, STORY);
+  const handle = grip(page, 'files');
+  await handle.focus();
+  await pushPast(page, 'files', 40);
+  await expect(handle).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(handle).toHaveAttribute('data-grip-armed', '');
+  await expect(readout(page)).toHaveText('Files, Editor, Terminal');
+  await page.mouse.up();
+  await expect(readout(page)).toHaveText('Files, Terminal');
+});
+
+test('losing pointer capture cancels an armed gesture', async ({ page }) => {
+  await openStory(page, STORY);
+  const handle = grip(page, 'files');
+  await handle.evaluate((element) => {
+    element.addEventListener(
+      'gotpointercapture',
+      (event) => {
+        element.setAttribute('data-captured-pointer', String((event as PointerEvent).pointerId));
+      },
+      { once: true },
+    );
+  });
+  await pushPast(page, 'files', 40);
+  await expect(handle).toHaveAttribute('data-grip-armed', '');
+  const pointer = await handle.getAttribute('data-captured-pointer');
+  expect(pointer).not.toBeNull();
+  await handle.evaluate((element, id) => element.releasePointerCapture(Number(id)), pointer);
+  await page.mouse.move(20, 20);
+  await expect(armed(page)).toHaveCount(0);
+  await page.mouse.up();
+  await expect(readout(page)).toHaveText('Files, Editor, Terminal');
 });
 
 test('a destroy-locked pane never arms the custom seam', async ({ page }) => {
