@@ -317,7 +317,7 @@ it.each([false, true])(
     const editor = asNodeId('b');
     store.setKind(missing, 'preview');
     if (flow) store.setHints(asNodeId('z'), { render: 'flow' });
-    let read: ReturnType<typeof useGeometryRegistry>;
+    let read!: ReturnType<typeof useGeometryRegistry>;
     function Probe() {
       read = useGeometryRegistry();
       return null;
