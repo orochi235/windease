@@ -377,7 +377,7 @@ describe('warp', () => {
   it('includes overflow from swell when the same warp also tilts', () => {
     const base = fixedStrategy({ a: rect(0, 0, 400, 50) });
     const swelling = swell({ reach: 240, gain: 2 });
-    const input = { ...args(), pointer: { x: 200, y: 60 } };
+    const input = { ...args(), state: undefined, pointer: { x: 200, y: 60 } };
     const swellOnly = warp(base, [swelling]).layout(input);
     const combined = warp(base, [tilt({ tilt: 1 }), swelling]).layout(input);
     expect(swellOnly.overflow?.w).toBeGreaterThan(0);
