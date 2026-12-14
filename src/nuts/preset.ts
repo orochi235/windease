@@ -259,7 +259,9 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
   for (const { id, at } of pins) store.setPinned(id, at, { force: true });
   for (const { node } of built) store.showNode(node.id);
   // Stack fallback sees the complete, visible sibling order before hiding its active pane.
-  for (const { node, hidden } of built) if (hidden) store.hideNode(node.id, { force: true });
+  for (const { node, hidden } of built) {
+    if (hidden) store.hideNode(node.id, { force: true });
+  }
   if (preset.data?.initialFocus !== undefined) store.focusNode(asNodeId(preset.data.initialFocus));
   return store;
 }
