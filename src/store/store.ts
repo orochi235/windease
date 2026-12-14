@@ -3,7 +3,7 @@ import { TypedEmitter } from '../events.js';
 import type { NavigationPolicy } from '../focus/resolve.js';
 import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
 import type { LockAxis, LockSet } from '../lock.js';
-import type { Node, NodeId } from '../node.js';
+import type { MembershipCap, Node, NodeId } from '../node.js';
 import { splitNode, unsplitNode } from '../split.js';
 import type { SplitInput, SplitStrict } from '../split-types.js';
 import { ORDER_GRAFT_ROOT, RESTORE_REPLACEMENT_SLOT } from '../store-structure.js';
@@ -268,6 +268,15 @@ export class Store {
 
   setPlacement(id: NodeId, key: string, value: unknown, opts?: MutateOptions): void {
     this.patchPlacement(id, { [key]: value }, opts);
+  }
+
+  /** @internal Validate before a multi-step mutation writes anything. */
+  assertPlacementPatch(
+    id: NodeId,
+    patch: Record<string, unknown>,
+    opts?: MutateOptions,
+  ): MembershipCap {
+    return patches.assertPlacementPatch(this.#c, id, patch, opts);
   }
 
   patchPlacement(id: NodeId, patch: Record<string, unknown>, opts?: MutateOptions): void {

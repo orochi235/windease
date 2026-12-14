@@ -1,6 +1,6 @@
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
 import { type LockAxis, type LockSet, resolveLock } from '../lock.js';
-import type { Node, NodeHints, NodeId } from '../node.js';
+import type { MembershipCap, Node, NodeHints, NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import {
   assertUnlocked,
@@ -12,12 +12,13 @@ import {
 } from './core.js';
 import type { MutateOptions } from './options.js';
 
-export function patchPlacement(
+/** Validate a placement patch without writing it; returns the membership it would patch. */
+export function assertPlacementPatch(
   c: StoreCore,
   id: NodeId,
   patch: Record<string, unknown>,
   opts?: MutateOptions,
-): void {
+): MembershipCap {
   const node = requireNode(c, id);
   if (!node.membership) {
     throw new CapabilityMissingError(id, 'membership', 'patchPlacement');
@@ -36,7 +37,16 @@ export function patchPlacement(
       { id },
     );
   }
-  const prev = node.membership.placement;
+  return node.membership;
+}
+
+export function patchPlacement(
+  c: StoreCore,
+  id: NodeId,
+  patch: Record<string, unknown>,
+  opts?: MutateOptions,
+): void {
+  const prev = assertPlacementPatch(c, id, patch, opts).placement;
   const changes: Record<string, { from: unknown; to: unknown }> = {};
   const next: Record<string, unknown> = { ...prev };
   for (const [k, v] of Object.entries(patch)) {

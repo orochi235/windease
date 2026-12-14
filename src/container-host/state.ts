@@ -15,6 +15,7 @@ import type {
 } from '../layout-types.js';
 import type { ContainerCap, NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
+import { containerStateFor } from '../tear.js';
 import { IDENTITY_VIEW, type View } from '../view.js';
 import type { ContainerLayout, PlacementCommit } from './types.js';
 
@@ -115,10 +116,7 @@ export function currentState(
   items: LayoutItem[],
   options: Record<string, unknown>,
 ): unknown {
-  return (
-    s.store.getContainerState(s.parentId) ??
-    (strategy.initialState ? strategy.initialState(items, options) : undefined)
-  );
+  return containerStateFor(s.store, s.parentId, strategy, { items, options });
 }
 
 export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undefined {

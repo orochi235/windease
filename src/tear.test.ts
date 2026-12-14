@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   asNodeId,
+  ContainerHost,
   CycleError,
   createNode,
   desktopStrategy,
   type FloatingState,
   floatingStrategy,
   InvariantViolationError,
+  type LayoutStrategy,
   LockedError,
   type NodeId,
   runStrategyForContainer,
@@ -14,7 +16,7 @@ import {
   stackStrategy,
   stripStrategy,
 } from './index.js';
-import { dockNode, floatAncestor, floatNode } from './tear.js';
+import { containerStateFor, dockNode, floatAncestor, floatNode } from './tear.js';
 
 const floating = floatingStrategy(stripStrategy);
 const desktop = desktopStrategy();
@@ -60,6 +62,29 @@ function txnCount(s: Store): () => number {
   return () => n;
 }
 
+describe('effective container state', () => {
+  it('uses the same placement-aware seed for a host layout and a tear', () => {
+    const s = makeStore('custom');
+    s.patchPlacement(STACK, { floating: true });
+    let inLayout: unknown;
+    const strategy: LayoutStrategy<unknown, string, unknown> = {
+      name: 'custom',
+      initialState: (items) =>
+        items.filter((item) => item.placement?.floating).map((item) => item.id),
+      layout: ({ state }) => {
+        inLayout = state;
+        return { placements: new Map(), affordances: [] };
+      },
+    };
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy]]));
+    host.setViewport({ w: 400, h: 300 });
+    host.layout();
+    expect(inLayout).toEqual([STACK]);
+    expect(containerStateFor(s, ROOT, strategy)).toEqual(inLayout);
+    host.destroy();
+  });
+});
+
 describe('floatNode', () => {
   it('floats a tab in a floating container at the point, keeping the position in state', () => {
     const s = makeStore();
@@ -78,6 +103,47 @@ describe('floatNode', () => {
     expect(result.placements.get(id('a'))).toMatchObject({ x: 40, y: 50, w: 120, h: 90 });
   });
 
+  it('seeds a cleared floating container before calling its place hook', () => {
+    const s = makeStore();
+    s.setContainerState(ROOT, null);
+    floatNode(s, floating as never, id('a'), ROOT, { at: { x: 20, y: 30 } });
+    expect((s.getContainerState(ROOT) as FloatingState).at.a).toMatchObject({ x: 20, y: 30 });
+  });
+
+  it('does not change hints for a rejected float placement', () => {
+    const s = makeStore('desktop');
+    const a = id('a');
+    s.setHints(a, { preferredSize: { w: 75, h: 55 } });
+    s.setLock(a, { resize: true });
+    const strategy = {
+      ...desktop,
+      float: { keys: ['size'], place: () => ({ placement: { size: { w: 100, h: 80 } } }) },
+    };
+    const count = txnCount(s);
+    expect(() =>
+      floatNode(s, strategy as never, a, ROOT, {
+        at: { x: 20, y: 30 },
+        size: { w: 100, h: 80 },
+      }),
+    ).toThrow(LockedError);
+    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual({ w: 75, h: 55 });
+    expect(s.getParent(a)?.id).toBe(STACK);
+    expect(count()).toBe(0);
+  });
+
+  it('releases the previous container when transferring a floating child', () => {
+    const s = makeStore();
+    const a = id('a');
+    const second = id('second');
+    s.registerNode(
+      createNode({ id: second, container: { strategyId: 'floating-strip', config: {} } }),
+    );
+    floatNode(s, floating as never, a, ROOT, { at: { x: 10, y: 10 } });
+    floatNode(s, floating as never, a, second, { at: { x: 40, y: 30 }, from: floating as never });
+    expect((s.getContainerState(ROOT) as FloatingState).at).not.toHaveProperty('a');
+    expect((s.getContainerState(second) as FloatingState).at.a).toMatchObject({ x: 40, y: 30 });
+  });
+
   it('floats a tab in a desktop at placement x / y', () => {
     const s = makeStore('desktop');
     floatNode(s, desktop as never, id('a'), ROOT, {
@@ -91,6 +157,35 @@ describe('floatNode', () => {
       inner: undefined,
     });
     expect(result.placements.get(id('a'))).toMatchObject({ x: 30, y: 60, w: 100, h: 80 });
+  });
+
+  it.each([
+    [desktop, 'desktop'],
+    [floating, 'floating-strip'],
+  ] as const)('honors tear size over fixed and measured sizes in %s', (strategy, strategyId) => {
+    const s = makeStore(strategyId);
+    const a = id('a');
+    s.patchPlacement(a, { size: { w: 240, h: 160 } });
+    s.setHints(a, { preferredSize: { w: 180, h: 120 }, sizing: { w: 'content' } });
+
+    floatNode(s, strategy as never, a, ROOT, { at: { x: 0, y: 0 }, size: { w: 500, h: 320 } });
+
+    const natural = new Map([[a, { w: 250, h: 140 }]]);
+    const result = runStrategyForContainer(
+      s,
+      ROOT,
+      { w: 600, h: 400 },
+      strategy as never,
+      containerStateFor(s, ROOT, strategy as never),
+      undefined,
+      natural,
+    );
+    expect(s.getPlacement(a).size).toBeUndefined();
+    expect(result.placements.get(a)).toMatchObject({ w: 500, h: 320 });
+
+    dockNode(s, a, STACK, { from: strategy as never });
+    expect(s.getPlacement(a).size).toEqual({ w: 240, h: 160 });
+    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual({ w: 180, h: 120 });
   });
 
   it('is one transaction, with one move', () => {
@@ -160,6 +255,80 @@ describe('dockNode', () => {
     expect((s.getContainerState(ROOT) as FloatingState).at).toHaveProperty('a');
     dockNode(s, id('a'), STACK, { from: floating as never });
     expect((s.getContainerState(ROOT) as FloatingState).at).not.toHaveProperty('a');
+  });
+
+  it('restores the original size after resizing through repeated floats', () => {
+    const s = makeStore();
+    const a = id('a');
+    s.setHints(a, { preferredSize: { w: 100, h: 80 } });
+    floatNode(s, floating as never, a, ROOT, { at: { x: 0, y: 0 }, size: { w: 220, h: 100 } });
+    floatNode(s, floating as never, a, ROOT, { at: { x: 20, y: 30 }, size: { w: 300, h: 200 } });
+    dockNode(s, a, STACK, { from: floating as never });
+    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual({ w: 100, h: 80 });
+  });
+
+  it('does not move a child whose float placement cannot be cleared', () => {
+    const s = makeStore('desktop');
+    const a = id('a');
+    const strategy = {
+      ...desktop,
+      float: { keys: ['size'], place: () => ({ placement: { size: { w: 100, h: 80 } } }) },
+    };
+    floatNode(s, strategy as never, a, ROOT, { at: { x: 0, y: 0 } });
+    s.setLock(a, { resize: true });
+    const count = txnCount(s);
+    expect(() => dockNode(s, a, STACK, { from: strategy as never })).toThrow(LockedError);
+    expect(s.getParent(a)?.id).toBe(ROOT);
+    expect(s.getPlacement(a).size).toEqual({ w: 100, h: 80 });
+    expect(count()).toBe(0);
+  });
+
+  it('uses a seeded source state and runs the release before a dock mutates the Store', () => {
+    const s = makeStore('desktop');
+    const a = id('a');
+    const seed = { seeded: true };
+    const released = { seeded: false };
+    let before = false;
+    const strategy = {
+      ...desktop,
+      initialState: () => seed,
+      float: {
+        keys: ['x'],
+        place: () => ({ placement: { x: 4 } }),
+        release: ({ state }: { state: unknown }) => {
+          before = state === seed && s.getParent(a)?.id === ROOT && s.getPlacement(a).x === 4;
+          return released;
+        },
+      },
+    };
+    floatNode(s, strategy as never, a, ROOT, { at: { x: 0, y: 0 } });
+    expect(s.getContainerState(ROOT)).toBeUndefined();
+    s.setLock(ROOT, { arrange: true });
+    dockNode(s, a, STACK, { from: strategy as never }, { force: true });
+    expect(before).toBe(true);
+    expect(s.getContainerState(ROOT)).toBe(released);
+  });
+
+  it('keeps the parent and placement unchanged when a release throws', () => {
+    const s = makeStore();
+    const a = id('a');
+    floatNode(s, floating as never, a, ROOT, { at: { x: 0, y: 0 } });
+    const strategy = {
+      ...floating,
+      float: {
+        keys: ['floating'],
+        place: () => ({ placement: {} }),
+        release: () => {
+          throw new Error('incompatible state');
+        },
+      },
+    };
+    const before = s.getPlacement(a);
+    const count = txnCount(s);
+    expect(() => dockNode(s, a, STACK, { from: strategy as never })).toThrow('incompatible state');
+    expect(s.getParent(a)?.id).toBe(ROOT);
+    expect(s.getPlacement(a)).toEqual(before);
+    expect(count()).toBe(0);
   });
 
   it('gives back the preferredSize the float replaced', () => {

@@ -13,18 +13,24 @@ import { trace } from './trace.js';
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
 
 /** A container's strategy state as its layout would see it: persisted, or seeded. */
-export function containerStateFor(store: Store, parentId: NodeId, strategy: AnyStrategy): unknown {
+export function containerStateFor(
+  store: Store,
+  parentId: NodeId,
+  strategy: AnyStrategy,
+  seed?: { items: LayoutItem[]; options: Record<string, unknown> },
+): unknown {
   const persisted = store.getContainerState(parentId);
-  if (persisted !== undefined) return persisted;
-  const parent = store.getNodeTruth(parentId);
-  const items: LayoutItem[] = store
-    .getChildren(parentId)
-    .filter((c) => c.lifecycle.state === 'visible')
-    .map(nodeToLayoutItem);
-  return strategy.initialState?.(
-    items,
-    (parent?.container?.config ?? {}) as Record<string, unknown>,
-  );
+  if (persisted != null || !strategy.initialState) return persisted ?? undefined;
+  const items =
+    seed?.items ??
+    store
+      .getChildren(parentId)
+      .filter((c) => c.lifecycle.state === 'visible')
+      .map(nodeToLayoutItem);
+  const options =
+    seed?.options ??
+    ((store.getNodeTruth(parentId)?.container?.config ?? {}) as Record<string, unknown>);
+  return strategy.initialState(items, options);
 }
 
 /**
@@ -53,6 +59,7 @@ const SIZE_RECORD_KEY = 'sizeRecord';
 interface SizeRecord {
   wrote: Size;
   prior: Size | null;
+  priorPlacementSize?: unknown;
 }
 
 /** Where a floated child goes and how big it is. */
@@ -63,6 +70,24 @@ export interface FloatInput {
   size?: Size;
   container?: Size;
   items?: LayoutItem[];
+  /** The previous parent's strategy, so a transfer releases its old state. */
+  from?: AnyStrategy;
+}
+
+/** Compute the source's next state before any part of the move is visible. */
+function sourceRelease(
+  store: Store,
+  id: NodeId,
+  source: NodeId | undefined,
+  destination: NodeId,
+  strategy: AnyStrategy | undefined,
+  opts: MutateOptions | undefined,
+): { id: NodeId; state: unknown } | undefined {
+  if (!source || source === destination || !strategy?.float?.release) return undefined;
+  if (opts?.force !== true && store.isLocked(source, 'arrange')) return undefined;
+  const state = containerStateFor(store, source, strategy);
+  const next = strategy.float.release({ id, state });
+  return next === state ? undefined : { id: source, state: next };
 }
 
 /**
@@ -126,18 +151,38 @@ export function floatNode(
     ...(input.container ? { container: input.container } : {}),
   });
 
-  const prior = (node.hints?.preferredSize as Size | undefined) ?? null;
-  const record: SizeRecord | undefined = input.size ? { wrote: input.size, prior } : undefined;
+  const current = node.hints?.preferredSize as Size | undefined;
+  const oldRecord = node.membership.placement[SIZE_RECORD_KEY] as SizeRecord | undefined;
+  const prior =
+    oldRecord && sameSize(current, oldRecord.wrote) ? oldRecord.prior : (current ?? null);
+  const priorPlacementSize = oldRecord?.priorPlacementSize ?? node.membership.placement.size;
+  const record: SizeRecord | undefined = input.size
+    ? {
+        wrote: input.size,
+        prior,
+        ...(priorPlacementSize !== undefined ? { priorPlacementSize } : {}),
+      }
+    : undefined;
+  const patch = record
+    ? {
+        ...placed.placement,
+        ...('size' in placed.placement || 'size' in node.membership.placement
+          ? { size: undefined }
+          : {}),
+        [SIZE_RECORD_KEY]: record,
+      }
+    : placed.placement;
+  store.assertPlacementPatch(id, patch, opts);
+  const release = sourceRelease(store, id, node.membership.parentId, parentId, input.from, opts);
 
   store.transact(() => {
     if (input.size) store.setHints(id, { preferredSize: input.size });
-    store.patchPlacement(
-      id,
-      record ? { ...placed.placement, [SIZE_RECORD_KEY]: record } : placed.placement,
-      opts,
-    );
+    store.patchPlacement(id, patch, opts);
     if (placed.state !== undefined) store.setContainerState(parentId, placed.state, opts);
     store.moveNode(id, parentId, undefined, opts);
+    // An auto-pruned source has no state left to update.
+    if (release && store.getNodeTruth(release.id))
+      store.setContainerState(release.id, release.state, opts);
   }, 'floatNode');
   trace(
     'store',
@@ -163,24 +208,34 @@ export function dockNode(
   const keys = hook?.keys ?? [];
   const node = store.getNodeTruth(id);
   const placement = node?.membership?.placement ?? {};
-  const clear: Record<string, undefined> = {};
+  const clear: Record<string, unknown> = {};
   for (const k of keys) if (k in placement) clear[k] = undefined;
   const record = hook ? (placement[SIZE_RECORD_KEY] as SizeRecord | undefined) : undefined;
-  if (record) clear[SIZE_RECORD_KEY] = undefined;
+  if (record) {
+    clear[SIZE_RECORD_KEY] = undefined;
+    if (record.priorPlacementSize !== undefined) clear.size = record.priorPlacementSize;
+  }
   const fromId = node?.membership?.parentId;
+  const hasCleanup = Object.keys(clear).length > 0;
+  if (hasCleanup) store.assertPlacementPatch(id, clear, opts);
+  const fromBefore = fromId === undefined ? undefined : store.getContainerState(fromId);
+  const release = sourceRelease(store, id, fromId, stackId, input.from, opts);
   store.transact(() => {
     store.moveNode(id, stackId, input.at, opts);
-    if (Object.keys(clear).length > 0) store.patchPlacement(id, clear, opts);
+    if (hasCleanup) store.patchPlacement(id, clear, opts);
     if (record && sameSize(store.getNodeTruth(id)?.hints?.preferredSize, record.wrote)) {
       store.setHints(id, { preferredSize: record.prior ?? undefined });
     }
-    // A mounted host may already have released the child during the move.
-    // Read the state that remains and let a locked source keep it as-is.
-    if (fromId && hook?.release && !store.isLocked(fromId, 'arrange')) {
-      const fromState = store.getContainerState(fromId);
-      if (fromState !== undefined) {
-        const next = hook.release({ id, state: fromState });
-        if (next !== fromState) store.setContainerState(fromId, next, opts);
+    // A mounted host may already have released the child during the move:
+    // then release what remains rather than overwrite it with the earlier answer.
+    // An auto-pruned source has no state left to update.
+    if (release && store.getNodeTruth(release.id)) {
+      const remaining = store.getContainerState(release.id);
+      if (remaining === fromBefore) {
+        store.setContainerState(release.id, release.state, opts);
+      } else if (remaining !== undefined && hook?.release) {
+        const next = hook.release({ id, state: remaining });
+        if (next !== remaining) store.setContainerState(release.id, next, opts);
       }
     }
   }, 'dockNode');
