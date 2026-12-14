@@ -16,6 +16,28 @@ export interface GeometryRegistry {
 }
 
 const GeometryContext = createContext<GeometryRegistry | null>(null);
+const measurementElements = new WeakMap<() => void, Element>();
+
+/** Attach DOM order to an existing refresh registration. */
+export function registerElementMeasurement(
+  registry: GeometryRegistry,
+  element: Element,
+  measure: () => void,
+): () => void {
+  const read = () => measure();
+  measurementElements.set(read, element);
+  return registry.registerFlowMeasurement(read);
+}
+
+function measurementDepth(measure: () => void): number {
+  let depth = 0;
+  let element = measurementElements.get(measure);
+  while (element?.parentElement) {
+    depth += 1;
+    element = element.parentElement;
+  }
+  return depth;
+}
 
 function createRegistry(): GeometryRegistry {
   const rects = new Map<string, Rect>();
@@ -39,7 +61,14 @@ function createRegistry(): GeometryRegistry {
       return () => flowMeasurements.delete(measure);
     },
     refreshFlowGeometry() {
-      for (const measure of flowMeasurements) measure();
+      // Effects attach deepest-first. A descendant composing against its
+      // parent needs the parent's current origin before it can publish.
+      const ordered = Array.from(flowMeasurements, (read) => ({
+        read,
+        depth: measurementDepth(read),
+      }));
+      ordered.sort((a, b) => a.depth - b.depth);
+      for (const { read } of ordered) read();
     },
   };
 }
@@ -48,7 +77,7 @@ function createRegistry(): GeometryRegistry {
  * Collects absolute rects for every placed node so the resolver can compare
  * across containers. `<Container>` reports each child's rect composed with its
  * own origin, which is what makes directional navigation work across nesting
- * without anyone calling `getBoundingClientRect`.
+ * and lets the resolver refresh the geometry before handling a key.
  */
 export function GeometryProvider({ children }: { children: ReactNode }) {
   const registry = useRef<GeometryRegistry | null>(null);

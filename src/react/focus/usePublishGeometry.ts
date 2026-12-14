@@ -15,7 +15,7 @@ import { useNode } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
-import { useGeometryRegistry } from './useGeometrySource.js';
+import { registerElementMeasurement, useGeometryRegistry } from './useGeometrySource.js';
 
 const NO_SUBSCRIPTION = () => () => {};
 const NO_PUBLICATION = () => {};
@@ -72,11 +72,12 @@ export function usePublishGeometry(
   // Capture phase so a scroll in any ancestor scroller re-measures, not just
   // the page. Coalesced to one measurement per frame: a scroll burst would
   // otherwise pay a full-registry commit per event.
-  const observeRoot = useMemo(() => {
-    if (!isRoot) return null;
+  const observeGeometry = useMemo(() => {
+    if (!enabled || !registry) return null;
     return (el: Element) => {
+      const unregister = registerElementMeasurement(registry, el, () => publish.current());
       const win = el.ownerDocument.defaultView;
-      if (!win) return () => {};
+      if (!isRoot || !win) return unregister;
       let frame: number | null = null;
       const onViewportChange = () => {
         if (!win.requestAnimationFrame) {
@@ -94,14 +95,15 @@ export function usePublishGeometry(
       const observer = win.ResizeObserver && new win.ResizeObserver(onViewportChange);
       observer?.observe(el);
       return () => {
+        unregister();
         observer?.disconnect();
         win.removeEventListener('resize', onViewportChange);
         win.removeEventListener('scroll', onViewportChange, { capture: true });
         if (frame !== null) win.cancelAnimationFrame(frame);
       };
     };
-  }, [isRoot]);
-  useElementBinding(elementRef, observeRoot);
+  }, [enabled, isRoot, registry]);
+  useElementBinding(elementRef, observeGeometry);
 
   useEffect(() => {
     if (!enabled || !isRoot || !registry) return;
@@ -177,13 +179,38 @@ export function usePublishGeometry(
             )
           : undefined;
       const placedBox = slot?.getBoundingClientRect();
+      const parentId = node?.membership?.parentId;
+      const parentShell =
+        parentId &&
+        slot?.parentElement?.closest(
+          `[data-node="${CSS.escape(parentId)}"], [data-node-container="${CSS.escape(parentId)}"]`,
+        );
+      let scrolledInsideParent = false;
+      if (parentShell) {
+        for (
+          let ancestor = slot?.parentElement;
+          ancestor && ancestor !== parentShell;
+          ancestor = ancestor.parentElement
+        ) {
+          if (ancestor.scrollTop !== 0 || ancestor.scrollLeft !== 0) {
+            scrolledInsideParent = true;
+            break;
+          }
+        }
+      }
       // A measured origin already contains the view and any scroll above the
       // shell. An origin provided by a placing parent can be ahead of a CSS
       // transition; keep its slot position and add the shell's actual inset.
       let originX = (selfRect?.x ?? 0) + (placedByParent ? (view.x * project.a) / view.scale : 0);
       let originY = (selfRect?.y ?? 0) + (placedByParent ? (view.y * project.d) / view.scale : 0);
       if (measured && (measured.width > 0 || measured.height > 0)) {
-        const followSlot = selfRect && placedBox && (placedBox.width > 0 || placedBox.height > 0);
+        // An unmanaged scroller moves the actual slot independently of its
+        // parent's logical placement. Follow the screen box in that case.
+        const followSlot =
+          !scrolledInsideParent &&
+          selfRect &&
+          placedBox &&
+          (placedBox.width > 0 || placedBox.height > 0);
         originX = project.x + (followSlot ? selfRect.x - placedBox.x : (win?.scrollX ?? 0));
         originY = project.y + (followSlot ? selfRect.y - placedBox.y : (win?.scrollY ?? 0));
       }

@@ -5,8 +5,14 @@ import type { GeometrySource } from '../index.js';
 import { asNodeId, createNode, type NodeId, type Rect, Store, stripStrategy } from '../index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { Container } from './Container.js';
-import { GeometryProvider, useGeometrySource } from './focus/useGeometrySource.js';
+import {
+  GeometryProvider,
+  type GeometryRegistry,
+  useGeometryRegistry,
+  useGeometrySource,
+} from './focus/useGeometrySource.js';
 import { usePublishGeometry } from './focus/usePublishGeometry.js';
+import { LayoutScope } from './LayoutContext.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
@@ -501,4 +507,84 @@ it('keeps fractional updates and rejects foreign drag-preview geometry', () => {
   expect(geometry!.rectOf(pane)).toEqual(changed);
   rerender(tree(changed));
   expect(geometry!.rectOf(pane)).toEqual(changed);
+});
+
+it('refreshes placed descendants parent-first before a keyboard geometry read', () => {
+  const outer = asNodeId('outer');
+  const inner = asNodeId('inner');
+  const pane = asNodeId('pane');
+  const store = new Store();
+  store.registerNode(
+    createNode({ id: outer, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+  );
+  store.registerNode(
+    createNode({
+      id: inner,
+      kind: 'zone',
+      parentId: outer,
+      container: { strategyId: 'strip', config: {} },
+    }),
+  );
+  store.registerNode(createNode({ id: pane, kind: 'panel', parentId: inner, focus: true }));
+  for (const id of [outer, inner, pane]) store.showNode(id);
+  const innerPlacement = { x: 25, y: 50, z: 0, w: 100, h: 80 };
+  const panePlacement = { x: 5, y: 5, z: 0, w: 30, h: 30 };
+  const outerPlacements = new Map([[inner, innerPlacement]]);
+  let registry: GeometryRegistry | undefined;
+
+  function Inner() {
+    const ref = useRef<HTMLDivElement>(null);
+    usePublishGeometry(inner, ref, {
+      placements: new Map([[pane, panePlacement]]),
+      scroll: { x: 0, y: 0 },
+    });
+    return <div ref={ref} data-node-container={inner} />;
+  }
+
+  function Outer() {
+    const ref = useRef<HTMLDivElement>(null);
+    usePublishGeometry(outer, ref, { placements: outerPlacements, scroll: { x: 0, y: 0 } });
+    registry = useGeometryRegistry() ?? undefined;
+    return (
+      <div ref={ref} data-node-container={outer}>
+        <LayoutScope
+          value={{ placements: outerPlacements, mode: 'placed', unplaced: [], settleMs: 0 }}
+        >
+          <div data-testid="inner-scroll">
+            <div data-node-container="inner-slot" data-placement-box={inner}>
+              <Inner />
+            </div>
+          </div>
+        </LayoutScope>
+      </div>
+    );
+  }
+
+  const shell = { x: 25, y: 50, w: 100, h: 80 };
+  stubRects({ outer: { x: 0, y: 0, w: 300, h: 300 }, inner: shell, 'inner-slot': shell });
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <Outer />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(registry!.rects.get(pane)).toMatchObject({ x: 30, y: 55 });
+
+  // A sibling moves the outer root without committing either publisher.
+  // The inner slot is still transitioning to the model's new position.
+  stubRects({ outer: { x: 100, y: 0, w: 300, h: 300 }, inner: shell, 'inner-slot': shell });
+  act(() => registry!.refreshFlowGeometry());
+  expect(registry!.rects.get(pane)).toMatchObject({ x: 130, y: 55 });
+
+  // The host's nested scroller moves the slot without a resize or a Store write.
+  getByTestId('inner-scroll').scrollTop = 40;
+  const shifted = { ...shell, x: 125, y: 10 };
+  stubRects({
+    outer: { x: 100, y: 0, w: 300, h: 300 },
+    inner: shifted,
+    'inner-slot': shifted,
+  });
+  act(() => registry!.refreshFlowGeometry());
+  expect(registry!.rects.get(pane)).toMatchObject({ x: 130, y: 15 });
 });
