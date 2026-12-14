@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { StrictMode, useEffect } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { asNodeId, createNode, type NodeId, Store, stripStrategy } from '../index.js';
@@ -92,6 +92,23 @@ describe('<Zone rehome>', () => {
     const { store, rerender } = mountWithDraggedIn(MAIN);
     rerender(tree(store, false, MAIN));
     expect(store.getNode(asNodeId('own'))).toBeUndefined();
+  });
+
+  it('does not recreate a dragged-in JSX panel in its original zone', () => {
+    const store = new Store();
+    const treeWithPanel = (worktree: boolean) => (
+      <Provider store={store}>
+        <Zone id={MAIN} strategyId="strip">
+          <Panel id={TERM} />
+        </Zone>
+        {worktree ? <Zone id={WT} strategyId="strip" /> : null}
+      </Provider>
+    );
+    const { rerender } = render(treeWithPanel(true));
+    act(() => store.moveNode(TERM, WT));
+    expect(store.getParent(TERM)?.id).toBe(WT);
+    rerender(treeWithPanel(false));
+    expect(store.getNodeTruth(TERM)).toBeUndefined();
   });
 
   it('destroys every child without the prop, as before', () => {

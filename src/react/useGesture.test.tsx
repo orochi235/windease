@@ -95,6 +95,31 @@ describe('useGesture', () => {
     expect(second).toHaveBeenCalledWith('a');
   });
 
+  it('cancels an unmounted gesture before its parent layout effect releases it', () => {
+    const commit = vi.fn();
+    let held: ReturnType<typeof useGesture<string>>[0] | undefined;
+    function Seam() {
+      const [gesture] = useGesture(options({ commit }));
+      useLayoutEffect(() => {
+        held = gesture;
+      }, [gesture]);
+      return null;
+    }
+    function Host({ show }: { show: boolean }) {
+      useLayoutEffect(() => {
+        if (!show) held?.release();
+      }, [show]);
+      return show ? <Seam /> : null;
+    }
+    const { rerender } = render(<Host show />);
+    act(() => {
+      held?.begin();
+      held?.offer('a');
+    });
+    rerender(<Host show={false} />);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
   it('uses committed options while a transition suspends', () => {
     const committed = vi.fn();
     const pending = vi.fn();

@@ -78,7 +78,7 @@ export function PanelShell(props: PanelShellProps) {
   }
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
 
-  const extent = hostsLayout ? scrollExtentStyle(layout) : undefined;
+  const extent = hostsLayout ? scrollExtentStyle(layout, undefined, props.style) : undefined;
   const panelStyle: CSSProperties | undefined = hostsLayout
     ? {
         position: 'relative',

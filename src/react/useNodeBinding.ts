@@ -4,13 +4,14 @@ import { useChildRegistryFromContext, useParentId } from './ParentContext.js';
 import { useStore } from './Provider.js';
 import { releaseHeld, writeDuringRender } from './renderWrites.js';
 
-type Register = () => (() => void) | undefined;
+type Register = () => void;
 
 interface BindingScope {
   parents: Map<NodeId, Set<Register>>;
   owners: Map<NodeId, Set<Register>>;
   pendingContainers: Set<NodeId>;
-  mounted: Map<NodeId, { owner: string; recover: () => void }>;
+  mounted: Map<NodeId, { owner: string; declaredParent: () => NodeId | null; recover: () => void }>;
+  pendingRecovery: Set<Register>;
 }
 
 const bindingsByStore = new WeakMap<Store, BindingScope>();
@@ -23,6 +24,7 @@ function scopeFor(store: Store): BindingScope {
       owners: new Map(),
       pendingContainers: new Set(),
       mounted: new Map(),
+      pendingRecovery: new Set(),
     };
     bindingsByStore.set(store, scope);
   }
@@ -43,9 +45,7 @@ function ready(waiters: BindingScope['parents'], id: NodeId): void {
   const group = waiters.get(id);
   if (!group) return;
   waiters.delete(id);
-  // Register every sibling before applying recovered pins, which count slots.
-  const after = [...group].map((register) => register());
-  for (const finish of after) finish?.();
+  for (const register of group) register();
 }
 
 function ownedDescendants(store: Store, scope: BindingScope, node: Node): NodeId[] {
@@ -54,7 +54,11 @@ function ownedDescendants(store: Store, scope: BindingScope, node: Node): NodeId
   for (const id of pending) {
     const child = store.getNodeTruth(id);
     const binding = scope.mounted.get(id);
-    if (binding && child?.meta?.[JSX_OWNER_META_KEY] === binding.owner) owned.push(id);
+    if (
+      binding?.declaredParent() === node.id &&
+      child?.meta?.[JSX_OWNER_META_KEY] === binding.owner
+    )
+      owned.push(id);
     for (const nested of child?.container?.childOrder ?? []) pending.push(nested);
   }
   return owned;
@@ -101,6 +105,12 @@ export interface NodeBindingResult {
 /** Owner stamped on preset nodes to distinguish duplicate and imperative mounts. */
 export const JSX_OWNER_META_KEY = '__windease_jsxOwner';
 
+/** A saved owner marker only identifies a live binding in the store that registered it. */
+export function hasJSXOwner(store: Store, node: Node): boolean {
+  const binding = bindingsByStore.get(store)?.mounted.get(node.id);
+  return binding !== undefined && node.meta?.[JSX_OWNER_META_KEY] === binding.owner;
+}
+
 /**
  * Register during the insertion phase, before layout effects measure or read
  * the store. A render that suspends or throws never reaches this phase.
@@ -132,7 +142,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     latest.current = { opts, parentId };
   });
   const [, rerender] = useReducer((n: number) => n + 1, 0);
-  const mounted = useRef(false);
+  const mounted = useRef<Store | null>(null);
   const attemptedLayout = useRef(false);
   const waiting = useRef<'parent' | 'owner' | null>(null);
   const registrationError = useRef<{ error: unknown } | null>(null);
@@ -143,8 +153,8 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     );
   // An imperative collision is already knowable now. Reporting it here avoids
   // a second error from each descendant of the conflicting preset.
-  const existing = mounted.current ? undefined : store.getNodeTruth(id);
-  if (existing && existing.meta?.[JSX_OWNER_META_KEY] == null) throw imperativeCollision();
+  const existing = mounted.current === store ? undefined : store.getNodeTruth(id);
+  if (existing && !hasJSXOwner(store, existing)) throw imperativeCollision();
 
   const duplicate = () =>
     new Error(
@@ -159,7 +169,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     const scope = scopeFor(store);
     let cancelWait: (() => void) | undefined;
     let live = true;
-    const attempt = (recovery: boolean): (() => void) | undefined => {
+    const attempt = (recovery: boolean): void => {
       cancelWait?.();
       cancelWait = undefined;
       if (!live) return;
@@ -168,7 +178,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       try {
         const existing = store.getNodeTruth(id);
         if (existing) {
-          if (existing.meta?.[JSX_OWNER_META_KEY] == null) throw imperativeCollision();
+          if (!hasJSXOwner(store, existing)) throw imperativeCollision();
           waiting.current = 'owner';
           cancelWait = waitFor(scope.owners, id, again);
           return;
@@ -182,10 +192,11 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         waiting.current = null;
         const node = current.factory(id, parent);
         store.registerNode({ ...node, meta: { ...node.meta, [JSX_OWNER_META_KEY]: ownerToken } });
-        mounted.current = true;
+        mounted.current = store;
         scope.mounted.set(id, {
           owner: ownerToken,
-          recover: () => attempt(true)?.(),
+          declaredParent: () => latest.current.parentId,
+          recover: () => attempt(true),
         });
         // Arrange locks must be in place before any declared child reconciles.
         current.reconcile?.(store, id);
@@ -195,14 +206,18 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       }
       if (store.getNodeTruth(id)?.container) ready(scope.parents, id);
       if (recovery) {
-        return () => {
+        // A replacement can register through a parent waiter before later
+        // siblings run their insertion effects. Pins need the final slot count.
+        scope.pendingRecovery.add(() => {
+          const node = store.getNodeTruth(id);
+          if (!live || node?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
           try {
             if (current.pinned !== undefined) reconcilePinned(store, id, current.pinned);
             current.lifecycle?.(store, id);
           } catch (error) {
             registrationError.current = { error };
           }
-        };
+        });
       }
     };
 
@@ -210,6 +225,10 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     return () => {
       live = false;
       cancelWait?.();
+      if (mounted.current === store) mounted.current = null;
+      registrationError.current = null;
+      attemptedLayout.current = false;
+      waiting.current = null;
       if (scope.mounted.get(id)?.owner === ownerToken) {
         scope.mounted.delete(id);
         scope.pendingContainers.delete(id);
@@ -254,11 +273,15 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const didLayout = useRef(false);
   useLayoutEffect(() => {
     releaseHeld();
+    const scope = scopeFor(store);
+    const recovered = [...scope.pendingRecovery];
+    scope.pendingRecovery.clear();
+    for (const finish of recovered) finish();
     attemptedLayout.current = true;
     if (registrationError.current) throw registrationError.current.error;
-    if (!mounted.current) {
+    if (mounted.current !== store) {
       if (waiting.current === 'owner') throw duplicate();
-      if (parentId !== null && scopeFor(store).pendingContainers.has(parentId)) return;
+      if (parentId !== null && scope.pendingContainers.has(parentId)) return;
       if (parentId !== null && store.getNodeTruth(parentId)) {
         throw new Error(
           `windease: cannot register node "${id}": parent "${parentId}" has no container.`,

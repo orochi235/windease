@@ -5,12 +5,14 @@ import {
   asNodeId,
   createNode,
   desktopStrategy,
+  graft,
   gridStrategy,
   Store,
+  serialize,
   stripStrategy,
 } from '../index.js';
 import { useNode } from './hooks.js';
-import { Provider } from './Provider.js';
+import { Context, Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
@@ -29,6 +31,72 @@ describe('declarative presets', () => {
     expect(store.getNode(asNodeId('p1'))).toBeTruthy();
     expect(getByTestId('p1')).toBeTruthy();
     expect(getByTestId('p1').isConnected).toBe(true);
+  });
+
+  it('reports a duplicate JSX owner after switching stores', () => {
+    const first = new Store();
+    const second = new Store();
+    const id = asNodeId('duplicate');
+    const tree = (store: Store) => (
+      <>
+        <Context.Provider value={second}>
+          <Zone id={id} strategyId="strip" />
+        </Context.Provider>
+        <Context.Provider value={store}>
+          <Zone id={id} strategyId="strip" />
+        </Context.Provider>
+      </>
+    );
+    const { rerender } = render(tree(first));
+    expect(() => rerender(tree(second))).toThrow(/already mounted by another/);
+  });
+
+  it('renders a panel grafted from a store with its original JSX owner', () => {
+    const source = new Store();
+    const destination = new Store();
+    const parent = asNodeId('destination');
+    const panel = asNodeId('saved-panel');
+    const strategies = { strip: stripStrategy as never };
+    render(
+      <Provider store={source}>
+        <Zone strategyId="strip">
+          <Panel id={panel} />
+        </Zone>
+      </Provider>,
+    );
+    const view = render(
+      <Provider store={destination}>
+        <StrategyRegistryProvider strategies={strategies}>
+          <Zone
+            id={parent}
+            strategyId="strip"
+            viewport={{ w: 100, h: 100 }}
+            renderImperative={(node) => <span>{String(node.id)}</span>}
+          />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    act(() => graft(destination, serialize(source, { root: panel }), parent));
+    expect(view.getByText('saved-panel')).toBeTruthy();
+  });
+
+  it('reapplies a recovering panel pin after its later sibling registers', () => {
+    const store = new Store();
+    const parent = asNodeId('replaceable');
+    const first = asNodeId('persistent-panel');
+    const second = asNodeId('replaced-panel');
+    const tree = (replacement: number) => (
+      <Provider store={store}>
+        <Zone key={`zone-${replacement}`} id={parent} strategyId="strip" allowsPinning />
+        <Panel id={first} parentId={parent} pinned={1} />
+        <Panel key={`panel-${replacement}`} id={second} parentId={parent} />
+      </Provider>
+    );
+    const { rerender } = render(tree(1));
+    expect(store.getPinnedIndex(first)).toBe(1);
+    rerender(tree(2));
+    expect(store.getPinnedIndex(first)).toBe(1);
+    expect(store.getNodeTruth(parent)?.container?.childOrder).toEqual([second, first]);
   });
 
   it('promotes a mounted panel before new children register', () => {

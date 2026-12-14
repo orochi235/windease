@@ -1,7 +1,7 @@
 import {
   useCallback,
-  useEffect,
   useInsertionEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -46,6 +46,6 @@ export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureS
   const subscribe = useCallback((fn: () => void) => gesture.subscribe(fn), [gesture]);
   const read = useCallback(() => gesture.state(), [gesture]);
   const state = useSyncExternalStore(subscribe, read, read);
-  useEffect(() => () => gesture.cancel('unmount'), [gesture]);
+  useLayoutEffect(() => () => gesture.cancel('unmount'), [gesture]);
   return [gesture, state];
 }
