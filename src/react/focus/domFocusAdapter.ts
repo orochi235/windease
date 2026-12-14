@@ -1,10 +1,11 @@
-import type { FocusAdapter, NodeId } from '../../index.js';
+import { asNodeId, type FocusAdapter, type NodeId } from '../../index.js';
 
 export interface DomFocusAdapterOptions {
   root: { current: HTMLElement | null };
   /** Set while this adapter writes DOM focus, so the `focusin` it causes is
    *  ignored rather than fed back into the store. */
   applying: { current: boolean };
+  canFocus: (id: NodeId) => boolean;
   speak: (text: string) => void;
 }
 
@@ -25,6 +26,21 @@ export function activeElementFor(root: HTMLElement): Element | null {
     : root.ownerDocument.activeElement;
 }
 
+/** Focus inside nonfocusable nested panes belongs to its focusable ancestor. */
+export function focusOwner(
+  root: HTMLElement,
+  element: Element | null,
+  canFocus: (id: NodeId) => boolean,
+): NodeId | null {
+  let wrapper = element?.closest('[data-node]');
+  while (wrapper && root.contains(wrapper)) {
+    const raw = wrapper.getAttribute('data-node');
+    if (raw !== null && canFocus(asNodeId(raw))) return asNodeId(raw);
+    wrapper = wrapper.parentElement?.closest('[data-node]');
+  }
+  return null;
+}
+
 /**
  * The DOM implementation of `FocusAdapter`: moves the caret onto the wrapper
  * carrying `data-node`, and hands announcements to a live region the caller
@@ -34,18 +50,19 @@ export function activeElementFor(root: HTMLElement): Element | null {
 export function createDomFocusAdapter({
   root,
   applying,
+  canFocus,
   speak,
 }: DomFocusAdapterOptions): FocusAdapter {
   return {
     present(id: NodeId | null) {
       const el = root.current;
       if (!el) return;
-      const HTMLElementHere = el.ownerDocument.defaultView?.HTMLElement;
       const active = activeElementFor(el);
       if (id === null) {
         if (
-          HTMLElementHere &&
-          active instanceof HTMLElementHere &&
+          active &&
+          'blur' in active &&
+          typeof active.blur === 'function' &&
           el.contains(active) &&
           active.closest('[data-node]')
         ) {
@@ -54,7 +71,7 @@ export function createDomFocusAdapter({
         return;
       }
       const wrapper = focusWrapper(el, id);
-      if (!wrapper || active?.closest('[data-node]') === wrapper) return;
+      if (!wrapper || focusOwner(el, active, canFocus) === id) return;
       applying.current = true;
       try {
         wrapper.focus();
