@@ -324,7 +324,7 @@ function stubWindow(): EventTarget {
 }
 
 function pointer(type: string, pointerId: number): Event {
-  return Object.assign(new Event(type), { pointerId });
+  return Object.assign(new Event(type), { pointerId, clientX: 50, clientY: 50 });
 }
 
 /** p in z1, dragged over z2 and hovering it, accepted. */

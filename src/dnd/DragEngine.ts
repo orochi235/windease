@@ -775,9 +775,8 @@ export class DragEngine {
       return false;
     }
     if (
-      wraps &&
-      (this.store.isLocked(onto.parentId, 'arrange') ||
-        this.store.isLocked(onto.parentId, 'dragOut'))
+      this.store.isLocked(onto.parentId, 'arrange') ||
+      (wraps && this.store.isLocked(onto.parentId, 'dragOut'))
     ) {
       return false;
     }
