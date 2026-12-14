@@ -200,6 +200,11 @@ describe('preset state and visibility', () => {
     expect(store.getContainerView(root)?.config).toMatchObject({ activeId: 'c' });
   });
 
+  it('applies the selected initial focus after loading the tree', () => {
+    const store = presetToStore({ ...PRESET, data: { initialFocus: 'a' } });
+    expect(store.focusedId).toBe('a');
+  });
+
   it('includes the hidden slot and placement a flat strip needs for reveal', () => {
     const scenario = presetScenario({
       ...PRESET,

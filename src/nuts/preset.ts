@@ -91,6 +91,8 @@ export interface PresetData {
   >;
   /** Children the content supplies to a container the mechanics declare, appended after its own. */
   children?: Record<string, PresetNode[]>;
+  /** Leaf node to focus after the tree has been registered and shown. */
+  initialFocus?: string;
   /** Styles scoped under the preset's root class, to look like the product. */
   css?: string;
 }
@@ -258,6 +260,7 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
   for (const { node } of built) store.showNode(node.id);
   // Stack fallback sees the complete, visible sibling order before hiding its active pane.
   for (const { node, hidden } of built) if (hidden) store.hideNode(node.id, { force: true });
+  if (preset.data?.initialFocus !== undefined) store.focusNode(asNodeId(preset.data.initialFocus));
   return store;
 }
 
