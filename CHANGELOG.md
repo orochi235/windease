@@ -15,6 +15,10 @@ section below.
   panes and reports the full protruding extent.
 - Strip layouts keep turned panes within their slots and leave reveal
   handles reachable in narrow, empty rows.
+- Warp layouts keep sticky seams with their panes, preserve turn and
+  collapse metadata, and convert gesture and drop coordinates to the
+  layout's own space. Tilt leaves scroll overflow beyond the near edge
+  at its normal size.
 
 ### Layout fixes
 
