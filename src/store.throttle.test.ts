@@ -311,9 +311,11 @@ describe('Store stagger', () => {
     const first = visible();
     expect(first).toBeGreaterThan(0);
     expect(first).toBeLessThan(9);
+    expect(store.getNode(nid('z'))?.container?.childOrder).toHaveLength(first);
 
     clock.advance(200);
     expect(visible()).toBe(9);
+    expect(store.getNode(nid('z'))?.container?.childOrder).toHaveLength(9);
   });
 });
 

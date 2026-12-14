@@ -123,8 +123,9 @@ export function clampPins(c: StoreCore, parentId: NodeId, preserveSlots = false)
   const { allowsPinning, childOrder } = parent.container;
   let order = childOrder;
   if (allowsPinning && preserveSlots) {
-    order = preservePinsAfterRemoval(childOrder, (id) => getPinnedIndex(c, id));
-    if (order.some((id, index) => id !== childOrder[index])) {
+    const next = preservePinsAfterRemoval(childOrder, (id) => getPinnedIndex(c, id));
+    if (next.some((id, index) => id !== childOrder[index])) {
+      order = next;
       replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: order }));
     }
   }

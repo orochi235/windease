@@ -67,7 +67,8 @@ export class Publisher {
       markGlobals(state);
     } else {
       markNode(state, parentId, { bypass: true }, defer);
-      joinChanges(state, [id, parentId]);
+      // A burst into one parent still staggers after the first linked child.
+      if (!state.dirty?.get(parentId)?.group) joinChanges(state, [id, parentId]);
     }
     for (const event of pending) state.onPending?.(event);
   }
