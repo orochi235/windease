@@ -379,6 +379,17 @@ test.describe('Workspace: zones that come and go', () => {
     ).toHaveCount(1);
   });
 
+  test('worktree headers remain independently operable in a crowded row', async ({ page }) => {
+    await openStory(page, ZONES);
+    const add = page.getByTestId('wz-add');
+    for (let i = 0; i < 12; i++) await add.click();
+    await page.getByRole('button', { name: 'Remove worktree 12', exact: true }).click();
+    await page.getByRole('button', { name: 'Remove worktree 1', exact: true }).click();
+    await expect(page.getByTestId('wz-column-wz-wt12')).toHaveCount(0);
+    await expect(page.getByTestId('wz-column-wz-wt1')).toHaveCount(0);
+    await expect(page.getByTestId('wz-column-wz-wt2')).toBeVisible();
+  });
+
   test('removing one without rehome destroys its panels', async ({ page }) => {
     await openStory(page, ZONES);
     await page.getByTestId('wz-add').click();

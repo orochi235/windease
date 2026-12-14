@@ -140,14 +140,16 @@
   display: flex;
   gap: 8px;
   width: 800px;
+  max-width: 100%;
   height: 320px;
+  overflow-x: auto;
 }
 
 .wz-column {
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
-  min-width: 0;
+  min-width: 144px;
   gap: 4px;
 }
 
@@ -155,6 +157,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 4px;
   font:
     13px / 1.4 system-ui,
     sans-serif;

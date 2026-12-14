@@ -37,10 +37,13 @@ export const RARITIES: Rarity[] = [
 
 export const pick = <T>(r: () => number, xs: T[]): T => xs[Math.floor(r() * xs.length)]!;
 
+export function pluralizeNoun(noun: string): string {
+  if (/[^aeiou]y$/i.test(noun)) return `${noun.slice(0, -1)}ies`;
+  return /(?:s|sh|ch|x|z)$/i.test(noun) ? `${noun}es` : `${noun}s`;
+}
+
 export function fantasyPlural(r: () => number): string {
-  const noun = pick(r, FANTASY_NOUN);
-  if (noun.endsWith('y')) return `${noun.slice(0, -1)}ies`;
-  return noun.endsWith('s') ? `${noun}es` : `${noun}s`;
+  return pluralizeNoun(pick(r, FANTASY_NOUN));
 }
 
 /** Five name shapes, each putting the ordinary next to the invented. */
