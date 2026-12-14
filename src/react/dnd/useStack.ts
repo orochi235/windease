@@ -19,7 +19,8 @@ export interface StackTab {
 export interface StackModel {
   /** The stack's visible children, in `childOrder`. */
   tabs: StackTab[];
-  /** Which tab the strategy is showing. Undefined only for an empty stack. */
+  /** Which tab the strategy is showing. Uses the preview placement when the
+   *  stack layout is in scope. Undefined only for an empty stack. */
   activeId: NodeId | undefined;
   /** Show `id`. A no-op for an id that is not a child of this stack. */
   activate(id: NodeId): void;
@@ -41,7 +42,7 @@ export function useStack(containerId: NodeId): StackModel {
   const children = useChildren(containerId);
   const config = node?.container?.config as { activeId?: string; zoom?: string } | undefined;
 
-  const { channels, placements, previewSourceId } = useLayoutContext();
+  const { channels, placements } = useLayoutContext();
   const tabs = useMemo(
     () =>
       children
@@ -58,10 +59,9 @@ export function useStack(containerId: NodeId): StackModel {
 
   // A preview can reorder the fallback tab without changing the store's
   // order. In the stack's layout scope, the single placed tab is the body.
-  const previewTab =
-    previewSourceId === undefined ? undefined : tabs.find((tab) => placements.has(tab.id));
+  const placedTab = tabs.find((tab) => placements.has(tab.id));
   const activeId =
-    previewTab?.id ??
+    placedTab?.id ??
     tabs.find((tab) => tab.id === config?.zoom)?.id ??
     tabs.find((tab) => tab.id === config?.activeId)?.id ??
     tabs[0]?.id;

@@ -387,9 +387,9 @@ it('reports the tab the stack lays out during a same-stack insert preview', asyn
     c.updateHoverByPoint(50, 50);
     await new Promise((resolve) => setTimeout(resolve, 25));
   });
-  expect(container.querySelector('[data-node="b"]')?.getAttribute('data-preview-source')).toBe(
-    'true',
-  );
+  expect(c.state()?.hover).toMatchObject({ targetId: parent, accepted: true, insertIndex: 0 });
+  expect(container.querySelector('[data-node="b"]')).not.toBeNull();
+  expect(container.querySelector('[data-node="a"]')).toBeNull();
   expect(getByTestId('selected-tab').textContent).toBe('b');
   expect(store.getContainerView(parent)?.childOrder).toEqual(['a', 'b']);
   act(() => c.cancel());
