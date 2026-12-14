@@ -865,9 +865,10 @@ earlier child in `childOrder` keeps a contested cell. A span that would run
 past a capped edge is cut short at it. Turn on the `layout` trace to see which
 cells were refused and why.
 
-A move or reorder clears `cell`. Both commit a position in `childOrder`, and a
-cell would override it, so a dragged celled child would otherwise not move at
-all. Dragging one therefore drops it into the flow at the index it lands on.
+A move to a new parent or index clears `cell`, letting the pane flow from its
+new position in `childOrder`. A drag into the ordinary flow also clears the
+cell when it lands at the existing index. Store callers can pass
+`{ clearCell: true }` to request the same behavior for a move or reorder.
 `setChildOrder` leaves cells alone, since it arranges every child at once.
 
 To drop a child into the cell under the pointer instead, set `drop.cell` on
