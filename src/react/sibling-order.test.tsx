@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { ChildSort } from '../child-sort.js';
 import { asNodeId, createNode, Store } from '../index.js';
 import { Provider } from './Provider.js';
-import { Panel, Zone } from './presets.js';
+import { Panel, Zone } from './presets/index.js';
 
 function Tree({ reversed, locked }: { reversed: boolean; locked: boolean }) {
   return (

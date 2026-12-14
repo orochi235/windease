@@ -7,7 +7,7 @@ import { Container } from './Container.js';
 import { GeometryProvider, useGeometryRegistry } from './focus/useGeometrySource.js';
 import type { ChromeMap } from './NodeRenderer.js';
 import { Provider } from './Provider.js';
-import { Panel, Zone } from './presets.js';
+import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
 afterEach(cleanup);

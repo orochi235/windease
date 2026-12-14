@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { asNodeId, createNode, desktopStrategy, Store, stripStrategy } from '../index.js';
 import { Container } from './Container.js';
 import { Provider } from './Provider.js';
-import { Panel, Zone } from './presets.js';
+import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
 afterEach(cleanup);

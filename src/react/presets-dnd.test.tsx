@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { asNodeId, gridStrategy, Store } from '../index.js';
 import { DragProvider } from './dnd/DragProvider.js';
 import { Provider } from './Provider.js';
-import { Panel, Zone } from './presets.js';
+import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
 afterEach(cleanup);

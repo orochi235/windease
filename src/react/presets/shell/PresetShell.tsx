@@ -1,0 +1,254 @@
+import { createContext, useContext, useLayoutEffect, useRef } from 'react';
+import { preserveStoreOrder } from '../../../child-sort.js';
+import { readDropConfig, readRaiseConfig, readReorderConfig } from '../../../container-config.js';
+import type { NodeId } from '../../../index.js';
+import { accessibleName, reconcileChildOrder } from '../../../index.js';
+import { buryArmed, clickRaiseHandler } from '../../affordance-hit.js';
+import { useDropIntentTarget } from '../../dnd/useDropIntentTarget.js';
+import { useReorderSources } from '../../dnd/useReorderSources.js';
+import { useFocusBinding } from '../../focus/FocusProvider.js';
+import { useFlowGeometry } from '../../focus/useFlowGeometry.js';
+import { useChildren, useFocusedNode, useNodeSelector } from '../../hooks.js';
+import {
+  type LayoutInfo,
+  LayoutScope,
+  useIsUnplaced,
+  useLayoutContext,
+  useLayoutForSelf,
+} from '../../LayoutContext.js';
+import { MeasuredContent } from '../../measure.js';
+import { ChildRegistryContext, ParentScope, useChildRegistry } from '../../ParentContext.js';
+import { useStore } from '../../Provider.js';
+import { useForceRerenderOnLockChange } from '../reconcile.js';
+import { AbsoluteWrapper } from './AbsoluteWrapper.js';
+import type { PresetShellProps } from './types.js';
+
+/** The scope a container preset placing nothing publishes to its children. */
+export const NO_LAYOUT: LayoutInfo = { placements: new Map(), unplaced: [], settleMs: 0 };
+
+/** The pane an armed seam would bury, published by the preset that owns
+ *  the affordance layer and read by that pane's own shell. Internal — a preset's
+ *  children render their own wrappers, so a prop cannot reach them. */
+export const BuryArmContext = createContext<NodeId | null>(null);
+
+export function compose(...parts: Array<string | undefined>): string {
+  return parts.filter(Boolean).join(' ');
+}
+
+/** Wrapper div + ChildRegistry host + ParentContext + sibling-order reconciliation. */
+export function PresetShell({
+  kind,
+  id,
+  children,
+  className,
+  style,
+  title,
+  testId,
+  sort,
+  innerRef,
+  acceptsDrops,
+  drop,
+  measure,
+  buryArmedId,
+  preview,
+  provide,
+  frame,
+}: PresetShellProps) {
+  // We need a single ref on the wrapper div that serves both layout
+  // measurement (innerRef, when provided) and drop-target registration.
+  // The hook is always called to keep hook order stable; the `enabled` flag
+  // gates the underlying registerDropTarget call.
+  const ownRef = useRef<HTMLDivElement | null>(null);
+  const wrapperRef = innerRef ?? ownRef;
+  const store = useStore();
+  const ownContainer = store.getNode(id)?.container;
+  const ownAxis = (ownContainer?.config as { axis?: 'x' | 'y' } | undefined)?.axis;
+  const dropCfg = readDropConfig(ownContainer?.config);
+  useDropIntentTarget(id, wrapperRef, {
+    enabled: acceptsDrops === true,
+    ...(ownAxis ? { axis: ownAxis } : {}),
+    ...(ownContainer?.strategyId ? { strategyId: ownContainer.strategyId } : {}),
+    isFlow: !drop?.hostsLayout,
+    stackOnDrop: drop?.stackOnDrop ?? dropCfg.stack === true,
+    splitOnDrop: drop?.splitOnDrop ?? dropCfg.split === true,
+    ...(drop?.dropIntent ? { dropIntent: drop.dropIntent } : {}),
+    ...(drop?.cellAt && dropCfg.cell === true ? { cellAt: drop.cellAt } : {}),
+    ...(drop?.acceptPolicy ? { acceptPolicy: drop.acceptPolicy } : {}),
+    ...(drop?.scrollRef ? { scrollRef: drop.scrollRef } : {}),
+    ...(drop?.edgeScroll ? { edgeScroll: drop.edgeScroll } : {}),
+  });
+  const registry = useChildRegistry();
+  // Start this render's order observations; memoized children keep their entries.
+  registry.reset();
+
+  // Subscribe to children so this component re-renders (and the layout
+  // effect re-fires) when imperative siblings appear or disappear.
+  const shellChildren = useChildren(id);
+
+  // The plain path runs no strategy, so there are no placements to publish and
+  // the children have to be measured for the focus registry instead.
+  useFlowGeometry(
+    id,
+    wrapperRef,
+    ownContainer !== undefined && !drop?.hostsLayout,
+    shellChildren.map((c) => String(c.id)).join('|'),
+  );
+
+  // Same roving tab stop `<Container>` gives the children it renders: without
+  // it a preset pane cannot take the caret, so nothing can navigate away from
+  // one either. Only a node declaring `focus` is a candidate.
+  const focusBinding = useFocusBinding();
+  const focusedId = useFocusedNode()?.id ?? null;
+  const rovingId = focusBinding?.entryId ?? focusedId;
+  const focusable = store.getNode(id)?.focus !== undefined;
+
+  // Subscribe to the resolved label even when none of the shell's layout or
+  // lifecycle inputs changed with it.
+  const name = useNodeSelector(id, (node) =>
+    node.focus === undefined ? undefined : accessibleName(store, id),
+  );
+
+  // A pending sibling-order reconciliation that skipped for lock.arrange
+  // needs a re-render on unlock to re-run the effect below.
+  useForceRerenderOnLockChange(store, id);
+
+  // If a parent container's strategy assigned this node a rect, wrap our
+  // DOM in an absolute-positioned box so we render at the right place.
+  const selfRect = useLayoutForSelf(id);
+  const withheld = useIsUnplaced(id);
+  // `hidden`, not "not visible": a node is `mounted` until its first layout
+  // effect shows it, and hiding it for that commit would measure it at zero.
+  const hidden = useNodeSelector(id, (n) => n.lifecycle.state) === 'hidden';
+  const parentLayout = useLayoutContext();
+  const isPreviewSource = parentLayout.previewSourceId === id;
+  const armedByParent = useContext(BuryArmContext);
+  const parentId = useNodeSelector(id, (node) => node.membership?.parentId);
+  const reorderSource = useReorderSources(parentId)(id);
+  const onClick = clickRaiseHandler(store, parentId, id);
+
+  // After children render and self-report, reconcile sibling order.
+  useLayoutEffect(() => {
+    const view = store.getContainerView(id);
+    if (!view) return; // Not a container (e.g. Panel with no nested presets).
+    // Drop reported entries that aren't children of THIS parent: a preset can
+    // override parentId to point elsewhere and still report to the nearest
+    // ChildRegistry by context. Core drops them too; doing it here keeps the
+    // observed list honest about what JSX actually nested.
+    const currentSet = new Set(view.childOrder);
+    const observed = registry
+      .snapshot()
+      .filter((e) => currentSet.has(e.id))
+      .map((e) => ({ id: e.id, order: e.order }));
+    // A container whose children the user reorders or raises owns their
+    // arrangement, so declared JSX order would revert it on the next render.
+    const userArranged =
+      readReorderConfig(ownContainer?.config) !== undefined ||
+      readRaiseConfig(ownContainer?.config) !== undefined;
+    const effectiveSort = sort ?? (userArranged ? preserveStoreOrder : undefined);
+    reconcileChildOrder(store, id, observed, effectiveSort ? { sort: effectiveSort } : undefined);
+  });
+
+  const wrapperClass =
+    kind === 'panel' ? 'windease-panel' : kind === 'group' ? 'windease-group' : 'windease-zone';
+  const headerClass =
+    kind === 'group'
+      ? 'windease-group__title'
+      : kind === 'panel'
+        ? 'windease-panel__title'
+        : 'windease-zone__title';
+
+  const body = (
+    <>
+      {title !== undefined && <header className={headerClass}>{title}</header>}
+      {children}
+    </>
+  );
+  const armed =
+    buryArmedId === undefined ? (
+      body
+    ) : (
+      <BuryArmContext.Provider value={buryArmedId}>{body}</BuryArmContext.Provider>
+    );
+  // A container placing nothing still scopes its children, so none of them
+  // looks itself up in a grandparent's placements.
+  const content = (
+    <LayoutScope value={provide ?? (ownContainer ? NO_LAYOUT : parentLayout)}>{armed}</LayoutScope>
+  );
+
+  // Hidden or withheld: kept mounted, not displayed, and out of the DOM
+  // harvests that find panes by `data-node`.
+  const concealed = hidden || withheld;
+  // A root is never placed, and a pane CSS arranges never gains a rect, so
+  // only a pane its parent places keeps a placement box on every render.
+  const boxed =
+    parentId !== undefined && (parentLayout.mode === 'placed' || parentLayout.preserveChildBoxes);
+  const shellStyle = concealed && !boxed ? { ...style, display: 'none' } : style;
+
+  const inner = (
+    <ChildRegistryContext.Provider value={registry}>
+      <ParentScope parentId={id}>
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: click raises the pane; focus raising is a separate keyboard route. */}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the pane listens to click for stacking, not button activation. */}
+        {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label is set only alongside role="group", under the same condition; the rule cannot see through the conditional. */}
+        <div
+          {...reorderSource}
+          onClick={onClick}
+          ref={wrapperRef}
+          className={compose(wrapperClass, className)}
+          style={reorderSource.style ? { ...shellStyle, ...reorderSource.style } : shellStyle}
+          data-testid={testId}
+          data-node={concealed ? undefined : id}
+          data-node-container={id}
+          data-preview={preview?.active ? 'true' : undefined}
+          data-split-preview={preview?.split ? 'true' : undefined}
+          {...buryArmed(armedByParent === id)}
+          tabIndex={focusable ? (rovingId === id ? 0 : -1) : undefined}
+          role={focusable ? 'group' : undefined}
+          aria-label={name}
+        >
+          {measure ? (
+            <MeasuredContent
+              id={id}
+              widthByContent={measure.widthByContent}
+              observe={measure.observe}
+            >
+              {content}
+            </MeasuredContent>
+          ) : (
+            content
+          )}
+        </div>
+      </ParentScope>
+    </ChildRegistryContext.Provider>
+  );
+  const shell = frame ? (
+    <div
+      ref={frame.ref}
+      className="windease-view-frame"
+      style={frame.style}
+      data-node-container={parentId}
+    >
+      {inner}
+    </div>
+  ) : (
+    inner
+  );
+
+  if (!boxed) return shell;
+
+  // Placed or not yet, hidden or withheld or not, the box stays: changing the
+  // tree shape remounts the subtree, which reloads an iframe, drops component
+  // state, and has a descendant preset re-register under a fresh `useId`
+  // owner token while the store still holds the old one.
+  return (
+    <AbsoluteWrapper
+      rect={selfRect}
+      selfId={id}
+      parentId={parentId}
+      previewSource={isPreviewSource}
+      hidden={concealed}
+    >
+      {shell}
+    </AbsoluteWrapper>
+  );
+}

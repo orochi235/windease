@@ -1,0 +1,120 @@
+import { type CSSProperties, useRef, useState } from 'react';
+import type { NodeId } from '../../../index.js';
+import { toLayoutScroll } from '../../../index.js';
+import { AffordanceLayer } from '../../affordances.js';
+import { DragHandle } from '../../dnd/DragHandle.js';
+import { useDropPreview } from '../../dnd/useDropPreview.js';
+import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
+import type { LayoutInfo } from '../../LayoutContext.js';
+import { useStore } from '../../Provider.js';
+import { ResizeGestureContext } from '../../resize-gesture.js';
+import {
+  DEFAULT_SETTLE_MS,
+  scrollExtentStyle,
+  useContainerLayout,
+  useOverflowOrigin,
+  useScrollOffset,
+} from '../../useContainerLayout.js';
+import { useSettle } from '../../useSettle.js';
+import { dropBag } from '../drop-bag.js';
+import { PresetShell } from '../shell/PresetShell.js';
+import { SplitPreview } from '../shell/SplitPreview.js';
+import type { PresetShellProps } from '../shell/types.js';
+import type { PanelProps } from './Panel.js';
+
+export interface PanelShellProps extends PanelProps {
+  id: NodeId;
+  measure: PresetShellProps['measure'];
+  hostsLayout: boolean;
+}
+
+/** Keep pane content mounted as a panel gains a strategy and starts laying out its children. */
+export function PanelShell(props: PanelShellProps) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
+  const layout = useContainerLayout(
+    props.id,
+    ref,
+    undefined,
+    dropPreview.preview,
+    undefined,
+    props.hostsLayout,
+  );
+  usePublishGeometry(props.id, ref, layout, props.scrollRef, props.hostsLayout);
+  useScrollOffset(props.scrollRef, layout.observeScroll);
+  const store = useStore();
+  const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
+    props.settleMs ?? DEFAULT_SETTLE_MS,
+    layout.viewport,
+  );
+  const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
+  // Sticky children hold against the scroll in layout pixels, inside the view.
+  const layoutScroll = toLayoutScroll(layout.scroll, layout.view);
+  const layoutInfo: LayoutInfo = {
+    placements: layout.placements,
+    unplaced: layout.unplaced,
+    settleMs,
+    registerPlacementControl: layout.registerPlacementControl,
+    observeNatural: layout.observeNatural,
+    mode: layout.mode,
+  };
+  if (layout.channels) layoutInfo.channels = layout.channels;
+  if (layout.sticky) {
+    layoutInfo.sticky = layout.sticky;
+    layoutInfo.scroll = layoutScroll;
+  }
+  if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
+
+  const panelStyle: CSSProperties | undefined = props.hostsLayout
+    ? {
+        position: 'relative',
+        ...scrollExtentStyle(layout),
+        ...props.style,
+      }
+    : props.style;
+  useOverflowOrigin(props.scrollRef, panelStyle ?? {});
+
+  return (
+    <ResizeGestureContext.Provider value={resizing}>
+      <PresetShell
+        provide={props.hostsLayout ? layoutInfo : undefined}
+        kind="panel"
+        id={props.id}
+        className={props.className}
+        style={panelStyle}
+        title={props.title}
+        testId={props['data-testid']}
+        innerRef={ref}
+        acceptsDrops={props.acceptsDrops}
+        drop={dropBag(props, props.hostsLayout ? layout : undefined)}
+        measure={props.measure}
+        buryArmedId={buryArmedId}
+        preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
+      >
+        {props.draggable ? (
+          <DragHandle nodeId={props.id} ownsChildren={props.container !== undefined}>
+            {props.children}
+          </DragHandle>
+        ) : (
+          props.children
+        )}
+        <SplitPreview placements={layout.placements} state={dropPreview} />
+        <AffordanceLayer
+          render={props.hostsLayout ? (props.affordances ?? false) : false}
+          affordances={layout.affordances}
+          dispatch={layout.dispatchAffordance}
+          store={store}
+          hitPad={props.affordanceHitPad ?? 4}
+          keyStep={props.affordanceKeyStep ?? 8}
+          tabStop={props.affordanceTabStops ?? true}
+          onActiveChange={setDraggingAffordanceId}
+          onBuryArmChange={setBuryArmedId}
+          scroll={layoutScroll}
+          placements={layout.placements}
+          sticky={layout.sticky}
+          writePlacement={layout.writePlacement}
+        />
+      </PresetShell>
+    </ResizeGestureContext.Provider>
+  );
+}

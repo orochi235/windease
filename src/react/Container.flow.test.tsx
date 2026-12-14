@@ -5,7 +5,7 @@ import { asNodeId, createNode, type NodeHints, Store, stripStrategy } from '../i
 import { Container } from './Container.js';
 import { GeometryProvider } from './focus/useGeometrySource.js';
 import { Provider } from './Provider.js';
-import { Panel, Zone } from './presets.js';
+import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 import { useContainerLayout } from './useContainerLayout.js';
 
