@@ -32,7 +32,7 @@ export interface SplitDrop {
   edge: 'start' | 'end';
   /** Id for the new strip. */
   id: NodeId;
-  /** Id for the container `drop.wrap` puts the source in, minted once the strip exists. */
+  /** Id for the container `drop.wrap` puts the source in. */
   wrapId: () => NodeId;
   splitConfig: Record<string, unknown> | undefined;
 }
@@ -54,6 +54,10 @@ export function dropSplit(store: Store, d: SplitDrop): void {
   const wraps =
     wrap !== undefined && store.getNode(d.draggingId)?.container?.strategyId !== wrap.strategyId;
   try {
+    const wrapper = wraps ? d.wrapId() : undefined;
+    if (wrapper !== undefined && (wrapper === d.id || store.getNodeTruth(wrapper))) {
+      throw new Error(`split wrapper ${wrapper} is already in use`);
+    }
     store.transact(() => {
       store.splitInto(d.draggingId, d.ontoId, {
         id: d.id,
@@ -62,7 +66,7 @@ export function dropSplit(store: Store, d: SplitDrop): void {
         ...(Object.keys(config).length > 0 ? { config } : {}),
       });
       // After the split, whose checks have all run: `transact` does not roll back.
-      if (wraps && wrap) wrapInPlace(store, d.draggingId, d.wrapId(), wrap);
+      if (wrapper !== undefined && wrap) wrapInPlace(store, d.draggingId, wrapper, wrap);
     }, 'splitDrop');
     trace(
       'dnd',

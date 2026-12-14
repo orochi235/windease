@@ -1,8 +1,14 @@
 let retained = 0;
-let claims = 0;
+const claims = new Map<number | undefined, number>();
 
 function onTouchMove(e: TouchEvent): void {
-  if (claims > 0 && e.cancelable) e.preventDefault();
+  if (!e.cancelable) return;
+  if (
+    claims.has(undefined) ||
+    Array.from(e.changedTouches).some((touch) => claims.has(touch.identifier))
+  ) {
+    e.preventDefault();
+  }
 }
 
 /**
@@ -23,14 +29,16 @@ export function retainTouchMoveGuard(): () => void {
   };
 }
 
-/** Cancel every `touchmove` until the returned function is called, so an armed
- *  touch drag moves instead of scrolling the page. Needs a retained guard. */
-export function claimTouchMoves(): () => void {
-  claims++;
+/** Cancel moves of the claimed touch until released. Without an identifier,
+ *  cancel all touch moves. Needs a retained guard. */
+export function claimTouchMoves(identifier?: number): () => void {
+  claims.set(identifier, (claims.get(identifier) ?? 0) + 1);
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    claims--;
+    const remaining = (claims.get(identifier) ?? 1) - 1;
+    if (remaining) claims.set(identifier, remaining);
+    else claims.delete(identifier);
   };
 }

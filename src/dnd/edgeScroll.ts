@@ -11,8 +11,6 @@ export interface EdgeScrollOptions {
   maxRate?: number;
 }
 
-const ZERO: Point = { x: 0, y: 0 };
-
 const DEFAULT_MARGIN = 48;
 const DEFAULT_MAX_RATE = 16;
 
@@ -33,7 +31,7 @@ function rate(distance: number, margin: number, maxRate: number): number {
 export function edgeScrollDelta(bounds: Rect, point: Point, opts?: EdgeScrollOptions): Point {
   const margin = opts?.margin ?? DEFAULT_MARGIN;
   const maxRate = opts?.maxRate ?? DEFAULT_MAX_RATE;
-  if (margin <= 0 || maxRate <= 0) return ZERO;
+  if (margin <= 0 || maxRate <= 0) return { x: 0, y: 0 };
 
   const axis = (p: number, lo: number, hi: number): number => {
     const fromLo = p - lo;
@@ -48,5 +46,5 @@ export function edgeScrollDelta(bounds: Rect, point: Point, opts?: EdgeScrollOpt
 
   const x = axis(point.x, bounds.x, bounds.x + bounds.w);
   const y = axis(point.y, bounds.y, bounds.y + bounds.h);
-  return x === 0 && y === 0 ? ZERO : { x, y };
+  return { x, y };
 }

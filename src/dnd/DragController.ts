@@ -225,8 +225,8 @@ export class DragController {
     this.engine.updateHoverByPoint(x, y);
   }
 
-  drop(): void {
-    this.engine.drop();
+  drop(point?: Point): void {
+    this.engine.drop(point);
   }
 
   cancel(reason: DragCancelReason = 'outside'): void {
@@ -255,10 +255,10 @@ export class DragController {
    *  the controller permanently active — ghost stuck, future drags rejected. */
   private bindWindowUp(): void {
     this.unbindRelease ??= watchRelease(this.pointerId, {
-      up: () => {
+      up: (event) => {
         if (!this.state()) return;
         trace('dnd', 'window pointerup safety net fired — dispatching drop');
-        this.drop();
+        this.drop({ x: event.clientX, y: event.clientY });
       },
       // The browser took the pointer away (a scroll, a system gesture), which
       // the user did not mean as a release, so nothing commits.

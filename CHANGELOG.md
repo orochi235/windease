@@ -29,6 +29,9 @@ section below.
   registration changes. Edge scrolling stops at its limit, and tearing a tab
   into a scaled view uses layout coordinates. Controlled parents receive
   both proposed orders as they stood at release.
+- Drag release checks the current pointer position and target. Stack and
+  split drops honor the actual destination's locks and order control, and
+  an armed touch hold leaves other touches free to scroll.
 
 ## 2.5.0
 

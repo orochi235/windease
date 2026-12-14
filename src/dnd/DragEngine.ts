@@ -214,7 +214,6 @@ function sameCandidate(a: DropCandidate, b: DropCandidate): boolean {
  */
 export class DragEngine {
   private active: DragState | null = null;
-  private candidate: DropCandidate | null = null;
   private gesture: Gesture<DropCandidate> | null = null;
   private inFlight: CollapseDrag | null = null;
   private readonly listeners = new Set<Listener>();
@@ -435,7 +434,7 @@ export class DragEngine {
     if (this.scheduled) this.frame = handle;
   }
 
-  private sample(x: number, y: number): void {
+  private sample(x: number, y: number, scrolling = true): void {
     if (!this.active) return;
     // Cursor always updates, regardless of hover target. The ghost overlay
     // follows the cursor even when over no drop target.
@@ -446,7 +445,6 @@ export class DragEngine {
       under.push({ id, depth: target.depth?.() ?? 0, target });
     }
     if (under.length === 0) {
-      this.candidate = null;
       this.gesture?.offer(null);
       this.setHover(null, { x, y });
       return;
@@ -469,7 +467,7 @@ export class DragEngine {
       }
     }
     const target = this.dropTargets.get(best.id);
-    this.autoScroll(target, x, y);
+    if (scrolling) this.autoScroll(target, x, y);
     if (this.tearStrategy(best.id)) {
       this.offer({ targetId: best.id, tear: true }, { x, y });
       return;
@@ -493,7 +491,6 @@ export class DragEngine {
 
   /** Hover `candidate`, armed if the accept checks let it be dropped there. */
   private offer(candidate: DropCandidate, cursor: Point): void {
-    this.candidate = candidate;
     const accepted = this.gesture?.offer(candidate) ?? false;
     this.setHover({ ...candidate, accepted }, cursor);
   }
@@ -541,7 +538,7 @@ export class DragEngine {
   private checkAccept(targetId: NodeId, intent?: DropIntent, tear = false): boolean {
     if (!this.active) return false;
     const draggingId = this.active.draggingId;
-    const parentId = this.store.getNode(draggingId)?.membership?.parentId;
+    const parentId = this.store.getNodeTruth(draggingId)?.membership?.parentId;
     if (
       parentId === undefined ||
       this.store.isLocked(draggingId, 'move') ||
@@ -549,7 +546,14 @@ export class DragEngine {
     ) {
       return false;
     }
+    const specialized = tear || (intent !== undefined && intent.kind !== 'insert');
+    if (specialized && this.orderControls.has(parentId)) return false;
     if (intent && !this.checkIntent(targetId, draggingId, intent)) return false;
+    if (intent?.kind === 'stack' || intent?.kind === 'split') {
+      const parent = this.store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
+      if (parent === undefined || (parent !== targetId && !this.checkAccept(parent, intent, tear)))
+        return false;
+    }
     if (tear && this.store.isLocked(targetId, 'arrange')) {
       trace('dnd', `checkAccept ${targetId}: REJECT (tear into lock.arrange)`);
       return false;
@@ -558,7 +562,7 @@ export class DragEngine {
       trace('dnd', `checkAccept ${targetId}: REJECT (tear into a controlled parent)`);
       return false;
     }
-    const container = this.store.getNode(targetId)?.container;
+    const container = this.store.getNodeTruth(targetId)?.container;
     if (!container || targetId === draggingId || this.isWithin(targetId, draggingId)) {
       trace('dnd', `checkAccept ${targetId}: REJECT (missing container or cyclic drop)`);
       return false;
@@ -760,21 +764,35 @@ export class DragEngine {
       trace('dnd', `checkAccept ${targetId}: REJECT (${intent.kind} onto the dragged node)`);
       return false;
     }
-    if (this.store.isLocked(ontoId, 'move')) {
+    const onto = this.store.getNodeTruth(ontoId)?.membership;
+    if (!onto) return false;
+    const wraps = this.wraps(intent);
+    if (wraps && this.store.isLocked(ontoId, 'move')) {
       trace(
         'dnd',
         `checkAccept ${targetId}: REJECT (${intent.kind} onto ${ontoId} with lock.move)`,
       );
       return false;
     }
-    // Both a wrap and a stack into a stack rearrange the onto-child's parent.
-    const ontoParent = this.store.getNode(ontoId)?.membership?.parentId;
-    if (ontoParent !== undefined && this.store.isLocked(ontoParent, 'arrange')) {
-      trace(
-        'dnd',
-        `checkAccept ${targetId}: REJECT (${intent.kind} onto ${ontoId} in ${ontoParent} with lock.arrange)`,
-      );
+    if (
+      wraps &&
+      (this.store.isLocked(onto.parentId, 'arrange') ||
+        this.store.isLocked(onto.parentId, 'dragOut'))
+    ) {
       return false;
+    }
+    if (intent.kind === 'split') {
+      const sourcePlacement = this.store.getNodeTruth(draggingId)?.membership?.placement ?? {};
+      if (
+        ('size' in sourcePlacement || 'share' in sourcePlacement) &&
+        this.store.isLocked(draggingId, 'resize')
+      )
+        return false;
+      if (
+        ('size' in onto.placement || 'share' in onto.placement) &&
+        this.store.isLocked(ontoId, 'resize')
+      )
+        return false;
     }
     if (this.isWithin(ontoId, draggingId)) {
       trace(
@@ -850,33 +868,29 @@ export class DragEngine {
     this.emit();
   }
 
-  drop(): void {
-    if (!this.active) return;
-    // Flush, not discard. The last pointermove before the release usually
-    // arrives in the same frame as the pointerup, so its sample is still
-    // queued here; dropping it resolves the drop against the frame before,
-    // which on a fast drag is a different zone.
+  drop(point?: Point): void {
+    const gesture = this.gesture;
+    if (!this.active || !gesture) return;
     const before = this.active.hover?.targetId;
-    this.flushPending();
-    const { hover, cursor } = this.active;
-    const gone = (id: NodeId | undefined) => id !== undefined && !this.dropTargets.has(id);
-    if (!hover || gone(hover.targetId)) {
-      this.cancel(gone(hover?.targetId ?? before) ? 'unregistered' : 'outside');
+    // Resolve the release even if the cursor stayed still: targets and their
+    // intents can change between the last move and the release.
+    const latest = point ?? this.pendingPoint ?? (before === undefined ? null : this.active.cursor);
+    this.dropPending();
+    if (latest) this.sample(latest.x, latest.y, false);
+    if (!this.active || this.gesture !== gesture) return;
+    const hover = this.active.hover;
+    if (!hover || !this.dropTargets.has(hover.targetId)) {
+      const previous = hover?.targetId ?? before;
+      this.cancel(
+        previous !== undefined && !this.dropTargets.has(previous) ? 'unregistered' : 'outside',
+      );
       return;
     }
-    // The verdict is from the last sample; the store may have moved on since,
-    // with no pointermove to re-ask. Once per drop, so the full check is cheap.
-    const candidate = this.candidate;
-    if (!candidate) {
+    if (!hover.accepted) {
       this.cancel('rejected');
       return;
     }
-    this.offer(candidate, cursor);
-    if (!this.active?.hover?.accepted) {
-      this.cancel('rejected');
-      return;
-    }
-    this.gesture?.release();
+    gesture.release();
   }
 
   /** Carry out the drop the gesture armed. A store refusal is traced, not
@@ -889,20 +903,33 @@ export class DragEngine {
       return;
     }
     if (hover.intent?.kind === 'stack') {
-      dropStack(
-        this.store,
-        draggingId,
-        hover.intent.ontoId as NodeId,
-        this.makeStackId(),
-        this.stackConfig,
-      );
+      const ontoId = hover.intent.ontoId as NodeId;
+      const parent = this.store.getNodeTruth(ontoId)?.membership?.parentId;
+      const from =
+        parent !== undefined && !this.wraps(hover.intent)
+          ? this.dockingFrom(draggingId, parent)
+          : undefined;
+      if (parent !== undefined && from) {
+        try {
+          this.store.transact(() => {
+            dockNode(this.store, draggingId, parent, { from });
+            this.store.setActiveChild(parent, draggingId);
+          }, 'dockStack');
+        } catch (err) {
+          trace('dnd', `drop failed: ${(err as Error).message}`);
+        }
+        return;
+      }
+      dropStack(this.store, draggingId, ontoId, this.makeStackId(), this.stackConfig);
       return;
     }
     if (hover.intent?.kind === 'split') {
       const { ontoId, edge, axis } = hover.intent;
+      const parent = this.store.getNodeTruth(ontoId as NodeId)?.membership?.parentId;
+      if (parent === undefined) return;
       dropSplit(this.store, {
         draggingId,
-        targetId: hover.targetId,
+        targetId: parent,
         ontoId: ontoId as NodeId,
         axis,
         edge,
@@ -1028,15 +1055,6 @@ export class DragEngine {
     this.gesture?.cancel(reason);
   }
 
-  /** Apply the queued sample now and cancel its frame. Only for `drop`:
-   *  `cancel` commits nothing, so the pending point cannot change what
-   *  happens and sampling it would emit a pointless hover. */
-  private flushPending(): void {
-    const p = this.pendingPoint;
-    this.dropPending();
-    if (p) this.sample(p.x, p.y);
-  }
-
   private dropPending(): void {
     if (this.frame !== null) {
       this.schedule.cancel(this.frame);
@@ -1047,7 +1065,7 @@ export class DragEngine {
   }
 
   private clear(): void {
-    this.candidate = null;
+    this.dropPending();
     this.active = null;
     this.inFlight = null;
     this.gesture = null;

@@ -11,7 +11,8 @@ export interface RectXBounds {
  * Compute a 0-based insertion index based on which child midpoint the cursor
  * has passed along the main axis. The returned value is in [0, rects.length].
  *
- * Use with `axis: 'y'` for vertical stacks; `axis: 'x'` for horizontal strips.
+ * Each rectangle needs `top` and `bottom` for `axis: 'y'`, or `left` and
+ * `right` for `axis: 'x'`.
  */
 export function insertionIndexByMidpoint(
   rects: ReadonlyArray<RectYBounds | RectXBounds>,
@@ -38,14 +39,15 @@ export function insertionIndexByMidpoint(
 export function childRectsForContainer(container: Element): { id: string; rect: DOMRect }[] {
   const out: { id: string; rect: DOMRect }[] = [];
   const kids = container.querySelectorAll('[data-node]');
+  const containerId = container.getAttribute('data-node-container');
   for (const k of Array.from(kids)) {
-    // Skip nested data-node nodes that aren't direct chrome children.
+    // Windease can split its direct chrome children across DOM layers.
+    const parent = k.parentElement;
     if (
-      k.parentElement?.getAttribute('data-node-container') !==
-      container.getAttribute('data-node-container')
-    ) {
+      parent !== container &&
+      (containerId === null || parent?.getAttribute('data-node-container') !== containerId)
+    )
       continue;
-    }
     const id = k.getAttribute('data-node');
     if (!id) continue;
     out.push({ id, rect: k.getBoundingClientRect() });

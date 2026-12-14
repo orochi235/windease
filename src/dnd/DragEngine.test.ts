@@ -365,6 +365,18 @@ describe('DragEngine — a hovered target that goes away', () => {
 });
 
 describe('DragEngine — drop re-checks the verdict', () => {
+  it('leaves the item in place when a subscriber cancels during the release sample', () => {
+    const s = buildStore();
+    const e = new DragEngine(s);
+    e.addDropTarget(asNodeId('z2'), at(SQUARE));
+    e.tryBegin(asNodeId('p'));
+    e.subscribe((state) => {
+      if (state?.hover) e.cancel();
+    });
+    e.drop({ x: 50, y: 50 });
+    expect(s.getContainerView(asNodeId('z1'))?.childOrder).toEqual(['p']);
+  });
+
   it('refuses a drop the target stopped accepting since the last sample', () => {
     const log = captureTrace('dnd');
     const s = buildStore();
