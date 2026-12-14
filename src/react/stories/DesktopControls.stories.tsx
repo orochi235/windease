@@ -152,6 +152,7 @@ function ControlsDesktop(args: Args) {
   const desktop = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  const confirm = useRef<HTMLButtonElement>(null);
   const question = useId();
   const moveFocus = useRef<{ id: NodeId; target: 'close' | 'reopen' } | null>(null);
   const action = args.onClose;
@@ -257,6 +258,12 @@ function ControlsDesktop(args: Args) {
               className="stoplights-confirm"
               data-testid={`confirm-${confirming}`}
               aria-labelledby={question}
+              onKeyDown={(event) => {
+                if (event.key !== 'Tab') return;
+                event.preventDefault();
+                const next = event.target === cancel.current ? confirm.current : cancel.current;
+                next?.focus();
+              }}
               onCancel={(event) => {
                 event.preventDefault();
                 answer(confirming, false);
@@ -265,7 +272,7 @@ function ControlsDesktop(args: Args) {
               <p id={question}>
                 Close {String(store.getNodeTruth(confirming)?.meta?.title ?? confirming)}?
               </p>
-              <button type="button" onClick={() => answer(confirming, true)}>
+              <button ref={confirm} type="button" onClick={() => answer(confirming, true)}>
                 Close
               </button>{' '}
               <button ref={cancel} type="button" onClick={() => answer(confirming, false)}>
