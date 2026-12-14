@@ -3,6 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { clampExplicitSizes } from './resize.js';
 
 describe('clampExplicitSizes', () => {
+  it('balances shared panes after applying a sibling floor and cap', () => {
+    const sizes = clampExplicitSizes({
+      available: 100,
+      items: [
+        { id: 'capped', share: 1, min: 0, max: 20 },
+        { id: 'floored', share: 1, min: 60 },
+        { id: 'free', share: 1, min: 0 },
+      ],
+    });
+    expect([...sizes.values()]).toEqual([20, 60, 20]);
+  });
+
   it('honors explicit sizes when they fit', () => {
     // available = 500, two children: A explicit 200, B unconstrained (min 50)
     const out = clampExplicitSizes({

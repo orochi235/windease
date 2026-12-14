@@ -129,6 +129,10 @@ export function forwardInner<TState, TInner>(
   const owned = (id: string) => view.owns?.(id) ?? false;
   const originalId = (id: string) =>
     view.scopedAffordances && id.startsWith(INNER_PREFIX) ? id.slice(INNER_PREFIX.length) : id;
+  const originalEvent = (e: LayoutEvent) => {
+    const id = originalId(e.affordanceId);
+    return id === e.affordanceId ? e : { ...e, affordanceId: id };
+  };
   const has = (hook: ForwardedHook) => inner[hook] !== undefined && !withhold.includes(hook);
 
   const out: Hooks<TState> = {};
@@ -143,7 +147,7 @@ export function forwardInner<TState, TInner>(
         reduce.call(
           inner,
           unwrap(state),
-          event({ ...e, affordanceId: originalId(e.affordanceId) }, ctx),
+          event(originalEvent(e), ctx),
           {
             container: container(context.container, context.options),
             options: options(context.options),
@@ -158,7 +162,8 @@ export function forwardInner<TState, TInner>(
       if (owned(dctx.event.affordanceId)) return;
       const state = dctx.store.getContainerState(dctx.parentId) as TState | undefined;
       const ctx = { items: dctx.items, options: dctx.options, container: dctx.container, state };
-      const affordance = { ...dctx.affordance, id: originalId(dctx.affordance.id) };
+      const id = originalId(dctx.affordance.id);
+      const affordance = id === dctx.affordance.id ? dctx.affordance : { ...dctx.affordance, id };
       const write = view.writeOptions;
       const store = !write
         ? dctx.store
@@ -180,7 +185,7 @@ export function forwardInner<TState, TInner>(
       return dispatchAffordance.call(inner, {
         ...dctx,
         store,
-        event: event({ ...dctx.event, affordanceId: originalId(dctx.event.affordanceId) }, ctx),
+        event: event(originalEvent(dctx.event), ctx),
         affordance: view.affordance ? view.affordance(affordance, ctx) : affordance,
         container: container(dctx.container, dctx.options),
         options: options(dctx.options),
