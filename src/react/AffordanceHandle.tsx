@@ -67,10 +67,10 @@ export function AffordanceHandle({
 }: AffordanceHandleProps) {
   const last = useRef<{ x: number; y: number } | null>(null);
   const grabOffset = useRef({ x: 0, y: 0 });
-  const grabRatio = useRef<{ x: number; y: number } | null>(null);
   // Screen pixels per layout pixel, read once per gesture: a view that zooms
   // mid-drag is not something a pointer delta can be reconciled against.
   const scale = useRef<AxisScale>({ x: 1, y: 1 });
+  const grabRatio = useRef<{ x: number; y: number } | null>(null);
   const overshoot = useRef<number | null>(null);
   const [dragging, setDragging] = useState(false);
   // What a hiding bury restores. Taken when the gesture begins, before it
