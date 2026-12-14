@@ -126,8 +126,10 @@ function fixedTotal(tracks: Track[], held: readonly (number | undefined)[] | und
 
 /** The flat bands a perspective pass can project separately. */
 export const GRID_SEAM_BANDS = Symbol('gridSeamBands');
+export const GRID_SEAM_NEIGHBORS = Symbol('gridSeamNeighbors');
 export interface GridSeam extends Affordance {
   [GRID_SEAM_BANDS]?: Array<Pick<Rect, 'y' | 'h'>>;
+  [GRID_SEAM_NEIGHBORS]?: string[];
 }
 
 /** The seams of a tracked axis, one after each track that has one. */
@@ -169,8 +171,11 @@ export function trackSeams(
       }
     }
     const cols = axis === 'cols';
+    const before = new Set(holding[i]);
+    const after = new Set(holding[i + 1]);
     out.push({
       ...(bands ? { [GRID_SEAM_BANDS]: bands } : {}),
+      [GRID_SEAM_NEIGHBORS]: [...affects].filter((id) => before.has(id) !== after.has(id)),
       id: `track-${cols ? 'x' : 'y'}-${i}`,
       kind: cols ? 'resize-x' : 'resize-y',
       rect: cols

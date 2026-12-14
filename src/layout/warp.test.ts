@@ -945,4 +945,35 @@ describe('warp inverts the motion of an affordance', () => {
     const seam = next.affordances.find(({ id }) => id === 'track-x-0')!.rect;
     expect(seam.x + seam.w / 2).toBeCloseTo(pointer.x);
   });
+
+  it('projects the warped row bands of a grid divider through an outer tilt', () => {
+    const swelled = warp(gridStrategy, [swell({ axis: 'y', gain: 2, reach: 100 })]);
+    const result = warp(swelled, [tilt({ tilt: 1 })]).layout({
+      items: ['a', 'b', 'c', 'd'].map(item),
+      container: { w: 400, h: 400 },
+      state: undefined,
+      options: { resizable: true, tracks: { cols: [100, 100], rows: [100, 100] } },
+      pointer: { x: 100, y: 100 },
+    });
+    for (const [row, id] of ['a', 'c'].entries()) {
+      const pane = result.placements.get(id)!;
+      const seam = result.affordances.find((a) => a.id === `track-x-0:row-${row}`)!.rect;
+      expect(seam.y).toBeCloseTo(pane.y);
+      expect(seam.h).toBeCloseTo(pane.h);
+    }
+  });
+
+  it('keeps a lifted grid divider aligned with its bordering cells', () => {
+    const result = warp(gridStrategy, [swell({ reach: 100, lift: 40 })]).layout({
+      items: [item('a'), item('b')],
+      container: { w: 400, h: 100 },
+      state: undefined,
+      options: { resizable: true, tracks: { cols: [100, 100], rows: [100] } },
+      pointer: { x: 100, y: 50 },
+    });
+    const seam = result.affordances.find((a) => a.id === 'track-x-0')!.rect;
+    expect(result.placements.get('a')).toMatchObject({ y: -20, h: 100 });
+    expect(result.placements.get('b')).toMatchObject({ y: -20, h: 100 });
+    expect(seam).toMatchObject({ x: 98, w: 4, y: -20, h: 100 });
+  });
 });

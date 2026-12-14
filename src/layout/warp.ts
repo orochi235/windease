@@ -28,7 +28,7 @@ import { trace } from '../trace.js';
 import { mapChannelRects } from './channel-rects.js';
 import type { ConfigSpec } from './config-check.js';
 import { forwardInner, forwardPreview, type LayoutInput, type RunInner } from './forward.js';
-import { GRID_SEAM_BANDS, type GridSeam } from './grid/seams.js';
+import { GRID_SEAM_BANDS, GRID_SEAM_NEIGHBORS, type GridSeam } from './grid/seams.js';
 
 /** A point in a container's coordinate space. */
 export interface Point {
@@ -161,12 +161,12 @@ function mapResult(
     if (next.channels) emitted.set(id, next.channels);
   }
   const sticky = result.sticky && mappedSticky(result.sticky, result.placements, placements);
-  const affordances: Affordance<unknown>[] = result.affordances.map((affordance) => {
+  const affordances: Affordance<unknown>[] = result.affordances.map((affordance: GridSeam) => {
     const child = affordance.childId;
     const oldPane = child ? result.placements.get(child) : undefined;
     const pane = child ? placements.get(child) : undefined;
     const at = affordance.rect;
-    const rect =
+    let rect =
       oldPane && pane
         ? {
             ...pointInFrame(at, oldPane, pane),
@@ -175,7 +175,28 @@ function mapResult(
             z: pane.z + (at.z - oldPane.z),
           }
         : map(at, affordance.id).rect;
-    if (!affordance.sticky) return { ...affordance, rect };
+    const neighbors = affordance[GRID_SEAM_NEIGHBORS];
+    const bands = affordance[GRID_SEAM_BANDS]?.map((band) => {
+      const from = { ...at, ...band };
+      const mapped = map(from, affordance.id).rect;
+      const span = seamSpan(from, mapped, 'y', neighbors, result.placements, placements);
+      return { y: span.start, h: span.size };
+    });
+    if (bands?.length) {
+      const y = Math.min(...bands.map((band) => band.y));
+      const end = Math.max(...bands.map((band) => band.y + band.h));
+      rect = { ...rect, y, h: end - y };
+    } else if (neighbors?.length) {
+      const cross = affordance.kind === 'resize-x' ? 'y' : 'x';
+      const span = seamSpan(at, rect, cross, neighbors, result.placements, placements);
+      rect =
+        cross === 'y'
+          ? { ...rect, y: span.start, h: span.size }
+          : { ...rect, x: span.start, w: span.size };
+    }
+    if (!affordance.sticky) {
+      return { ...affordance, rect, ...(bands ? { [GRID_SEAM_BANDS]: bands } : {}) };
+    }
     const inset = child ? sticky?.insets.get(child) : undefined;
     const next = { ...affordance.sticky };
     for (const axis of ['x', 'y'] as const) {
@@ -214,6 +235,33 @@ function mapResult(
   if (emitted.size > 0) next.channels = mergeChannels(channels, emitted);
   else if (channels) next.channels = channels;
   return next;
+}
+
+function seamSpan(
+  from: Rect,
+  mapped: Rect,
+  cross: 'x' | 'y',
+  neighbors: readonly string[] | undefined,
+  before: ReadonlyMap<string, Rect>,
+  after: ReadonlyMap<string, Rect>,
+) {
+  const extent = cross === 'x' ? 'w' : 'h';
+  let start = Infinity;
+  let end = -Infinity;
+  for (const id of neighbors ?? []) {
+    const old = before.get(id);
+    const next = after.get(id);
+    if (!old || !next) continue;
+    const lo = Math.max(from[cross], old[cross]);
+    const hi = Math.min(from[cross] + from[extent], old[cross] + old[extent]);
+    if (lo >= hi) continue;
+    const scale = frameScale(old[extent], next[extent]);
+    start = Math.min(start, next[cross] + (lo - old[cross]) * scale);
+    end = Math.max(end, next[cross] + (hi - old[cross]) * scale);
+  }
+  return start <= end
+    ? { start, size: end - start }
+    : { start: mapped[cross], size: mapped[extent] };
 }
 
 interface StickyGroup {
