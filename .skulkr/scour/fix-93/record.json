@@ -1,0 +1,108 @@
+{
+ "run": 93,
+ "areas": [
+  {
+   "area": "layout.strip",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 5,
+   "batches": [
+    {
+     "n": 1,
+     "on": "86631209591ef5a297017946592932ac9779a25f",
+     "defects": [
+      {
+       "id": "D60",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D61",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D62",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/layout.ts"
+       ]
+      },
+      {
+       "id": "D67",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/layout.ts"
+       ]
+      },
+      {
+       "id": "D66",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/step.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D60",
+       "verdict": "fixed",
+       "line": "[D60] (scour): fixed 018655d726 (guided)",
+       "sha": "018655d726"
+      },
+      {
+       "id": "D61",
+       "verdict": "fixed",
+       "line": "[D61] (scour): fixed 018655d726 (guided)",
+       "sha": "018655d726"
+      },
+      {
+       "id": "D62",
+       "verdict": "fixed",
+       "line": "[D62] (scour): fixed 018655d726 (guided)",
+       "sha": "018655d726"
+      },
+      {
+       "id": "D67",
+       "verdict": "fixed",
+       "line": "[D67] (scour): fixed 018655d726 (guided)",
+       "sha": "018655d726"
+      },
+      {
+       "id": "D66",
+       "verdict": "fixed",
+       "line": "[D66] (scour): fixed 018655d726 (guided)",
+       "sha": "018655d726"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour93-layout.strip-b1",
+     "verify": {
+      "ok": true,
+      "files": 6,
+      "testFiles": {
+       "failed": 0,
+       "passed": 152,
+       "total": 152
+      },
+      "tip": "018655d72628df99d8f46127a6b8c27b106fdfaf"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 3.6436,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "86631209591ef5a297017946592932ac9779a25f",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:27:23.363Z"
+}
