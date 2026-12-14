@@ -694,14 +694,20 @@ describe('warp preserves strategy geometry', () => {
         { id: 'left', placement: { cell: { col: 0, row: 1 }, sticky: 'x' as const } },
         { id: 'right', placement: { cell: { col: 1, row: 1 }, sticky: 'x' as const } },
       ],
-      options: { tracks: { cols: [100, 100] }, cell: { w: 100, h: 100 }, overflowMode: 'scroll' },
+      options: {
+        resizable: true,
+        tracks: { cols: [100, 100] },
+        cell: { w: 100, h: 100 },
+        overflowMode: 'scroll',
+      },
       container: { w: 200, h: 200 },
       state: undefined,
       pointer: { x: 100, y: 100 },
     };
     const layout = warp(gridStrategy, [swell({ gain: 2, reach: 100 })]).layout(input);
     expect(layout.sticky?.get('right')?.x).toBeCloseTo(150);
-    expect(layout.affordances.find((seam) => seam.id === 'track-x-0')?.sticky?.x).toBeCloseTo(147);
+    const seam = layout.affordances.find(({ id }) => id === 'track-x-0')!;
+    expect(seam.sticky!.x! + seam.rect.w / 2).toBeCloseTo(150);
   });
 
   it('deforms a reveal affordance even with no placements', () => {

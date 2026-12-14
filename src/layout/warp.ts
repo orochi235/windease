@@ -191,8 +191,9 @@ function mapResult(
         next[axis] = paneInset + offset * frameScale(oldPane[extent], pane[extent]);
       } else {
         for (const group of sticky?.groups[axis] ?? []) {
-          if (group.trailing === trailing && group.start <= start)
-            next[axis] = group.mappedStart + (start - group.start) * group.scale;
+          if (group.trailing !== trailing || group.start > start) continue;
+          const center = start - group.start + at[extent] / 2;
+          next[axis] = group.mappedStart + center * group.scale - rect[extent] / 2;
         }
       }
     }
@@ -991,14 +992,17 @@ export function warp<TState, TMeta = unknown>(
     forwardInner<TState, TState>(
       strategy,
       {
-        event: (e, { items, container, state, options, affordance }) =>
-          invertEvent(
+        event: (e, { items, container, state, options, affordance }) => {
+          const mapped = (affordance as WarpedAffordance | undefined)?.[WARPED_AFFORDANCE];
+          const event = mapped ? { ...e, affordanceId: mapped.original.id } : e;
+          return invertEvent(
             passes,
-            e,
+            event,
             { items, container, state, options },
-            (affordance as WarpedAffordance | undefined)?.[WARPED_AFFORDANCE]?.frames,
+            mapped?.frames,
             affordance,
-          ),
+          );
+        },
         affordance: (affordance: WarpedAffordance) =>
           affordance[WARPED_AFFORDANCE]?.original ?? affordance,
       },
