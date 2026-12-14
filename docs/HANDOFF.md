@@ -31,7 +31,7 @@ Next round: whatever delves have filed since.
   `LayoutStrategy.dispatchAffordance` returns proposed placements instead of writing;
   `ContainerProps` becomes a union for the `children` form. The rulings' whys say what each needs
   (README/CHANGELOG notes). Additive, from the third round: `ZoneProps` gains `allowsPinning`,
-  `autoPrune` and `autoUnsplit`; `PanelProps` gains `kind`; keyboard moves honor accept policies.
+  `autoPrune`, and `autoUnsplit`; `PanelProps` gains `kind`; keyboard moves honor accept policies.
   The rest of his calls change visible behavior without breaking types.
 - **Delves review with Codex** in every skulkr project (skulkr's default since `5336fe1`);
   matchers and fixers still run on Claude. windease's lanes say `codex` too.
