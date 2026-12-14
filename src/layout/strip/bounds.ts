@@ -13,11 +13,13 @@ export function resizeCeiling(
   cfg: StripConfig,
 ): number {
   const ownMax = effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY;
-  const otherMin = items.reduce(
-    (sum, other, i) =>
-      sum + (other === item ? 0 : Math.min(sizes[i]!, effectiveMinAxis(other, axis))),
-    0,
-  );
+  const otherMin = items.reduce((sum, other, i) => {
+    if (other === item) return sum;
+    return (
+      sum +
+      (other.lock?.resize === true ? sizes[i]! : Math.min(sizes[i]!, effectiveMinAxis(other, axis)))
+    );
+  }, 0);
   const available = usableMain - otherMin;
   if (cfg.overflowMode === 'scroll' || cfg.overflowMode === 'overlap') {
     return Number.isFinite(ownMax) ? ownMax : Math.max(base, available);
@@ -96,7 +98,9 @@ export function fullEndFloor(
 ): number {
   let capacity = 0;
   for (let i = index + 1; i < items.length; i++) {
-    capacity += Math.max(0, (effectiveMaxAxis(items[i]!, axis) ?? Infinity) - sizes[i]!);
+    const item = items[i]!;
+    if (item.lock?.resize === true) continue;
+    capacity += Math.max(0, (effectiveMaxAxis(item, axis) ?? Infinity) - sizes[i]!);
   }
   const size = sizes[index]!;
   return Math.max(Math.min(effectiveMinAxis(items[index]!, axis), size), size - capacity);

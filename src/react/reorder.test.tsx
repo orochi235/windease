@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -587,4 +588,52 @@ it('does not use a nested non-reorderable pane handle to drag its ancestor', () 
     button: 0,
   });
   expect(c.state()).toBeNull();
+});
+
+it('does not start a handle drag from a control portaled outside its element', () => {
+  const store = makeStore(true);
+  let c!: DragController;
+  const { getByRole } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null} dragThreshold={0}>
+        <CaptureController
+          into={(ctl) => {
+            c = ctl;
+          }}
+        />
+        <DragHandle nodeId={asNodeId('a')}>
+          {createPortal(<button type="button">Menu option</button>, document.body)}
+        </DragHandle>
+      </DragProvider>
+    </Provider>,
+  );
+  fireEvent.pointerDown(getByRole('button', { name: 'Menu option' }), { button: 0, pointerId: 1 });
+  expect(c.state()).toBeNull();
+});
+
+it('updates an attached drag grip when its parent unlocks dragOut', async () => {
+  const store = makeStore(true);
+  store.setLock(Z, { dragOut: true });
+  let c!: DragController;
+  const { getByRole } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null} dragThreshold={0}>
+        <CaptureController
+          into={(ctl) => {
+            c = ctl;
+          }}
+        />
+        <DragHandle nodeId={asNodeId('a')}>
+          <button type="button">Grip</button>
+        </DragHandle>
+      </DragProvider>
+    </Provider>,
+  );
+  const grip = getByRole('button', { name: 'Grip' });
+  fireEvent.pointerDown(grip, { button: 0, pointerId: 1 });
+  expect(c.state()).toBeNull();
+  await act(async () => store.setLock(Z, { dragOut: false }));
+  fireEvent.pointerDown(grip, { button: 0, pointerId: 1 });
+  expect(c.state()?.draggingId).toBe('a');
+  fireEvent.pointerCancel(grip, { pointerId: 1 });
 });

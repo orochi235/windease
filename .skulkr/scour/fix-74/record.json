@@ -1,0 +1,100 @@
+{
+ "run": 74,
+ "areas": [
+  {
+   "area": "layout.strip",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 4,
+   "batches": [
+    {
+     "n": 1,
+     "on": "d052751b4055d775da1d12adec38a33aed793366",
+     "defects": [
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/stored.ts",
+        "src/layout/strip/step.ts",
+        "src/layout/strip/drag/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/row.ts",
+        "src/layout/resize.ts"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/row.ts"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/stored.ts",
+        "src/layout/strip/drag/travel.ts",
+        "src/layout/strip/layout.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] (scour): fixed 262460af39 (guided)",
+       "sha": "262460af39"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] (scour): fixed 262460af39 (guided)",
+       "sha": "262460af39"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] (scour): fixed 262460af39 (guided)",
+       "sha": "262460af39"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] (scour): fixed 262460af39 (guided)",
+       "sha": "262460af39"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour74-layout.strip-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 152,
+       "total": 152
+      },
+      "tip": "def24aeb2263a36fc4649db4dd7d91af51ded99f"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 2.66045,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "d052751b4055d775da1d12adec38a33aed793366",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T19:54:36.690Z"
+}

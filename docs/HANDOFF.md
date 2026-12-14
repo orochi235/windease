@@ -33,6 +33,29 @@ where. The largest non-test source file is now `src/layout/warp.ts` (776 lines),
 (725), `layout-types.ts` (687), `store/store.ts` (602: the `Store` class, whose doc comments must stay on its
 members) and `react/Container.tsx` (599). Splitting further was not asked.
 
+## In flight: hybrid drives by default, in skulkr (2026-12-14)
+
+Mike, ~15:10: "it looks like codex is running drives with just one area at a time; they should be hybrid by
+default", then "you build it". The single-area drives (runs 82–84) came from Codex app-server threads told "do more
+drives", each opening `scour drive <area>`; the hybrid picker lived only in weasel's `examples/weasel/guided/hybrid.mjs`.
+
+Approved design: the picker moves to skulkr `src/scourHybrid.mjs` (target ~16 open, at most 10 areas, small = under
+13 open, floor 12, grouped by family prefix); `scour drive` with no area opens the next hybrid group, else the top
+drivable single area; `scour drive <small area>` widens to its family's small unheld siblings, `--solo` opts out;
+big areas and every other `drive` subform are unchanged; the open output names the pooled areas; weasel's
+`hybrid.mjs` calls the core picker; `docs/scour.md` "Guided groups" says hybrid is the default.
+
+A background agent was building it in `~/src/skulkr/.worktrees/hybrid-default` on branch `hybrid-drive-default`,
+told to commit there and not merge. Check `git -C ~/src/skulkr log main..hybrid-drive-default`: if there is no
+commit, finish it from the worktree's state. Landing waits for the Codex session's uncommitted skulkr edits
+(`saturate.mjs` usage line, `docs/scour.md`, `scourGuide*.mjs`, its `drive commit` subcommand) to be committed;
+then rebase, resolve the usage-line conflict, fast-forward `main`, remove the worktree.
+
+Also owed in skulkr `docs/scour.md` once that file is free: one sentence under Carry's "A receiver with no ledger"
+saying a file a donor lists that a live ledger carrying its defects or passes also lists is that ledger's
+(`skulkr@0bcb6d3`). board-cards' ledger was repaired by hand to inherit `stories.pack-split`'s passes (backup
+`ledger.json.bak-2026-12-14` beside it, delete once it has delved); confirm its next delve actually reviews.
+
 ## Spread fleet runs (2026-12-14)
 
 The nodes run onto build `1213.2350` (`onto@0e0a64f`, one Playwright slice per node). `onto test --spread 0` on
@@ -56,7 +79,10 @@ Record each `fix`/`dismiss`/`fixed` line with `node $S scour rule <area> <ids…
 with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
 fix, say "batch with <area> Dn" in its why.
 
-Nine rounds are done. The ninth (2026-12-14) ruled 14 and emptied the list; Mike ruled that a reordering flow Zone
+Eleven rounds are done; the eleventh (2026-12-14) ruled 5 in layout.strip-zoom, Mike ruling that a y-axis seam
+drag under tilt uses the true perspective inverse (D57). Ten rounds before it: The tenth (2026-12-14) ruled 5; Mike ruled react.dnd D62 docs-only (a `touchScroll`
+handle can't scroll inside a `reorder` pane without it), then 4 more in layout.strip-zoom: under tilt a grid emits
+one column seam per row band (D50). The ninth (2026-12-14) ruled 14 and emptied the list; Mike ruled that a reordering flow Zone
 writes CSS `order` on child wrappers, `reorderInParent` applies `arrivalPlacement`, a window on the zoom rect counts
 as zoomed (doc), and zoom restore clears x/y so a cascaded window rejoins the cascade (additive `ZoomRecord` field).
 The eighth (2026-12-14) ruled 21; Mike ruled `cols: 0` an invalid value (additive

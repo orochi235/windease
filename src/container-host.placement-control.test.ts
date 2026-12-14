@@ -238,6 +238,25 @@ describe('controlled placement', () => {
     h.destroy();
   });
 
+  it('redistributes a seam drag around a locked fill pane', () => {
+    const s = build();
+    const p3 = asNodeId('p3');
+    s.registerNode(createNode({ id: p3, parentId: Z }));
+    s.showNode(p3);
+    s.patchPlacement(P1, { size: { h: 100 } });
+    s.setLock(P2, { resize: true });
+    const h = host(s);
+
+    expect(h.layout().placements.get(P2)?.h).toBe(150);
+    drag(h, 20);
+
+    const after = h.layout().placements;
+    expect(after.get(P1)?.h).toBe(120);
+    expect(after.get(P2)?.h).toBe(150);
+    expect(after.get(p3)?.h).toBe(130);
+    h.destroy();
+  });
+
   it('a drag that changes nothing notifies nobody', () => {
     const s = build();
     const h = host(s);

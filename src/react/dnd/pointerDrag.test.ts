@@ -58,6 +58,51 @@ it('consumes the release click of a drag canceled by Escape', () => {
   }
 });
 
+it('suppresses the release click even when the drop resolver throws', () => {
+  vi.useFakeTimers();
+  const drag = controller();
+  const grip = document.createElement('button');
+  const error = new Error('release resolver failed');
+  const report = vi.fn((event: ErrorEvent) => event.preventDefault());
+  const click = vi.fn();
+  document.body.append(grip);
+  window.addEventListener('error', report);
+  grip.addEventListener('click', click);
+  try {
+    drag.registerDropTarget(Z, grip, {
+      getDropIntent: () => {
+        throw error;
+      },
+    });
+    grip.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+    trackPress(drag, A, start, 0);
+    fireEvent.pointerUp(grip, { ...start, clientX: 20, clientY: 20 });
+    fireEvent.click(grip);
+    expect(report).toHaveBeenCalledOnce();
+    expect(click).not.toHaveBeenCalled();
+    expect(drag.state()).toBeNull();
+    vi.runOnlyPendingTimers();
+  } finally {
+    window.removeEventListener('error', report);
+    grip.remove();
+  }
+});
+
+it('tracks motion in capture when editor chrome stops bubbling moves', () => {
+  const drag = controller();
+  const editor = document.createElement('div');
+  document.body.append(editor);
+  editor.addEventListener('pointermove', (event) => event.stopPropagation());
+  try {
+    trackPress(drag, A, start, 4);
+    fireEvent.pointerMove(editor, { ...start, clientX: 8, buttons: 1 });
+    expect(drag.state()?.draggingId).toBe(A);
+    fireEvent.pointerCancel(editor, start);
+  } finally {
+    editor.remove();
+  }
+});
+
 it('drops a pending press on Escape or return without the primary button', () => {
   const drag = controller();
   trackPress(drag, A, start, 4);

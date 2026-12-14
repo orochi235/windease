@@ -67,6 +67,7 @@ export interface AffordanceLayerProps {
   affordances: readonly Affordance[];
   dispatch: ContainerLayout['dispatchAffordance'];
   store: Store;
+  parentId?: NodeId | undefined;
   hitPad: number;
   keyStep: number;
   tabStop: boolean;
@@ -126,6 +127,7 @@ export function AffordanceLayer({
   affordances,
   dispatch,
   store,
+  parentId,
   hitPad,
   keyStep,
   tabStop,
@@ -278,6 +280,8 @@ export function AffordanceLayer({
             affordance={aff}
             dispatch={dispatchAtTrack}
             store={store}
+            parentId={parentId}
+            trackRect={rect}
             hitPad={hitPad}
             keyStep={keyStep}
             tabStop={tabStop}

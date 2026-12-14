@@ -160,12 +160,16 @@ export function dispatchStrip({
     }
     pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
   } else if (
+    placedItems.some(
+      (it, i) => it.lock?.resize === true && Math.abs((landed[i] ?? 0) - (sizes[i] ?? 0)) > 1e-6,
+    ) ||
     Math.abs((landed[index] ?? 0) - next) > 1e-6 ||
     (!spreads && Math.abs(seamAt(landed) - seamAt(sizes) - (next - base)) > 1e-6)
   ) {
     // The seam would miss the pointer: a squeezed row rescales, a pane before
     // it sized to fill takes up the change, or `end` opens it before the row.
-    // The panes after the seam take the delta instead, and the rest hold.
+    // The unlocked panes after the seam take the delta first. Hold any
+    // indirectly affected locked pane at its current extent.
     const out = shareOut(placedItems, sizes, index, next - base, axis);
     placedItems.forEach((it, i) => {
       const v = out.get(it.id);

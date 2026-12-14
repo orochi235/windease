@@ -281,6 +281,21 @@ function dragAndRelayout(
   };
 }
 
+describe('a redistribute drag beside a resize-locked pane', () => {
+  const rows: LayoutItem[] = [sized('a', 100), { id: 'b', lock: { resize: true } }, { id: 'c' }];
+
+  it('routes the whole delta through unlocked panes even when the seam lands', () => {
+    const { after, patches } = dragAndRelayout(rows, 'a', 20, {}, 300);
+    expect(after).toEqual({ a: 120, b: 100, c: 80 });
+    expect(patches.get('c')).toEqual({ size: { w: 80 } });
+  });
+
+  it('stops growing at the space left by the locked pane and the other floor', () => {
+    const limited = [rows[0]!, rows[1]!, { id: 'c', hints: min(60) }];
+    expect(dragAndRelayout(limited, 'a', 90, {}, 300).after).toEqual({ a: 140, b: 100, c: 60 });
+  });
+});
+
 /** The width share a drag wrote, from the per-axis form it writes. */
 const shareOf = (p: Record<string, unknown> | undefined) =>
   (p?.share as { w?: number } | undefined)?.w;
@@ -313,6 +328,20 @@ describe('a seam drag on a row of shares writes shares', () => {
     expect(after.a).toBeCloseTo(before.a! + 30, 9);
     expect(after.b).toBeCloseTo(before.b! - 30, 9);
     expect(after.c).toBeCloseTo(before.c!, 9);
+  });
+
+  it('solves simultaneous share edits without storing pixels', () => {
+    const rows = ['a', 'b', 'c'].map((id) => shared(id, 0.5));
+    const { after, at, patches } = dragAndRelayout(rows, 'a', 20, { resizeMode: 'neighbor' }, 300);
+    expect(after.a).toBeCloseTo(120);
+    expect(after.b).toBeCloseTo(80);
+    expect(after.c).toBeCloseTo(100);
+    expect(at(600).a).toBeCloseTo(240);
+    expect(at(600).b).toBeCloseTo(160);
+    expect(at(600).c).toBeCloseTo(200);
+    expect(patches.get('a')).toEqual({ share: { w: 0.6, h: 0.5 } });
+    expect(patches.get('b')).toEqual({ share: { w: 0.4, h: 0.5 } });
+    expect(patches.has('c')).toBe(false);
   });
 
   it('turns a fill pane it resizes into a share, so the whole row stays proportional', () => {

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -176,6 +176,62 @@ describe('container element bindings', () => {
     rerender(<Probe w={90} />);
     expect(setView).toHaveBeenLastCalledWith({ x: 0, y: 0, scale: 0.75 });
     width.mockRestore();
+  });
+});
+
+describe('changing container presentation', () => {
+  const editor: ChromeMap = { panel: () => <input aria-label="draft" defaultValue="initial" /> };
+
+  it('keeps the pane mounted through fit and measurement changes', () => {
+    const store = new Store();
+    const id = asNodeId('pane');
+    store.registerNode(createNode({ id: ZONE, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ id, parentId: ZONE, kind: 'panel' }));
+    store.showNode(id);
+    const tree = (fit: boolean) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Container
+            parentId={ZONE}
+            chrome={editor}
+            viewport={{ w: 400, h: 300 }}
+            {...(fit ? { fit: 'contain' as const } : {})}
+          />
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const view = render(tree(false));
+    const input = view.getByRole('textbox') as HTMLInputElement;
+    input.focus();
+    fireEvent.change(input, { target: { value: 'edited' } });
+    view.rerender(tree(true));
+    act(() => {
+      store.setHints(id, { sizing: { h: 'content' } });
+      store.flushNow();
+    });
+    expect(view.getByRole('textbox')).toBe(input);
+    expect(input.value).toBe('edited');
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('keeps the view when fit lacks a designed viewport', () => {
+    const store = new Store();
+    store.registerNode(createNode({ id: ZONE, container: { strategyId: 'strip', config: {} } }));
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Container
+            parentId={ZONE}
+            chrome={editor}
+            fit="contain"
+            view={{ x: 20, y: 6, scale: 2 }}
+          />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    expect(container.querySelector('.windease-view-frame')).toBeNull();
+    const box = container.querySelector<HTMLElement>('[data-node-container="z"]');
+    expect(box?.style.transform).toBe('translate(20px, 6px) scale(2)');
   });
 });
 

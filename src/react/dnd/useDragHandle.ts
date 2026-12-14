@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
 } from 'react';
 import type { TouchScrollMode } from '../../container-config.js';
@@ -67,6 +68,9 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
   const threshold = useContext(DragThresholdContext);
   const touchHold = useContext(DragTouchHoldContext);
   const node = useNode(nodeId);
+  const parentId = node?.membership?.parentId;
+  // A change to the parent’s dragOut lock does not republish this node.
+  useNode(parentId ?? nodeId);
   const store = useStore();
   const holds = enabled && options?.touchScroll === 'hold';
   const leavesTouch = options?.touchScroll === true;
@@ -74,12 +78,12 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
 
   useEffect(() => (holds ? retainTouchMoveGuard() : undefined), [holds]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: changing the controller or node disposes its outstanding press.
-  useEffect(
+  useLayoutEffect(
     () => () => {
       dispose.current?.();
       dispose.current = null;
     },
-    [controller, nodeId, enabled],
+    [controller, nodeId, enabled, holds, leavesTouch],
   );
 
   const onPointerDown = useCallback(
@@ -91,6 +95,7 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
         controller.state()
       )
         return;
+      if (e.target && 'nodeType' in e.target && !e.currentTarget.contains(e.target as Node)) return;
       const grip =
         e.target instanceof (e.currentTarget.ownerDocument?.defaultView?.Element ?? Element)
           ? e.target.closest('[data-windease-drag-handle]')
@@ -112,7 +117,7 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
 
   const locked =
     store.isLocked(nodeId, 'move') ||
-    (node?.membership && store.isLocked(node.membership.parentId, 'dragOut'));
+    (parentId !== undefined && store.isLocked(parentId, 'dragOut'));
   if (!enabled) return NOOP_HANDLERS;
   return {
     ...NOOP_HANDLERS,

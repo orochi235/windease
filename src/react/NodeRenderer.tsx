@@ -69,9 +69,8 @@ export function NodeRenderer({ id, chrome }: NodeRendererProps) {
   const subtree: ReactNode | null = node.container
     ? children.map((c) => <NodeRenderer key={c.id} id={c.id} chrome={chrome} />)
     : null;
-  const handler = resolveChrome(chrome, node);
-  if (!handler) return null;
-  return handler({ node, children: subtree });
+  const Handler = resolveChrome(chrome, node);
+  return Handler ? <Handler node={node}>{subtree}</Handler> : null;
 }
 
 /** Props for {@link Root}. */

@@ -57,6 +57,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
         onChange();
       },
       forget(id) {
+        observed.delete(id);
         entries.delete(id);
       },
       snapshot() {

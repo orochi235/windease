@@ -1,7 +1,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { useLayoutEffect, useRef } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, type DragController, Store } from '../../index.js';
+import { asNodeId, createNode, type DragController, type DropIntent, Store } from '../../index.js';
 import { Provider } from '../Provider.js';
 import { DragProvider, useDragController } from './DragProvider.js';
 import { type DropIntentContext, useDropIntentTarget } from './useDropIntentTarget.js';
@@ -33,12 +33,16 @@ function Fixture({
   retarget,
   capture,
   flow = false,
+  resolve,
+  cellAt,
 }: {
   preview: boolean;
   observe: (ctx: DropIntentContext) => void;
   retarget: boolean;
   capture: (controller: DragController) => void;
   flow?: boolean;
+  resolve?: (ctx: DropIntentContext) => DropIntent;
+  cellAt?: (point: { x: number; y: number }) => { col: number; row: number };
 }) {
   const target = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
@@ -52,13 +56,15 @@ function Fixture({
     edgeScroll: { maxRate: 0 },
     sticky: new Map([[HEADER, { y: 0 }]]),
     ...(flow
-      ? { isFlow: true }
-      : {
-          dropIntent: (ctx: DropIntentContext) => {
-            observe(ctx);
-            return { kind: 'insert', index: 0 };
-          },
-        }),
+      ? { isFlow: true, axis: 'x' }
+      : cellAt
+        ? { cellAt }
+        : {
+            dropIntent: (ctx: DropIntentContext) => {
+              observe(ctx);
+              return resolve?.(ctx) ?? { kind: 'insert', index: 0 };
+            },
+          }),
   });
   capture(useDragController());
   return (
@@ -112,6 +118,10 @@ it('keeps original geometry across callback updates and reads live sticky positi
   bounds(getByTestId('target'), 0, 100, 300);
   bounds(getByTestId('header'), 0, 100, 20);
   bounds(getByTestId('body'), 80, 100, 40);
+  Object.defineProperties(getByTestId('target'), {
+    offsetWidth: { value: 100 },
+    offsetHeight: { value: 300 },
+  });
   act(() => {
     expect(c.tryBegin(SOURCE)).toBe(true);
   });
@@ -123,6 +133,12 @@ it('keeps original geometry across callback updates and reads live sticky positi
   bounds(getByTestId('body'), 95, 100, 40);
   await sample(c, 40, 35);
   expect(next.mock.lastCall?.[0].rects.map(({ rect }) => rect.y)).toEqual([0, 40]);
+  bounds(getByTestId('target'), -40, 200, 600);
+  await sample(c, 40, 36);
+  expect(next.mock.lastCall?.[0].rects).toMatchObject([
+    { rect: { y: 0, h: 40 } },
+    { rect: { y: 120, h: 80 } },
+  ]);
 });
 
 it('clips the target against the element now assigned to the same scroll ref', async () => {
@@ -185,4 +201,102 @@ it('inserts at the physical right edge of a right-to-left flow row', async () =>
   expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
   await sample(c, 25, 20);
   expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 2 });
+});
+
+it('returns the seam between rows when the cursor is in a wrapped cross-axis gap', async () => {
+  const store = storeWithNodes();
+  let c!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            c = ctl;
+          }}
+          preview={false}
+          observe={() => {}}
+          retarget={false}
+          flow
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  bounds(getByTestId('inner'), 0, 200, 150);
+  bounds(getByTestId('target'), 0, 200, 150);
+  getByTestId('header').getBoundingClientRect = () => new DOMRect(0, 0, 100, 40);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(0, 80, 100, 40);
+  act(() => {
+    expect(c.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(c, 5, 60);
+  expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+});
+
+it('passes the scrolled box content point to the grid cell resolver', async () => {
+  const store = storeWithNodes();
+  let c!: DragController;
+  const cellAt = vi.fn((point: { x: number; y: number }) => ({
+    col: 0,
+    row: Math.floor(point.y / 50),
+  }));
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            c = ctl;
+          }}
+          preview={false}
+          observe={() => {}}
+          retarget={false}
+          cellAt={cellAt}
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  bounds(getByTestId('inner'), 0, 100, 100);
+  bounds(getByTestId('target'), 0, 100, 100);
+  getByTestId('target').scrollTop = 100;
+  act(() => {
+    expect(c.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(c, 20, 15);
+  expect(cellAt).toHaveBeenCalledWith({ x: 20, y: 115 }, SOURCE);
+  expect(c.state()?.hover?.intent).toEqual({ kind: 'cell', cell: { col: 0, row: 2 } });
+});
+
+it('gives depth to a custom splitter and lets it take a nested stack handoff', async () => {
+  const store = storeWithNodes();
+  const nestedStack = asNodeId('stack');
+  store.registerNode(
+    createNode({ id: nestedStack, parentId: Z, container: { strategyId: 'stack', config: {} } }),
+  );
+  store.showNode(nestedStack);
+  let c!: DragController;
+  const observe = vi.fn<(ctx: DropIntentContext) => void>();
+  const split = { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'start' } as const;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            c = ctl;
+          }}
+          preview={false}
+          observe={observe}
+          retarget={false}
+          resolve={() => split}
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  for (const key of ['inner', 'target', 'header', 'body']) bounds(getByTestId(key), 0, 100, 100);
+  getByTestId('header').style.zIndex = '11';
+  act(() => {
+    c.registerDropTarget(nestedStack, getByTestId('body'), { cedes: () => true });
+    expect(c.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(c, 20, 15);
+  expect(observe.mock.lastCall?.[0].rects.find(({ id }) => id === HEADER)?.rect.z).toBe(11);
+  expect(c.state()?.hover).toMatchObject({ targetId: Z, intent: split });
 });

@@ -205,10 +205,11 @@ export function draggedTracks(
   if (held?.[i] !== undefined || held?.[i + 1] !== undefined) return undefined;
   const seam = seamAt(geom, axis, i, fixedTotal(tracks, held), cfg);
   if (!seam) return undefined;
-  const point = event.payload.point;
+  const { point, grabOffset } = event.payload;
   let delta = axis === 'cols' ? (event.payload.dx ?? 0) : (event.payload.dy ?? 0);
   if (point) {
-    const travel = (axis === 'cols' ? point.x : point.y) - seam.center;
+    const xy = axis === 'cols' ? 'x' : 'y';
+    const travel = point[xy] - (grabOffset?.[xy] ?? 0) - seam.center;
     if (seam.shift < 0) delta = -travel;
     else {
       const speed = 1 - seam.shift;

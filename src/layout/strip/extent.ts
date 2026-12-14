@@ -42,7 +42,7 @@ export function drawnBox(item: LayoutItem): Size | undefined {
   return { w, h };
 }
 
-function explicitAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
+export function explicitAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
   const size = placementOf(item).size;
   return sane(axis === 'x' ? size?.w : size?.h, item, `placement.size.${axis === 'x' ? 'w' : 'h'}`);
 }

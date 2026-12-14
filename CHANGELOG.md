@@ -17,6 +17,9 @@ section below.
 
 ### Fixed
 
+- Strip seam drags leave resize-locked panes at their rendered extent, keep
+  proportional shares, and assign step remainders to the pane that stores them.
+
 - Declarative panels update their drop-policy kind and promote to containers
   on commit. Flow Zones honor pan and fit, and overflowing Zones let their
   scrolling wrapper reach the extra panes.
@@ -81,6 +84,11 @@ section below.
   at its normal size.
 
 ### Layout fixes
+
+- Strategy config specifications accept `'number >= 1'` for bounded
+  numeric options. Column uses it to diagnose invalid fixed counts while
+  leaving its automatic column layout available.
+
 
 - Desktop resizing keeps the opposite edge anchored and uses the visible
   cascade position when shaded windows share the desktop. Minimized icons

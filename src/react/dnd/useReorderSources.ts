@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useSyncExternalStore,
 } from 'react';
@@ -106,12 +107,12 @@ export function useReorderSources(
 
   useEffect(() => (holds ? retainTouchMoveGuard() : undefined), [holds]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: changes to the reorder owner dispose its outstanding press.
-  useEffect(
+  useLayoutEffect(
     () => () => {
       dispose.current?.();
       dispose.current = null;
     },
-    [controller, parentId, mode],
+    [controller, parentId, mode, touchScroll],
   );
 
   useEffect(() => {
