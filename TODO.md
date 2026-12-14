@@ -13,7 +13,15 @@ them. Tag major items with `[HIGH]`, and ones worth doing but not next with
   vitest processes on the node, it measured 107ms and failed the slice. The
   number depends on the machine and its load, not on the code. Either give it
   a budget a loaded slow node can meet, or move it to an `*exotic*` file so it
-  runs only on demand.
+  runs only on demand. `grid.compact.test.ts` "lays out a resizable
+  200-panel dashboard quickly" is the same kind (2026-12-14): 259ms against
+  150ms in a fleet run, passing alone, and with no warm-up run before timing.
+
+- **`exotic-trees.test.ts` "Emacs side windows" › "shifts the later slots down
+  when a side window is deleted" fails** (2026-12-14, run with
+  `WINDEASE_EXOTIC=1` at `a43e629`, before the store split): it gets
+  `['imenu-list', 'treemacs']` where it expects `['treemacs', 'imenu-list']`.
+  Closes when the slots shift as the test expects, or the test is shown wrong.
 
 - **Duel-board drag tests are slow on CI's Linux WebKit: unconfirmed fix
   pending a CI run** (2026-11-12). On `main`, the drag tests took 11–18s each

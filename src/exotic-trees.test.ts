@@ -611,7 +611,7 @@ describe('this file’s presets', () => {
 
 const FIXTURE_FILES = [
   'strip-scenarios',
-  'grid-scenarios',
+  'grid-scenarios/index',
   'pack-scenarios',
   'overlap-scenarios',
   'tree-scenarios',

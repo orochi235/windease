@@ -1,7 +1,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Node } from '../../node.js';
-import { PRESETS as GRID } from '../../nuts/grid-scenarios.js';
+import { PRESETS as GRID } from '../../nuts/grid-scenarios/index.js';
 import { PRESETS as OVERLAP } from '../../nuts/overlap-scenarios.js';
 import { STORY_PRESETS as PACK } from '../../nuts/pack-scenarios.js';
 import type { Preset } from '../../nuts/preset.js';

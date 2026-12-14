@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { PRESETS } from '../src/nuts/grid-scenarios.js';
+import { PRESETS } from '../src/nuts/grid-scenarios/index.js';
 import { presetTree } from '../src/nuts/preset.js';
 import {
   type Box,
@@ -12,7 +12,7 @@ import {
 } from './fixtures.js';
 
 /**
- * Grid presets reproduced from real software (`src/nuts/grid-scenarios.ts`),
+ * Grid presets reproduced from real software (`src/nuts/grid-scenarios/presets/`),
  * driven through the real React layer. The drop verdict is what the user sees
  * mid-gesture, so each drop asserts the frame's accept/reject class before
  * releasing — without it a "nothing moved" assertion also passes for a gesture
