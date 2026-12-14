@@ -25,6 +25,12 @@ function storeWithNodes() {
 
 function bounds(el: Element, top: number, width: number, height: number): void {
   el.getBoundingClientRect = () => new DOMRect(0, top, width, height);
+  // These fixtures have no borders or scrollbars, so the client viewport
+  // matches the synthetic bounding box.
+  Object.defineProperties(el, {
+    clientWidth: { configurable: true, value: width },
+    clientHeight: { configurable: true, value: height },
+  });
 }
 
 function Fixture({
