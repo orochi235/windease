@@ -90,6 +90,17 @@
    "at": "2026-12-14T19:12:13.394Z",
    "matcher": "claude-opus-5-5",
    "findings": 10
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4405671,
+   "minutes": 2.4903666666666666,
+   "at": "2026-12-14T20:55:29.218Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
   }
  ],
  "defects": [
@@ -157,12 +168,14 @@
    ],
    "sightings": [
     6,
-    7
+    7,
+    8
    ],
    "sources": {
     "codex": [
      6,
-     7
+     7,
+     8
     ]
    },
    "carried": {
@@ -541,14 +554,16 @@
     1,
     2,
     3,
-    4
+    4,
+    8
    ],
    "sources": {
     "codex": [
      1,
      2,
      3,
-     4
+     4,
+     8
     ]
    }
   },
@@ -962,14 +977,16 @@
     4,
     5,
     6,
-    7
+    7,
+    8
    ],
    "sources": {
     "codex": [
      4,
      5,
      6,
-     7
+     7,
+     8
     ]
    },
    "fix": [
@@ -990,14 +1007,16 @@
     4,
     5,
     6,
-    7
+    7,
+    8
    ],
    "sources": {
     "codex": [
      4,
      5,
      6,
-     7
+     7,
+     8
     ]
    },
    "fix": [
@@ -1380,6 +1399,206 @@
     "area": "store_2",
     "id": "D50"
    }
+  },
+  {
+   "id": "D53",
+   "claim": "Removing a container leaves its container-only locks armed",
+   "where": "src/store/container.ts:147 (removeContainer)",
+   "severity": "medium",
+   "scenario": "Set `lock.accept` on an empty container, remove its container capability, then give it a new container with `ensureContainer`. The node still reports the unsupported lock while it is a leaf, and the new container unexpectedly refuses moves because the old container's lock was never cleared.",
+   "size": "function",
+   "cause": "capability removal leaves the original lock set intact",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Hiding a pane through its published lifecycle machine bypasses the store and leaves the hidden pane focused",
+   "where": "src/store/lifecycle.ts:84 (registerSnapshotNode)",
+   "severity": "medium",
+   "scenario": "Focus the active tab in a stack with fallback: 'next', then use getNode(id).lifecycle.send('hide'), an acting-on-truth machine API described in docs/concepts.md. The transition publishes, but the hidden pane retains focus and config.activeId remains stale. The same hide through store.hideNode runs fallback and succession.",
+   "size": "design",
+   "cause": "the lifecycle subscription publishes hide but the required follow-up lives only in the facade",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "An observer can remove the move destination's container capability mid-move",
+   "where": "src/store/container.ts:134 (removeContainer)",
+   "severity": "high",
+   "scenario": "Move a pane into an empty target and have a transit 'releasing' listener call removeContainer(target). This bypasses the structural reentrancy guard used by unregisterNode. Both moveNode and moveNodes then change the pane's parentId, while replaceContainer silently skips insertion because the target is now a leaf. The move succeeds with an orphaned pane.",
+   "size": "line",
+   "cause": "capability removal omits the structural reentrancy check",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A resize lock applied during transit leaves a move half-finished",
+   "where": "src/store/move/move-node.ts:128 (moveOne)",
+   "severity": "high",
+   "scenario": "Move a pane across parents with arrivalPlacement.size. A transit releasing listener sets that pane's resize lock, for example to freeze resizing during the move. The patch initially validates, but the second lock check runs after the pane has changed parents and throws. The pane stays in claiming, no node.moved is sent, and source pin and focus repair are skipped.",
+   "fix": [
+    "src/store/patches.ts"
+   ],
+   "size": "function",
+   "cause": "placement validation repeats after structural mutation and observer callbacks",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D51"
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "Batch moves silently ignore the destination placement patch",
+   "where": "src/store/move/move-nodes.ts:153 (moveNodes)",
+   "severity": "medium",
+   "scenario": "Move one selected grid pane using moveNodes([id], destination, 0, { arrivalPlacement: { cell: { col: 2, row: 0 } } }). The old cell is cleared and the pane lands in automatic flow. The corresponding moveNode call writes the new cell before arrival. A resize patch or a forbidden pinned patch is likewise silently ignored by moveNodes.",
+   "fix": [
+    "src/store/store.ts",
+    "src/store/options.ts"
+   ],
+   "size": "design",
+   "cause": "the batch API accepts the single-move options but only consumes force and clearCell",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D52"
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "A pin observer can make a reorder throw after the order has already changed",
+   "where": "src/store/move/reorder.ts:69 (reorderInParent)",
+   "severity": "medium",
+   "scenario": "Reorder a pinned pane and request arrivalPlacement.size. A node.pinnedChanged listener sets that pane's resize lock. The size patch validated before the reorder, but the write rechecks the lock and throws after childOrder and the held pin have changed. The resize patch and node.reordered notification are lost.",
+   "fix": [
+    "src/store/patches.ts"
+   ],
+   "size": "function",
+   "cause": "pin notification runs between the order write and a second placement validation",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D53"
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "Disabling pinning lets a child moved to another container keep its pin there",
+   "where": "src/store/container.ts:205 (setAllowsPinning)",
+   "severity": "medium",
+   "scenario": "A and B are pinned in one container. When disabling pinning there, a listener for A's node.pinnedChanged moves B to another container that allows pins. During the listener, B still has its old pin even though its source already disallows pinning. The move carries that pin, and the outer loop now skips B because it left the source. Disabling pinning should clear all affected pins before listeners can move those children.",
+   "fix": [
+    "src/store/pins.ts"
+   ],
+   "size": "function",
+   "cause": "per-child notifications expose a partially cleared pin set",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "Driving the public focus machines directly bypasses the store's single-focus invariant",
+   "where": "src/store/focus/focus.ts:25 (focusNode)",
+   "severity": "medium",
+   "scenario": "Use store.focusNode(A), then call getNode(B).focus?.send('focus') through the machine API. A and B now both report focused, while focusedId still names A. Calling store.focusNode(B) to reconcile returns immediately because B's machine is already focused. The published machine API is documented to act on truth.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/node.ts"
+   ],
+   "size": "design",
+   "cause": "raw focus transitions bypass the store and its early return trusts machine state alone",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "When a machine subscriber redirects focus, a real focus transition is never emitted",
+   "where": "src/store/focus/focus.ts:117 (focusInner)",
+   "severity": "medium",
+   "scenario": "Subscribe to A's focus machine and call store.focusNode(B) when A becomes focused. The nested call emits A's focused-to-blurred store event and B's blurred-to-focused event. The outer call sees B focused and suppresses A's preceding blurred-to-focused event, so an observer replaying A's transition stream sees a blur without a focus.",
+   "size": "function",
+   "cause": "the store emits machine transitions only after subscribers return and drops superseded transitions",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1425,7 +1644,7 @@
   "lines": 2244
  },
  "lines": 1383,
- "reviewAt": "90852c4d5382e9c067cf88867d2568106c7fe6db",
+ "reviewAt": "5727b40309620ccdf78974a58a2c31121973c15d",
  "fixMoves": [
   {
    "run": 36,
@@ -1440,6 +1659,42 @@
    "from": "9e227dea9460d494aef85508c58163d23734ad69",
    "to": "90852c4d5382e9c067cf88867d2568106c7fe6db",
    "changed": true
+  },
+  {
+   "run": 85,
+   "after": 7,
+   "from": "90852c4d5382e9c067cf88867d2568106c7fe6db",
+   "to": "185a78fb9f948a4f7895a0141eeb9c0e0ef1fbd2",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D18",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "185a78fb9f948a4f7895a0141eeb9c0e0ef1fbd2",
+   "to": "5727b40309620ccdf78974a58a2c31121973c15d",
+   "changed": true
+  },
+  {
+   "id": "D36",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "5727b40309620ccdf78974a58a2c31121973c15d",
+   "to": "5727b40309620ccdf78974a58a2c31121973c15d",
+   "changed": false
+  },
+  {
+   "id": "D37",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "5727b40309620ccdf78974a58a2c31121973c15d",
+   "to": "5727b40309620ccdf78974a58a2c31121973c15d",
+   "changed": false
   }
  ]
 }
