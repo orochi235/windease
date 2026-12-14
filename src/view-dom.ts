@@ -154,22 +154,6 @@ export function layoutContentPointIn(
   return { x: local.x + (el.scrollLeft ?? 0), y: local.y + (el.scrollTop ?? 0) };
 }
 
-/** Reuse one layout-element measurement to map screen rectangles to its content. */
-export function contentRectMapper(el: Element) {
-  const scale = elementScale(el);
-  const origin = layoutOrigin(el.getBoundingClientRect(), scale);
-  const offset = { x: (el.scrollLeft ?? 0) - el.clientLeft, y: (el.scrollTop ?? 0) - el.clientTop };
-  return (rect: DOMRectReadOnly) => {
-    const local = toLocalPoint(layoutOrigin(rect, scale), origin, scale);
-    return {
-      x: local.x + offset.x,
-      y: local.y + offset.y,
-      w: rect.width / Math.abs(scale.x),
-      h: rect.height / Math.abs(scale.y),
-    };
-  };
-}
-
 /**
  * Measure `frame` and report the view that fits `viewport` into it, now and on
  * every resize. Returns a teardown. The DOM convenience over `fitView`.
@@ -199,4 +183,20 @@ export function observeFit(
   });
   ro.observe(frame);
   return () => ro.disconnect();
+}
+
+/** Reuse one layout-element measurement to map screen rectangles to its content. */
+export function contentRectMapper(el: Element) {
+  const scale = elementScale(el);
+  const origin = layoutOrigin(el.getBoundingClientRect(), scale);
+  const offset = { x: (el.scrollLeft ?? 0) - el.clientLeft, y: (el.scrollTop ?? 0) - el.clientTop };
+  return (rect: DOMRectReadOnly) => {
+    const local = toLocalPoint(layoutOrigin(rect, scale), origin, scale);
+    return {
+      x: local.x + offset.x,
+      y: local.y + offset.y,
+      w: rect.width / Math.abs(scale.x),
+      h: rect.height / Math.abs(scale.y),
+    };
+  };
 }
