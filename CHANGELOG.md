@@ -29,6 +29,9 @@ section below.
 - CSS-flow Zones with reordering or raising enabled display panes in store
   order in flex and grid layouts while preserving pane DOM identity.
 
+- Tilted grids draw each column resize seam in row-sized segments that follow
+  the projected track edges.
+
 ## 2.6.0
 
 - Workspace seams that size the same root share their resize limits and locks.

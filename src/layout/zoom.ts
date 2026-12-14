@@ -15,17 +15,18 @@ export function zoomLayout(
   zoomed: LayoutItem,
   container: Size,
   inset: number,
+  decorate: (rect: Rect) => Rect = (rect) => rect,
 ): LayoutResult<string> {
   const placements = new Map<string, Rect>([
     [
       zoomed.id,
-      {
+      decorate({
         x: inset,
         y: inset,
         z: 0,
         w: Math.max(0, container.w - 2 * inset),
         h: Math.max(0, container.h - 2 * inset),
-      },
+      }),
     ],
   ]);
   const result: LayoutResult<string> = { placements, affordances: [] };
