@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LayoutEvent, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
 import { checkStrategyConfig } from './config-check.js';
 import { type FloatingPlacement, type FloatingState, floatingStrategy } from './floating.js';
+import { stuckRect } from './sticky.js';
 
 /** Two zones side by side, each half the container, at whatever width it is. */
 const halves: LayoutStrategy<void, string> = {
@@ -80,6 +81,43 @@ describe("floating snap: 'fill'", () => {
     const stillFilled = reduce(first, move(120, 140));
     const other = reduce(stillFilled, move(100, 240));
     expect(other.at.win).toMatchObject({ x: 230, y: 22, fill: 'right' });
+  });
+
+  it('starts a keyboard nudge at the displayed center and accumulates progress', () => {
+    const point = { x: 201, y: 60 };
+    const first = reduce(state({ x: 12, y: 12, anchor: null }), {
+      ...drag(40, 0, point),
+      payload: { dx: 40, dy: 0, point, grabRatio: { x: 0.9, y: 0.5 } },
+    });
+    expect(first.at.win).toMatchObject({ x: 111, fill: 'right' });
+    const right = reduce(first, drag(8, 0));
+    expect(right.at.win?.fill).toBe('right');
+    const middle = reduce(right, drag(-70, 0));
+    expect(middle.at.win?.fill).toBe('right');
+    const left = reduce(middle, drag(-40, 0));
+    expect(left.at.win?.fill).toBe('left');
+  });
+
+  it('keeps a filled pane and its handle at the same sticky position', () => {
+    const floating = floatingStrategy({
+      name: 'sticky-pane',
+      layout: () => ({
+        placements: new Map([['left', { x: 0, y: 10, z: 1, w: 200, h: 80 }]]),
+        sticky: new Map([['left', { y: 10 }]]),
+        affordances: [],
+      }),
+    });
+    const result = floating.layout({
+      items,
+      container,
+      options: { ...fill, handleSize: 20 },
+      state: state({ x: 12, y: 12, anchor: null, fill: 'left' }),
+    });
+    const panel = result.placements.get('win')!;
+    const handle = result.affordances.find((a) => a.childId === 'win')!;
+    const scroll = { x: 0, y: 75 };
+    expect(stuckRect(panel, result.sticky?.get('win'), scroll).y).toBe(85);
+    expect(stuckRect(handle.rect, handle.sticky, scroll).y).toBe(85);
   });
 
   it('uses the free size when corner snapping retains an earlier fill in state', () => {

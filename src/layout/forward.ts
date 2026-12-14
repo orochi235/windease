@@ -9,8 +9,10 @@ import type {
   LayoutStrategy,
   Size,
 } from '../layout-types.js';
+import { isRecord } from '../same-config.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
+import { mergeConfigRecord } from './inner-config.js';
 import { withPreviewItem } from './preview-items.js';
 
 type Direction = 'left' | 'right' | 'up' | 'down';
@@ -47,7 +49,7 @@ export interface InnerView<TState, TInner> {
   container?(container: Size, options: Record<string, unknown>): Size;
   /** A point in the wrapper's frame, in the inner strategy's. */
   point?(point: Point, ctx: ViewContext<TState> & { container: Size }): Point;
-  /** Defaults to carrying `payload.point` through `point`, deltas unchanged. */
+  /** Defaults to carrying absolute event points through `point`, deltas unchanged. */
   event?(event: LayoutEvent, ctx: ViewContext<TState> & { container: Size }): LayoutEvent;
   affordance?(affordance: Affordance, ctx: ViewContext<TState> & { container: Size }): Affordance;
   direction?(direction: Direction, options: Record<string, unknown>): Direction;
@@ -121,7 +123,13 @@ export function forwardInner<TState, TInner>(
   const event = (e: LayoutEvent, ctx: ViewContext<TState> & { container: Size }) => {
     if (view.event) return view.event(e, ctx);
     const at = e.payload.point;
-    return at && view.point ? { ...e, payload: { ...e.payload, point: point(at, ctx) } } : e;
+    const pointer = e.layoutPointer;
+    if (!view.point || (!at && !pointer)) return e;
+    return {
+      ...e,
+      ...(at ? { payload: { ...e.payload, point: point(at, ctx) } } : {}),
+      ...(pointer ? { layoutPointer: point(pointer, ctx) } : {}),
+    };
   };
   const unwrap = (s: TState) => (view.state ? view.state.inner(s) : (s as unknown as TInner));
   const rewrap = (s: TState, next: TInner) => {
@@ -135,6 +143,14 @@ export function forwardInner<TState, TInner>(
     const id = originalId(e.affordanceId);
     return id === e.affordanceId ? e : { ...e, affordanceId: id };
   };
+  const inwardAffordance = (
+    original: Affordance,
+    ctx: ViewContext<TState> & { container: Size },
+  ) => {
+    const id = originalId(original.id);
+    const affordance = id === original.id ? original : { ...original, id };
+    return view.affordance ? view.affordance(affordance, ctx) : affordance;
+  };
   const has = (hook: ForwardedHook) => inner[hook] !== undefined && !withhold.includes(hook);
 
   const out: Hooks<TState> = {};
@@ -144,12 +160,14 @@ export function forwardInner<TState, TInner>(
     out.reduce = (state, e, context) => {
       if (owned(e.affordanceId)) return state;
       const ctx = { ...context, state };
+      const affordance = context.affordance && inwardAffordance(context.affordance, ctx);
       return rewrap(
         state,
         reduce.call(inner, unwrap(state), event(originalEvent(e), ctx), {
           container: container(context.container, context.options),
           options: options(context.options),
           items: items(ctx),
+          ...(affordance ? { affordance } : {}),
         }),
       );
     };
@@ -168,20 +186,24 @@ export function forwardInner<TState, TInner>(
         state,
         affordance: dctx.affordance,
       };
-      const id = originalId(dctx.affordance.id);
-      const affordance = id === dctx.affordance.id ? dctx.affordance : { ...dctx.affordance, id };
+      const affordance = inwardAffordance(dctx.affordance, ctx);
       const write = view.writeOptions;
+      let currentOptions = ctx.options;
       const store = !write
         ? dctx.store
         : new Proxy(dctx.store, {
             get(target, key) {
               if (key === 'updateContainerConfig') {
-                const update: Store['updateContainerConfig'] = (id, patch, opts) =>
-                  target.updateContainerConfig(
-                    id,
-                    id === dctx.parentId ? write(patch, ctx.options) : patch,
-                    opts,
-                  );
+                const update: Store['updateContainerConfig'] = (id, patch, opts) => {
+                  if (id !== dctx.parentId) return target.updateContainerConfig(id, patch, opts);
+                  const outerPatch = write(patch, currentOptions);
+                  target.updateContainerConfig(id, outerPatch, opts);
+                  // Each wrapper keeps its own bag, so this also composes
+                  // when another forwarded writer is wrapping this one.
+                  currentOptions = isRecord(outerPatch)
+                    ? mergeConfigRecord(currentOptions, outerPatch)
+                    : {};
+                };
                 return update;
               }
               const value = Reflect.get(target, key, target);
@@ -192,7 +214,7 @@ export function forwardInner<TState, TInner>(
         ...dctx,
         store,
         event: event(originalEvent(dctx.event), ctx),
-        affordance: view.affordance ? view.affordance(affordance, ctx) : affordance,
+        affordance,
         container: container(dctx.container, dctx.options),
         options: options(dctx.options),
         items: items(ctx),
@@ -333,17 +355,19 @@ export function forwardPreview<TState, TInner>(
         ...(input.insertItem ? { insertItem: input.insertItem } : {}),
         reorder: input.reorder ?? input.items.some((item) => item.id === input.insertId),
       };
-      const result = compose(
-        {
-          items: withPreviewItem(input.items, preview),
-          container: input.container,
-          state: input.state ?? seed(input.items, input.options),
-          options: input.options,
-          preview,
-          ...(input.pointer ? { pointer: input.pointer } : {}),
-        },
+      const current = {
+        items: input.items,
+        container: input.container,
+        state: input.state ?? seed(input.items, input.options),
+        options: input.options,
+        ...(input.pointer ? { pointer: input.pointer } : {}),
+      };
+      const draft = compose(
+        { ...current, items: withPreviewItem(current.items, preview), preview },
         run,
       );
+      const accepted = draft.isPreview ?? false;
+      const result = accepted ? draft : compose(current, (input) => inner.layout(input));
       trace(
         'layout',
         `preview: ${input.insertId}@${input.insertIndex ?? 'end'} through ${inner.name}`,
@@ -351,7 +375,7 @@ export function forwardPreview<TState, TInner>(
       const out: DropPreview = {
         placements: result.placements,
         affordances: result.affordances,
-        accepted: result.isPreview ?? false,
+        accepted,
       };
       if (result.unplaced) out.unplaced = result.unplaced;
       if (result.overflow) out.overflow = result.overflow;

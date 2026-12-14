@@ -269,6 +269,19 @@ describe('floatingStrategy.layout', () => {
     expect(r.unplaced).toEqual(['other']);
   });
 
+  it('reports the overflow of an oversized floating item', () => {
+    const strategy = floatingStrategy();
+    const items = [{ id: 'oversized', hints: { preferredSize: { w: 600, h: 200 } } }];
+    const result = strategy.layout({
+      items,
+      options: {},
+      container,
+      state: strategy.initialState(items),
+    });
+    expect(result.placements.get('oversized')).toMatchObject({ x: 0, w: 600 });
+    expect(result.overflow).toEqual({ w: 200, h: 0 });
+  });
+
   it('places a floating item that state has never seen, at the default anchor', () => {
     const s = floatingStrategy();
     const r = s.layout({
