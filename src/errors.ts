@@ -1,6 +1,26 @@
 import type { LockAxis } from './lock.js';
 import type { NodeId } from './node.js';
 
+/** @internal Enforce the contract at call sites with void callbacks. */
+export function runSynchronous<T>(operation: string, callback: () => T): T {
+  const result = callback();
+  if (
+    result !== null &&
+    (typeof result === 'object' || typeof result === 'function') &&
+    'then' in result &&
+    typeof result.then === 'function'
+  ) {
+    // The callback already ran and can still reject after the synchronous error.
+    void Promise.resolve(result).catch(() => {});
+    throw new InvariantViolationError(
+      'async-store-callback',
+      `${operation} requires a synchronous callback; await outside the operation`,
+      { operation },
+    );
+  }
+  return result;
+}
+
 /**
  * Machine-readable discriminant on every `WindeaseError`. Branch on this
  * rather than on `instanceof` or `message`, both of which survive bundling
@@ -122,9 +142,9 @@ export class CycleError extends WindeaseError {
 }
 
 /**
- * The target container's layout strategy refused the resulting child set via
- * `canAccept`. A deliberate refusal, not a bug: the strategy was asked to lay
- * out something it can't.
+ * An error type available to hosts that choose to throw on a strategy
+ * rejection. Windease reports an ordinary `canAccept` refusal as a rejected
+ * drop.
  * @group Errors
  */
 export class StrategyRejectionError extends WindeaseError {

@@ -39,12 +39,17 @@ export interface CollapseInput {
 export type CollapsePolicy = (input: CollapseInput) => CollapseAnswer | null | undefined;
 
 /** Whether `id` is a container none of whose children would reach layout. */
-export function isEmptyContainer(store: Store, id: NodeId): boolean {
+export function isEmptyContainer(
+  store: Store,
+  id: NodeId,
+  departing?: ReadonlySet<NodeId>,
+): boolean {
   const container = store.getNode(id)?.container;
   if (!container) return false;
   // Runs for every target under the cursor on each hover sample, so it stops
   // at the first shown child rather than building the child list.
   for (const cid of container.childOrder) {
+    if (departing?.has(cid)) continue;
     if (store.getNode(cid)?.lifecycle.state === 'visible') return false;
   }
   return true;
@@ -61,10 +66,15 @@ const consulting = new WeakMap<Store, Set<NodeId>>();
  * A policy that throws, or answers with an extent that is not a finite
  * non-negative number, is traced and read as `undefined`.
  */
-export function resolveCollapse(input: CollapseInput): CollapseAnswer | null {
+export function resolveCollapse(
+  input: CollapseInput,
+  departing?: ReadonlySet<NodeId>,
+): CollapseAnswer | null {
   const { store, id } = input;
   const policy = store.collapsePolicy;
-  if (!policy || !store.getNodeTruth(id)?.membership || !isEmptyContainer(store, id)) return null;
+  if (!policy || !store.getNodeTruth(id)?.membership || !isEmptyContainer(store, id, departing)) {
+    return null;
+  }
 
   let active = consulting.get(store);
   if (active?.has(id)) return null;

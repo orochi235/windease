@@ -5,6 +5,32 @@ import { deserialize, type SerializedStore, Store, serialize } from './index.js'
 import { asNodeId } from './node.js';
 
 describe('HistoryController', () => {
+  it('keeps the current entry when a restore returns a promise', () => {
+    const history = new HistoryController<number>();
+    history.push(1);
+    history.push(2);
+    expect(() => history.undo(async () => {})).toThrow(/synchronous callback/);
+    expect(history.current()).toBe(2);
+    expect(history.undo()).toBe(1);
+    expect(() => history.redo(async () => {})).toThrow(/synchronous callback/);
+    expect(history.current()).toBe(1);
+    expect(history.redo()).toBe(2);
+  });
+
+  it('blocks undo and redo until the outer history transaction ends', () => {
+    const history = new HistoryController<number>({ equals: Object.is });
+    for (const snapshot of [1, 2, 3]) history.push(snapshot);
+    history.undo();
+    history.beginTransaction();
+    history.beginTransaction();
+    expect(history.undo()).toBeUndefined();
+    expect(history.canUndo()).toBe(false);
+    history.endTransaction(2);
+    expect(history.redo()).toBeUndefined();
+    expect(history.canRedo()).toBe(false);
+    history.endTransaction(2);
+    expect(history.redo()).toBe(3);
+  });
   it('preserves a clear performed by a failed restore', () => {
     const h = new HistoryController<number>();
     for (const entry of [1, 2, 3]) h.push(entry);

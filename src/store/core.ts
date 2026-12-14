@@ -1,4 +1,9 @@
-import { InvariantViolationError, LockedError, NodeNotFoundError } from '../errors.js';
+import {
+  InvariantViolationError,
+  LockedError,
+  NodeNotFoundError,
+  runSynchronous,
+} from '../errors.js';
 import type { SuccessorPolicy } from '../focus/successor.js';
 import type { LockAxis } from '../lock.js';
 import type { ContainerCap, MembershipCap, Node, NodeId } from '../node.js';
@@ -152,23 +157,6 @@ export function configKey(config: unknown, key: string): unknown {
 /** TypeScript's void callbacks accept promises, so check the inferred return type. */
 export type SynchronousCallback<T> = () => T &
   (Extract<T, PromiseLike<unknown>> extends never ? unknown : never);
-
-export function runSynchronous<T>(operation: string, callback: () => T): T {
-  const result = callback();
-  if (
-    result !== null &&
-    (typeof result === 'object' || typeof result === 'function') &&
-    'then' in result &&
-    typeof result.then === 'function'
-  ) {
-    throw new InvariantViolationError(
-      'async-store-callback',
-      `${operation} requires a synchronous callback; await outside the operation`,
-      { operation },
-    );
-  }
-  return result;
-}
 
 /** See `Store.transact`. */
 export function transact(c: StoreCore, fn: () => void, label?: string): void {

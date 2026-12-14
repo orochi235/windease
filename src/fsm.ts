@@ -24,15 +24,24 @@ export type MachineSubscriber<S extends string, E extends string> = (
  * Mutable and identity-stable, unlike the `Node` records that hold it.
  */
 export class Machine<S extends string, E extends string = string> {
-  state: S;
+  #state: S;
   private readonly def: MachineDef<S, E>;
   private readonly subs = new Set<MachineSubscriber<S, E>>();
-  private readonly pending: { next: S; prev: S; event: E }[] = [];
+  private readonly pending: {
+    next: S;
+    prev: S;
+    event: E;
+    subscribers: MachineSubscriber<S, E>[];
+  }[] = [];
   private delivering = false;
 
   constructor(def: MachineDef<S, E>) {
     this.def = def;
-    this.state = def.initial;
+    this.#state = def.initial;
+  }
+
+  get state(): S {
+    return this.#state;
   }
 
   can(event: E): boolean {
@@ -43,8 +52,8 @@ export class Machine<S extends string, E extends string = string> {
     const next = this.next(event);
     if (next === undefined) return false;
     const prev = this.state;
-    this.state = next;
-    this.pending.push({ next, prev, event });
+    this.#state = next;
+    this.pending.push({ next, prev, event, subscribers: [...this.subs] });
     const outermost = !this.delivering;
     this.delivering = true;
     try {
@@ -59,12 +68,17 @@ export class Machine<S extends string, E extends string = string> {
 
   private deliver(): void {
     try {
-      for (const { next, prev, event } of this.pending) {
-        for (const fn of [...this.subs]) {
+      for (const { next, prev, event, subscribers } of this.pending) {
+        const report = (error: unknown) =>
+          trace('store', `machine subscriber threw after ${prev} → ${next}`, error);
+        for (const fn of subscribers.filter((subscriber) => this.subs.has(subscriber))) {
           try {
-            fn(next, prev, event);
+            const result: unknown = fn(next, prev, event);
+            if (result != null && typeof (result as PromiseLike<unknown>).then === 'function') {
+              void Promise.resolve(result).catch(report);
+            }
           } catch (error) {
-            trace('store', `machine subscriber threw after ${prev} → ${next}`, error);
+            report(error);
           }
         }
       }

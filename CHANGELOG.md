@@ -8,6 +8,10 @@ section below.
 
 ## 2.6.0
 
+- `Machine.state` is read-only. See [Breaking changes](README.md#breaking-changes).
+- Gesture commits and history restore callbacks must finish synchronously.
+  Undo and redo are unavailable while a history transaction is open.
+
 - `MoveOptions.arrivalPlacement` lets a move write destination placement before
   the destination strategy runs its arrival hook. Cell drops use it to publish
   the destination cell alongside the move.

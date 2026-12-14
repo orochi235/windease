@@ -259,7 +259,7 @@ export function AffordanceHandle({
             up: () => finish(pointerId, true, 'pointerup outside handle'),
             cancel: () => finish(pointerId, false, 'pointercancel outside handle'),
           },
-          { capture: true },
+          { capture: true, targetWindow: e.currentTarget.ownerDocument.defaultView },
         );
       }
       onActiveChange(true);
@@ -309,11 +309,12 @@ export function AffordanceHandle({
   );
 
   useEffect(() => {
-    if (!dragging) return;
+    const active = pointer.current;
+    if (!dragging || !active) return;
     return cancelOnEscape(() => {
       const drag = pointer.current;
       if (drag) finish(drag.id, false, 'escape');
-    });
+    }, active.target.ownerDocument.defaultView);
   }, [dragging, finish]);
 
   const bounds = affordance.bounds;

@@ -12,12 +12,14 @@ import type { SplitStrict } from '../split-types.js';
 import { trace } from '../trace.js';
 import {
   assertUnlocked,
+  configKey,
   isDescendantOf,
   replaceContainer,
   requireNode,
   type StoreCore,
 } from './core.js';
 import { assertMoveUnlocked } from './move/move-node.js';
+import { reorderInParent } from './move/reorder.js';
 import { clampPins } from './move/settle.js';
 import { type MutateOptions, SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from './options.js';
 import { changePin } from './pins.js';
@@ -215,6 +217,11 @@ export function splitInto(
   delete placement.pinned;
   const pinned = getPinnedIndex(c, ontoId);
   const force: MutateOptions = { force: opts.force === true };
+  const parentStrategy = t.parent.container?.strategyId;
+  const parentConfig = t.parent.container?.config;
+  const keepZoom = parentStrategy === 'strip' && configKey(parentConfig, 'zoom') === ontoId;
+  const keepActiveTab =
+    parentStrategy === STACK_STRATEGY_ID && configKey(parentConfig, 'activeId') === ontoId;
 
   store.transact(() => {
     store.registerNode(
@@ -231,7 +238,7 @@ export function splitInto(
     );
     store.showNode(opts.id);
     store.setAutoUnsplit(opts.id, true);
-    if (pinned === null) store.reorderInParent(opts.id, at, force);
+    if (pinned === null) reorderInParent(c, opts.id, at, force, true);
     const [first, second] = opts.edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
     store.moveNode(first, opts.id, undefined, force);
     store.moveNode(second, opts.id, undefined, force);
@@ -244,6 +251,9 @@ export function splitInto(
     store.unpin(sourceId, force);
     store.unpin(ontoId, force);
     if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
+    if (keepZoom) store.updateContainerConfig(parentId, { zoom: opts.id }, { force: true });
+    if (keepActiveTab)
+      store.updateContainerConfig(parentId, { activeId: opts.id }, { force: true });
   }, 'splitInto');
   trace(
     'store',

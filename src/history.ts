@@ -1,4 +1,4 @@
-import { WindeaseError } from './errors.js';
+import { runSynchronous, WindeaseError } from './errors.js';
 import { trace } from './trace.js';
 
 /** Options for {@link HistoryController}. */
@@ -22,8 +22,9 @@ const DEFAULT_CAPACITY = 100;
  * multi-step operation undoes as a unit.
  *
  * Snapshots are kept and returned by reference, never copied: a caller that
- * mutates one after pushing it rewrites that undo step. `serialize` returns a
- * fresh object each call, so pairing with it is safe.
+ * mutates one after pushing it rewrites that undo step. Treat serialized
+ * snapshots as immutable. Container config and state and values nested in
+ * metadata and hints can be shared with the store and other snapshots.
  */
 export class HistoryController<TSnapshot> {
   private stack: TSnapshot[] = [];
@@ -52,7 +53,7 @@ export class HistoryController<TSnapshot> {
   }
 
   undo(restore?: (snapshot: TSnapshot) => void): TSnapshot | undefined {
-    if (this.applying || this.cursor <= 0) {
+    if (!this.canUndo()) {
       trace('history', 'undo: nothing to undo');
       return undefined;
     }
@@ -62,7 +63,7 @@ export class HistoryController<TSnapshot> {
   }
 
   redo(restore?: (snapshot: TSnapshot) => void): TSnapshot | undefined {
-    if (this.applying || this.cursor >= this.stack.length - 1) {
+    if (!this.canRedo()) {
       trace('history', 'redo: nothing to redo');
       return undefined;
     }
@@ -79,7 +80,7 @@ export class HistoryController<TSnapshot> {
     if (!restore) return snapshot;
     this.applying = true;
     try {
-      restore(snapshot);
+      runSynchronous('HistoryController restore', () => restore(snapshot));
     } catch (error) {
       if (this.stack === stack) this.cursor = previous;
       throw error;
@@ -90,11 +91,11 @@ export class HistoryController<TSnapshot> {
   }
 
   canUndo(): boolean {
-    return !this.applying && this.cursor > 0;
+    return !this.applying && this.txnDepth === 0 && this.cursor > 0;
   }
 
   canRedo(): boolean {
-    return !this.applying && this.cursor < this.stack.length - 1;
+    return !this.applying && this.txnDepth === 0 && this.cursor < this.stack.length - 1;
   }
 
   beginTransaction(): void {
