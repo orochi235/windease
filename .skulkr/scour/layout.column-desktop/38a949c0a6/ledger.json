@@ -140,6 +140,17 @@
    "at": "2026-12-14T20:29:31.870Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.4869875,
+   "minutes": 2.6533166666666665,
+   "at": "2026-12-14T21:00:35.238Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -1206,7 +1217,7 @@
    "id": "D43",
    "claim": "When a short zoomed window is dragged, it is restored with its title band above the pointer instead of under it",
    "where": "src/layout/desktop-controls.ts:257 (unzoomForDrag)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "A zoomed window with the default 22px title band had a pre-zoom height of 12px. Grab its band 18px from the top and drag diagonally. The restore code preserves the horizontal grip fraction but leaves the vertical offset at 18px, placing the pointer 6px below the entire restored window. A drag that permits vertical motion should keep the grip on the restored band.",
    "fix": [
     "src/layout/desktop/dispatch.ts"
@@ -1219,14 +1230,16 @@
     8,
     10,
     11,
-    12
+    12,
+    13
    ],
    "sources": {
     "codex": [
      8,
      10,
      11,
-     12
+     12,
+     13
     ]
    }
   },
@@ -1400,12 +1413,98 @@
      12
     ]
    }
+  },
+  {
+   "id": "D52",
+   "claim": "On a narrow window with both top resize corners active, every title control is dropped",
+   "where": "src/layout/desktop-controls.ts:173 (controlAffordances)",
+   "severity": "low",
+   "scenario": "Give a 24 × 80 px window a close control and `resizable: true`, with the default 6 px edge size and 22 px title band. The two top resize corners are each 12 × 12 px, so their widths exhaust the entire band in the control calculation. The close button disappears from pointer and keyboard access even though the band has 10 px of height below the corners for a smaller control.",
+   "fix": [
+    "src/layout/desktop/layout.ts",
+    "src/layout/desktop/resize.ts"
+   ],
+   "size": "function",
+   "cause": "corner width reserved across full band height",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "On a compact window, title controls cover the whole north resize edge handle",
+   "where": "src/layout/desktop-controls.ts:172 (controlAffordances)",
+   "severity": "low",
+   "scenario": "Give a 60 × 80 px window `controls: ['close', 'minimize', 'zoom']` and `resizable: true`, leaving title dragging off. With default sizes, the top corners reserve 12 px at each end and the three 12 px buttons fill the remaining x range from 12 to 48 px. That range is exactly the north resize handle, whose top 6 px lie behind the buttons in the React hit order. A pointer can no longer resize that edge by itself.",
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "function",
+   "cause": "controls reserve corners but overlap the live north edge",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Unzooming for a title drag restores the stale pre-zoom rectangle and overwrites a host resize made after zoom",
+   "where": "src/layout/desktop-controls.ts:279 (unzoomForDrag)",
+   "severity": "medium",
+   "scenario": "Use a store with `throttle: { notifyMs: 250 }`, zoom a 100 px wide window to 400 px, and let that publish. Have the host patch its width to 200 px, then drag the title band before publication. The drag reads the published item, still at 400 px with a matching zoom record, and writes back the original 100 px size. The zoom click path reads truth and would already treat the 200 px window as unzoomed. The drag should preserve the latest width.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "zoom detection on drag reads published placement",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Ignored-option diagnostics drop active blockers when options form a precedence chain",
+   "where": "src/layout/config-check.ts:320 (checkKeys)",
+   "severity": "low",
+   "scenario": "Register a custom strategy with four precedence levels. A profile overrides a template, a template overrides a preset, and an active preset overrides an explicit gap. Declare those three relationships with `ConfigConflict` and supply all four options. Profile disables template, leaving preset active, so gap is ignored. The checker marks preset suppressed just because template is present, then emits only the template diagnostic and misses the ignored gap.",
+   "size": "function",
+   "cause": "suppression computed from raw presence before filtering inactive blockers",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1642,
- "reviewAt": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
+ "reviewAt": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
  "fixMoves": [
   {
    "run": 10,
@@ -1426,6 +1525,13 @@
    "after": 10,
    "from": "72c3d02aeea957167edae8d324108e20a010489f",
    "to": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
+   "changed": true
+  },
+  {
+   "run": 95,
+   "after": 12,
+   "from": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
+   "to": "969181d067caa69cb6b713f20f014d8d5827cd22",
    "changed": true
   }
  ],
@@ -1455,6 +1561,15 @@
    "after": 12,
    "from": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
    "to": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
+   "changed": false
+  },
+  {
+   "id": "D43",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "969181d067caa69cb6b713f20f014d8d5827cd22",
+   "to": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
    "changed": false
   }
  ]

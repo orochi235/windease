@@ -5,7 +5,7 @@ Repeated blind reviews of the area `layout.column-desktop` (6 files, 1642 lines)
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.29, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.13. `skulkr scour report layout.column-desktop` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.12. `skulkr scour report layout.column-desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -27,6 +27,7 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  10 | codex  |        6 |   2 |       46 |  23 |  12 |       65.8 |   19.8 |    22.6% | $0.46 |    $0.10 |     1.8 |
 |  11 | codex  |        4 |   3 |       49 |  26 |  11 |       76.9 |   27.9 |    25.2% | $0.35 |    $0.10 |     1.9 |
 |  12 | codex  |        7 |   2 |       51 |  26 |  13 |       74.8 |   23.8 |    23.4% | $0.44 |    $0.10 |     2.1 |
+|  13 | codex  |        5 |   4 |       55 |  30 |  13 |       87.0 |   32.0 |    26.1% | $0.49 |    $0.11 |     2.7 |
 
 ## Estimates
 
@@ -35,8 +36,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         2 |        8 |       10.1 |    2.1 |    20.7% |       – |
-| all sources | Chao2     |        12 |       51 |       12.0 |   23.8 |    23.4% |       – |
+| codex       | Chao2     |         1 |        5 |          – |      – |        – |       – |
+| all sources | Chao2     |        13 |       55 |       13.0 |   32.0 |    26.1% |       – |
 
 ## Defects
 
@@ -86,7 +87,7 @@ Each source's column counts the occasions that found the defect.
 | D40 | Zoom and restore discard a window's saved position while the window is clamped                                           | src/layout/desktop-controls.ts:219 (dispatchControl)           |     7 |     1 | medium   |
 | D41 | A zoom-then-restore round trip permanently moves a cascaded sibling window                                               | src/layout/desktop-controls.ts:206 (dispatchControl)           |     7 |     2 | medium   |
 | D42 | Column's conflict check warns that a count overrides the active options even though the column layout ignores that count | src/layout/column.ts:81 (columnStrategy.configConflicts)       |     8 |     2 | low      |
-| D43 | When a short zoomed window is dragged, it is restored with its title band above the pointer instead of under it          | src/layout/desktop-controls.ts:257 (unzoomForDrag)             |     8 |     4 | low      |
+| D43 | When a short zoomed window is dragged, it is restored with its title band above the pointer instead of under it          | src/layout/desktop-controls.ts:257 (unzoomForDrag)             |     8 |     5 | medium   |
 | D44 | A misspelled pocket dimension is accepted without a diagnostic and silently turns off column pocketing                   | src/layout/column.ts:79 (columnStrategy.configSpec)            |     9 |     1 | low      |
 | D45 | The published ignored-conflict example uses an API shape that does not match ConfigConflict                              | src/layout/config-check.ts:75 (ConfigConflict)                 |    10 |     1 | low      |
 | D46 | Restoring a window that is both zoomed and shaded leaves it shaded                                                       | src/layout/desktop-controls.ts:200 (dispatchControl)           |    10 |     1 | low      |
@@ -95,3 +96,7 @@ Each source's column counts the occasions that found the defect.
 | D49 | Config validation skips conflict checks when the options bag is class-backed                                             | src/layout/config-check.ts:156 (hasValidValue)                 |    11 |     1 | low      |
 | D50 | Column width validation accepts a width of zero, and the layout then silently switches to auto sizing                    | src/layout/column.ts:76 (columnStrategy)                       |    12 |     1 | low      |
 | D51 | A desktop title button can cover a whole resize corner, so that corner can no longer be used to resize                   | src/layout/desktop-controls.ts:168 (controlAffordances)        |    12 |     1 | medium   |
+| D52 | On a narrow window with both top resize corners active, every title control is dropped                                   | src/layout/desktop-controls.ts:173 (controlAffordances)        |    13 |     1 | low      |
+| D53 | On a compact window, title controls cover the whole north resize edge handle                                             | src/layout/desktop-controls.ts:172 (controlAffordances)        |    13 |     1 | low      |
+| D54 | Unzooming for a title drag restores the stale pre-zoom rectangle and overwrites a host resize made after zoom            | src/layout/desktop-controls.ts:279 (unzoomForDrag)             |    13 |     1 | medium   |
+| D55 | Ignored-option diagnostics drop active blockers when options form a precedence chain                                     | src/layout/config-check.ts:320 (checkKeys)                     |    13 |     1 | low      |

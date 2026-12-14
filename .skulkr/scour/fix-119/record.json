@@ -1,0 +1,96 @@
+{
+ "run": 119,
+ "areas": [
+  {
+   "area": "layout.column-desktop",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 4,
+   "batches": [
+    {
+     "n": 1,
+     "on": "28fd0ed336e2ac665baf2261155dea314aa37ff8",
+     "defects": [
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts",
+        "src/layout/desktop/resize.ts"
+       ]
+      },
+      {
+       "id": "D55",
+       "recurrent": false,
+       "files": [
+        "src/layout/config-check.ts"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D53",
+       "verdict": "fixed",
+       "line": "[D53] (scour): fixed 67a9e1ad4b (guided)",
+       "sha": "67a9e1ad4b"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] (scour): fixed 67a9e1ad4b (guided)",
+       "sha": "67a9e1ad4b"
+      },
+      {
+       "id": "D55",
+       "verdict": "fixed",
+       "line": "[D55] (scour): fixed 67a9e1ad4b (guided)",
+       "sha": "67a9e1ad4b"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] (scour): fixed 67a9e1ad4b (guided)",
+       "sha": "67a9e1ad4b"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour119-layout.column-desktop-b1",
+     "verify": {
+      "ok": true,
+      "files": 6,
+      "testFiles": {
+       "failed": 0,
+       "passed": 199,
+       "total": 199
+      },
+      "tip": "67a9e1ad4b8bf65701104771806a44953c2d19e0"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 3.5575,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "28fd0ed336e2ac665baf2261155dea314aa37ff8",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T21:13:36.192Z"
+}
