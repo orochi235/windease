@@ -43,6 +43,26 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
     expectsRefusesNativeDrag(handle);
   });
 
+  it('lets native drags bubble through a locked grip', () => {
+    const store = new Store();
+    const id = asNodeId('p');
+    store.registerNode(createNode({ kind: 'panel', id, lock: { move: true } }));
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider>
+          <DragHandle nodeId={id}>
+            <a data-testid="link" href="/draft" draggable>
+              Draft
+            </a>
+          </DragHandle>
+        </DragProvider>
+      </Provider>,
+    );
+    const dragStart = new Event('dragstart', { bubbles: true, cancelable: true });
+    fireEvent(getByTestId('link'), dragStart);
+    expect(dragStart.defaultPrevented).toBe(false);
+  });
+
   it('an affordance hit area', () => {
     const store = new Store();
     store.registerNode(

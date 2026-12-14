@@ -13,7 +13,7 @@ import { useOptionalStrategyRegistry } from '../../strategies.js';
 import {
   DEFAULT_SETTLE_MS,
   scrollExtentStyle,
-  useContainerLayout,
+  useDropContainerLayout,
   useOverflowOrigin,
   useScrollOffset,
 } from '../../useContainerLayout.js';
@@ -43,7 +43,7 @@ export function PanelShell(props: PanelShellProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const measuresOwnBox = props.scrollRef === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
-  const layout = useContainerLayout(
+  const { layout, readBaseLayout } = useDropContainerLayout(
     props.id,
     props.scrollRef ?? ref,
     undefined,
@@ -105,7 +105,7 @@ export function PanelShell(props: PanelShellProps) {
         testId={props['data-testid']}
         innerRef={ref}
         acceptsDrops={props.acceptsDrops}
-        drop={dropBag(props, hostsLayout ? layout : undefined)}
+        drop={dropBag(props, hostsLayout ? layout : undefined, readBaseLayout)}
         measure={props.measure}
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}

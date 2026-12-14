@@ -68,6 +68,36 @@ test.describe('drag between zones', () => {
     expect(await zoneOf(page, 'left-b')).toBe('left-zone');
   });
 
+  test('finishes a mouse drag released over an iframe', async ({ page }) => {
+    await openStory(page, STORY);
+    const handle = centerOf(await settledBox(page.locator('[data-windease-drag-handle="left-a"]')));
+    await page.evaluate(() => {
+      const frame = document.createElement('iframe');
+      frame.title = 'Outside the drop targets';
+      frame.srcdoc = '<p>Another browsing context</p>';
+      Object.assign(frame.style, {
+        position: 'fixed',
+        right: '0',
+        bottom: '0',
+        width: '140px',
+        height: '140px',
+        zIndex: '1000',
+      });
+      document.body.append(frame);
+    });
+    const frame = page.locator('iframe[title="Outside the drop targets"]');
+    const point = centerOf(await settledBox(frame));
+    await page.mouse.move(handle.x, handle.y);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + 20, handle.y);
+    const ghost = page.getByTestId('windease-drag-overlay');
+    await expect(ghost).toBeVisible();
+    await page.mouse.move(point.x, point.y, { steps: 12 });
+    await page.mouse.up();
+    await expect(ghost).toHaveCount(0);
+    expect(await zoneOf(page, 'left-a')).toBe('left-zone');
+  });
+
   test('a cross-zone drop lands at the cursor, not appended', async ({ page }) => {
     await openStory(page, STORY);
     expect(await orderIn(page, 'right-zone')).toEqual(['right-a', 'right-b']);

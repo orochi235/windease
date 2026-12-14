@@ -25,7 +25,7 @@ import {
   FITTED_BOX,
   fitFrameStyle,
   scrollExtentStyle,
-  useContainerLayout,
+  useDropContainerLayout,
   useOverflowOrigin,
   useScrollOffset,
   useViewBinding,
@@ -60,7 +60,7 @@ export function ZoneShell(props: ZoneShellProps) {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const measuresOwnBox = props.scrollRef === undefined && props.viewport === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
-  const layout = useContainerLayout(
+  const { layout, readBaseLayout } = useDropContainerLayout(
     props.id,
     props.scrollRef ?? ref,
     props.viewport,
@@ -222,7 +222,7 @@ export function ZoneShell(props: ZoneShellProps) {
         sort={props.sort}
         innerRef={ref}
         acceptsDrops={props.acceptsDrops}
-        drop={dropBag(props, placesChildren ? layout : undefined)}
+        drop={dropBag(props, placesChildren ? layout : undefined, readBaseLayout)}
         measure={props.measure}
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}

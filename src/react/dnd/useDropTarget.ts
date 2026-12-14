@@ -100,7 +100,9 @@ export function useDropTarget(
         ...(hasIndex
           ? { getInsertionIndex: (point) => latest.current.getInsertionIndex?.(point) }
           : {}),
-        ...(hasIntent ? { getDropIntent: (point) => latest.current.getDropIntent?.(point) } : {}),
+        ...(hasIntent
+          ? { splits: true, getDropIntent: (point) => latest.current.getDropIntent?.(point) }
+          : {}),
       });
     },
     [controller, nodeId, enabled, hasPolicy, hasIndex, hasIntent, latest],

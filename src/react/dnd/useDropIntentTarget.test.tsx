@@ -1,10 +1,19 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { useLayoutEffect, useRef } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, type DragController, type DropIntent, Store } from '../../index.js';
+import {
+  asNodeId,
+  type ContainerLayout,
+  createNode,
+  type DragController,
+  type DropIntent,
+  IDENTITY_VIEW,
+  Store,
+} from '../../index.js';
 import { Provider } from '../Provider.js';
 import { DragProvider, useDragController } from './DragProvider.js';
 import { type DropIntentContext, useDropIntentTarget } from './useDropIntentTarget.js';
+import { useDropTarget } from './useDropTarget.js';
 
 const Z = asNodeId('z');
 const SOURCE = asNodeId('source');
@@ -35,6 +44,8 @@ function Fixture({
   flow = false,
   resolve,
   cellAt,
+  readBaseLayout,
+  measureSource,
 }: {
   preview: boolean;
   observe: (ctx: DropIntentContext) => void;
@@ -43,6 +54,8 @@ function Fixture({
   flow?: boolean;
   resolve?: (ctx: DropIntentContext) => DropIntent;
   cellAt?: (point: { x: number; y: number }) => { col: number; row: number };
+  readBaseLayout?: () => ContainerLayout;
+  measureSource?: boolean;
 }) {
   const target = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
@@ -55,6 +68,7 @@ function Fixture({
     scrollRef,
     edgeScroll: { maxRate: 0 },
     sticky: new Map([[HEADER, { y: 0 }]]),
+    readBaseLayout,
     ...(flow
       ? { isFlow: true, axis: 'x' }
       : cellAt
@@ -79,6 +93,7 @@ function Fixture({
         >
           <div data-testid="header" data-node={HEADER} />
           <div data-testid="body" data-node={BODY} />
+          {measureSource && <div data-testid="source" data-node={SOURCE} />}
         </div>
       </div>
     </div>
@@ -139,6 +154,98 @@ it('keeps original geometry across callback updates and reads live sticky positi
     { rect: { y: 0, h: 40 } },
     { rect: { y: 120, h: 80 } },
   ]);
+});
+
+it('rebuilds an active preview from the no-preview placements after resize or hidden children', async () => {
+  const store = storeWithNodes();
+  let c!: DragController;
+  const observed = vi.fn<(ctx: DropIntentContext) => void>();
+  const rect = (x: number, w: number) => ({ x, y: 0, w, h: 100, z: 0 });
+  let placements = new Map([
+    [HEADER, rect(0, 100)],
+    [BODY, rect(100, 100)],
+  ]);
+  const readBaseLayout = (): ContainerLayout => ({
+    placements,
+    affordances: [],
+    unplaced: [],
+    isPreview: false,
+    mode: 'placed',
+    viewport: { w: 400, h: 100 },
+    scroll: { x: 0, y: 0 },
+    view: IDENTITY_VIEW,
+  });
+  const tree = (preview: boolean) => (
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            c = ctl;
+          }}
+          preview={preview}
+          observe={observed}
+          retarget={false}
+          readBaseLayout={readBaseLayout}
+        />
+      </DragProvider>
+    </Provider>
+  );
+  const { rerender, getByTestId } = render(tree(false));
+  const el = getByTestId('target');
+  Object.defineProperty(el, 'offsetWidth', { configurable: true, value: 200 });
+  bounds(getByTestId('inner'), 0, 400, 100);
+  bounds(el, 0, 200, 100);
+  bounds(getByTestId('header'), 0, 100, 100);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(100, 0, 100, 100);
+  act(() => {
+    expect(c.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(c, 20, 20);
+  rerender(tree(true));
+  Object.defineProperty(el, 'offsetWidth', { configurable: true, value: 400 });
+  bounds(el, 0, 400, 100);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(300, 0, 100, 100);
+  placements = new Map([
+    [HEADER, rect(0, 200)],
+    [BODY, rect(200, 200)],
+  ]);
+  await sample(c, 22, 20);
+  expect(observed.mock.lastCall?.[0].rects).toEqual([
+    { id: HEADER, rect: rect(0, 200) },
+    { id: BODY, rect: rect(200, 200) },
+  ]);
+
+  act(() => store.hideNode(HEADER));
+  placements = new Map([[BODY, rect(0, 200)]]);
+  await sample(c, 24, 20);
+  expect(observed.mock.lastCall?.[0].rects).toEqual([{ id: BODY, rect: rect(0, 200) }]);
+});
+
+it('keeps concealed measurement wrappers out of custom drop geometry', async () => {
+  const store = storeWithNodes();
+  let c!: DragController;
+  const observed = vi.fn<(ctx: DropIntentContext) => void>();
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            c = ctl;
+          }}
+          preview={false}
+          observe={observed}
+          retarget={false}
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  for (const id of ['inner', 'target', 'header', 'body']) bounds(getByTestId(id), 0, 100, 100);
+  getByTestId('body').setAttribute('aria-hidden', 'true');
+  act(() => {
+    expect(c.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(c, 20, 20);
+  expect(observed.mock.lastCall?.[0].rects.map(({ id }) => id)).toEqual([HEADER]);
 });
 
 it('clips the target against the element now assigned to the same scroll ref', async () => {
@@ -232,6 +339,46 @@ it('returns the seam between rows when the cursor is in a wrapped cross-axis gap
   expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
 });
 
+it.each([
+  { reverse: false, shortY: 0, sourceY: 130, point: { x: 25, y: 70 } },
+  { reverse: true, shortY: 100, sourceY: 0, point: { x: 25, y: 70 } },
+])(
+  'resolves wrapped tracks as a whole, including reverse flow ($reverse)',
+  async ({ reverse, shortY, sourceY, point }) => {
+    const store = storeWithNodes();
+    let c!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(ctl) => {
+              c = ctl;
+            }}
+            preview={false}
+            observe={() => {}}
+            retarget={false}
+            flow
+            measureSource
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    bounds(getByTestId('inner'), 0, 200, 230);
+    const target = getByTestId('target');
+    bounds(target, 0, 200, 230);
+    if (reverse) target.style.flexWrap = 'wrap-reverse';
+    getByTestId('header').getBoundingClientRect = () =>
+      new DOMRect(100, shortY, 100, reverse ? 40 : 100);
+    getByTestId('body').getBoundingClientRect = () => new DOMRect(0, shortY, 100, 40);
+    getByTestId('source').getBoundingClientRect = () => new DOMRect(100, sourceY, 100, 40);
+    act(() => {
+      expect(c.tryBegin(SOURCE)).toBe(true);
+    });
+    await sample(c, point.x, point.y);
+    expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 2 });
+  },
+);
+
 it('passes the scrolled box content point to the grid cell resolver', async () => {
   const store = storeWithNodes();
   let c!: DragController;
@@ -300,3 +447,52 @@ it('gives depth to a custom splitter and lets it take a nested stack handoff', a
   expect(observe.mock.lastCall?.[0].rects.find(({ id }) => id === HEADER)?.rect.z).toBe(11);
   expect(c.state()?.hover).toMatchObject({ targetId: Z, intent: split });
 });
+
+it.each([false, true])(
+  'routes a nested stack handoff to a public custom target only when the stack does not split (%s)',
+  async (innerSplits) => {
+    const store = storeWithNodes();
+    const stack = asNodeId('stack');
+    store.registerNode(
+      createNode({ id: stack, parentId: Z, container: { strategyId: 'stack', config: {} } }),
+    );
+    store.showNode(stack);
+    store.moveNode(BODY, stack);
+    let c!: DragController;
+    const outer = { kind: 'split', ontoId: stack, axis: 'x', edge: 'start' } as const;
+    const inner = { kind: 'split', ontoId: BODY, axis: 'y', edge: 'start' } as const;
+    function Nested() {
+      const outerRef = useRef<HTMLDivElement>(null);
+      const innerRef = useRef<HTMLDivElement>(null);
+      useDropTarget(Z, outerRef, { getDropIntent: () => outer });
+      useDropIntentTarget(stack, innerRef, {
+        strategyId: 'stack',
+        dropIntent: () => (innerSplits ? inner : { kind: 'insert', index: 0 }),
+      });
+      c = useDragController();
+      return (
+        <div ref={outerRef} data-testid="outer" data-node-container={Z}>
+          <div ref={innerRef} data-testid="stack" data-node={stack} data-node-container={stack}>
+            <div data-testid="pane" data-node={BODY} />
+          </div>
+        </div>
+      );
+    }
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Nested />
+        </DragProvider>
+      </Provider>,
+    );
+    for (const id of ['outer', 'stack', 'pane']) bounds(getByTestId(id), 0, 100, 100);
+    act(() => {
+      expect(c.tryBegin(SOURCE)).toBe(true);
+    });
+    await sample(c, 20, 20);
+    expect(c.state()?.hover).toMatchObject({
+      targetId: innerSplits ? stack : Z,
+      intent: innerSplits ? inner : outer,
+    });
+  },
+);
