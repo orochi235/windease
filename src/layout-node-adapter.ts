@@ -115,7 +115,7 @@ export function runStrategyForContainer<TState>(
   pointer?: { x: number; y: number },
   drag?: CollapseDrag,
 ): LayoutResult<NodeId, unknown> {
-  const parent = store.getNode(parentId);
+  const parent = store.getNodeTruth(parentId);
   const config = (parent?.container?.config ?? {}) as Record<string, unknown>;
   const children = store.getChildren(parentId);
   let items: LayoutItem[] = [];

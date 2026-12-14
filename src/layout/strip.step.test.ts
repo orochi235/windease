@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Affordance, LayoutItem } from '../layout-types.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { stripStrategy } from './strip.js';
 
 const W = 305;
@@ -32,7 +33,7 @@ function drag(
   w = W,
 ): LayoutItem[] {
   const store = recordingStore(items);
-  stripStrategy.dispatchAffordance?.({
+  dispatchStrategyAffordance(stripStrategy, {
     event: { affordanceId: `resize-x-${after}`, kind: 'drag', payload: { dy: 0, ...payload } },
     affordance: seam(items, options, after, w),
     store: store as never,

@@ -59,6 +59,16 @@ describe('ContainerHost content sizing', () => {
     expect(h.layout().placements.get(P1)?.h).toBe(200);
   });
 
+  it('forgets a measurement when a child id is removed and reused', () => {
+    const store = build();
+    const h = host(store);
+    h.setNaturalSize(P1, { w: 200, h: 120 });
+    store.unregisterNode(P1);
+    store.registerNode(createNode({ id: P1, parentId: Z, hints: { sizing: { h: 'content' } } }));
+    store.showNode(P1);
+    expect(h.layout().placements.get(P1)?.h).toBe(200);
+  });
+
   it('settles in a bounded number of passes', () => {
     // A measurement invalidates the layout, which resizes the measured
     // element, which measures again. Convergence is the claim, and only a

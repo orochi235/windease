@@ -64,11 +64,28 @@ describe('controlled placement', () => {
     const s = build();
     const h = host(s);
     h.registerPlacementControl(P1, () => {});
+    const writes = vi.fn();
+    s.events.on('node.placementChanged', writes);
 
     drag(h, 50);
 
     expect(sizeOf(s, P1)).toBeUndefined();
+    expect(writes).not.toHaveBeenCalled();
     h.destroy();
+  });
+
+  it('keeps the pin in a controlled proposal without patching it in the store', () => {
+    const s = build();
+    s.setPinned(P1, 0);
+    const h = host(s);
+    const commit = vi.fn();
+    h.registerPlacementControl(P1, commit);
+    drag(h, 50);
+    expect(commit).toHaveBeenCalledWith(
+      { pinned: 0, size: { h: 250 } },
+      { affordanceId: 'resize-y-p1', parentId: Z },
+    );
+    expect(s.getPlacement(P1)).toEqual({ pinned: 0 });
   });
 
   it('still commits normally for an uncontrolled child', () => {

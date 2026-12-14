@@ -1,3 +1,4 @@
+import { InvariantViolationError } from './errors.js';
 import { type LockSet, resolveLock } from './lock.js';
 import { createFocusMachine } from './machines/focus.js';
 import { createLifecycleMachine } from './machines/lifecycle.js';
@@ -9,12 +10,10 @@ import type { Node, NodeHints, NodeId } from './node.js';
  * decided here and is fixed for its lifetime: `parentId` grants `membership`,
  * `container` grants `container`, `focus` grants `focus`.
  */
-export interface CreateNodeInput {
+export type CreateNodeInput = {
   id: NodeId;
   /** Free-form label. Drives the React ChromeMap and CSS classes only; core never reads it. */
   kind?: string | undefined;
-  /** Omit for a root. Present → the node gains `membership`. */
-  parentId?: NodeId | undefined;
   /** Omit for a leaf. Present → the node gains `container`. */
   container?:
     | {
@@ -29,13 +28,17 @@ export interface CreateNodeInput {
     | undefined;
   /** Give the node a focus machine. */
   focus?: boolean | undefined;
-  placement?: Record<string, unknown> | undefined;
   meta?: Record<string, unknown> | undefined;
   hints?: NodeHints | undefined;
   /** See `Node.order`. */
   order?: number | undefined;
   lock?: boolean | LockSet | undefined;
-}
+} & /** A child has membership and can keep placement in its parent. */
+(
+  | { parentId: NodeId; placement?: Record<string, unknown> | undefined }
+  /** A root, or a child whose placement starts empty. */
+  | { parentId?: NodeId | undefined; placement?: undefined }
+);
 
 /**
  * Build a `Node`. The only supported way to make one — the capability machines
@@ -47,6 +50,13 @@ export interface CreateNodeInput {
  * @group Constructors
  */
 export function createNode(input: CreateNodeInput): Node {
+  if (input.parentId === undefined && (input as { placement?: unknown }).placement !== undefined) {
+    throw new InvariantViolationError(
+      'root-placement',
+      `createNode: placement on ${input.id} requires a parentId`,
+      { id: input.id },
+    );
+  }
   const node: Node = {
     id: input.id,
     lifecycle: createLifecycleMachine(),

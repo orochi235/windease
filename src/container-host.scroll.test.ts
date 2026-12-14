@@ -119,6 +119,7 @@ describe('ContainerHost — observeScroll', () => {
     el.fire();
     expect(host.layout().scroll).toEqual({ x: 0, y: 64 });
     off();
+    expect(host.layout().scroll).toEqual({ x: 0, y: 0 });
   });
 
   it('detaches on teardown and on destroy', () => {

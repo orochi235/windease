@@ -3,6 +3,7 @@ import { createNode } from '../constructors.js';
 import type { LayoutEvent, LayoutItem } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { gridStrategy } from './grid.js';
 
 const CONTAINER = { w: 400, h: 400 };
@@ -40,7 +41,7 @@ const dispatch = (
 ) => {
   const aff = run(its).affordances.find((a) => a.id === affordanceId);
   if (!aff) throw new Error(`no affordance ${affordanceId}`);
-  gridStrategy.dispatchAffordance?.({
+  dispatchStrategyAffordance(gridStrategy, {
     event: { affordanceId, kind: 'drag', payload },
     affordance: aff,
     store: s,
@@ -168,7 +169,7 @@ describe('gridStrategy resize affordances', () => {
     const opts = { ...OPTS, cols: 4, maxRows: 1, overflowMode: 'scroll' };
     const aff = run(floored, opts).affordances.find((a) => a.id === 'resize-x-w1');
     if (!aff) throw new Error('no seam');
-    gridStrategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(gridStrategy, {
       event: { affordanceId: aff.id, kind: 'drag', payload: { point: { x: 300, y: 10 } } },
       affordance: aff,
       store: s,

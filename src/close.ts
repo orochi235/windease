@@ -11,7 +11,10 @@ import { trace } from './trace.js';
  *
  * @group Store
  */
-export function requestClose(store: Store, id: NodeId): boolean {
+export function requestClose(
+  store: Pick<Store, 'getNode' | 'isLocked' | 'events'>,
+  id: NodeId,
+): boolean {
   const node = store.getNode(id);
   if (node?.lifecycle.state !== 'visible') {
     trace('store', `close ${id}: refused (${node?.lifecycle.state ?? 'not registered'})`);

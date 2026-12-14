@@ -5,6 +5,7 @@ import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { LayoutItem } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { configureTrace } from '../trace.js';
 import { gridStrategy, gridTiling } from './grid.js';
 
@@ -505,7 +506,7 @@ describe('gridStrategy — fixed cell size (config cell)', () => {
     const items = [flow('a'), flow('b')];
     const affordance = run(items, opts).affordances.find((a) => a.id === 'resize-x-a');
     if (!affordance) throw new Error('no seam');
-    gridStrategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(gridStrategy, {
       event: { affordanceId: affordance.id, kind: 'drag', payload: { point: { x: 210, y: 10 } } },
       affordance,
       store: s,

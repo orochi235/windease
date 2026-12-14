@@ -8,6 +8,19 @@ section below.
 
 ## Unreleased
 
+### Breaking changes
+
+- `createNode` requires `parentId` when a placement is supplied.
+- Custom strategy affordance handlers return placement patches for the host
+  to apply. Controlled placement proposals never appear in store events.
+
+### Fixed
+
+- Container hosts refresh immediately after strategy changes and release
+  their pointer, scroll, sizing, and placement bindings during teardown.
+- Affordance dispatch reads the same pointer and child data as layout.
+  An unavailable split preview leaves the ordinary layout visible.
+
 ### Added
 
 - **`Gesture` and `useGesture` are public**, so a seam drawn by a function

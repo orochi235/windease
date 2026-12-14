@@ -242,6 +242,7 @@ export type {
   LayoutStrategy,
   Overflow,
   PlacedRect,
+  PlacementProposal,
   Rect,
   Size,
   StatefulLayoutStrategy,

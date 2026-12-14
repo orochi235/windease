@@ -3,6 +3,7 @@ import { createNode } from '../constructors.js';
 import type { LayoutItem } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { checkStrategyConfig } from './config-check.js';
 import { gridStrategy } from './grid.js';
 
@@ -110,7 +111,7 @@ describe('gridStrategy — justify', () => {
     // Two items occupy two columns: 128 + 8 of 400, so 264 extra between them.
     const affordance = run(items, opts).affordances.find((a) => a.id === 'resize-x-i0');
     if (!affordance) throw new Error('no seam');
-    gridStrategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(gridStrategy, {
       event: { affordanceId: affordance.id, kind: 'drag', payload: { point: { x: 300, y: 10 } } },
       affordance,
       store: s,

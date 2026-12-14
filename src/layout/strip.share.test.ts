@@ -4,6 +4,7 @@ import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { LayoutItem } from '../layout-types.js';
 import { Store } from '../store.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { stripStrategy } from './strip.js';
 
 type Placement = NonNullable<LayoutItem['placement']>;
@@ -248,7 +249,7 @@ function dragAndRelayout(
     Object.fromEntries(rows.map((it) => [it.id, (it.placement ?? {}) as Record<string, unknown>])),
   );
   const kind = axis === 'x' ? 'resize-x' : 'resize-y';
-  stripStrategy.dispatchAffordance?.({
+  dispatchStrategyAffordance(stripStrategy, {
     event: {
       affordanceId: `${kind}-${childId}`,
       kind: 'drag',

@@ -194,11 +194,16 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
     if (seen.has(node.id)) throw new Error(`preset ${preset.id}: duplicate node id ${node.id}`);
     seen.add(node.id);
     const id = asNodeId(node.id);
+    if (parentId === undefined && node.placement !== undefined) {
+      throw new Error(`preset ${preset.id}: placement on ${node.id} requires a parent`);
+    }
     store.registerNode(
       createNode({
         id,
         kind: node.kind ?? (node.strategy ? 'group' : 'panel'),
-        parentId: parentId === undefined ? undefined : asNodeId(parentId),
+        ...(parentId === undefined
+          ? {}
+          : { parentId: asNodeId(parentId), placement: node.placement }),
         container: node.strategy
           ? {
               strategyId: node.strategy,
@@ -209,7 +214,6 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
             }
           : undefined,
         focus: !node.strategy,
-        placement: node.placement,
         meta: node.meta,
         hints: node.hints,
         lock: node.lock,

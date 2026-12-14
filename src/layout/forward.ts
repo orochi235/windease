@@ -119,7 +119,7 @@ export function forwardInner<TState, TInner>(
       if (owned(dctx.event.affordanceId)) return;
       const state = dctx.store.getContainerState(dctx.parentId) as TState | undefined;
       const ctx = { items: dctx.items, options: dctx.options, container: dctx.container, state };
-      dispatchAffordance.call(inner, {
+      return dispatchAffordance.call(inner, {
         ...dctx,
         event: event(dctx.event, ctx),
         affordance: view.affordance ? view.affordance(dctx.affordance, ctx) : dctx.affordance,

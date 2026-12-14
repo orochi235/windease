@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip.js';
 
@@ -69,7 +70,7 @@ describe('strip zoom', () => {
 
   it('refuses a seam drag while zoomed', () => {
     const patchPlacement = vi.fn();
-    stripStrategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(stripStrategy, {
       event: { affordanceId: 'resize-x-a', kind: 'drag', payload: { dx: 20, dy: 0 } },
       affordance: {
         id: 'resize-x-a',

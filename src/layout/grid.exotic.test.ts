@@ -21,6 +21,7 @@ import {
 } from '../nuts/invariants.js';
 import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
 import type { Store } from '../store.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { gridStrategy, gridTiling } from './grid.js';
 import { pageStrategy } from './page.js';
 import { stripStrategy } from './strip.js';
@@ -479,7 +480,7 @@ describe('Windows 10 Start tiles', () => {
     if (!seam) throw new Error('no seam on calc');
     const rect = r.placements.get('calc') as Rect;
     const cellW = rect.w;
-    gridStrategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(gridStrategy, {
       event: {
         affordanceId: seam.id,
         kind: 'drag',
@@ -578,7 +579,7 @@ describe('Grafana dashboard', () => {
     const store = presetToStore(preset);
     const cpu = r.placements.get('cpu-basic') as Rect;
     const seam = r.affordances.find((a) => a.id === 'resize-y-cpu-basic')!;
-    gridStrategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(gridStrategy, {
       event: {
         affordanceId: seam.id,
         kind: 'drag',
@@ -686,7 +687,7 @@ describe('Excel frozen panes (sticky headers)', () => {
     const preset = PRESETS.find((p) => p.id === 'excel-frozen-panes')!;
     const store = presetToStore(preset);
     const seam = r.affordances.find((a) => a.id === 'track-x-1')!;
-    gridStrategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(gridStrategy, {
       event: { affordanceId: seam.id, kind: 'drag', payload: { dx: 16 } },
       affordance: seam,
       store,

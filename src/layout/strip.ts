@@ -10,6 +10,8 @@ import type {
   Size,
   StickyInset,
 } from '../layout-types.js';
+import { asNodeId } from '../node.js';
+import type { Store } from '../store.js';
 import { trace } from '../trace.js';
 import { readCount, selectByCapacity } from './capacity.js';
 import { PACK_EPSILON } from './pack.js';
@@ -650,36 +652,36 @@ function revealHandles(
 /** What a drag stores for one pane: a pixel size, or a share of the row. */
 type Stored = { size: number } | { share: number };
 
-function writeStored(store: unknown, id: string, axis: 'x' | 'y', value: Stored): void {
-  const s = store as {
-    getNode: (id: string) => { membership?: { placement?: Record<string, unknown> } } | undefined;
-    patchPlacement: (id: string, patch: Record<string, unknown>) => void;
-  };
+function storedPatch(
+  store: Pick<Store, 'getNodeTruth'>,
+  id: string,
+  axis: 'x' | 'y',
+  value: Stored,
+): Record<string, unknown> {
+  const placement = store.getNodeTruth(asNodeId(id))?.membership?.placement;
   if ('share' in value) {
-    const existing = s.getNode(id)?.membership?.placement?.share;
-    s.patchPlacement(id, { share: withShare(existing, axis, value.share) });
-    return;
+    return { share: withShare(placement?.share, axis, value.share) };
   }
-  const existing = (s.getNode(id)?.membership?.placement?.size ?? {}) as { w?: number; h?: number };
-  s.patchPlacement(id, {
+  const existing = (placement?.size ?? {}) as { w?: number; h?: number };
+  return {
     size: axis === 'x' ? { ...existing, w: value.size } : { ...existing, h: value.size },
-  });
+  };
 }
 
 /** Store what `writes` asks for, skipping every collapsed pane: its stored size
  *  is what it returns to once it holds a child again. */
-function storeWrites(
-  store: unknown,
+function placementWrites(
+  store: Pick<Store, 'getNodeTruth'>,
   items: LayoutItem[],
   writes: ReadonlyMap<string, number>,
   cfg: StripConfig,
   axis: 'x' | 'y',
   usableMain: number,
-): void {
+) {
   const held = new Set(items.filter((it) => collapseOf(it) !== undefined).map((it) => it.id));
-  for (const [id, v] of toStored(items, writes, cfg, axis, usableMain)) {
-    if (!held.has(id)) writeStored(store, id, axis, v);
-  }
+  return [...toStored(items, writes, cfg, axis, usableMain)]
+    .filter(([id]) => !held.has(id))
+    .map(([id, value]) => ({ id: asNodeId(id), patch: storedPatch(store, id, axis, value) }));
 }
 
 /**
@@ -1349,8 +1351,7 @@ export const stripStrategy: LayoutStrategy<void, string> = {
       pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
       if (writes.size > 2)
         trace('layout', `strip: pinned ${writes.size - 2} panes beside ${childId}`);
-      storeWrites(store, placedItems, writes, cfg, axis, usableMain);
-      return;
+      return placementWrites(store, placedItems, writes, cfg, axis, usableMain);
     }
 
     const base = sizes[index] ?? 0;
@@ -1377,8 +1378,7 @@ export const stripStrategy: LayoutStrategy<void, string> = {
       const writes = new Map<string, number>([[after.id, to]]);
       pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
       trace('layout', `strip: seam after ${childId} moved ${from - to} by resizing ${after.id}`);
-      storeWrites(store, placedItems, writes, cfg, axis, usableMain);
-      return;
+      return placementWrites(store, placedItems, writes, cfg, axis, usableMain);
     }
 
     const min = effectiveMinAxis(item, axis);
@@ -1452,6 +1452,6 @@ export const stripStrategy: LayoutStrategy<void, string> = {
       pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
       trace('layout', `strip: ${childId} took ${next - base} from ${writes.size - 1} panes`);
     }
-    storeWrites(store, placedItems, writes, cfg, axis, usableMain);
+    return placementWrites(store, placedItems, writes, cfg, axis, usableMain);
   },
 };

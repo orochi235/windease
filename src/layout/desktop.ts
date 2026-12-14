@@ -454,7 +454,7 @@ type DispatchContext = Parameters<NonNullable<LayoutStrategy['dispatchAffordance
 
 /** Moves one or two sides of a window within {@link edgeRange}, writing
  *  `placement.size` and, for the left and top sides, `x` / `y`. */
-function resizeWindow(ctx: DispatchContext, windows: readonly LayoutItem[]): void {
+function resizeWindow(ctx: DispatchContext, windows: readonly LayoutItem[]) {
   const { event, store, container } = ctx;
   const rest = event.affordanceId.slice(DESKTOP_RESIZE_PREFIX.length);
   const cut = rest.indexOf(':');
@@ -509,7 +509,7 @@ function resizeWindow(ctx: DispatchContext, windows: readonly LayoutItem[]): voi
     'layout',
     `desktop: ${id} resized from ${edge} to ${next.w}x${next.h} at ${next.x},${next.y}`,
   );
-  store.patchPlacement(id, patch);
+  return [{ id, patch }];
 }
 
 /**
@@ -680,8 +680,7 @@ export function desktopStrategy<TInner>(
     dispatchAffordance(ctx) {
       const { event, affordance, store } = ctx;
       if (!isOwnAffordance(event.affordanceId)) {
-        fwd.dispatchAffordance?.(ctx);
-        return;
+        return fwd.dispatchAffordance?.(ctx);
       }
       if (parseControl(event.affordanceId)) {
         if (event.kind !== 'click') return;
@@ -690,13 +689,11 @@ export function desktopStrategy<TInner>(
           placeWindows(windows, ctx.options as DesktopConfig, ctx.container).windows.find(
             (p) => p.item.id === id,
           )?.rect;
-        dispatchControl(store, event.affordanceId, shown, ctx.container);
-        return;
+        return dispatchControl(store, event.affordanceId, shown, ctx.container);
       }
       if (event.kind !== 'drag') return;
       if (event.affordanceId.startsWith(DESKTOP_RESIZE_PREFIX)) {
-        resizeWindow(ctx, layers(ctx.items, ctx.options, hasInner).windows);
-        return;
+        return resizeWindow(ctx, layers(ctx.items, ctx.options, hasInner).windows);
       }
       const id = asNodeId(event.affordanceId.slice(DESKTOP_DRAG_PREFIX.length));
       if (store.isLocked(id, 'move')) {
@@ -721,7 +718,7 @@ export function desktopStrategy<TInner>(
         next = clampWindow(next, { w: size.w, h }, ctx.container, cfg.clamp, band);
       }
       trace('layout', `desktop: ${id} dragged to ${next.x},${next.y}`);
-      store.patchPlacement(id, unzoom ? { ...unzoom.patch, ...next } : next);
+      return [{ id, patch: unzoom ? { ...unzoom.patch, ...next } : next }];
     },
 
     float: {

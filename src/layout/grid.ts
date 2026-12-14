@@ -1447,10 +1447,10 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     }
     if (next === current) return;
 
-    const existing = (store.getNode(childId as never)?.membership?.placement?.span ?? {}) as {
+    const existing = (store.getNodeTruth(childId as never)?.membership?.placement?.span ?? {}) as {
       cols?: number;
       rows?: number;
     };
-    store.patchPlacement(childId as never, { span: { ...existing, [axis]: next } });
+    return [{ id: childId as never, patch: { span: { ...existing, [axis]: next } } }];
   },
 };

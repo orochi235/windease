@@ -5,6 +5,7 @@ import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { Affordance, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { desktopStrategy } from './desktop.js';
 import { shelfStrategy } from './shelf.js';
 
@@ -57,7 +58,7 @@ function harness(inner?: Inner) {
     return aff;
   };
   const drag = (s: Store, id: string, dx: number, dy: number) =>
-    strategy.dispatchAffordance?.({
+    dispatchStrategyAffordance(strategy, {
       event: { affordanceId: id, kind: 'drag', payload: { dx, dy } },
       affordance: affordance(s, id),
       store: s,
@@ -493,7 +494,7 @@ describe('desktop iconFrom', () => {
       const s = desktopStrategy(seamy('horizontal'));
       const items = [icon('i1')];
       const shown = run(items, options, seamy('horizontal')).affordances[0]!;
-      s.dispatchAffordance?.({
+      dispatchStrategyAffordance(s, {
         event: { affordanceId: 'seamy:seam', kind: 'drag', payload: { dx: 8 } },
         affordance: shown,
         store: desktop(options, []),
@@ -553,7 +554,7 @@ describe('desktop iconFrom', () => {
         payload: { dx: 5, dy: -3, point: { x: 395, y: 290 } },
       };
       const store = desktop(options, []);
-      s.dispatchAffordance?.({
+      dispatchStrategyAffordance(s, {
         event,
         affordance: {
           id: 'spy:seam',

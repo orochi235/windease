@@ -26,6 +26,7 @@ import {
 } from '../nuts/overlap-scenarios.js';
 import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
 import type { Store } from '../store.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 
 const DESKTOP_PRESETS = PRESETS.filter((p) => p.mechanics.strategy?.startsWith('desktop'));
 
@@ -82,7 +83,7 @@ function dispatch(
   );
   if (!affordance) throw new Error(`no affordance ${affordanceId}`);
   const strategy = OVERLAP_STRATEGIES[preset.mechanics.strategy!]!;
-  strategy.dispatchAffordance!({
+  dispatchStrategyAffordance(strategy, {
     event: { affordanceId, ...event },
     affordance,
     store,

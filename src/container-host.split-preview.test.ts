@@ -81,19 +81,19 @@ describe('ContainerHost split preview', () => {
       build('other'),
       new Map([['other', stripStrategy as never]]) as StrategyRegistry,
     );
+    const normal = h.layout().placements;
     h.setPreview(splitOntoB);
     const { placements, isPreview } = h.layout();
-    expect(placements.get(B)).toEqual({ x: 0, y: 0, z: 0, w: 200, h: 100 });
-    expect(placements.has(A)).toBe(false);
+    expect(placements).toEqual(normal);
     expect(isPreview).toBe(false);
   });
 
   it('leaves placements alone when the onto-child was not placed', () => {
     const h = host(build());
+    const normal = h.layout().placements;
     h.setPreview({ ...splitOntoB, split: { ...splitOntoB.split!, ontoId: 'nope' } });
     const { placements, isPreview } = h.layout();
-    expect(placements.get(B)).toEqual({ x: 0, y: 0, z: 0, w: 200, h: 100 });
-    expect(placements.has(A)).toBe(false);
+    expect(placements).toEqual(normal);
     expect(isPreview).toBe(false);
   });
 

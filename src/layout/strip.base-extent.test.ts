@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { stripStrategy } from './strip.js';
 
 const CONTAINER = { w: 600, h: 50 };
@@ -30,7 +31,7 @@ function drag(
   dx: number,
   options: Record<string, unknown>,
 ) {
-  stripStrategy.dispatchAffordance?.({
+  dispatchStrategyAffordance(stripStrategy, {
     event: { affordanceId: `resize-x-${childId}`, kind: 'drag', payload: { dx, dy: 0 } },
     affordance: {
       id: `resize-x-${childId}`,

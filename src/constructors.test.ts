@@ -208,4 +208,10 @@ describe('createNode', () => {
     expect(node.order).toBeUndefined();
     expect(node.membership).toBeUndefined();
   });
+
+  it('rejects placement on a root even for untyped callers', () => {
+    const input = { id: asNodeId('root'), placement: { tag: 'root' } };
+    // @ts-expect-error Roots have no membership placement.
+    expect(() => createNode(input)).toThrow(/requires a parentId/);
+  });
 });
