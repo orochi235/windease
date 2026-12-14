@@ -80,6 +80,28 @@ describe('DragController', () => {
     expect(c.state()).toBeNull();
   });
 
+  it('leaves a newer natural size registration with the same reader intact', () => {
+    const s = buildStore();
+    const source = asNodeId('z1');
+    const dest = asNodeId('z2');
+    const pane = asNodeId('p');
+    s.showNode(pane);
+    s.setHints(pane, { sizing: { w: 'content' } });
+    const c = new DragController(s);
+    const read = () => ({ w: 100, h: 50 });
+    const old = c.registerNaturalSizeReader(source, read);
+    c.registerNaturalSizeReader(source, read);
+    old();
+    old();
+    c.registerDropTarget(dest, makeFakeElement(0, 0, 200, 200), {
+      acceptPolicy: ({ items }) =>
+        items.some(({ id, natural }) => id === pane && natural?.w === 100),
+    });
+    c.tryBegin(pane);
+    expect(c.collapseDrag()?.accepts(dest)).toBe(true);
+    c.cancel();
+  });
+
   it('keeps the client viewport clipping through an additional policy layer', async () => {
     const controller = new DragController(buildStore());
     const node = asNodeId('p');

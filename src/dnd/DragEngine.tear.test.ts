@@ -6,7 +6,9 @@ import {
   type FloatingState,
   floatingStrategy,
   type LayoutStrategy,
+  type NodeId,
   type Rect,
+  type Size,
   Store,
   stackStrategy,
   stripStrategy,
@@ -34,6 +36,8 @@ interface Setup {
   newStackConfig?: Record<string, unknown>;
   stackLayout?: typeof stackStrategy.layout;
   floatStrategy?: LayoutStrategy<unknown, string, unknown>;
+  stackBounds?: (() => Rect) | false;
+  naturalSizeOf?: (parentId: NodeId, childId: NodeId) => Size | undefined;
 }
 
 /** root → stack → a, b; the stack docked at the root's left edge. */
@@ -44,6 +48,8 @@ function setup({
   newStackConfig,
   stackLayout,
   floatStrategy,
+  stackBounds = () => STACK_BOX,
+  naturalSizeOf,
 }: Setup = {}) {
   const s = new Store();
   s.registerNode(
@@ -66,6 +72,7 @@ function setup({
     s.showNode(id(t));
   }
   const e = new DragEngine(s, {
+    ...(naturalSizeOf ? { naturalSizeOf } : {}),
     ...(newStackConfig ? { stackConfig: newStackConfig } : {}),
     getStrategy: (sid) => {
       if (sid === root && floatStrategy) return floatStrategy;
@@ -75,11 +82,13 @@ function setup({
   });
   // The stack is inside the root, so it claims its own box.
   e.addDropTarget(ROOT, { bounds: () => ROOT_BOX, depth: () => 1 });
-  e.addDropTarget(STACK, {
-    bounds: () => STACK_BOX,
-    depth: () => 2,
-    getInsertionIndex: () => 0,
-  });
+  if (stackBounds) {
+    e.addDropTarget(STACK, {
+      bounds: stackBounds,
+      depth: () => 2,
+      getInsertionIndex: () => 0,
+    });
+  }
   return { s, e };
 }
 
@@ -106,6 +115,62 @@ describe('DragEngine — tear: float', () => {
     expect(e.tryBegin(id('b'))).toBe(true);
     e.updateHoverByPoint(500, 190);
     expect(stackLayout).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes the measured tear size when the stack resizes before release', () => {
+    let width = STACK_BOX.w;
+    const { s, e } = setup({ stackBounds: () => ({ ...STACK_BOX, w: width }) });
+    expect(e.tryBegin(id('a'))).toBe(true);
+    e.updateHoverByPoint(550, 200);
+    width = 350;
+    e.drop();
+    expect(s.getNodeTruth(id('a'))?.hints?.preferredSize).toEqual({ w: 342, h: 268 });
+  });
+
+  it('uses the current configured size for cursorless admission and release', () => {
+    const { s, e } = setup({ stackBounds: false, stackConfig: { tear: 'float' } });
+    expect(e.tryBegin(id('a'))).toBe(true);
+    expect(e.collapseDrag()?.accepts(ROOT)).toBe(false);
+    s.updateContainerConfig(STACK, { tearSize: { w: 210, h: 110 } });
+    expect(e.collapseDrag()?.accepts(ROOT)).toBe(true);
+    e.updateHoverByPoint(550, 200);
+    s.updateContainerConfig(STACK, { tearSize: { w: 310, h: 120 } });
+    e.drop();
+    expect(s.getNodeTruth(id('a'))?.hints?.preferredSize).toEqual({ w: 310, h: 120 });
+  });
+
+  it('falls back to measured content for a tab without registered stack bounds', () => {
+    const size = { w: 180, h: 95 };
+    const { s, e } = setup({
+      stackBounds: false,
+      naturalSizeOf: (parent, child) => (parent === STACK && child === 'a' ? size : undefined),
+    });
+    s.setHints(id('a'), { sizing: { w: 'content' } });
+    e.tryBegin(id('a'));
+    e.updateHoverByPoint(550, 200);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getNodeTruth(id('a'))?.hints?.preferredSize).toEqual(size);
+  });
+
+  it('gives the strategy placement state projected by its float hook', () => {
+    const floatStrategy: LayoutStrategy<unknown> = {
+      name: 'reserved area',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      float: {
+        keys: [],
+        place: ({ at }) => ({ placement: {}, state: at.x }),
+      },
+      canAccept: (_items, _options, context) => Number(context?.state) >= 300,
+    };
+    const { s, e } = setup({ floatStrategy });
+    e.tryBegin(id('a'));
+    e.updateHoverByPoint(350, 200);
+    expect(e.state()?.hover?.accepted).toBe(false);
+    e.updateHoverByPoint(450, 200);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getContainerState(ROOT)).toBe(350);
   });
 
   it('refuses an explicitly closed destination before laying out the source', () => {

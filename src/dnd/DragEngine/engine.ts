@@ -7,7 +7,7 @@ import { trace } from '../../trace.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
 import { checkAccept } from './accept/check.js';
 import { commitDrop, createIdMaker, type GroupMakers } from './commit/drop.js';
-import { tornSize } from './commit/tear.js';
+import { tearSizeReader } from './commit/tear.js';
 import { sameCandidate, traceHover, withHover } from './hover.js';
 import { immediate, SampleQueue } from './samples.js';
 import { candidateFor, hitTargetAt, mergedTarget, scrollStepFor } from './targets.js';
@@ -43,6 +43,7 @@ export class DragEngine {
   private autoScrolling = false;
   private lastSample: Point | null = null;
   private scrollTargetId: NodeId | undefined;
+  private emission = 0;
   private readTearSize: (() => Size | undefined) | undefined;
 
   constructor(
@@ -191,14 +192,14 @@ export class DragEngine {
       onEnd: () => this.clear(),
     });
     if (!gesture.begin()) return false;
-    let size: { value: Size | undefined } | undefined;
-    this.readTearSize = () => {
-      size ??= { value: tornSize(this.world, sourceId) };
-      return size.value;
-    };
+    this.readTearSize = tearSizeReader(this.world, sourceId);
     this.gesture = gesture;
     this.lastSample = cursor ?? null;
-    this.active = { draggingId: sourceId, cursor: cursor ?? { x: 0, y: 0 }, hover: null };
+    this.active = {
+      draggingId: sourceId,
+      cursor: cursor ? { ...cursor } : { x: 0, y: 0 },
+      hover: null,
+    };
     this.inFlight = {
       ids: [sourceId],
       accepts: (targetId) =>
@@ -357,9 +358,12 @@ export class DragEngine {
   }
 
   private emit(): void {
+    const emission = ++this.emission;
+    const state = this.active;
     for (const fn of this.listeners) {
+      if (emission !== this.emission) return;
       try {
-        fn(this.active);
+        fn(state);
       } catch (err) {
         trace('dnd', `drag state subscriber failed: ${err}`);
       }

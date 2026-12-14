@@ -381,6 +381,54 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(s.getNode(asNodeId('p'))?.lifecycle.state).toBe('hidden');
   });
 
+  it('counts only surviving groups when a source branch auto-prunes', () => {
+    const s = fullStore();
+    const source = asNodeId('p');
+    const destination = asNodeId('z2');
+    const wrapper = asNodeId('wrapper');
+    const inner = asNodeId('inner');
+    s.unregisterNode(asNodeId('b'));
+    for (const [id, parentId] of [
+      [wrapper, destination],
+      [inner, wrapper],
+    ] as const) {
+      s.registerNode(
+        createNode({
+          id,
+          parentId,
+          container: { strategyId: 'exactly-two', config: {}, autoPrune: true },
+        }),
+      );
+      s.showNode(id);
+    }
+    s.moveNode(source, inner);
+    s.updateContainerConfig(destination, { accepts: { max: 2 } });
+    const e = engineWith(s, {});
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getNodeTruth(destination)?.container?.childOrder).toEqual(['a', source]);
+    expect(s.getNodeTruth(wrapper)).toBeUndefined();
+  });
+
+  it('includes measured destination children in the placement policy', () => {
+    const s = fullStore();
+    const destination = asNodeId('z2');
+    s.setHints(asNodeId('a'), { sizing: { w: 'content' } });
+    const e = new DragEngine(s, {
+      naturalSizeOf: (parent, child) =>
+        parent === destination && child === 'a' ? { w: 120, h: 60 } : undefined,
+    });
+    e.addDropTarget(
+      destination,
+      at(SQUARE, {
+        acceptPolicy: ({ items }) => items.every(({ natural }) => !natural || natural.w <= 100),
+      }),
+    );
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(false);
+  });
+
   it('leaves out hidden children, as layout does', () => {
     const s = spannedStore();
     s.hideNode(asNodeId('b'));
@@ -442,7 +490,7 @@ describe('DragEngine — wrap drops', () => {
     expect(accepted).toBe(false);
   });
 
-  it('checks the inner stack capacity when an outer resolver names one of its tabs', () => {
+  it('lets the hovered policy refuse a structural drop into a nested container', () => {
     const s = fullStore();
     const inner = asNodeId('inner');
     s.registerNode(
@@ -459,10 +507,14 @@ describe('DragEngine — wrap drops', () => {
       getDropIntent: () => ({ kind: 'stack', ontoId: 'a' }),
       acceptPolicy: outerPolicy,
     });
-    expect(e.state()?.hover?.accepted).toBe(true);
+    expect(e.state()?.hover?.accepted).toBe(false);
     e.drop();
-    expect(s.getParent(asNodeId('p'))?.id).toBe(inner);
-    expect(outerPolicy).not.toHaveBeenCalled();
+    expect(s.getParent(asNodeId('p'))?.id).toBe('z1');
+    expect(outerPolicy).toHaveBeenCalledWith({
+      items: [expect.objectContaining({ id: 'b' }), expect.objectContaining({ id: inner })],
+      options: {},
+      sourceId: 'p',
+    });
   });
 
   it('accepts.max counts a wrap drop as no new child', () => {

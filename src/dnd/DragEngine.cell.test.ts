@@ -67,6 +67,17 @@ describe('DragEngine — a drop onto an empty grid cell', () => {
     expect(rec.of('transaction.begin')).toEqual([{ label: 'drop to cell' }]);
   });
 
+  it('keeps the armed cell independent of a release hover subscriber', () => {
+    const s = build();
+    const engine = dropOnCell(s, 'p');
+    engine.subscribe((state) => {
+      const intent = state?.hover?.intent;
+      if (intent?.kind === 'cell') intent.cell.col += 1;
+    });
+    engine.drop({ x: 51, y: 50 });
+    expect(s.getPlacement(asNodeId('p')).cell).toEqual(CELL);
+  });
+
   it('honors strategy acceptance for a new cell in the current parent', () => {
     const s = build();
     const engine = dropOnCell(s, 'a', {

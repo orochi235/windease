@@ -525,6 +525,25 @@ describe('DragEngine — drop re-checks the verdict', () => {
     expect(s.getContainerView(asNodeId('z1'))?.childOrder).toEqual(['p']);
   });
 
+  it('delivers reentrant cancellation and replacement only once', () => {
+    const s = buildStore();
+    panel(s, 'replacement', 'z1');
+    const e = new DragEngine(s);
+    e.addDropTarget(asNodeId('z2'), at(SQUARE));
+    e.tryBegin(asNodeId('p'));
+    e.subscribe((state) => {
+      if (state?.hover) e.cancel();
+      else if (state === null) e.tryBegin(asNodeId('replacement'));
+    });
+    const notified = vi.fn();
+    e.subscribe(notified);
+    e.updateHoverByPoint(50, 50);
+    expect(notified).toHaveBeenCalledTimes(1);
+    expect(notified).toHaveBeenLastCalledWith(
+      expect.objectContaining({ draggingId: 'replacement', hover: null }),
+    );
+  });
+
   it('refuses a drop the target stopped accepting since the last sample', () => {
     const log = captureTrace('dnd');
     const s = buildStore();

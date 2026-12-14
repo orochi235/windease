@@ -40,7 +40,7 @@ export function acceptsConfigAdmits({
   if (typeof accepts !== 'object') return true;
   const { kinds, max } = accepts as Exclude<AcceptsConfig, false | 'tear'>;
   if (Array.isArray(kinds)) {
-    const kind = store.getNode(draggingId)?.kind;
+    const kind = store.getNodeTruth(draggingId)?.kind;
     if (kind === undefined || !kinds.includes(kind)) {
       trace(
         'dnd',

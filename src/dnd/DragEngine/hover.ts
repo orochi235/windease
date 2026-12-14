@@ -40,18 +40,21 @@ export function withHover(
   hover: NonNullable<DragState['hover']> | null,
   cursor: Point,
 ): DragState | null {
+  const intent = hover?.intent;
   const next: DragState['hover'] = hover
     ? {
         targetId: hover.targetId,
         accepted: hover.accepted,
         ...(hover.insertIndex !== undefined ? { insertIndex: hover.insertIndex } : {}),
-        ...(hover.intent !== undefined ? { intent: hover.intent } : {}),
+        ...(intent?.kind === 'cell'
+          ? { intent: { ...intent, cell: { ...intent.cell } } }
+          : intent && { intent: { ...intent } }),
         ...(hover.tear ? { tear: true as const } : {}),
       }
     : null;
   const cursorChanged = active.cursor.x !== cursor.x || active.cursor.y !== cursor.y;
   if (sameHover(active.hover, next) && !cursorChanged) return null;
-  return { ...active, cursor, hover: next };
+  return { ...active, cursor: { ...cursor }, hover: next };
 }
 
 export function traceHover(

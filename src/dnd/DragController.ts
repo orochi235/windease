@@ -143,7 +143,7 @@ export class DragController {
    *  net ignores every other pointer's release. */
   private pointerId: number | undefined;
   private targetWindow: Window | null | undefined;
-  private readonly naturalReaders = new Map<NodeId, ((id: NodeId) => Size | undefined)[]>();
+  private readonly naturalReaders = new Map<NodeId, { read: (id: NodeId) => Size | undefined }[]>();
 
   constructor(
     store: Store,
@@ -153,7 +153,7 @@ export class DragController {
   ) {
     const options: DragEngineOptions = {
       schedule: rafScheduler,
-      naturalSizeOf: (parentId, id) => this.naturalReaders.get(parentId)?.at(-1)?.(id),
+      naturalSizeOf: (parentId, id) => this.naturalReaders.get(parentId)?.at(-1)?.read(id),
     };
     this.splitConfig = splitConfig;
     if (getStrategy) options.getStrategy = getStrategy;
@@ -195,9 +195,10 @@ export class DragController {
   registerNaturalSizeReader(parentId: NodeId, read: (id: NodeId) => Size | undefined): () => void {
     const readers = this.naturalReaders.get(parentId) ?? [];
     this.naturalReaders.set(parentId, readers);
-    readers.push(read);
+    const registration = { read };
+    readers.push(registration);
     return () => {
-      const index = readers.indexOf(read);
+      const index = readers.indexOf(registration);
       if (index !== -1) readers.splice(index, 1);
       if (readers.length === 0 && this.naturalReaders.get(parentId) === readers) {
         this.naturalReaders.delete(parentId);

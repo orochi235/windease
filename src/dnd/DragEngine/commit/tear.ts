@@ -1,6 +1,6 @@
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
-import type { Size } from '../../../layout-types.js';
-import type { NodeId } from '../../../node.js';
+import type { LayoutStrategy, Size } from '../../../layout-types.js';
+import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { containerStateFor, type FloatInput, floatNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { toLayoutDelta, toLocalPoint } from '../../../view.js';
@@ -36,26 +36,33 @@ export function tearInputAt(
   targetId: NodeId,
   cursor?: Point,
 ): FloatInput | undefined {
-  if (!cursor) return { at: { x: 0, y: 0 } };
   const target = world.dropTargets.get(targetId);
   const frame = layoutFrame(target);
-  if (!frame) return undefined;
-  const { box, scale, container } = frame;
-  const at =
-    target?.contentPoint?.(cursor) ??
-    (scale
-      ? toLocalPoint(
-          cursor,
-          {
-            x: scale.x < 0 ? box.x + box.w : box.x,
-            y: scale.y < 0 ? box.y + box.h : box.y,
-          },
-          scale,
-        )
-      : { x: cursor.x - box.x, y: cursor.y - box.y });
+  if (cursor && !frame) return undefined;
   const size = world.readTearSize();
   const from = sourceFloatStrategy(world, draggingId, targetId);
-  return { at, container, ...(size ? { size } : {}), ...(from ? { from } : {}) };
+  let at = { x: 0, y: 0 };
+  if (cursor && frame) {
+    const { box, scale } = frame;
+    at =
+      target?.contentPoint?.(cursor) ??
+      (scale
+        ? toLocalPoint(
+            cursor,
+            {
+              x: scale.x < 0 ? box.x + box.w : box.x,
+              y: scale.y < 0 ? box.y + box.h : box.y,
+            },
+            scale,
+          )
+        : { x: cursor.x - box.x, y: cursor.y - box.y });
+  }
+  return {
+    at,
+    ...(frame ? { container: frame.container } : {}),
+    ...(size ? { size } : {}),
+    ...(from ? { from } : {}),
+  };
 }
 
 function layoutFrame(target: DropTarget | undefined) {
@@ -66,34 +73,69 @@ function layoutFrame(target: DropTarget | undefined) {
   return { box, scale, container: { w: Math.abs(extent.dx), h: Math.abs(extent.dy) } };
 }
 
-/**
- * The size a torn-out tab floats at: the stack's `tearSize`, else the rect
- * the stack's strategy gives its body at the stack's registered bounds.
- * Undefined when the stack has neither, which leaves the node's hints alone.
- */
-export function tornSize(world: DropWorld, draggingId: NodeId): Size | undefined {
+/** Reuse a stack's body layout while its measured inputs are current. */
+export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size | undefined {
   const { store } = world;
-  const stackId = store.getNodeTruth(draggingId)?.membership?.parentId;
-  const container = stackId === undefined ? undefined : store.getNodeTruth(stackId)?.container;
-  if (stackId === undefined || !container) return undefined;
-  const config = (container.config ?? {}) as Record<string, unknown>;
-  const fixed = config.tearSize as Partial<Size> | undefined;
-  if (typeof fixed?.w === 'number' && typeof fixed.h === 'number' && fixed.w > 0 && fixed.h > 0) {
-    return { w: fixed.w, h: fixed.h };
-  }
-  const frame = layoutFrame(world.dropTargets.get(stackId));
-  const strategy = world.getStrategy?.(container.strategyId);
-  if (!frame || !strategy) return undefined;
-  const items = store
-    .getChildren(stackId)
-    .filter((c) => c.lifecycle.state === 'visible')
-    .map(nodeToLayoutItem);
-  const { placements } = strategy.layout({
-    items,
-    container: frame.container,
-    state: containerStateFor(store, stackId, strategy, { items, options: config }),
-    options: config,
-  });
-  const body = placements.get(draggingId) ?? placements.values().next().value;
-  return body && body.w > 0 && body.h > 0 ? { w: body.w, h: body.h } : undefined;
+  let previous:
+    | {
+        container: ContainerCap;
+        extent: Size;
+        layout: LayoutStrategy<unknown>['layout'];
+        initialState: LayoutStrategy<unknown>['initialState'];
+        children: readonly Node[];
+        size: Size | undefined;
+      }
+    | undefined;
+
+  return () => {
+    const source = store.getNodeTruth(draggingId);
+    const stackId = source?.membership?.parentId;
+    const container = stackId === undefined ? undefined : store.getNodeTruth(stackId)?.container;
+    if (stackId === undefined || !container) return undefined;
+    const config = (container.config ?? {}) as Record<string, unknown>;
+    const fixed = config.tearSize as Partial<Size> | undefined;
+    if (typeof fixed?.w === 'number' && typeof fixed.h === 'number' && fixed.w > 0 && fixed.h > 0) {
+      return { w: fixed.w, h: fixed.h };
+    }
+    const frame = layoutFrame(world.dropTargets.get(stackId));
+    const strategy = world.getStrategy?.(container.strategyId);
+    if (frame && strategy) {
+      const extent = frame.container;
+      const children = store
+        .getChildren(stackId)
+        .filter((child) => child.lifecycle.state === 'visible');
+      if (
+        previous?.container !== container ||
+        previous.extent.w !== extent.w ||
+        previous.extent.h !== extent.h ||
+        previous.layout !== strategy.layout ||
+        previous.initialState !== strategy.initialState ||
+        previous.children.length !== children.length ||
+        children.some((child, i) => previous?.children[i] !== child)
+      ) {
+        const items = children.map(nodeToLayoutItem);
+        const { placements } = strategy.layout({
+          items,
+          container: extent,
+          state: containerStateFor(store, stackId, strategy, { items, options: config }),
+          options: config,
+        });
+        const body = placements.get(draggingId) ?? placements.values().next().value;
+        previous = {
+          container,
+          extent,
+          layout: strategy.layout,
+          initialState: strategy.initialState,
+          children,
+          size: body && body.w > 0 && body.h > 0 ? { w: body.w, h: body.h } : undefined,
+        };
+      }
+      if (previous.size) return previous.size;
+    }
+    if (source?.hints?.sizing) {
+      const measured = world.naturalSizeOf?.(stackId, draggingId);
+      if (measured && measured.w > 0 && measured.h > 0) return measured;
+    }
+    return undefined;
+  };
 }
