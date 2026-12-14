@@ -77,6 +77,39 @@
    "at": "2026-12-14T20:41:18.941Z",
    "matcher": "claude-opus-5-5",
    "findings": 10
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.46374290000000007,
+   "minutes": 2.13785,
+   "at": "2026-12-14T21:49:16.111Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.5739920000000001,
+   "minutes": 3.0521333333333334,
+   "at": "2026-12-14T21:52:19.503Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.5218437,
+   "minutes": 2.9151333333333334,
+   "at": "2026-12-14T21:55:14.594Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
   }
  ],
  "defects": [
@@ -262,11 +295,13 @@
    "cause": "release rechecks a cached candidate rather than resolving current geometry",
    "confidence": "sure",
    "sightings": [
-    2
+    2,
+    9
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     9
     ]
    },
    "carried": {
@@ -568,12 +603,14 @@
    "confidence": "sure",
    "sightings": [
     2,
-    4
+    4,
+    7
    ],
    "sources": {
     "codex": [
      2,
-     4
+     4,
+     7
     ]
    },
    "carried": {
@@ -884,12 +921,14 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    2
+    2,
+    8
    ],
    "sources": {
     "codex": [
      1,
-     2
+     2,
+     8
     ]
    },
    "fix": [
@@ -1046,18 +1085,20 @@
     "src/tear.ts",
     "src/dnd/DragEngine/accept/check.ts"
    ],
-   "size": "function",
+   "size": "design",
    "cause": "dock release patch validated after reparenting",
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
     1,
-    2
+    2,
+    9
    ],
    "sources": {
     "codex": [
      1,
-     2
+     2,
+     9
     ]
    }
   },
@@ -1325,12 +1366,16 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    6
+    6,
+    7,
+    8
    ],
    "sources": {
     "codex": [
      4,
-     6
+     6,
+     7,
+     8
     ]
    }
   },
@@ -1441,7 +1486,8 @@
    "scenario": "Tear a tab out to a floating container, then drag it back into a tear-enabled stack whose host uses onChildOrderChange. The hover policy sees restored preferredSize and cleared floating and sizeRecord keys. The drop only sends an order callback. If the host commits the requested move as documented, the tab still carries the floating keys and torn size. The hover should either refuse this operation as it does other unsupported controlled drops or the controlled path should carry the dock cleanup through to commit.",
    "fix": [
     "src/dnd/DragEngine/accept/check.ts",
-    "src/dnd/controlledOrder.ts"
+    "src/dnd/controlledOrder.ts",
+    "src/dnd/DragEngine/commit/drop.ts"
    ],
    "size": "design",
    "cause": "ordinary dock uses a specialized projection but falls through to order-only control",
@@ -1449,12 +1495,18 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    6
+    6,
+    7,
+    8,
+    9
    ],
    "sources": {
     "codex": [
      4,
-     6
+     6,
+     7,
+     8,
+     9
     ]
    }
   },
@@ -1651,6 +1703,257 @@
      6
     ]
    }
+  },
+  {
+   "id": "D68",
+   "claim": "Capacity checks count a source group that will be auto-pruned as a surviving child of the destination",
+   "where": "src/dnd/DragEngine/accept/prospective.ts:24 (prospectiveItems)",
+   "severity": "medium",
+   "scenario": "A destination with accepts.max set to 2 contains a regular pane and an autoPrune group with one pane. Drag the group's last pane into the destination beside the regular pane. The prospective list counts three children and rejects the drop. The move would remove the emptied group and finish with two children.",
+   "size": "function",
+   "cause": "destination projection omits source ancestors removed by the move",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ]
+  },
+  {
+   "id": "D69",
+   "claim": "A tear uses the stack size cached at the first hover, so a resize after that gives the wrong size",
+   "where": "src/dnd/DragEngine/engine.ts:195 (tryBegin)",
+   "severity": "medium",
+   "scenario": "Hover a tear destination when the stack body is 300px wide, then resize the containing workspace before releasing. The release samples the new target geometry but still writes a 300px preferred width. Changing tearSize during the same drag is ignored too. Release should size the float from the current stack or current tearSize.",
+   "fix": [
+    "src/dnd/DragEngine/commit/tear.ts"
+   ],
+   "size": "function",
+   "cause": "tear size cache lasts for the whole drag",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "A structural intent can drop even when the hovered target explicitly refuses it",
+   "where": "src/dnd/DragEngine/accept/check.ts:38 (checkAccept)",
+   "severity": "medium",
+   "scenario": "An outer drop target exposes a split handle for a pane inside a nested container and registers an acceptPolicy that refuses the drop. Its resolver returns that pane's ID. Acceptance switches to the pane's actual parent and calls only that parent's policy. With no policy there, the split can commit even when the hovered target's policy returns false.",
+   "size": "function",
+   "cause": "structural destination replaces the policy registration as well as the store destination",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "Acceptance checks leave out the measured sizes of the destination's existing children",
+   "where": "src/dnd/DragEngine/accept/prospective.ts:47 (prospectiveItems)",
+   "severity": "medium",
+   "scenario": "A host uses hints.sizing: { w: 'content' } and an acceptPolicy that sums measured widths to decide whether another pane fits. Existing destination panes have measured widths in the registered natural-size reader, yet only the dragged pane receives natural in the policy's input. The policy can admit a pane that will not fit beside the measured incumbents.",
+   "size": "function",
+   "cause": "natural size reads are scoped to the dragged item",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ]
+  },
+  {
+   "id": "D72",
+   "claim": "Calling a natural-size reader's teardown can remove a different live registration",
+   "where": "src/dnd/DragController.ts:195 (registerNaturalSizeReader)",
+   "severity": "low",
+   "scenario": "Register a shared reader for a parent, register a replacement using the same callback, and call the first teardown from two cleanup paths. Its second invocation removes the replacement, so a content-sized source loses its measurement when a floating strategy checks the drop.",
+   "size": "function",
+   "cause": "teardown identifies a callback instead of its registration",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "src/dnd/DragController.ts"
+   ]
+  },
+  {
+   "id": "D73",
+   "claim": "The acceptance query run without a cursor ignores the stack's configured tear size",
+   "where": "src/dnd/DragEngine/commit/tear.ts:39 (tearInputAt)",
+   "severity": "medium",
+   "scenario": "A tab without preferredSize sits in a tear-enabled stack with tearSize set, below floatingStrategy(stripStrategy). The host asks collapseDrag().accepts for the floating ancestor before sampling a cursor. The early return drops tearSize, so floatingStrategy.canAccept sees a 0×0 incoming item and says no. The same tab hovering that ancestor is accepted with the configured size.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "function",
+   "cause": "cursorless fallback skips size projection along with geometry",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "A measured tab cannot be torn out when its source stack has no registered bounds",
+   "where": "src/dnd/DragEngine/accept/prospective.ts:49 (prospectiveItems)",
+   "severity": "medium",
+   "scenario": "A headless host registers its floatingStrategy(stripStrategy) ancestor as a target and supplies naturalSizeOf for a tab using hints.sizing. Its source stack exposes no drop target and specifies no tearSize. The projection suppresses the tab's measurement, so floatingStrategy.canAccept rejects it as 0×0 even though the host has a usable size. An ordinary incoming floating item gets the same measurement.",
+   "fix": [
+    "src/dnd/DragEngine/commit/tear.ts"
+   ],
+   "size": "function",
+   "cause": "natural size is discarded on every tear without a fallback when no tear size can be derived",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "Filtering by drag kind can use an out-of-date kind when the drag is released",
+   "where": "src/dnd/DragEngine/accept/check.ts:139 (checkTargetPolicy)",
+   "severity": "medium",
+   "scenario": "With store publish throttling enabled, change the dragged node's kind from panel to a disallowed kind and release before publication. The destination's accepts.kinds still reads the published panel kind while the rest of the acceptance path uses truth, so the disallowed node can be moved in.",
+   "fix": [
+    "src/dnd/acceptsConfig.ts"
+   ],
+   "size": "line",
+   "cause": "the kind admission helper reads the published node",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "Cancelling a drag from inside a state notification and starting a new one can publish the replacement drag's state to subscribers twice",
+   "where": "src/dnd/DragEngine/engine.ts:359 (emit)",
+   "severity": "low",
+   "scenario": "A subscriber cancels on the first hover, as exercised by the release-sample test. A later subscriber receives null from the nested cancellation and again when the original emission resumes, because the original loop reads this.active again. Likewise, starting a replacement drag from an end subscriber delivers its start twice to later subscribers. Subsequent listeners should receive the replacement emission once.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "function",
+   "cause": "the notification loop continues after a nested state publication",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "Tear acceptance gives the destination strategy the old state instead of the state after the tear",
+   "where": "src/dnd/DragEngine/accept/check.ts:69 (checkAccept)",
+   "severity": "medium",
+   "scenario": "A custom floating strategy follows floatingStrategy by writing positions to container state, and its canAccept checks the proposed position against a reserved region. The float hook computes the new state with the landing position, but acceptance receives only projected placement and passes the current state to canAccept. Its decision can allow an illegal position or reject a valid one.",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "size": "function",
+   "cause": "float projection discards the strategy's returned state",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "A subscriber that mutates the published cell hover object also changes the intent the drop will commit",
+   "where": "src/dnd/DragEngine/hover.ts:48 (withHover)",
+   "severity": "low",
+   "scenario": "A drag-state subscriber passes the mutable hover.intent.cell object to a view model that increments the coordinates for a one-based grid label. If the release sample publishes a new hover before the next frame, that edit changes the candidate held by Gesture. A grid with room for both cells can accept and commit the edited cell even though the resolver picked the original one. Published drag state and the armed candidate need independent ownership.",
+   "fix": [
+    "src/dnd/DragEngine/hover.ts"
+   ],
+   "size": "function",
+   "cause": "the public hover shares its mutable intent with the armed candidate",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1696,7 +1999,7 @@
   "lines": 1914
  },
  "lines": 1171,
- "reviewAt": "901abb43d6c674b4184e196cc54da3bf32509563",
+ "reviewAt": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
  "fixMoves": [
   {
    "run": 38,
@@ -1710,6 +2013,24 @@
    "after": 6,
    "from": "ab395e81f3ce940aa26d56f5a2d8c64bf4c07caf",
    "to": "901abb43d6c674b4184e196cc54da3bf32509563",
+   "changed": true
+  },
+  {
+   "run": 117,
+   "after": 6,
+   "from": "901abb43d6c674b4184e196cc54da3bf32509563",
+   "to": "c370d59e14403b0ddf57b42aaed003189a138cb1",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D58",
+   "run": null,
+   "verdict": "fixed",
+   "after": 9,
+   "from": "c370d59e14403b0ddf57b42aaed003189a138cb1",
+   "to": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
    "changed": true
   }
  ]
