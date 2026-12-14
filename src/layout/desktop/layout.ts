@@ -162,10 +162,7 @@ export function composeDesktop<TInner>(
       : resizeAffordances(item, rect, container, cfg, resizeEdges(item, cfg));
     affordances.push(...resize);
     const cornerWidth = (edge: 'nw' | 'ne') =>
-      item.lock?.resize
-        ? 0
-        : (resize.find(({ id }) => id === `${DESKTOP_RESIZE_PREFIX}${edge}:${item.id}`)?.rect.w ??
-          0);
+      resize.find(({ id }) => id === `${DESKTOP_RESIZE_PREFIX}${edge}:${item.id}`)?.rect.w ?? 0;
     const controls = controlAffordances(
       item,
       rect,

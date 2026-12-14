@@ -359,8 +359,18 @@ describe('desktop resize', () => {
 
   it('refuses to resize a window whose lock forbids resizing', () => {
     const s = desktop({ resizable: true }, [{ id: 'a', placement: { x: 10, y: 20 } }]);
+    const handle = affordance(s, 'desktop:resize:se:a');
     s.setLock(asNodeId('a'), { resize: true });
-    drag(s, 'desktop:resize:se:a', 30, 30);
+    expect(ids(s)).not.toContain(handle.id);
+    dispatchStrategyAffordance(strategy, {
+      event: { affordanceId: handle.id, kind: 'drag', payload: { dx: 30, dy: 30 } },
+      affordance: handle,
+      store: s,
+      parentId: Z,
+      container: CONTAINER,
+      options: { resizable: true },
+      items: s.getChildren(Z).map(nodeToLayoutItem),
+    });
     expect(placementOf(s, 'a')).toEqual({ x: 10, y: 20 });
   });
 

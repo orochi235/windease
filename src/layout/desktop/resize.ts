@@ -21,6 +21,7 @@ const EDGE_CURSOR: Record<Edge, string> = {
 };
 
 export function resizeEdges(item: LayoutItem, cfg: DesktopConfig): readonly Edge[] {
+  if (item.lock?.resize) return [];
   const own = placementOf(item).resizable ?? placementOf(item).resize;
   const value = own === undefined ? (cfg.resizable ?? cfg.resize) : own;
   if (value === true) return EDGES;
