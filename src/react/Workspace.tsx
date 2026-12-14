@@ -105,12 +105,47 @@ function measure(
   els: ReadonlyMap<NodeId, HTMLElement>,
 ): ReadonlyMap<NodeId, Rect> {
   const mapRect = contentRectMapper(wrapper);
+  const parents = new Map<HTMLElement, Omit<Rect, 'z'>>();
+  const contentOf = (parent: HTMLElement) => {
+    const cached = parents.get(parent);
+    if (cached) return cached;
+    const frame = mapRect(parent.getBoundingClientRect());
+    const style = parent.ownerDocument.defaultView?.getComputedStyle(parent);
+    const left = Number.parseFloat(style?.paddingLeft ?? '') || 0;
+    const right = Number.parseFloat(style?.paddingRight ?? '') || 0;
+    const top = Number.parseFloat(style?.paddingTop ?? '') || 0;
+    const bottom = Number.parseFloat(style?.paddingBottom ?? '') || 0;
+    const sx = parent.offsetWidth > 0 ? frame.w / parent.offsetWidth : 1;
+    const sy = parent.offsetHeight > 0 ? frame.h / parent.offsetHeight : 1;
+    const w = parent.clientWidth > 0 ? parent.clientWidth * sx : frame.w;
+    const h = parent.clientHeight > 0 ? parent.clientHeight * sy : frame.h;
+    const content = {
+      x: frame.x + (parent.clientLeft + left) * sx,
+      y: frame.y + (parent.clientTop + top) * sy,
+      w: w > 0 ? Math.max(0, w - (left + right) * sx) : Infinity,
+      h: h > 0 ? Math.max(0, h - (top + bottom) * sy) : Infinity,
+    };
+    parents.set(parent, content);
+    return content;
+  };
   const out = new Map<NodeId, Rect>();
   for (const [id, el] of els) {
     const r = el.getBoundingClientRect();
     // A root out of view has no box; a seam must not be drawn against one.
     if (r.width === 0 && r.height === 0) continue;
-    out.set(id, { ...mapRect(r), z: 0 });
+    const rect = mapRect(r);
+    const frame = contentOf(el.parentElement ?? wrapper);
+    const x =
+      frame.w === Infinity ? rect.x : Math.min(frame.x + frame.w, Math.max(frame.x, rect.x));
+    const y =
+      frame.h === Infinity ? rect.y : Math.min(frame.y + frame.h, Math.max(frame.y, rect.y));
+    out.set(id, {
+      x,
+      y,
+      z: 0,
+      w: Math.max(0, Math.min(rect.x + rect.w, frame.x + frame.w) - x),
+      h: Math.max(0, Math.min(rect.y + rect.h, frame.y + frame.h) - y),
+    });
   }
   return out;
 }
@@ -260,6 +295,9 @@ export function Workspace({
     const ro = new ResizeObserver(remeasure);
     if (wrapperRef.current) ro.observe(wrapperRef.current);
     for (const el of els.values()) ro.observe(el);
+    const frames = new Set([...els.values()].map((el) => el.parentElement));
+    frames.delete(wrapperRef.current);
+    for (const frame of frames) if (frame) ro.observe(frame);
     return () => ro.disconnect();
   }, [els, remeasure]);
 

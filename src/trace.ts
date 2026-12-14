@@ -104,7 +104,7 @@ function readInitialConfig(): void {
   }
   // Node 25+ defines `localStorage` and warns on every thread that reads it without
   // `--localstorage-file`; under Node the env var is the switch.
-  if (!raw && !proc?.versions?.node && typeof globalThis !== 'undefined') {
+  if (!raw && (typeof window !== 'undefined' || !proc?.versions?.node)) {
     const g = globalThis as { localStorage?: Storage; WINDEASE_TRACE?: string };
     if (typeof g.WINDEASE_TRACE === 'string') {
       raw = g.WINDEASE_TRACE;
