@@ -17,6 +17,9 @@ section below.
 
 ### Fixed
 
+- Strip seam drags leave resize-locked panes at their rendered extent, keep
+  proportional shares, and assign step remainders to the pane that stores them.
+
 - Declarative panels update their drop-policy kind and promote to containers
   on commit. Flow Zones honor pan and fit, and overflowing Zones let their
   scrolling wrapper reach the extra panes.

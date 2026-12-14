@@ -1,7 +1,13 @@
 import type { Affordance, LayoutItem } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import type { StripConfig } from './config.js';
-import { collapseOf, effectiveMaxAxis, effectiveMinAxis, requestedAxis } from './extent.js';
+import {
+  collapseOf,
+  effectiveMaxAxis,
+  effectiveMinAxis,
+  explicitAxis,
+  requestedAxis,
+} from './extent.js';
 
 /** The row's `step`, when it is a usable one. */
 export function stepOf(cfg: StripConfig): number | undefined {
@@ -66,7 +72,19 @@ export function stepped(
     .reverse();
   const automatic = adjustable.filter((index) => requestedAxis(items[index]!, axis) === undefined);
   const explicit = adjustable.filter((index) => requestedAxis(items[index]!, axis) !== undefined);
-  for (const index of [...automatic, ...explicit]) {
+  // A drag may store the off-step remainder in one pane. Let it keep the
+  // remainder before adjusting an automatic pane or a pane stored on-step.
+  const offStep = new Set(
+    explicit.filter((index) => {
+      const stored = explicitAxis(items[index]!, axis);
+      return stored !== undefined && Math.abs(stored - Math.round(stored / step) * step) > EPS;
+    }),
+  );
+  for (const index of [
+    ...offStep,
+    ...automatic,
+    ...explicit.filter((index) => !offStep.has(index)),
+  ]) {
     const item = items[index]!;
     const size = out[index]!;
     const min = Math.min(sizes[index]!, effectiveMinAxis(item, axis));
