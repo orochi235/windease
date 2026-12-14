@@ -1,0 +1,82 @@
+{
+ "run": 99,
+ "areas": [
+  {
+   "area": "layout.shelf-stack",
+   "ledgerCommit": "00f3b4002fb422358aa1f05e390a1172ceca2896",
+   "size": 3,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f57ce1ddfb62b559c67d5a66f04442f10184363a",
+     "defects": [
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/layout/split-preview.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/layout/sticky.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] (scour): fixed 52989cf406 (guided)",
+       "sha": "52989cf406"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] (scour): fixed 52989cf406 (guided)",
+       "sha": "52989cf406"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed 52989cf406 (guided)",
+       "sha": "52989cf406"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour99-layout.shelf-stack-b1",
+     "verify": {
+      "ok": true,
+      "files": 6,
+      "testFiles": {
+       "failed": 0,
+       "passed": 172,
+       "total": 172
+      },
+      "tip": "52989cf406dc865ea31911999457b7445eeea3e7"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 2.7640666666666664,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "f57ce1ddfb62b559c67d5a66f04442f10184363a",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:36:18.764Z"
+}

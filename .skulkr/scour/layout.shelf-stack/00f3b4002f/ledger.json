@@ -41,6 +41,28 @@
    "at": "2026-12-14T03:07:11.715Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.3528053,
+   "minutes": 2.06235,
+   "at": "2026-12-14T20:32:28.110Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.35937089999999994,
+   "minutes": 2.1619833333333336,
+   "at": "2026-12-14T20:34:38.750Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -50,24 +72,29 @@
    "where": "src/layout/seam-bury.ts:196 (commitBury)",
    "severity": "medium",
    "scenario": "A host starts a strip seam gesture, captures three panes, and resizes the row. It then enables `lock.resize` on a later pane before committing the captured hide. The restore writes an earlier changed pane, then `patchPlacement` throws on the locked pane. The first restoration survives and the victim stays visible. Restoration and hiding should be validated together before either takes effect.",
-   "size": "function",
+   "size": "design",
    "cause": "restore writes precede validation of the remaining restoration and hide operations",
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
     1,
     2,
-    3
+    3,
+    4,
+    5
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4,
+     5
     ]
    },
    "fix": [
-    "src/layout/seam-bury.ts"
+    "src/layout/seam-bury.ts",
+    "src/container-host/placement.ts"
    ]
   },
   {
@@ -221,7 +248,8 @@
    "severity": "medium",
    "scenario": "In a resizable grid with 50px tracks and no gap, freeze only the first and fourth cells of column zero using `sticky: 'x'`. At scroll.x=75 the two frozen cells cover x=75–125 and y=0–50 or 150–200. The seam near x=100 gets clipped across y=0–200, losing the exposed segment through the second and third rows. Clipping should use the actual covered intervals at the seam.",
    "fix": [
-    "src/react/affordances.tsx"
+    "src/react/affordances.tsx",
+    "README.md"
    ],
    "size": "design",
    "cause": "a single bounding rectangle bridges gaps between frozen cells",
@@ -230,13 +258,15 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4
     ]
    }
   },
@@ -253,13 +283,15 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4
     ]
    },
    "fix": [
@@ -312,9 +344,117 @@
      2
     ]
    }
+  },
+  {
+   "id": "D12",
+   "claim": "Split previews leave out the deprecated placement alias that the committed split strategy receives",
+   "where": "src/layout/split-preview.ts:37 (splitPreviewPlacements)",
+   "severity": "medium",
+   "scenario": "Register a custom strategy under `strip` that still uses `item.meta?.weight` to divide a split, and give the two panels placement weights of 1 and 3. The preview drops `meta` from both items, so the custom strategy falls back to an even split. After the drop, the adapter supplies the weights through both `placement` and the supported deprecated `meta` alias, so the panes jump to a 1:3 split.",
+   "size": "line",
+   "cause": "missing compatibility alias after placement sanitization",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "An armed seam stays armed after the user drags the pane back above its floor, so the pane can still be destroyed",
+   "where": "src/layout/seam-bury.ts:85 (trackBury)",
+   "severity": "medium",
+   "scenario": "With a destroy threshold of 24 px, drag a strip seam to the right pane's 80 px floor, push another 80 px to arm it, then drag 25 px back into the seam's range. The strip resizes the pane to 105 px, but the tracker holds 55 px of overshoot and keeps the pane armed. Releasing destroys the pane even though the seam has moved away from the floor. Backing out of the clamp should disarm the bury.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "accumulated pointer travel outlives contact with the clamp",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Split preview sizes the new group from the target child's old slot rather than the slot the committed split gives it",
+   "where": "src/layout/split-preview.ts:43 (splitPreviewPlacements)",
+   "severity": "medium",
+   "scenario": "Drag a child from another container onto an item whose preferred width is 200px in a horizontal strip with `fill: false`, `defaultItemSize: 100` and ample room. The preview lays out the new pair inside the target's 200px slot. The committed group inherits placement but has no preferred width, so the parent gives it 100px and moves subsequent siblings. The preview should use the parent's prospective layout with the actual wrapper inputs.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "wrapper geometry assumed equal to target geometry",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "An empty sticky pane's band clips a seam that should stay visible",
+   "where": "src/layout/sticky.ts:78 (clipUnderBand)",
+   "severity": "low",
+   "scenario": "In a horizontal scroll strip, set a sticky pane's fixed width to 0px, an extent that strip resizing itself writes. When it sticks at x=50, a headless host using `frozenBands` and `clipUnderBand` can get a full-height band of width zero inside a seam spanning x=48–52. The helper clips the seam's full height even though the pane covers no pixels. The React binding already skips empty occluders.",
+   "size": "line",
+   "cause": "overlap predicates accept empty bands",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
- "lines": 768
+ "lines": 768,
+ "reviewAt": "f57ce1ddfb62b559c67d5a66f04442f10184363a",
+ "fixMoves": [
+  {
+   "run": 31,
+   "after": 3,
+   "from": "00f3b4002fb422358aa1f05e390a1172ceca2896",
+   "to": "9cfd2f471efbe922997d4cea7fb63e31c0eb9b69",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D1",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "9cfd2f471efbe922997d4cea7fb63e31c0eb9b69",
+   "to": "f57ce1ddfb62b559c67d5a66f04442f10184363a",
+   "changed": true
+  }
+ ]
 }
