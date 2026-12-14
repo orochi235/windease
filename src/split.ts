@@ -17,7 +17,7 @@ import {
   type SplitSpacing,
 } from './split-fit.js';
 import type { SplitInput, SplitStrict } from './split-types.js';
-import type { MutateOptions, Store } from './store.js';
+import type { MutateOptions, Store } from './store/index.js';
 import { trace } from './trace.js';
 
 export type SplitMode = 'wrap' | 'flatten' | 'reconfigure';

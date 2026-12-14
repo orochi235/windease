@@ -3,7 +3,7 @@ import { createNode } from './constructors.js';
 import { DuplicateNodeError, InvariantViolationError, WindeaseError } from './errors.js';
 import { asNodeId, type NodeHints } from './node.js';
 import { deserialize, type SerializedStore, serialize } from './snapshot.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 
 function buildSampleStore(): Store {
   const s = new Store();

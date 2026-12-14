@@ -25,7 +25,7 @@ import {
   PRESETS,
 } from '../nuts/overlap-scenarios.js';
 import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import { type FloatingState, floatingStrategy } from './floating.js';
 import { gridStrategy } from './grid.js';
 

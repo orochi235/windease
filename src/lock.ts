@@ -1,5 +1,5 @@
 import type { Node, NodeId } from './node.js';
-import type { Store } from './store.js';
+import type { Store } from './store/index.js';
 
 /**
  * One restrictable operation. Which axes apply to a node follows from its

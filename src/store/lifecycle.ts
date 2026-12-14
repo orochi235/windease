@@ -1,0 +1,244 @@
+import {
+  CycleError,
+  DuplicateNodeError,
+  InvariantViolationError,
+  LockedError,
+  NodeNotFoundError,
+} from '../errors.js';
+import { destroyBlockedBy } from '../lock.js';
+import type { Node, NodeId } from '../node.js';
+import { trace } from '../trace.js';
+import {
+  assertUnlocked,
+  isDescendantOf,
+  replaceContainer,
+  replaceNode,
+  requireNode,
+  type StoreCore,
+  scheduleNotify,
+} from './core.js';
+import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
+import { clampPins, coalesceParent, fallback, markPopulating, showArrival } from './move/settle.js';
+import type { MutateOptions, UnregisterOptions } from './options.js';
+
+export function registerNode(c: StoreCore, node: Node): void {
+  if (node.membership && 'pinned' in node.membership.placement) {
+    throw new InvariantViolationError(
+      'pinned-reserved',
+      `registerNode cannot write 'pinned' directly on ${node.id}; use setPinned`,
+      { id: node.id },
+    );
+  }
+  registerSnapshotNode(c, node);
+}
+
+/** `registerNode` for a snapshot's hydrate, which may carry `pinned`: kept when the parent allows pinning. */
+export function registerSnapshotNode(c: StoreCore, input: Node): void {
+  let node = input;
+  if (c.nodes.has(node.id)) {
+    throw new DuplicateNodeError(node.id);
+  }
+  if (node.membership) {
+    const parent = c.nodes.get(node.membership.parentId);
+    if (!parent) throw new NodeNotFoundError(node.membership.parentId);
+    if (!parent.container) {
+      throw new InvariantViolationError(
+        'parent-not-container',
+        `parent ${node.membership.parentId} has no container capability`,
+        { parentId: node.membership.parentId, childId: node.id },
+      );
+    }
+    if ('pinned' in node.membership.placement) {
+      const { pinned, ...placement } = node.membership.placement;
+      if (parent.container.allowsPinning && (typeof pinned === 'number' || pinned === true)) {
+        placement.pinned = parent.container.childOrder.length;
+      }
+      node = { ...node, membership: { ...node.membership, placement } };
+    }
+    c.nodes.set(node.id, node);
+    c.publisher.markDirty(node.id, { bypass: true });
+    replaceContainer(c, parent.id, (cap) => ({
+      ...cap,
+      childOrder: [...cap.childOrder, node.id],
+    }));
+    c.publisher.markDirty(parent.id, { bypass: true });
+  } else {
+    c.nodes.set(node.id, node);
+    c.publisher.markDirty(node.id, { bypass: true });
+    c.rootIds.push(node.id);
+    c.publisher.markGlobalsDirty();
+  }
+  c.store.events.emit('node.registered', { id: node.id });
+  trace('store', `register: ${node.id} (kind=${node.kind})`);
+  if (node.container) markPopulating(c, node.id);
+  if (node.membership) showArrival(c, node.membership.parentId, node.id, 'registered');
+  scheduleNotify(c);
+}
+
+export function unregisterNode(c: StoreCore, id: NodeId, opts?: UnregisterOptions): void {
+  const node = requireNode(c, id);
+  if (node.lifecycle.state === 'destroyed') return;
+  assertUnlocked(c, id, 'destroy', 'unregisterNode', opts);
+  const rehome = opts?.rehome;
+  const kids = rehome === undefined ? [] : [...(node.container?.childOrder ?? [])];
+  if (rehome !== undefined) assertRehome(c, id, rehome, kids, opts);
+  // Rehomed children leave before the cascade, so only the node itself can block.
+  if (opts?.force !== true && rehome === undefined) {
+    const blocker = destroyBlockedBy(c.store, id);
+    if (blocker !== null) throw new LockedError(blocker, 'destroy', 'unregisterNode');
+  }
+  const wasIn = node.membership?.parentId;
+  c.store.transact(() => {
+    if (rehome !== undefined && kids.length > 0) {
+      trace('store', `rehome: ${kids.length} children of ${id} → ${rehome}`);
+      c.store.moveNodes(kids, rehome, undefined, opts);
+    }
+    // Rehoming can empty an `autoPrune` node, which settle has then already removed.
+    const live = c.nodes.get(id);
+    if (live) unregisterNodeInner(c, id, live);
+    else trace('store', `unregister: ${id} already pruned after rehome`);
+    if (wasIn) coalesceParent(c, wasIn);
+  }, 'unregisterNode');
+}
+
+export function showNode(c: StoreCore, id: NodeId): void {
+  const node = requireNode(c, id);
+  const prev = node.lifecycle.state;
+  if (prev === 'visible') return;
+  if (!node.lifecycle.send('show')) {
+    throw new InvariantViolationError('illegal-transition', `cannot show node ${id} from ${prev}`, {
+      id,
+      from: prev,
+    });
+  }
+  replaceNode(c, id);
+  c.publisher.markDirty(id, { machine: 'lifecycle' });
+  c.store.events.emit('node.transitioned', {
+    id,
+    machine: 'lifecycle',
+    from: prev,
+    to: node.lifecycle.state,
+  });
+  scheduleNotify(c);
+}
+
+export function hideNode(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
+  const node = requireNode(c, id);
+  const prev = node.lifecycle.state;
+  if (prev === 'hidden') return;
+  assertUnlocked(c, id, 'hide', 'hideNode', opts);
+  if (!node.lifecycle.send('hide')) {
+    throw new InvariantViolationError('illegal-transition', `cannot hide node ${id} from ${prev}`, {
+      id,
+      from: prev,
+    });
+  }
+  replaceNode(c, id);
+  c.publisher.markDirty(id, { machine: 'lifecycle' });
+  c.store.events.emit('node.transitioned', {
+    id,
+    machine: 'lifecycle',
+    from: prev,
+    to: node.lifecycle.state,
+  });
+  const parentId = node.membership?.parentId;
+  if (parentId) {
+    const siblings = c.nodes.get(parentId)?.container?.childOrder ?? [];
+    fallback(c, parentId, id, siblings, 'hidden');
+  }
+  succeedFocusLeaving(c, id, 'hidden');
+  scheduleNotify(c);
+}
+
+/** Everything `moveNodes` would refuse, checked before the transaction opens,
+ *  since it does not roll back. */
+function assertRehome(
+  c: StoreCore,
+  id: NodeId,
+  target: NodeId,
+  kids: readonly NodeId[],
+  opts?: MutateOptions,
+): void {
+  const to = requireNode(c, target);
+  if (target === id || isDescendantOf(c, target, id)) throw new CycleError(id, target);
+  if (!to.container) {
+    throw new InvariantViolationError(
+      'parent-not-container',
+      `rehome target ${target} has no container capability`,
+      { newParentId: target, id },
+    );
+  }
+  if (kids.length === 0) return;
+  assertUnlocked(c, target, 'accept', 'unregisterNode', opts);
+  assertUnlocked(c, id, 'dragOut', 'unregisterNode', opts);
+  for (const kid of kids) assertUnlocked(c, kid, 'move', 'unregisterNode', opts);
+}
+
+function unregisterNodeInner(c: StoreCore, id: NodeId, node: Node): void {
+  // Before the cascade, so the successor is chosen outside a subtree that still exists.
+  succeedFocusLeaving(c, id, 'destroyed');
+  const descendantIds: NodeId[] = [];
+  if (node.container) {
+    collectDescendants(c, id, descendantIds);
+  }
+  for (const did of descendantIds) {
+    detachAndRemove(c, did);
+    c.store.events.emit('node.unregistered', { id: did });
+  }
+  if (descendantIds.length > 0) {
+    c.store.events.emit('node.cascadeDestroyed', { parentId: id, descendantIds });
+    trace('store', `destroy cascade: ${id} → ${descendantIds.length} descendants`);
+  }
+
+  const parentId = node.membership?.parentId;
+  const siblings = parentId ? c.nodes.get(parentId)?.container?.childOrder : undefined;
+  detachAndRemove(c, id);
+  if (parentId) {
+    clampPins(c, parentId, true);
+    fallback(c, parentId, id, siblings ?? [], 'unregistered');
+  }
+  c.store.events.emit('node.unregistered', { id });
+  trace('store', `unregister: ${id}`);
+  scheduleNotify(c);
+}
+
+function collectDescendants(c: StoreCore, parentId: NodeId, out: NodeId[]): void {
+  const parent = c.nodes.get(parentId);
+  if (!parent?.container) return;
+  for (const cid of parent.container.childOrder) {
+    const child = c.nodes.get(cid);
+    if (!child) continue;
+    if (child.container) collectDescendants(c, cid, out);
+    out.push(cid);
+  }
+}
+
+/** End a node's lifecycle and remove just that record. */
+function detachAndRemove(c: StoreCore, id: NodeId): void {
+  const node = c.nodes.get(id);
+  if (!node) return;
+  const from = node.lifecycle.state;
+  if (node.lifecycle.send('destroy')) {
+    c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to: 'destroyed' });
+  }
+  const membership = c.nodes.get(id)?.membership;
+  if (membership) {
+    const parent = c.nodes.get(membership.parentId);
+    if (parent?.container) {
+      replaceContainer(c, parent.id, (cap) => ({
+        ...cap,
+        childOrder: cap.childOrder.filter((cid) => cid !== id),
+      }));
+      c.publisher.markDirty(parent.id, { bypass: true });
+    }
+  } else {
+    const idx = c.rootIds.indexOf(id);
+    if (idx >= 0) c.rootIds.splice(idx, 1);
+  }
+  forgetFocus(c, membership?.parentId, id);
+  if (c.turning.delete(id)) trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
+  c.nodes.delete(id);
+  c.publisher.markDirty(id, { bypass: true });
+  c.publisher.markGlobalsDirty();
+  if (c.focusedId === id) c.focusedId = null;
+}

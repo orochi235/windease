@@ -1,0 +1,86 @@
+import { chooseSuccessor, isFocusable, isWithin } from '../../focus/successor.js';
+import type { NodeId } from '../../node.js';
+import { trace } from '../../trace.js';
+import { isDescendantOf, replaceContainer, type StoreCore } from '../core.js';
+
+/** Move focus out of `root`'s subtree when it holds it, choosing from outside. */
+export function succeedFocusLeaving(
+  c: StoreCore,
+  root: NodeId,
+  reason: 'destroyed' | 'hidden',
+): void {
+  const focused = c.focusedId;
+  if (focused === null || !isWithin(c.store, focused, root)) return;
+  if (focused !== root)
+    trace('store', `focus successor: ${root} (${reason}) holds focused ${focused}`);
+  succeedFocus(c, focused, reason, root);
+}
+
+/** `scope` is the subtree that is departing: `from` itself, or an ancestor
+ *  of it. Nothing inside it is chosen, from the policy or the built-in. */
+function succeedFocus(
+  c: StoreCore,
+  from: NodeId,
+  reason: 'destroyed' | 'hidden' | 'moved',
+  scope: NodeId = from,
+): void {
+  if (c.focusedId !== from) return;
+  const store = c.store;
+  let chosen: NodeId | null | undefined;
+  try {
+    chosen = c.successorPolicy?.({ store, departing: from, reason });
+  } catch (err) {
+    trace('store', `successor policy threw, using built-in: ${err}`);
+    chosen = undefined;
+  }
+  if (chosen && (isWithin(store, chosen, scope) || !isFocusable(store, chosen))) {
+    trace('store', `successor policy returned unusable ${chosen}, using built-in`);
+    chosen = undefined;
+  }
+  const to = chosen === undefined ? chooseSuccessor(store, scope) : chosen;
+  store.blurAll();
+  if (to) store.focusNode(to);
+  store.events.emit('focus.successor', { from, to, reason });
+  trace('store', `focus successor: ${from} → ${to ?? 'none'} (${reason})`);
+}
+
+export function rememberFocus(c: StoreCore, id: NodeId): void {
+  let cursor = c.nodes.get(id)?.membership?.parentId;
+  while (cursor) {
+    const parent = c.nodes.get(cursor);
+    if (!parent?.container) break;
+    replaceContainer(c, cursor, (cap) => ({ ...cap, lastFocusedId: id }));
+    cursor = parent.membership?.parentId;
+  }
+}
+
+/** A move can invalidate different remembered children at different levels. */
+export function clearDepartedFocus(c: StoreCore, fromParentId: NodeId): void {
+  let cursor: NodeId | undefined = fromParentId;
+  while (cursor) {
+    const parent = c.nodes.get(cursor);
+    if (!parent?.container) break;
+    const remembered = parent.container.lastFocusedId;
+    if (remembered && !isDescendantOf(c, remembered, cursor)) {
+      clearFocusMemory(c, cursor);
+    }
+    cursor = parent.membership?.parentId;
+  }
+}
+
+function clearFocusMemory(c: StoreCore, id: NodeId): void {
+  replaceContainer(c, id, ({ lastFocusedId: _dropped, ...rest }) => rest);
+}
+
+/** Drop `id` from every ancestor starting at `fromParentId` that remembers it. */
+export function forgetFocus(c: StoreCore, fromParentId: NodeId | undefined, id: NodeId): void {
+  let cursor = fromParentId;
+  while (cursor) {
+    const parent = c.nodes.get(cursor);
+    if (!parent?.container) break;
+    if (parent.container.lastFocusedId === id) {
+      clearFocusMemory(c, cursor);
+    }
+    cursor = parent.membership?.parentId;
+  }
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { requestClose } from './close.js';
 import { createNode } from './constructors.js';
 import { asNodeId } from './node.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
 const A = asNodeId('a');

@@ -1,0 +1,119 @@
+import { InvariantViolationError } from '../../errors.js';
+import type { NodeId } from '../../node.js';
+import { placeRespectingPins } from '../../pinning.js';
+import { trace } from '../../trace.js';
+import {
+  assertUnlocked,
+  clampIndex,
+  replaceContainer,
+  requireNode,
+  type StoreCore,
+  scheduleNotify,
+} from '../core.js';
+import type { MoveOptions, MutateOptions } from '../options.js';
+import { changePin } from '../pins.js';
+import { getPinnedIndex } from '../reads.js';
+import { releaseCell } from './move-node.js';
+import { clampPins } from './settle.js';
+
+export function reorderInParent(c: StoreCore, id: NodeId, at: number, opts?: MoveOptions): void {
+  const node = requireNode(c, id);
+  if (!node.membership) {
+    throw new InvariantViolationError('reorder-unparented', `node ${id} not parented`, { id });
+  }
+  assertUnlocked(c, id, 'move', 'reorderInParent', opts);
+  const parentId = node.membership.parentId;
+  const parent = requireNode(c, parentId);
+  if (!parent.container) {
+    throw new InvariantViolationError(
+      'parent-not-container',
+      `parent ${parentId} has no container`,
+      { parentId },
+    );
+  }
+  assertUnlocked(c, parentId, 'arrange', 'reorderInParent', opts);
+  const fromIndex = parent.container.childOrder.indexOf(id);
+  if (fromIndex < 0) {
+    throw new InvariantViolationError(
+      'orphan-source',
+      `node ${id} not found in parent ${parentId} childOrder`,
+      { id, parentId },
+    );
+  }
+  const targetIndex = clampIndex(at, parent.container.childOrder.length - 1);
+  if (targetIndex === fromIndex && getPinnedIndex(c, id) === null) {
+    if (opts?.clearCell && 'cell' in (node.membership.placement ?? {})) {
+      releaseCell(c, id);
+      scheduleNotify(c);
+    }
+    return;
+  }
+  replaceContainer(c, parentId, (cap) => ({
+    ...cap,
+    childOrder: placeRespectingPins(cap.childOrder, id, targetIndex, c.pinnedIndexOf),
+  }));
+  c.publisher.markDirty(parentId, { bypass: true });
+  const finalIndex = c.nodes.get(parentId)?.container?.childOrder.indexOf(id) ?? targetIndex;
+  if (getPinnedIndex(c, id) !== null) changePin(c, id, finalIndex);
+  if (opts?.clearCell || finalIndex !== fromIndex) releaseCell(c, id);
+  c.store.events.emit('node.reordered', { parentId, id, fromIndex, toIndex: finalIndex });
+  scheduleNotify(c);
+}
+
+export function setChildOrder(
+  c: StoreCore,
+  parentId: NodeId,
+  orderedIds: readonly NodeId[],
+  opts?: MutateOptions,
+): void {
+  assertUnlocked(c, parentId, 'arrange', 'setChildOrder', opts);
+  const parent = requireNode(c, parentId);
+  if (!parent.container) {
+    throw new InvariantViolationError(
+      'parent-not-container',
+      `parent ${parentId} has no container`,
+      { parentId },
+    );
+  }
+  const current = parent.container.childOrder;
+  if (orderedIds.length !== current.length) {
+    throw new InvariantViolationError(
+      'reorder-not-permutation',
+      `setChildOrder requires a permutation of current childOrder (got ${orderedIds.length}, expected ${current.length})`,
+      { parentId, orderedIds: [...orderedIds], current: [...current] },
+    );
+  }
+  const seen = new Set<NodeId>();
+  for (const id of orderedIds) {
+    if (seen.has(id)) {
+      throw new InvariantViolationError(
+        'reorder-not-permutation',
+        `setChildOrder requires a permutation; received duplicate id ${id}`,
+        { parentId, id },
+      );
+    }
+    seen.add(id);
+    if (!current.includes(id)) {
+      throw new InvariantViolationError(
+        'reorder-not-permutation',
+        `setChildOrder requires a permutation; id ${id} is not a child of ${parentId}`,
+        { parentId, id, current: [...current] },
+      );
+    }
+  }
+  // No-op if already in order.
+  let same = true;
+  for (let i = 0; i < orderedIds.length; i++) {
+    if (orderedIds[i] !== current[i]) {
+      same = false;
+      break;
+    }
+  }
+  if (same) return;
+
+  replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: [...orderedIds] }));
+  c.publisher.markDirty(parentId, { bypass: true });
+  clampPins(c, parentId);
+  trace('store', `setChildOrder: ${parentId} → [${orderedIds.join(', ')}]`);
+  scheduleNotify(c);
+}

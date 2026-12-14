@@ -4,7 +4,7 @@ import { gridStrategy } from './layout/grid.js';
 import { stripStrategy } from './layout/strip.js';
 import { runStrategyForContainer } from './layout-node-adapter.js';
 import { asNodeId, type NodeId } from './node.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 
 /**
  * 0.8's `splitStrategy` kept a tree in `container.state` describing what the

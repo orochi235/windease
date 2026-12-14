@@ -3,7 +3,7 @@ import { createNode } from '../constructors.js';
 import { nodeToLayoutItem, runStrategyForContainer } from '../layout-node-adapter.js';
 import type { Affordance, HiddenItem, LayoutItem } from '../layout-types.js';
 import { asNodeId } from '../node.js';
-import { Store } from '../store.js';
+import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { captureSeam, commitBury, commitReveal } from './seam-bury.js';
 import { stripStrategy } from './strip.js';

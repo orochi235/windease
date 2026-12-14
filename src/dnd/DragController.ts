@@ -1,7 +1,7 @@
 import type { CollapseDrag } from '../collapse.js';
 import { cancelOnEscape, watchRelease } from '../gesture-dom.js';
 import type { NodeId } from '../node.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { toLayoutDelta } from '../view.js';
 import { elementScale } from '../view-dom.js';

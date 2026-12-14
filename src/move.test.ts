@@ -4,7 +4,7 @@ import type { GeometrySource } from './focus/types.js';
 import type { Rect } from './layout-types.js';
 import { applyMove, resolveMove } from './move.js';
 import { asNodeId, type NodeId } from './node.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 
 function id(s: string): NodeId {
   return asNodeId(s);

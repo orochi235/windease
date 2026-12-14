@@ -9,7 +9,7 @@ import type {
   LayoutStrategy,
   Size,
 } from '../layout-types.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { withPreviewItem } from './preview-items.js';
 

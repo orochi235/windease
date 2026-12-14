@@ -1,7 +1,7 @@
 import type { ConfigConflict, ConfigSpec } from './layout/config-check.js';
 import type { LockSet } from './lock.js';
 import type { NodeId } from './node.js';
-import type { Store } from './store.js';
+import type { Store } from './store/index.js';
 
 /** A layout item's identifier. Plain `string`, not `NodeId`: strategies run
  *  over items that need not come from a store. */

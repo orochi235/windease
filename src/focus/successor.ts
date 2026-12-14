@@ -1,5 +1,5 @@
 import type { NodeId } from '../node.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import { rendersSubtree } from './navigable.js';
 
 // Truth throughout: the store decides succession mid-mutation, and under a

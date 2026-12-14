@@ -23,7 +23,7 @@ import {
   trackBury,
 } from '../index.js';
 import { buryOf } from '../layout/seam-bury.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
 import type { ContainerLayout } from './useContainerLayout.js';

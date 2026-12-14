@@ -1,7 +1,7 @@
 import { createNode } from '../constructors.js';
 import { readDropConfig, type WrapConfig } from '../container-config.js';
 import type { NodeId } from '../node.js';
-import { STACK_STRATEGY_ID, type Store } from '../store.js';
+import { STACK_STRATEGY_ID, type Store } from '../store/index.js';
 import { trace } from '../trace.js';
 
 /** Container keys a split drop's new group takes from the container it splits. */

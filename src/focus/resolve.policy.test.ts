@@ -3,7 +3,7 @@ import { createNode } from '../constructors.js';
 import type { LayoutStrategy, Rect } from '../layout-types.js';
 import { resolveMove } from '../move.js';
 import { asNodeId, type NodeId } from '../node.js';
-import { Store } from '../store.js';
+import { Store } from '../store/index.js';
 import type { NavigationPolicy } from './resolve.js';
 import { resolveNavigation } from './resolve.js';
 import type { GeometrySource } from './types.js';

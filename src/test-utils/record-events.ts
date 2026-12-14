@@ -1,4 +1,4 @@
-import type { Store, StoreEvents } from '../store.js';
+import type { Store, StoreEvents } from '../store/index.js';
 
 export type EventName = keyof StoreEvents;
 

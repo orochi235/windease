@@ -1,6 +1,6 @@
 import type { NodeId } from '../node.js';
 import { placeRespectingPins } from '../pinning.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 
 /** What changed about a controlled parent's order, alongside the new list. */

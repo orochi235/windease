@@ -3,7 +3,7 @@ import { createNode } from './constructors.js';
 import { stripStrategy } from './layout/strip.js';
 import { runStrategyForContainer } from './layout-node-adapter.js';
 import { asNodeId } from './node.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 
 describe('runStrategyForContainer — preview', () => {
   it('splices the insertId at insertIndex when previewing', () => {

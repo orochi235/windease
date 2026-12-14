@@ -1,7 +1,7 @@
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { navigableLeaves } from './navigable.js';
 import { isFocusable } from './successor.js';

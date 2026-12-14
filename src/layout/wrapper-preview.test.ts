@@ -3,7 +3,7 @@ import { createNode } from '../constructors.js';
 import { ContainerHost, type ContainerLayout } from '../container-host.js';
 import type { LayoutPreview, LayoutStrategy, StrategyRegistry } from '../layout-types.js';
 import { asNodeId } from '../node.js';
-import { Store } from '../store.js';
+import { Store } from '../store/index.js';
 import { desktopStrategy } from './desktop.js';
 import { floatingStrategy } from './floating.js';
 import { gridStrategy } from './grid.js';

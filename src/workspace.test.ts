@@ -4,7 +4,7 @@ import { captureSeam, commitBury, commitReveal } from './layout/seam-bury.js';
 import type { Rect } from './layout-types.js';
 import { asNodeId, type NodeHints, type NodeId } from './node.js';
 import { deserialize, serialize } from './snapshot.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 import {
   arrangeWorkspace,
   dispatchWorkspaceSeam,

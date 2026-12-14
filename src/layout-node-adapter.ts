@@ -10,7 +10,7 @@ import type {
   Size,
 } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
-import type { Store } from './store.js';
+import type { Store } from './store/index.js';
 
 /**
  * Convert a Node into the LayoutItem shape strategies consume. The node's

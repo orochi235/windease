@@ -23,7 +23,7 @@ import type {
   StrategyRegistry,
 } from './layout-types.js';
 import type { ContainerCap, NodeId } from './node.js';
-import { SPLIT_STRATEGY_ID, type Store } from './store.js';
+import { SPLIT_STRATEGY_ID, type Store } from './store/index.js';
 import { trace } from './trace.js';
 import { IDENTITY_VIEW, type View } from './view.js';
 import { layoutPointIn } from './view-dom.js';

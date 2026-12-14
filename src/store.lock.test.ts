@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { LockedError } from './errors.js';
 import { asNodeId, type NodeId } from './node.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 
 const id = (s: string) => asNodeId(s);
 

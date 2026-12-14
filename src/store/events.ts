@@ -1,0 +1,113 @@
+import type { LockSet } from '../lock.js';
+import type { NodeId } from '../node.js';
+import type { MachineName, ThrottlePendingPayload, ThrottlePublishedPayload } from '../throttle.js';
+
+/**
+ * Every event the store emits, as name → payload. Subscribe with `store.events.on`.
+ *
+ * Mutation events are synchronous truth notifications. A throttled record
+ * can still show its earlier state through `getNode` when these events fire.
+ * Read `getNodeTruth` for the applied state, or subscribe to publication.
+ */
+export interface StoreEvents {
+  'node.registered': { id: NodeId };
+  'node.unregistered': { id: NodeId };
+  'node.transitioned': {
+    id: NodeId;
+    machine: MachineName;
+    from: string;
+    to: string;
+  };
+  'node.moved': {
+    id: NodeId;
+    fromParentId: NodeId | null;
+    toParentId: NodeId;
+    fromIndex: number;
+    toIndex: number;
+  };
+  'node.reordered': {
+    parentId: NodeId;
+    id: NodeId;
+    fromIndex: number;
+    toIndex: number;
+  };
+  'node.placementChanged': {
+    id: NodeId;
+    changes: Record<string, { from: unknown; to: unknown }>;
+  };
+  'node.metaChanged': {
+    id: NodeId;
+    changes: Record<string, { from: unknown; to: unknown }>;
+  };
+  'node.hintsChanged': {
+    id: NodeId;
+    changes: Record<string, { from: unknown; to: unknown }>;
+  };
+  'node.lockChanged': { id: NodeId; from: Readonly<LockSet>; to: Readonly<LockSet> };
+  'node.pinnedChanged': { id: NodeId; from: number | null; to: number | null };
+  'node.activityChanged': {
+    id: NodeId;
+    changes: Record<string, { from: unknown; to: unknown }>;
+  };
+  'node.cascadeDestroyed': {
+    parentId: NodeId;
+    descendantIds: readonly NodeId[];
+  };
+  /**
+   * Something asked to close `id`: a desktop window's close box, or the host's
+   * own `requestClose`. Nothing else happens — what closing means (hide,
+   * unregister, ask first) is the listener's to decide and do.
+   */
+  'node.closeRequested': { id: NodeId; parentId: NodeId | null };
+  'container.configChanged': { id: NodeId; from: unknown; to: unknown };
+  'container.allowsPinningChanged': { id: NodeId; from: boolean; to: boolean };
+  /**
+   * Per-container strategy state (e.g. a resize ratio) changed. Stored on
+   * `node.container.state`; round-trips through snapshot. By design this
+   * field should NOT participate in undo/redo when v2 history lands —
+   * resize gestures shouldn't pollute the timeline.
+   */
+  'container.stateChanged': { id: NodeId; from: unknown; to: unknown };
+  'container.strategyChanged': { id: NodeId; from: string; to: string };
+  /** A node that had no container gained one, via `ensureContainer`. Not
+   *  emitted for a node registered with a container already on it. */
+  'container.added': { id: NodeId; strategyId: string };
+  /**
+   * The store chose focus for you because the focused node went away. Never
+   * emitted for an explicit `focusNode`. `to` is null when nothing remained.
+   */
+  'focus.successor': {
+    from: NodeId;
+    to: NodeId | null;
+    reason: 'destroyed' | 'hidden' | 'moved';
+  };
+  /**
+   * A composite operation started. Bracket history pushes on this pair to get
+   * one undo step for the whole operation: the `node.*` events are synchronous
+   * and per-mutation, so an unbracketed listener sees one `split` as many separate
+   * changes.
+   */
+  'transaction.begin': { label?: string };
+  /**
+   * Closes a `transaction.begin`. Fires even when the callback threw, with
+   * `threw: true`: the store keeps whatever the callback mutated before the
+   * throw, so a history listener that commits here records that partial
+   * state, and one undo still returns to the state before the transaction.
+   */
+  'transaction.end': { label?: string; threw?: true };
+  /**
+   * A turn was registered and is waiting for `tick`. A driver listens for this
+   * to know it has frames to schedule; nothing moves until it ticks.
+   */
+  'turn.started': { id: NodeId };
+  /**
+   * A node started being withheld by throttling. Only ever emitted by a
+   * store constructed with a `throttle` policy.
+   */
+  'throttle.pending': ThrottlePendingPayload;
+  /**
+   * A withheld node reached the published view. Pairs with
+   * `throttle.pending` for the same id.
+   */
+  'throttle.published': ThrottlePublishedPayload;
+}

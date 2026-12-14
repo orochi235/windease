@@ -7,7 +7,7 @@ import {
   NodeNotFoundError,
 } from './errors.js';
 import { asNodeId, type NodeId } from './node.js';
-import { Store, type StoreEvents } from './store.js';
+import { Store, type StoreEvents } from './store/index.js';
 import { recordEvents } from './test-utils/record-events.js';
 
 function fresh(): Store {

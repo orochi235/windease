@@ -1,0 +1,141 @@
+import { LockedError, NodeNotFoundError } from '../errors.js';
+import type { SuccessorPolicy } from '../focus/successor.js';
+import type { LockAxis } from '../lock.js';
+import type { ContainerCap, MembershipCap, Node, NodeId } from '../node.js';
+import type { Publisher } from '../throttle.js';
+import { trace } from '../trace.js';
+import type { MutateOptions } from './options.js';
+import type { Store } from './store.js';
+import type { PendingTurn } from './turn.js';
+
+/**
+ * The state a `Store` keeps private, handed to the modules that implement its
+ * methods. Never exported from the package: it is how the store's own files
+ * share what the class hides, and nothing else holds one.
+ */
+export interface StoreCore {
+  /** The facade, for calls that must go through public methods (and any spy on them). */
+  readonly store: Store;
+  readonly nodes: Map<NodeId, Node>;
+  readonly rootIds: NodeId[];
+  focusedId: NodeId | null;
+  coalescing: boolean;
+  readonly subscribers: Set<() => void>;
+  readonly publisher: Publisher;
+  locksSuspended: number;
+  txnDepth: number;
+  /** Turns `turnTo` registered and `tick` has not finished. Transient: never
+   *  snapshotted, because a half-finished turn is not state worth restoring. */
+  readonly turning: Map<NodeId, PendingTurn>;
+  /** Containers registered in the current synchronous task whose `activeId`
+   *  nothing has written since: a child registered into one is part of the
+   *  build, not an arrival, so `show: 'dropped'` leaves the declared tab. */
+  readonly populating: Set<NodeId>;
+  readonly successorPolicy: SuccessorPolicy | undefined;
+  /** `getPinnedIndex` bound once, for the pin-routing helpers in `pinning.ts`. */
+  readonly pinnedIndexOf: (id: NodeId) => number | null;
+}
+
+export function requireNode(c: StoreCore, id: NodeId): Node {
+  const node = c.nodes.get(id);
+  if (!node) throw new NodeNotFoundError(id);
+  return node;
+}
+
+/** Replace the node entry with a fresh object so referential subscribers
+ *  re-render. Optionally transforms the node. */
+export function replaceNode(c: StoreCore, id: NodeId, fn?: (n: Node) => Node): void {
+  const prev = c.nodes.get(id);
+  if (!prev) return;
+  const next = fn ? fn(prev) : { ...prev };
+  c.nodes.set(id, next);
+  c.publisher.markDirty(id);
+}
+
+export function replaceContainer(
+  c: StoreCore,
+  id: NodeId,
+  fn: (cap: ContainerCap) => ContainerCap,
+): void {
+  const prev = c.nodes.get(id);
+  if (!prev?.container) return;
+  const nextContainer = fn(prev.container);
+  c.nodes.set(id, { ...prev, container: nextContainer });
+  c.publisher.markDirty(id);
+}
+
+export function replaceMembership(
+  c: StoreCore,
+  id: NodeId,
+  fn: (s: MembershipCap) => MembershipCap,
+): void {
+  const prev = c.nodes.get(id);
+  if (!prev?.membership) return;
+  const nextMembership = fn(prev.membership);
+  c.nodes.set(id, { ...prev, membership: nextMembership });
+  c.publisher.markDirty(id);
+}
+
+export function scheduleNotify(c: StoreCore): void {
+  c.publisher.schedule();
+}
+
+export function isDescendantOf(c: StoreCore, maybeDescendant: NodeId, ancestor: NodeId): boolean {
+  let current = c.nodes.get(maybeDescendant);
+  while (current?.membership) {
+    if (current.membership.parentId === ancestor) return true;
+    current = c.nodes.get(current.membership.parentId);
+  }
+  return false;
+}
+
+export function assertUnlocked(
+  c: StoreCore,
+  id: NodeId,
+  axis: LockAxis,
+  operation: string,
+  opts?: MutateOptions,
+): void {
+  if (opts?.force === true) return;
+  if (!c.store.isLocked(id, axis)) return;
+  throw new LockedError(id, axis, operation);
+}
+
+export function clampIndex(at: number | undefined, length: number): number {
+  if (at === undefined) return length;
+  if (at < 0) return 0;
+  if (at > length) return length;
+  return at;
+}
+
+/** A key from a container's config, when the config is an object. */
+export function configKey(config: unknown, key: string): unknown {
+  return typeof config === 'object' && config !== null
+    ? (config as Record<string, unknown>)[key]
+    : undefined;
+}
+
+/** See `Store.transact`. */
+export function transact(c: StoreCore, fn: () => void, label?: string): void {
+  const outermost = c.txnDepth === 0;
+  c.txnDepth += 1;
+  if (outermost) {
+    const beginPayload = label === undefined ? {} : { label };
+    c.store.events.emit('transaction.begin', beginPayload);
+  }
+  let threw = false;
+  try {
+    fn();
+  } catch (e) {
+    threw = true;
+    throw e;
+  } finally {
+    c.txnDepth -= 1;
+    if (outermost) {
+      const endPayload: { label?: string; threw?: true } = label === undefined ? {} : { label };
+      if (threw) endPayload.threw = true;
+      c.store.events.emit('transaction.end', endPayload);
+      trace('store', `transact: ${label ?? '(unlabeled)'}${threw ? ' (threw)' : ''}`);
+    }
+  }
+}

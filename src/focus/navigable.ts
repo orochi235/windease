@@ -1,6 +1,6 @@
 import { resolveCollapse } from '../collapse.js';
 import type { Node, NodeId } from '../node.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import type { GeometrySource } from './types.js';
 
 /** Below this, a pane is as unreachable as one at zero, and float geometry

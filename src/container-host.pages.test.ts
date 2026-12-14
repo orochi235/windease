@@ -7,7 +7,7 @@ import { type PageState, pageStrategy } from './layout/page.js';
 import type { StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { deserialize, serialize } from './snapshot.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
 const REGISTRY: StrategyRegistry = new Map([

@@ -1,7 +1,7 @@
 import { requestClose } from '../close.js';
 import type { Affordance, LayoutItem, PlacementProposal, Rect, Size } from '../layout-types.js';
 import { asNodeId } from '../node.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import type { ConfigConflict } from './config-check.js';
 import { itemSize } from './item-place.js';

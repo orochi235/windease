@@ -9,7 +9,7 @@ import { stripStrategy } from '../layout/strip.js';
 import { runStrategyForContainer } from '../layout-node-adapter.js';
 import type { LayoutResult, LayoutStrategy, Rect, Size } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
-import type { Store } from '../store.js';
+import type { Store } from '../store/index.js';
 import {
   type Preset,
   type PresetData,

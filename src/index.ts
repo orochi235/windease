@@ -317,7 +317,7 @@ export {
   type StoreEvents,
   type TurnOptions,
   type UnregisterOptions,
-} from './store.js';
+} from './store/index.js';
 export { dockNode, type FloatInput, floatAncestor, floatNode } from './tear.js';
 export {
   type Clock,

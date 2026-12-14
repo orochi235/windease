@@ -3,7 +3,7 @@ import { isWithin } from './focus/successor.js';
 import type { GeometrySource, NavDirection } from './focus/types.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeId } from './node.js';
-import type { Store } from './store.js';
+import type { Store } from './store/index.js';
 import { trace } from './trace.js';
 
 /** Where a directional move would land, resolved but not yet performed. */

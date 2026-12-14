@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type CollapsePolicy, collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import { asNodeId, type NodeId } from '../node.js';
-import { Store } from '../store.js';
+import { Store } from '../store/index.js';
 import { navigableLeaves } from './navigable.js';
 import type { GeometrySource } from './types.js';
 

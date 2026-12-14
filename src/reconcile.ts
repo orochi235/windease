@@ -1,7 +1,7 @@
 import { type ChildSort, defaultChildSort } from './child-sort.js';
 import type { NodeHints, NodeId } from './node.js';
 import { isRecord, sameConfig } from './same-config.js';
-import type { Store } from './store.js';
+import type { Store } from './store/index.js';
 import { trace } from './trace.js';
 
 /** A child as a binding observed it: its id, plus an optional sort key. */

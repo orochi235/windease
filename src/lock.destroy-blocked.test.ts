@@ -3,7 +3,7 @@ import { createNode } from './constructors.js';
 import { LockedError } from './errors.js';
 import { destroyBlockedBy } from './lock.js';
 import { asNodeId } from './node.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
 /** root ─ group ─ leaf */

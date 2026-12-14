@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { asNodeId } from '../node.js';
-import { Store } from '../store.js';
+import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { useChildren, useNode } from './hooks.js';
 import { Provider } from './Provider.js';

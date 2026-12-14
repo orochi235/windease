@@ -3,7 +3,7 @@ import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host.js';
 import type { LayoutItem, LayoutStrategy, StrategyRegistry } from '../layout-types.js';
 import { asNodeId } from '../node.js';
-import { Store } from '../store.js';
+import { Store } from '../store/index.js';
 import { desktopStrategy } from './desktop.js';
 import { floatingStrategy } from './floating.js';
 import { FORWARDED_HOOKS, type ForwardedHook } from './forward.js';

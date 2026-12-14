@@ -4,7 +4,7 @@ import { ContainerHost } from './container-host.js';
 import type { LayoutResult, LayoutStrategy } from './layout-types.js';
 import { asNodeId } from './node.js';
 import { serialize } from './snapshot.js';
-import { Store } from './store.js';
+import { Store } from './store/index.js';
 
 /** Reports the pointer it was handed as the first child's position, so a test
  *  can read the input back out of a layout. */
