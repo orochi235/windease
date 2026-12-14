@@ -25,8 +25,8 @@ export interface GestureOptions<T> {
   };
   /** What a screen reader hears while `target` is armed. */
   describe?: (target: T) => string;
-  /** Whether two offers name the same target. Equivalent offers update the
-   *  armed value, notifying subscribers if its message changes. Defaults to `Object.is`. */
+  /** Whether two offers name the same target. Equivalent offers can update the
+   *  published state without reporting an arm change. Defaults to `Object.is`. */
   same?: (a: T, b: T) => boolean;
   /** How a target reads in a trace. Defaults to `String`. */
   show?: (target: T) => string;
@@ -111,9 +111,9 @@ export class Gesture<T> {
     if (changed) this.trace(next, was);
     if (this.current !== initial) return false;
     const messageChanged = message !== initial.message;
-    if (changed || next !== was || messageChanged) {
+    if (changed || !Object.is(next, was) || messageChanged) {
       const offered = { active: true, armed: next, message };
-      this.set(offered, changed || messageChanged);
+      this.set(offered);
       if (this.current !== offered) return false;
       if (changed) this.options.onArm?.(next);
       return this.current === offered && next !== null;
@@ -203,9 +203,8 @@ export class Gesture<T> {
     return this.options.show ? this.options.show(target) : String(target);
   }
 
-  private set(next: GestureState<T>, notify = true): void {
+  private set(next: GestureState<T>): void {
     this.current = next;
-    if (!notify) return;
     for (const fn of [...this.listeners]) {
       if (this.current !== next) break;
       try {

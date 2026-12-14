@@ -128,10 +128,14 @@ describe('Gesture — arming', () => {
   it('treats targets as the same by `same` when given one', () => {
     const onArm = vi.fn();
     const { g } = make<{ id: string; at: number }>({ onArm, same: (a, b) => a.id === b.id });
+    const updated = vi.fn();
     g.begin();
+    g.subscribe(updated);
     g.offer({ id: 'a', at: 1 });
     g.offer({ id: 'a', at: 2 });
     expect(onArm).toHaveBeenCalledTimes(1);
+    expect(updated).toHaveBeenCalledTimes(2);
+    expect(updated).toHaveBeenLastCalledWith(g.state());
     expect(g.state().armed).toEqual({ id: 'a', at: 2 });
   });
 });
