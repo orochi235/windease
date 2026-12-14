@@ -40,6 +40,27 @@ function host(store: Store): ContainerHost {
 }
 
 describe('ContainerHost', () => {
+  it('passes a persisted null to the strategy that owns it', () => {
+    const s = build();
+    let received: unknown;
+    const strategy = {
+      ...stripStrategy,
+      initialState: () => 'default',
+      layout: ({ state }: { state: unknown }) => {
+        received = state;
+        return { placements: new Map(), affordances: [] };
+      },
+    };
+    const h = new ContainerHost(s, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    s.setContainerState(Z, null);
+
+    h.layout();
+
+    expect(received).toBeNull();
+    h.destroy();
+  });
+
   it('updates detached layout inputs without notifying', () => {
     const h = new ContainerHost(build(), Z, REGISTRY, { detached: true });
     const another = new ContainerHost(build(), Z, REGISTRY, { detached: true });

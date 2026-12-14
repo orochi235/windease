@@ -306,7 +306,10 @@ export function floatingStrategy<TInner>(
     writeOptions: (patch, options) => innerConfigPatch(patch, options, true),
     owns,
     scopedAffordances: true,
-    state: { inner: (s) => s.inner as TInner, wrap: (s, next) => ({ ...s, inner: next }) },
+    state: {
+      inner: (s) => s?.inner as TInner,
+      wrap: (s, next) => ({ at: s?.at ?? {}, inner: next }),
+    },
   });
   const initialState = (
     items: LayoutItem[],
@@ -318,7 +321,7 @@ export function floatingStrategy<TInner>(
     return { at, inner: inner?.initialState?.(tiled, innerConfig(options, true)) };
   };
   const forgetPosition = (id: string, state: FloatingState<TInner | undefined>) => {
-    if (!Object.hasOwn(state.at, id)) return state;
+    if (!state || !Object.hasOwn(state.at, id)) return state;
     const { [id]: _gone, ...at } = state.at;
     return { ...state, at };
   };
@@ -327,7 +330,7 @@ export function floatingStrategy<TInner>(
     {
       items,
       container,
-      state,
+      state: savedState,
       options,
       preview,
       pointer,
@@ -335,6 +338,7 @@ export function floatingStrategy<TInner>(
     }: LayoutInput<FloatingState<TInner | undefined>>,
     run: RunInner<TInner>,
   ): LayoutResult<string> => {
+    const state = savedState ?? initialState(items, options);
     const cfg = options as FloatingConfig;
     const inset = cfg.inset ?? DEFAULT_INSET;
     const handleSize = cfg.handleSize ?? 0;
@@ -441,7 +445,8 @@ export function floatingStrategy<TInner>(
       return forgetPosition(id, fwd.depart?.(id, state) ?? state);
     },
 
-    reduce(state, event, context) {
+    reduce(savedState, event, context) {
+      const state = savedState ?? initialState(context.items, context.options);
       if (!owns(event.affordanceId)) {
         return fwd.reduce ? fwd.reduce(state, event, context) : state;
       }
@@ -516,10 +521,13 @@ export function floatingStrategy<TInner>(
 
     float: {
       keys: ['floating'],
-      place: ({ id, at, state }) => ({
-        placement: { floating: true },
-        state: { ...state, at: { ...state.at, [id]: { x: at.x, y: at.y, anchor: null } } },
-      }),
+      place: ({ id, at, state: savedState, items, options }) => {
+        const state = savedState ?? initialState(items ?? [], options);
+        return {
+          placement: { floating: true },
+          state: { ...state, at: { ...state.at, [id]: { x: at.x, y: at.y, anchor: null } } },
+        };
+      },
       release: ({ id, state }) => forgetPosition(id, state),
     },
   };
