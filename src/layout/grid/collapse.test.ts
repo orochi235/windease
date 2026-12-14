@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { LayoutItem } from '../layout-types.js';
-import { gridStrategy } from './grid/index.js';
+import type { LayoutItem } from '../../layout-types.js';
+import { gridStrategy } from './index.js';
 
 function run(items: LayoutItem[], options: Record<string, unknown>, w = 600, h = 400) {
   return gridStrategy.layout({ items, container: { w, h }, state: undefined, options });

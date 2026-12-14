@@ -1,16 +1,16 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { DragEngine } from '../dnd/DragEngine/index.js';
-import { nodeToLayoutItem } from '../layout-node-adapter.js';
-import type { LayoutItem, LayoutResult, Rect } from '../layout-types.js';
-import { asNodeId } from '../node.js';
+import { DragEngine } from '../../dnd/DragEngine/index.js';
+import { nodeToLayoutItem } from '../../layout-node-adapter.js';
+import type { LayoutItem, LayoutResult, Rect } from '../../layout-types.js';
+import { asNodeId } from '../../node.js';
 import {
   PATHOLOGICAL,
   PRESETS,
   presetGridScenarios,
   TEN_THOUSAND,
-} from '../nuts/grid-scenarios/index.js';
+} from '../../nuts/grid-scenarios/index.js';
 import {
   dropped,
   malformedRects,
@@ -18,13 +18,13 @@ import {
   overlaps,
   runScenario,
   type Scenario,
-} from '../nuts/invariants.js';
-import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
-import type { Store } from '../store/index.js';
-import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
-import { gridStrategy, gridTiling } from './grid/index.js';
-import { pageStrategy } from './page.js';
-import { stripStrategy } from './strip/index.js';
+} from '../../nuts/invariants.js';
+import { type Preset, presetScenario, presetToStore } from '../../nuts/preset.js';
+import type { Store } from '../../store/index.js';
+import { dispatchStrategyAffordance } from '../../test-utils/dispatch-strategy-affordance.js';
+import { pageStrategy } from '../page.js';
+import { stripStrategy } from '../strip/index.js';
+import { gridStrategy, gridTiling } from './index.js';
 
 type Check =
   | 'wellFormed'
@@ -801,7 +801,7 @@ describe('pathological spans', () => {
  * fails the test instead of hanging the runner.
  */
 function terminates(items: unknown, options: unknown, timeoutMs = 3000): boolean {
-  const grid = fileURLToPath(new URL('./grid/index.ts', import.meta.url));
+  const grid = fileURLToPath(new URL('./index.ts', import.meta.url));
   // Source imports name `.js`; strip-types node finds only the `.ts` beside it.
   const code = `
     const { registerHooks } = await import('node:module');
