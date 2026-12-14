@@ -331,7 +331,15 @@
    "src/react/stories/Throttling.stories.tsx",
    "src/react/stories/Workspace.stories.tsx",
    "src/react/stories/board-art.ts",
-   "src/react/stories/board-cards.ts",
+   "src/react/stories/board-cards/card.ts",
+   "src/react/stories/board-cards/expansions.ts",
+   "src/react/stories/board-cards/generators.ts",
+   "src/react/stories/board-cards/index.ts",
+   "src/react/stories/board-cards/pool.ts",
+   "src/react/stories/board-cards/themes/index.ts",
+   "src/react/stories/board-cards/themes/people.ts",
+   "src/react/stories/board-cards/themes/things.ts",
+   "src/react/stories/board-cards/words.ts",
    "src/react/stories/presetCode.tsx",
    "src/react/stories/share-label.ts"
   ]

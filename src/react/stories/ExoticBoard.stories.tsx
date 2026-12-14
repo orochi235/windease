@@ -45,7 +45,7 @@ import {
   MANA_TYPES,
   type Mana,
   type PoolCard,
-} from './board-cards.js';
+} from './board-cards/index.js';
 import './windease.css';
 import './exotic-board.css';
 

@@ -1,0 +1,109 @@
+import { MANA_TYPES, type PoolCard } from './card.js';
+import { EXPANSIONS } from './expansions.js';
+import {
+  KIND_LABEL,
+  kindOfNonLand,
+  nameFor,
+  pick,
+  RARITIES,
+  rng,
+  textFor,
+  typeLineFor,
+} from './generators.js';
+import { THEMES, type Theme } from './themes/index.js';
+
+/**
+ * Theme sets identify their runs. Generic nonlands use an unthemed set.
+ * Lands can be printed in any set that needs them.
+ */
+const THEMED_EXPANSIONS = new Set(THEMES.map((t) => t.expansion));
+const LAND_EXPANSIONS = EXPANSIONS.map((e) => e.id);
+const OPEN_EXPANSIONS = LAND_EXPANSIONS.filter((id) => !THEMED_EXPANSIONS.has(id));
+
+/**
+ * The share of the pool that stays a place. Held out of the theme split rather
+ * than left to fall out of it: a themed card is never a land, so dealing the
+ * runs first drove the land supply down with every run added, and a deck you
+ * cannot pay for is not a pool.
+ */
+const LAND_SHARE = 0.31;
+
+/** What a card is before it is generated: a place, a run, or neither. */
+interface Slot {
+  land: boolean;
+  theme?: Theme;
+}
+
+/**
+ * One slot per card, with each run's count fixed and then dealt out.
+ *
+ * Rolling a share per card would land within a couple of points of it and stay
+ * there, because the pool is deterministic — the noise is baked into the seed
+ * rather than averaging out over runs. Asking for 13% and shipping 10.9% is
+ * not a rounding difference anybody can see, but it is one anybody can count.
+ */
+function themePlan(count: number, r: () => number): Slot[] {
+  const runs: { slot: Slot; share: number }[] = [
+    { slot: { land: true }, share: LAND_SHARE },
+    ...THEMES.map((theme) => ({ slot: { land: false, theme }, share: theme.share })),
+  ];
+  const themedShare = runs.reduce((total, run) => total + run.share, 0);
+  runs.push({ slot: { land: false }, share: 1 - themedShare });
+  const quotas = runs.map(({ slot, share }) => {
+    const quota = count * share;
+    const seats = Math.floor(quota);
+    return { slot, seats, remainder: quota - seats };
+  });
+  const left = count - quotas.reduce((total, quota) => total + quota.seats, 0);
+  // Assign remaining seats by largest remainder so an over-allocation cannot
+  // discard later runs before shuffling.
+  for (const quota of [...quotas].sort((a, b) => b.remainder - a.remainder).slice(0, left)) {
+    quota.seats++;
+  }
+  const slots = quotas.flatMap(({ slot, seats }) => Array.from({ length: seats }, () => slot));
+  // Fisher-Yates on the seeded stream, so the runs are spread through the pool
+  // rather than sitting in a block at the front of it.
+  for (let i = slots.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    const a = slots[i] as Slot;
+    slots[i] = slots[j] as Slot;
+    slots[j] = a;
+  }
+  return slots;
+}
+
+/** `count` cards, the same ones every time for a given `seed`. */
+export function cardPool(count = 320, seed = 20260921): PoolCard[] {
+  const r = rng(seed);
+  const themes = themePlan(count, r);
+  const out: PoolCard[] = [];
+  for (let i = 0; i < count; i++) {
+    // Dealt, not rolled, so every run's share is exactly its share of the pool
+    // and the land supply is a share too rather than a leftover.
+    const slot = themes[i] ?? { land: false };
+    const theme = slot.theme;
+    const kind = slot.land ? 'land' : kindOfNonLand(r);
+    const land = kind === 'land';
+    const rarity = land ? 'common' : pick(r, RARITIES);
+    const p = 1 + Math.floor(r() * 6);
+    const t = 1 + Math.floor(r() * 6);
+    out.push({
+      id: `c${i}`,
+      kind,
+      land,
+      mana: pick(r, MANA_TYPES),
+      name: theme ? pick(r, theme.names) : nameFor(r, kind),
+      power: kind === 'unit' ? `${p}/${t}` : '',
+      cost: land ? 0 : 1 + Math.floor(r() * 6),
+      type: theme ? `${KIND_LABEL[kind]} — ${pick(r, theme.types)}` : typeLineFor(r, kind),
+      text: theme
+        ? `${kind === 'aura' ? 'Attach to a unit. ' : ''}${pick(r, theme.lines)}`
+        : textFor(r, kind),
+      rarity,
+      expansion: theme ? theme.expansion : pick(r, land ? LAND_EXPANSIONS : OPEN_EXPANSIONS),
+      foil: r() < 0.04,
+      hue: Math.floor(r() * 360),
+    });
+  }
+  return out;
+}

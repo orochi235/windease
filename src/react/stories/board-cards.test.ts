@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardPool } from './board-cards.js';
+import { cardPool } from './board-cards/index.js';
 
 describe('the duel board card pool', () => {
   it('preserves the size of a small pool and apportions later theme runs', () => {
