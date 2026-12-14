@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { configureTrace, isTraceEnabled, trace } from '../trace.js';
 import { captureTrace } from './capture-trace.js';
 
@@ -103,4 +103,27 @@ it('honors a renderer override when Node integration provides a process object',
     vi.unstubAllEnvs();
     vi.resetModules();
   }
+});
+
+describe('captureTrace setup', () => {
+  const original = console.log;
+  beforeAll(() => {
+    expect(() => captureTrace('store')).toThrow();
+  });
+
+  it('leaves logging unchanged if automatic cleanup cannot be registered', () => {
+    expect(console.log).toBe(original);
+  });
+
+  it('collects BigInt data and tolerates circular payloads', () => {
+    const cap = captureTrace('store');
+    trace('store', 'timestamp', { t: 42n });
+    const data: { self?: object } = {};
+    data.self = data;
+    trace('store', 'cycle', data);
+    expect(cap.lines).toEqual([
+      '[windease:store] timestamp {"t":"42n"}',
+      '[windease:store] cycle [unserializable trace data]',
+    ]);
+  });
 });

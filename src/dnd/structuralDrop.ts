@@ -3,7 +3,11 @@ import { readDropConfig, type WrapConfig } from '../container-config.js';
 import type { LayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { STACK_STRATEGY_ID, type Store } from '../store/index.js';
-import { FILL_NEW_WRAPPER, type WrapperMoveOptions } from '../store/options.js';
+import {
+  APPLY_DOCK_METADATA,
+  FILL_NEW_WRAPPER,
+  type WrapperMoveOptions,
+} from '../store/options.js';
 import { prepareDock } from '../tear.js';
 import { trace } from '../trace.js';
 
@@ -22,10 +26,13 @@ export function dropStack(
   try {
     const options = { id, ...(stackConfig ? { config: stackConfig } : {}) };
     if (from) {
-      const finish = prepareDock(store, draggingId, id, from);
       store.transact(() => {
-        store.stackNodes(draggingId, ontoId, options);
-        finish();
+        const parent = store.getParent(ontoId);
+        const stack = parent?.container?.strategyId === STACK_STRATEGY_ID ? parent.id : id;
+        const dock = prepareDock(store, draggingId, stack, from);
+        const move = { ...options, [APPLY_DOCK_METADATA]: dock.applyMetadata };
+        store.stackNodes(draggingId, ontoId, move);
+        dock.release?.();
       }, 'dockStack');
     } else {
       store.stackNodes(draggingId, ontoId, options);
