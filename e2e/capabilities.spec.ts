@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { boxOf, expectStill, openStory, settledBox } from './fixtures.js';
+import { boxOf, centerOf, dragMouse, expectStill, openStory, settledBox } from './fixtures.js';
 
 /**
  * Browser coverage for the capability stories. Each of these is a gesture the
@@ -111,6 +111,46 @@ test.describe('flow mode on a preset', () => {
 
     await expect.poll(() => focused(page)).toBe('fp-right');
   });
+});
+
+test('flow Zone drag reorders what CSS draws and can reorder it again', async ({ page }) => {
+  await openStory(page, 'flow-mode--reorder-flow-zone');
+  const panes = page.locator('[data-node-container="flow-reorder-zone"] [data-node]');
+  const xyOrder = () =>
+    panes.evaluateAll((elements) =>
+      elements
+        .map(
+          (element) =>
+            [element.getBoundingClientRect().left, element.getAttribute('data-node')] as const,
+        )
+        .sort(([a], [b]) => a - b)
+        .map(([, id]) => id),
+    );
+  const pane = (id: string) => page.locator(`[data-node="${id}"]`);
+  await expect.poll(xyOrder).toEqual(['first', 'second', 'third']);
+
+  const end = await settledBox(pane('third'));
+  await dragMouse(page, centerOf(await settledBox(pane('first'))), {
+    x: end.x + end.w * 0.75,
+    y: end.y + end.h / 2,
+  });
+  await expect.poll(xyOrder).toEqual(['second', 'third', 'first']);
+
+  const second = await settledBox(pane('second'));
+  await dragMouse(page, centerOf(await settledBox(pane('third'))), {
+    x: second.x + second.w * 0.75,
+    y: second.y + second.h / 2,
+  });
+  await expect.poll(xyOrder).toEqual(['second', 'third', 'first']);
+
+  await dragMouse(page, centerOf(await settledBox(pane('third'))), {
+    x: second.x + second.w * 0.25,
+    y: second.y + second.h / 2,
+  });
+  await expect.poll(xyOrder).toEqual(['third', 'second', 'first']);
+  expect(
+    await panes.evaluateAll((elements) => elements.map((el) => el.getAttribute('data-node'))),
+  ).toEqual(['first', 'second', 'third']);
 });
 
 test.describe('grid overflowMode', () => {

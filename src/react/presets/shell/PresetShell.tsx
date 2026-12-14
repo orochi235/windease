@@ -78,6 +78,7 @@ export function PresetShell({
       ? { strategyId: ownContainer.strategyId }
       : {}),
     isFlow: !drop?.hostsLayout,
+    flowOrder: provide?.flowOrder,
     stackOnDrop: drop?.stackOnDrop ?? dropCfg.stack === true,
     splitOnDrop: drop?.splitOnDrop ?? dropCfg.split === true,
     ...(drop?.dropIntent ? { dropIntent: drop.dropIntent } : {}),
@@ -207,7 +208,14 @@ export function PresetShell({
   const boxed =
     parentId !== undefined &&
     (selfRect !== undefined || parentLayout.mode === 'placed' || parentLayout.preserveChildBoxes);
-  const shellStyle = concealed && !boxed ? { ...style, display: 'none' } : style;
+  const order = parentLayout.flowOrder?.get(id);
+  // A display:contents wrapper has no box for CSS to order. Set order on
+  // the fitted frame when it owns the box, and on the pane shell otherwise.
+  const frameOwnsBox = frame && frame.style.display !== 'contents';
+  const orderedStyle = order === undefined || frameOwnsBox ? style : { ...style, order };
+  const shellStyle = concealed && !boxed ? { ...orderedStyle, display: 'none' } : orderedStyle;
+  const frameStyle =
+    order === undefined || !frameOwnsBox ? frame?.style : { ...frame.style, order };
 
   const inner = (
     <ChildRegistryContext.Provider value={registry}>
@@ -251,7 +259,7 @@ export function PresetShell({
     <div
       ref={frame.ref}
       className="windease-view-frame"
-      style={concealed && !measureUnplaced ? { ...frame.style, display: 'none' } : frame.style}
+      style={concealed && !measureUnplaced ? { ...frameStyle, display: 'none' } : frameStyle}
       data-node-container={parentId}
     >
       {inner}
