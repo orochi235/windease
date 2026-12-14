@@ -104,32 +104,63 @@ function floorOf(read: Read, id: NodeId, axis: 'x' | 'y'): number {
 
 function ceilingOf(read: Read, id: NodeId, axis: 'x' | 'y'): number {
   const v = read(id)?.hints?.maxSize?.[dim(axis)];
-  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : Number.POSITIVE_INFINITY;
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : Number.POSITIVE_INFINITY;
 }
 
-/** A seam moves both roots' edges, so a `lock.resize` on either freezes it. */
+/** A lock freezes the seams that resize the same root dimension.
+ * Hidden neighbors hold no edge while a visible seam moves. */
 function resizeLocked(
   read: Read,
   seam: WorkspaceSeam,
-  seams: readonly WorkspaceSeam[] = [seam],
+  seams: readonly WorkspaceSeam[],
+  mode: 'resize' | 'reveal',
   locked = (id: NodeId) => read(id)?.lock?.resize === true,
 ): boolean {
   const sized = sizedOf(seam);
-  return seams.some(
-    (other) =>
-      other.axis === seam.axis &&
-      sizedOf(other) === sized &&
-      (locked(other.before) || locked(other.after)),
-  );
+  return seams.some((other) => {
+    if (other.axis !== seam.axis || sizedOf(other) !== sized) return false;
+    const before = read(other.before);
+    const after = read(other.after);
+    if (!before || !after || before.membership || after.membership) return false;
+    if (mode === 'resize' && (isHidden(read, other.before) || isHidden(read, other.after))) {
+      return false;
+    }
+    return locked(other.before) || locked(other.after);
+  });
 }
 
-/** @internal Revalidate the seam shown by a reveal against the live roots. */
-export function canCommitWorkspaceReveal(store: Store, seam: WorkspaceSeam): boolean {
-  const read: Read = (id) => store.getNodeTruth(id);
+function hiddenEndpoint(read: Read, seam: WorkspaceSeam): NodeId | undefined {
   const before = read(seam.before);
   const after = read(seam.after);
-  return Boolean(
-    before && after && !before.membership && !after.membership && !resizeLocked(read, seam),
+  if (seam.overshoot !== 'hide' || !before || !after || before.membership || after.membership) {
+    return undefined;
+  }
+  const beforeHidden = before.lifecycle.state === 'hidden';
+  const afterHidden = after.lifecycle.state === 'hidden';
+  if (beforeHidden === afterHidden) return undefined;
+  return beforeHidden ? seam.before : seam.after;
+}
+
+/** @internal Revalidate the reveal against the current seam group and live roots. */
+export function canCommitWorkspaceReveal(
+  input: WorkspaceInput,
+  held: WorkspaceSeam,
+  revealId: NodeId,
+): boolean {
+  const read: Read = (id) => input.store.getNodeTruth(id);
+  const seam = input.seams.find(
+    (current) =>
+      current.axis === held.axis &&
+      sizedOf(current) === sizedOf(held) &&
+      current.before === held.before &&
+      current.after === held.after &&
+      current.overshoot === 'hide',
+  );
+  return (
+    seam !== undefined &&
+    zoomedOf(input, read) === undefined &&
+    hiddenEndpoint(read, seam) === revealId &&
+    !resizeLocked(read, seam, input.seams, 'reveal', (id) => input.store.isLocked(id, 'resize'))
   );
 }
 
@@ -219,7 +250,12 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
       continue;
     }
     const g = resolveSeam(input, seam, read);
-    if (!g) continue;
+    if (!g) {
+      // Missing measurements do not mean the neighbor has stopped sharing
+      // this dimension. A measured neighbor with no overlap is different.
+      axis.visibleNeighbor ||= !input.rects.has(seam.before) || !input.rects.has(seam.after);
+      continue;
+    }
     axis.visibleNeighbor = true;
     geometries.set(seam, g);
     const sizesAfter = seam.sizes === 'after';
@@ -289,14 +325,9 @@ function revealAffordance(
   seam: WorkspaceSeam,
   read: Read,
 ): Affordance | undefined {
-  const before = read(seam.before);
-  const after = read(seam.after);
-  if (seam.overshoot !== 'hide' || !before || !after || before.membership || after.membership) {
-    return undefined;
-  }
-  const beforeHidden = isHidden(read, seam.before);
-  if (beforeHidden === isHidden(read, seam.after)) return undefined;
-  const hiddenId = beforeHidden ? seam.before : seam.after;
+  const hiddenId = hiddenEndpoint(read, seam);
+  if (hiddenId === undefined) return undefined;
+  const beforeHidden = hiddenId === seam.before;
   const v = input.rects.get(beforeHidden ? seam.after : seam.before);
   if (!v) return undefined;
   const x = seam.axis === 'x';
@@ -376,10 +407,14 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
   for (const seam of input.seams) {
     const g = geometries.get(seam);
     const axis = limits.get(sizedOf(seam))?.[seam.axis];
-    const locked = resizeLocked(read, seam, input.seams);
     const constrained = g && axis && constrainSeam(g, axis, read);
-    if (constrained && !locked) affordances.push(seamAffordance(input, constrained, read));
-    const reveal = g || locked ? undefined : revealAffordance(input, seam, read);
+    if (constrained && !resizeLocked(read, seam, input.seams, 'resize')) {
+      affordances.push(seamAffordance(input, constrained, read));
+    }
+    const reveal =
+      g || resizeLocked(read, seam, input.seams, 'reveal')
+        ? undefined
+        : revealAffordance(input, seam, read);
     if (reveal && !revealed.has(reveal.reveal?.id as NodeId)) {
       revealed.add(reveal.reveal?.id as NodeId);
       affordances.push(reveal);
@@ -430,7 +465,10 @@ export function dispatchWorkspaceSeam(
   const read: Read = (id) => input.store.getNodeTruth(id);
   if (event.kind !== 'drag' || zoomedOf(input, read) !== undefined) return;
   const seam = input.seams.find((s) => seamId(s) === event.affordanceId);
-  if (!seam || resizeLocked(read, seam, input.seams, (id) => input.store.isLocked(id, 'resize'))) {
+  if (
+    !seam ||
+    resizeLocked(read, seam, input.seams, 'resize', (id) => input.store.isLocked(id, 'resize'))
+  ) {
     return;
   }
   const { limits, geometries } = workspaceSizing(input, read);
@@ -444,7 +482,9 @@ export function dispatchWorkspaceSeam(
     return;
   }
   const next = Math.min(g.max, Math.max(g.min, g.pos + delta));
-  if (next === g.pos) return;
+  // A stale measurement can put the seam outside its new range. An outward
+  // drag must stall until the user moves it toward the attainable range.
+  if (next === g.pos || delta === 0 || next > g.pos !== delta > 0) return;
   const id = sizedOf(seam);
   const key = dim(seam.axis);
   const size = seam.sizes === 'after' ? g.total - next : next;

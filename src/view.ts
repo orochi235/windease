@@ -27,10 +27,17 @@ export function isIdentityView(v: View): boolean {
   return v.x === 0 && v.y === 0 && v.scale === 1;
 }
 
-/** The scale that fits `viewport` into `available`. 1 when either is empty,
- *  so a frame that has not been measured yet shows the layout at its size. */
+/** Whether the frame has measurements on the axes the fit mode uses. */
+function canFit(viewport: Size, available: Size, mode: FitMode): boolean {
+  return (
+    viewport.w > 0 && available.w > 0 && (mode === 'width' || (viewport.h > 0 && available.h > 0))
+  );
+}
+
+/** The scale that fits `viewport` into `available`. 1 until the axes used
+ *  by the fit mode have been measured. */
 export function fitScale(viewport: Size, available: Size, mode: FitMode = 'contain'): number {
-  if (viewport.w <= 0 || viewport.h <= 0 || available.w <= 0 || available.h <= 0) return 1;
+  if (!canFit(viewport, available, mode)) return 1;
   const sx = available.w / viewport.w;
   if (mode === 'width') return sx;
   return Math.min(sx, available.h / viewport.h);
@@ -39,7 +46,7 @@ export function fitScale(viewport: Size, available: Size, mode: FitMode = 'conta
 /** `fitScale` plus the offset that centers the scaled viewport in `available`
  *  on each axis it does not fill. `'width'` pins the top edge instead. */
 export function fitView(viewport: Size, available: Size, mode: FitMode = 'contain'): View {
-  if (viewport.w <= 0 || viewport.h <= 0 || available.w <= 0 || available.h <= 0) {
+  if (!canFit(viewport, available, mode)) {
     return { x: 0, y: 0, scale: 1 };
   }
   const scale = fitScale(viewport, available, mode);

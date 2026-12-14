@@ -347,6 +347,11 @@ export class Store {
     return turn.tick(this.#c, now);
   }
 
+  /** @internal Whether a turn driver has a frame to schedule. */
+  hasPendingTurns(): boolean {
+    return this.#c.turning.size > 0;
+  }
+
   /** @internal Read the settled hint for a history snapshot. */
   getCommittedTurn(id: NodeId): number | undefined {
     return turn.getCommittedTurn(this.#c, id);

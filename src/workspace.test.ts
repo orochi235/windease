@@ -8,6 +8,7 @@ import { Store } from './store/index.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 import {
   arrangeWorkspace,
+  canCommitWorkspaceReveal,
   dispatchWorkspaceSeam,
   type WorkspaceInput,
   type WorkspaceSeam,
@@ -83,6 +84,11 @@ describe('a workspace seam beside a root with lock.resize', () => {
     expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 350 });
     store.hideNode(MAIN);
     expect(arrangeWorkspace(row).roots.get(SIDE)).toEqual({ state: 'placed', size: { w: 350 } });
+    expect(arrangeWorkspace(row).affordances.map((aff) => aff.id)).toEqual([
+      'workspace-seam-side-dock',
+    ]);
+    dispatchWorkspaceSeam(row, drag('workspace-seam-side-dock', -50));
+    expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 300 });
   });
 
   it.each([SIDE, MAIN])('is not drawn when %s is locked', (locked) => {
@@ -211,6 +217,30 @@ describe('arrangeWorkspace — seams', () => {
 });
 
 describe('dispatchWorkspaceSeam', () => {
+  it('honors a zero ceiling on the sized pane', () => {
+    const store = build({ side: { maxSize: { w: 0, h: 0 } } });
+    const workspace = input(store);
+    dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-main', -20));
+    expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 0 });
+    dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-main', 20));
+    expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 0 });
+  });
+
+  it.each([
+    [{ main: { minSize: { w: 642, h: 0 } } }, 1, 150],
+    [{ side: { minSize: { w: 250, h: 0 } } }, -1, 250],
+  ])(
+    'holds when the measured pane is past its limit and the drag moves away',
+    (hints, delta, boundary) => {
+      const store = build(hints);
+      const workspace = input(store);
+      dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-main', delta));
+      expect(store.getNodeTruth(SIDE)?.hints?.size).toBeUndefined();
+      dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-main', -delta));
+      expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: boundary });
+    },
+  );
+
   it('writes the dragged size to the root the seam sizes', () => {
     const store = build();
     dispatchWorkspaceSeam(input(store), drag('workspace-seam-side-main', 40));
@@ -379,6 +409,32 @@ describe('arrangeWorkspace — hiding a root', () => {
     expect(arrangeWorkspace(input(store, { seams: [HIDE] })).affordances).toEqual([]);
   });
 
+  it('rejects a stale reveal when another seam sizing the same root becomes locked', () => {
+    const store = build();
+    store.hideNode(MAIN);
+    const workspace = input(store, {
+      seams: [HIDE, { before: SIDE, after: DOCK, axis: 'x' }],
+    });
+    expect(canCommitWorkspaceReveal(workspace, HIDE, MAIN)).toBe(true);
+    store.setLock(DOCK, { resize: true });
+    expect(canCommitWorkspaceReveal(workspace, HIDE, MAIN)).toBe(false);
+  });
+
+  it('rejects a stale reveal after its visible anchor goes into a hidden dwell', () => {
+    const store = new Store({ throttle: { dwell: { lifecycle: 50 } }, clock: new FakeClock() });
+    for (const id of [SIDE, MAIN]) {
+      store.registerNode(createNode({ kind: 'zone', id }));
+      store.showNode(id);
+    }
+    store.hideNode(MAIN);
+    store.flushNow();
+    const workspace = input(store, { seams: [HIDE] });
+    expect(canCommitWorkspaceReveal(workspace, HIDE, MAIN)).toBe(true);
+    store.hideNode(SIDE);
+    expect(store.getNode(SIDE)?.lifecycle.state).toBe('visible');
+    expect(canCommitWorkspaceReveal(workspace, HIDE, MAIN)).toBe(false);
+  });
+
   it('reports a hidden root and swaps its seam for a handle on its neighbor', () => {
     const store = build();
     store.hideNode(SIDE);
@@ -500,6 +556,16 @@ describe('arrangeWorkspace — a sized root whose neighbor is hidden', () => {
       state: 'placed',
       fill: { w: true },
     });
+  });
+
+  it('holds the stored size when one neighbor is hidden and another awaits measurement', () => {
+    const store = sizedSide();
+    store.hideNode(MAIN);
+    const seams = [SIDE_SEAM, { before: SIDE, after: DOCK, axis: 'x' }] as const;
+    const rects = new Map<NodeId, Rect>([[SIDE, rect(0, 0, 260, 400)]]);
+    const layout = arrangeWorkspace(input(store, { rects, seams }));
+    expect(layout.roots.get(SIDE)).toEqual({ state: 'placed', size: { w: 260 } });
+    expect(layout.affordances).toEqual([]);
   });
 
   it('keeps the stored size while the neighbor is only unmeasured', () => {

@@ -43,6 +43,14 @@ describe('fitView', () => {
     });
   });
 
+  it('fits a measured frame width before it has any height', () => {
+    const available = { w: 400, h: 0 };
+    const viewport = { w: 800, h: 600 };
+    expect(fitScale(viewport, available, 'width')).toBe(0.5);
+    expect(fitView(viewport, available, 'width')).toEqual({ x: 0, y: 0, scale: 0.5 });
+    expect(fitView(viewport, available, 'contain')).toEqual(IDENTITY_VIEW);
+  });
+
   it('is the identity until the frame has a size', () => {
     const view = fitView({ w: 1024, h: 768 }, { w: 0, h: 0 });
     expect(view).toEqual(IDENTITY_VIEW);

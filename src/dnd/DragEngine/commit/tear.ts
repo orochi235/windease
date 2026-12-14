@@ -41,7 +41,14 @@ export function tearInputAt(
   if (!frame) return undefined;
   const { box, scale, container } = frame;
   const at = scale
-    ? toLocalPoint(cursor, box, scale)
+    ? toLocalPoint(
+        cursor,
+        {
+          x: scale.x < 0 ? box.x + box.w : box.x,
+          y: scale.y < 0 ? box.y + box.h : box.y,
+        },
+        scale,
+      )
     : { x: cursor.x - box.x, y: cursor.y - box.y };
   const size = tornSize(world, draggingId);
   const from = sourceFloatStrategy(world, draggingId, targetId);
@@ -53,7 +60,7 @@ function layoutFrame(target: DropTarget | undefined) {
   if (!box) return undefined;
   const scale = target?.scale?.();
   const extent = scale ? toLayoutDelta(box.w, box.h, scale) : { dx: box.w, dy: box.h };
-  return { box, scale, container: { w: extent.dx, h: extent.dy } };
+  return { box, scale, container: { w: Math.abs(extent.dx), h: Math.abs(extent.dy) } };
 }
 
 /**

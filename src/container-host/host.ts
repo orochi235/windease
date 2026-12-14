@@ -179,9 +179,9 @@ export class ContainerHost {
   }
 
   /**
-   * Feed {@link setPointer} from `el`'s own pointer events. Returns the
-   * unsubscribe. The pure API is `setPointer`; this is the adapter over it,
-   * the way `observe` is the adapter over `setViewport`.
+   * Feed {@link setPointer} from `el`'s pointer and scroll events. Coordinates
+   * are in the layout element's content, including its own scroll offset.
+   * Returns the unsubscribe.
    */
   observePointer(el: Element): () => void {
     return observePointer(this.#s, this.#dom, el);

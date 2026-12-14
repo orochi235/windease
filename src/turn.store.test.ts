@@ -3,6 +3,7 @@ import { createNode } from './constructors.js';
 import {
   asNodeId,
   deserialize,
+  driveWithRaf,
   HistoryController,
   type SerializedStore,
   Store,
@@ -19,6 +20,30 @@ function storeWithCard(): Store {
 }
 
 const turnOf = (s: Store) => s.getNode(ID)?.hints?.turn;
+
+describe('driveWithRaf', () => {
+  it.each([false, true])(
+    'wakes for a running turn (queued before attach: %s)',
+    (alreadyTurning) => {
+      const store = storeWithCard();
+      const request = vi.fn(() => 42);
+      const cancel = vi.fn();
+      vi.stubGlobal('requestAnimationFrame', request);
+      vi.stubGlobal('cancelAnimationFrame', cancel);
+      try {
+        if (alreadyTurning) store.turnTo(ID, 90, { ms: 100 });
+        const stop = driveWithRaf(store);
+        expect(request).toHaveBeenCalledTimes(alreadyTurning ? 1 : 0);
+        store.turnTo(ID, 90, { ms: 100 });
+        expect(request).toHaveBeenCalledTimes(1);
+        stop();
+        expect(cancel).toHaveBeenCalledExactlyOnceWith(42);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+});
 
 describe('turnTo', () => {
   let store: Store;
