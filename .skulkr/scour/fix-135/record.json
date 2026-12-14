@@ -1,0 +1,161 @@
+{
+ "run": 135,
+ "areas": [
+  {
+   "area": "stories.exotic",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 9,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5f50291082549277a2880c1c3345436e08ff98c4",
+     "defects": [
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticDesktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticDesktop.stories.tsx"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/chrome.ts",
+        "e2e/exotic-desktop.spec.ts"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/win31.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticGrid.stories.tsx"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticTrees.stories.tsx"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/exotic-trees.css"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Floating.stories.tsx"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/FlowMode.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed 44caa146b5 (guided)",
+       "sha": "44caa146b5"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed 44caa146b5 (guided)",
+       "sha": "44caa146b5"
+      },
+      {
+       "id": "D17",
+       "verdict": "not fixed",
+       "line": "[D17] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D18",
+       "verdict": "not fixed",
+       "line": "[D18] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] (scour): fixed 44caa146b5 (guided)",
+       "sha": "44caa146b5"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed 44caa146b5 (guided)",
+       "sha": "44caa146b5"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] (scour): fixed 44caa146b5 (guided)",
+       "sha": "44caa146b5"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] (scour): fixed 44caa146b5 (guided)",
+       "sha": "44caa146b5"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed 44caa146b5 (guided)",
+       "sha": "44caa146b5"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour135-stories.exotic-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 1,
+       "total": 1
+      },
+      "tip": "44caa146b5384005b7d542b7295d11760584215c"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 8.5831,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "5f50291082549277a2880c1c3345436e08ff98c4",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T21:45:37.497Z"
+}

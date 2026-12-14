@@ -42,6 +42,39 @@
    "at": "2026-12-14T03:54:22.454Z",
    "matcher": "claude-opus-5-5",
    "findings": 10
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.423825,
+   "minutes": 2.3895,
+   "at": "2026-12-14T21:37:28.126Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.4314271,
+   "minutes": 2.3526333333333334,
+   "at": "2026-12-14T21:39:49.770Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.47646340000000004,
+   "minutes": 2.3190166666666667,
+   "at": "2026-12-14T21:42:09.086Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -138,12 +171,18 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    3
+    3,
+    4,
+    5,
+    6
    ],
    "sources": {
     "codex": [
      1,
-     3
+     3,
+     4,
+     5,
+     6
     ]
    }
   },
@@ -237,13 +276,15 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4
     ]
    }
   },
@@ -357,9 +398,219 @@
      3
     ]
    }
+  },
+  {
+   "id": "D14",
+   "claim": "Figma clips the frames that sit above and left of the canvas origin",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:288 (PresetView)",
+   "severity": "medium",
+   "scenario": "Open Figma Canvas and scroll the frame all the way up and left. The wrapper scrolls to the Cover frame's coordinates, but Cover lies entirely at negative x and y relative to the inner Container. Its windease-zone class clips it there, so the visitor sees blank space where the frame should be visible and draggable.",
+   "size": "line",
+   "cause": "scroll wrapper and inner canvas both clip",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Closing the focused Chrome tab control loses keyboard focus",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:136 (TabStrip)",
+   "severity": "medium",
+   "scenario": "Focus the Close Tab 150 button with Tab and activate it with Enter. The handler unregisters the tab and removes the focused button. Tab 1 becomes active, but nothing focuses it or an adjacent close button, so the next keystroke has no tab-strip target.",
+   "size": "function",
+   "cause": "no focus handoff when removing the focused control",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "The Trees story clips tabs that no longer fit in their group's tab strip",
+   "where": "src/react/stories/ExoticTrees.stories.tsx:74 (TabStrip)",
+   "severity": "medium",
+   "scenario": "Open Dockview and shrink the right-hand Outline and Timeline group with the adjacent seam, or narrow the story viewport. The horizontal strip contains fixed-content-width buttons in an overflow-hidden box. Once Timeline falls entirely beyond the edge, there is no visible label or pointer control to select or drag it. Tabs should remain reachable when their group narrows.",
+   "fix": [
+    "src/react/stories/exotic-trees.css"
+   ],
+   "size": "line",
+   "cause": "nonshrinking tab buttons in a clipped strip",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Closing a Chrome tab activates the first tab instead of the neighboring tab the preset promises",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:136 (TabStrip)",
+   "severity": "medium",
+   "scenario": "Close active Tab 150 in the Chrome preset → the story picks Tab 1, as e2e/exotic-desktop.spec.ts explicitly expects. The story description says closing the active tab makes a neighboring tab active, which would be Tab 149.",
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/chrome.ts",
+    "e2e/exotic-desktop.spec.ts"
+   ],
+   "size": "line",
+   "cause": "the Chrome preset leaves the stack fallback at first",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Windows 3.1 story says restore is by double-click, but a single click restores",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:283 (PresetView)",
+   "severity": "low",
+   "scenario": "Click a minimized Windows 3.1 icon once → the native click affordance restores the window immediately, although the preset description tells the reader that restoring takes a double-click.",
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/win31.ts"
+   ],
+   "size": "line",
+   "cause": "preset instructions describe double-click but the rendered control dispatches native click",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Tree stack tabs ignore the tablist navigation keys",
+   "where": "src/react/stories/ExoticTrees.stories.tsx:44 (TreeTab)",
+   "severity": "medium",
+   "scenario": "In the Golden Layout story, focus a tab by keyboard and press Left or Right → the tab remains selected and focus stays on the same button. Each tab is a sequential tab stop, so Tab traverses every tab instead of entering at the active tab and continuing past the tablist. The horizontal tablist should support arrow-key navigation among its tabs.",
+   "size": "function",
+   "cause": "tab buttons only wire click activation",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Floating can place the legend at startup in a corner the story disables",
+   "where": "src/react/stories/Floating.stories.tsx:69 (useZoneStore)",
+   "severity": "low",
+   "scenario": "Enable only top-right in the corner args → the story rebuilds the store and reports top-right as the snapping corner, but the legend opens anchored bottom-left. The wrapper still seeds its default bottom-left anchor because the story passes the enabled list only to the drag-time snap filter.",
+   "size": "line",
+   "cause": "initial anchor is independent of enabled corners",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Flow mode ignores vertical drag position when the grid wraps to one column",
+   "where": "src/react/stories/FlowMode.stories.tsx:32 (makeStore)",
+   "severity": "medium",
+   "scenario": "Narrow the flow-mode story until Alpha through Echo stack in one column. Drag Echo to the left half near the bottom of Charlie. All children share the same horizontal midpoint, so this drop inserts Echo before Alpha, exactly as a drop at Alpha's left half would. The insertion point should follow the visible vertical order in this layout.",
+   "size": "function",
+   "cause": "the story declares a horizontal drop axis even while CSS owns the arrangement",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Dragging an icon within a one-row dock cannot insert it between its neighbors",
+   "where": "src/react/stories/ExoticGrid.stories.tsx:51 (GroupFrame)",
+   "severity": "medium",
+   "scenario": "In the iPhone Dock preset, drag the first of three dock icons into the gap between the second and third at their vertical midpoint. The drop goes after both icons. Moving the pointer slightly above the midpoint instead sends it before both. The Dock should use the horizontal gap to insert between the two icons. The Launchpad Dock has the same one-row geometry.",
+   "size": "function",
+   "cause": "one-row grid targets inherit the vertical midpoint resolver without supplying a dock-specific axis",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
- "lines": 1320
+ "lines": 1320,
+ "reviewAt": "5f50291082549277a2880c1c3345436e08ff98c4",
+ "fixMoves": [
+  {
+   "run": 29,
+   "after": 3,
+   "from": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "to": "18e521e6162b9b2a39e844724c12876fba71c4fb",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D4",
+   "run": null,
+   "verdict": "fixed",
+   "after": 6,
+   "from": "18e521e6162b9b2a39e844724c12876fba71c4fb",
+   "to": "5f50291082549277a2880c1c3345436e08ff98c4",
+   "changed": true
+  }
+ ]
 }
