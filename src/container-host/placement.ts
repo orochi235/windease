@@ -1,6 +1,6 @@
 import type { Affordance, PlacedRect, PlacementProposal } from '../layout-types.js';
 import type { NodeId } from '../node.js';
-import type { Store } from '../store/index.js';
+import type { MutateOptions, Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import type { HostState } from './state.js';
 import type { PlacementCommit } from './types.js';
@@ -61,14 +61,15 @@ export function writePlacement(
   id: NodeId,
   patch: Record<string, unknown>,
   affordanceId: string,
+  opts?: MutateOptions,
 ): void {
   if (s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId) return;
   const commit = s.placementControls.get(id)?.commit;
   if (!commit) {
-    s.store.patchPlacement(id, patch);
+    s.store.patchPlacement(id, patch, opts);
     return;
   }
-  const { placement } = s.store.assertPlacementPatch(id, patch);
+  const { placement } = s.store.assertPlacementPatch(id, patch, opts);
   const next = patchedPlacement(placement, patch);
   trace('layout', `placement write diverted to host: ${id} (${affordanceId})`);
   commit(next, { affordanceId, parentId: s.parentId });
@@ -103,6 +104,7 @@ export function applyPlacements(
   rendered: ReadonlyMap<NodeId, PlacedRect>,
   written?: Set<NodeId>,
   prepareState?: () => (() => void) | undefined,
+  held?: Set<NodeId>,
 ): void {
   const patches = new Map<NodeId, Record<string, unknown>>();
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
@@ -129,7 +131,8 @@ export function applyPlacements(
   const write = () => {
     for (const { id, patch, hold } of uncontrolled) {
       s.store.patchPlacement(id, patch, hold ? { force: true } : undefined);
-      if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
+      if (hold) held?.add(id);
+      else if ('size' in patch || 'share' in patch) written?.add(id);
     }
     commitState?.();
   };
@@ -148,6 +151,7 @@ export function applyPlacements(
     const next = patchedPlacement(membership.placement, patch);
     if (placementEqual(membership.placement, next)) continue;
     control.commit(next, { affordanceId, parentId: s.parentId });
-    if (resizing && !locked) written?.add(id);
+    if (hold) held?.add(id);
+    else if (resizing) written?.add(id);
   }
 }

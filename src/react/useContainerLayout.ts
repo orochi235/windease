@@ -14,6 +14,7 @@ import type {
   FitMode,
   LayoutEvent,
   LayoutPreview,
+  MutateOptions,
   NodeId,
   PlacedRect,
   PlacementCommit,
@@ -55,7 +56,7 @@ export interface ContainerLayout extends HostLayout {
    * lives in the node's container state and is included in snapshots.
    * No-op when the strategy has no `reduce`.
    */
-  dispatchAffordance: (event: LayoutEvent, written?: Set<NodeId>) => void;
+  dispatchAffordance: (event: LayoutEvent, written?: Set<NodeId>, held?: Set<NodeId>) => void;
   /**
    * Measure `el` as `id`'s content extent for `hints.sizing`. Returns a
    * teardown. Pass an element the layout does not size — see
@@ -69,7 +70,12 @@ export interface ContainerLayout extends HostLayout {
   registerPlacementControl: (id: NodeId, commit: PlacementCommit) => () => void;
   /** Write a gesture's placement patch, to the store or a controlled child's
    *  host. See `ContainerHost.writePlacement`. */
-  writePlacement: (id: NodeId, patch: Record<string, unknown>, affordanceId: string) => void;
+  writePlacement: (
+    id: NodeId,
+    patch: Record<string, unknown>,
+    affordanceId: string,
+    opts?: MutateOptions,
+  ) => void;
   /** The empty cell under a layout-pixel point, for a drop to a cell. See
    *  `ContainerHost.cellAt`. */
   cellAt: (
@@ -265,7 +271,8 @@ export function useDropContainerLayout(
   const layout = useSyncExternalStore(subscribe, readLayout, readLayout);
 
   const dispatchAffordance = useCallback(
-    (event: LayoutEvent, written?: Set<NodeId>) => host?.dispatchAffordance(event, written),
+    (event: LayoutEvent, written?: Set<NodeId>, held?: Set<NodeId>) =>
+      host?.dispatchAffordance(event, written, held),
     [host],
   );
 
@@ -282,8 +289,8 @@ export function useDropContainerLayout(
   );
 
   const writePlacement = useCallback(
-    (id: NodeId, patch: Record<string, unknown>, affordanceId: string) =>
-      host?.writePlacement(id, patch, affordanceId),
+    (id: NodeId, patch: Record<string, unknown>, affordanceId: string, opts?: MutateOptions) =>
+      host?.writePlacement(id, patch, affordanceId, opts),
     [host],
   );
 

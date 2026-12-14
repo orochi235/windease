@@ -1,6 +1,6 @@
 import type { Affordance, AffordanceBury, AffordanceReveal } from '../layout-types.js';
 import type { NodeId } from '../node.js';
-import type { Store } from '../store/index.js';
+import type { MutateOptions, Store } from '../store/index.js';
 import { trace } from '../trace.js';
 
 /** Main-axis pixels past the clamp before a seam arms, when a strategy names
@@ -167,6 +167,8 @@ export function captureSeam(store: Store, affordance: Affordance): SeamCapture {
  * controller. Older callers without a write set compare against store truth.
  * `write` makes the placement changes; a host whose children's placement
  * is controlled passes one that hands them over (`ContainerHost.writePlacement`).
+ * `held` lists panes whose rendered sizes the host temporarily pinned during
+ * the gesture. Restore those size holds even if their resize locks still apply.
  *
  * @group Layout
  */
@@ -175,9 +177,13 @@ export function commitBury(
   affordance: Affordance,
   victimId: NodeId,
   before?: SeamCapture,
-  write: (id: NodeId, patch: Record<string, unknown>) => void = (id, patch) =>
-    store.patchPlacement(id, patch),
+  write: (id: NodeId, patch: Record<string, unknown>, opts?: MutateOptions) => void = (
+    id,
+    patch,
+    opts,
+  ) => store.patchPlacement(id, patch, opts),
   written?: ReadonlySet<NodeId>,
+  held?: ReadonlySet<NodeId>,
 ): void {
   if (buryOf(affordance)?.action !== 'hide') {
     trace('store', `bury: ${affordance.id} destroys ${victimId}`);
@@ -188,12 +194,18 @@ export function commitBury(
   if (victim?.lifecycle.state !== 'visible' || store.isLocked(victimId, 'hide')) return;
   const hints = new Map<NodeId, unknown>();
   const placements = new Map<NodeId, Record<string, unknown>>();
+  const holds = new Map<NodeId, Record<string, unknown>>();
   for (const [id, was] of before ?? []) {
-    if (written && !written.has(id)) continue;
+    const onlyHeld = held?.has(id) && !written?.has(id);
+    if (written && !written.has(id) && !onlyHeld) continue;
     const node = store.getNodeTruth(id);
     if (!node || node.membership?.parentId !== victim.membership?.parentId) continue;
     if (!node.membership) {
       if (JSON.stringify(node.hints?.size) !== JSON.stringify(was.size)) hints.set(id, was.size);
+      continue;
+    }
+    if (onlyHeld) {
+      holds.set(id, { size: was.size });
       continue;
     }
     const patch: Record<string, unknown> = {};
@@ -210,6 +222,7 @@ export function commitBury(
   store.transact(() => {
     for (const [id, size] of hints) store.setHints(id, { size });
     for (const [id, patch] of placements) write(id, patch);
+    for (const [id, patch] of holds) write(id, patch, { force: true });
     trace('store', `bury: ${affordance.id} hides ${victimId}`);
     store.hideNode(victimId);
   }, 'seam-hide');

@@ -598,6 +598,31 @@ describe("seam bury — overshoot: 'hide'", () => {
     expect(b.style.width).toBe('200px');
   });
 
+  it('restores the temporary size of an unrelated resize-locked pane on hide', () => {
+    const store = seedHide();
+    for (const id of ['a', 'b', 'c'].map(asNodeId)) {
+      store.patchPlacement(id, { size: undefined });
+      store.setHints(id, { preferredSize: { w: 100, h: 0 } });
+    }
+    store.setLock(asNodeId('c'), { resize: true });
+    const { container, seam } = mount(store, { w: 400, h: 200 });
+    down(seam);
+    const atFloor = move(seam, -20);
+    expect(widthOf(store, 'c')).toBe(100);
+    const armed = move(seam, -30, atFloor);
+    expect(armedPane(container)).toBe('a');
+    up(seam, armed);
+
+    expect(store.getNodeTruth(asNodeId('a'))?.lifecycle.state).toBe('hidden');
+    expect(store.isLocked(asNodeId('c'), 'resize')).toBe(true);
+    expect(widthOf(store, 'c')).toBeUndefined();
+    act(() => store.showNode(asNodeId('a')));
+    for (const id of ['a', 'b', 'c']) {
+      const box = container.querySelector<HTMLElement>(`[data-node="${id}"]`);
+      expect(box?.style.width).toBe('100px');
+    }
+  });
+
   it('arms on a destroy-locked pane, since nothing is destroyed', () => {
     const store = seedHide(true);
     const { container, seam } = mount(store);

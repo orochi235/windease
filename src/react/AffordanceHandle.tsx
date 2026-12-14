@@ -86,13 +86,19 @@ export function AffordanceHandle({
   const stopReleaseWatch = useRef<(() => void) | null>(null);
   // What a hiding bury restores. Taken when the gesture begins, before it
   // writes anything.
-  const captured = useRef<{ before: SeamCapture; written: Set<NodeId> } | null>(null);
+  const captured = useRef<{ before: SeamCapture; written: Set<NodeId>; held: Set<NodeId> } | null>(
+    null,
+  );
   const bury = buryOf(affordance);
   const hides = bury?.action === 'hide';
   const buryAction = useRef<'hide' | 'destroy' | null>(null);
   const capture = useCallback(() => {
     if (hides && captured.current === null) {
-      captured.current = { before: captureSeam(store, affordance), written: new Set() };
+      captured.current = {
+        before: captureSeam(store, affordance),
+        written: new Set(),
+        held: new Set(),
+      };
     }
   }, [hides, store, affordance]);
   const dispatch = useCallback(
@@ -100,7 +106,7 @@ export function AffordanceHandle({
       const written = captured.current?.written;
       const retreat = delta * (overshoot.current ?? 0) < 0;
       const applied = retreat ? new Set<NodeId>() : written;
-      if (applied) dispatchAffordance(event, applied);
+      if (applied) dispatchAffordance(event, applied, captured.current?.held);
       else dispatchAffordance(event);
       if (retreat && applied?.size) {
         // Once a reverse move resizes a pane, the seam has left the clamp.
@@ -126,11 +132,19 @@ export function AffordanceHandle({
       if (victim !== bury.atMin && victim !== bury.atMax) return;
       if (!store.getNodeTruth(victim)) return;
       if (!permitsBury(victim)) return;
-      const write = writePlacement
-        ? (id: NodeId, patch: Record<string, unknown>) => writePlacement(id, patch, affordance.id)
+      const write: Parameters<typeof commitBury>[4] = writePlacement
+        ? (id, patch, opts) => writePlacement(id, patch, affordance.id, opts)
         : undefined;
       const capture = captured.current;
-      commitBury(store, affordance, victim, capture?.before, write, capture?.written);
+      commitBury(
+        store,
+        affordance,
+        victim,
+        capture?.before,
+        write,
+        capture?.written,
+        capture?.held,
+      );
     },
     describe: (victim) =>
       `${accessibleName(store, victim)} will ${hides ? 'hide' : 'close'}. Press Enter to confirm, Escape to cancel.`,
