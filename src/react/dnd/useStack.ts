@@ -17,7 +17,7 @@ export interface StackTab {
 /** A tabbed container rendered as data — the tabs, which is active, and the
  *  callbacks to switch or close one. Bring your own markup. */
 export interface StackModel {
-  /** The stack's children, in `childOrder`. */
+  /** The stack's visible children, in `childOrder`. */
   tabs: StackTab[];
   /** Which tab the strategy is showing. Undefined only for an empty stack. */
   activeId: NodeId | undefined;
@@ -39,26 +39,29 @@ export function useStack(containerId: NodeId): StackModel {
   const store = useStore();
   const node = useNode(containerId);
   const children = useChildren(containerId);
-  const configuredActive = (node?.container?.config as { activeId?: string } | undefined)?.activeId;
+  const config = node?.container?.config as { activeId?: string; zoom?: string } | undefined;
 
   const { channels } = useLayoutContext();
   const tabs = useMemo(
     () =>
-      children.map((c) => {
-        const tab: StackTab = { id: c.id, title: accessibleName(store, c.id) };
-        const bar = rectOf(channels?.get(c.id), 'tab');
-        if (bar) tab.bar = bar;
-        return tab;
-      }),
+      children
+        .filter((child) => child.lifecycle.state === 'visible')
+        .map((c) => {
+          const tab: StackTab = { id: c.id, title: accessibleName(store, c.id) };
+          const bar = rectOf(channels?.get(c.id), 'tab');
+          if (bar) tab.bar = bar;
+          return tab;
+        }),
     [children, store, channels],
   );
   const band = tabs[0] && rectOf(channels?.get(tabs[0].id), 'band');
 
   // The strategy falls back to the first child for an activeId naming one that
   // has left, so the model has to report the same tab the body is showing.
-  const activeId = tabs.some((t) => t.id === configuredActive)
-    ? (configuredActive as NodeId)
-    : tabs[0]?.id;
+  const activeId =
+    tabs.find((tab) => tab.id === config?.zoom)?.id ??
+    tabs.find((tab) => tab.id === config?.activeId)?.id ??
+    tabs[0]?.id;
 
   const activate = useCallback(
     (id: NodeId) => {

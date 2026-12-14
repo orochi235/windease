@@ -14,6 +14,9 @@ section below.
   on cancellation, and keeps the final release position. Touch-scroll grips
   leave scrolling enabled, nested grips keep their own gestures, and custom
   grips suppress browser-native dragging inside the handle.
+- Drop targets follow replaced elements and use geometry from before the
+  preview, adjusted as the container scrolls. Stack tabs reflect the pane
+  actually shown, including when another pane is hidden or zoomed.
 
 ### Added
 
