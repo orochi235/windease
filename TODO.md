@@ -123,6 +123,15 @@ behave like a splitter rather than pushing panes down the stack.
 
 Still open:
 
+- **Equal-depth drop targets ignore paint order.** `hitTargetAt`
+  (`src/dnd/DragEngine/targets.ts`) breaks a depth tie by registration order,
+  so where sibling targets overlap (ExoticBoard's `overflowMode: 'overlap'`
+  unit strip, where an aura dropped on a front card attaches to the card
+  behind it) the covered target wins. Break the tie by what is painted on
+  top: an optional `stack()` on `DropTarget` that the DOM controller fills
+  from document order or z-index, or `elementsFromPoint` at drop time only.
+  Either has to keep the per-move hit-test cheap.
+
 - **`insertionIndexByMidpoint` and `axisFromRects` stay unreplaceable,
   deliberately.** `dropIntent` subsumes both, because replacing the resolver
   replaces the calls to them.
