@@ -44,6 +44,39 @@
    "at": "2026-12-14T13:33:45.504Z",
    "matcher": "claude-opus-5-5",
    "findings": 16
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.4512284,
+   "minutes": 2.2979333333333334,
+   "at": "2026-12-14T20:35:44.997Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.5479247,
+   "minutes": 2.824266666666667,
+   "at": "2026-12-14T20:38:59.226Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.4621003,
+   "minutes": 2.31845,
+   "at": "2026-12-14T20:41:18.941Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
   }
  ],
  "defects": [
@@ -362,6 +395,10 @@
     "sightings": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "dnd_2",
+    "id": "D30"
    }
   },
   {
@@ -404,6 +441,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "dnd_2",
+    "id": "D31"
    }
   },
   {
@@ -490,6 +531,10 @@
     "sightings": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "dnd_2",
+    "id": "D32"
    }
   },
   {
@@ -522,11 +567,13 @@
    "cause": "DOM adapter is in an unsuffixed core file",
    "confidence": "sure",
    "sightings": [
-    2
+    2,
+    4
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     4
     ]
    },
    "carried": {
@@ -540,7 +587,10 @@
    "firstOccasion": 2,
    "fix": [
     "src/dnd/DragController-dom.ts",
-    "src/dnd/DragController.ts"
+    "src/dnd/DragController.ts",
+    "src/index.ts",
+    "src/react/index.ts",
+    "src/react/dnd/DragProvider.tsx"
    ]
   },
   {
@@ -692,12 +742,14 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    3
+    3,
+    6
    ],
    "sources": {
     "codex": [
      1,
-     3
+     3,
+     6
     ]
    }
   },
@@ -1240,18 +1292,363 @@
    "scenario": "Tear a tab with placement.size of 120 by 90 from a stack whose tearSize is 300 by 200 into its desktop ancestor. The engine passes 300 by 200 as preferredSize, but the old placement size survives the move and desktop lays out a 120 by 90 window.",
    "fix": [
     "src/tear.ts",
-    "src/layout/desktop/strategy.ts"
+    "src/layout/desktop/strategy.ts",
+    "src/dnd/DragEngine/accept/check.ts"
    ],
    "size": "design",
    "cause": "tear size written to a hint below the carried placement size",
    "confidence": "sure",
    "firstOccasion": 3,
    "sightings": [
-    3
+    3,
+    5
    ],
    "sources": {
     "codex": [
-     3
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Registering an additional policy layer on a drop target element removes that target's scroll clipping",
+   "where": "src/dnd/DragController.ts:179 (registerDropTarget)",
+   "severity": "medium",
+   "scenario": "Register an element taller than its scroll wrapper with scrollEl, then register the same element and ID again to supply only acceptPolicy (for example with useDropTarget). Move over the part of the element outside the viewport. The later layer wins with its unclipped bounds, even though the earlier layer's scroll registration is still active, so the clipped part can claim and accept the drop.",
+   "fix": [
+    "src/dnd/DragEngine/targets.ts"
+   ],
+   "size": "function",
+   "cause": "bounds closure captures only the latest layer's scroller",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Window pointerup safety listeners do not catch gestures that end inside a same-origin iframe",
+   "where": "src/dnd/DragController.ts:276 (bindWindowUp)",
+   "severity": "medium",
+   "scenario": "Render the drag UI into a same-origin iframe using a React portal and start a drag with pointer capture. If capture is lost and the pointer is released elsewhere inside that iframe, its pointerup never reaches the module's outer window, leaving the drag active and blocking the next one. Escape inside the iframe also misses the controller's listener.",
+   "fix": [
+    "src/gesture-dom.ts",
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "design",
+   "cause": "listeners use global window instead of the gesture's window",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Acceptance policies are shown the moved node with its old pin index",
+   "where": "src/dnd/DragEngine/accept/prospective.ts:48 (prospectiveItems)",
+   "severity": "low",
+   "scenario": "Drag a pinned child to a different slot, or into a container with allowsPinning false. The policy receives the child's old placement.pinned even though moveNode settles it to the new index or clears it, respectively. A policy that refuses pinned arrivals can therefore refuse an arrival that would be unpinned.",
+   "size": "function",
+   "cause": "projected order changes without projecting pin settlement",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "Docking onto an existing tab can dissolve the destination before the docked tab is activated",
+   "where": "src/dnd/DragEngine/commit/drop.ts:55 (commitDrop)",
+   "severity": "medium",
+   "scenario": "An autoUnsplit tear-enabled stack has one tab, an autoPrune desktop group with one child. Stack-drop that child onto the desktop tab, using a tab-band target. The docking branch moves the child into the stack. The empty desktop is pruned and the stack automatically unsplits, lifting the moved child to the outer parent. setActiveChild then throws because the stack is gone, leaving the move and both removals committed. The regular stackNodes path detects this configuration before moving anything.",
+   "fix": [
+    "src/dnd/DragEngine/accept/intent.ts",
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "docking bypasses the existing-stack coalescence preflight",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "Tear acceptance lays out the source stack again on every pointer sample",
+   "where": "src/dnd/DragEngine/accept/check.ts:63 (checkAccept)",
+   "severity": "medium",
+   "scenario": "Drag a tab from a large stack with no tearSize onto its floating ancestor with only a few direct children. Every hover sample rebuilds and lays out the source stack's entire tab list, including tab channels, to predict the tear size. This work scales with the source stack even when the destination has no acceptance callback, and runs even when its config says accepts: false. Destination acceptance should stay bounded by its prospective items per sample.",
+   "fix": [
+    "src/dnd/DragEngine/commit/tear.ts"
+   ],
+   "size": "design",
+   "cause": "unconditionally recomputing source layout during tear acceptance",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "Controlled insertions show docking on hover but the drop only makes an order change",
+   "where": "src/dnd/DragEngine/commit/drop.ts:99 (commitDrop)",
+   "severity": "medium",
+   "scenario": "Tear a tab out to a floating container, then drag it back into a tear-enabled stack whose host uses onChildOrderChange. The hover policy sees restored preferredSize and cleared floating and sizeRecord keys. The drop only sends an order callback. If the host commits the requested move as documented, the tab still carries the floating keys and torn size. The hover should either refuse this operation as it does other unsupported controlled drops or the controlled path should carry the dock cleanup through to commit.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/dnd/controlledOrder.ts"
+   ],
+   "size": "design",
+   "cause": "ordinary dock uses a specialized projection but falls through to order-only control",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "Scroll clipping counts the scrollbar and border as visible target area",
+   "where": "src/dnd/DragController.ts:68 (targetBounds)",
+   "severity": "medium",
+   "scenario": "A tall drop target sits inside a bordered overflow:auto wrapper on a desktop with a classic vertical scrollbar. With a drop target extending under the scrollbar, such as a wide grid that also overflows horizontally, hover and release over the scrollbar track. Intersecting with the wrapper's border-box still gives the clipped child a hit there. The hit should be limited to the wrapper's client viewport.",
+   "size": "function",
+   "cause": "viewport clipping uses the wrapper's bounding client rect without accounting for borders or scrollbars",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "A controlled grid reorder is accepted on a cell change that the drop never makes",
+   "where": "src/dnd/DragEngine/accept/prospective.ts:49 (prospectiveItems)",
+   "severity": "medium",
+   "scenario": "Give a grid child an explicit cell and register an order control whose callback applies the new order with `store.setChildOrder`, as in the controlled-order story. During a flow reorder, the accept policy receives the child with its cell deleted. The release calls only the order callback. `setChildOrder` preserves the cell, so the pane stays at its old coordinates and the approved layout never materializes.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/dnd/DragEngine/commit/drop.ts"
+   ],
+   "size": "design",
+   "cause": "controlled order commits cannot express the projected placement change",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Mounting a deeper drop target under a stationary cursor leaves hover on the old target",
+   "where": "src/dnd/DragEngine/engine.ts:99 (addDropTarget)",
+   "severity": "medium",
+   "scenario": "A drag hovers an outer container, then an asynchronous render mounts a deeper target under the stationary pointer. Registering the inner id never queues a sample because the existing hover names the outer id. The outer highlight and preview persist until movement, but a release re-hit-tests and can commit to the inner target.",
+   "size": "line",
+   "cause": "registration invalidates only a match on the current target id",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "A headless drag released without samples ignores the explicit initial cursor it began with",
+   "where": "src/dnd/DragEngine/engine.ts:303 (drop)",
+   "severity": "low",
+   "scenario": "Call `tryBegin(source, { x: 50, y: 50 })` over a registered target, then call `drop()` without any intervening pointer sample. The engine publishes that cursor as the active position, but release never samples it and cancels outside. Releasing at the known cursor should resolve the target just as an explicit `drop({ x: 50, y: 50 })` does.",
+   "size": "line",
+   "cause": "release fallback omits the initial cursor",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "A throttled pending move from a prior drag triggers the old parent's drag-out lock when a new drag starts",
+   "where": "src/dnd/DragEngine/engine.ts:164 (tryBegin)",
+   "severity": "medium",
+   "scenario": "With store throttling enabled, force-move a child from a drag-out-locked parent into an unlocked one and then start a drag before publication. `tryBegin` reads the published parent and rejects the drag. Acceptance and the actual store move inspect truth, where the old parent no longer owns the child. The inverse also lets a drag start under a new parent's drag-out lock.",
+   "size": "line",
+   "cause": "mixed published membership and truth lock checks",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "Keyboard transfer checks the destination policy in append order instead of at the planned slot",
+   "where": "src/dnd/DragEngine/accept/check.ts:107 (checkReparentPolicy)",
+   "severity": "medium",
+   "scenario": "The destination contains a footer tab and its policy requires that tab to remain last. Directional navigation targets the footer's slot, so `applyMove` would insert the incoming pane before it. Acceptance calls `prospectiveItems` without an index, presents the incoming pane after the footer, and refuses a valid move. The reverse policy can approve an order that the keyboard move never commits.",
+   "fix": [
+    "src/move.ts",
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "size": "function",
+   "cause": "keyboard reparent policy drops the planned order index",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "A throwing state subscriber stops other subscribers from seeing the drag teardown",
+   "where": "src/dnd/DragEngine/engine.ts:349 (emit)",
+   "severity": "medium",
+   "scenario": "A host's earlier subscriber throws while clearing its preview on the null notification. Later subscribers never see null, and any overlay or listener they remove in response stays active even though the engine has cleared the drag. A failing subscriber should leave the remaining teardown notifications deliverable.",
+   "size": "function",
+   "cause": "subscriber exceptions escape the notification loop",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Tearing a tab into a target that scrolls its own content places the tab at the wrong content coordinates because the scroll offset is not accounted for",
+   "where": "src/dnd/DragEngine/commit/tear.ts:43 (tearInputAt)",
+   "severity": "medium",
+   "scenario": "Register a desktop drop target whose element is also scrollEl. Scroll down 150 pixels, then tear a tab at 40 pixels below the target's top edge. The engine writes y=40, so the new child is above the visible drop point. The scroll offset must be included to land at content y=190.",
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/dnd/DragEngine/types.ts"
+   ],
+   "size": "function",
+   "cause": "viewport coordinates are converted without the target's own scroll offset",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "Creating a new tear-enabled stack leaves the dragged tab's floating placement and size in place instead of docking it",
+   "where": "src/dnd/DragEngine/commit/drop.ts:63 (commitDrop)",
+   "severity": "medium",
+   "scenario": "Tear a tab into a desktop, then stack it onto a sibling window with DragProvider stackConfig set to { tear: 'float' }. The resulting stack is tear-enabled, but the wrapping branch calls stackNodes instead of doing docking cleanup. The dragged tab keeps desktop coordinates and its tear-imposed preferredSize and sizeRecord, whereas dropping that same pane into an existing tear-enabled stack restores those fields.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/store/wrap.ts",
+    "src/tear.ts"
+   ],
+   "size": "design",
+   "cause": "wrap path only does a structural move and skips floating-source cleanup",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
     ]
    }
   }
@@ -1298,5 +1695,15 @@
   "after": 3,
   "lines": 1914
  },
- "lines": 1171
+ "lines": 1171,
+ "reviewAt": "ab395e81f3ce940aa26d56f5a2d8c64bf4c07caf",
+ "fixMoves": [
+  {
+   "run": 38,
+   "after": 3,
+   "from": "77edb81fc61138432414a376b43f93d82123aabf",
+   "to": "ab395e81f3ce940aa26d56f5a2d8c64bf4c07caf",
+   "changed": true
+  }
+ ]
 }
