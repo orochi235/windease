@@ -24,6 +24,7 @@ import type { ContainerCap, NodeId } from './node.js';
 import { SPLIT_STRATEGY_ID, type Store } from './store.js';
 import { trace } from './trace.js';
 import { IDENTITY_VIEW, type View } from './view.js';
+import { layoutPointIn } from './view-dom.js';
 
 /**
  * One layout pass's result as a host consumes it: where each child goes, what
@@ -414,9 +415,9 @@ export class ContainerHost {
     };
   }
 
-  /** Set the viewport directly. The headless path — no DOM required. */
-  setViewport(v: { w: number; h: number }): void {
-    if (this.#viewport && this.#viewport.w === v.w && this.#viewport.h === v.h) return;
+  /** Set the viewport directly, or clear it when no source reports a size. */
+  setViewport(v: { w: number; h: number } | null): void {
+    if (this.#viewport?.w === v?.w && this.#viewport?.h === v?.h) return;
     this.#viewport = v;
     this.#invalidate();
   }
@@ -445,15 +446,18 @@ export class ContainerHost {
    * itself, which is sized to `viewport + overflow` precisely so it does not.
    */
   observeScroll(el: Element): () => void {
-    this.#scrollTeardown?.();
+    const previous = this.#scrollTeardown;
     const read = () => this.setScroll({ x: el.scrollLeft, y: el.scrollTop });
-    read();
-    el.addEventListener('scroll', read, { passive: true });
     const off = () => {
       el.removeEventListener('scroll', read);
-      if (this.#scrollTeardown === off) this.#scrollTeardown = null;
+      if (this.#scrollTeardown !== off) return;
+      this.#scrollTeardown = null;
+      this.setScroll({ x: 0, y: 0 });
     };
     this.#scrollTeardown = off;
+    previous?.();
+    el.addEventListener('scroll', read, { passive: true });
+    read();
     return off;
   }
 
@@ -568,8 +572,7 @@ export class ContainerHost {
   observePointer(el: Element): () => void {
     const move = (e: Event) => {
       const ev = e as PointerEvent;
-      const box = (el as HTMLElement).getBoundingClientRect();
-      this.setPointer({ x: ev.clientX - box.left, y: ev.clientY - box.top });
+      this.setPointer(layoutPointIn({ x: ev.clientX, y: ev.clientY }, el));
     };
     const leave = () => this.setPointer(null);
     el.addEventListener('pointermove', move);

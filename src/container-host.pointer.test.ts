@@ -48,6 +48,21 @@ describe('ContainerHost pointer input', () => {
     expect(seen(h)).toMatchObject({ x: 40, y: 12 });
   });
 
+  it('converts pointer events from screen pixels to the observed box’s layout pixels', () => {
+    const { host: h } = host();
+    const el = new EventTarget();
+    Object.assign(el, {
+      offsetWidth: 200,
+      offsetHeight: 100,
+      getBoundingClientRect: () => ({ left: 30, top: 20, width: 400, height: 300 }),
+    });
+    const off = h.observePointer(el as unknown as Element);
+    el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 130, clientY: 50 }));
+    expect(seen(h)).toMatchObject({ x: 50, y: 10 });
+    off();
+    expect(seen(h).x).toBe(-1);
+  });
+
   it('goes absent again when the pointer leaves', () => {
     const { host: h } = host();
     h.setPointer({ x: 40, y: 12 });

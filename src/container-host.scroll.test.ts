@@ -119,6 +119,7 @@ describe('ContainerHost — observeScroll', () => {
     el.fire();
     expect(host.layout().scroll).toEqual({ x: 0, y: 64 });
     off();
+    expect(host.layout().scroll).toEqual({ x: 0, y: 0 });
   });
 
   it('detaches on teardown and on destroy', () => {
@@ -138,9 +139,16 @@ describe('ContainerHost — observeScroll', () => {
     const { host } = seeded();
     const first = fakeScroller();
     const second = fakeScroller();
-    host.observeScroll(first as unknown as Element);
+    first.scrollLeft = 2;
+    second.scrollLeft = 4;
+    const off = host.observeScroll(first as unknown as Element);
+    const samples: number[] = [];
+    const unsubscribe = host.subscribe(() => samples.push(host.layout().scroll.x));
     host.observeScroll(second as unknown as Element);
+    off();
     expect(first.count()).toBe(0);
     expect(second.count()).toBe(1);
+    expect(samples).toEqual([4]);
+    unsubscribe();
   });
 });

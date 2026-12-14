@@ -239,17 +239,32 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   // cascades to its children, and the replay runs child-first, so a child whose
   // parent is gone waits for the parent's own effect to restore it. Deps are
   // deliberately just `[id]`; the effect reads latestRef for current values.
+  const rehomed = useRef<{ to: NodeId; children: Node[] } | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentional [id]-only deps; latest values read via latestRef.
   useEffect(() => {
     let cancelWait: (() => void) | undefined;
     const restore = () => {
       cancelWait = undefined;
+      const moved = rehomed.current;
+      rehomed.current = null;
       if (store.getNode(id)) return;
       const { factory, reconcile, lifecycle, parentId } = latestRef.current;
       registerWithOwner(factory, parentId);
       if (reconcile) reconcile(store, id);
       lifecycle?.(store, id);
       restoreWaitingChildren(store, id);
+      if (moved) {
+        const ids = moved.children
+          .filter((child) => {
+            const current = store.getNodeTruth(child.id);
+            return (
+              current?.lifecycle === child.lifecycle && current.membership?.parentId === moved.to
+            );
+          })
+          .map((child) => child.id);
+        // The batch move validates the whole run before mutating any child.
+        if (ids.length > 0) store.moveNodes(ids, id, undefined, { force: true });
+      }
     };
     if (!store.getNode(id)) {
       const { parentId } = latestRef.current;
@@ -269,6 +284,17 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       // stops user/host destroy calls, not React unmount.
       if (store.getNode(id)) {
         const to = rehomeTarget(store, id, latestRef.current.rehome);
+        const order = store.getNodeTruth(id)?.container?.childOrder ?? [];
+        rehomed.current =
+          to === undefined
+            ? null
+            : {
+                to,
+                children: order.flatMap((childId) => {
+                  const child = store.getNodeTruth(childId);
+                  return child ? [child] : [];
+                }),
+              };
         store.unregisterNode(id, to === undefined ? { force: true } : { force: true, rehome: to });
       }
     };
