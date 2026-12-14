@@ -484,7 +484,14 @@ const RAISE_CHROME: ChromeMap = {
 function RaiseDesktop({ raise }: { raise: 'click' | 'focus' }) {
   const store = useRaiseStore(raise);
   const desktop = (
-    <div className="desktop-demo">
+    <div
+      className="desktop-demo"
+      onFocusCapture={(event) => {
+        // A DOM focus still reaches the control in click mode. Keep it out of
+        // the store's focus path, which raises windows in both configurations.
+        if (raise === 'click') event.stopPropagation();
+      }}
+    >
       <Container
         parentId={RAISE_ZONE}
         chrome={RAISE_CHROME}
