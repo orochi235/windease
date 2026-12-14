@@ -1,28 +1,53 @@
 # Handoff
 
 For the next session in this repo. Branch: `main`, nothing in flight. Unpushed work:
-`git log --oneline @{u}..HEAD`. Open work is in [`TODO.md`](../TODO.md).
+`git log --oneline @{u}..HEAD`. Open work is in [`TODO.md`](../TODO.md). `skulkr` is not on PATH
+here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
+`--config .skulkr/config.mjs`.
 
-## Last session (2026-11-30)
+## Ruling scour defects (2026-12-13)
 
-- **skulkr set up** (`.skulkr/config.mjs`, committed). Reviews and fixes run on this Mac under
-  `~/.claude-msb`; only the gate (`onto test`) goes to the fleet. No round has run yet.
-- **`Gesture` / `useGesture` exported**, with `onArm` on `AffordanceRenderArgs` and the
-  **Custom seam** story. CHANGELOG has it under `## Unreleased`. The full fleet suite passed on
-  the commit.
+Mike's ask, twice: "let's process all of the new skulkr questions that came in".
+
+The number this moves: what awaits a ruling, `node $S scour rule --config .skulkr/config.mjs`.
+Delves keep filing while they run, so it is never empty for long; each round rules what is listed
+when it starts.
+
+Method: a background general-purpose agent per one to three areas gets "Read
+`scripts/scour-guided/ruling-brief.md` and follow it exactly. Your areas: …" and returns a table.
+Record each `fix`/`dismiss`/`fixed` line with `node $S scour rule <area> <ids…> <ruling> --why "…"`
+(ids as separate arguments; each call commits `.skulkr/scour/rulings.jsonl` on `main`). Bring
+`question` lines to Mike with AskUserQuestion, recommendation first, and record his call as `fix`
+with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
+fix, say "batch with <area> Dn" in its why.
+
+Two rounds are done: every defect listed before the second round started is ruled. Next round:
+the `stories.*` areas that arrived since (`stories.helpers`, `stories.pack-split`,
+`stories.strip-tabs` at handoff). Stories are unpublished Ladle demos, so they are `fix` or
+`dismiss`, rarely a question.
 
 ## Decided in conversation, not in the code
 
+- **Mike's rulings break the public API**, so the next release is probably a major: `createNode`
+  refuses `placement` without `parentId` (type and runtime) and `placement.pinned` at creation;
+  `LayoutStrategy.dispatchAffordance` returns proposed placements instead of writing;
+  `ContainerProps` becomes a union for the `children` form. The rulings' whys say what each needs
+  (README/CHANGELOG notes). The rest of his calls change visible behavior without breaking types.
+- **Delves review with Codex** in every skulkr project (skulkr's default since `5336fe1`);
+  matchers and fixers still run on Claude. windease's lanes say `codex` too.
+- **windease's scour areas have names** (`.skulkr/scour/names.json`), e.g. `core.store`,
+  `layout.grid`, `stories.helpers`, each prefixed with its partition area so tier rules still cover
+  it.
+- **`scour cut <areas…>` replaces the delve queue** and starts a drain if none runs. To pause, use
+  `scour pause` (added in skulkr `b68ec66`), not killing processes; killing drops the running areas
+  from the queue.
 - windease is registered in `~/.config/skulkr/tenants.json` **read-only**, so the skulkr service
-  never starts a round on its own. Making it live is Mike's call: `skulkr tenants rm windease`,
-  then `skulkr tenants add ~/src/windease/.skulkr/config.mjs` without `--read-only` (the service
-  then starts at its 23:00 default, up to 4 areas, $40 cap).
-- The `stories` areas are on the **low** tier (`skulkr tier stories low`), kept in skulkr's state
-  directory, not the repo.
-- `skulkr` is not on PATH here; run it as `node ~/src/skulkr/bin/skulkr.mjs`.
+  never starts a round on its own; making it live is Mike's call. The `stories` areas are on the
+  **low** tier, kept in skulkr's state directory.
 
 ## Candidates for next
 
-From the session-start survey: retire the stale duel-board entry in `TODO.md` (CI confirmed its
-fix on 2026-11-12), recheck the typedoc and Ladle versions the TS 7 workarounds wait on, or the
-grid reach repacking cost.
+- Fix runs: every `fix` ruling queued its area (`node $S scour queue ls --config .skulkr/config.mjs`).
+  Nothing has fixed them yet.
+- From an earlier survey: retire the stale duel-board entry in `TODO.md`, recheck the typedoc and
+  Ladle versions the TS 7 workarounds wait on, or the grid reach repacking cost.
