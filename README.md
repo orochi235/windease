@@ -992,8 +992,8 @@ and wants the gestures, not the geometry.
 
 ```tsx
 <Zone id={DOCK} hints={{ render: 'flow' }} className="dock-grid">
-  <Panel id="a" />
-  <Panel id="b" />
+  <Panel id={asNodeId('a')} />
+  <Panel id={asNodeId('b')} />
 </Zone>
 ```
 
