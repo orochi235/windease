@@ -50,6 +50,7 @@ export function ZoneShell(props: ZoneShellProps) {
       registry?.has(initialStrategy) === true);
   const ref = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
+  const measuresOwnBox = props.scrollRef === undefined && props.viewport === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
   const layout = useContainerLayout(
     props.id,
@@ -103,7 +104,6 @@ export function ZoneShell(props: ZoneShellProps) {
       }
     : composeZoneStyle(props);
   useOverflowOrigin(props.scrollRef, extent, props.style);
-  const measuresOwnBox = props.scrollRef === undefined && props.viewport === undefined;
 
   // Render store-only (imperative) children if the consumer provided a
   // renderer. We subscribe to children here AND in PresetShell (the latter

@@ -41,6 +41,7 @@ export function PanelShell(props: PanelShellProps) {
       initialStrategy !== undefined &&
       registry?.has(initialStrategy) === true);
   const ref = useRef<HTMLDivElement | null>(null);
+  const measuresOwnBox = props.scrollRef === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
   const layout = useContainerLayout(
     props.id,
@@ -86,7 +87,6 @@ export function PanelShell(props: PanelShellProps) {
       }
     : props.style;
   useOverflowOrigin(props.scrollRef, extent, props.style);
-  const measuresOwnBox = props.scrollRef === undefined;
 
   return (
     <ResizeGestureContext.Provider value={resizing}>
