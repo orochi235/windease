@@ -23,6 +23,23 @@ test.describe('content-driven sizing', () => {
       .toEqual(['palette-2', 'palette-1', 'palette-3']);
   });
 
+  test('width measurement uses the physical width in vertical text', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.evaluate(() => {
+      const pane = document.createElement('div');
+      pane.style.cssText = 'width: 300px; height: 250px; writing-mode: vertical-rl';
+      const measure = document.createElement('div');
+      measure.className = 'windease-measure windease-measure--w';
+      measure.dataset.testid = 'vertical-width-measure';
+      const content = document.createElement('div');
+      content.style.cssText = 'width: 123px; height: 45px';
+      measure.append(content);
+      pane.append(measure);
+      document.body.append(pane);
+    });
+    await expect(page.getByTestId('vertical-width-measure')).toHaveCSS('width', '123px');
+  });
+
   test('adding content grows the pane with no size written', async ({ page }) => {
     await openStory(page, STORY);
     const pane = page.locator('[data-node="palette-1"]');

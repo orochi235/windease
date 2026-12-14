@@ -136,7 +136,7 @@ describe('sibling order reconciliation', () => {
     const suspended = vi.fn();
     let start = () => {};
     let refreshParent = () => {};
-    function Suspend() {
+    function Suspend(): never {
       suspended();
       throw blocked;
     }

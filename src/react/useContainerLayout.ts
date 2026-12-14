@@ -451,7 +451,7 @@ export function scrollExtentStyle(
 export function useOverflowOrigin(
   scrollRef: RefObject<Element | null> | undefined,
   extent: Pick<CSSProperties, 'marginLeft' | 'marginTop'> | undefined,
-  style: Pick<CSSProperties, 'margin' | 'marginLeft' | 'marginTop'> | undefined,
+  style?: Pick<CSSProperties, 'margin' | 'marginLeft' | 'marginTop'>,
 ): void {
   const left =
     style?.margin === undefined &&
