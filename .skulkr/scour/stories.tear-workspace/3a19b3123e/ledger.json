@@ -39,6 +39,61 @@
    "at": "2026-12-14T04:09:24.817Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.34990390000000005,
+   "minutes": 1.8731833333333332,
+   "at": "2026-12-14T21:31:40.683Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.4137819,
+   "minutes": 2.2601833333333334,
+   "at": "2026-12-14T21:33:57.326Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.3955969,
+   "minutes": 1.9951166666666666,
+   "at": "2026-12-14T21:35:57.444Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.39569580000000004,
+   "minutes": 1.9833166666666666,
+   "at": "2026-12-14T21:37:57.195Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.40946350000000004,
+   "minutes": 2.2463333333333333,
+   "at": "2026-12-14T21:40:12.409Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -298,9 +353,364 @@
      3
     ]
    }
+  },
+  {
+   "id": "D12",
+   "claim": "Tear-out tabs have no accessible relationship (e.g. aria-controls/tabpanel) to the content they display",
+   "where": "src/react/stories/TearOut.stories.tsx:116 (Tab)",
+   "severity": "low",
+   "scenario": "Navigate to Layers and select Channels with ArrowRight using a screen reader. The selected tab changes, but the Channels body is a generic div with no tabpanel role or accessible link to the selected tab. The tab and its displayed panel should be exposed as a pair.",
+   "size": "function",
+   "cause": "missing tabpanel semantics and association",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "src/react/stories/TearOut.stories.tsx"
+   ]
+  },
+  {
+   "id": "D13",
+   "claim": "Bounce keeps an unbounded transition history that grows without limit",
+   "where": "src/react/stories/Throttling.stories.tsx:145 (BounceDemo)",
+   "severity": "low",
+   "scenario": "Repeatedly click Bounce without using Clear log. Each replay permanently adds four rows to the live table, and each publication scans the entire accumulated history. The story should bound the retained log while preserving the transitions for the bounce being demonstrated.",
+   "size": "function",
+   "cause": "unbounded log accumulation",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     8
+    ]
+   },
+   "fix": [
+    "src/react/stories/Throttling.stories.tsx"
+   ]
+  },
+  {
+   "id": "D14",
+   "claim": "Changing flood controls leaves the old store running its reveal schedule",
+   "where": "src/react/stories/Throttling.stories.tsx:416 (ColdStartFlood)",
+   "severity": "low",
+   "scenario": "Set the stagger batch to 1 and the interval to 400ms, click Register 24 panels, then change a control during the reveal. The keyed subtree switches to a fresh store immediately, but the old publisher retains the abandoned store and keeps scheduling its remaining waves for up to about nine seconds. Replacing the store should drain or cancel its pending schedule.",
+   "size": "function",
+   "cause": "pending publisher work outlives the store's story subtree",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     8
+    ]
+   },
+   "fix": [
+    "src/react/stories/Throttling.stories.tsx"
+   ]
+  },
+  {
+   "id": "D15",
+   "claim": "Workspace toggles announce a state opposite to their action labels",
+   "where": "src/react/stories/Workspace.stories.tsx:116 (Toggle)",
+   "severity": "low",
+   "scenario": "With the sidebar visible, a screen reader encounters a pressed button named Hide sidebar. After pressing it the sidebar is hidden and the button becomes an unpressed button named Show sidebar. The pressed state and changing label describe opposite states. The button should expose a consistent toggle name or announce its current action without a pressed state.",
+   "size": "function",
+   "cause": "action label combined with state-based pressed semantics",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Worktree removal buttons share accessible names, so assistive tech cannot tell them apart",
+   "where": "src/react/stories/Workspace.stories.tsx:299 (WorktreeColumn)",
+   "severity": "low",
+   "scenario": "Add two worktrees and use a screen reader's buttons list. Both removal buttons are named Remove, so the list provides no way to tell which worktree each button will remove. Each removal control should identify its worktree, especially when Keep its panels is unchecked.",
+   "size": "line",
+   "cause": "target name appears only in adjacent text",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "A longer noun inside an \"of\" phrase overrides the card's primary noun when picking a motif",
+   "where": "src/react/stories/board-art.ts:720 (motifFor)",
+   "severity": "low",
+   "scenario": "The board's name generator can produce Egg Cup of Revenants. The lookup finds Revenant before Egg Cup because it sorts by length, so the card wears the revenant instead of the egg cup. Match the primary noun first and retain longest-match precedence for overlapping names at the same position.",
+   "size": "function",
+   "cause": "global longest match ignores noun position",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "src/react/stories/board-art.ts"
+   ]
+  },
+  {
+   "id": "D18",
+   "claim": "Adding worktrees makes the Remove controls in neighboring rows overlap each other",
+   "where": "src/react/stories/Workspace.stories.tsx:372 (WorktreeRow)",
+   "severity": "low",
+   "scenario": "Add twelve worktrees. All thirteen columns are put in one 800px flex row with 8px gaps and no minimum column width. Each column gets roughly 54px, less than the worktree label and Remove button require together. The headers overflow into neighboring columns, where they obscure earlier controls. Added worktrees should retain usable headers and drop areas.",
+   "fix": [
+    "src/react/stories/workspace.css"
+   ],
+   "size": "line",
+   "cause": "unbounded column count in a fixed-width row with no width floor",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Reset can leave panels already published by the previous run showing in the next cold-start run",
+   "where": "src/react/stories/Throttling.stories.tsx:371 (FloodDemo reset)",
+   "severity": "medium",
+   "scenario": "Set notifyMs to 200, register the panels, and wait for all 24 to appear. Click Reset and then Register 24 panels again within the notify window. Reset unregisters in truth and leaves publication queued. Register recreates the same IDs, so the publisher reads the recreated nodes when it drains the dirty entries. The readout can stay at 24/24 across a replay instead of starting at zero and showing the reveal waves.",
+   "fix": [
+    "src/react/stories/Throttling.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "reset leaves staggered removals pending when IDs are reused",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    7
+   ],
+   "sources": {
+    "codex": [
+     5,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "On replay, Bounce describes the wrong number of transitions",
+   "where": "src/react/stories/Throttling.stories.tsx:211 (BounceDemo)",
+   "severity": "low",
+   "scenario": "With the default 150 ms dwell, finish a bounce then click Bounce again. The initial replay hide is in the same dwell episode as the three advertised transitions because it is only 40 ms before the next show. The result correctly lists three suppressed rows and one published row, but the instructions say all three truth transitions collapse to one, accounting for only two suppressed rows.",
+   "size": "line",
+   "cause": "first-run count applied to replay",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Card nouns in plural form don't match their motif and lose their assigned artwork",
+   "where": "src/react/stories/board-art.ts:722 (motifFor)",
+   "severity": "low",
+   "scenario": "The card generator can produce “Egg Cup of Reliquaries” by combining Egg Cup and the plural of Reliquary. The longest matching noun should be Reliquary and select the reliquary motif. The literal substring check misses Reliquary inside Reliquaries, so the card gets eggcup art instead. The same mismatch affects Effigies and Ossuaries.",
+   "size": "function",
+   "cause": "matching singular spellings against inflected card names",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "The Unbroken Ring card isn't matched to its motif and falls back to generic artwork",
+   "where": "src/react/stories/board-art.ts:722 (motifFor)",
+   "severity": "low",
+   "scenario": "The Provisions generator in src/react/stories/board-cards/themes/things.ts supplies “The Unbroken Ring.” The artwork table has a ring motif but only aliases “Napkin Ring” to it. The themed card misses the name lookup and its themed type line misses the type lookup, so it renders the generic sigil instead of the ring named on the card.",
+   "size": "line",
+   "cause": "missing alias for a generated card name",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Unmounting/leaving the flood story does not stop the old store, which keeps publishing waves",
+   "where": "src/react/stories/Throttling.stories.tsx:347 (FloodDemo)",
+   "severity": "low",
+   "scenario": "Set the batch to 1 and the wave interval to 400ms, register 24 panels, then change a throttle control or navigate away. The old store keeps its scheduled publisher timer and can continue applying and scheduling waves for about nine seconds after its UI is gone. Tearing down the demo should stop work on its old store.",
+   "fix": [
+    "src/react/stories/Throttling.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "the demo never drains the old store's pending publisher on teardown",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Bounce story leaves its store's publisher timers running after the store is abandoned",
+   "where": "src/react/stories/Throttling.stories.tsx:284 (Bounce)",
+   "severity": "low",
+   "scenario": "In ColdStartFlood set batch to 1 and stagger to 400ms, register 24 panels, then change a control or navigate away. The keyed provider discards the old store while its publisher still retains it and schedules a timer for each remaining wave, for up to about nine seconds. Bounce and TruthVsPublished clean up their own gesture timer or churn interval, but likewise leave any pending publisher work alive. Pending work for a discarded story store should be stopped on teardown.",
+   "fix": [
+    "src/react/stories/Throttling.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "component cleanup omits the owned store's publisher",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Truth vs. Published story leaves its store's publisher timers running after the store is abandoned",
+   "where": "src/react/stories/Throttling.stories.tsx:581 (TruthVsPublished)",
+   "severity": "low",
+   "scenario": "In ColdStartFlood set batch to 1 and stagger to 400ms, register 24 panels, then change a control or navigate away. The keyed provider discards the old store while its publisher still retains it and schedules a timer for each remaining wave, for up to about nine seconds. Bounce and TruthVsPublished clean up their own gesture timer or churn interval, but likewise leave any pending publisher work alive. Pending work for a discarded story store should be stopped on teardown.",
+   "fix": [
+    "src/react/stories/Throttling.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "component cleanup omits the owned store's publisher",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Spirit Level and Rolling Pin motifs are drawn floating above the ground line",
+   "where": "src/react/stories/board-art.ts:131 (MOTIFS.level), src/react/stories/board-art.ts:176 (MOTIFS.pin)",
+   "severity": "low",
+   "scenario": "Reveal a card named for a Spirit Level or Rolling Pin. Their silhouettes end at y=62 and y=68 respectively, wholly above the art renderer's ground path near y=75. Both objects appear suspended in the sky despite the motif coordinates promising a ground baseline at y=100.",
+   "fix": [
+    "src/react/stories/board-art.ts"
+   ],
+   "size": "line",
+   "cause": "path coordinates leave a gap beneath the silhouette",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
- "lines": 1976
+ "lines": 1976,
+ "reviewAt": "2e21e96b796c43a990ca4a87ac3ca34bb7f1a244",
+ "fixMoves": [
+  {
+   "run": 33,
+   "after": 3,
+   "from": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+   "to": "2e21e96b796c43a990ca4a87ac3ca34bb7f1a244",
+   "changed": true
+  }
+ ]
 }
