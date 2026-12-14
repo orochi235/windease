@@ -35,13 +35,21 @@ export type ChromeMap = Record<string, ChromeHandler>;
  */
 export type Chrome = ChromeHandler | ChromeMap;
 
-function resolveChrome(chrome: Chrome, node: Node): ChromeHandler | undefined {
-  if (typeof chrome === 'function') return chrome;
-  if (node.kind !== undefined && Object.hasOwn(chrome, node.kind)) {
-    const handler = chrome[node.kind];
-    if (typeof handler === 'function') return handler;
+function resolveChrome(chrome: Chrome, node: Node): { key: string; handler: ChromeHandler } | null {
+  if (typeof chrome === 'function') return { key: 'function', handler: chrome };
+  const kind = node.kind;
+  if (kind !== undefined && Object.hasOwn(chrome, kind) && typeof chrome[kind] === 'function') {
+    return { key: `kind:${kind}`, handler: chrome[kind] };
   }
-  return Object.hasOwn(chrome, 'default') ? chrome.default : undefined;
+  return Object.hasOwn(chrome, 'default') && typeof chrome.default === 'function'
+    ? { key: 'kind:default', handler: chrome.default }
+    : null;
+}
+
+// A handler can use hooks. Its slot owns them and keeps the returned component
+// mounted as a parent supplies a fresh inline callback on each render.
+function ChromeSlot({ handler, node, children }: ChromeArgs & { handler: ChromeHandler }) {
+  return handler({ node, children });
 }
 
 /** Props for {@link NodeRenderer}. */
@@ -69,8 +77,12 @@ export function NodeRenderer({ id, chrome }: NodeRendererProps) {
   const subtree: ReactNode | null = node.container
     ? children.map((c) => <NodeRenderer key={c.id} id={c.id} chrome={chrome} />)
     : null;
-  const Handler = resolveChrome(chrome, node);
-  return Handler ? <Handler node={node}>{subtree}</Handler> : null;
+  const resolved = resolveChrome(chrome, node);
+  return resolved ? (
+    <ChromeSlot key={resolved.key} handler={resolved.handler} node={node}>
+      {subtree}
+    </ChromeSlot>
+  ) : null;
 }
 
 // Chrome keys are unique inside one document. Give each store its own root key

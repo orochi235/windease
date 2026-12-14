@@ -14,6 +14,9 @@ section below.
   switching to a strategy preserves mounted content. Replace direct-child
   selectors such as `> .windease-panel` and `> .windease-zone` as described in
   the [migration notes](README.md#next-release--zone-child-wrappers-in-css-flow).
+- Store-driven Containers always have a frame div around the element that
+  receives `className`. Direct-child selectors must match through that frame.
+  See the [migration notes](README.md#next-release--zone-child-wrappers-in-css-flow).
 
 ### Fixed
 
