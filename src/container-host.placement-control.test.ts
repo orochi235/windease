@@ -218,7 +218,7 @@ describe('controlled placement', () => {
     h.destroy();
   });
 
-  it('refuses a neighbor resize that would also change a locked pane', () => {
+  it('holds the rendered size of a locked pane during a neighbor resize', () => {
     const s = build({ resizeMode: 'neighbor' });
     const p3 = asNodeId('p3');
     s.registerNode(createNode({ id: p3, parentId: Z, lock: { resize: true } }));
@@ -230,8 +230,12 @@ describe('controlled placement', () => {
     const writes = vi.fn();
     s.events.on('node.placementChanged', writes);
     drag(h, 10);
-    expect(writes).not.toHaveBeenCalled();
-    expect(h.layout().placements).toEqual(before);
+    expect(writes).toHaveBeenCalledTimes(3);
+    expect(h.layout().placements.get(p3)?.h).toBe(before.get(p3)?.h);
+    expect(sizeOf(s, p3)).toBe(100);
+    expect(sizeOf(s, P1)).toBe(110);
+    expect(sizeOf(s, P2)).toBe(90);
+    h.destroy();
   });
 
   it('a drag that changes nothing notifies nobody', () => {

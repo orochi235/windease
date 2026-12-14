@@ -89,7 +89,6 @@ describe('strip overflowMode: overlap', () => {
     ['zero', 0],
     ['negative', -10],
     ['not finite', Number.NaN],
-    ['larger than the card it floors', 500],
   ])('reads a peek that is %s as absent', (_name, peek) => {
     const r = run(hand(40), { peek });
     for (const step of steps(r)) expect(step).toBeCloseTo(24, 6);

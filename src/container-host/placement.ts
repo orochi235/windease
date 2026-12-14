@@ -1,4 +1,4 @@
-import type { Affordance, PlacementProposal } from '../layout-types.js';
+import type { Affordance, PlacedRect, PlacementProposal } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
@@ -73,17 +73,39 @@ export function writePlacement(
   commit(next, { affordanceId, parentId: s.parentId });
 }
 
+/** A strategy may pin an indirectly affected pane to the extent it already
+ *  renders. Size keys carried over from placement do not change the other axis. */
+function holdsRenderedSize(
+  current: Readonly<Record<string, unknown>>,
+  patch: Readonly<Record<string, unknown>>,
+  rendered: PlacedRect | undefined,
+): boolean {
+  if (!rendered || Object.keys(patch).length !== 1) return false;
+  const nextSize = patch.size;
+  if (!nextSize || typeof nextSize !== 'object') return false;
+  const previous = current.size as Partial<Record<'w' | 'h', unknown>> | undefined;
+  const next = nextSize as Partial<Record<'w' | 'h', unknown>>;
+  return (['w', 'h'] as const).every((axis) => {
+    const asked = next[axis];
+    return (
+      asked === previous?.[axis] ||
+      (typeof asked === 'number' && Math.abs(asked - rendered[axis]) <= 1e-6)
+    );
+  });
+}
+
 /** Apply the uncontrolled patches before notifying any placement owner. */
 export function applyPlacements(
   s: HostState,
   proposals: readonly PlacementProposal[],
   affordanceId: string,
+  rendered: ReadonlyMap<NodeId, PlacedRect>,
   written?: Set<NodeId>,
   beforeNotify?: () => void,
 ): void {
   const patches = new Map<NodeId, Record<string, unknown>>();
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
-  const uncontrolled: PlacementProposal[] = [];
+  const uncontrolled: (PlacementProposal & { hold: boolean })[] = [];
   const notices: {
     id: NodeId;
     commit: PlacementCommit;
@@ -93,24 +115,23 @@ export function applyPlacements(
   for (const [id, patch] of patches) {
     const membership = s.store.getNodeTruth(id)?.membership;
     if (membership?.parentId !== s.parentId) continue;
-    if (
-      ('size' in patch || 'span' in patch || 'share' in patch) &&
-      s.store.isLocked(id, 'resize')
-    ) {
+    const resizing = 'size' in patch || 'share' in patch;
+    const locked = (resizing || 'span' in patch) && s.store.isLocked(id, 'resize');
+    if (locked && !holdsRenderedSize(membership.placement, patch, rendered.get(id))) {
       trace('layout', `affordance ${affordanceId}: resize proposal refused for locked child ${id}`);
       return;
     }
-    s.store.assertPlacementPatch(id, patch);
+    s.store.assertPlacementPatch(id, patch, locked ? { force: true } : undefined);
     const next = patchedPlacement(membership.placement, patch);
     if (placementEqual(membership.placement, next)) continue;
     const commit = s.placementControls.get(id)?.commit;
-    if (commit) notices.push({ id, commit, next, resized: 'size' in patch || 'share' in patch });
-    else uncontrolled.push({ id, patch });
+    if (commit) notices.push({ id, commit, next, resized: resizing && !locked });
+    else uncontrolled.push({ id, patch, hold: locked });
   }
   const write = () => {
-    for (const { id, patch } of uncontrolled) {
-      s.store.patchPlacement(id, patch);
-      if ('size' in patch || 'share' in patch) written?.add(id);
+    for (const { id, patch, hold } of uncontrolled) {
+      s.store.patchPlacement(id, patch, hold ? { force: true } : undefined);
+      if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
     }
   };
   if (uncontrolled.length > 1) s.store.transact(write, affordanceId);

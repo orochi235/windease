@@ -9,13 +9,14 @@ import type {
 import { PACK_EPSILON } from '../pack.js';
 import { SEAM_SIZE } from '../seam-bury.js';
 import { zoomedOf, zoomLayout } from '../zoom.js';
-import { boundsFor, trailingBounds } from './bounds.js';
+import { boundsFor, neighborRange, trailingBounds } from './bounds.js';
 import type { StripConfig } from './config.js';
+import { effectiveMaxAxis, effectiveMinAxis } from './extent.js';
 import { buryFor, revealHandles, stickTo } from './handles.js';
 import { placedOf, seamed } from './placed.js';
 import { justified, mainSizes, overlapSpacing, resizesTrailing } from './row.js';
 import { crossOf, placedRect } from './shape.js';
-import { stepOf } from './step.js';
+import { EPS, stepOf } from './step.js';
 
 /** `stripStrategy.layout`: places the row's panes and emits a seam between each pair. */
 export function layoutStrip({
@@ -63,13 +64,63 @@ export function layoutStrip({
   const starts: number[] = [];
   const overlapped = overlapSpacing(cfg, sizes, usableMain);
   const free = overlapped === undefined ? usableMain - sizes.reduce((s, v) => s + v, 0) : 0;
-  const trailing = resizesTrailing(cfg, free);
+  const trailing = overlapped === undefined && resizesTrailing(cfg, free);
   const { lead, spacing } =
     overlapped === undefined
       ? justified(cfg, free, gap, placedItems.length)
       : // An overlapping row consumes the whole extent it was given, so
         // there is no free space left for `justify` to place.
-        { lead: 0, spacing: overlapped };
+        { lead: 0, spacing: 0 };
+
+  const seamData = (i: number, at: number) => {
+    const item = placedItems[i]!;
+    const next = placedItems[i + 1]!;
+    const size = sizes[i]!;
+    const nextSize = sizes[i + 1]!;
+    const range =
+      cfg.resizeMode === 'neighbor' ? neighborRange(item, size, next, nextSize, axis) : undefined;
+    const full = free <= PACK_EPSILON;
+    const bounds = trailing
+      ? trailingBounds(axis, at - padding, next, nextSize, free, step)
+      : boundsFor(item, size, placedItems, axis, usableMain, cfg, range, step);
+    // A full end-aligned row opens leftward by trading size with panes after
+    // the seam. Its rightward endpoint still comes from the next pane's floor.
+    if (trailing && full) {
+      const capacity = placedItems
+        .slice(i + 1)
+        .reduce(
+          (sum, pane, j) =>
+            sum + Math.max(0, (effectiveMaxAxis(pane, axis) ?? Infinity) - sizes[i + j + 1]!),
+          0,
+        );
+      const min = Math.max(Math.min(effectiveMinAxis(item, axis), size), size - capacity);
+      const left = boundsFor(
+        item,
+        size,
+        placedItems,
+        axis,
+        usableMain,
+        cfg,
+        { lo: min - size, hi: 0, reachesFloorA: false, reachesFloorB: false },
+        step,
+      );
+      bounds.valueMin = bounds.valueNow - (size - left.valueMin);
+      bounds.atMin = left.atMin;
+    }
+    const bury = range
+      ? buryFor(
+          cfg,
+          range.reachesFloorA && bounds.valueMin <= size + range.lo + EPS ? item : undefined,
+          range.reachesFloorB && bounds.valueMax >= size + range.hi - EPS ? next : undefined,
+        )
+      : undefined;
+    return {
+      childId: item.id,
+      affects: trailing && !full ? [next.id] : range || trailing ? [item.id, next.id] : [item.id],
+      bounds,
+      ...(bury ? { bury, join: bury } : {}),
+    };
+  };
 
   if (axis === 'x') {
     const y = padding;
@@ -85,35 +136,15 @@ export function layoutStrip({
         placedRect(item, { x, y: y + cross.offset, z: 0, w, h: cross.extent }),
       );
       if (resizable && seamed(item, placedItems[i + 1])) {
-        const bury = buryFor(cfg, item, placedItems[i + 1]);
         affordances.push({
           id: `resize-x-${item.id}`,
           kind: 'resize-x',
           rect: { x: x + w - SEAM_SIZE / 2, y, z: 0, w: SEAM_SIZE, h },
           cursor: 'ew-resize',
-          childId: item.id,
-          affects: trailing
-            ? [placedItems[i + 1]!.id]
-            : cfg.resizeMode === 'neighbor' && placedItems[i + 1]
-              ? [item.id, placedItems[i + 1]!.id]
-              : [item.id],
-          bounds: trailing
-            ? trailingBounds('x', x + w - padding, placedItems[i + 1]!, sizes[i + 1]!, free, step)
-            : boundsFor(
-                item,
-                w,
-                placedItems,
-                'x',
-                usableMain,
-                cfg.resizeMode === 'neighbor' && placedItems[i + 1]
-                  ? { item: placedItems[i + 1]!, extent: sizes[i + 1]! }
-                  : undefined,
-                step,
-              ),
-          ...(bury ? { bury, join: bury } : {}),
+          ...seamData(i, x + w),
         });
       }
-      x += w + spacing;
+      x += w + (overlapped?.[i] ?? spacing);
     }
   } else {
     const x = padding;
@@ -129,35 +160,15 @@ export function layoutStrip({
         placedRect(item, { x: x + cross.offset, y, z: 0, w: cross.extent, h }),
       );
       if (resizable && seamed(item, placedItems[i + 1])) {
-        const bury = buryFor(cfg, item, placedItems[i + 1]);
         affordances.push({
           id: `resize-y-${item.id}`,
           kind: 'resize-y',
           rect: { x, y: y + h - SEAM_SIZE / 2, z: 0, w, h: SEAM_SIZE },
           cursor: 'ns-resize',
-          childId: item.id,
-          affects: trailing
-            ? [placedItems[i + 1]!.id]
-            : cfg.resizeMode === 'neighbor' && placedItems[i + 1]
-              ? [item.id, placedItems[i + 1]!.id]
-              : [item.id],
-          bounds: trailing
-            ? trailingBounds('y', y + h - padding, placedItems[i + 1]!, sizes[i + 1]!, free, step)
-            : boundsFor(
-                item,
-                h,
-                placedItems,
-                'y',
-                usableMain,
-                cfg.resizeMode === 'neighbor' && placedItems[i + 1]
-                  ? { item: placedItems[i + 1]!, extent: sizes[i + 1]! }
-                  : undefined,
-                step,
-              ),
-          ...(bury ? { bury, join: bury } : {}),
+          ...seamData(i, y + h),
         });
       }
-      y += h + spacing;
+      y += h + (overlapped?.[i] ?? spacing);
     }
   }
   const last = placedItems.length - 1;

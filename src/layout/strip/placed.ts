@@ -2,7 +2,7 @@ import type { LayoutItem } from '../../layout-types.js';
 import { readCount, selectByCapacity } from '../capacity.js';
 import type { StripConfig } from './config.js';
 import { collapseOf } from './extent.js';
-import { intrinsicAxis, sizedByHints } from './row.js';
+import { intrinsicAxis } from './row.js';
 
 /** A child collapsed to nothing, and how many placed panes precede it. It is
  *  out of the row — no extent, no gap, no seam — and placed at the seam it
@@ -43,10 +43,9 @@ export function placedOf(
   const padding = cfg.padding ?? 0;
   const placed: LayoutItem[] = [];
   const unplaced = [...byCount.unplaced];
-  const hinted = sizedByHints(byCount.placed, axis);
   let used = 2 * padding;
   for (const item of byCount.placed) {
-    const need = intrinsicAxis(item, axis, cfg, hinted) + (placed.length > 0 ? gap : 0);
+    const need = intrinsicAxis(item, axis, cfg, true) + (placed.length > 0 ? gap : 0);
     // The first pane is placed whatever its extent: an empty container hides
     // the overflow instead of showing it.
     if (placed.length > 0 && used + need > main) {

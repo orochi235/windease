@@ -187,14 +187,16 @@ describe('stripStrategy seam drag in a row with room to spare', () => {
     const { seam } = dragSeam(floored, 'a', 0, { justify: 'end' });
     expect(seam.bounds).toMatchObject({ valueNow: 500, valueMin: 100, valueMax: 520 });
     const home = seam.bounds!.valueMin - seam.bounds!.valueNow;
-    expect(dragSeam(floored, 'a', home, { justify: 'end' }).moved.bounds?.atMin).toBe(false);
+    expect(dragSeam(floored, 'a', home, { justify: 'end' }).moved.bounds?.valueNow).toBe(100);
   });
 
-  it('end: a full row goes back to resizing the pane before the seam', () => {
-    const full = [sized('a', 300), sized('b', 300)];
-    const { seam } = dragSeam(full, 'a', 0, { justify: 'end' });
-    expect(seam.affects).toEqual(['a']);
+  it('end: a full row shrinks the following pane on a rightward drag', () => {
+    const full = [sized('a', 300, { maxSize: { w: 300, h: 50 } }), sized('b', 300)];
+    const { seam, widths, travel } = dragSeam(full, 'a', 20, { justify: 'end' });
+    expect(seam.affects).toEqual(['a', 'b']);
     expect(seam.bounds?.valueNow).toBe(300);
+    expect(widths).toEqual({ a: 300, b: 280 });
+    expect(travel).toBe(20);
   });
 
   it("end: 'neighbor' still trades between the two panes", () => {

@@ -2,7 +2,7 @@ import type { LayoutStrategy } from '../../../layout-types.js';
 import { trace } from '../../../trace.js';
 import { PACK_EPSILON } from '../../pack.js';
 import { zoomedOf } from '../../zoom.js';
-import { neighborRange } from '../bounds.js';
+import { neighborRange, resizeCeiling } from '../bounds.js';
 import type { StripConfig } from '../config.js';
 import { effectiveMaxAxis, effectiveMinAxis } from '../extent.js';
 import { placedOf } from '../placed.js';
@@ -14,7 +14,7 @@ import {
   paneStart,
   resizesTrailing,
 } from '../row.js';
-import { EPS, stepDown, stepOf, stepUp } from '../step.js';
+import { resizeTarget, stepOf } from '../step.js';
 import { pinRest, placementWrites, withWrites } from './stored.js';
 import { seamGrowth, shareOut, steppedTarget } from './travel.js';
 
@@ -56,7 +56,9 @@ export function dispatchStrip({
   const { point, grabOffset } = event.payload;
   const centered =
     point && grabOffset ? { x: point.x - grabOffset.x, y: point.y - grabOffset.y } : point;
+  const base = sizes[index] ?? 0;
   const want = steppedTarget(cfg, sizes, index, axis, usableMain, delta, centered);
+  const travel = want - base;
 
   if (cfg.resizeMode === 'neighbor') {
     const next = placedItems[index + 1];
@@ -64,27 +66,16 @@ export function dispatchStrip({
     // neighbor means a caller-built event; there is nothing to pair with.
     if (!next) return;
 
-    const baseA = sizes[index] ?? 0;
     const baseB = sizes[index + 1] ?? 0;
-    const { lo, hi } = neighborRange(item, baseA, next, baseB, axis);
-    let d: number;
-    if (step === undefined) {
-      d = Math.min(hi, Math.max(lo, delta));
-    } else {
-      let t = Math.round(want / step) * step;
-      if (t > baseA + hi) t = stepDown(baseA + hi, step);
-      if (t < baseA + lo) t = stepUp(baseA + lo, step);
-      // A range narrower than one step holds no whole step to land on.
-      if (t > baseA + hi + EPS || t < baseA + lo - EPS) return;
-      d = t - baseA;
-    }
-    if (d === 0) return;
+    const { lo, hi } = neighborRange(item, base, next, baseB, axis);
+    const d = resizeTarget(want, base, base + lo, base + hi, step) - base;
+    if (d * travel <= 0) return;
 
     // Two new sizes can move the rest of the row: a squeezed row rescales
     // against the new stored sum, and a row sized by preferredSize leaves that
     // path for the stored-size one. Pin whatever would move where it renders.
     const writes = new Map<string, number>([
-      [item.id, baseA + d],
+      [item.id, base + d],
       [next.id, baseB - d],
     ]);
     pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
@@ -93,26 +84,19 @@ export function dispatchStrip({
     return placementWrites(placedItems, writes, cfg, axis, usableMain);
   }
 
-  const base = sizes[index] ?? 0;
-
-  const down = (v: number) => (step === undefined ? v : stepDown(v, step));
-  const up = (v: number) => (step === undefined ? v : stepUp(v, step));
-  const free =
-    overlapSpacing(cfg, sizes, usableMain) === undefined
-      ? usableMain - sizes.reduce((s, v) => s + v, 0)
-      : 0;
+  const overlapped = overlapSpacing(cfg, sizes, usableMain) !== undefined;
+  const free = usableMain - sizes.reduce((s, v) => s + v, 0);
   const roomy = free > PACK_EPSILON;
-  const travel = want - base;
 
   const after = placedItems[index + 1];
-  if (after && resizesTrailing(cfg, free)) {
+  if (after && !overlapped && resizesTrailing(cfg, free) && (roomy || travel > 0)) {
     const from = sizes[index + 1] ?? 0;
     const floor = Math.min(from, effectiveMinAxis(after, axis));
-    const cap = Math.min(from + free, effectiveMaxAxis(after, axis) ?? Number.POSITIVE_INFINITY);
-    let to = from - travel;
-    if (step !== undefined) to = Math.round(to / step) * step;
-    if (to < floor) to = up(floor);
-    if (to > cap) to = Math.max(from, down(cap));
+    const cap = Math.min(
+      from + Math.max(0, free),
+      Math.max(from, effectiveMaxAxis(after, axis) ?? Number.POSITIVE_INFINITY),
+    );
+    const to = resizeTarget(from - travel, from, floor, cap, step);
     if ((to - from) * travel >= 0) return;
     const writes = new Map<string, number>([[after.id, to]]);
     pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
@@ -120,24 +104,9 @@ export function dispatchStrip({
     return placementWrites(placedItems, writes, cfg, axis, usableMain);
   }
 
-  const min = effectiveMinAxis(item, axis);
-  const max = effectiveMaxAxis(item, axis);
-  const otherMinSum = placedItems
-    .filter((it) => it.id !== childId)
-    .reduce((s, it) => s + effectiveMinAxis(it, axis), 0);
-  // A sibling ceiling tighter than this child's own min must not win: floor
-  // last, so the row overflows rather than writing a size the child forbids.
-  const ceiling =
-    cfg.overflowMode === 'scroll'
-      ? (max ?? Math.max(base, usableMain - otherMinSum))
-      : usableMain - otherMinSum;
-  const sizeFor = (grow: number): number => {
-    let v = step === undefined ? base + grow : Math.round((base + grow) / step) * step;
-    if (v > ceiling) v = down(ceiling);
-    if (v < min) v = up(min);
-    if (max !== undefined && v > max) v = down(max);
-    return v;
-  };
+  const floor = effectiveMinAxis(item, axis);
+  const cap = resizeCeiling(item, base, placedItems, axis, usableMain, cfg);
+  const sizeFor = (grow: number): number => resizeTarget(base + grow, base, floor, cap, step);
   const share = leadShare(cfg, index, placedItems.length);
   // `justify` re-spreads whatever free space the pane takes or gives back, so
   // the pane must move further than the seam. A full row only opens free
@@ -159,8 +128,7 @@ export function dispatchStrip({
   const next = sizeFor(grow);
   // A pane stored under its floor (a minimized group) sits outside the range
   // above; clamping into it would move the seam against the pointer.
-  if ((next - base) * delta < 0) return;
-  if (step !== undefined && next === base) return;
+  if ((next - base) * travel <= 0) return;
 
   const writes = new Map<string, number>([[childId as string, next]]);
   const landed = mainSizes(
@@ -181,7 +149,7 @@ export function dispatchStrip({
     pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
   } else if (
     Math.abs((landed[index] ?? 0) - next) > 1e-6 ||
-    (!spreads && Math.abs(seamAt(landed) - seamAt(sizes) - (next - base)) > 1e-6)
+    (!overlapped && !spreads && Math.abs(seamAt(landed) - seamAt(sizes) - (next - base)) > 1e-6)
   ) {
     // The seam would miss the pointer: a squeezed row rescales, a pane before
     // it sized to fill takes up the change, or `end` opens it before the row.

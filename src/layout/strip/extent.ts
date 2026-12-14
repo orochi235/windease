@@ -1,5 +1,7 @@
-import type { LayoutItem } from '../../layout-types.js';
+import type { LayoutItem, Size } from '../../layout-types.js';
 import { trace } from '../../trace.js';
+import { placementOf } from '../placement-of.js';
+import { turnedExtent, turns } from '../turn.js';
 
 /** A size input as the row may use it: finite and non-negative. Anything else
  *  (a corrupt persisted size, a NaN from a consumer's arithmetic) is treated
@@ -16,8 +18,26 @@ export function collapseOf(item: LayoutItem): number | undefined {
   return sane(item.collapse?.extent, item, 'collapse.extent');
 }
 
+/** The angle this child declares, or undefined when it does not turn. */
+export function turnOf(item: LayoutItem): number | undefined {
+  if (collapseOf(item) !== undefined) return undefined;
+  const deg = item.hints?.turn;
+  return turns(deg) ? deg : undefined;
+}
+
+/** The box a child is drawn at, before any turn — its preferredSize, else what
+ *  the adapter measured. Undefined when it states neither, which is what makes
+ *  a turn inert on a child whose size the row decides. */
+export function drawnBox(item: LayoutItem): Size | undefined {
+  const p = item.hints?.preferredSize;
+  const w = sane(p?.w, item, 'preferredSize') ?? sane(item.natural?.w, item, 'natural');
+  const h = sane(p?.h, item, 'preferredSize') ?? sane(item.natural?.h, item, 'natural');
+  if (w === undefined || h === undefined || w <= 0 || h <= 0) return undefined;
+  return { w, h };
+}
+
 function explicitAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
-  const size = item.placement?.size;
+  const size = placementOf(item).size;
   return sane(axis === 'x' ? size?.w : size?.h, item, `placement.size.${axis === 'x' ? 'w' : 'h'}`);
 }
 
@@ -32,8 +52,13 @@ function explicitAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
 function naturalAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
   const asked = axis === 'x' ? item.hints?.sizing?.w : item.hints?.sizing?.h;
   if (asked !== 'content') return undefined;
-  const v = sane(axis === 'x' ? item.natural?.w : item.natural?.h, item, 'natural');
-  return v !== undefined ? Math.max(v, effectiveMinAxis(item, axis)) : undefined;
+  const measured = sane(axis === 'x' ? item.natural?.w : item.natural?.h, item, 'natural');
+  if (measured === undefined) return undefined;
+  const deg = turnOf(item);
+  const box = deg === undefined ? undefined : drawnBox(item);
+  const turned = box && deg !== undefined ? turnedExtent(box.w, box.h, deg) : undefined;
+  const extent = (axis === 'x' ? turned?.w : turned?.h) ?? measured;
+  return Math.max(extent, effectiveMinAxis(item, axis));
 }
 
 /** The extent this item is asking for, whatever it asked with. A measurement
@@ -48,7 +73,7 @@ export function requestedAxis(item: LayoutItem, axis: 'x' | 'y'): number | undef
  *  nothing is the fill pane it would otherwise be. */
 export function shareAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
   if (requestedAxis(item, axis) !== undefined) return undefined;
-  const share = item.placement?.share;
+  const share = placementOf(item).share;
   const v = typeof share === 'object' && share !== null ? share[axisKey(axis)] : share;
   if (v === undefined) return undefined;
   if (typeof v === 'number' && Number.isFinite(v) && v > 0) return v;
