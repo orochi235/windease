@@ -183,3 +183,50 @@ it('tracks release and Escape in the pressed element’s window', () => {
     frame.remove();
   }
 });
+
+it('uses only drop bounds from the document of the pressed grip', () => {
+  const store = new Store();
+  const outer = asNodeId('outer');
+  const inner = asNodeId('inner');
+  for (const id of [Z, outer, inner]) {
+    store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+    store.showNode(id);
+  }
+  store.registerNode(createNode({ id: A, parentId: Z }));
+  store.showNode(A);
+  const drag = new DragController(store);
+  const frame = document.createElement('iframe');
+  const outerZone = document.createElement('div');
+  document.body.append(frame, outerZone);
+  try {
+    const frameWindow = frame.contentWindow;
+    if (!frameWindow) throw new Error('Expected an iframe window');
+    const grip = frameWindow.document.createElement('button');
+    const innerZone = frameWindow.document.createElement('div');
+    frameWindow.document.body.append(grip, innerZone);
+    outerZone.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+    innerZone.getBoundingClientRect = () => new DOMRect(120, 0, 100, 100);
+    const offOuter = drag.registerDropTarget(outer, outerZone);
+    const offInner = drag.registerDropTarget(inner, innerZone);
+    try {
+      const press = { ...start, clientX: 50, clientY: 50, currentTarget: grip };
+      trackPress(drag, A, press, 0);
+
+      expect(drag.state()?.hover).toBeNull();
+      fireEvent.pointerUp(frameWindow, press);
+      expect(store.getNodeTruth(A)?.membership?.parentId).toBe(Z);
+
+      trackPress(drag, A, { ...press, clientX: 150 }, 0);
+      expect(drag.state()?.hover?.targetId).toBe(inner);
+      fireEvent.pointerUp(frameWindow, { ...press, clientX: 150 });
+      expect(store.getNodeTruth(A)?.membership?.parentId).toBe(inner);
+    } finally {
+      drag.cancel();
+      offOuter();
+      offInner();
+    }
+  } finally {
+    frame.remove();
+    outerZone.remove();
+  }
+});

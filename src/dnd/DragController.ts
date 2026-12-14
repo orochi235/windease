@@ -220,7 +220,12 @@ export class DragController {
       return null;
     };
     const off = this.engine.addDropTarget(id, {
-      bounds: () => targetBounds(el, clippingElement()),
+      bounds: () => {
+        // Pointer samples belong to the grip's viewport. A portal may
+        // register targets from other documents with overlapping coordinates.
+        if (this.targetWindow && el.ownerDocument !== this.targetWindow.document) return null;
+        return targetBounds(el, clippingElement());
+      },
       frame: () => rectOf(el),
       contentPoint: (point) => layoutContentPointIn(point, el),
       scale: () => elementScale(el),
