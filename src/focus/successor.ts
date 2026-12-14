@@ -68,7 +68,7 @@ function firstLeafDepthFirst(store: Store, roots: readonly NodeId[], skip: NodeI
             .map((c) => c.id);
     if (children.length === 0 && isFocusable(store, rid)) return rid;
     const nested = firstLeafDepthFirst(store, children, skip);
-    if (nested) return nested;
+    if (nested !== null) return nested;
   }
   return null;
 }
@@ -86,29 +86,29 @@ export function chooseSuccessor(store: Store, departing: NodeId): NodeId | null 
   const node = store.getNodeTruth(departing);
   const parentId = node?.membership?.parentId;
 
-  if (parentId) {
+  if (parentId !== undefined) {
     const parent = store.getNodeTruth(parentId);
     if (parent?.container?.strategyId === STACK_STRATEGY_ID) {
       const shown = shownStackChild(store, parent, departing);
-      if (shown) {
+      if (shown !== undefined) {
         if (isFocusable(store, shown)) return shown;
         const nested = firstLeafDepthFirst(store, [shown], departing);
-        if (nested) return nested;
+        if (nested !== null) return nested;
       }
     } else {
       const order = parent?.container?.childOrder ?? [];
       const at = order.indexOf(departing);
       const after = order.slice(at + 1).find((sid) => isFocusable(store, sid));
-      if (after) return after;
+      if (after !== undefined) return after;
       const before = order
         .slice(0, Math.max(0, at))
         .reverse()
         .find((sid) => isFocusable(store, sid));
-      if (before) return before;
+      if (before !== undefined) return before;
 
       const remembered = parent?.container?.lastFocusedId;
       if (
-        remembered &&
+        remembered !== undefined &&
         isWithin(store, remembered, parentId) &&
         !isWithin(store, remembered, departing) &&
         isFocusable(store, remembered)

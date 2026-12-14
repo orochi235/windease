@@ -1,7 +1,7 @@
 import { chooseSuccessor, isFocusable, isWithin } from '../../focus/successor.js';
 import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { isDescendantOf, replaceContainer, type StoreCore } from '../core.js';
+import { isDescendantOf, replaceContainer, runStoreCallback, type StoreCore } from '../core.js';
 
 /** Move focus out of `root`'s subtree when it holds it, choosing from outside. */
 export function succeedFocusLeaving(
@@ -28,30 +28,39 @@ function succeedFocus(
   const store = c.store;
   let chosen: NodeId | null | undefined;
   try {
-    chosen = c.successorPolicy?.({ store, departing: from, reason });
+    chosen = runStoreCallback(c, () => c.successorPolicy?.({ store, departing: from, reason }));
   } catch (err) {
     trace('store', `successor policy threw, using built-in: ${err}`);
     chosen = undefined;
   }
-  if (chosen && (isWithin(store, chosen, scope) || !isFocusable(store, chosen))) {
+  if (chosen != null && (isWithin(store, chosen, scope) || !isFocusable(store, chosen))) {
     trace('store', `successor policy returned unusable ${chosen}, using built-in`);
     chosen = undefined;
   }
-  const to = chosen === undefined ? chooseSuccessor(store, scope) : chosen;
+  const candidate = chosen === undefined ? chooseSuccessor(store, scope) : chosen;
   store.blurAll();
-  if (to) store.focusNode(to);
+  // Blur listeners can remove, hide, or redirect focus before the candidate is applied.
+  if (
+    c.focusedId === null &&
+    candidate !== null &&
+    !isWithin(store, candidate, scope) &&
+    isFocusable(store, candidate)
+  ) {
+    store.focusNode(candidate);
+  }
+  const to = c.focusedId;
   store.events.emit('focus.successor', {
     from,
     to,
     reason,
-    ...(chosen === null ? { refused: true } : {}),
+    ...(chosen === null && to === null ? { refused: true } : {}),
   });
   trace('store', `focus successor: ${from} → ${to ?? 'none'} (${reason})`);
 }
 
 export function rememberFocus(c: StoreCore, id: NodeId): void {
   let cursor = c.nodes.get(id)?.membership?.parentId;
-  while (cursor) {
+  while (cursor !== undefined) {
     const parent = c.nodes.get(cursor);
     if (!parent?.container) break;
     replaceContainer(c, cursor, (cap) => ({ ...cap, lastFocusedId: id }));
@@ -62,11 +71,11 @@ export function rememberFocus(c: StoreCore, id: NodeId): void {
 /** A move can invalidate different remembered children at different levels. */
 export function clearDepartedFocus(c: StoreCore, fromParentId: NodeId): void {
   let cursor: NodeId | undefined = fromParentId;
-  while (cursor) {
+  while (cursor !== undefined) {
     const parent = c.nodes.get(cursor);
     if (!parent?.container) break;
     const remembered = parent.container.lastFocusedId;
-    if (remembered && !isDescendantOf(c, remembered, cursor)) {
+    if (remembered !== undefined && !isDescendantOf(c, remembered, cursor)) {
       clearFocusMemory(c, cursor);
     }
     cursor = parent.membership?.parentId;
@@ -80,7 +89,7 @@ function clearFocusMemory(c: StoreCore, id: NodeId): void {
 /** Drop `id` from every ancestor starting at `fromParentId` that remembers it. */
 export function forgetFocus(c: StoreCore, fromParentId: NodeId | undefined, id: NodeId): void {
   let cursor = fromParentId;
-  while (cursor) {
+  while (cursor !== undefined) {
     const parent = c.nodes.get(cursor);
     if (!parent?.container) break;
     if (parent.container.lastFocusedId === id) {

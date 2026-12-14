@@ -62,7 +62,9 @@ export function reorderInParent(
   const finalIndex = c.nodes.get(parentId)?.container?.childOrder.indexOf(id) ?? targetIndex;
   if (getPinnedIndex(c, id) !== null) changePin(c, id, finalIndex);
   if (!preserveCell && (opts?.clearCell || finalIndex !== fromIndex)) releaseCell(c, id);
-  c.store.events.emit('node.reordered', { parentId, id, fromIndex, toIndex: finalIndex });
+  if (finalIndex !== fromIndex) {
+    c.store.events.emit('node.reordered', { parentId, id, fromIndex, toIndex: finalIndex });
+  }
   scheduleNotify(c);
 }
 

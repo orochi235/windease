@@ -401,6 +401,17 @@ failing the removal that triggered it.
 It does not cascade, and does not need to: lifting the survivor swaps it for
 the group in the grandparent, so the grandparent's child count is unchanged.
 
+Store events and node transition observers run synchronously. While
+`moveNode`, `moveNodes`, or `unregisterNode` is in flight, an observer that
+registers, moves, or unregisters another node receives a
+`WindeaseError` with code `structural-reentrancy`. Use `queueMicrotask`
+to perform that structural work after the operation settles.
+
+Call `transact` and `withLocksSuspended` with synchronous callbacks. Their
+types reject promises, and the runtime throws `async-store-callback` if a
+callback returns a thenable. Await confirmation or data before entering either
+operation, then apply the resulting edits in the callback.
+
 Removals are now bracketed in a transaction so the unsplit is one undo step
 with the removal that caused it. If you bracket history on `transaction.begin`
 / `transaction.end`, every `unregisterNode` emits that pair, unsplit or not.

@@ -1,13 +1,15 @@
 import { CapabilityMissingError } from '../../errors.js';
-import type { Node, NodeId } from '../../node.js';
+import type { NodeId } from '../../node.js';
 import { placeRespectingPins } from '../../pinning.js';
 import { trace } from '../../trace.js';
 import {
   assertUnlocked,
   configKey,
+  isDescendantOf,
   replaceContainer,
   replaceNode,
   requireNode,
+  runStoreCallback,
   type StoreCore,
   scheduleNotify,
 } from '../core.js';
@@ -23,12 +25,17 @@ export function focusNode(c: StoreCore, id: NodeId): void {
   if (target.focus.state === 'focused') return;
   const raises = pendingRaises(c, id);
   if (raises.length === 0) {
-    focusInner(c, id, target);
+    focusInner(c, id);
     return;
   }
   c.store.transact(() => {
-    focusInner(c, id, target);
-    for (const [parentId, childId] of raises) raiseIn(c, parentId, childId);
+    focusInner(c, id);
+    for (const [parentId, childId] of raises) {
+      if (c.focusedId !== id) break;
+      if (c.nodes.get(childId)?.membership?.parentId !== parentId) continue;
+      if (childId !== id && !isDescendantOf(c, id, childId)) continue;
+      if (!c.store.isLocked(parentId, 'arrange')) raiseIn(c, parentId, childId);
+    }
   }, 'raise');
 }
 
@@ -36,7 +43,7 @@ export function restoreFocus(c: StoreCore, id: NodeId): void {
   const target = requireNode(c, id);
   if (!target.focus || target.focus.state === 'focused') return;
   trace('store', `restoreFocus: ${id} (no raise)`);
-  focusInner(c, id, target);
+  focusInner(c, id);
 }
 
 /** Every `(container, child)` pair on `id`'s ancestor path whose container
@@ -71,14 +78,14 @@ function raisedOrder(c: StoreCore, order: readonly NodeId[], id: NodeId): NodeId
 
 export function raise(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
   const parentId = requireNode(c, id).membership?.parentId;
-  if (!parentId) return;
+  if (parentId === undefined) return;
   assertUnlocked(c, parentId, 'arrange', 'raise', opts);
   raiseIn(c, parentId, id);
 }
 
 function raiseIn(c: StoreCore, parentId: NodeId, id: NodeId): void {
   const order = c.nodes.get(parentId)?.container?.childOrder;
-  if (!order) return;
+  if (!order?.includes(id)) return;
   const next = raisedOrder(c, order, id);
   if (next === null) return;
   const fromIndex = order.indexOf(id);
@@ -90,17 +97,20 @@ function raiseIn(c: StoreCore, parentId: NodeId, id: NodeId): void {
   scheduleNotify(c);
 }
 
-function focusInner(c: StoreCore, id: NodeId, target: Node): void {
-  if (!target.focus) return;
-  if (c.focusedId && c.focusedId !== id) {
+function focusInner(c: StoreCore, id: NodeId): void {
+  if (c.focusedId === id || !c.nodes.get(id)?.focus) return;
+  if (c.focusedId !== null) {
     c.store.blurAll();
     // A synchronous blur listener may have moved focus itself.
-    if (c.focusedId || !c.nodes.has(id)) return;
+    if (c.focusedId !== null) return;
   }
+  // The current record may be a replacement registered during blur.
+  const focus = c.nodes.get(id)?.focus;
+  if (!focus) return;
   c.focusedId = id;
   rememberFocus(c, id);
   c.publisher.markGlobalsDirty();
-  target.focus.send('focus');
+  runStoreCallback(c, () => focus.send('focus'));
   replaceNode(c, id);
   c.publisher.markDirty(id, { machine: 'focus' });
   c.store.events.emit('node.transitioned', {
@@ -113,12 +123,13 @@ function focusInner(c: StoreCore, id: NodeId, target: Node): void {
 }
 
 export function blurAll(c: StoreCore): void {
-  if (!c.focusedId) return;
+  if (c.focusedId === null) return;
   const node = c.nodes.get(c.focusedId);
   c.focusedId = null;
   c.publisher.markGlobalsDirty();
   if (node?.focus) {
-    node.focus.send('blur');
+    const focus = node.focus;
+    runStoreCallback(c, () => focus.send('blur'));
     replaceNode(c, node.id);
     c.publisher.markDirty(node.id, { machine: 'focus' });
     c.store.events.emit('node.transitioned', {
