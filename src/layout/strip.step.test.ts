@@ -55,7 +55,7 @@ const sized = (id: string, w: number, min?: number): LayoutItem => ({
 
 describe('strip step: pane sizes', () => {
   it('spreads the rounding remainder across panes without breaking their caps', () => {
-    const items = ['a', 'b'].map((id) => ({ id, hints: { maxSize: { w: 48 } } }));
+    const items = ['a', 'b'].map((id) => ({ id, hints: { maxSize: { w: 48, h: 50 } } }));
     expect(widths(items, { step: 20, fill: true }, 95)).toEqual({ a: 47, b: 48 });
   });
 
