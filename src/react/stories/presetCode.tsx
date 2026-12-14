@@ -22,12 +22,15 @@ function nodeProps(node: PresetNode, parentId: string | undefined, preset: Prese
     props.id = node.id;
     props.kind = node.kind ?? 'group';
     props.strategyId = node.strategy;
+    if (node.allowsPinning !== undefined) props.allowsPinning = node.allowsPinning;
+    if (node.autoPrune !== undefined) props.autoPrune = node.autoPrune;
+    if (node.autoUnsplit !== undefined) props.autoUnsplit = node.autoUnsplit;
     if (node.config && Object.keys(node.config).length > 0) props.config = node.config;
     if (node.state !== undefined) props.state = node.state;
     if (parentId === undefined) props.viewport = preset.viewport;
   } else {
     props.id = node.id;
-    if (node.kind && node.kind !== 'panel') props.kind = node.kind;
+    if (node.kind !== undefined && node.kind !== 'panel') props.kind = node.kind;
   }
   if (node.hints) props.hints = node.hints;
   const { pinned, ...placement } = node.placement ?? {};
@@ -50,7 +53,7 @@ export function presetElement(preset: Preset): ReactElement {
       ...props,
       key: node.id,
       id: asNodeId(node.id),
-      ...(props.parentId ? { parentId: asNodeId(String(props.parentId)) } : {}),
+      ...(props.parentId !== undefined ? { parentId: asNodeId(String(props.parentId)) } : {}),
     };
     if (!node.strategy) return createElement(Panel, typed as never);
     return createElement(
@@ -68,9 +71,12 @@ export function presetJsx(preset: Preset, shown = SHOWN_CHILDREN): string {
   const emit = (node: PresetNode, depth: number, parentId?: string) => {
     const pad = '  '.repeat(depth);
     const tag = node.strategy ? 'Zone' : 'Panel';
-    const attrs = Object.entries(nodeProps(node, parentId, preset)).map(
-      ([k, v]) => `${k}=${typeof v === 'string' ? `"${v}"` : `{${literal(v, 0, shown)}}`}`,
-    );
+    const attrs = Object.entries(nodeProps(node, parentId, preset)).map(([key, value]) => {
+      if (key === 'id' || key === 'parentId')
+        return `${key}={asNodeId(${literal(value, 0, Infinity)})}`;
+      if (typeof value === 'string' && !/["&<>\r\n\t]/.test(value)) return `${key}="${value}"`;
+      return `${key}={${literal(value, 0, Infinity)}}`;
+    });
     const children = node.children ?? [];
     const selfClosing = !node.strategy || children.length === 0;
     const close = selfClosing ? ' />' : '>';
@@ -114,7 +120,7 @@ const IDENT = /^[A-Za-z_$][\w$]*$/;
 function literal(value: unknown, depth: number, shown: number): string {
   if (value === undefined) return 'undefined';
   if (typeof value === 'string')
-    return `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
+    return `'${JSON.stringify(value).slice(1, -1).replaceAll("'", "\\'")}'`;
   if (typeof value === 'number') {
     if (Number.isNaN(value)) return 'NaN';
     if (!Number.isFinite(value)) return value > 0 ? 'Infinity' : '-Infinity';

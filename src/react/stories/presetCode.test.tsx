@@ -21,12 +21,16 @@ function shape(store: Store, preset: Preset) {
     const { [JSX_OWNER_META_KEY]: _owner, ...meta } = n.meta ?? {};
     return {
       id,
+      kind: n.kind,
       parentId: n.membership?.parentId,
       placement: n.membership?.placement ?? {},
       childOrder: n.container?.childOrder,
       strategyId: n.container?.strategyId,
       config: n.container?.config ?? (n.container ? {} : undefined),
       state: n.container?.state,
+      allowsPinning: n.container?.allowsPinning,
+      autoPrune: n.container?.autoPrune ?? false,
+      autoUnsplit: n.container?.autoUnsplit ?? false,
       hints: n.hints ?? {},
       meta,
       lock: n.lock,
@@ -63,9 +67,27 @@ describe('listings', () => {
   it('print every prop the element tree receives', () => {
     const preset = STRIP[0]!;
     const jsx = presetJsx(preset);
-    expect(jsx).toMatch(new RegExp(`^<Zone\\s+id="${preset.mechanics.id}"`));
+    expect(jsx).toContain(`id={asNodeId('${preset.mechanics.id}')}`);
     expect(jsx).toContain(`strategyId="${preset.mechanics.strategy}"`);
     expect(jsx).toContain(`meta={{ title: 'Top bar', className: 'bl-bar' }}`);
+  });
+
+  it('brands quoted IDs and preserves raw entity text and full prop arrays', () => {
+    const preset: Preset = {
+      ...STRIP[0]!,
+      mechanics: {
+        id: 'report"&amp;',
+        kind: 'stack"&amp;',
+        strategy: 'grid',
+        config: { tracks: { cols: [10, 11, 12, 13, 14, 15, 16, 17, 18] } },
+        children: [{ id: 'leaf', strategy: 'stack' }],
+      },
+    };
+    const jsx = presetJsx(preset, 3);
+    expect(jsx).toContain(String.raw`id={asNodeId('report\"&amp;')}`);
+    expect(jsx).toContain(String.raw`parentId={asNodeId('report\"&amp;')}`);
+    expect(jsx).toContain(String.raw`kind={'stack\"&amp;'}`);
+    expect(jsx).toContain('cols: [10, 11, 12, 13, 14, 15, 16, 17, 18]');
   });
 });
 

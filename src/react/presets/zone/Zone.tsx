@@ -24,6 +24,12 @@ export interface ZoneProps extends CommonBindingProps, PresentationalProps, Affo
    *  declared: a changed key is applied and a dropped one deleted, while a key
    *  a gesture wrote — a stack's `activeId` — is left alone. */
   config?: unknown;
+  /** Allow children to pin their order slots. Defaults to true. */
+  allowsPinning?: boolean;
+  /** Remove an emptied nested zone after its last child leaves. */
+  autoPrune?: boolean;
+  /** Collapse a nested zone into its remaining child after a removal. */
+  autoUnsplit?: boolean;
   viewport?: { w: number; h: number };
   /** Pan and zoom the laid-out box — the `<Container view>` contract. */
   view?: View;
@@ -67,6 +73,12 @@ export function Zone(props: ZoneProps) {
   // The config this component last declared. The factory writes the first one,
   // so the reconcile below sees a change only when the prop itself moves.
   const declaredConfig = useRef<unknown>(props.config ?? {});
+  const policies = {
+    allowsPinning: props.allowsPinning,
+    autoPrune: props.autoPrune,
+    autoUnsplit: props.autoUnsplit,
+  };
+  const declaredPolicies = useRef(policies);
   const declaredStrategy = useRef(props.strategyId ?? 'flow');
   const declaredRender = useRef(props.hints?.render);
   const { id } = useNodeBinding({
@@ -88,7 +100,11 @@ export function Zone(props: ZoneProps) {
       return createNode({
         id,
         kind: props.kind ?? 'zone',
-        container: { strategyId: props.strategyId ?? 'flow', config: props.config ?? {} },
+        container: {
+          strategyId: props.strategyId ?? 'flow',
+          config: props.config ?? {},
+          ...defined(policies),
+        },
         parentId: parentId ?? undefined,
         meta: props.meta,
         hints: props.hints,
@@ -115,6 +131,19 @@ export function Zone(props: ZoneProps) {
         props.config ?? {},
         declaredConfig.current,
       );
+      if (!store.isLocked(id, 'arrange')) {
+        const previous = declaredPolicies.current;
+        if (previous.allowsPinning !== policies.allowsPinning) {
+          store.setAllowsPinning(id, policies.allowsPinning ?? true);
+        }
+        if (previous.autoPrune !== policies.autoPrune) {
+          store.setAutoPrune(id, policies.autoPrune ?? false);
+        }
+        if (previous.autoUnsplit !== policies.autoUnsplit) {
+          store.setAutoUnsplit(id, policies.autoUnsplit ?? false);
+        }
+        declaredPolicies.current = policies;
+      }
     },
   });
 

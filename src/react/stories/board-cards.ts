@@ -63,6 +63,7 @@ export interface Expansion {
 }
 
 export const EXPANSIONS: Expansion[] = [
+  { id: 'core', label: 'Core', glyph: '◆' },
   { id: 'second-harvest', label: 'Second Harvest', glyph: '\u{1F346}' },
   { id: 'joint-filing', label: 'Joint Filing', glyph: '\u{1F587}\uFE0F' },
   { id: 'pilcrow', label: 'Pilcrow', glyph: '\u00B6' },
@@ -438,6 +439,12 @@ const RARITIES: Rarity[] = ['common', 'common', 'common', 'uncommon', 'uncommon'
 
 const pick = <T>(r: () => number, xs: T[]): T => xs[Math.floor(r() * xs.length)]!;
 
+function fantasyPlural(r: () => number): string {
+  const noun = pick(r, FANTASY_NOUN);
+  if (noun.endsWith('y')) return `${noun.slice(0, -1)}ies`;
+  return noun.endsWith('s') ? `${noun}es` : `${noun}s`;
+}
+
 /** Five name shapes, each putting the ordinary next to the invented. */
 function nameOf(r: () => number): string {
   switch (Math.floor(r() * 5)) {
@@ -446,7 +453,7 @@ function nameOf(r: () => number): string {
     case 1:
       return `${pick(r, FANTASY_ADJ)} ${pick(r, HOUSEHOLD)}`;
     case 2:
-      return `${pick(r, HOUSEHOLD)} of ${pick(r, FANTASY_NOUN)}s`;
+      return `${pick(r, HOUSEHOLD)} of ${fantasyPlural(r)}`;
     case 3:
       return `${pick(r, DEMONYMS)} ${pick(r, FANTASY_NOUN)}`;
     default:
@@ -502,7 +509,7 @@ function spellName(r: () => number): string {
     case 0:
       return `${pick(r, FANTASY_ADJ)} ${pick(r, FANTASY_NOUN)}`;
     case 1:
-      return `${pick(r, HOUSEHOLD)} of ${pick(r, FANTASY_NOUN)}s`;
+      return `${pick(r, HOUSEHOLD)} of ${fantasyPlural(r)}`;
     default:
       return `${pick(r, DEMONYMS)} ${pick(r, FANTASY_NOUN)}`;
   }
@@ -886,18 +893,12 @@ const THEMES: Theme[] = [
 ];
 
 /**
- * The sets a run owns outright, so a card outside the run never wears one: the
- * eggplant set *is* the dating set, not a set that happens to contain some.
- *
- * Every set is spoken for now, so what is left over is the lands — and a land
- * is a place, printed in whichever set needed one. They draw from the whole
- * bank rather than from nothing.
+ * Theme sets identify their runs. Generic nonlands use an unthemed set.
+ * Lands can be printed in any set that needs them.
  */
 const THEMED_EXPANSIONS = new Set(THEMES.map((t) => t.expansion));
-const OPEN_EXPANSIONS = (() => {
-  const open = EXPANSIONS.map((e) => e.id).filter((id) => !THEMED_EXPANSIONS.has(id));
-  return open.length > 0 ? open : EXPANSIONS.map((e) => e.id);
-})();
+const LAND_EXPANSIONS = EXPANSIONS.map((e) => e.id);
+const OPEN_EXPANSIONS = LAND_EXPANSIONS.filter((id) => !THEMED_EXPANSIONS.has(id));
 
 /**
  * The share of the pool that stays a place. Held out of the theme split rather
@@ -922,13 +923,24 @@ interface Slot {
  * not a rounding difference anybody can see, but it is one anybody can count.
  */
 function themePlan(count: number, r: () => number): Slot[] {
-  const slots: Slot[] = [];
-  for (let i = 0; i < Math.round(count * LAND_SHARE); i++) slots.push({ land: true });
-  for (const theme of THEMES) {
-    for (let i = 0; i < Math.round(count * theme.share); i++) slots.push({ land: false, theme });
+  const runs: { slot: Slot; share: number }[] = [
+    { slot: { land: true }, share: LAND_SHARE },
+    ...THEMES.map((theme) => ({ slot: { land: false, theme }, share: theme.share })),
+  ];
+  const themedShare = runs.reduce((total, run) => total + run.share, 0);
+  runs.push({ slot: { land: false }, share: 1 - themedShare });
+  const quotas = runs.map(({ slot, share }) => {
+    const quota = count * share;
+    const seats = Math.floor(quota);
+    return { slot, seats, remainder: quota - seats };
+  });
+  const left = count - quotas.reduce((total, quota) => total + quota.seats, 0);
+  // Assign remaining seats by largest remainder so an over-allocation cannot
+  // discard later runs before shuffling.
+  for (const quota of [...quotas].sort((a, b) => b.remainder - a.remainder).slice(0, left)) {
+    quota.seats++;
   }
-  while (slots.length < count) slots.push({ land: false });
-  if (slots.length > count) slots.length = count;
+  const slots = quotas.flatMap(({ slot, seats }) => Array.from({ length: seats }, () => slot));
   // Fisher-Yates on the seeded stream, so the runs are spread through the pool
   // rather than sitting in a block at the front of it.
   for (let i = slots.length - 1; i > 0; i--) {
@@ -939,6 +951,15 @@ function themePlan(count: number, r: () => number): Slot[] {
   }
   return slots;
 }
+
+const KIND_LABEL: Record<CardKind, string> = {
+  land: 'Land',
+  unit: 'Unit',
+  artifact: 'Artifact',
+  enchantment: 'Enchantment',
+  aura: 'Aura',
+  spell: 'Spell',
+};
 
 function typeLineFor(r: () => number, kind: CardKind): string {
   switch (kind) {
@@ -995,10 +1016,12 @@ export function cardPool(count = 320, seed = 20260921): PoolCard[] {
       name: theme ? pick(r, theme.names) : nameFor(r, kind),
       power: kind === 'unit' ? `${p}/${t}` : '',
       cost: land ? 0 : 1 + Math.floor(r() * 6),
-      type: theme ? pick(r, theme.types) : typeLineFor(r, kind),
-      text: theme ? pick(r, theme.lines) : textFor(r, kind),
+      type: theme ? `${KIND_LABEL[kind]} — ${pick(r, theme.types)}` : typeLineFor(r, kind),
+      text: theme
+        ? `${kind === 'aura' ? 'Attach to a unit. ' : ''}${pick(r, theme.lines)}`
+        : textFor(r, kind),
       rarity,
-      expansion: theme ? theme.expansion : pick(r, OPEN_EXPANSIONS),
+      expansion: theme ? theme.expansion : pick(r, land ? LAND_EXPANSIONS : OPEN_EXPANSIONS),
       foil: r() < 0.04,
       hue: Math.floor(r() * 360),
     });
