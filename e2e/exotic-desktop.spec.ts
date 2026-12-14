@@ -281,7 +281,8 @@ test.describe('unplugged second monitor', () => {
     const from = { x: bar.x + 40, y: bar.y + bar.h * 0.8 };
     // Move past the layout edge without leaving the browser's pointer viewport.
     await dragMouse(page, from, { x: Math.max(1, screen.x - 15), y: Math.max(1, screen.y - 15) });
-    await expectBoxSoon(node(page, 'mon-terminal'), { x: screen.x, y: screen.y });
+    await expect(node(page, 'mon-terminal')).toHaveCSS('left', '0px');
+    await expect(node(page, 'mon-terminal')).toHaveCSS('top', '0px');
   });
 });
 
