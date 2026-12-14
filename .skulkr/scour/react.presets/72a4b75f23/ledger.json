@@ -1228,5 +1228,35 @@
   }
  ],
  "target": 1600,
- "lines": 1248
+ "lines": 1248,
+ "reviewAt": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+ "fixMoves": [
+  {
+   "run": 18,
+   "after": 5,
+   "from": "72a4b75f23b71df430b4a7cc849112d755b690bb",
+   "to": "a09e981c2eacb9630e6b0c2128128b7650f31a70",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D3",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "a09e981c2eacb9630e6b0c2128128b7650f31a70",
+   "to": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+   "changed": false
+  },
+  {
+   "id": "D5",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+   "to": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+   "changed": false
+  }
+ ]
 }

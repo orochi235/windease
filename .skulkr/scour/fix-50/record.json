@@ -1,0 +1,109 @@
+{
+ "run": 50,
+ "areas": [
+  {
+   "area": "react.presets",
+   "ledgerCommit": "72a4b75f23b71df430b4a7cc849112d755b690bb",
+   "size": 5,
+   "batches": [
+    {
+     "n": 1,
+     "on": "27f2135e5486435d55022e2b815009f1849e7c34",
+     "defects": [
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/store.ts",
+        "src/react/presets/panel/PanelShell.tsx"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/store.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/zone/ZoneShell.tsx"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/zone/ZoneShell.tsx"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/zone/Zone.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] (scour): fixed c6f0a80aac (guided)",
+       "sha": "c6f0a80aac"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] (scour): fixed c6f0a80aac (guided)",
+       "sha": "c6f0a80aac"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed c6f0a80aac (guided)",
+       "sha": "c6f0a80aac"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] (scour): fixed c6f0a80aac (guided)",
+       "sha": "c6f0a80aac"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] (scour): fixed c6f0a80aac (guided)",
+       "sha": "c6f0a80aac"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour50-react.presets-b1",
+     "verify": {
+      "ok": true,
+      "files": 18,
+      "testFiles": {
+       "failed": 0,
+       "passed": 165,
+       "total": 165
+      },
+      "tip": "5dde8b71d259dcae543c2aec1834256607a7ec3d"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 6.28215,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "27f2135e5486435d55022e2b815009f1849e7c34",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T15:34:16.363Z"
+}
