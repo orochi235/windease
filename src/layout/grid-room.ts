@@ -19,6 +19,7 @@ export function gridRoom(
   cols: number,
   rows: number,
   spans: Iterable<{ cols: number; rows: number }>,
+  occupiedRows = rows,
 ): GridRoom {
   const widths = new Set<number>();
   const heights = new Set<number>();
@@ -32,16 +33,15 @@ export function gridRoom(
   // Each line's free runs as flat [start, end) pairs.
   const rowRuns: number[][] = [];
   const colRuns: number[][] = Array.from({ length: cols }, () => []);
-  const colStart = new Array<number>(cols).fill(-1);
-  let rowTotal = 0;
+  const colStart = new Array<number>(cols).fill(0);
+  let rowTotal = (rows - occupiedRows) * (fillW[cols] as number);
   let colTotal = 0;
-  for (let r = 0; r < rows; r++) {
+  for (let r = 0; r < occupiedRows; r++) {
     const runs: number[] = [];
     let start = -1;
     for (let c = 0; c < cols; c++) {
       if (free(c, r)) {
         if (start < 0) start = c;
-        if ((colStart[c] as number) < 0) colStart[c] = r;
         continue;
       }
       if (start >= 0) {
@@ -50,11 +50,11 @@ export function gridRoom(
         start = -1;
       }
       const top = colStart[c] as number;
-      if (top >= 0) {
+      if (top < r) {
         (colRuns[c] as number[]).push(top, r);
         colTotal += fillH[r - top] as number;
-        colStart[c] = -1;
       }
+      colStart[c] = r + 1;
     }
     if (start >= 0) {
       runs.push(start, cols);
@@ -64,17 +64,19 @@ export function gridRoom(
   }
   for (let c = 0; c < cols; c++) {
     const top = colStart[c] as number;
-    if (top >= 0) {
+    if (top < rows) {
       (colRuns[c] as number[]).push(top, rows);
       colTotal += fillH[rows - top] as number;
     }
   }
 
+  const emptyRow = [0, cols];
+
   return {
     admits(col, row, w, h, need) {
       let byRows = rowTotal;
       for (let r = row; r < row + h; r++)
-        byRows -= loss(rowRuns[r] as number[], col, col + w, fillW);
+        byRows -= loss(rowRuns[r] ?? emptyRow, col, col + w, fillW);
       if (byRows < need) return false;
       let byCols = colTotal;
       for (let c = col; c < col + w; c++)

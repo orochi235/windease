@@ -286,6 +286,35 @@ describe('gridStrategy — track seams', () => {
     expect(configOf(s).tracks?.cols).toEqual([{ share: 0.5 }, { share: 1.5 }]);
   });
 
+  it('stops a share seam at the right track floor', () => {
+    const items = ids(2).map((item) => ({ ...item, hints: { minSize: { w: 40, h: 0 } } }));
+    const options = {
+      resizable: true,
+      overflowMode: 'scroll',
+      tracks: { cols: [{ share: 1 }, { share: 1 }] },
+    };
+    const s = storeWith(items, options);
+    drag(s, items, 'track-x-0', { point: { x: 80, y: 0 } }, 100);
+    const out = run(items, configOf(s), 100);
+    expect(rectOf(out, 'i0').w).toBe(60);
+    expect(rectOf(out, 'i1').w).toBe(40);
+    expect(out.overflow).toBeUndefined();
+  });
+
+  it.each(['center', 'end'])('keeps the seam under the pointer with %s alignment', (justify) => {
+    const items = ids(2);
+    const options = { resizable: true, justify, tracks: { cols: [100, 100] } };
+    const s = storeWith(items, options);
+    const start = seam(run(items, options, 300), 'track-x-0').rect.x + 2;
+    drag(s, items, 'track-x-0', { point: { x: start + 20, y: 0 } }, 300);
+    expect(seam(run(items, configOf(s), 300), 'track-x-0').rect.x + 2).toBe(start + 20);
+  });
+
+  it('lists the share track children that a pixel seam would resize', () => {
+    const out = run(ids(2), { resizable: true, tracks: { cols: [100, { share: 1 }] } });
+    expect(seam(out, 'track-x-0').affects).toEqual(['i0', 'i1']);
+  });
+
   it('keeps the rest of the config when it writes tracks', () => {
     const items = ids(2);
     const s = storeWith(items, {

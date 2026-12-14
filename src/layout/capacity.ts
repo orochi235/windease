@@ -14,6 +14,10 @@ export interface CapacitySelection {
   unplaced: string[];
 }
 
+export function isPinned(item: LayoutItem): boolean {
+  return typeof placementOf(item).pinned === 'number';
+}
+
 /**
  * Select which items survive when a container is over capacity.
  *
@@ -28,7 +32,6 @@ export interface CapacitySelection {
  *     survives, not layout order.
  */
 export function selectByCapacity(items: LayoutItem[], capacity: number): CapacitySelection {
-  const isPinned = (it: LayoutItem) => typeof placementOf(it).pinned === 'number';
   const keep = new Set<string>();
   for (const it of items) if (isPinned(it) && keep.size < capacity) keep.add(it.id);
   for (const it of items) if (!keep.has(it.id) && keep.size < capacity) keep.add(it.id);

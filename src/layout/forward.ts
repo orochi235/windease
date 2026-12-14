@@ -235,6 +235,7 @@ export function forwardPreview<TState, TInner>(
             insertIndex: at,
             cursor: preview.cursor,
             ...(preview.cell ? { cell: preview.cell } : {}),
+            ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
             ...(input.pointer ? { pointer: input.pointer } : {}),
           })
         : null;
@@ -249,6 +250,8 @@ export function forwardPreview<TState, TInner>(
         cursor: input.cursor,
         ...(input.insertIndex !== undefined ? { insertIndex: input.insertIndex } : {}),
         ...(input.cell ? { cell: input.cell } : {}),
+        ...(input.insertItem ? { insertItem: input.insertItem } : {}),
+        reorder: input.reorder ?? input.items.some((item) => item.id === input.insertId),
       };
       const result = compose(
         {

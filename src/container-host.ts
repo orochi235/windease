@@ -1,7 +1,11 @@
 import { type CollapseDrag, resolveCollapse } from './collapse.js';
 import { checkStrategyConfig } from './layout/config-check.js';
 import { splitPreviewPlacements } from './layout/split-preview.js';
-import { childToLayoutItem, runStrategyForContainer } from './layout-node-adapter.js';
+import {
+  childToLayoutItem,
+  nodeToLayoutItem,
+  runStrategyForContainer,
+} from './layout-node-adapter.js';
 import type {
   Affordance,
   LayoutEvent,
@@ -657,6 +661,14 @@ export class ContainerHost {
     }
   }
 
+  #incomingLayoutItem(id: NodeId): LayoutItem | undefined {
+    const node = this.#store.getNodeTruth(id);
+    if (!node || node.membership?.parentId === this.#parentId) return undefined;
+    const item = nodeToLayoutItem(node);
+    if (item.placement) delete item.placement.cell;
+    return item;
+  }
+
   /**
    * The empty cell under `point`, in this container's layout pixels, from the
    * strategy's `cellAt`. Undefined before the first measurement, for a
@@ -671,12 +683,14 @@ export class ContainerHost {
     if (!container || !viewport) return undefined;
     const strategy = this.#registry.get(container.strategyId);
     if (!strategy?.cellAt) return undefined;
+    const incoming = sourceId === undefined ? undefined : this.#incomingLayoutItem(sourceId);
     return strategy.cellAt({
       items: this.#visibleItems(),
       container: viewport,
       options: (container.config ?? {}) as Record<string, unknown>,
       point,
       ...(sourceId !== undefined ? { sourceId } : {}),
+      ...(incoming ? { insertItem: incoming } : {}),
       state: this.#store.getContainerState(this.#parentId),
     });
   }
@@ -912,7 +926,12 @@ export class ContainerHost {
     if (!strategy) return { ...EMPTY, viewport, view: this.#view };
     this.#checkConfig(strategy, container.config);
 
-    const preview = this.#preview;
+    const projected = this.#preview;
+    const incoming =
+      projected && !projected.split
+        ? (projected.insertItem ?? this.#incomingLayoutItem(projected.insertId as NodeId))
+        : undefined;
+    const preview = projected && incoming ? { ...projected, insertItem: incoming } : projected;
     const persisted = this.#store.getContainerState(this.#parentId);
     const state =
       persisted ??
@@ -934,6 +953,7 @@ export class ContainerHost {
         insertIndex: preview.insertIndex,
         cursor: preview.cursor,
         state,
+        ...(preview.insertItem ? { insertItem: preview.insertItem } : {}),
         ...(preview.cell ? { cell: preview.cell } : {}),
         ...(this.#pointer ? { pointer: this.#pointer } : {}),
       });

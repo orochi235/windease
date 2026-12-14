@@ -8,6 +8,44 @@ import { Store } from '../store.js';
 import { configureTrace } from '../trace.js';
 import { gridStrategy, gridTiling } from './grid.js';
 
+describe('grid cell capacity', () => {
+  const container = { w: 300, h: 100 };
+  const cell = (id: string, pinned?: number): LayoutItem => ({
+    id,
+    placement: { cell: { col: 0, row: 0 }, ...(pinned === undefined ? {} : { pinned }) },
+  });
+
+  it('keeps a slot for a pinned flow item during explicit reservations', () => {
+    const items = [{ id: 'pin', placement: { pinned: 0 } }, cell('cell')];
+    const out = gridStrategy.layout({
+      items,
+      container,
+      options: { cols: 3, maxItems: 1 },
+      state: undefined,
+    });
+    expect([...out.placements.keys()]).toEqual(['pin']);
+  });
+
+  it('gives the contested cell to the earlier child before considering capacity', () => {
+    const items = [cell('first'), cell('pin', 1)];
+    const out = gridStrategy.layout({
+      items,
+      container,
+      options: { cols: 3, maxItems: 1 },
+      state: undefined,
+    });
+    expect([...out.placements.keys()]).toEqual(['first']);
+  });
+
+  it('counts the span clipped to the edge when checking capacity', () => {
+    const items = [
+      { id: 'edge', placement: { cell: { col: 2, row: 0 }, span: { cols: 3 } } },
+      { id: 'incoming' },
+    ];
+    expect(gridStrategy.canAccept?.(items, { cols: 3, maxRows: 1 })).toBe(true);
+  });
+});
+
 type Cell = { col: number; row: number };
 type Span = { cols?: number; rows?: number };
 

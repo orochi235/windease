@@ -1,5 +1,6 @@
 import type { LayoutItem } from '../layout-types.js';
 import { trace } from '../trace.js';
+import { isPinned } from './capacity.js';
 import { CellPacker, type ReservedCell } from './cell-packer.js';
 
 /** An item's `placement.cell`, floored — or undefined when it has none, or
@@ -75,21 +76,41 @@ export function reserveCells(
   rowCap: number | undefined,
   itemCap: number,
   compact = false,
+  childOrder = order,
 ): Map<string, ReservedCell> {
   const packer = new CellPacker(cols, rowCap);
   const placed = new Map<string, ReservedCell>();
-  let anyFlow = false;
   if (compact) {
-    anyFlow = compactCells(packer, order, itemCap, placed);
+    compactCells(packer, order, itemCap, placed);
+  } else if (childOrder !== order) {
+    // Settle the cell owners in child order before deciding which ones the
+    // capacity budget admits. Keep slots for pins that will be placed by flow.
+    const reservations = new Map<string, ReservedCell>();
+    const probe = new CellPacker(cols, rowCap);
+    for (const item of childOrder) {
+      const at = explicitCell(item);
+      if (at) reserveExplicit(probe, item, at, reservations);
+    }
+    const pins = order.filter(
+      (item) => isPinned(item) && (!explicitCell(item) || reservations.has(item.id)),
+    ).length;
+    let pinsLeft = pins;
+    for (const item of order) {
+      if (placed.size >= itemCap) break;
+      const block = reservations.get(item.id);
+      if (!block) continue;
+      if (isPinned(item)) pinsLeft--;
+      else if (placed.size >= itemCap - pinsLeft) continue;
+      packer.reserve(block.col, block.row, block.cols, block.rows);
+      placed.set(item.id, block);
+    }
   } else {
     for (const item of order) {
       if (placed.size >= itemCap) break;
       const at = explicitCell(item);
       if (at) reserveExplicit(packer, item, at, placed);
-      else anyFlow = true;
     }
   }
-  if (!anyFlow) return placed;
   for (const item of order) {
     if (placed.size >= itemCap) break;
     if (explicitCell(item)) continue;
@@ -113,15 +134,13 @@ function compactCells(
   order: LayoutItem[],
   itemCap: number,
   placed: Map<string, ReservedCell>,
-): boolean {
+): void {
   const { cols, rowCap } = packer;
   const celled: { item: LayoutItem; col: number; row: number; index: number }[] = [];
-  let anyFlow = false;
   for (let index = 0; index < order.length; index++) {
     const item = order[index] as LayoutItem;
     const at = explicitCell(item);
-    if (!at) anyFlow = true;
-    else if (at.col < cols && celled.length < itemCap) celled.push({ item, ...at, index });
+    if (at && at.col < cols && celled.length < itemCap) celled.push({ item, ...at, index });
   }
   celled.sort((a, b) => a.row - b.row || a.col - b.col || a.index - b.index);
   const skyline = new Array<number>(cols).fill(0);
@@ -137,7 +156,6 @@ function compactCells(
     if (top !== row) moved++;
   }
   if (moved > 0) trace('layout', `grid: compact moved ${moved}/${celled.length} cells`);
-  return anyFlow;
 }
 
 /** The fewest cells any `count` of `items` cover, spans clamped as packing clamps them. */

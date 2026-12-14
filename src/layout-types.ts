@@ -324,6 +324,10 @@ export interface Affordance<TMeta = unknown> {
 export interface LayoutPreview {
   insertId: string;
   insertIndex?: number;
+  /** Layout data for an incoming child, without its old parent's grid cell. */
+  insertItem?: LayoutItem;
+  /** Whether the child already belonged to this container before splicing. */
+  reorder?: boolean;
   cursor: { x: number; y: number };
   /** Present when the drop places the child in this cell (`drop.cell`). */
   cell?: { col: number; row: number };
@@ -603,6 +607,8 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     options: Record<string, unknown>;
     point: { x: number; y: number };
     sourceId?: string;
+    /** Layout data when the dragged child currently belongs to another container. */
+    insertItem?: LayoutItem;
     /** The container's persisted state, when it has any. */
     state?: TState | undefined;
   }): { col: number; row: number } | undefined;
@@ -623,6 +629,8 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     options: Record<string, unknown>;
     insertId: TId;
     insertIndex: number | undefined;
+    insertItem?: LayoutItem;
+    reorder?: boolean;
     cursor: { x: number; y: number };
     cell?: { col: number; row: number };
     state?: TState | undefined;

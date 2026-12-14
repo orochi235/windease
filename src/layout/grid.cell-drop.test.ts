@@ -47,6 +47,33 @@ describe('gridStrategy.cellAt', () => {
     expect(hit).toEqual({ col: 2, row: 1 });
   });
 
+  it('refuses an empty origin if an incoming span would overlap an occupied cell', () => {
+    const occupied: LayoutItem = { id: 'right', placement: { cell: { col: 2, row: 0 } } };
+    expect(
+      gridStrategy.cellAt?.({
+        items: [occupied],
+        container: CONTAINER,
+        options: OPTIONS,
+        point: { x: 120, y: 20 },
+        sourceId: 'drag',
+        insertItem: { id: 'drag', placement: { span: { cols: 2 } } },
+      }),
+    ).toBeUndefined();
+  });
+
+  it('previews the full span of a child from another container', () => {
+    const out = gridStrategy.getDropPreview?.({
+      items: [],
+      container: CONTAINER,
+      options: OPTIONS,
+      insertId: 'drag',
+      insertIndex: undefined,
+      insertItem: { id: 'drag', placement: { span: { cols: 2 } } },
+      cursor: { x: 20, y: 20 },
+    });
+    expect(out?.placements.get('drag')?.w).toBe(210);
+  });
+
   it('counts a gap as the cell before it', () => {
     expect(cellAt([low], { x: 105, y: 20 })).toEqual({ col: 0, row: 0 });
   });

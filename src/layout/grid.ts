@@ -9,12 +9,12 @@ import type {
   StickyInset,
 } from '../layout-types.js';
 import { trace } from '../trace.js';
-import { readCount } from './capacity.js';
+import { isPinned, readCount } from './capacity.js';
 import type { ReservedCell } from './cell-packer.js';
 import { clampSpan, explicitCell, reserveCells, wholeSpan } from './grid-cells.js';
 import { projectGridDrop } from './grid-drop.js';
-import { spanReach, spanReacher } from './grid-reach.js';
-import { placementOf } from './placement-of.js';
+import { spanReacher } from './grid-reach.js';
+import { placementOf, withPlacement } from './placement-of.js';
 import { withPreviewItem } from './preview-items.js';
 
 interface GridConfig {
@@ -174,6 +174,7 @@ function justifyColumns(
   justify: GridJustify | undefined,
   leftover: number,
   used: number,
+  gaps = used - 1,
 ): { offset: number; extra: number } {
   if (leftover <= 0 || used < 1) return { offset: 0, extra: 0 };
   switch (justify) {
@@ -182,9 +183,9 @@ function justifyColumns(
     case 'end':
       return { offset: leftover, extra: 0 };
     case 'between':
-      return used > 1 ? { offset: 0, extra: leftover / (used - 1) } : { offset: 0, extra: 0 };
+      return gaps > 0 ? { offset: 0, extra: leftover / gaps } : { offset: 0, extra: 0 };
     case 'evenly': {
-      const share = leftover / (used + 1);
+      const share = leftover / (gaps + 2);
       return { offset: share, extra: share };
     }
     default:
@@ -235,13 +236,18 @@ function requestedArea(
   items: LayoutItem[],
   colLimit: number | undefined,
   rowCap: number | undefined,
+  clipCells = false,
 ): number {
   let sum = 0;
   for (const item of items) {
     const span = item.placement?.span;
+    const at = clipCells ? explicitCell(item) : undefined;
+    const width = colLimit === undefined ? undefined : Math.max(0, colLimit - (at?.col ?? 0));
+    const height = rowCap === undefined ? undefined : Math.max(0, rowCap - (at?.row ?? 0));
+    if (width === 0 || height === 0) continue;
     sum +=
-      wholeSpan(span?.cols, colLimit, item.id, 'cols') *
-      wholeSpan(span?.rows, rowCap, item.id, 'rows');
+      wholeSpan(span?.cols, width, item.id, 'cols') *
+      wholeSpan(span?.rows, height, item.id, 'rows');
   }
   return sum;
 }
@@ -299,8 +305,9 @@ function resolveDims(
       trace('layout', "grid: orientation 'fit' needs a container; auto-balancing wide");
     }
     if (fitting) {
-      cols = fittedCols(items.length, container, cfg.gap ?? 0, cfg.padding ?? 0);
-      trace('layout', `grid: fitted ${items.length} items to ${cols} cols`, {
+      const count = Math.min(items.length, dims.maxItems ?? items.length);
+      cols = fittedCols(count, container, cfg.gap ?? 0, cfg.padding ?? 0);
+      trace('layout', `grid: fitted ${count} items to ${cols} cols`, {
         container,
       });
     } else {
@@ -324,11 +331,7 @@ function fitsCapacity(cfg: GridConfig, items: LayoutItem[]): boolean {
   // ignoring row-wrap fragmentation. `canAccept` runs on every drag
   // pointermove and can't afford a full reservation pack; `layout()` still
   // pushes anything that doesn't actually fit to `unplaced`.
-  return requestedArea(items, colLimit, rowCap) <= colLimit * rowCap;
-}
-
-function isPinned(item: LayoutItem): boolean {
-  return typeof placementOf(item).pinned === 'number';
+  return requestedArea(items, colLimit, rowCap, true) <= colLimit * rowCap;
 }
 
 /** Pinned items win the capacity race, in childOrder; unpinned fill what's
@@ -336,6 +339,7 @@ function isPinned(item: LayoutItem): boolean {
  *  drives cell reservation instead of a flat count. */
 function byCapacityPriority(items: LayoutItem[]): LayoutItem[] {
   const pinned = items.filter(isPinned);
+  if (pinned.length === 0) return items;
   const unpinned = items.filter((it) => !isPinned(it));
   return [...pinned, ...unpinned];
 }
@@ -390,17 +394,16 @@ function resolveTiling(
   // decides *which* items survive; the second (childOrder) assigns actual
   // cells, so position among the survivors never depends on pin status.
   const order = byCapacityPriority(items);
-  let priorityPlaced = reserveCells(order, cols, rowCap, itemCap, compact);
+  let priorityPlaced = reserveCells(order, cols, rowCap, itemCap, compact, items);
 
-  // Area set the starting width; fragmentation can need more. Past the summed
-  // span widths every item fits in row 0, so growing further cannot help. A
-  // cell that is out of bounds or collides stays that way at any width, so it
-  // is not wanted.
+  // Area set the starting width; fragmentation can need more. Beyond the
+  // rightmost explicit block there is room to lay every flowing item side by side.
   let lost = 0;
   for (const item of items) if (!priorityPlaced.has(item.id) && explicitCell(item)) lost++;
   const want = Math.min(items.length - lost, itemCap);
   if (rowCap !== undefined && priorityPlaced.size < want && cols < colLimit) {
-    const widths = requestedArea(items, dims.maxCols, 1);
+    const flowing = items.filter((item) => !explicitCell(item));
+    const widths = explicitReach(items) + requestedArea(flowing, dims.maxCols, 1);
     const ceiling = Math.min(colLimit, Math.max(cols, widths));
     const from = cols;
     while (priorityPlaced.size < want && cols < ceiling) {
@@ -414,7 +417,7 @@ function resolveTiling(
         short--;
       }
       cols = Math.min(ceiling, cols + Math.max(1, Math.ceil(missing / rowCap)));
-      priorityPlaced = reserveCells(order, cols, rowCap, itemCap, compact);
+      priorityPlaced = reserveCells(order, cols, rowCap, itemCap, compact, items);
     }
     trace(
       'layout',
@@ -518,13 +521,23 @@ function trackSizes(
   gaps = tracks.length - 1,
 ): number[] {
   let px = 0;
-  let shares = 0;
+  const weighted: number[] = [];
   for (const t of tracks) {
     if ('px' in t) px += t.px;
-    else shares += t.share;
+    else weighted.push(t.share);
   }
-  const rest = Math.max(0, available - gap * gaps - px);
-  return tracks.map((t) => ('px' in t ? t.px : Math.max((rest * t.share) / shares, floor)));
+  let shares = weighted.reduce((sum, share) => sum + share, 0);
+  let rest = Math.max(0, available - gap * gaps - px);
+  if (floor > 0) {
+    weighted.sort((a, b) => a - b);
+    for (const share of weighted) {
+      if ((rest * share) / shares >= floor) break;
+      rest = Math.max(0, rest - floor);
+      shares -= share;
+    }
+  }
+  const unit = shares > 0 ? rest / shares : 0;
+  return tracks.map((t) => ('px' in t ? t.px : Math.max(unit * t.share, floor)));
 }
 
 /**
@@ -595,6 +608,7 @@ function heldTracks(
   cells: Map<string, ReservedCell>,
   axis: 'cols' | 'rows',
   count: number,
+  gap: number,
 ): (number | undefined)[] | undefined {
   if (!items.some((it) => it.collapse !== undefined)) return undefined;
   const held = new Array<number | undefined>(count).fill(undefined);
@@ -607,12 +621,24 @@ function heldTracks(
     const extent = item.collapse?.extent;
     const ok = typeof extent === 'number' && Number.isFinite(extent) && extent >= 0;
     for (let k = from; k < from + n && k < count; k++) {
-      if (ok) held[k] = Math.max(held[k] ?? 0, extent / n);
-      else open[k] = true;
+      if (ok) {
+        const space = extent - gap * (n - 1);
+        // Where an extent cannot even hold its internal gaps, collapse the
+        // preceding tracks completely rather than widening the requested rail.
+        const share = space > 0 ? space / n : k === from + n - 1 ? extent : 0;
+        held[k] = Math.max(held[k] ?? 0, share);
+      } else open[k] = true;
     }
   }
   for (let k = 0; k < count; k++) if (open[k]) held[k] = undefined;
   return held.some((v) => v !== undefined) ? held : undefined;
+}
+
+/** listedAxis draws a gap after every track except a shut one or the last one. */
+function activeGaps(count: number, held?: readonly (number | undefined)[]): number {
+  let gaps = Math.max(0, count - 1);
+  if (held) for (let i = 0; i < count - 1; i++) if (held[i] === 0) gaps--;
+  return gaps;
 }
 
 /** An axis whose `held` tracks sit at their extent and whose others split the
@@ -631,7 +657,7 @@ function heldAxis(
   const sized = held.map((v, i) =>
     v !== undefined ? { px: v } : (tracks?.[i] ?? implicitTrack(fixed)),
   );
-  const gaps = Math.max(0, held.length - 1 - shut.filter(Boolean).length);
+  const gaps = activeGaps(held.length, held);
   return listedAxis(trackSizes(sized, usable, gap, floor, gaps), gap, origin, extra, shut);
 }
 
@@ -653,6 +679,9 @@ interface GridGeometry {
   heldRows: (number | undefined)[] | undefined;
   usableW: number;
   usableH: number;
+  floorW: number;
+  floorH: number;
+  spanRowCap: number | undefined;
   excessW: number;
   excessH: number;
 }
@@ -673,66 +702,75 @@ function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConfig): Gr
   const usableW = container.w - 2 * padding;
   const usableH = container.h - 2 * padding;
   const mode = cfg.overflowMode ?? 'squeeze';
-  const floor = (axis: 'w' | 'h') =>
-    mode === 'squeeze' ? 0 : Math.max(0, ...items.map((it) => it.hints?.minSize?.[axis] ?? 0));
-  const floorW = floor('w');
-  const floorH = floor('h');
+  const floor = (axis: 'w' | 'h') => {
+    let size = 0;
+    if (mode !== 'squeeze') {
+      for (const item of items)
+        if (cells.has(item.id)) size = Math.max(size, item.hints?.minSize?.[axis] ?? 0);
+    }
+    return size;
+  };
 
   const dropRowsFrom = (kept: number) => {
     for (const [id, cell] of [...cells]) {
-      if (cell.row < kept) continue;
+      if (cell.row + cell.rows <= kept) continue;
       cells.delete(id);
       unplaced.push(id);
     }
   };
 
   const listedRows = listedTracks(cfg, 'rows');
-  let rowTracks: Track[] | undefined;
   let rowsUsed = rows;
-  let cellH = 0;
-  let y: Axis;
-  if (listedRows) {
-    rowTracks = resolveTracks(listedRows, rows, fixed.h, 'rows');
-    y = listedAxis(trackSizes(rowTracks, usableH, gap, floorH), gap, padding, 0);
-    if (mode === 'unplaced') {
-      let kept = rows;
-      while (kept > 1 && y.length(0, kept) > usableH) {
-        let fit = 0;
-        while (fit < kept - 1 && y.start(fit) - padding + y.size(fit) <= usableH) fit++;
-        kept = Math.max(1, fit);
-        rowTracks = rowTracks.slice(0, kept);
-        y = listedAxis(trackSizes(rowTracks, usableH, gap, floorH), gap, padding, 0);
-      }
-      if (kept < rows) dropRowsFrom(kept);
-    }
-  } else {
-    const heightFor = (r: number) => fixed.h ?? Math.max((usableH - gap * (r - 1)) / r, floorH);
-    cellH = heightFor(rowsUsed);
-    if (mode === 'unplaced' && cellH * rowsUsed + gap * (rowsUsed - 1) > usableH) {
-      // The first row is placed even when it does not fit, so an overflowing
-      // grid never renders empty — same rule strip follows.
-      rowsUsed = Math.max(1, Math.floor((usableH + gap) / (heightFor(1) + gap)));
-      dropRowsFrom(rowsUsed);
-      cellH = heightFor(rowsUsed);
-    }
-    y = uniformAxis(rowsUsed, cellH, gap, padding, 0);
-  }
-  const heldRows = heldTracks(items, cells, 'rows', y.count);
+  let rowTracks = listedRows ? resolveTracks(listedRows, rows, fixed.h, 'rows') : undefined;
+  let heldRows = heldTracks(items, cells, 'rows', rows, gap);
+  let floorH = floor('h');
   const axisY = (origin: number, extra: number) =>
     heldRows
       ? heldAxis(heldRows, rowTracks, fixed.h, usableH, gap, floorH, origin, extra)
       : rowTracks
         ? listedAxis(trackSizes(rowTracks, usableH, gap, floorH), gap, origin, extra)
-        : uniformAxis(rowsUsed, cellH, gap, origin, extra);
-  if (heldRows) y = axisY(padding, 0);
-  const rise = justifyColumns(cfg.align, usableH - y.length(0, y.count), y.count);
+        : uniformAxis(
+            rowsUsed,
+            fixed.h ?? Math.max((usableH - gap * (rowsUsed - 1)) / rowsUsed, floorH),
+            gap,
+            origin,
+            extra,
+          );
+  let y = axisY(padding, 0);
+  while (mode === 'unplaced' && rowsUsed > 1 && y.length(0, rowsUsed) > usableH) {
+    // Size collapsed tracks before filtering at the bottom edge. Keep at
+    // least one row's geometry, then remove every pane crossing the cutoff.
+    let fit = 0;
+    while (fit < rowsUsed - 1 && y.length(0, fit + 1) <= usableH) fit++;
+    rowsUsed = Math.max(1, fit);
+    dropRowsFrom(rowsUsed);
+    rowTracks = rowTracks?.slice(0, rowsUsed);
+    heldRows = heldTracks(items, cells, 'rows', rowsUsed, gap);
+    floorH = floor('h');
+    y = axisY(padding, 0);
+  }
+  const rise = justifyColumns(
+    cfg.align,
+    usableH - y.length(0, y.count),
+    y.count,
+    activeGaps(y.count, heldRows),
+  );
   if (rise.offset !== 0 || rise.extra !== 0) y = axisY(padding + rise.offset, rise.extra);
+  const minH = fixed.h ?? floorH;
+  const pixelRowCap =
+    mode === 'unplaced' && (rowsUsed < rows || (y.uniform && minH + gap > 0))
+      ? rowsUsed < rows
+        ? rowsUsed
+        : Math.max(1, Math.floor((usableH + gap) / (minH + gap)))
+      : undefined;
+  const spanRowCap = rowCap === undefined ? pixelRowCap : Math.min(rowCap, pixelRowCap ?? rowCap);
 
   const listedCols = listedTracks(cfg, 'cols');
+  const floorW = floor('w');
   const colTracks = listedCols ? resolveTracks(listedCols, cols, fixed.w, 'cols') : undefined;
   const colSizes = colTracks ? trackSizes(colTracks, usableW, gap, floorW) : undefined;
   const cellW = fixed.w ?? Math.max((usableW - gap * (cols - 1)) / cols, floorW);
-  const heldCols = heldTracks(items, cells, 'cols', cols);
+  const heldCols = heldTracks(items, cells, 'cols', cols, gap);
   const axisX = (origin: number, extra: number) =>
     heldCols
       ? heldAxis(heldCols, colTracks, fixed.w, usableW, gap, floorW, origin, extra)
@@ -741,7 +779,12 @@ function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConfig): Gr
         : uniformAxis(cols, cellW, gap, origin, extra);
   const plain = axisX(padding, 0);
   const used = usedCols(cells);
-  const spread = justifyColumns(cfg.justify, usableW - plain.length(0, used), used);
+  const spread = justifyColumns(
+    cfg.justify,
+    usableW - plain.length(0, used),
+    used,
+    activeGaps(used, heldCols),
+  );
   const x =
     spread.offset === 0 && spread.extra === 0
       ? plain
@@ -761,6 +804,9 @@ function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConfig): Gr
     heldRows,
     usableW,
     usableH,
+    floorW,
+    floorH,
+    spanRowCap,
     excessW: Math.max(0, plain.length(0, cols) - usableW),
     excessH: Math.max(0, y.length(0, y.count) - usableH),
   };
@@ -808,7 +854,18 @@ function seamAt(
   i: number,
   pxTotal: number,
   cfg: GridConfig,
-): { pair: boolean; now: number; min: number; max: number; center: number } | undefined {
+):
+  | {
+      pair: boolean;
+      track: number;
+      now: number;
+      min: number;
+      max: number;
+      center: number;
+      shift: number;
+      slack: number;
+    }
+  | undefined {
   const tracks = axis === 'cols' ? geom.colTracks : geom.rowTracks;
   const along = axis === 'cols' ? geom.x : geom.y;
   const track = tracks?.[i];
@@ -818,21 +875,58 @@ function seamAt(
   const center = i < along.count - 1 ? (end + along.start(i + 1)) / 2 : end;
   if ('px' in track) {
     const usable = axis === 'cols' ? geom.usableW : geom.usableH;
+    const alignment = axis === 'cols' ? cfg.justify : cfg.align;
+    const used = axis === 'cols' ? usedCols(geom.cells) : along.count;
+    const held = axis === 'cols' ? geom.heldCols : geom.heldRows;
+    const baseGap = cfg.gap ?? 0;
+    const gaps = activeGaps(used, held);
+    const slack = Math.max(0, usable - along.length(0, used) + gaps * (along.gap - baseGap));
+    const hasShares = tracks.some((size, index) => 'share' in size && held?.[index] === undefined);
+    let changing = i;
+    let shift = 0;
+    if (alignment === 'end' && !hasShares) {
+      // The leading edge moves with the width; the next track's far edge stays put.
+      if (!(tracks[i + 1] && 'px' in (tracks[i + 1] as Track))) return undefined;
+      changing = i + 1;
+      shift = -1;
+    } else if (alignment === 'center' && !hasShares) {
+      shift = 0.5;
+    } else if (!hasShares && (alignment === 'between' || alignment === 'evenly')) {
+      const before = activeGaps(i + 1, held) + (i < along.count - 1 ? 0.5 : 0);
+      shift = alignment === 'between' ? (gaps > 0 ? before / gaps : 0) : (1 + before) / (gaps + 2);
+      if (shift >= 1 && slack > 0) return undefined;
+    }
+    const width = along.size(changing);
     const room =
-      cfg.overflowMode === 'scroll'
-        ? usable
-        : usable - (pxTotal - track.px) - (cfg.gap ?? 0) * (tracks.length - 1);
-    return { pair: false, now, min: Math.min(MIN_TRACK, now), max: Math.max(now, room), center };
+      shift < 0
+        ? width + slack
+        : cfg.overflowMode === 'scroll'
+          ? usable
+          : usable - (pxTotal - width) - baseGap * activeGaps(tracks.length, held);
+    return {
+      pair: false,
+      track: changing,
+      now: width,
+      min: Math.min(MIN_TRACK, width),
+      max: Math.max(width, room),
+      center,
+      shift,
+      slack,
+    };
   }
   const next = tracks[i + 1];
   if (!next || !('share' in next)) return undefined;
   const combined = now + along.size(i + 1);
+  const floor = Math.max(MIN_TRACK, axis === 'cols' ? geom.floorW : geom.floorH);
   return {
     pair: true,
+    track: i,
     now,
-    min: Math.min(MIN_TRACK, now),
-    max: Math.max(now, combined - MIN_TRACK),
+    min: Math.min(floor, now),
+    max: Math.max(now, combined - floor),
     center,
+    shift: 0,
+    slack: 0,
   };
 }
 
@@ -859,7 +953,7 @@ function stickyInsets(tracks: ReadonlySet<number>, axis: Axis): Map<number, numb
   let at = axis.start(0);
   for (const i of [...tracks].sort((a, b) => a - b)) {
     out.set(i, at);
-    at += axis.size(i) + axis.gap;
+    at += i < axis.count - 1 ? axis.start(i + 1) - axis.start(i) : axis.size(i);
   }
   return out;
 }
@@ -884,8 +978,8 @@ function stickCells(
     const cell = geom.cells.get(it.id);
     if (!axes || !cell) continue;
     marked.push([it, cell, axes]);
-    if (axes.x) cols.add(cell.col);
-    if (axes.y) rows.add(cell.row);
+    if (axes.x) for (let c = cell.col; c < cell.col + cell.cols; c++) cols.add(c);
+    if (axes.y) for (let r = cell.row; r < cell.row + cell.rows; r++) rows.add(r);
   }
   const out = new Map<string, StickyInset>();
   if (marked.length === 0) return out;
@@ -902,6 +996,16 @@ function stickCells(
   // One z cannot put a seam above the heading row it crosses and below the
   // frozen column it scrolls under; the heading row is where widths are dragged.
   for (const a of affordances) {
+    const pane = a.childId;
+    const inset = pane === undefined ? undefined : out.get(pane);
+    const rect = pane === undefined ? undefined : placements.get(pane);
+    if (inset && rect) {
+      a.rect = { ...a.rect, z: rect.z + 1 };
+      a.sticky = {
+        ...(inset.x === undefined ? {} : { x: inset.x + a.rect.x - rect.x }),
+        ...(inset.y === undefined ? {} : { y: inset.y + a.rect.y - rect.y }),
+      };
+    }
     const track = /^track-([xy])-(\d+)$/.exec(a.id);
     if (!track) continue;
     a.rect = { ...a.rect, z: 3 };
@@ -921,7 +1025,7 @@ function stickCells(
 function trackAt(axis: Axis, p: number): number | undefined {
   for (let i = 0; i < axis.count; i++) {
     const start = axis.start(i);
-    const end = start + axis.size(i) + (i < axis.count - 1 ? axis.gap : 0);
+    const end = i < axis.count - 1 ? axis.start(i + 1) : start + axis.size(i);
     if (p >= start && p < end) return i;
   }
   return undefined;
@@ -948,9 +1052,15 @@ function trackSeams(geom: GridGeometry, axis: 'cols' | 'rows', cfg: GridConfig):
     if (held?.[i] !== undefined || held?.[i + 1] !== undefined) continue;
     const seam = seamAt(geom, axis, i, pxTotal, cfg);
     if (!seam) continue;
-    const affects = seam.pair
-      ? [...new Set([...(holding[i] ?? []), ...(holding[i + 1] ?? [])])]
-      : (holding[i] ?? []);
+    const affects = new Set(holding[seam.track]);
+    if (seam.pair) for (const id of holding[i + 1] ?? []) affects.add(id);
+    else {
+      for (let k = 0; k < tracks.length; k++) {
+        if ('share' in (tracks[k] as Track) && held?.[k] === undefined) {
+          for (const id of holding[k] ?? []) affects.add(id);
+        }
+      }
+    }
     const cols = axis === 'cols';
     out.push({
       id: `track-${cols ? 'x' : 'y'}-${i}`,
@@ -960,7 +1070,7 @@ function trackSeams(geom: GridGeometry, axis: 'cols' | 'rows', cfg: GridConfig):
         : { x: lo, y: seam.center - 2, z: 0, w: extent, h: 4 },
       cursor: cols ? 'ew-resize' : 'ns-resize',
       name: `resize ${cols ? 'column' : 'row'} ${i + 1}`,
-      affects,
+      affects: [...affects],
       bounds: {
         orientation: cols ? 'horizontal' : 'vertical',
         valueNow: seam.now,
@@ -1000,35 +1110,91 @@ function draggedTracks(
   const seam = seamAt(geom, axis, i, pixelTotal(tracks), cfg);
   if (!seam) return undefined;
   const point = event.payload.point;
-  const delta = axis === 'cols' ? (event.payload.dx ?? 0) : (event.payload.dy ?? 0);
-  const want = point
-    ? (axis === 'cols' ? point.x : point.y) - seam.center + seam.now
-    : seam.now + delta;
+  let delta = axis === 'cols' ? (event.payload.dx ?? 0) : (event.payload.dy ?? 0);
+  if (point) {
+    const travel = (axis === 'cols' ? point.x : point.y) - seam.center;
+    if (seam.shift < 0) delta = -travel;
+    else {
+      const speed = 1 - seam.shift;
+      const unaligned = seam.slack * speed;
+      delta =
+        travel >= unaligned ? travel + seam.slack * seam.shift : speed > 0 ? travel / speed : 0;
+    }
+  }
+  const want = seam.now + delta;
   const size = Math.max(seam.min, Math.min(seam.max, want));
 
   const raw = listedTracks(cfg, axis) ?? [];
-  const need = seam.pair ? i + 2 : i + 1;
+  const need = seam.pair ? i + 2 : seam.track + 1;
   const out: unknown[] = [];
   for (let k = 0; k < Math.max(raw.length, need); k++) {
     const t = tracks[k];
     out.push(t ? toTrackSize(t) : raw[k]);
   }
-  const track = tracks[i] as Track;
+  const track = tracks[seam.track] as Track;
   if ('px' in track) {
     const px = Math.round(size);
     if (px === track.px) return undefined;
-    out[i] = px;
+    out[seam.track] = px;
   } else {
     const next = tracks[i + 1] as { share: number };
-    const combined = seam.now + (axis === 'cols' ? geom.x : geom.y).size(i + 1);
-    if (combined <= 0) return undefined;
-    const pair = track.share + next.share;
-    const own = roundShare((pair * size) / combined);
-    if (own === track.share) return undefined;
+    const along = axis === 'cols' ? geom.x : geom.y;
+    const held = axis === 'cols' ? geom.heldCols : geom.heldRows;
+    const combined = seam.now + along.size(i + 1);
+    let unit = Number.POSITIVE_INFINITY;
+    for (let k = 0; k < tracks.length; k++) {
+      const t = tracks[k] as Track;
+      if ('share' in t && held?.[k] === undefined) unit = Math.min(unit, along.size(k) / t.share);
+    }
+    if (unit <= 0 || !Number.isFinite(unit) || size === seam.now) return undefined;
+    const own = roundShare(size / unit);
+    const other = roundShare((combined - size) / unit);
+    if (own === track.share && other === next.share) return undefined;
     out[i] = { share: own };
-    out[i + 1] = { share: roundShare(pair - own) };
+    out[i + 1] = { share: other };
   }
   return out as TrackSize[];
+}
+
+/** Reach needs the real survivor identities once pixels or priority can
+ *  change which panes fit. A complete, unpinned packing can use the faster
+ *  count-based bound because preserving its count preserves every pane. */
+function spanLimits(items: LayoutItem[], container: Size, cfg: GridConfig, geom: GridGeometry) {
+  const { cols, spanRowCap, itemCap, cells } = geom;
+  const compact = cfg.compact === 'up';
+  const exact =
+    cfg.overflowMode === 'unplaced' ||
+    compact ||
+    cells.size !== items.length ||
+    items.some(isPinned);
+  const fast = exact ? undefined : spanReacher(items, cols, spanRowCap, itemCap, false);
+  let last: { id: string; cols: number; rows: number } | undefined;
+  const settled = (item: LayoutItem, axis: 'cols' | 'rows', value: number): boolean => {
+    const changed = withPlacement(item, { span: { ...item.placement?.span, [axis]: value } });
+    const next = gridGeometry(
+      items.map((pane) => (pane === item ? changed : pane)),
+      container,
+      cfg,
+    ).cells;
+    for (const id of cells.keys()) if (!next.has(id)) return false;
+    return next.get(item.id)?.[axis] === value;
+  };
+  const max = (item: LayoutItem, axis: 'cols' | 'rows', cell: ReservedCell) => {
+    if (fast) {
+      if (last?.id !== item.id) last = { id: item.id, ...fast(item.id) };
+      return last[axis];
+    }
+    const at = explicitCell(item);
+    const cap =
+      axis === 'cols'
+        ? cols - (at?.col ?? 0)
+        : spanRowCap === undefined
+          ? items.length
+          : spanRowCap - (at?.row ?? 0);
+    for (let value = cap; value > cell[axis]; value--) if (settled(item, axis, value)) return value;
+    return cell[axis];
+  };
+  return { max, settled: exact ? settled : undefined };
 }
 
 /** Lay `items` out in the grid; a preview draws no resize handles. */
@@ -1045,7 +1211,7 @@ function layoutGrid(
   }
 
   const geom = gridGeometry(items, container, cfg);
-  const { cols, rowCap, itemCap, cells, unplaced, x, y } = geom;
+  const { cols, rowCap, cells, unplaced, x, y } = geom;
   traceCells(items, cells, cols, rowCap);
 
   for (const item of items) {
@@ -1071,16 +1237,19 @@ function layoutGrid(
   if (cfg.resizable && !previewing) {
     if (geom.colTracks) affordances.push(...trackSeams(geom, 'cols', cfg));
     if (geom.rowTracks) affordances.push(...trackSeams(geom, 'rows', cfg));
-    const reachOf = spanReacher(items, cols, rowCap, itemCap, cfg.compact === 'up');
+    const limits = spanLimits(items, container, cfg, geom);
     for (const item of items) {
       const cell = cells.get(item.id);
       const rect = placements.get(item.id);
       if (!cell || !rect) continue;
-      const reach = reachOf(item.id);
+      const colReach =
+        !geom.colTracks && !geom.heldCols ? limits.max(item, 'cols', cell) : cell.cols;
+      const rowReach =
+        !geom.rowTracks && !geom.heldRows ? limits.max(item, 'rows', cell) : cell.rows;
       // Emit when the span can move at all, in either direction. Keying on
       // "a cell follows this one" instead would drop the handle from an item
       // spanning to the edge, leaving it grown with no way back.
-      if (!geom.colTracks && !geom.heldCols && (reach.cols > 1 || cell.cols > 1)) {
+      if (!geom.colTracks && !geom.heldCols && (colReach > 1 || cell.cols > 1)) {
         affordances.push({
           id: `resize-x-${item.id}`,
           kind: 'resize-x',
@@ -1092,14 +1261,14 @@ function layoutGrid(
             orientation: 'horizontal',
             valueNow: cell.cols,
             valueMin: 1,
-            valueMax: reach.cols,
+            valueMax: colReach,
             atMin: cell.cols <= 1,
-            atMax: cell.cols >= reach.cols,
+            atMax: cell.cols >= colReach,
             step: 1,
           },
         });
       }
-      if (!geom.rowTracks && !geom.heldRows && (reach.rows > 1 || cell.rows > 1)) {
+      if (!geom.rowTracks && !geom.heldRows && (rowReach > 1 || cell.rows > 1)) {
         affordances.push({
           id: `resize-y-${item.id}`,
           kind: 'resize-y',
@@ -1111,9 +1280,9 @@ function layoutGrid(
             orientation: 'vertical',
             valueNow: cell.rows,
             valueMin: 1,
-            valueMax: reach.rows,
+            valueMax: rowReach,
             atMin: cell.rows <= 1,
-            atMax: cell.rows >= reach.rows,
+            atMax: cell.rows >= rowReach,
             step: 1,
           },
         });
@@ -1164,7 +1333,8 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     compact: ['up'],
   },
   configConflicts: [
-    { kind: 'exclusive', keys: ['maxItems', 'maxCols', 'maxRows'] },
+    { kind: 'exclusive', keys: ['maxItems', 'maxCols'] },
+    { kind: 'exclusive', keys: ['maxItems', 'maxRows'] },
     { kind: 'ignored', key: 'rows', when: ['cols'] },
     { kind: 'ignored', key: 'maxCols', when: ['cols'] },
     { kind: 'ignored', key: 'maxRows', when: ['rows'] },
@@ -1173,16 +1343,18 @@ export const gridStrategy: LayoutStrategy<void, string> = {
   canAccept(items, options): boolean {
     return fitsCapacity(options as GridConfig, items);
   },
-  getDropPreview({ items, container, options, insertIndex, insertId, cell }) {
+  getDropPreview({ items, container, options, insertIndex, insertId, insertItem, reorder, cell }) {
     const cfg = options as GridConfig;
     const spliced = withPreviewItem(items, {
       insertId,
       ...(insertIndex !== undefined ? { insertIndex } : {}),
+      ...(insertItem ? { insertItem } : {}),
     });
     const projected = projectGridDrop(spliced, { insertId, ...(cell ? { cell } : {}) });
     // A rejected drop still lays out the current grid, so the host can show
     // the rejection overlay against it.
-    const accepted = fitsCapacity(cfg, projected);
+    const accepted =
+      (reorder ?? items.some((item) => item.id === insertId)) || fitsCapacity(cfg, projected);
     return { ...layoutGrid(accepted ? projected : items, container, cfg, true), accepted };
   },
   layout({ items, container, options, preview }): LayoutResult<string> {
@@ -1192,16 +1364,29 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     return result;
   },
 
-  cellAt({ items, container, options, point, sourceId }) {
+  cellAt({ items, container, options, point, sourceId, insertItem }) {
     // Tracks come from the grid on screen; only occupancy forgets the source,
     // so it can drop onto a cell of its own.
     const geom = gridGeometry(items, container, options as GridConfig);
     const col = trackAt(geom.x, point.x);
     const row = trackAt(geom.y, point.y);
     if (col === undefined || row === undefined) return undefined;
+    const source = items.find((item) => item.id === sourceId) ?? insertItem;
+    const span = source
+      ? clampSpan(
+          source,
+          geom.cols - col,
+          geom.rowCap === undefined ? undefined : geom.rowCap - row,
+        )
+      : { cols: 1, rows: 1 };
     for (const [id, c] of geom.cells) {
       if (id === sourceId) continue;
-      if (col >= c.col && col < c.col + c.cols && row >= c.row && row < c.row + c.rows) {
+      if (
+        col < c.col + c.cols &&
+        c.col < col + span.cols &&
+        row < c.row + c.rows &&
+        c.row < row + span.rows
+      ) {
         return undefined;
       }
     }
@@ -1228,7 +1413,8 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     if (!childId) return;
     const axis: 'cols' | 'rows' = affordance.kind === 'resize-x' ? 'cols' : 'rows';
     const cell = geom.cells.get(String(childId));
-    if (!cell) return;
+    const item = items.find((pane) => pane.id === String(childId));
+    if (!cell || !item) return;
     // A tracked axis draws track seams instead, so a span seam's axis is uniform.
     const along = axis === 'cols' ? geom.x : geom.y;
     if (!along.uniform) return;
@@ -1247,22 +1433,18 @@ export const gridStrategy: LayoutStrategy<void, string> = {
       // A span of n covers n strides less the space after its last cell.
       want = Math.round((extent + stride - size) / stride);
     } else {
-      // No pointer: a synthesized step. `bounds.step` is 1, so the host sends
-      // one cell's worth and this reads as ±1.
+      // No pointer: the host sends steps in the same cells as the bounds.
       const delta = axis === 'cols' ? (event.payload.dx ?? 0) : (event.payload.dy ?? 0);
-      want = current + Math.sign(delta) * Math.max(1, Math.round(Math.abs(delta) / stride));
+      want = current + Math.round(delta);
     }
 
-    const reach = spanReach(
-      items,
-      String(childId),
-      geom.cols,
-      geom.rowCap,
-      geom.itemCap,
-      cfg.compact === 'up',
-    );
-    const ceiling = axis === 'cols' ? reach.cols : reach.rows;
-    const next = Math.max(1, Math.min(want, ceiling));
+    const limits = spanLimits(items, container, cfg, geom);
+    const ceiling = limits.max(item, axis, cell);
+    let next = Math.max(1, Math.min(want, ceiling));
+    if (limits.settled) {
+      while (next !== current && !limits.settled(item, axis, next))
+        next += Math.sign(current - next);
+    }
     if (next === current) return;
 
     const existing = (store.getNode(childId as never)?.membership?.placement?.span ?? {}) as {

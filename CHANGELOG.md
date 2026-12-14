@@ -34,6 +34,18 @@ section below.
   an armed touch hold leaves other touches free to scroll.
 - Strip drop previews use the positions of raised panes to find the
   insertion seam.
+- Grids honor pinned capacity slots and resolve contested cells in child order.
+  Grid sizing accounts for collapsed rails, minimum track sizes, and full pane
+  spans at an overflow boundary.
+- Incoming grid previews retain the dragged pane's span. A cell drop checks
+  the pane's whole footprint against neighboring cells.
+- Grid resize handles respect track floors, keep placed panes in view, and
+  follow the pointer in grids with centered or end-aligned tracks. Sticky
+  pane handles stay with their panes during scrolling.
+
+### Changed
+
+- Sparse grid resize checks skip fully empty rows below the occupied cells.
 
 ## 2.5.0
 

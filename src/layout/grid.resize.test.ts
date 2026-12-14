@@ -131,6 +131,25 @@ describe('gridStrategy resize affordances', () => {
     expect(run(items(4)).unplaced ?? []).toEqual([]);
   });
 
+  it('keeps the same panes when a capped grid already withholds a child', () => {
+    const panes: LayoutItem[] = [
+      { id: 'w1' },
+      { id: 'w2', placement: { span: { cols: 2 } } },
+      { id: 'w3' },
+    ];
+    const options = { ...OPTS, cols: 3, maxRows: 1 };
+    const out = run(panes, options);
+    expect(out.unplaced).toEqual(['w3']);
+    expect(out.affordances.find((a) => a.id === 'resize-x-w1')).toBeUndefined();
+    expect(out.affordances.find((a) => a.id === 'resize-x-w2')?.bounds?.valueMax).toBe(2);
+  });
+
+  it('honors the pixel cutoff before a span can displace another pane', () => {
+    const out = run(items(2), { ...OPTS, cols: 1, cell: { h: 200 }, overflowMode: 'unplaced' });
+    expect(out.placements.size).toBe(2);
+    expect(out.affordances.find((a) => a.id === 'resize-y-w1')).toBeUndefined();
+  });
+
   it('never writes a span below one', () => {
     const s = store4();
     dispatch(s, items(4), 'resize-x-w1', { dx: 4, point: { x: -500, y: 100 } });
