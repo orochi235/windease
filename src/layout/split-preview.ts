@@ -35,7 +35,7 @@ export function splitPreviewPlacements(
       ...placement
     } = placementOf(child);
     const { meta: _meta, ...item } = child;
-    return { ...item, placement };
+    return { ...item, placement, ...(Object.keys(placement).length ? { meta: placement } : {}) };
   });
   const options = { fill: true, ...split.config, axis: split.axis };
   const result = strategy.layout({
