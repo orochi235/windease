@@ -1,0 +1,108 @@
+{
+ "run": 118,
+ "areas": [
+  {
+   "area": "react.presets-hooks",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 5,
+   "batches": [
+    {
+     "n": 1,
+     "on": "28fd0ed336e2ac665baf2261155dea314aa37ff8",
+     "defects": [
+      {
+       "id": "D77",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D73",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D76",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D74",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/react/styles.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D77",
+       "verdict": "fixed",
+       "line": "[D77] (scour): fixed 126e8bc65a (guided)",
+       "sha": "126e8bc65a"
+      },
+      {
+       "id": "D73",
+       "verdict": "fixed",
+       "line": "[D73] (scour): fixed 126e8bc65a (guided)",
+       "sha": "126e8bc65a"
+      },
+      {
+       "id": "D76",
+       "verdict": "fixed",
+       "line": "[D76] (scour): fixed 126e8bc65a (guided)",
+       "sha": "126e8bc65a"
+      },
+      {
+       "id": "D74",
+       "verdict": "fixed",
+       "line": "[D74] (scour): fixed 126e8bc65a (guided)",
+       "sha": "126e8bc65a"
+      },
+      {
+       "id": "D78",
+       "verdict": "fixed",
+       "line": "[D78] (scour): fixed 126e8bc65a (guided)",
+       "sha": "126e8bc65a"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour118-react.presets-hooks-b1",
+     "verify": {
+      "ok": true,
+      "files": 6,
+      "testFiles": {
+       "failed": 0,
+       "passed": 131,
+       "total": 131
+      },
+      "tip": "126e8bc65ac2ec22b03804f1ac7737046ef4eb5b"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 4.138633333333333,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "28fd0ed336e2ac665baf2261155dea314aa37ff8",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T21:11:17.050Z"
+}
