@@ -56,7 +56,8 @@ Record each `fix`/`dismiss`/`fixed` line with `node $S scour rule <area> <ids…
 with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
 fix, say "batch with <area> Dn" in its why.
 
-Ten rounds are done. The tenth (2026-12-14) ruled 5; Mike ruled react.dnd D62 docs-only (a `touchScroll`
+Eleven rounds are done; the eleventh (2026-12-14) ruled 5 in layout.strip-zoom, Mike ruling that a y-axis seam
+drag under tilt uses the true perspective inverse (D57). Ten rounds before it: The tenth (2026-12-14) ruled 5; Mike ruled react.dnd D62 docs-only (a `touchScroll`
 handle can't scroll inside a `reorder` pane without it), then 4 more in layout.strip-zoom: under tilt a grid emits
 one column seam per row band (D50). The ninth (2026-12-14) ruled 14 and emptied the list; Mike ruled that a reordering flow Zone
 writes CSS `order` on child wrappers, `reorderInParent` applies `arrivalPlacement`, a window on the zoom rect counts
