@@ -50,6 +50,34 @@ describe('gridStrategy — overflowMode', () => {
     expect(out.unplaced).toEqual(['p1', 'p2']);
   });
 
+  it('keeps as many rows as fit at their floor', () => {
+    const out = run(items(3, { w: 0, h: 40 }), { cols: 1, overflowMode: 'unplaced' });
+    expect(out.unplaced).toEqual(['p2']);
+    expect(out.overflow).toBeUndefined();
+  });
+
+  it('withholds spans crossing the row cutoff', () => {
+    const out = run([{ id: 'span', placement: { span: { rows: 3 } } }], {
+      cols: 2,
+      cell: { h: 50 },
+      overflowMode: 'unplaced',
+    });
+    expect(out.unplaced).toEqual(['span']);
+    expect(out.placements.size).toBe(0);
+  });
+
+  it('redistributes shares after a track reaches its floor', () => {
+    const out = run(
+      items(2, { w: 0, h: 100 }),
+      { cols: 1, tracks: { rows: [{ share: 1 }, { share: 4 }] }, overflowMode: 'unplaced' },
+      100,
+      300,
+    );
+    expect(out.placements.get('p0')?.h).toBe(100);
+    expect(out.placements.get('p1')?.h).toBeCloseTo(200);
+    expect(out.overflow).toBeUndefined();
+  });
+
   it('unplace still reports width overflow, which dropping rows cannot fix', () => {
     const out = run(items(2, { w: 80, h: 0 }), { cols: 2, overflowMode: 'unplaced' });
     expect(out.overflow?.w).toBe(60);

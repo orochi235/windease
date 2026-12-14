@@ -60,6 +60,21 @@ describe('gridTiling', () => {
     expect(gridTiling(units(9), { cols: 3, maxItems: 4 })).toEqual({ cols: 3, rows: 2 });
   });
 
+  it('fits the number of items that survive the count cap', () => {
+    expect(gridTiling(units(25), { orientation: 'fit', maxItems: 4 }, { w: 400, h: 400 })).toEqual({
+      cols: 2,
+      rows: 2,
+    });
+  });
+
+  it('grows uncapped columns around an explicit cell that fragments a fixed row', () => {
+    const panes: LayoutItem[] = [
+      { id: 'cell', placement: { cell: { col: 2, row: 0 } } },
+      { id: 'wide', placement: { span: { cols: 3 } } },
+    ];
+    expect(gridTiling(panes, { rows: 1 })).toEqual({ cols: 6, rows: 1 });
+  });
+
   it('refuses a config layout would refuse, rather than reporting a tiling for it', () => {
     expect(() => gridTiling(units(4), { maxItems: 4, maxCols: 2 })).toThrow(/mutually exclusive/);
   });

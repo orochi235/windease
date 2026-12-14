@@ -249,6 +249,7 @@ export function forwardPreview<TState, TInner>(
         cursor: input.cursor,
         ...(input.insertIndex !== undefined ? { insertIndex: input.insertIndex } : {}),
         ...(input.cell ? { cell: input.cell } : {}),
+        ...(input.insertItem ? { insertItem: input.insertItem } : {}),
       };
       const result = compose(
         {

@@ -442,7 +442,7 @@ export function pageStrategy<TInner>(
 
     ...(inner.cellAt
       ? {
-          cellAt({ items, container, options, point, sourceId, state }) {
+          cellAt({ items, container, options, point, sourceId, insertItem, state }) {
             const cfg = options as PageConfig;
             if (cfg.mode === 'flowed') return undefined;
             const { size, dy } = areaOf(container, cfg);
@@ -452,6 +452,7 @@ export function pageStrategy<TInner>(
               options: innerOptions(options),
               point: { x: point.x, y: point.y - dy },
               ...(sourceId !== undefined ? { sourceId } : {}),
+              ...(insertItem ? { insertItem } : {}),
               state: state?.inner,
             });
           },
