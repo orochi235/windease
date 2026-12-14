@@ -138,8 +138,26 @@ describe('<Workspace>', () => {
     });
     expect(store.getNode(SIDE)?.hints?.size).toEqual({ w: 208 });
     expect(rootEl(container, 'side').style.width).toBe('208px');
+    expect(rootEl(container, 'side').style.boxSizing).toBe('border-box');
     expect(rootEl(container, 'main').style.width).toBe('');
     expect(rootEl(container, 'side').className).toBe('windease-workspace-root side');
+  });
+
+  it('checks the adjacent root resize lock when activating an already rendered reveal', () => {
+    const store = build();
+    const { container } = mount(store);
+    act(() => {
+      store.hideNode(SIDE);
+      store.flushNow();
+    });
+    const handle = container.querySelector<HTMLButtonElement>(
+      '[data-affordance-hit="workspace-reveal-side"]',
+    )!;
+    act(() => {
+      store.setLock(MAIN, { resize: true });
+      fireEvent.keyDown(handle, { key: 'Enter' });
+    });
+    expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
   });
 
   it('takes a hidden root out of view and shows it again from its handle', () => {

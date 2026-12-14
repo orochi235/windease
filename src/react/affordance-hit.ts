@@ -21,12 +21,20 @@ export const AFFORDANCE_BASE: CSSProperties = {
  */
 export function raiseOnPress(store: Store, affordance: Affordance): void {
   const id = affordance.childId as NodeId | undefined;
-  if (!id) return;
+  if (id === undefined) return;
   const parentId = store.getNodeTruth(id)?.membership?.parentId;
-  if (!parentId) return;
-  const raise = (store.getNodeTruth(parentId)?.container?.config as { raise?: string } | undefined)
-    ?.raise;
-  if (raise !== 'click' && raise !== 'focus') return;
+  if (parentId === undefined) return;
+  const parent = store.getNodeTruth(parentId)?.container;
+  // Pressing a tiled seam cannot raise one of the tiles and move the seam.
+  if (
+    affordance.bounds &&
+    (parent?.strategyId === 'strip' ||
+      parent?.strategyId === 'split' ||
+      (affordance.affects?.length ?? 0) > 1)
+  ) {
+    return;
+  }
+  if (readRaiseConfig(parent?.config) !== 'click') return;
   if (store.isLocked(parentId, 'arrange')) return;
   store.raise(id);
 }
@@ -106,7 +114,7 @@ export function buryArmed(on: boolean): Record<string, string> {
 
 /** Raise on click after the press has completed, keeping the pointer target stable. */
 export function clickRaiseHandler(store: Store, parentId: NodeId | undefined, id: NodeId) {
-  if (!parentId) return undefined;
+  if (parentId === undefined) return undefined;
   return () => {
     if (
       readRaiseConfig(store.getNodeTruth(parentId)?.container?.config) === 'click' &&

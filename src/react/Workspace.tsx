@@ -24,6 +24,7 @@ import {
   type WorkspaceLayout,
   type WorkspaceSeam,
 } from '../index.js';
+import { canCommitWorkspaceReveal } from '../workspace.js';
 import { buryArmed } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
 import { useNode } from './hooks.js';
@@ -133,7 +134,17 @@ function arrangementKey(store: Store, ids: readonly NodeId[]): string {
   for (const id of ids) {
     const node = store.getNode(id);
     const h = node?.hints;
-    key += `${id}:${node?.lifecycle.state}:${node?.lock?.hide ? 1 : 0}${node?.lock?.resize ? 1 : 0}:${JSON.stringify([h?.size, h?.minSize, h?.maxSize, h?.zoom])};`;
+    key += JSON.stringify([
+      id,
+      node?.lifecycle.state,
+      node?.membership?.parentId,
+      node?.lock?.hide,
+      node?.lock?.resize,
+      h?.size,
+      h?.minSize,
+      h?.maxSize,
+      h?.zoom,
+    ]);
   }
   return key;
 }
@@ -169,6 +180,7 @@ export function Workspace({
   const [rects, setRects] = useState<ReadonlyMap<NodeId, Rect>>(() => new Map());
   const [dragging, setDragging] = useState(false);
   const [armedId, setArmedId] = useState<NodeId | null>(null);
+  const unzoomedHeight = useRef(0);
 
   const register = useCallback<Register>((id, el) => {
     setEls((prev) => {
@@ -212,6 +224,11 @@ export function Workspace({
     () => arrangeWorkspace(latest.current),
     [store, roots, seams, rects, zoom, seamSize, buryThreshold, key],
   );
+  const zoomed = [...layout.roots.values()].some((root) => root.state === 'zoomed');
+  useLayoutEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (wrapper && !zoomed) unzoomedHeight.current = wrapper.offsetHeight;
+  });
 
   const remeasure = useCallback(() => {
     const wrapper = wrapperRef.current;
@@ -227,6 +244,12 @@ export function Workspace({
   useLayoutEffect(remeasure);
 
   useEffect(() => {
+    const wrapper = wrapperRef.current;
+    wrapper?.addEventListener('scroll', remeasure, true);
+    return () => wrapper?.removeEventListener('scroll', remeasure, true);
+  }, [remeasure]);
+
+  useEffect(() => {
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(remeasure);
     if (wrapperRef.current) ro.observe(wrapperRef.current);
@@ -240,7 +263,24 @@ export function Workspace({
     [],
   );
   const onActiveChange = useCallback((id: string | null) => setDragging(id !== null), []);
+  const permitsReveal = useCallback(
+    (affordance: WorkspaceLayout['affordances'][number]) =>
+      canCommitWorkspaceReveal(store, affordance.meta as WorkspaceSeam),
+    [store],
+  );
   const shared = useMemo(() => ({ layout, armedId }), [layout, armedId]);
+  const heldHeight = zoomed ? unzoomedHeight.current : 0;
+  const existingMin = style?.minHeight;
+  const workspaceStyle =
+    heldHeight > 0
+      ? {
+          ...style,
+          minHeight:
+            typeof existingMin === 'string' && existingMin !== 'auto'
+              ? `max(${heldHeight}px, ${existingMin})`
+              : Math.max(heldHeight, typeof existingMin === 'number' ? existingMin : 0),
+        }
+      : style;
 
   return (
     <RegisterContext.Provider value={register}>
@@ -249,7 +289,7 @@ export function Workspace({
           <div
             ref={wrapperRef}
             className={className ? `windease-workspace ${className}` : 'windease-workspace'}
-            style={style}
+            style={workspaceStyle}
             data-workspace-dragging={dragging ? 'true' : undefined}
           >
             {children}
@@ -263,6 +303,7 @@ export function Workspace({
               tabStop
               onActiveChange={onActiveChange}
               onBuryArmChange={setArmedId}
+              permitsReveal={permitsReveal}
             />
           </div>
         </ResizeGestureContext.Provider>
@@ -312,10 +353,18 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
   const size = state === 'placed' ? arranged?.size : undefined;
   const sized: CSSProperties =
     state === 'zoomed'
-      ? Object.fromEntries(Object.entries(style ?? {}).filter(([key]) => !ZOOM_BOX_STYLES.has(key)))
+      ? {
+          ...Object.fromEntries(
+            Object.entries(style ?? {}).filter(
+              ([key]) => !ZOOM_BOX_STYLES.has(key) && !key.startsWith('margin'),
+            ),
+          ),
+          margin: 0,
+        }
       : { ...style };
   if (size?.w !== undefined) sized.width = size.w;
   if (size?.h !== undefined) sized.height = size.h;
+  if (size?.w !== undefined || size?.h !== undefined) sized.boxSizing = 'border-box';
   if (state === 'hidden' || state === 'withheld') sized.display = 'none';
   const fill = state === 'placed' ? arranged?.fill : undefined;
   const fills = [fill?.w && 'w', fill?.h && 'h'].filter(Boolean).join(' ');

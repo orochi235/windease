@@ -3,6 +3,7 @@ import {
   Fragment,
   type ReactNode,
   useCallback,
+  useLayoutEffect,
   useRef,
   useSyncExternalStore,
 } from 'react';
@@ -31,6 +32,8 @@ export interface AffordanceRenderArgs {
   affordance: Affordance;
   dispatch: ContainerLayout['dispatchAffordance'];
   hitPad: number;
+  /** Clips the padded hit box where a frozen pane covers the handle. */
+  clipHitArea?: ((hit: Rect) => Rect) | undefined;
   /** Report the pane a release would close, or null once nothing is armed; the
    *  container marks it `data-bury-armed`, as the built-in handle does. Fits
    *  `useGesture`'s `onArm` as it is. */
@@ -50,8 +53,8 @@ export type AffordanceRenderer = (args: AffordanceRenderArgs) => ReactNode;
  */
 function affordanceLabel(store: Store, aff: Affordance): string | undefined {
   if (aff.name) return aff.name;
-  const ids = aff.affects ?? (aff.childId ? [aff.childId] : []);
-  if (ids.length === 0) return undefined;
+  const ids = aff.affects ?? (aff.childId !== undefined ? [aff.childId] : []);
+  if (ids.length === 0) return aff.label;
   const names = ids.map((id) => accessibleName(store, id as NodeId));
   return `${aff.label ?? 'resize'} ${names.join(' and ')}`;
 }
@@ -71,6 +74,7 @@ export interface AffordanceLayerProps {
   /** The node a release would destroy right now, or null. Optional: a host
    *  with no per-pane element to mark still gets the destroy. */
   onBuryArmChange?: (victimId: NodeId | null) => void;
+  permitsReveal?: (affordance: Affordance) => boolean;
   /** The container's scroll in layout pixels (see `toLayoutScroll`), which a
    *  sticky seam is held against. */
   scroll?: { x: number; y: number };
@@ -89,6 +93,7 @@ const NO_SCROLL = { x: 0, y: 0 };
 /** The axis a seam drags along, which is the one a frozen pane hides it on. */
 function seamAxis(aff: Affordance): 'x' | 'y' | undefined {
   const o = aff.bounds?.orientation;
+  if (aff.reveal) return aff.kind === 'resize-y' ? 'y' : 'x';
   return o === 'horizontal' ? 'x' : o === 'vertical' ? 'y' : undefined;
 }
 
@@ -126,6 +131,7 @@ export function AffordanceLayer({
   tabStop,
   onActiveChange,
   onBuryArmChange: publishBuryArm = noBuryArmChange,
+  permitsReveal,
   scroll = NO_SCROLL,
   viewport,
   placements,
@@ -159,6 +165,22 @@ export function AffordanceLayer({
     if (victim !== null) armedVictims.current.set(handle, victim);
     publishBuryArm([...armedVictims.current.values()].at(-1) ?? null);
   };
+  const renderMode = typeof render === 'function' ? 'custom' : render ? 'default' : 'off';
+  const previousMode = useRef(renderMode);
+  useLayoutEffect(() => {
+    const victims = armedVictims.current;
+    const changedMode = renderMode !== previousMode.current;
+    previousMode.current = renderMode;
+    if (victims.size === 0) return;
+    let changed = false;
+    for (const id of victims.keys()) {
+      if (changedMode || !affordances.some((affordance) => affordance.id === id)) {
+        victims.delete(id);
+        changed = true;
+      }
+    }
+    if (changed) publishBuryArm([...victims.values()].at(-1) ?? null);
+  }, [affordances, publishBuryArm, renderMode]);
   if (!render) return null;
   const frozen: { x: Rect[]; y: Rect[] } = { x: [], y: [] };
   if (placements && sticky) {
@@ -188,21 +210,46 @@ export function AffordanceLayer({
         const dispatchAtTrack: ContainerLayout['dispatchAffordance'] =
           offsetX === 0 && offsetY === 0
             ? dispatch
-            : (event) => {
+            : (event, ...rest) => {
                 if (event.kind !== 'drag' || !event.payload.point) {
-                  dispatch(event);
+                  dispatch(event, ...rest);
                   return;
                 }
                 const { x, y } = event.payload.point;
-                dispatch({
-                  ...event,
-                  payload: { ...event.payload, point: { x: x - offsetX, y: y - offsetY } },
-                });
+                dispatch(
+                  {
+                    ...event,
+                    payload: { ...event.payload, point: { x: x - offsetX, y: y - offsetY } },
+                  },
+                  ...rest,
+                );
               };
+        let clipHitArea: AffordanceRenderArgs['clipHitArea'];
+        if (across) {
+          const covers = placed.sticky?.[across] === undefined ? [...frozen[across]] : [];
+          if (aff.reveal) {
+            for (const other of ordered) {
+              if (other.id !== aff.id && other.reveal && seamAxis(other) === across) {
+                covers.push(stuckRect(other.rect, other.sticky, scroll, viewport));
+              }
+            }
+          }
+          if (covers.length > 0) {
+            clipHitArea = (hit) =>
+              covers.reduce((r, band) => clipFrozenHit(r, shown, across, band), hit);
+          }
+        }
+        if (aff.reveal && (shown.w <= 0 || shown.h <= 0)) return null;
         const onBuryArmChange = (victim: NodeId | null) => reportArm(aff.id, victim);
         return typeof render === 'function' ? (
           <Fragment key={aff.id}>
-            {render({ affordance: aff, dispatch: dispatchAtTrack, hitPad, onArm: onBuryArmChange })}
+            {render({
+              affordance: aff,
+              dispatch: dispatchAtTrack,
+              hitPad,
+              clipHitArea,
+              onArm: onBuryArmChange,
+            })}
           </Fragment>
         ) : aff.kind === 'click' ? (
           <ClickAffordance
@@ -219,6 +266,8 @@ export function AffordanceLayer({
             affordance={aff}
             store={store}
             hitPad={hitPad}
+            clipHitArea={clipHitArea}
+            canCommit={permitsReveal ? () => permitsReveal(aff) : undefined}
             tabStop={tabStop}
             label={affordanceLabel(store, aff)}
             onActiveChange={(active) => reportActive(aff.id, active)}
@@ -235,12 +284,7 @@ export function AffordanceLayer({
             label={affordanceLabel(store, aff)}
             onActiveChange={(active) => reportActive(aff.id, active)}
             onBuryArmChange={onBuryArmChange}
-            clipHitArea={
-              across && placed.sticky?.[across] === undefined && frozen[across].length > 0
-                ? (hit) =>
-                    frozen[across].reduce((r, band) => clipFrozenHit(r, shown, across, band), hit)
-                : undefined
-            }
+            clipHitArea={clipHitArea}
             writePlacement={writePlacement}
             childRect={
               aff.childId === undefined ? undefined : placements?.get(aff.childId as NodeId)
