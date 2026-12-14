@@ -5,13 +5,11 @@ For the next session in this repo. Branch: `main`, nothing in flight. Unpushed w
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
-## First: run the skulkr carry on windease (2026-12-14)
+## Duplicates in `react.presets` (2026-12-14)
 
-skulkr `e56d0b7` (on its `main`) makes `scour carry` follow a deleted file to the files that took its code. Run it
-once the `react.presets` delve no longer holds that ledger:
-`node ~/src/skulkr/bin/skulkr.mjs scour carry react.presets-hooks --config .skulkr/config.mjs`. The dry plan moves all
-23 `presets.tsx` defects (D7–D25, D27–D30) to `react.presets`, each on the file now holding its code. That delve may
-re-find some of them; rule any duplicates in the next ruling round.
+The carry moved `react.presets-hooks`' 23 `presets.tsx` defects into `react.presets` as D29–D51, after that area's
+own first delve filed D1–D28 over the same code. Some of each likely describe the same fault: rule the repeats in the
+next ruling round (dismiss one, "duplicate of react.presets Dn").
 
 ## Splitting the large source files (2026-12-14)
 
