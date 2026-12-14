@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, type GeometrySource, Store, stripStrategy } from '../../index.js';
 import { Container } from '../Container.js';
@@ -33,12 +33,11 @@ function Probe({ onSource }: { onSource: (g: GeometrySource) => void }) {
   return null;
 }
 
-function mount() {
-  const store = makeStore();
+function mount(store = makeStore(), strategy = stripStrategy) {
   let geometry: GeometrySource | null = null;
   render(
     <Provider store={store}>
-      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+      <StrategyRegistryProvider strategies={{ strip: strategy as never }}>
         <GeometryProvider>
           <Container parentId={asNodeId('z')} chrome={{}} viewport={{ w: 200, h: 100 }} />
           <Probe
@@ -72,5 +71,32 @@ describe('useGeometrySource', () => {
   it('reports null for a node nobody placed', () => {
     const geometry = mount();
     expect(geometry.rectOf(asNodeId('nope'))).toBeNull();
+  });
+
+  it('publishes collapse changes even when a pane keeps the same bounds', async () => {
+    const store = makeStore();
+    const pane = asNodeId('a');
+    const geometry = mount(store, {
+      ...stripStrategy,
+      configSpec: { ...stripStrategy.configSpec, markCollapsed: 'boolean' },
+      layout(input) {
+        const result = stripStrategy.layout(input);
+        const rect = result.placements.get(pane);
+        if (rect && input.options.markCollapsed === true) {
+          return {
+            ...result,
+            placements: new Map(result.placements).set(pane, { ...rect, collapsed: true }),
+          };
+        }
+        return result;
+      },
+    });
+    const before = geometry.rectOf(pane);
+    expect(geometry.isCollapsed?.(pane)).toBe(false);
+    await act(async () => store.updateContainerConfig(asNodeId('z'), { markCollapsed: true }));
+    expect(geometry.rectOf(pane)).toMatchObject(before!);
+    expect(geometry.isCollapsed?.(pane)).toBe(true);
+    await act(async () => store.updateContainerConfig(asNodeId('z'), { markCollapsed: false }));
+    expect(geometry.isCollapsed?.(pane)).toBe(false);
   });
 });

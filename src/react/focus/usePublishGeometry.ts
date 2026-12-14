@@ -2,7 +2,7 @@ import { type RefObject, useEffect, useMemo, useRef, useSyncExternalStore } from
 import {
   IDENTITY_VIEW,
   type NodeId,
-  type Rect,
+  type PlacedRect,
   type Size,
   type StickyInset,
   stuckRect,
@@ -20,13 +20,13 @@ import { registerElementMeasurement, useGeometryRegistry } from './useGeometrySo
 const NO_SUBSCRIPTION = () => () => {};
 const NO_PUBLICATION = () => {};
 
-function sameRect(a: Rect, b: Rect): boolean {
-  return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+function sameRect(a: PlacedRect, b: PlacedRect): boolean {
+  return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.collapsed === b.collapsed;
 }
 
 /** The part of a `useContainerLayout` result this hook reads. */
 export interface PublishableLayout {
-  placements: ReadonlyMap<NodeId, Rect>;
+  placements: ReadonlyMap<NodeId, PlacedRect>;
   scroll: { x: number; y: number };
   /** The container's pan and zoom. Absent reads as the identity. */
   view?: View;
@@ -66,7 +66,7 @@ export function usePublishGeometry(
     enabled && registry !== null && node !== undefined && node.membership === undefined;
   // Guarding against the registry instead would let two containers sharing one
   // id answer each other's writes forever.
-  const written = useRef<Rect | null>(null);
+  const written = useRef<PlacedRect | null>(null);
   const publish = useRef(NO_PUBLICATION);
 
   // Capture phase so a scroll in any ancestor scroller re-measures, not just
@@ -117,7 +117,7 @@ export function usePublishGeometry(
     };
   }, [enabled, isRoot, registry, nodeId]);
 
-  const childrenWritten = useRef(new Map<string, Rect>());
+  const childrenWritten = useRef(new Map<string, PlacedRect>());
   useEffect(() => {
     if (!enabled || !registry) return;
     return () => {
@@ -217,7 +217,7 @@ export function usePublishGeometry(
       const localX = left - layout.scroll.x * addScroll;
       const localY = top - layout.scroll.y * addScroll;
       const held = toLayoutScroll(layout.scroll, view);
-      const owned = new Map<string, Rect>();
+      const owned = new Map<string, PlacedRect>();
       if (!placedByParent || selfRect) {
         for (const [cid, placed] of layout.placements) {
           // A foreign preview never owns the pane's live geometry.
@@ -225,7 +225,8 @@ export function usePublishGeometry(
           const r = stuckRect(placed, layout.sticky?.get(cid), held, layout.viewport);
           const p = transformedBounds(project, { ...r, x: r.x + localX, y: r.y + localY });
           const key = String(cid);
-          const next = { ...p, x: originX + p.x, y: originY + p.y, z: 0 };
+          const next: PlacedRect = { ...p, x: originX + p.x, y: originY + p.y, z: 0 };
+          if (placed.collapsed) next.collapsed = true;
           const previous = childrenWritten.current.get(key);
           if (previous && registry.rects.has(key) && sameRect(previous, next)) {
             owned.set(key, previous);

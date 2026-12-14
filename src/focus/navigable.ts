@@ -45,10 +45,13 @@ export function navigableLeaves(store: Store, geometry: GeometrySource): NodeId[
         continue;
       }
       if (!node.focus || node.lifecycle.state !== 'visible' || !isFocusable(store, nid)) continue;
-      // Asked before the rect, which a host may still be reporting from the
-      // layout before the container shut.
-      const held = resolveCollapse({ store, id: nid, ...(drag ? { drag } : {}) });
-      if (held && held.extent < MIN_NAVIGABLE_PX) continue;
+      const collapsed = geometry.isCollapsed?.(nid);
+      if (collapsed === true) continue;
+      if (collapsed === undefined) {
+        // A host without collapse metadata may still report the open rect.
+        const held = resolveCollapse({ store, id: nid, ...(drag ? { drag } : {}) });
+        if (held && held.extent < MIN_NAVIGABLE_PX) continue;
+      }
       if (!hasNavigableRect(geometry, nid)) continue;
       out.push(nid);
     }

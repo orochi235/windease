@@ -506,6 +506,20 @@ export function pageStrategy<TInner>(
 
     initialState,
 
+    shownChildren({ items, state, options }) {
+      const cfg = options as PageConfig;
+      if (cfg.mode === 'flowed') return undefined;
+      const safe = state ?? initialState(items, options);
+      const shown = shownWithSource(items, cfg, safe.page, undefined);
+      return (
+        inner.shownChildren?.({
+          items: shown,
+          state: safe.inner,
+          options: innerOptions(options),
+        }) ?? shown.map(({ id }) => id)
+      );
+    },
+
     layout: (input) => compose(input, (i) => inner.layout(i)),
 
     ...forwardPreview(inner, compose, initialState),

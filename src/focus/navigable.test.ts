@@ -157,6 +157,16 @@ describe('navigableLeaves', () => {
       expect(navigableLeaves(withSide(collapse()), stale)).toEqual([id('a')]);
     });
 
+    it('keeps an empty pane when its layout reports the shared tracks stayed open', () => {
+      const geometry = { ...stale, isCollapsed: () => false };
+      expect(navigableLeaves(withSide(collapse()), geometry)).toEqual([id('a'), id('side')]);
+    });
+
+    it('skips a pane the layout held collapsed', () => {
+      const geometry = { ...stale, isCollapsed: (id: NodeId) => id === 'side' };
+      expect(navigableLeaves(withSide(collapse({ to: 24 })), geometry)).toEqual([id('a')]);
+    });
+
     it('includes a focusable rail once its last child is hidden', () => {
       const s = withSide(collapse({ to: 24 }));
       s.registerNode(createNode({ id: id('child'), parentId: id('side'), focus: true }));

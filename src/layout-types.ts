@@ -523,6 +523,13 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
   /** Seed state for a container that has none persisted yet. `options` is the
    *  container's strategy config, so the seed can honor it. */
   initialState?(items: LayoutItem[], options?: Record<string, unknown>): TState;
+  /** Which children can receive focus in the current layout. Return
+   *  undefined when visibility requires a layout run. This query is pure. */
+  shownChildren?(input: {
+    items: LayoutItem[];
+    state: TState;
+    options: Record<string, unknown>;
+  }): readonly TId[] | undefined;
   layout(input: {
     items: LayoutItem[];
     container: Size;

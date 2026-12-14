@@ -17,6 +17,12 @@ section below.
 
 ### Fixed
 
+- Keyboard navigation uses the layout's collapsed state. Full-sized empty
+  panes stay reachable when a grid keeps their shared tracks open. Custom
+  hosts can supply the optional `GeometrySource.isCollapsed` method.
+- Focus succession stays on the active page in assigned page layouts. A
+  strategy can report visible children with optional `shownChildren`.
+
 - Desktop windows sit above the icon layer's resize handles. Window
   `rect.z` starts at 2 or higher when the desktop passes through icon handles.
 

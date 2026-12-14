@@ -1,4 +1,4 @@
-import { chooseSuccessor, isFocusable, isWithin } from '../../focus/successor.js';
+import { chooseSuccessor, isShownSuccessor, isWithin } from '../../focus/successor.js';
 import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { isDescendantOf, replaceContainer, runStoreCallback, type StoreCore } from '../core.js';
@@ -33,7 +33,10 @@ function succeedFocus(
     trace('store', `successor policy threw, using built-in: ${err}`);
     chosen = undefined;
   }
-  if (chosen != null && (isWithin(store, chosen, scope) || !isFocusable(store, chosen))) {
+  if (
+    chosen != null &&
+    (isWithin(store, chosen, scope) || !isShownSuccessor(store, chosen, scope))
+  ) {
     trace('store', `successor policy returned unusable ${chosen}, using built-in`);
     chosen = undefined;
   }
@@ -44,7 +47,7 @@ function succeedFocus(
     c.focusedId === null &&
     candidate !== null &&
     !isWithin(store, candidate, scope) &&
-    isFocusable(store, candidate)
+    isShownSuccessor(store, candidate, scope)
   ) {
     store.focusNode(candidate);
   }
