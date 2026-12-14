@@ -370,7 +370,7 @@ describe('a seam drag on a row of shares writes shares', () => {
     const { before, after, patches } = dragAndRelayout(rows, 'a', 40, { axis: 'y' }, 400);
     expect(after.a).toBeCloseTo(before.a! + 40, 9);
     expect(after.b).toBeCloseTo(before.b! - 40, 9);
-    expect(Object.keys(patches.get('a')?.share as object)).toEqual(['h']);
+    expect(patches.get('a')?.share).toEqual({ w: 0.5, h: 0.6 });
   });
 
   it('writes its own axis and keeps the other, so a pane moved across axes keeps both', () => {
@@ -384,11 +384,11 @@ describe('a seam drag on a row of shares writes shares', () => {
     expect(a.h).toBe(0.3);
   });
 
-  it('replaces a bare-number share, which names no axis, with its own axis', () => {
+  it('preserves a bare-number share on the perpendicular axis', () => {
     const { patches } = dragAndRelayout([shared('a', 0.5), shared('b', 0.5)], 'a', 60, {
       resizeMode: 'neighbor',
     });
-    expect(Object.keys(patches.get('a')?.share as object)).toEqual(['w']);
+    expect(patches.get('a')?.share).toEqual({ w: 0.6, h: 0.5 });
   });
 
   it('leaves the share of a pane dragged to nothing, under the 0px that outranks it', () => {
