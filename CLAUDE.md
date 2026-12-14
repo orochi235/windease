@@ -180,5 +180,10 @@ What this means when you design against it:
   before reaching for `--force`.
 - **Mutation-check every negative assertion**: break it on purpose and watch it
   fail. A sweep once found four tests passing vacuously.
+- **Moving source files between directories can change skulkr's scour area ids.** Areas are cut
+  from `.skulkr/partition.json` at `main`'s directory layout, and `.skulkr/scour/names.json` names
+  them by computed id (`layout_3` is `layout.grid`). A move that changes the cut strands a name, and
+  every `scour` command refuses until `skulkr scour rename --apply`, which waits for live delves and
+  guided fixes. Run `node ~/src/skulkr/bin/skulkr.mjs scour rename --config .skulkr/config.mjs` after such a move.
 - **A story that demonstrates a workaround outlives the defect**, and then
   asserts the bug. Drop the workaround when the defect is fixed.
