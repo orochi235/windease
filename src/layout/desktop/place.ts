@@ -72,7 +72,7 @@ export function layers(
   return out;
 }
 
-interface PlacedWindow {
+export interface PlacedWindow {
   item: LayoutItem;
   rect: Rect;
   minimized: boolean;
