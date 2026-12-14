@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react';
-import { startTransition, Suspense, useState } from 'react';
+import { Suspense, startTransition, useState } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, type NodeId, Store, type WorkspaceSeam } from '../index.js';
