@@ -36,9 +36,11 @@ export interface DropConfig {
   stack?: boolean;
   /** A drop on a child's cross-axis edge splits that child's slot in two. */
   split?: boolean;
-  /** A drop on an empty cell of a grid places the child in that cell, as
-   *  `placement.cell`, instead of at an index. */
-  cell?: boolean;
+  /** Select a grid cell instead of a child index. `true` selects vacant cells.
+   *  `'displace'` also selects occupied cells in a compact grid. */
+  cell?: boolean | 'displace';
+  /** Require a valid cell for a cell drop and refuse spans clipped at its edge. */
+  fit?: 'refuse';
   /** Under `split`, the pane a split drop places goes in a new container of
    *  this shape, as Golden Layout puts a dropped tab in a stack of its own. A
    *  pane that already has this strategy is placed as it is. */

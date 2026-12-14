@@ -15,8 +15,13 @@ const GRAFANA_CSS = `
   color: #ccccdc;
   font: 500 12px Inter, system-ui, sans-serif;
 }
-.xg-tile.gf-row { border: 0; background: none; font-size: 14px; }
-.xg-tile.gf-row .xg-tile__title::before { content: '⌄ '; }
+.xg-tile.gf-row {
+  justify-content: center;
+  border: 0;
+  background: none;
+  font-size: 14px;
+}
+.xg-tile.gf-row .xg-tile__span { display: none; }
 `;
 
 export const GRAFANA_PRESETS: Preset[] = [
@@ -27,7 +32,7 @@ export const GRAFANA_PRESETS: Preset[] = [
       stress:
         'panels at their gridPos x/y with w/h spans in a 24-column grid of 30px rows, full-width row headers, a panel at the right edge, and a w:30 panel wider than the grid',
       description:
-        'Grafana dashboards arrange monitoring panels (graphs, gauges, single numbers) on a grid 24 columns wide. "Node Exporter Full" is a widely used community dashboard for a Linux server\'s CPU, memory, disk and network, with its panels grouped under full-width row headers that collapse. Users drag a panel by its title to move it and drag its corner to resize it, and the panels below move down to make room.',
+        'Grafana dashboards arrange monitoring panels (graphs, gauges, single numbers) on a grid 24 columns wide. "Node Exporter Full" is a widely used community dashboard for a Linux server\'s CPU, memory, disk and network, with its panels grouped under full-width row headers. Users drag a panel by its title to move it and drag its corner to resize it, and the panels below move down to make room.',
       viewport: { w: 1440, h: 900 },
       mechanics: {
         id: 'dashboard',
@@ -43,7 +48,7 @@ export const GRAFANA_PRESETS: Preset[] = [
           resizable: true,
           compact: 'up',
           // A dragged panel keeps the column it is dropped in; compact floats it up.
-          drop: { cell: true },
+          drop: { cell: 'displace' },
           // Grafana moves a panel by its title bar.
           reorder: 'handle',
         },

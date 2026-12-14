@@ -79,7 +79,7 @@ export function sourceFloatStrategy(
  *  than adding the source to the hovered target's own children. A stack onto
  *  a child of a stack is the exception: `stackNodes` moves the source in. */
 export function wraps(world: Pick<DropWorld, 'store'>, intent: DropIntent): boolean {
-  if (intent.kind === 'insert' || intent.kind === 'cell') return false;
+  if (intent.kind === 'insert' || intent.kind === 'cell' || intent.kind === 'reject') return false;
   if (intent.kind === 'split') return true;
   const { store } = world;
   const parentId = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;

@@ -32,7 +32,10 @@ function frozenSheet(): Halves {
       const frozenCol = c <= 1;
       const sticky = frozenRow && frozenCol ? true : frozenRow ? 'y' : 'x';
       children.push(cell(ref, frozenRow || frozenCol ? { at: index, sticky } : undefined));
-      nodes[`cell-${ref}`] = { meta: { title: ref }, ...(header ? { className: 'xl-head' } : {}) };
+      nodes[`cell-${ref}`] = {
+        meta: { title: r > 0 && c === 0 ? String(r) : ref },
+        ...(header ? { className: 'xl-head' } : {}),
+      };
     }
   }
   return {

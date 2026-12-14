@@ -1,7 +1,8 @@
 import { gridStrategy } from '../../../layout/grid/index.js';
-import { pageStrategy } from '../../../layout/page.js';
+import { areaOf, innerOptions, type PageState, pageStrategy } from '../../../layout/page.js';
 import { stripStrategy } from '../../../layout/strip/index.js';
 import type { LayoutStrategy } from '../../../layout-types.js';
+import { asNodeId } from '../../../node.js';
 import type { Scenario } from '../../invariants.js';
 import { type Preset, presetNodes, presetScenario, presetToStore } from '../../preset.js';
 import { layoutTree } from '../../tree-scenarios/layout-tree.js';
@@ -40,7 +41,7 @@ export const PRESETS: Preset[] = [
 /** Ids of every container in `preset` that runs `grid`. */
 export function gridContainerIds(preset: Preset): string[] {
   return presetNodes(preset)
-    .filter(({ node }) => node.strategy === 'grid')
+    .filter(({ node }) => node.strategy === 'grid' || node.strategy === 'page-grid')
     .map(({ node }) => node.id);
 }
 
@@ -48,14 +49,26 @@ export function gridContainerIds(preset: Preset): string[] {
 export function presetGridScenarios(): Scenario[] {
   return PRESETS.flatMap((preset) => {
     const grids = new Set(gridContainerIds(preset));
-    const { passes } = layoutTree(
-      presetToStore(preset),
-      preset.mechanics.id,
-      preset.viewport,
-      GRID_STRATEGIES,
-    );
+    const store = presetToStore(preset);
+    const { passes } = layoutTree(store, preset.mechanics.id, preset.viewport, GRID_STRATEGIES);
     return passes
       .filter(({ id }) => grids.has(id))
-      .map(({ id, box }) => presetScenario(preset, id, { w: box.w, h: box.h }));
+      .map(({ id, box }) => {
+        const scenario = presetScenario(preset, id, { w: box.w, h: box.h });
+        if (store.getNode(asNodeId(id))?.container?.strategyId !== 'page-grid') return scenario;
+        const saved = scenario.state as PageState<unknown> | undefined;
+        const page = GRID_STRATEGIES['page-grid']!.layout({
+          ...scenario,
+          state: { page: 0, inner: saved?.inner },
+        });
+        const { state: _state, ...base } = scenario;
+        return {
+          ...base,
+          container: areaOf(scenario.container, scenario.options).size,
+          options: innerOptions(scenario.options),
+          items: scenario.items.filter(({ id }) => page.placements.has(id)),
+          ...(saved?.inner === undefined ? {} : { state: saved.inner }),
+        };
+      });
   });
 }

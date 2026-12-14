@@ -18,6 +18,7 @@ import {
   toLayoutScroll,
   trace,
 } from '../../index.js';
+import type { LayoutCell } from '../../layout-types.js';
 import {
   elementScale,
   elementTransform,
@@ -67,11 +68,11 @@ export interface DropIntentTargetOptions {
   stackOnDrop?: boolean | undefined;
   splitOnDrop?: boolean | undefined;
   dropIntent?: ((ctx: DropIntentContext) => DropIntent | undefined) | undefined;
-  /** The empty cell under a point in the container's layout pixels, for
-   *  `drop.cell`. A free cell under the cursor wins over an index. */
-  cellAt?:
-    | ((point: Point, sourceId: NodeId) => { col: number; row: number } | undefined)
-    | undefined;
+  /** The cell under a point in the container's layout pixels, for `drop.cell`.
+   *  A valid cell wins over an index. */
+  cellAt?: ((point: Point, sourceId: NodeId) => LayoutCell | undefined) | undefined;
+  /** Require an incoming pane to pick a valid cell while preserving in-parent reorder. */
+  requireCell?: boolean | undefined;
   /** The ref to the element that scrolls this container's content. A ref, not
    *  an element: `.current` is null on the first render and the effect must
    *  read it when it runs. */
@@ -277,6 +278,7 @@ export function useDropIntentTarget(
             stackOnDrop,
             dropIntent,
             cellAt,
+            requireCell,
             sticky,
             flowOrder,
             readBaseLayout,
@@ -386,6 +388,9 @@ export function useDropIntentTarget(
           if (cellAt && sourceId && !dropIntent) {
             const cell = cellAt(layoutContentPointIn(point, el), sourceId);
             if (cell) return { kind: 'cell', cell };
+            if (requireCell && store.getNodeTruth(sourceId)?.membership?.parentId !== parentId) {
+              return { kind: 'reject' };
+            }
           }
           const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;
           const css = isFlow ? el.ownerDocument.defaultView?.getComputedStyle(el) : undefined;
