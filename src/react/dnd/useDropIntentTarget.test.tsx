@@ -57,7 +57,7 @@ function Fixture({
   observe: (ctx: DropIntentContext) => void;
   retarget: boolean;
   capture: (controller: DragController) => void;
-  flow?: boolean;
+  flow?: boolean | 'inferred';
   resolve?: (ctx: DropIntentContext) => DropIntent;
   cellAt?: (point: { x: number; y: number }) => { col: number; row: number };
   readBaseLayout?: () => ContainerLayout;
@@ -76,7 +76,7 @@ function Fixture({
     sticky: new Map([[HEADER, { y: 0 }]]),
     readBaseLayout,
     ...(flow
-      ? { isFlow: true, axis: 'x' }
+      ? { isFlow: true, ...(flow === true ? { axis: 'x' as const } : {}) }
       : cellAt
         ? { cellAt }
         : {
@@ -91,7 +91,7 @@ function Fixture({
     <div ref={outer} data-testid="outer">
       <div ref={inner} data-testid="inner">
         <div
-          dir={flow ? 'rtl' : undefined}
+          dir={flow === true ? 'rtl' : undefined}
           data-testid="target"
           ref={target}
           data-node-container={Z}
@@ -314,6 +314,45 @@ it('inserts at the physical right edge of a right-to-left flow row', async () =>
   expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
   await sample(c, 25, 20);
   expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 2 });
+});
+
+it('reads the CSS direction of a flex row with one pane', async () => {
+  const store = storeWithNodes();
+  const sourceZone = asNodeId('from');
+  store.registerNode(
+    createNode({ kind: 'zone', id: sourceZone, container: { strategyId: 'strip', config: {} } }),
+  );
+  store.moveNode(SOURCE, sourceZone);
+  store.unregisterNode(BODY);
+  let c!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            c = ctl;
+          }}
+          preview={false}
+          observe={() => {}}
+          retarget={false}
+          flow="inferred"
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const target = getByTestId('target');
+  target.style.display = 'flex';
+  target.style.flexDirection = 'row';
+  bounds(getByTestId('inner'), 0, 200, 100);
+  bounds(target, 0, 200, 100);
+  bounds(getByTestId('header'), 0, 100, 100);
+  act(() => {
+    expect(c.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(c, 25, 20);
+  expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+  await sample(c, 75, 20);
+  expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
 });
 
 it('returns the seam between rows when the cursor is in a wrapped cross-axis gap', async () => {

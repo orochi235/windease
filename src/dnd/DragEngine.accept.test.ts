@@ -482,8 +482,7 @@ describe('DragEngine — wrap drops', () => {
 describe('DragEngine — config.accepts', () => {
   /** z1 holds `p` (kind panel) and `t` (kind tool); z2 holds `a` and `b` and
    *  carries `accepts`. No strategy is registered, so nothing else refuses. */
-  function acceptsStore(accepts: unknown): Store {
-    const s = new Store();
+  function acceptsStore(accepts: unknown, s = new Store()): Store {
     for (const [z, config] of [
       ['z1', {}],
       ['z2', { accepts }],
@@ -532,6 +531,24 @@ describe('DragEngine — config.accepts', () => {
 
   it('kinds refuses an unlisted kind', () => {
     expect(hover(acceptsStore({ kinds: ['panel'] }), 't')).toBe(false);
+  });
+
+  it.each([
+    ['p', 'panel', 'tool', 'z1'],
+    ['t', 'tool', 'panel', 'z2'],
+  ])('rechecks %s against the unpublished kind on release', (sourceId, before, after, parent) => {
+    const s = acceptsStore({ kinds: ['panel'] }, new Store({ throttle: { notifyMs: 1000 } }));
+    s.flushNow();
+    const source = asNodeId(sourceId);
+    const e = new DragEngine(s);
+    e.addDropTarget(asNodeId('z2'), at(SQUARE));
+    expect(e.tryBegin(source)).toBe(true);
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(before === 'panel');
+    s.setKind(source, after);
+    expect(s.getNode(source)?.kind).toBe(before);
+    e.drop();
+    expect(s.getNodeTruth(source)?.membership?.parentId).toBe(parent);
   });
 
   it('kinds refuses a source with no kind', () => {

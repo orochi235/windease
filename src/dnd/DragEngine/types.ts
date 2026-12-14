@@ -37,9 +37,9 @@ export interface DragState {
     /** 0-based prospective insertion index, counted among the target's
      *  lifecycle-visible children with the dragged node left out, including
      *  children a strategy withholds. The drop translates it to a `childOrder`
-     *  position, past any hidden or never-shown children. Undefined when the strategy
-     *  gives no positional answer (e.g. splits) or when the target didn't
-     *  register a `getInsertionIndex`. */
+     *  position, past any hidden or never-shown children. A target with no
+     *  positional resolver can still report a seam when pins move its implicit
+     *  append. Drops with no insertion seam (e.g. splits) leave this undefined. */
     insertIndex?: number;
     /** What kind of drop this is, for a target that resolves one. Absent for a
      *  target registering only `getInsertionIndex`. */

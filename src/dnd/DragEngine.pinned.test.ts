@@ -11,8 +11,7 @@ const Z1 = asNodeId('z1');
 const Z2 = asNodeId('z2');
 
 /** z2 holds `head`, pinned first, then `a` and `b`; `p` waits in z1. */
-function build(): Store {
-  const s = new Store();
+function build(s = new Store()): Store {
   for (const z of [Z1, Z2]) {
     s.registerNode(
       createNode({ kind: 'zone', container: { strategyId: 'anything', config: {} }, id: z }),
@@ -51,6 +50,24 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
     const s = build();
     hoverAt(s, 'p', 0).drop();
     expect(s.getNode(Z2)?.container?.childOrder).toEqual(['head', 'p', 'a', 'b']);
+  });
+
+  it('counts published children in the seam after a pin shifts the landing', () => {
+    const s = build(new Store({ throttle: { dwell: { lifecycle: 1000 }, notifyMs: 1000 } }));
+    s.setPinned(asNodeId('head'), 1);
+    s.flushNow();
+    expect(s.getContainerView(Z2)?.childOrder).toEqual(['a', 'head', 'b']);
+    s.hideNode(asNodeId('a'));
+    expect(s.getNodeTruth(asNodeId('a'))?.lifecycle.state).toBe('hidden');
+    expect(s.getNode(asNodeId('a'))?.lifecycle.state).toBe('visible');
+
+    const e = hoverAt(s, 'p', 1);
+    expect(e.state()?.hover).toMatchObject({
+      insertIndex: 2,
+      intent: { kind: 'insert', index: 2 },
+    });
+    e.drop();
+    expect(s.getNodeTruth(Z2)?.container?.childOrder).toEqual(['a', 'head', 'p', 'b']);
   });
 
   it.each([true, false])(
@@ -110,7 +127,7 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
     const s = build();
     s.setPinned(asNodeId('head'), 2);
     const e = new DragEngine(s);
-    e.addDropTarget(Z2, { bounds: () => SQUARE, getDropIntent: () => undefined });
+    e.addDropTarget(Z2, { bounds: () => SQUARE });
     e.tryBegin(asNodeId('a'));
     e.updateHoverByPoint(50, 50);
     expect(e.state()?.hover).toMatchObject({ insertIndex: 1, accepted: true });
