@@ -71,6 +71,14 @@ describe('<Container> — flow mode', () => {
     expect(panes(container)).toEqual([a, b]);
     expect(container.querySelector('[data-node="a"]')).toBe(pressed);
     expect(pressed.style.zIndex).toBe('1');
+
+    act(() => {
+      store.reorderInParent(a, 0);
+      store.reorderInParent(a, 1);
+      store.flushNow();
+    });
+
+    expect(panes(container)).toEqual([b, a]);
   });
 
   it('renders every visible child', () => {

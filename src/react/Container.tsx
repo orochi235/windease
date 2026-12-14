@@ -28,6 +28,7 @@ import {
 
 export type { DropIntentContext } from './dnd/useDropIntentTarget.js';
 
+import { reorderWasRaise } from '../store/events.js';
 import { contentRectMapper } from '../view-dom.js';
 import { buryArmed, clickRaiseHandler } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
@@ -437,6 +438,16 @@ function StoreContainer({
 
   const containerCfg = (parent?.container?.config ?? {}) as { axis?: 'x' | 'y'; raise?: string };
   const firstSeen = useRef(new Map<NodeId, number>());
+  const raises = containerCfg.raise === 'click' || containerCfg.raise === 'focus';
+  useLayoutEffect(() => {
+    if (!isFlow || !raises) return;
+    return store.events.on('node.reordered', (event) => {
+      if (event.parentId !== parentId || reorderWasRaise(event)) return;
+      // A reorder commits new flow slots. A raise only changes their depth.
+      const order = store.getNodeTruth(parentId)?.container?.childOrder ?? [];
+      firstSeen.current = new Map(order.map((id, index) => [id, index]));
+    });
+  }, [store, parentId, isFlow, raises]);
   const dropCfg = readDropConfig(containerCfg);
   const reorderSource = useReorderSources(parentId);
   useDropIntentTarget(parentId, ref, {
@@ -562,7 +573,6 @@ function StoreContainer({
 
   // Keep each pane's DOM slot while raising. Under flow the Store rank can
   // affect stacking without moving the pane to a different CSS slot.
-  const raises = containerCfg.raise === 'click' || containerCfg.raise === 'focus';
   const rank = raises && isFlow ? new Map(ids.map((id, index) => [id, index])) : undefined;
   const seen = firstSeen.current;
   if (raises) {
