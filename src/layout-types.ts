@@ -574,8 +574,8 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
   ): TState;
   /**
    * Handle an affordance and return any per-child placement patches it
-   * proposes. `ContainerHost` applies uncontrolled patches and hands
-   * controlled proposals to the owner, then calls `reduce` for state changes.
+   * proposes. `ContainerHost` computes the next state with `reduce`, commits
+   * it with any uncontrolled patches, then notifies controlled owners.
    */
   dispatchAffordance?(ctx: {
     event: LayoutEvent;
@@ -656,7 +656,7 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     sourceId?: string;
     /** Layout data when the dragged child currently belongs to another container. */
     insertItem?: LayoutItem;
-    /** The container's persisted state, when it has any. */
+    /** The container's persisted state, or its strategy's initial state. */
     state?: TState | undefined;
   }): { col: number; row: number } | undefined;
   /**

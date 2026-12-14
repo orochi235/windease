@@ -334,6 +334,7 @@ export function runStrategyForContainer<TState>(
   const { ontoId } = preview.split;
   const slot = result.placements.get(ontoId as NodeId);
   const children = [preview.insertId, ontoId].flatMap((id) => {
+    if (id === preview.insertId && preview.insertItem) return [{ ...preview.insertItem, id }];
     const node = store.getNodeTruth(id as NodeId);
     return node ? [childToLayoutItem(store, node, undefined, natural, drop?.removed)] : [];
   });

@@ -103,13 +103,14 @@ export function wire(s: HostState): void {
   s.unsubs.push(
     store.events.on('node.moved', (e) => {
       if (e.fromParentId === s.parentId && e.toParentId !== s.parentId) {
-        // A move out and back can settle before the measurement element unmounts.
+        // A synchronous round trip can keep both child bindings mounted.
+        const control = s.placementControls.get(e.id);
         queueMicrotask(() => {
           if (wired && store.getNodeTruth(e.id)?.membership?.parentId !== s.parentId) {
             forgetNatural(s, e.id);
+            if (s.placementControls.get(e.id) === control) s.placementControls.delete(e.id);
           }
         });
-        s.placementControls.delete(e.id);
         depart(s, e.id);
       }
       if (e.fromParentId === s.parentId || e.toParentId === s.parentId) {
@@ -142,9 +143,7 @@ export function wire(s: HostState): void {
   // affordances the lock forbids.
   s.unsubs.push(
     store.events.on('node.lockChanged', (e) => {
-      if (e.id === s.parentId || s.store.getChildren(s.parentId).some((c) => c.id === e.id)) {
-        invalidate(s);
-      }
+      if (self(e) || child(e) || previewSource(e)) invalidate(s);
     }),
   );
 }

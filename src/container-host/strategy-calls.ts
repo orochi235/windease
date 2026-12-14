@@ -23,15 +23,17 @@ export function cellAt(
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.cellAt) return undefined;
   const incoming = sourceId === undefined ? undefined : incomingLayoutItem(s, sourceId);
+  const items = visibleItems(s);
+  const options = (container.config ?? {}) as Record<string, unknown>;
   return strategy.cellAt({
-    items: visibleItems(s),
+    items,
     container: viewport,
-    options: (container.config ?? {}) as Record<string, unknown>,
+    options,
     point,
     ...(s.pointer ? { pointer: s.pointer } : {}),
     ...(sourceId !== undefined ? { sourceId } : {}),
     ...(incoming ? { insertItem: incoming } : {}),
-    state: container.state,
+    state: currentState(s, strategy, items, options),
   });
 }
 
@@ -75,7 +77,13 @@ export function dispatchAffordance(s: HostState, input: LayoutEvent, written?: S
       items,
       affordance: aff,
     });
-    if (next !== current) s.store.setContainerState(s.parentId, next);
+    if (next === current) return;
+    return () => {
+      const live = s.store.getNodeTruth(s.parentId)?.container;
+      if (live?.strategyId === container.strategyId && !s.store.isLocked(s.parentId, 'arrange')) {
+        s.store.setContainerState(s.parentId, next);
+      }
+    };
   });
 }
 

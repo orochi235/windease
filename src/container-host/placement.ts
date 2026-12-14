@@ -62,6 +62,7 @@ export function writePlacement(
   patch: Record<string, unknown>,
   affordanceId: string,
 ): void {
+  if (s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId) return;
   const commit = s.placementControls.get(id)?.commit;
   if (!commit) {
     s.store.patchPlacement(id, patch);
@@ -94,24 +95,20 @@ function holdsRenderedSize(
   });
 }
 
-/** Apply the uncontrolled patches before notifying any placement owner. */
+/** Commit placement and state together before notifying any placement owner. */
 export function applyPlacements(
   s: HostState,
   proposals: readonly PlacementProposal[],
   affordanceId: string,
   rendered: ReadonlyMap<NodeId, PlacedRect>,
   written?: Set<NodeId>,
-  beforeNotify?: () => void,
+  prepareState?: () => (() => void) | undefined,
 ): void {
   const patches = new Map<NodeId, Record<string, unknown>>();
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
   const uncontrolled: (PlacementProposal & { hold: boolean })[] = [];
-  const notices: {
-    id: NodeId;
-    commit: PlacementCommit;
-    next: Record<string, unknown>;
-    resized: boolean;
-  }[] = [];
+  const notices: (PlacementProposal & { control: { commit: PlacementCommit }; hold: boolean })[] =
+    [];
   for (const [id, patch] of patches) {
     const membership = s.store.getNodeTruth(id)?.membership;
     if (membership?.parentId !== s.parentId) continue;
@@ -124,21 +121,33 @@ export function applyPlacements(
     s.store.assertPlacementPatch(id, patch, locked ? { force: true } : undefined);
     const next = patchedPlacement(membership.placement, patch);
     if (placementEqual(membership.placement, next)) continue;
-    const commit = s.placementControls.get(id)?.commit;
-    if (commit) notices.push({ id, commit, next, resized: resizing && !locked });
+    const control = s.placementControls.get(id);
+    if (control) notices.push({ id, control, patch, hold: locked });
     else uncontrolled.push({ id, patch, hold: locked });
   }
+  const commitState = prepareState?.();
   const write = () => {
     for (const { id, patch, hold } of uncontrolled) {
       s.store.patchPlacement(id, patch, hold ? { force: true } : undefined);
       if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
     }
+    commitState?.();
   };
-  if (uncontrolled.length > 1) s.store.transact(write, affordanceId);
-  else write();
-  beforeNotify?.();
-  for (const { id, commit, next, resized } of notices) {
-    commit(next, { affordanceId, parentId: s.parentId });
-    if (resized) written?.add(id);
+  if (uncontrolled.length > 1 || (uncontrolled.length === 1 && commitState)) {
+    s.store.transact(write, affordanceId);
+  } else write();
+  for (const { id, control, patch, hold } of notices) {
+    if (s.placementControls.get(id) !== control) continue;
+    const membership = s.store.getNodeTruth(id)?.membership;
+    if (membership?.parentId !== s.parentId) continue;
+    const resizing = 'size' in patch || 'share' in patch;
+    const locked = (resizing || 'span' in patch) && s.store.isLocked(id, 'resize');
+    if (locked && !(hold && holdsRenderedSize(membership.placement, patch, rendered.get(id)))) {
+      continue;
+    }
+    const next = patchedPlacement(membership.placement, patch);
+    if (placementEqual(membership.placement, next)) continue;
+    control.commit(next, { affordanceId, parentId: s.parentId });
+    if (resizing && !locked) written?.add(id);
   }
 }

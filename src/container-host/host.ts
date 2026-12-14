@@ -266,11 +266,11 @@ export class ContainerHost {
 
   destroy(): void {
     const s = this.#s;
-    if (s.destroyed) return;
     s.destroyed = true;
     destroyDom(this.#dom);
     s.naturalReleases.clear();
     s.natural.clear();
+    invalidate(s);
     s.placementControls.clear();
     for (const un of s.unsubs) un();
     s.unsubs.length = 0;
