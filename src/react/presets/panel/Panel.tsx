@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import type { PlacementCommit } from '../../../index.js';
 import { createNode, reconcileContainerConfig } from '../../../index.js';
+import { useNodeSelector } from '../../hooks.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { useStore } from '../../Provider.js';
 import { writeDuringRender } from '../../renderWrites.js';
@@ -11,9 +12,9 @@ import { useMeasure, usePlacementControl } from '../layout-hooks.js';
 import type { AffordanceHostProps, CommonBindingProps, PresentationalProps } from '../props.js';
 import {
   lifecycleFor,
-  makeReconciler,
   reconcileStrategy,
   useForceRerenderOnLockChange,
+  usePresetReconciler,
 } from '../reconcile.js';
 import { PanelShell } from './PanelShell.js';
 
@@ -35,8 +36,8 @@ export interface PanelProps extends CommonBindingProps, PresentationalProps, Aff
    * whatever `placement` the host feeds back. The controlled counterpart to
    * declaring `placement` and letting the store own it.
    *
-   * Without this, a declared `placement` is re-forced on every render and a
-   * drag is reverted on the next one — declare one or the other, not both.
+   * Pass the updated `placement` prop back after each callback to apply the
+   * controlled change. Omit both props to let the store own placement.
    */
   onPlacementChange?: PlacementCommit;
   /**
@@ -59,6 +60,7 @@ export interface PanelProps extends CommonBindingProps, PresentationalProps, Aff
 export function Panel(props: PanelProps) {
   const declaredConfig = useRef<unknown>(props.container?.config ?? {});
   const declaredStrategy = useRef(props.container?.strategyId);
+  const { reconcile, reconcileLock } = usePresetReconciler(props);
   const { id } = useNodeBinding({
     ...defined({
       id: props.id,
@@ -94,13 +96,15 @@ export function Panel(props: PanelProps) {
       });
     },
     reconcile: (store, id) => {
-      makeReconciler(props)(store, id);
+      reconcile(store, id);
       if (props.container) {
         declaredStrategy.current = reconcileStrategy(
           store,
           id,
           props.container.strategyId,
-          declaredStrategy.current ?? props.container.strategyId,
+          declaredStrategy.current ??
+            store.getNodeTruth(id)?.container?.strategyId ??
+            props.container.strategyId,
         );
         declaredConfig.current = reconcileContainerConfig(
           store,
@@ -120,9 +124,10 @@ export function Panel(props: PanelProps) {
   const node = store.getNodeTruth(id);
   if (container && node && !node.container) {
     // A child registering in this render needs the capability in place.
-    writeDuringRender(() =>
-      store.ensureContainer(id, container.strategyId, container.config ?? {}),
-    );
+    writeDuringRender(() => {
+      reconcileLock(store, id);
+      store.ensureContainer(id, container.strategyId, container.config ?? {});
+    });
     declaredStrategy.current = container.strategyId;
     declaredConfig.current = container.config ?? {};
   }
@@ -133,7 +138,9 @@ export function Panel(props: PanelProps) {
   const measure = useMeasure(id, useLayoutContext());
 
   const registry = useOptionalStrategyRegistry();
-  const strategyId = store.getNodeTruth(id)?.container?.strategyId;
-  const hostsLayout = !!props.container && !!strategyId && !!registry && registry.has(strategyId);
+  const strategyId =
+    useNodeSelector(id, (record) => record.container?.strategyId) ??
+    store.getNodeTruth(id)?.container?.strategyId;
+  const hostsLayout = !!container && !!strategyId && !!registry && registry.has(strategyId);
   return <PanelShell {...props} id={id} measure={measure} hostsLayout={hostsLayout} />;
 }

@@ -1,6 +1,6 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, gridStrategy, Store } from '../index.js';
+import { asNodeId, gridStrategy, Store, stripStrategy } from '../index.js';
 import { useNode } from './hooks.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
@@ -31,7 +31,10 @@ describe('declarative presets', () => {
       <Provider store={store}>
         <StrategyRegistryProvider strategies={{ grid: gridStrategy as never }}>
           <Zone strategyId="grid" viewport={{ w: 100, h: 100 }}>
-            <Panel id={tray} {...(promoted ? { container: { strategyId: 'grid' } } : {})}>
+            <Panel
+              id={tray}
+              {...(promoted ? { container: { strategyId: 'grid' } } : { lock: { arrange: true } })}
+            >
               <input data-testid="editor" />
               {promoted && <Panel id={child} />}
             </Panel>
@@ -44,6 +47,7 @@ describe('declarative presets', () => {
     rerender(tree(true));
     expect(getByTestId('editor')).toBe(editor);
     expect(store.getNode(child)?.membership?.parentId).toBe(tray);
+    expect(store.isLocked(tray, 'arrange')).toBe(false);
   });
 
   it('keeps child content mounted when fit is enabled on a measured zone', () => {
@@ -53,8 +57,7 @@ describe('declarative presets', () => {
         <StrategyRegistryProvider strategies={{ grid: gridStrategy as never }}>
           <Zone
             strategyId="grid"
-            viewport={{ w: 100, h: 100 }}
-            {...(fit ? { fit: 'contain' as const } : {})}
+            {...(fit ? { viewport: { w: 100, h: 100 }, fit: 'contain' as const } : {})}
           >
             <Panel id={asNodeId('editor')} data-testid="editor" />
           </Zone>
@@ -65,6 +68,55 @@ describe('declarative presets', () => {
     const editor = getByTestId('editor');
     rerender(tree(true));
     expect(getByTestId('editor')).toBe(editor);
+  });
+
+  it('places a recursive panel without replacing the editor when its strategy becomes available', () => {
+    const store = new Store();
+    const tray = asNodeId('tray');
+    const tree = (registerStrip: boolean) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider
+          strategies={
+            registerStrip
+              ? { grid: gridStrategy as never, strip: stripStrategy as never }
+              : { grid: gridStrategy as never }
+          }
+        >
+          <Zone strategyId="grid" viewport={{ w: 200, h: 100 }}>
+            <Panel id={tray} container={{ strategyId: 'strip' }}>
+              <Panel id={asNodeId('child')}>
+                <input data-testid="editor" />
+              </Panel>
+            </Panel>
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { rerender, getByTestId } = render(tree(false));
+    const editor = getByTestId('editor') as HTMLInputElement;
+    editor.value = 'draft';
+    rerender(tree(true));
+    expect(getByTestId('editor')).toBe(editor);
+    expect(editor.value).toBe('draft');
+  });
+
+  it('reacts when the store changes a zone to a registered strategy', () => {
+    const store = new Store();
+    const root = asNodeId('reactive');
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ grid: gridStrategy as never }}>
+          <Zone id={root} strategyId="unavailable" viewport={{ w: 100, h: 100 }}>
+            <Panel id={asNodeId('child')} data-testid="pane" />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const pane = getByTestId('pane');
+    expect(pane.parentElement?.style.display).toBe('contents');
+    act(() => store.setStrategy(root, 'grid'));
+    expect(getByTestId('pane')).toBe(pane);
+    expect(pane.parentElement?.style.position).toBe('absolute');
   });
 
   it('Zone registers as container and propagates parent context', () => {

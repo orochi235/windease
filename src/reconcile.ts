@@ -38,7 +38,7 @@ export function reconcilePlacement(
       `windease: the generic \`placement\` prop cannot set "pinned" on "${id}" — use the dedicated \`pinned\` prop instead.`,
     );
   }
-  store.patchPlacement(id, placement, { force: true });
+  if (store.getNodeTruth(id)?.membership) store.patchPlacement(id, placement, { force: true });
 }
 
 /**
