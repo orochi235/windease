@@ -1,0 +1,137 @@
+{
+ "run": 72,
+ "areas": [
+  {
+   "area": "layout.strip-zoom",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 7,
+   "batches": [
+    {
+     "n": 1,
+     "on": "e333c46f7d99613950460da76b6d46dcf2e58504",
+     "defects": [
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.test.ts",
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.test.ts"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.test.ts",
+        "src/layout/warp.ts"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.test.ts"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/layout/warp.test.ts"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts",
+        "src/container-host/strategy-calls.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] (scour): fixed 7e7fe03795 (guided)",
+       "sha": "7e7fe03795"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] (scour): fixed 7e7fe03795 (guided)",
+       "sha": "7e7fe03795"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] (scour): fixed 7e7fe03795 (guided)",
+       "sha": "7e7fe03795"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] (scour): fixed 7e7fe03795 (guided)",
+       "sha": "7e7fe03795"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] (scour): fixed 7e7fe03795 (guided)",
+       "sha": "7e7fe03795"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] (scour): fixed 7e7fe03795 (guided)",
+       "sha": "7e7fe03795"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] (scour): fixed 7e7fe03795 (guided)",
+       "sha": "7e7fe03795"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour72-layout.strip-zoom-b1",
+     "verify": {
+      "ok": true,
+      "files": 6,
+      "testFiles": {
+       "failed": 0,
+       "passed": 138,
+       "total": 138
+      },
+      "tip": "7e7fe03795133349f41c51918c8a73be72fdf0e2"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 2.9894666666666665,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "e333c46f7d99613950460da76b6d46dcf2e58504",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T19:46:57.291Z"
+}

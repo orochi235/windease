@@ -61,6 +61,50 @@
    "at": "2026-12-14T14:47:09.151Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.4367712,
+   "minutes": 2.049033333333333,
+   "at": "2026-12-14T18:24:12.388Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4028165,
+   "minutes": 1.4610833333333333,
+   "at": "2026-12-14T19:13:57.366Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4230667,
+   "minutes": 1.7772666666666668,
+   "at": "2026-12-14T19:27:59.755Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4546731,
+   "minutes": 2.0225999999999997,
+   "at": "2026-12-14T19:30:03.607Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -402,7 +446,9 @@
    "fix": [
     "src/layout-types.ts",
     "src/tear.ts",
-    "src/dnd/DragEngine.ts"
+    "src/dnd/DragEngine.ts",
+    "src/layout/warp.test.ts",
+    "src/layout/warp.ts"
    ],
    "size": "design",
    "cause": "float placement forwarding lacks inverse mapping and viewport context",
@@ -411,13 +457,19 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    6,
+    7,
+    8
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     6,
+     7,
+     8
     ]
    }
   },
@@ -479,19 +531,28 @@
     1,
     2,
     3,
-    4
+    4,
+    6,
+    8,
+    9
    ],
    "sources": {
     "codex": [
      1,
      2,
      3,
-     4
+     4,
+     6,
+     8,
+     9
     ]
    },
    "fix": [
     "src/layout/warp.ts",
-    "src/layout/grid.ts"
+    "src/layout/grid.ts",
+    "src/layout/warp.test.ts",
+    "src/layout/grid/sticky.ts",
+    "src/layout/grid/seams.ts"
    ]
   },
   {
@@ -720,6 +781,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "layout.strip",
+    "id": "D33"
    }
   },
   {
@@ -741,6 +806,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "layout.strip",
+    "id": "D34"
    }
   },
   {
@@ -760,6 +829,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.strip",
+    "id": "D35"
    }
   },
   {
@@ -779,6 +852,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.strip",
+    "id": "D36"
    }
   },
   {
@@ -798,6 +875,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.strip",
+    "id": "D37"
    }
   },
   {
@@ -836,11 +917,13 @@
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
-    4
+    4,
+    7
    ],
    "sources": {
     "codex": [
-     4
+     4,
+     7
     ]
    }
   },
@@ -906,6 +989,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.strip",
+    "id": "D38"
    }
   },
   {
@@ -925,6 +1012,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "layout.strip",
+    "id": "D39"
    }
   },
   {
@@ -944,6 +1035,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "layout.strip",
+    "id": "D40"
    }
   },
   {
@@ -963,6 +1058,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "layout.strip",
+    "id": "D41"
    }
   },
   {
@@ -983,18 +1082,193 @@
      5
     ]
    }
+  },
+  {
+   "id": "D41",
+   "claim": "Swell enlarges a turned pane's footprint but draws its turned content at the original size",
+   "where": "src/layout/warp.ts:458 (swell)",
+   "severity": "medium",
+   "scenario": "Wrap a strip of turned cards with swell({ gain: 2 }) and hover over a card. Its placement and hit region expand, but the renderer still sizes the rotated card from the original rect.turn.w and rect.turn.h. The card moves without magnifying, while an unturned neighbor magnifies.",
+   "fix": [
+    "src/layout/warp.test.ts",
+    "src/layout/warp.ts"
+   ],
+   "size": "function",
+   "cause": "stale turn dimensions",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Swell's coordinate inverse maps a drop point into the wrong grid row",
+   "where": "src/layout/warp.ts:475 (swell)",
+   "severity": "medium",
+   "scenario": "Wrap a fixed two-row grid with swell({ reach: 120, lift: 28 }). With 100px cells and the pointer at x=1, the first column's first-row tile shifts upward by about 17px because its center is 49px from the pointer. Dropping that tile at (1, 80) is still inside its drawn rect, but the inverse adds the full 28px at the cursor and gives grid.cellAt y=108, selecting the empty second row instead of the source cell.",
+   "fix": [
+    "src/layout/warp.test.ts"
+   ],
+   "size": "function",
+   "cause": "per-rect center falloff versus per-point falloff",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A swell with no active pointer still changes the clipped desktop overflow",
+   "where": "src/layout/warp.ts:748 (warp.compose)",
+   "severity": "medium",
+   "scenario": "Wrap a desktop with swell({ gain: 2 }), omit the pointer, and use overflowMode: 'clip' with a 100px window positioned 50px inside the right edge. Swell returns the desktop's result untouched, but compose adds 50px of overflow, causing a host using overflowStyle to allocate scrollable space the clip mode suppressed.",
+   "fix": [
+    "src/layout/warp.test.ts"
+   ],
+   "size": "function",
+   "cause": "overflow measured even when the pass made no change",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "Tilt projects window resize handles away from the window edges they belong to",
+   "where": "src/layout/warp.ts:141 (mapResult)",
+   "severity": "medium",
+   "scenario": "Use tilt({ tilt: 1 }) around a desktop with drag and resize enabled, in a 400×200 viewport. A 100×100 window at (0, 40) draws with its left edge at about x=46, but its 24px title drag band starts at about x=81. The title band's own bottom drives its scale, leaving the left part of the drawn title unavailable to drag and moving the band toward the wrong window.",
+   "fix": [
+    "src/layout/warp.test.ts",
+    "src/layout/warp.ts"
+   ],
+   "size": "design",
+   "cause": "child-bound affordance projected independently of its child",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Tilt replaces the desktop's always-on-top stacking order",
+   "where": "src/layout/warp.ts:315 (tilt.apply)",
+   "severity": "medium",
+   "scenario": "In a tilted 400×400 desktop, overlap a normal window whose bottom is at y=100 with a layer: 'top' window whose bottom is at y=260. Tilt replaces both desktop ranks with their depth fractions. The React renderer rounds the normal window's 0.75 to 1 and the top window's 0.35 to 0, so the normal window covers the always-on-top window in the overlap.",
+   "fix": [
+    "src/layout/warp.test.ts"
+   ],
+   "size": "function",
+   "cause": "base stacking rank overwritten by perspective depth",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Cell hit-testing applies swell even when the rendered grid had no hover pointer, so hits disagree with the drawn cells",
+   "where": "src/layout/warp.ts:848 (warp)",
+   "severity": "medium",
+   "scenario": "Wrap a one-column, two-row grid in `swell({ lift: 40 })`, with 100px rows and pointer-driven layout disabled. Keep row 1 occupied so both rows exist. A drop at y=80 is visibly in empty row 0, but the wrapper uses the drop point as the hover pointer and the inverse adds 40px, so the grid checks occupied row 1 and refuses the cell.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "hit-test cursor substituted for the layout's optional hover pointer",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Tilt draws a strip's resize seam away from the pane edge it resizes",
+   "where": "src/layout/warp.ts:309 (tilt.apply)",
+   "severity": "medium",
+   "scenario": "Use a 400×200 horizontal strip with two 100px-wide square panes, crossAlign: 'start', and tilt 1. The first pane ends at table x=100 and y=100, so its right edge draws at about x=133. The resize seam spans the entire 200px cross axis in table space, and tilt uses its bottom edge at y=200, leaving its center at x=100. The handle appears about 33px inside the pane instead of on its right edge.",
+   "size": "function",
+   "cause": "pane and seam project at different depths",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 2167,
- "reviewAt": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+ "reviewAt": "a657e359ec707e18084482dcee39c1f1667ee1ef",
  "fixMoves": [
   {
    "run": 9,
    "after": 3,
    "from": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
    "to": "0cf4f8d5d742b0f2edd61605c26a3dcde1a9adc8",
+   "changed": true
+  },
+  {
+   "run": 45,
+   "after": 5,
+   "from": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+   "to": "27f2135e5486435d55022e2b815009f1849e7c34",
    "changed": true
   }
  ],
@@ -1007,6 +1281,24 @@
    "from": "0cf4f8d5d742b0f2edd61605c26a3dcde1a9adc8",
    "to": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
    "changed": true
+  },
+  {
+   "id": "D17",
+   "run": null,
+   "verdict": "fixed",
+   "after": 6,
+   "from": "27f2135e5486435d55022e2b815009f1849e7c34",
+   "to": "f3ca269c58cc15621038c8d5c6a384ca889569a3",
+   "changed": true
+  },
+  {
+   "id": "D14",
+   "run": null,
+   "verdict": "fixed",
+   "after": 7,
+   "from": "f3ca269c58cc15621038c8d5c6a384ca889569a3",
+   "to": "a657e359ec707e18084482dcee39c1f1667ee1ef",
+   "changed": false
   }
  ]
 }

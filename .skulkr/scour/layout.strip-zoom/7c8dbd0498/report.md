@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.strip-zoom` (4 files, 2167 lines) at 
 `7c8dbd0498`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.10. `skulkr scour report layout.strip-zoom` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.28, or 40 occasions have run.
+Stopped: the next occasion's chance of a new finding is under 20% (18.9%). The next defect should cost about $0.13. `skulkr scour report layout.strip-zoom` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -20,6 +20,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   3 | codex  |       15 |   4 |       26 |  10 |   5 |       32.7 |    6.7 |    12.6% | $0.45 |    $0.05 |     2.1 |
 |   4 | codex  |       14 |  11 |       37 |  21 |   4 |       78.3 |   41.3 |    27.8% | $0.57 |    $0.05 |     3.2 |
 |   5 | codex  |        9 |   3 |       40 |  19 |   9 |       56.0 |   16.0 |    20.2% | $0.50 |    $0.06 |     2.5 |
+|   6 | codex  |        7 |   5 |       45 |  24 |   9 |       71.7 |   26.7 |    25.1% | $0.44 |    $0.06 |     2.0 |
+|   7 | codex  |        4 |   0 |       45 |  21 |  12 |       60.8 |   15.8 |    20.3% | $0.40 |    $0.07 |     1.5 |
+|   8 | codex  |        5 |   1 |       46 |  22 |  10 |       67.2 |   21.2 |    21.2% | $0.42 |    $0.08 |     1.8 |
+|   9 | codex  |        5 |   1 |       47 |  21 |  12 |       63.3 |   16.3 |    18.9% | $0.45 |    $0.09 |     2.0 |
 
 ## Estimates
 
@@ -28,7 +32,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |         5 |       40 |        5.0 |   16.0 |    20.2% |       – |
+| codex       | Chao2     |         3 |        9 |       11.8 |    2.8 |    22.3% |       – |
+| all sources | Chao2     |         9 |       47 |        9.0 |   16.3 |    18.9% |       – |
 
 ## Defects
 
@@ -49,10 +54,10 @@ Each source's column counts the occasions that found the defect.
 | D11 | A stepped strip can shrink its last pane below its minimum and create overflow                                           | src/layout/strip.ts:278 (stepped)                                                    |     1 |     2 | medium   |
 | D12 | A small shrink jumps an oversized scrolling pane straight to the viewport width                                          | src/layout/strip.ts:1394 (dispatchAffordance)                                        |     1 |     3 | medium   |
 | D13 | Tilt can turn ordinary vertical scroll overflow into a hundreds-of-millions-pixel placement                              | src/layout/warp.ts:189 (scaleAt)                                                     |     1 |     3 | medium   |
-| D14 | Tearing a tab into a warped desktop places it away from the drop point                                                   | src/layout/warp.ts:634 (warp)                                                        |     1 |     3 | medium   |
+| D14 | Tearing a tab into a warped desktop places it away from the drop point                                                   | src/layout/warp.ts:634 (warp)                                                        |     1 |     6 | medium   |
 | D15 | Swell's resized pane edges and mapped seam can diverge                                                                   | src/layout/warp.ts:376 (swell)                                                       |     1 |     3 | medium   |
 | D16 | A single horizontal nudge can lose the induced vertical part of a warped drag                                            | src/layout/warp.ts:512 (invertEvent)                                                 |     1 |     2 | low      |
-| D17 | Warped sticky seams drift away from their panes when scrolled                                                            | src/layout/warp.ts:138 (mapResult)                                                   |     1 |     4 | medium   |
+| D17 | Warped sticky seams drift away from their panes when scrolled                                                            | src/layout/warp.ts:138 (mapResult)                                                   |     1 |     7 | medium   |
 | D18 | Unplaced mode's default oversize clamp can still overflow on the first pane                                              | src/layout/strip.ts:1065 (placedOf), src/layout/strip.ts:435 (resolveRow)            |     1 |     3 | medium   |
 | D19 | A stepped strip snaps from the raw pointer position, ignoring the off-center grab offset, so the seam jumps when grabbed | src/layout/strip.ts:1004 (steppedTarget)                                             |     2 |     1 | medium   |
 | D20 | When extent capacity skips a pane, a collapsed child's slot is placed past the surviving siblings                        | src/layout/strip.ts:1261 (stripStrategy.layout)                                      |     2 |     1 | low      |
@@ -68,7 +73,7 @@ Each source's column counts the occasions that found the defect.
 | D30 | A stepped neighbor seam can move opposite the pointer when the pane is at its maximum                                    | src/layout/strip.ts:1372 (stripStrategy.dispatchAffordance)                          |     4 |     1 | medium   |
 | D31 | A stepped redistribute drag can store a width below the pane's minimum                                                   | src/layout/strip.ts:1438 (stripStrategy.dispatchAffordance)                          |     4 |     1 | medium   |
 | D32 | Tilt shrinks a turned pane's slot while its drawing keeps the old size                                                   | src/layout/warp.ts:307 (tilt.apply)                                                  |     4 |     2 | medium   |
-| D33 | Hit-testing on a tilted grid's cells disagrees with the rectangles it draws                                              | src/layout/warp.ts:770 (warp)                                                        |     4 |     1 | medium   |
+| D33 | Hit-testing on a tilted grid's cells disagrees with the rectangles it draws                                              | src/layout/warp.ts:770 (warp)                                                        |     4 |     2 | medium   |
 | D34 | Tilt can leave a scrollbar even after every pane fits in the warped viewport                                             | src/layout/warp.ts:628 (withDeformedOverflow)                                        |     4 |     1 | medium   |
 | D35 | Nested warps invert drags using a hover pointer in the wrong coordinate space                                            | src/layout/warp.ts:596 (invertEvent)                                                 |     4 |     2 | medium   |
 | D36 | A stepped sticky seam jumps by the scroll offset on the first drag                                                       | src/layout/strip.ts:1035 (steppedTarget)                                             |     4 |     1 | medium   |
@@ -76,3 +81,10 @@ Each source's column counts the occasions that found the defect.
 | D38 | A resize can store a new share without moving a capped pane                                                              | src/layout/strip.ts:741 (toStored)                                                   |     5 |     1 | medium   |
 | D39 | A turned pane jumps to full cross-axis size at the end of an animation to zero                                           | src/layout/strip.ts:541 (crossOf)                                                    |     5 |     1 | medium   |
 | D40 | A quarter-turned card can be withheld when it exactly fits                                                               | src/layout/turn.ts:21 (turnedExtent)                                                 |     5 |     1 | medium   |
+| D41 | Swell enlarges a turned pane's footprint but draws its turned content at the original size                               | src/layout/warp.ts:458 (swell)                                                       |     6 |     4 | medium   |
+| D42 | Swell's coordinate inverse maps a drop point into the wrong grid row                                                     | src/layout/warp.ts:475 (swell)                                                       |     6 |     2 | medium   |
+| D43 | A swell with no active pointer still changes the clipped desktop overflow                                                | src/layout/warp.ts:748 (warp.compose)                                                |     6 |     2 | medium   |
+| D44 | Tilt projects window resize handles away from the window edges they belong to                                            | src/layout/warp.ts:141 (mapResult)                                                   |     6 |     3 | medium   |
+| D45 | Tilt replaces the desktop's always-on-top stacking order                                                                 | src/layout/warp.ts:315 (tilt.apply)                                                  |     6 |     1 | medium   |
+| D46 | Cell hit-testing applies swell even when the rendered grid had no hover pointer, so hits disagree with the drawn cells   | src/layout/warp.ts:848 (warp)                                                        |     8 |     1 | medium   |
+| D47 | Tilt draws a strip's resize seam away from the pane edge it resizes                                                      | src/layout/warp.ts:309 (tilt.apply)                                                  |     9 |     1 | medium   |
