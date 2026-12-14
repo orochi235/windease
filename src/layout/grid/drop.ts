@@ -1,4 +1,5 @@
 import type { LayoutItem, LayoutPreview } from '../../layout-types.js';
+import { placementOf } from '../placement-of.js';
 
 /**
  * Applies a grid drop's cell rules to items already spliced for the preview:
@@ -8,17 +9,20 @@ import type { LayoutItem, LayoutPreview } from '../../layout-types.js';
  */
 export function projectGridDrop(
   items: readonly LayoutItem[],
-  preview: Pick<LayoutPreview, 'insertId' | 'cell'>,
+  preview: Pick<LayoutPreview, 'insertId' | 'cell' | 'insertItem'>,
 ): LayoutItem[] {
   const at = items.findIndex((it) => it.id === preview.insertId);
   const ghost = at >= 0 ? items[at] : undefined;
   if (preview.cell) {
-    const placement = { ...ghost?.placement, cell: preview.cell };
+    const arriving = ghost ?? preview.insertItem;
+    const placement = { ...(arriving ? placementOf(arriving) : {}), cell: preview.cell };
     return ghost
       ? items.map((item, i) => (i === at ? { ...ghost, placement } : item))
-      : [...items, { id: preview.insertId, placement }];
+      : [...items, { ...arriving, id: preview.insertId, placement }];
   }
-  if (!ghost?.placement?.cell) return [...items];
-  const { cell: _cell, ...placement } = ghost.placement;
-  return items.map((it, i) => (i === at ? { ...ghost, placement } : it));
+  if (!ghost) return [...items];
+  const { cell, ...placement } = placementOf(ghost);
+  return cell === undefined
+    ? [...items]
+    : items.map((it, i) => (i === at ? { ...ghost, placement } : it));
 }

@@ -121,3 +121,20 @@ describe('gridStrategy.cellAt', () => {
     expect(cellAt([], { x: 250, y: 20 }, options)).toEqual({ col: 2, row: 0 });
   });
 });
+
+it('preserves an incoming two-column span in the direct cell preview', () => {
+  const incoming = { id: 'incoming', placement: { span: { cols: 2 } } };
+  const result = gridStrategy.layout({
+    items: [],
+    container: { w: 300, h: 100 },
+    options: { cols: 3 },
+    state: undefined,
+    preview: {
+      insertId: incoming.id,
+      insertItem: incoming,
+      cursor: { x: 0, y: 0 },
+      cell: { col: 0, row: 0 },
+    },
+  });
+  expect(result.placements.get(incoming.id)).toMatchObject({ x: 0, w: 200 });
+});

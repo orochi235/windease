@@ -1,6 +1,8 @@
 import type { Affordance, LayoutItem, LayoutResult, PlacedRect, Size } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import type { ReservedCell } from '../cell-packer.js';
+import { placementOf } from '../placement-of.js';
+import { hasHeldTrack } from './axis.js';
 import { explicitCell } from './cells.js';
 import type { GridConfig } from './config.js';
 import { gridGeometry } from './geometry.js';
@@ -17,7 +19,7 @@ function traceCells(
   rowCap: number | undefined,
 ): void {
   for (const item of items) {
-    const raw = item.placement?.cell;
+    const raw = placementOf(item).cell;
     if (!raw) continue;
     const at = explicitCell(item);
     if (!at) {
@@ -66,7 +68,8 @@ export function layoutGrid(
     };
     if (
       item.collapse !== undefined &&
-      (geom.heldCols?.[cell.col] !== undefined || geom.heldRows?.[cell.row] !== undefined)
+      (hasHeldTrack(geom.heldCols, cell.col, cell.cols) ||
+        hasHeldTrack(geom.heldRows, cell.row, cell.rows))
     ) {
       rect.collapsed = true;
     }

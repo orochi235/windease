@@ -37,6 +37,30 @@ describe("gridStrategy — compact: 'up'", () => {
     expect(cells([at('a', { col: 1, row: 5 })])).toEqual({ a: [1, 0] });
   });
 
+  it('counts all cells a compacted span occupies after moving it up', () => {
+    const items: LayoutItem[] = [0, 1].map((col) => ({
+      id: `span-${col}`,
+      placement: { cell: { col, row: 1 }, span: { rows: 2 } },
+    }));
+    const options = { cols: 2, maxRows: 2, compact: 'up' };
+    expect(gridStrategy.canAccept?.(items, options)).toBe(true);
+    expect(gridStrategy.canAccept?.([...items, { id: 'extra' }], options)).toBe(false);
+  });
+
+  it('gives a pinned explicit pane the last compact capacity slot', () => {
+    const r = gridStrategy.layout({
+      items: [
+        { id: 'open', placement: { cell: { col: 0, row: 0 } } },
+        { id: 'pin', placement: { cell: { col: 1, row: 1 }, pinned: 1 } },
+      ],
+      container: { w: 200, h: 100 },
+      state: undefined,
+      options: { cols: 2, maxItems: 1, compact: 'up' },
+    });
+    expect(r.placements.get('pin')).toMatchObject({ x: 100, y: 0 });
+    expect(r.unplaced).toEqual(['open']);
+  });
+
   it('leaves the rows alone without compact', () => {
     const { compact: _, ...plain } = OPTS;
     expect(cells([at('a', { col: 1, row: 5 })], plain)).toEqual({ a: [1, 5] });

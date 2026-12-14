@@ -2,6 +2,7 @@ import type { LayoutItem, Size } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import { isPinned } from '../capacity.js';
 import type { ReservedCell } from '../cell-packer.js';
+import { placementOf } from '../placement-of.js';
 import { clampSpan, explicitCell, reserveCells, wholeSpan } from './cells.js';
 import type { GridConfig } from './config.js';
 import { fitCols, readDims, requestedArea, resolveDims } from './dims.js';
@@ -24,7 +25,7 @@ function explicitReach(items: LayoutItem[], rowCap: number | undefined): number 
     if (at && (rowCap === undefined || at.row < rowCap))
       reach = Math.max(
         reach,
-        at.col + wholeSpan(item.placement?.span?.cols, undefined, item.id, 'cols'),
+        at.col + wholeSpan(placementOf(item).span?.cols, undefined, item.id, 'cols'),
       );
   }
   return reach;

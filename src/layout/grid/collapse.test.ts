@@ -64,6 +64,53 @@ describe('gridStrategy and a collapsed child', () => {
     expect(r.placements.get('b')).toMatchObject({ w: 0 });
   });
 
+  it('does not size open rows from the pre-collapse floor of a rail', () => {
+    const r = run(
+      [
+        { id: 'rail', collapse: { extent: 20 }, hints: { minSize: { w: 0, h: 400 } } },
+        { id: 'open' },
+      ],
+      { cols: 1, overflowMode: 'scroll' },
+      200,
+      300,
+    );
+    expect(r.placements.get('rail')).toMatchObject({ y: 0, h: 20, collapsed: true });
+    expect(r.placements.get('open')).toMatchObject({ y: 20, h: 280 });
+    expect(r.overflow).toBeUndefined();
+  });
+
+  it('marks a partial collapse when a later column in the span is held', () => {
+    const items = [
+      {
+        id: 'rail',
+        collapse: { extent: 40 },
+        placement: { cell: { col: 0, row: 0 }, span: { cols: 2 } },
+      },
+      at('beside', 2, 0),
+      at('below', 0, 1),
+    ];
+    const r = run(items, { cols: 3 });
+    expect(r.placements.get('rail')?.collapsed).toBe(true);
+  });
+
+  it('spreads justified space after a held span without expanding its internal gap', () => {
+    const r = run(
+      [
+        {
+          id: 'rail',
+          collapse: { extent: 40 },
+          placement: { cell: { col: 0, row: 0 }, span: { cols: 2 } },
+        },
+        at('open', 2, 0),
+      ],
+      { tracks: { cols: [100, 100, 100] }, gap: 10, justify: 'between' },
+      300,
+      100,
+    );
+    expect(r.placements.get('rail')).toMatchObject({ x: 0, w: 40, collapsed: true });
+    expect(r.placements.get('open')).toMatchObject({ x: 200, w: 100 });
+  });
+
   it('draws no track seam beside a collapsed column', () => {
     const items = [at('a', 0, 0), at('b', 1, 0, shut()), at('c', 2, 0)];
     const r = run(items, { resizable: true, tracks: { cols: [100, 100, { share: 1 }] } });

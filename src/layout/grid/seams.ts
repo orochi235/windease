@@ -49,7 +49,7 @@ function seamAt(
     const used = axis === 'cols' ? usedCols(geom.cells) : along.count;
     const held = axis === 'cols' ? geom.heldCols : geom.heldRows;
     const baseGap = cfg.gap ?? 0;
-    const gaps = activeGaps(used, held);
+    const gaps = activeGaps(used, held, along.fixedGaps);
     const slack = usable - along.length(0, used) + gaps * (along.gap - baseGap);
     const liveShare = (size: Track, index: number) =>
       'share' in size && held?.[index] === undefined;
@@ -64,7 +64,9 @@ function seamAt(
     } else if (alignment === 'center' && !hasShares) {
       shift = 0.5;
     } else if (!hasShares && (alignment === 'between' || alignment === 'evenly')) {
-      const before = activeGaps(i + 1, held) + (i < along.count - 1 ? 0.5 : 0);
+      const before =
+        activeGaps(i + 1, held, along.fixedGaps) +
+        (i < along.count - 1 && !along.fixedGaps?.has(i) ? 0.5 : 0);
       shift = alignment === 'between' ? (gaps > 0 ? before / gaps : 0) : (1 + before) / (gaps + 2);
       if (shift >= 1 && slack > 0) return undefined;
     }
