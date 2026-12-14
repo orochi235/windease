@@ -41,6 +41,28 @@
    "at": "2026-12-14T03:25:55.100Z",
    "matcher": "claude-opus-5-5",
    "findings": 13
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.592654,
+   "minutes": 3.5203333333333333,
+   "at": "2026-12-14T14:38:33.263Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.5501520000000001,
+   "minutes": 2.6786499999999998,
+   "at": "2026-12-14T14:41:14.095Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
   }
  ],
  "defects": [
@@ -252,20 +274,23 @@
    "scenario": "Arm a strip's destroy bury, set the victim's destroy lock from the host before release, then release without a further move. The gesture checked the lock when it armed and does not recheck at commit. Unregistration throws LockedError, and finish exits before clearing the owner's active-affordance state. The hide path can also apply size restores before a newly added hide lock makes hideNode throw.",
    "fix": [
     "src/gesture.ts",
-    "src/layout/seam-bury.ts"
+    "src/layout/seam-bury.ts",
+    "src/layout/strip/drag/dispatch.ts"
    ],
-   "size": "function",
+   "size": "design",
    "cause": "release uses a stale permission decision and active-state cleanup is after commit",
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
     1,
-    2
+    2,
+    5
    ],
    "sources": {
     "codex": [
      1,
-     2
+     2,
+     5
     ]
    }
   },
@@ -277,7 +302,9 @@
    "scenario": "Put a memoized panel A and an ordinary panel B inside a zone, then rerender the zone in the same JSX order with A's props unchanged. Reset clears A's report and React can skip A's render. Reconciliation only sees B and puts A after it as an imperative child, despite the declared order remaining A then B.",
    "fix": [
     "src/react/presets.tsx",
-    "src/react/useNodeBinding.ts"
+    "src/react/useNodeBinding.ts",
+    "src/react/ParentContext.tsx",
+    "src/react/presets/shell/PresetShell.tsx"
    ],
    "size": "design",
    "cause": "sibling reports are only collected from children that render in the current pass",
@@ -286,13 +313,17 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4,
+    5
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4,
+     5
     ]
    }
   },
@@ -302,22 +333,29 @@
    "where": "src/react/ParentContext.tsx:57 (useChildRegistry)",
    "severity": "medium",
    "scenario": "Mount a panel under a zone with an independently updating wrapper, such as one reading a context value from a provider inside the zone. Each update that rerenders the panel calls report again. If the zone itself does not render, the registry is never reset and retains one new record for each update.",
-   "size": "function",
+   "size": "design",
    "cause": "render reports append duplicates until the parent renders",
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
     1,
     2,
-    3
+    3,
+    4
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4
     ]
-   }
+   },
+   "fix": [
+    "src/react/ParentContext.tsx",
+    "src/react/useNodeBinding.ts",
+    "src/react/presets/shell/PresetShell.tsx"
+   ]
   },
   {
    "id": "D13",
@@ -598,9 +636,318 @@
      3
     ]
    }
+  },
+  {
+   "id": "D26",
+   "claim": "A separator announces its movement axis as its physical orientation, so assistive tech reports the wrong orientation",
+   "where": "src/react/AffordanceHandle.tsx:387 (AffordanceHandle)",
+   "severity": "medium",
+   "scenario": "A horizontal strip puts a vertical gutter between two side-by-side panes. The strategy reports horizontal movement so Left and Right resize it, but the DOM announces a horizontal separator. It should announce a vertical separator while retaining the Left and Right bindings. A vertical strip has the inverse mismatch.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "line",
+   "cause": "movement axis passed through as separator orientation",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Hiding one pane can overwrite a concurrent size edit to an unrelated sibling",
+   "where": "src/react/AffordanceHandle.tsx:76 (AffordanceHandle)",
+   "severity": "medium",
+   "scenario": "In a strip with neighboring panes A, B and C and overshoot set to hide, drag the A/B seam and arm B. Before releasing, a host control changes C's fixed width. The initial capture covered every sibling, and commitBury restores every changed size or share it captured, so it overwrites C's independent edit. If the host also locks C against resizing, the restoration can throw after writing earlier panes, leaving a partial transaction and B still visible.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx",
+    "src/layout/seam-bury.ts",
+    "src/layout/strip/drag/dispatch.ts"
+   ],
+   "size": "design",
+   "cause": "rollback snapshot includes writes the gesture did not make",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Auto-measured containers without a scroll ref drop overflow at the leading edge",
+   "where": "src/react/Container.tsx:395 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Mount an auto-measured desktop Container in a fixed-size overflow-auto wrapper without a scrollRef. An unclamped window at x=-40 reports 40 pixels of leading overflow. The auto-measured branch omits scrollExtentStyle, so the box gets no leading margin and the negative part cannot be scrolled into view. The fixed-viewport branch preserves the same overflow without a scroll ref.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "overflow extent tied to the optional scroll binding",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A container with no chrome silently discards its overlay and affordances",
+   "where": "src/react/Container.tsx:455 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Mount a strip Container with a fixed viewport, overlay and affordances, leaving the optional chrome prop unset because the overlay draws the content. The layout still runs, but the early return suppresses the overlay callback and every gutter. Supplying an empty chrome map makes both appear.",
+   "fix": [
+    "src/react/Container.tsx"
+   ],
+   "size": "function",
+   "cause": "optional child renderer gates independent rendering options",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Split preview options are silently dropped in CSS flow mode",
+   "where": "src/react/Container.tsx:465 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Set the container's render hint to flow and enable splitOnDrop with splitPreview=\"element\". Drag onto a child's split band. The drop target resolves the intent from the child's DOM rect and can commit the structural split, but the flow branch returns without drawing the promised half-slot preview.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/dnd/useDropPreview.ts"
+   ],
+   "size": "design",
+   "cause": "split preview relies on strategy placements unavailable in flow",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "A pane hidden by a drag preview keeps its interactive controls in the tab order",
+   "where": "src/react/Container.tsx:552 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Reorder a pane containing a button or text field and hold the drag over its own container so a preview is active. The source stays mounted with opacity zero and can retain a wrapper tab stop as well as its descendants' normal tab stops. Keyboard focus and accessibility navigation can still enter and operate the invisible controls while the ghost is displayed.",
+   "fix": [
+    "src/react/Container.tsx"
+   ],
+   "size": "function",
+   "cause": "preview suppression only changes paint",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Root keeps rendering the previous store after its store prop changes",
+   "where": "src/react/NodeRenderer.tsx:88 (Root)",
+   "severity": "medium",
+   "scenario": "A host switches between two open documents by changing the Store passed to one mounted Root. RootList remains subscribed to the first document because the internal Provider captures the initial store. Root's public prop supplies a Store to render and never exposes the Provider's mount-only contract.",
+   "fix": [
+    "src/react/NodeRenderer.tsx"
+   ],
+   "size": "function",
+   "cause": "Root forwards a live prop into a mount-only provider",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Flow geometry does not observe a pane that becomes visible after mount",
+   "where": "src/react/Container.tsx:345 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "In a fixed-height flow container, a pane starts hidden and then becomes visible. The commit measures it once, but the observer remains attached to the prior set of elements because the child key includes hidden IDs. If an image in the new pane then loads and pushes the fixed-size panes below it down, their observed sizes and the container size stay unchanged. Directional navigation continues using the old positions.",
+   "fix": [
+    "src/react/Container.tsx"
+   ],
+   "size": "line",
+   "cause": "flow observer key tracks membership instead of mounted panes",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Chrome of a store container cannot tell from the layout context which node is the preview source",
+   "where": "src/react/Container.tsx:417 (StoreContainer)",
+   "severity": "low",
+   "scenario": "Custom chrome uses the public useLayoutContext hook to suppress its own portal for the pane being previewed. A same-container reorder makes layout placements prospective, but the context still reports an undefined previewSourceId. The portal stays visible even as the wrapper fades out. ZoneShell publishes the source ID for the equivalent preview.",
+   "fix": [
+    "src/react/Container.tsx"
+   ],
+   "size": "line",
+   "cause": "preview source omitted from layout context",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A declarative Container provides no layout context of its own, so its descendants read the enclosing container's layout",
+   "where": "src/react/Container.tsx:289 (DeclarativeContainer)",
+   "severity": "medium",
+   "scenario": "A strategy-hosting Zone renders a JSX Container for another registered parent ID and the Container renders a content-sized Panel. ParentScope binds the Panel to the inner ID, but the Zone's LayoutScope still reports placed mode and supplies its natural-size observer. The Panel gets a measurement wrapper and reports its dimensions to the unrelated outer host even though the JSX Container runs no strategy. Its descendants should get an empty layout scope, as they do under a plain preset container.",
+   "size": "function",
+   "cause": "parent context changes without resetting layout context",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Pressing Enter during a pointer bury commits it before the pointer is released",
+   "where": "src/react/AffordanceHandle.tsx:294 (onKeyDown)",
+   "severity": "medium",
+   "scenario": "Drag a focused strip seam with overshoot hide or destroy until it arms, then press Enter while holding the mouse button. The keyboard handler releases the pointer's shared Gesture and hides or destroys the pane immediately. Keyboard confirmation should apply to keyboard arming only, leaving the held pointer free to reverse the move or cancel before release.",
+   "size": "function",
+   "cause": "keyboard cancel bypasses pointer teardown",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "If pointer capture fails on pointerdown, the seam can stay in drag mode for good",
+   "where": "src/react/AffordanceHandle.tsx:143 (onPointerDown)",
+   "severity": "medium",
+   "scenario": "On WebKit, press a seam in an overlay scrollbar's strip where the scrollbar takes the pointer and capture fails, then release outside the handle. RevealHandle explicitly handles this sequence with a window release watcher. AffordanceHandle keeps its pointer record and marks resizing active before attempting capture, then relies on local pointerup, pointercancel, or lostpointercapture, none of which reaches it in this sequence. The next press is ignored and settling stays suppressed until Escape or unmount.",
+   "size": "function",
+   "cause": "no release fallback when capture fails",
+   "confidence": "likely",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "An overlay callback reads the enclosing layout instead of its own container's layout",
+   "where": "src/react/Container.tsx:457 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "On a stack with stacked tabs, call useStack(parentId) directly in the Container overlay callback as README's stack-band section describes. The callback runs before the new LayoutScope is entered, so useStack reads the outer or default context and has no band or tab rects for this stack even though its strategy emitted them. If the parent node becomes available after the first render, the early return also changes whether the callback's hooks run in StoreContainer.",
+   "size": "function",
+   "cause": "render callback executes outside its layout provider and on a conditional hook path",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
- "lines": 1347
+ "lines": 1347,
+ "reviewAt": "c3840dfb6e6e7dba633eac36309716c1ab2c7899",
+ "fixMoves": [
+  {
+   "run": 11,
+   "after": 3,
+   "from": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "to": "72f907a9ef88dbb8bef70d4345bb868a638125aa",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D11",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "72f907a9ef88dbb8bef70d4345bb868a638125aa",
+   "to": "c3840dfb6e6e7dba633eac36309716c1ab2c7899",
+   "changed": true
+  }
+ ]
 }
