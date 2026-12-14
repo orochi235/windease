@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CellPacker } from './cell-packer.js';
+import { reserveCells } from './grid-cells.js';
 
 /** First-fit by brute force over a `Set` of cells: the answer to agree with. */
 class NaivePacker {
@@ -46,6 +47,14 @@ function rng(seed: number): () => number {
 }
 
 describe('CellPacker', () => {
+  it('counts successful compact reservations against the item cap', () => {
+    const items = [
+      { id: 'a', placement: { cell: { col: 0, row: 0 } } },
+      { id: 'b', placement: { cell: { col: 0, row: 0 } } },
+      { id: 'c', placement: { cell: { col: 1, row: 0 } } },
+    ];
+    expect([...reserveCells(items, 2, 1, 2, true).keys()]).toEqual(['a', 'c']);
+  });
   for (const cols of [7, 24, 31, 32, 33, 64, 70]) {
     it(`agrees with brute force on ${cols} columns`, () => {
       const next = rng(cols);

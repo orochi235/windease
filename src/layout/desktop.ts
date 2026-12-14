@@ -492,7 +492,7 @@ function placeWindows(
 
 type DispatchContext = Pick<
   Parameters<NonNullable<LayoutStrategy['dispatchAffordance']>>[0],
-  'event' | 'store' | 'container'
+  'event' | 'store' | 'container' | 'options'
 >;
 
 /** Moves one or two sides of a window within {@link edgeRange}, writing

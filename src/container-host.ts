@@ -1003,12 +1003,15 @@ export class ContainerHost {
     const options = (container.config ?? {}) as Record<string, unknown>;
     const state = this.#currentState(strategy, items, options);
     if (preview && !preview.split && strategy.getDropPreview) {
+      // A cell drop patches an existing child in place and appends an arrival.
+      const from = preview.cell ? items.findIndex((item) => item.id === preview.insertId) : -1;
+      const insertIndex = preview.cell ? (from < 0 ? undefined : from) : preview.insertIndex;
       const fast = strategy.getDropPreview({
         items,
         container: viewport,
         options,
         insertId: preview.insertId,
-        insertIndex: preview.insertIndex,
+        insertIndex,
         cursor: preview.cursor,
         state,
         ...(preview.insertItem ? { insertItem: preview.insertItem } : {}),

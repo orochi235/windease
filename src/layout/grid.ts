@@ -1349,7 +1349,6 @@ export const gridStrategy: LayoutStrategy<void, string> = {
       insertId,
       ...(insertIndex !== undefined ? { insertIndex } : {}),
       ...(insertItem ? { insertItem } : {}),
-      ...(cell ? { cell } : {}),
     });
     const projected = projectGridDrop(spliced, { insertId, ...(cell ? { cell } : {}) });
     // A rejected drop still lays out the current grid, so the host can show

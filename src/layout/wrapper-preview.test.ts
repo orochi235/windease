@@ -206,6 +206,43 @@ function host(c: Case, strategy: LayoutStrategy<never, string, unknown>): Contai
   return h;
 }
 
+it('previews a same-grid cell drop in the committed compacting order', () => {
+  const strategy = gridStrategy as LayoutStrategy<never, string, unknown>;
+  const config = { cols: 2, rows: 2, compact: 'up' };
+  const cell = { col: 0, row: 1 };
+  const c: Case = {
+    name: 'compact same-grid drop',
+    config,
+    children: [
+      { id: 'source', placement: { cell: { col: 1, row: 0 } } },
+      { id: 'other', placement: { cell } },
+    ],
+    make: () => strategy,
+    movable: ['source'],
+    reachesInner: true,
+  };
+  const view = host(c, strategy);
+  view.setPreview({
+    insertId: 'source',
+    insertIndex: 1,
+    cursor: { x: 20, y: 75 },
+    cell,
+  });
+  const preview = view.layout();
+  expect(preview.isPreview).toBe(true);
+  const committed = host(
+    {
+      ...c,
+      children: [{ id: 'source', placement: { cell } }, c.children[1]!],
+    },
+    strategy,
+  );
+  expect(preview.placements).toEqual(committed.layout().placements);
+  expect(preview.placements.get(asNodeId('source'))?.y).toBe(0);
+  view.destroy();
+  committed.destroy();
+});
+
 /** Everything a layout carries that a drag shows. */
 const comparable = (l: ContainerLayout) => ({
   placements: l.placements,
