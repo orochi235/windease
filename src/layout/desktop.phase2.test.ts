@@ -124,6 +124,41 @@ describe('desktop window depth', () => {
     expect(placementOf(s, 'front')).toMatchObject({ minimized: true, cell });
   });
 
+  it('preserves move-locked cascade positions while changing stacking order', () => {
+    const { strategy } = harness();
+    const s = desktop({ controls: ['depth'] }, [
+      { id: 'back' },
+      { id: 'front' },
+      { id: 'utility', placement: { layer: 'top' } },
+    ]);
+    s.setLock(asNodeId('front'), { move: true });
+    s.setLock(asNodeId('utility'), { move: true });
+    const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport(CONTAINER);
+    const before = host.layout().placements;
+    const front = asNodeId('front');
+    const utility = asNodeId('utility');
+    const event = { affordanceId: 'desktop:depth:front', kind: 'click', payload: {} } as const;
+    expect(before.get(front)).toMatchObject({ x: 24, y: 24, z: 2 });
+    expect(before.get(utility)).toMatchObject({ x: 48, y: 48, z: 3 });
+
+    const unregister = host.registerPlacementControl(utility, () => {
+      throw new Error('depth cannot proceed with an unapplied holding write');
+    });
+    host.dispatchAffordance(event);
+    expect(s.getNode(Z)?.container?.childOrder).toEqual(['back', 'front', 'utility']);
+    expect(placementOf(s, 'front')).not.toHaveProperty('x');
+    unregister();
+
+    host.dispatchAffordance(event);
+    const after = host.layout().placements;
+    expect(s.getNode(Z)?.container?.childOrder).toEqual(['front', 'back', 'utility']);
+    expect(after.get(front)).toMatchObject({ x: 24, y: 24, z: 1 });
+    expect(after.get(utility)).toEqual(before.get(utility));
+    expect(placementOf(s, 'back')).not.toHaveProperty('x');
+    host.destroy();
+  });
+
   it('sends a front window behind a pinned peer while preserving the held slot', () => {
     const { click, layoutOf } = harness();
     const s = desktop({ controls: ['depth'] }, [

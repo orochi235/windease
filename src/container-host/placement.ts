@@ -1,3 +1,7 @@
+import {
+  APPLY_ATOMIC_PLACEMENT,
+  type AtomicPlacementProposals,
+} from '../layout/placement-proposal.js';
 import type { Affordance, PlacedRect, PlacementProposal } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { MutateOptions, Store } from '../store/index.js';
@@ -99,13 +103,14 @@ function holdsRenderedSize(
 /** Commit placement and state together before notifying any placement owner. */
 export function applyPlacements(
   s: HostState,
-  proposals: readonly PlacementProposal[],
+  proposals: AtomicPlacementProposals,
   affordanceId: string,
   rendered: ReadonlyMap<NodeId, PlacedRect>,
   written?: Set<NodeId>,
   prepareState?: () => (() => void) | undefined,
   held?: Set<NodeId>,
 ): void {
+  const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
   const patches = new Map<NodeId, Record<string, unknown>>();
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
   const uncontrolled: (PlacementProposal & { hold: boolean })[] = [];
@@ -137,7 +142,15 @@ export function applyPlacements(
     }
     commitState?.();
   };
-  if (uncontrolled.length > 1 || (uncontrolled.length === 1 && commitState)) {
+  if (atomic) {
+    // A controlled placement can change asynchronously or reject a request.
+    // The order change requires every holding write to land first.
+    if (notices.length > 0) return;
+    s.store.transact(() => {
+      if (uncontrolled.some(({ id }) => s.placementControls.has(id))) return;
+      atomic(write);
+    }, affordanceId);
+  } else if (uncontrolled.length > 1 || (uncontrolled.length === 1 && commitState)) {
     s.store.transact(write, affordanceId);
   } else write();
   for (const { id, control, patch, hold } of notices) {

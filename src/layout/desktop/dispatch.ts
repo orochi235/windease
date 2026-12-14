@@ -1,5 +1,6 @@
 import type { LayoutStrategy } from '../../layout-types.js';
-import { asNodeId } from '../../node.js';
+import { asNodeId, type NodeId } from '../../node.js';
+import { placeRespectingPins } from '../../pinning.js';
 import { trace } from '../../trace.js';
 import {
   dispatchControl,
@@ -9,7 +10,8 @@ import {
 } from '../desktop-controls.js';
 import { dragDelta, itemSize, itemWant } from '../item-place.js';
 import { onTopLayer } from '../layer.js';
-import { placementOf } from '../placement-of.js';
+import { placementOf, withPlacement } from '../placement-of.js';
+import { APPLY_ATOMIC_PLACEMENT, type AtomicPlacementProposals } from '../placement-proposal.js';
 import {
   DEFAULT_HANDLE_SIZE,
   DEFAULT_SHADE_HEIGHT,
@@ -17,13 +19,40 @@ import {
   DESKTOP_RESIZE_PREFIX,
   type DesktopConfig,
 } from './config.js';
-import { clampWindow, type placeWindows } from './place.js';
+import { clampWindow, type Point, placeWindows } from './place.js';
 import { EDGES, type Edge, edgeRange, resizeEdges, sidesOf } from './resize.js';
 
 type Dispatch = NonNullable<LayoutStrategy['dispatchAffordance']>;
 type DispatchContext = Omit<Parameters<Dispatch>[0], 'state'>;
 type DispatchResult = ReturnType<Dispatch>;
 type PlacedWindows = ReturnType<typeof placeWindows>['windows'];
+
+function holdCascade(ctx: DispatchContext, shown: PlacedWindows, order: readonly NodeId[]) {
+  const { store, container, options } = ctx;
+  const held = new Map<NodeId, Point>();
+  const before = new Map(shown.map((window) => [asNodeId(window.item.id), window]));
+  const items = order.flatMap((id) => before.get(id)?.item ?? []);
+  const cfg = options as DesktopConfig;
+  // Holding a window removes it from the cascade, which can shift later slots.
+  // Simulate again until every locked window keeps its shown position.
+  let added: boolean;
+  do {
+    added = false;
+    const incoming = items.map((item) => {
+      const hold = held.get(asNodeId(item.id));
+      return hold ? withPlacement(item, { ...hold }) : item;
+    });
+    for (const { item, rect } of placeWindows(incoming, cfg, container).windows) {
+      const id = asNodeId(item.id);
+      const shownRect = before.get(id)?.rect;
+      if (!shownRect || itemWant(item) || !store.isLocked(id, 'move')) continue;
+      if (shownRect.x === rect.x && shownRect.y === rect.y) continue;
+      held.set(id, { x: shownRect.x, y: shownRect.y });
+      added = true;
+    }
+  } while (added);
+  return held;
+}
 
 /** Moves one or two sides of a window within {@link edgeRange}, writing
  *  `placement.size` and, for the left and top sides, `x` / `y`. */
@@ -99,12 +128,13 @@ export function dispatchDesktop(
     if (event.kind !== 'click') return;
     if (control.control === 'depth') {
       const id = asNodeId(control.id);
-      const windows = shownWindows().map(({ item }) => item);
+      const shown = shownWindows();
+      const windows = shown.map(({ item }) => item);
       const window = windows.find((item) => item.id === id);
       const parent = store.getNodeTruth(ctx.parentId)?.container;
       if (
         !window ||
-        !parent ||
+        !parent?.childOrder.includes(id) ||
         store.isLocked(ctx.parentId, 'arrange') ||
         store.getPinnedIndex(id) !== null
       )
@@ -121,13 +151,33 @@ export function dispatchDesktop(
         index += direction;
       }
       if (index >= 0 && index < order.length) {
-        const placement = store.getNodeTruth(id)?.membership?.placement;
-        store.reorderInParent(id, index, {
-          force: true,
-          ...(placement && 'cell' in placement
-            ? { arrivalPlacement: { cell: placement.cell } }
-            : {}),
-        });
+        const next = placeRespectingPins(order, id, index, (child) => store.getPinnedIndex(child));
+        if (next.every((child, i) => child === order[i])) return;
+        const held = holdCascade(ctx, shown, next);
+        const reorder = (write: () => void) => {
+          if (
+            store.getNodeTruth(ctx.parentId)?.container?.childOrder !== order ||
+            store.isLocked(ctx.parentId, 'arrange') ||
+            store.getPinnedIndex(id) !== null
+          )
+            return;
+          const placement = store.getNodeTruth(id)?.membership?.placement;
+          write();
+          store.reorderInParent(id, index, {
+            force: true,
+            ...(placement && 'cell' in placement
+              ? { arrivalPlacement: { cell: placement.cell } }
+              : {}),
+          });
+        };
+        if (held.size > 0) {
+          const proposals: AtomicPlacementProposals = Object.assign(
+            Array.from(held, ([id, hold]) => ({ id, patch: { ...hold } })),
+            { [APPLY_ATOMIC_PLACEMENT]: reorder },
+          );
+          return proposals;
+        }
+        reorder(() => {});
       }
       return;
     }
