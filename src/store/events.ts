@@ -1,6 +1,10 @@
 import type { LockSet } from '../lock.js';
 import type { NodeId } from '../node.js';
-import type { MachineName, ThrottlePendingPayload, ThrottlePublishedPayload } from '../throttle.js';
+import type {
+  MachineName,
+  ThrottlePendingPayload,
+  ThrottlePublishedPayload,
+} from '../throttle/index.js';
 
 /**
  * Every event the store emits, as name → payload. Subscribe with `store.events.on`.

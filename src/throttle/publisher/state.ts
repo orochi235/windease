@@ -1,0 +1,114 @@
+import type { Node, NodeId } from '../../node.js';
+import type { Clock, TimerHandle } from '../clock.js';
+import type { ThrottlePendingPayload, ThrottlePublishedPayload } from '../payloads.js';
+import { type MachineName, type ThrottlePolicy, validateThrottlePolicy } from '../policy.js';
+
+export interface DirtyEntry {
+  /** clock.now() when this node first went dirty and has stayed dirty. */
+  since: number;
+  /**
+   * clock.now() of the most recent dwell-restarting change; the debounce
+   * restarts here.
+   */
+  touched: number;
+  /**
+   * Largest dwell among the machines that transitioned since the last
+   * publish. 0 means this node is not dwell-gated — only non-FSM changes
+   * have landed, so it rides the notifyMs window.
+   */
+  dwellMs: number;
+  /** Machine whose dwell set the current `dwellMs`; null when ungated. */
+  machine: MachineName | null;
+  /** Structural change (register/unregister/move); bypasses dwell entirely. */
+  bypass: boolean;
+  /** Dirty-marks that landed while this entry was already pending. */
+  coalesced: number;
+}
+
+export interface PublisherDeps {
+  /** Live reference to the Store's truth map. Never copied wholesale. */
+  truth: ReadonlyMap<NodeId, Node>;
+  policy: ThrottlePolicy | undefined;
+  clock: Clock;
+  readGlobals: () => { rootIds: readonly NodeId[]; focusedId: NodeId | null };
+  notify: () => void;
+  /**
+   * Called when a node starts being withheld. Optional so test harnesses
+   * and any future embedder can omit it; `Store` always supplies it.
+   */
+  onPending?: (payload: ThrottlePendingPayload) => void;
+  /**
+   * Called when a withheld node reaches the published view. Optional so
+   * test harnesses and any future embedder can omit it; `Store` always
+   * supplies it.
+   */
+  onPublished?: (payload: ThrottlePublishedPayload) => void;
+}
+
+/**
+ * Everything a {@link Publisher} owns, in one object the helper modules
+ * receive. The class holds it privately and keeps its methods as delegates.
+ *
+ * `publishedNodes` and `dirty` are allocated only for a throttled Publisher.
+ * Every read site is reached exclusively via a `!s.passthrough` guard (or, in
+ * `flush()`/`scheduleNextWave()`/`scheduleRecheck()`, code that only runs
+ * after `flush()`'s own passthrough early-return), so the non-null assertions
+ * on them are safe.
+ */
+export interface PublisherState {
+  readonly passthrough: boolean;
+  readonly truth: ReadonlyMap<NodeId, Node>;
+  readonly policy: ThrottlePolicy | undefined;
+  readonly clock: Clock;
+  readonly readGlobals: PublisherDeps['readGlobals'];
+  readonly notify: () => void;
+  readonly onPending: PublisherDeps['onPending'];
+  readonly onPublished: PublisherDeps['onPublished'];
+
+  readonly publishedNodes: Map<NodeId, Node> | null;
+  publishedRootIds: readonly NodeId[];
+  publishedFocusedId: NodeId | null;
+
+  readonly dirty: Map<NodeId, DirtyEntry> | null;
+  globalsDirty: boolean;
+  scheduled: boolean;
+  timer: TimerHandle | null;
+  readonly maxWaitMs: number;
+  forceFullFlush: boolean;
+}
+
+/** Validates `deps.policy` and builds the state a Publisher starts from. */
+export function createPublisherState(deps: PublisherDeps): PublisherState {
+  if (deps.policy) validateThrottlePolicy(deps.policy);
+
+  const passthrough = deps.policy === undefined;
+  const dwells = Object.values(deps.policy?.dwell ?? {}).filter(
+    (v): v is number => typeof v === 'number',
+  );
+  const largestDwell = dwells.length > 0 ? Math.max(...dwells) : 0;
+
+  return {
+    passthrough,
+    truth: deps.truth,
+    policy: deps.policy,
+    clock: deps.clock,
+    readGlobals: deps.readGlobals,
+    notify: deps.notify,
+    onPending: deps.onPending,
+    onPublished: deps.onPublished,
+    publishedNodes: passthrough ? null : new Map(),
+    publishedRootIds: [],
+    publishedFocusedId: null,
+    dirty: passthrough ? null : new Map(),
+    globalsDirty: false,
+    scheduled: false,
+    timer: null,
+    maxWaitMs: deps.policy?.maxWaitMs ?? largestDwell * 4,
+    forceFullFlush: false,
+  };
+}
+
+/** The published node map: truth itself in passthrough, the projection otherwise. */
+export function nodesOf(s: PublisherState): ReadonlyMap<NodeId, Node> {
+  return s.passthrough ? s.truth : (s.publishedNodes as Map<NodeId, Node>);
+}

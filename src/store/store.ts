@@ -6,7 +6,12 @@ import type { LockAxis, LockSet } from '../lock.js';
 import type { Node, NodeId } from '../node.js';
 import { splitNode, unsplitNode } from '../split.js';
 import type { SplitInput, SplitStrict } from '../split-types.js';
-import { type PendingPublish, Publisher, type StoreOptions, systemClock } from '../throttle.js';
+import {
+  type PendingPublish,
+  Publisher,
+  type StoreOptions,
+  systemClock,
+} from '../throttle/index.js';
 import * as container from './container.js';
 import { type StoreCore, transact } from './core.js';
 import type { StoreEvents } from './events.js';

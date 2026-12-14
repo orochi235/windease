@@ -1,4 +1,4 @@
-import type { Clock, TimerHandle } from '../throttle.js';
+import type { Clock, TimerHandle } from '../throttle/index.js';
 
 interface Entry {
   at: number;

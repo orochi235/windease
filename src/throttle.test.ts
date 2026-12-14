@@ -11,7 +11,7 @@ import {
   type ThrottlePendingPayload,
   type ThrottlePolicy,
   type ThrottlePublishedPayload,
-} from './throttle.js';
+} from './throttle/index.js';
 
 describe('systemClock', () => {
   it('reports a monotonic-ish now()', () => {

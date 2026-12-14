@@ -329,7 +329,7 @@ export {
   type ThrottlePolicy,
   type ThrottlePublishedPayload,
   type TimerHandle,
-} from './throttle.js';
+} from './throttle/index.js';
 export {
   configureTrace,
   isTraceEnabled,
