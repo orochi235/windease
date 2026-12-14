@@ -101,6 +101,28 @@
    "at": "2026-12-14T20:55:29.218Z",
    "matcher": "claude-opus-5-5",
    "findings": 13
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4773117,
+   "minutes": 2.7523166666666667,
+   "at": "2026-12-14T21:43:13.647Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.5267936999999999,
+   "minutes": 3.36465,
+   "at": "2026-12-14T21:46:35.790Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
   }
  ],
  "defects": [
@@ -164,18 +186,21 @@
    "fix": [
     "src/store.test.ts",
     "src/throttle/publisher/mark.ts",
-    "src/store/focus/succession.ts"
+    "src/store/focus/succession.ts",
+    "src/store/lifecycle.ts"
    ],
    "sightings": [
     6,
     7,
-    8
+    8,
+    9
    ],
    "sources": {
     "codex": [
      6,
      7,
-     8
+     8,
+     9
     ]
    },
    "carried": {
@@ -477,14 +502,16 @@
     1,
     2,
     3,
-    4
+    4,
+    10
    ],
    "sources": {
     "codex": [
      1,
      2,
      3,
-     4
+     4,
+     10
     ]
    }
   },
@@ -867,12 +894,16 @@
    "firstOccasion": 3,
    "sightings": [
     3,
-    4
+    4,
+    9,
+    10
    ],
    "sources": {
     "codex": [
      3,
-     4
+     4,
+     9,
+     10
     ]
    }
   },
@@ -1008,7 +1039,9 @@
     5,
     6,
     7,
-    8
+    8,
+    9,
+    10
    ],
    "sources": {
     "codex": [
@@ -1016,7 +1049,9 @@
      5,
      6,
      7,
-     8
+     8,
+     9,
+     10
     ]
    },
    "fix": [
@@ -1430,11 +1465,13 @@
    "confidence": "sure",
    "firstOccasion": 8,
    "sightings": [
-    8
+    8,
+    10
    ],
    "sources": {
     "codex": [
-     8
+     8,
+     10
     ]
    }
   },
@@ -1599,6 +1636,268 @@
      8
     ]
    }
+  },
+  {
+   "id": "D62",
+   "claim": "A config patch containing a literal __proto__ key drops that key instead of storing it",
+   "where": "src/store/container.ts:35 (updateContainerConfig)",
+   "severity": "low",
+   "scenario": "A custom strategy uses a JSON object keyed by user-defined names. Applying a parsed patch with an own \"__proto__\" key to an existing plain config calls the inherited prototype setter instead of storing that key. The configured value is missing from the JSON round trip and may be visible only through inheritance.",
+   "size": "line",
+   "cause": "assignment through inherited setter",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Registering a node that is already focused lets registration listeners see two focused machines at once",
+   "where": "src/store/lifecycle.ts:108 (registerSnapshotNode)",
+   "severity": "medium",
+   "scenario": "With A already focused, register B after calling B.focus.send('focus') before registration. A node.registered listener that serializes truth captures both machines as focused because the existing focus is reconciled only after the event. Deserializing that snapshot rejects the multiple focused nodes.",
+   "size": "function",
+   "cause": "focus reconciliation after registration event",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   },
+   "fix": [
+    "src/store/focus/focus.ts"
+   ]
+  },
+  {
+   "id": "D64",
+   "claim": "A successor policy that reopens the pane being hidden still makes that pane lose focus",
+   "where": "src/store/focus/succession.ts:29 (succeedFocus)",
+   "severity": "medium",
+   "scenario": "A successor policy reopens the departing pane when the hide would remove the last visible pane, and returns null. The pane is visible again when the policy returns, but the store proceeds to blur it and emits a hidden succession event. The same reopen from the earlier lifecycle event preserves focus.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "departure condition is assumed after invoking policy",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "A raw focus handoff can report a pane's blur before its focus",
+   "where": "src/store/focus/focus.ts:145 (observeFocus)",
+   "severity": "medium",
+   "scenario": "Focus A, then call B.focus.send('focus') through the exposed machine. A's blur listener redirects focus to C using store.focusNode. B's nested blur event reaches the store bus before the outer B focus event. A consumer tracking B from node.transitioned ends with B marked focused while truth has B blurred and C focused.",
+   "size": "function",
+   "cause": "previous focus is blurred before the incoming event is delivered",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "A stack created by promoting an existing node loses its declared initial tab",
+   "where": "src/store/container.ts:126 (ensureContainer)",
+   "severity": "medium",
+   "scenario": "Promote a leaf with ensureContainer(id, 'stack', { activeId: first, show: 'dropped' }) and register first and second under it in the same task. The second child becomes active. Creating the same stack directly with registerNode preserves the declared first tab during initial population.",
+   "size": "line",
+   "cause": "promotion skips the initial population marker",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "A release observer that changes the source order makes a single move report the wrong source index",
+   "where": "src/store/move/move-node.ts:80 (moveOne)",
+   "severity": "medium",
+   "scenario": "Start moving A out of source order [A, B]. A synchronous releasing listener calls setChildOrder(source, [B, A]) while A is still a child. The reorder event puts A at 1, then node.moved says it departed from 0. Applying those events to an indexed mirror removes B instead of A.",
+   "size": "function",
+   "cause": "source index captured before an allowed source reorder",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D54"
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "A reorder can apply placement that was validated for one node to a replacement node",
+   "where": "src/store/move/reorder.ts:70 (reorderInParent)",
+   "severity": "medium",
+   "scenario": "Reorder a pinned pane with arrivalPlacement containing a size. A synchronous node.pinnedChanged listener unregisters it and registers a different pane with the same ID and lock.resize. The outer reorder applies the prevalidated size to the replacement, even though the replacement's resize lock would refuse that write.",
+   "fix": [
+    "src/store/store.ts"
+   ],
+   "size": "function",
+   "cause": "observer can replace the node between validation and placement write",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D55"
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "A flush triggered from a pending observer during a reorder can publish a pin at the wrong index",
+   "where": "src/store/move/reorder.ts:64 (reorderInParent)",
+   "severity": "medium",
+   "scenario": "In a throttled store, flush to start clean and reorder a pinned pane from index 0 to index 1. A throttle.pending listener flushes when the parent first goes pending. The parent order is already changed, but the child pin still reads 0 because changePin has yet to run. Subscribers can observe this inconsistent snapshot.",
+   "fix": [
+    "src/store/store.ts"
+   ],
+   "size": "function",
+   "cause": "reorder has no structural flush guard",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D56"
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Bulk child-order replacement publishes the new order before its pinned slots are updated, so subscribers briefly see pins at the wrong index",
+   "where": "src/store/move/reorder.ts:133 (setChildOrder)",
+   "severity": "low",
+   "scenario": "Publish parent P with order [A, B] and A pinned to slot 0, using stagger batch 1. Call `setChildOrder(P, [B, A])`. The first wave can expose [B, A] with A's published pin still 0, until a later wave publishes A. Both records describe the same atomic arrangement and should agree on the slot.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "pin repair is outside the parent's publication group",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D57"
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "Removing or moving a child publishes pins on the remaining siblings that are out of date",
+   "where": "src/store/lifecycle.ts:215 (unregisterNodeInner)",
+   "severity": "medium",
+   "scenario": "In a staggered store with batch 1, publish [A, B] with B pinned at index 1. Unregister A. The deletion and parent's new order publish together, but B's clamped pin is a separate publication, leaving the only child pinned out of range for one wave. Moving A out through either move method has the same gap after source pin clamping.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "the structural publication group omits surviving children whose pins changed",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "A reentrant reorder can give a pane that moved to a new parent a pin index of -1",
+   "where": "src/store/move/reorder.ts:67 (reorderInParent)",
+   "severity": "medium",
+   "scenario": "In a throttled store, pin A in P, flush, and reorder A to another slot in P. A synchronous `throttle.pending` observer for P moves A to Q. The nested move settles A's pin in Q, then the outer reorder queries P for A, gets −1, and writes that value to A's live membership. The pane is left with an invalid pin in Q and the outer event reports a reorder to index −1.",
+   "fix": [
+    "src/store/core.ts"
+   ],
+   "size": "function",
+   "cause": "the reorder resumes against an obsolete parent after a synchronous notification",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D58"
+   }
   }
  ],
  "target": 1600,
@@ -1644,7 +1943,7 @@
   "lines": 2244
  },
  "lines": 1383,
- "reviewAt": "f5bacd3d357eb977397f9906e66063c162e86a68",
+ "reviewAt": "81fc30ff4fd05d89227511aabe86ed9de5eacc1c",
  "fixMoves": [
   {
    "run": 36,
@@ -1672,6 +1971,13 @@
    "after": 8,
    "from": "5727b40309620ccdf78974a58a2c31121973c15d",
    "to": "f5bacd3d357eb977397f9906e66063c162e86a68",
+   "changed": true
+  },
+  {
+   "run": 122,
+   "after": 8,
+   "from": "f5bacd3d357eb977397f9906e66063c162e86a68",
+   "to": "1cce97af3733365b3072c3acfa62b3eeb6044eb2",
    "changed": true
   }
  ],
@@ -1702,6 +2008,15 @@
    "from": "5727b40309620ccdf78974a58a2c31121973c15d",
    "to": "5727b40309620ccdf78974a58a2c31121973c15d",
    "changed": false
+  },
+  {
+   "id": "D15",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "1cce97af3733365b3072c3acfa62b3eeb6044eb2",
+   "to": "81fc30ff4fd05d89227511aabe86ed9de5eacc1c",
+   "changed": true
   }
  ]
 }

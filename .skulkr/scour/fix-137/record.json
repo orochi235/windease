@@ -1,0 +1,123 @@
+{
+ "run": 137,
+ "areas": [
+  {
+   "area": "store_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 6,
+   "batches": [
+    {
+     "n": 1,
+     "on": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+     "defects": [
+      {
+       "id": "D62",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      },
+      {
+       "id": "D66",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      },
+      {
+       "id": "D65",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      },
+      {
+       "id": "D63",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      },
+      {
+       "id": "D64",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D71",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-node.ts",
+        "src/store/move/move-nodes.ts",
+        "src/store/move/settle.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D62",
+       "verdict": "fixed",
+       "line": "[D62] (scour): fixed 49a36c3119 (guided)",
+       "sha": "49a36c3119"
+      },
+      {
+       "id": "D66",
+       "verdict": "fixed",
+       "line": "[D66] (scour): fixed 49a36c3119 (guided)",
+       "sha": "49a36c3119"
+      },
+      {
+       "id": "D65",
+       "verdict": "fixed",
+       "line": "[D65] (scour): fixed 49a36c3119 (guided)",
+       "sha": "49a36c3119"
+      },
+      {
+       "id": "D63",
+       "verdict": "fixed",
+       "line": "[D63] (scour): fixed 49a36c3119 (guided)",
+       "sha": "49a36c3119"
+      },
+      {
+       "id": "D64",
+       "verdict": "fixed",
+       "line": "[D64] (scour): fixed 49a36c3119 (guided)",
+       "sha": "49a36c3119"
+      },
+      {
+       "id": "D71",
+       "verdict": "fixed",
+       "line": "[D71] (scour): fixed 49a36c3119 (guided)",
+       "sha": "49a36c3119"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour137-store_1-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "testFiles": {
+       "failed": 0,
+       "passed": 169,
+       "total": 169
+      },
+      "tip": "49a36c31196efc49067610f0f7202d96ffa8506a"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 4.0037666666666665,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T21:50:40.172Z"
+}
