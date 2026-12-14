@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { PRESETS } from '../src/nuts/strip-scenarios.js';
-import { boxOf, centerOf, expectStill, openStory, settledBox } from './fixtures.js';
+import { boxOf, centerOf, dragMouse, expectStill, openStory, settledBox } from './fixtures.js';
 
 /**
  * Real-software strip layouts driven by a real pointer. Each preset is one
@@ -147,6 +147,9 @@ test.describe('tmux, one pane zoomed', () => {
     page,
   }) => {
     await openPreset(page, 'tmux-zoomed');
+    const status = () =>
+      page.getByTestId('xs-frame').evaluate((el) => getComputedStyle(el, '::after').content);
+    await expect.poll(status).toContain('0:dev*Z');
     const zone = await settledBox(page.locator('[data-node-container="tmux-z"]'));
     await expect
       .poll(async () => {
@@ -157,6 +160,8 @@ test.describe('tmux, one pane zoomed', () => {
     await expect(pane(page, 'tz-shell')).toHaveCount(0);
 
     await page.getByTestId('xs-zoom').selectOption('');
+    await expect.poll(status).toContain('0:dev*');
+    await expect.poll(status).not.toContain('0:dev*Z');
     await expect(pane(page, 'tz-shell')).toHaveCount(1);
     // Saved at 40 and 80 cells, so the shell comes back half the editor's width.
     await expect
@@ -238,6 +243,16 @@ test.describe('firefox tabs reorder by drag', () => {
 });
 
 test.describe('firefox with 100 tabs', () => {
+  test('click moves selection from the current tab', async ({ page }) => {
+    await openPreset(page, 'firefox-100-tabs');
+    const initial = page.getByRole('button', { name: 'Tab 5', exact: true });
+    const clicked = page.getByRole('button', { name: 'Tab 1', exact: true });
+    await expect(initial).toHaveAttribute('aria-pressed', 'true');
+    await clicked.click();
+    await expect(clicked).toHaveAttribute('aria-pressed', 'true');
+    await expect(initial).toHaveAttribute('aria-pressed', 'false');
+  });
+
   test('the tab run overflows into a scrolling frame, and the last tab scrolls into view', async ({
     page,
   }) => {
@@ -254,6 +269,18 @@ test.describe('firefox with 100 tabs', () => {
 });
 
 test.describe('firefox pinned tabs', () => {
+  test('an ordinary tab cannot take a pinned position', async ({ page }) => {
+    await openPreset(page, 'firefox-100-tabs');
+    const first = await settledBox(pane(page, 'pinned-1'));
+    const source = await settledBox(pane(page, 'tab-4'));
+    await dragMouse(page, centerOf(source), { x: first.x + 2, y: centerOf(first).y });
+    const order = () =>
+      page
+        .locator('[data-node-container="firefox"] > [data-node]')
+        .evaluateAll((nodes) => nodes.slice(0, 4).map((node) => node.getAttribute('data-node')));
+    await expect.poll(order).toEqual(['pinned-1', 'pinned-2', 'pinned-3', 'tab-4']);
+  });
+
   test('stay at the start of the strip while the other tabs scroll under them', async ({
     page,
   }) => {

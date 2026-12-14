@@ -1,7 +1,7 @@
 export default { title: 'Exotic / Strip' };
 
 import type { Story } from '@ladle/react';
-import { useMemo, useRef, useSyncExternalStore } from 'react';
+import { createContext, useContext, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { asNodeId, type Node, stripStrategy } from '../../index.js';
 import { type Preset, presetNodes, presetToStore } from '../../nuts/preset.js';
 import { PRESETS } from '../../nuts/strip-scenarios.js';
@@ -24,6 +24,36 @@ const STRATEGIES = { strip: stripStrategy as never };
 
 const titleOf = (node: Node) => String(node.meta?.title ?? node.id);
 
+const FirefoxTabSelection = createContext<{
+  selected: string | undefined;
+  select: (id: string) => void;
+} | null>(null);
+
+function Pane({ node }: { node: Node }) {
+  const tabs = useContext(FirefoxTabSelection);
+  const className = withMetaClass('xs-pane', node);
+  const testId = `xs-pane-${node.id}`;
+  if (tabs) {
+    return (
+      <button
+        type="button"
+        className={className}
+        data-testid={testId}
+        aria-label={titleOf(node)}
+        aria-pressed={tabs.selected === node.id}
+        onClick={() => tabs.select(node.id)}
+      >
+        <span className="xs-pane__title">{titleOf(node)}</span>
+      </button>
+    );
+  }
+  return (
+    <div className={className} data-testid={testId}>
+      <header className="xs-pane__title">{titleOf(node)}</header>
+    </div>
+  );
+}
+
 const chrome: ChromeMap = {
   group: ({ node }) => (
     <Container
@@ -33,11 +63,7 @@ const chrome: ChromeMap = {
       className={withMetaClass('xs-group', node)}
     />
   ),
-  panel: ({ node }) => (
-    <div className={withMetaClass('xs-pane', node)} data-testid={`xs-pane-${node.id}`}>
-      <header className="xs-pane__title">{titleOf(node)}</header>
-    </div>
-  ),
+  panel: Pane,
 };
 
 /** Panes a seam hid under `overshoot: 'hide'`. The handle each one leaves in the row shows it again. */
@@ -56,13 +82,9 @@ function Hidden({ preset }: { preset: Preset }) {
 }
 
 /** The root strip's `zoom`: the pane that fills it while the rest wait, as tmux's prefix-z does. */
-function Zoom({ preset }: { preset: Preset }) {
+function Zoom({ preset, zoomed }: { preset: Preset; zoomed: string }) {
   const store = useStore();
   const rootId = asNodeId(preset.mechanics.id);
-  const zoomed = useSyncExternalStore(
-    (cb) => store.subscribe(cb),
-    () => (store.getNode(rootId)?.container?.config as { zoom?: string } | undefined)?.zoom ?? '',
-  );
   const panes = useSyncExternalStore(
     (cb) => store.subscribe(cb),
     () => store.getNode(rootId)?.container?.childOrder,
@@ -89,24 +111,42 @@ function Zoom({ preset }: { preset: Preset }) {
 function PresetView({ preset }: { preset: Preset }) {
   const store = useMemo(() => presetToStore(preset), [preset]);
   const frameRef = useRef<HTMLDivElement | null>(null);
+  const rootId = asNodeId(preset.mechanics.id);
+  const zoomed = useSyncExternalStore(
+    (cb) => store.subscribe(cb),
+    () => (store.getNode(rootId)?.container?.config as { zoom?: string } | undefined)?.zoom ?? '',
+  );
+  const [selected, select] = useState(
+    () =>
+      Object.entries(preset.data?.nodes ?? {}).find(
+        ([, node]) => node.className === 'ff-initial',
+      )?.[0],
+  );
   return (
     <Provider store={store}>
       <PresetStyle preset={preset} />
       {/* Inert unless the preset's config declares `reorder`. */}
       <DragProvider>
-        <div ref={frameRef} className={`xs-frame ${presetClass(preset)}`} data-testid="xs-frame">
-          <Container
-            parentId={asNodeId(preset.mechanics.id)}
-            chrome={chrome}
-            viewport={preset.viewport}
-            scrollRef={frameRef}
-            affordances
-            className="windease-zone xs-zone"
-          />
-        </div>
+        <FirefoxTabSelection.Provider value={selected === undefined ? null : { selected, select }}>
+          <div
+            ref={frameRef}
+            className={`xs-frame ${presetClass(preset)}`}
+            data-testid="xs-frame"
+            data-xs-zoomed={zoomed ? '' : undefined}
+          >
+            <Container
+              parentId={rootId}
+              chrome={chrome}
+              viewport={preset.viewport}
+              scrollRef={frameRef}
+              affordances
+              className="windease-zone xs-zone"
+            />
+          </div>
+        </FirefoxTabSelection.Provider>
       </DragProvider>
       <Hidden preset={preset} />
-      <Zoom preset={preset} />
+      <Zoom preset={preset} zoomed={zoomed} />
       <PresetCode preset={preset} />
     </Provider>
   );

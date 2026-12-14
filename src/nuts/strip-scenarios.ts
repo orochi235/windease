@@ -56,7 +56,7 @@ const firefoxTab = (i: number): PresetNode => ({ id: `tab-${i}`, meta: { title: 
 /** A tab the user pinned, which Firefox draws icon-sized. */
 const firefoxPinned = (i: number): PresetNode => ({
   id: `pinned-${i}`,
-  placement: { size: { w: 40 }, sticky: true },
+  placement: { size: { w: 40 }, sticky: true, pinned: i - 1 },
   hints: { minSize: w(40), maxSize: w(40) },
   meta: { title: `Pinned ${i}` },
 });
@@ -175,12 +175,13 @@ const TMUX_CSS = `
 const TMUX_ZOOMED_CSS = `
 & { width: fit-content; font: 12px 'DejaVu Sans Mono', Menlo, monospace; }
 &::after {
-  content: '[0] 0:dev*Z';
+  content: '[0] 0:dev*';
   display: block;
   padding: 0 4px;
   background: #00b000;
   color: #000;
 }
+&[data-xs-zoomed]::after { content: '[0] 0:dev*Z'; }
 .xs-zone { background: #000; }
 [data-affordance] { background: #444; }
 .xs-pane { border: 0; background: #000; color: #ccc; font: inherit; }
@@ -215,9 +216,10 @@ const FIREFOX_CSS = `
   color: #15141a;
   font: 12px system-ui, sans-serif;
 }
-.xs-pane.ff-selected { background-color: #fff; }
+.xs-pane[aria-pressed='true'] { background-color: #fff; }
+.xs-pane[aria-pressed] { padding: 0; text-align: start; }
 .xs-pane:hover { background-color: #e0e0e6; }
-.xs-pane__title { padding: 8px 8px; background: none; border: 0; font-weight: normal; }
+.xs-pane__title { display: block; padding: 8px 8px; background: none; border: 0; font-weight: normal; }
 .xs-pane__title::before { content: '◍ '; color: #5b5b66; }
 /* Pinned tabs stay put while the rest scroll under them. */
 [data-node]:has(> .ff-pinned) { background: #f0f0f4; }
@@ -679,7 +681,7 @@ export const PRESETS: Preset[] = [
       'pinned-1': 'ff-pinned',
       'pinned-2': 'ff-pinned',
       'pinned-3': 'ff-pinned',
-      'tab-5': 'ff-selected',
+      'tab-5': 'ff-initial',
     },
   ),
   styled(
@@ -700,7 +702,7 @@ export const PRESETS: Preset[] = [
       data: { children: { 'firefox-few': [1, 2, 3].map(firefoxTab) } },
     },
     FIREFOX_CSS,
-    { 'tab-1': 'ff-selected' },
+    { 'tab-1': 'ff-initial' },
   ),
   styled(
     {

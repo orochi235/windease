@@ -103,6 +103,26 @@ export function getLayoutNodes(store: Store, parentId: NodeId): LayoutNode[] {
   return out;
 }
 
+/** Visible layout items and the preceding visible slot of every hidden child. */
+export function projectContainerChildren(
+  store: Store,
+  parentId: NodeId,
+  natural?: ReadonlyMap<string, Size>,
+  drag?: CollapseDrag,
+): { items: LayoutItem[]; hidden: HiddenItem[] } {
+  const items: LayoutItem[] = [];
+  const hidden: HiddenItem[] = [];
+  for (const child of getPublishedChildren(store, parentId)) {
+    if (child.lifecycle.state === 'hidden') {
+      const placement = child.membership?.placement;
+      hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });
+    }
+    if (child.lifecycle.state !== 'visible') continue;
+    items.push(childToLayoutItem(store, child, drag, natural));
+  }
+  return { items, hidden };
+}
+
 /**
  * Run a LayoutStrategy against the visible children of `parentId`.
  * Returns a LayoutResult keyed by NodeId. State is opaque to this helper;
@@ -128,17 +148,8 @@ export function runStrategyForContainer<TState>(
 ): LayoutResult<NodeId, unknown> {
   const parent = store.getNodeTruth(parentId);
   const config = (parent?.container?.config ?? {}) as Record<string, unknown>;
-  const children = getPublishedChildren(store, parentId);
-  let items: LayoutItem[] = [];
-  const hidden: HiddenItem[] = [];
-  for (const child of children) {
-    if (child.lifecycle.state === 'hidden') {
-      const placement = child.membership?.placement;
-      hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });
-    }
-    if (child.lifecycle.state !== 'visible') continue;
-    items.push(childToLayoutItem(store, child, drag, natural));
-  }
+  const { items: visible, hidden } = projectContainerChildren(store, parentId, natural, drag);
+  let items = visible;
   // A split preview inverts an insert's rule: the group takes the onto-child's
   // slot, so the parent's child count is unchanged, and a same-parent source
   // is one the drop will move *out*. Splicing it in would narrow every slot.

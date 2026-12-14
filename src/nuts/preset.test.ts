@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { createNode } from '../constructors.js';
+import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId } from '../node.js';
+import { Store } from '../store/index.js';
+import { runScenario } from './invariants.js';
 import {
   type Preset,
   presetProperties,
@@ -50,6 +54,40 @@ describe('presets', () => {
     };
     expect(() => presetToStore(dup)).toThrow(/duplicate/);
   });
+
+  it('rejects a data child that repeats the ID of its containing template', () => {
+    const loop: Preset = {
+      ...PRESET,
+      mechanics: { id: 'dock', strategy: 'strip', item: { strategy: 'strip' } },
+      data: { children: { dock: [{ id: 'dock' }] } },
+    };
+    expect(() => presetTree(loop)).toThrow(/duplicate node id dock/);
+  });
+
+  it('leaves a supplied store intact for colliding IDs or children under a leaf', () => {
+    const store = new Store();
+    const existing = asNodeId('already');
+    store.registerNode(createNode({ id: existing }));
+    const invalid = [
+      [{ id: 'ok' }, { id: 'ok' }],
+      [{ id: 'ok' }, { id: 'already' }],
+      [{ id: 'ok' }, { id: 'leaf', children: [{ id: 'child' }] }],
+    ];
+    for (const children of invalid) {
+      expect(() =>
+        presetToStore(
+          {
+            ...PRESET,
+            mechanics: { id: 'new', strategy: 'strip', children },
+          },
+          store,
+        ),
+      ).toThrow();
+      expect(store.getNodeTruth(asNodeId('new'))).toBeUndefined();
+      expect(store.getNodeTruth(asNodeId('ok'))).toBeUndefined();
+      expect(store.getNodeTruth(existing)).toBeDefined();
+    }
+  });
 });
 
 describe('preset container flags', () => {
@@ -83,6 +121,15 @@ describe('preset container flags', () => {
     expect(store.getNode(asNodeId('root'))?.container?.allowsPinning).toBe(false);
     expect(store.getNode(asNodeId('group'))?.container?.autoUnsplit).toBe(true);
     expect(store.getNode(asNodeId('group'))?.container?.allowsPinning).toBe(true);
+  });
+
+  it('leaves a declared child unpinned when the preset disables pinning', () => {
+    const store = presetToStore({
+      ...flagged,
+      mechanics: { ...flagged.mechanics, children: [{ id: 'tool', placement: { pinned: true } }] },
+    });
+    expect(store.getPinnedIndex(asNodeId('tool'))).toBeNull();
+    expect(store.getContainerView(asNodeId('root'))?.childOrder).toEqual(['tool']);
   });
 
   it('unsplits the group when a removal leaves it one child', () => {
@@ -132,9 +179,61 @@ describe('preset state and visibility', () => {
   it('leaves hidden children out of the scenario', () => {
     expect(presetScenario(withState).items.map((i) => i.id)).toEqual(['a']);
   });
+
+  it('loads locked state and visibility before using the declared stack fallback', () => {
+    const store = presetToStore({
+      ...withState,
+      mechanics: {
+        id: 'root',
+        strategy: 'stack',
+        config: { activeId: 'b', fallback: 'next' },
+        lock: { arrange: true },
+        state: { saved: true },
+        children: [{ id: 'a' }, { id: 'b', hidden: true, lock: { hide: true } }, { id: 'c' }],
+      },
+    });
+    const root = asNodeId('root');
+    expect(store.getContainerState(root)).toEqual({ saved: true });
+    expect(store.isLocked(root, 'arrange')).toBe(true);
+    expect(store.getNode(asNodeId('b'))?.lifecycle.state).toBe('hidden');
+    expect(store.isLocked(asNodeId('b'), 'hide')).toBe(true);
+    expect(store.getContainerView(root)?.config).toMatchObject({ activeId: 'c' });
+  });
+
+  it('includes the hidden slot and placement a flat strip needs for reveal', () => {
+    const scenario = presetScenario({
+      ...PRESET,
+      mechanics: {
+        id: 'root',
+        strategy: 'strip',
+        config: { axis: 'x', resizeMode: 'neighbor', overshoot: 'hide' },
+        children: [
+          { id: 'left' },
+          { id: 'hidden', hidden: true, placement: { size: { w: 100 } } },
+          { id: 'right' },
+        ],
+      },
+    });
+    expect(scenario.hidden).toEqual([{ id: 'hidden', before: 1, placement: { size: { w: 100 } } }]);
+    expect(runScenario(stripStrategy, scenario).affordances.some((aff) => aff.reveal)).toBe(true);
+  });
 });
 
 describe('presetProperties', () => {
+  it('reports shares and sticky panes without counting an explicit false lock', () => {
+    const properties = presetProperties({
+      ...PRESET,
+      mechanics: {
+        id: 'root',
+        strategy: 'strip',
+        children: [{ id: 'a', placement: { share: 2, sticky: true }, lock: { resize: false } }],
+      },
+    });
+    expect(properties.map(({ label }) => label)).toEqual(
+      expect.arrayContaining(['placement.share', 'placement.sticky']),
+    );
+    expect(properties.map(({ label }) => label)).not.toContain('Locked');
+  });
   it('reads the viewport, node counts, strategies with config, and features in use', () => {
     expect(presetProperties(PRESET)).toEqual([
       { label: 'Viewport', value: '300 × 200' },
@@ -246,9 +345,38 @@ describe('item templates', () => {
     expect(b?.placement).toEqual({ size: { w: 120 }, pinned: 0 });
     expect(b?.hints).toEqual({ minSize: { w: 8, h: 0 } });
   });
+
+  it('merges partial lock overrides and puts a declared pin in its saved slot', () => {
+    const store = presetToStore({
+      ...panes,
+      mechanics: { ...panes.mechanics, item: { lock: { move: true, resize: true } } },
+      data: {
+        children: {
+          row: [{ id: 'a' }, { id: 'b', placement: { pinned: 0 }, lock: { resize: false } }],
+        },
+      },
+    });
+    const b = asNodeId('b');
+    expect(store.getContainerView(asNodeId('row'))?.childOrder).toEqual(['b', 'fixed', 'a']);
+    expect(store.getPinnedIndex(b)).toBe(0);
+    expect(store.isLocked(b, 'move')).toBe(true);
+    expect(store.isLocked(b, 'resize')).toBe(false);
+  });
 });
 
 describe('styled', () => {
+  it('keeps a class keyed by __proto__ as ordinary preset data', () => {
+    const dressed = styled(
+      {
+        ...PRESET,
+        mechanics: { id: 'root', strategy: 'strip', children: [{ id: '__proto__' }] },
+      },
+      '',
+      { ['__proto__']: 'special' },
+    );
+    expect(Object.hasOwn(dressed.data?.nodes ?? {}, '__proto__')).toBe(true);
+    expect(presetTree(dressed).children?.[0]?.meta).toEqual({ className: 'special' });
+  });
   it('sets data.css and adds class names, changing nothing else in the tree', () => {
     const dressed = styled(PRESET, '.x { color: red; }', { a: 'product-a' });
     expect(dressed.data?.css).toBe('.x { color: red; }');

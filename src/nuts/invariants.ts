@@ -1,4 +1,11 @@
-import type { LayoutItem, LayoutResult, LayoutStrategy, Rect, Size } from '../layout-types.js';
+import type {
+  HiddenItem,
+  LayoutItem,
+  LayoutResult,
+  LayoutStrategy,
+  Rect,
+  Size,
+} from '../layout-types.js';
 
 /**
  * One layout lifted from real software: where it comes from, the container it
@@ -13,6 +20,7 @@ export interface Scenario {
   stress: string;
   container: Size;
   items: LayoutItem[];
+  hidden?: HiddenItem[];
   options: Record<string, unknown>;
   /** Strategy state to lay out with; `initialState` when absent. */
   state?: unknown;
@@ -20,12 +28,13 @@ export interface Scenario {
 
 export function runScenario<TState>(
   strategy: LayoutStrategy<TState, string>,
-  scenario: Pick<Scenario, 'items' | 'container' | 'options' | 'state'>,
+  scenario: Pick<Scenario, 'items' | 'hidden' | 'container' | 'options' | 'state'>,
 ): LayoutResult<string> {
   const state = (scenario.state ??
     strategy.initialState?.(scenario.items, scenario.options)) as TState;
   return strategy.layout({
     items: scenario.items,
+    ...(scenario.hidden ? { hidden: scenario.hidden } : {}),
     container: scenario.container,
     state,
     options: scenario.options,
