@@ -273,7 +273,6 @@ test.describe('unplugged second monitor', () => {
   test('a window dragged past the edge stops there', async ({ page }) => {
     await pick(page, 'unplugged-second-monitor', 'laptop-display');
     const grip = hit(page, 'desktop:drag:mon-terminal');
-    await grip.scrollIntoViewIfNeeded();
     const screen = await settledBox(root(page, 'laptop-display'));
     // Terminal is the front window, pulled back to the bottom-right corner.
     const bar = await settledBox(grip);
