@@ -190,9 +190,9 @@ export function AffordanceLayer({
         const dispatchAtTrack: ContainerLayout['dispatchAffordance'] =
           offsetX === 0 && offsetY === 0
             ? dispatch
-            : (event, written) => {
+            : (event, ...rest) => {
                 if (event.kind !== 'drag' || !event.payload.point) {
-                  dispatch(event, written);
+                  dispatch(event, ...rest);
                   return;
                 }
                 const { x, y } = event.payload.point;
@@ -201,7 +201,7 @@ export function AffordanceLayer({
                     ...event,
                     payload: { ...event.payload, point: { x: x - offsetX, y: y - offsetY } },
                   },
-                  written,
+                  ...rest,
                 );
               };
         const onBuryArmChange = (victim: NodeId | null) => reportArm(aff.id, victim);

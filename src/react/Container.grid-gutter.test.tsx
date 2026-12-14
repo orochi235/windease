@@ -77,7 +77,7 @@ describe('grid gutters in the React layer', () => {
     expect(dispatch).toHaveBeenCalledWith({
       affordanceId: 'track-x-0',
       kind: 'drag',
-      payload: { dx: 1, dy: 0, point: { x: 101, y: 5 } },
+      payload: { dx: 1, dy: 0, point: { x: 101, y: 5 }, grabOffset: { x: 0, y: -10 } },
     });
   });
   it('reports the span in cells through ARIA', () => {

@@ -169,23 +169,27 @@ it('leaves the exposed seam between two frozen cells', () => {
   );
 });
 
-it('forwards a custom sticky seam drag in unscrolled coordinates', () => {
+it('forwards a custom sticky seam drag with its write set and unscrolled coordinates', () => {
   const dispatch = vi.fn();
+  const written = new Set([asNodeId('pane')]);
   const { getByRole } = render(
     <AffordanceLayer
       render={({ affordance, dispatch }) => (
         <button
           type="button"
           onClick={() => {
-            dispatch({
-              affordanceId: affordance.id,
-              kind: 'drag',
-              payload: {
-                dx: 2,
-                point: { x: affordance.rect.x + affordance.rect.w / 2 + 2, y: 20 },
-                grabOffset: { x: 0, y: 0 },
+            dispatch(
+              {
+                affordanceId: affordance.id,
+                kind: 'drag',
+                payload: {
+                  dx: 2,
+                  point: { x: affordance.rect.x + affordance.rect.w / 2 + 2, y: 20 },
+                  grabOffset: { x: 0, y: 0 },
+                },
               },
-            });
+              written,
+            );
           }}
         >
           Move seam
@@ -209,11 +213,14 @@ it('forwards a custom sticky seam drag in unscrolled coordinates', () => {
     />,
   );
   fireEvent.click(getByRole('button', { name: 'Move seam' }));
-  expect(dispatch).toHaveBeenCalledWith({
-    affordanceId: 'resize-x-sticky',
-    kind: 'drag',
-    payload: { dx: 2, point: { x: 102, y: 20 }, grabOffset: { x: 0, y: 0 } },
-  });
+  expect(dispatch).toHaveBeenCalledWith(
+    {
+      affordanceId: 'resize-x-sticky',
+      kind: 'drag',
+      payload: { dx: 2, point: { x: 102, y: 20 }, grabOffset: { x: 0, y: 0 } },
+    },
+    written,
+  );
 });
 
 describe('<Container> sticky placements', () => {

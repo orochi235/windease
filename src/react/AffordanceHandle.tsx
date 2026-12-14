@@ -93,7 +93,11 @@ export function AffordanceHandle({
     }
   }, [hides, store, affordance]);
   const dispatch = useCallback<ContainerLayout['dispatchAffordance']>(
-    (event) => dispatchAffordance(event, captured.current?.written),
+    (event) => {
+      const written = captured.current?.written;
+      if (written) dispatchAffordance(event, written);
+      else dispatchAffordance(event);
+    },
     [dispatchAffordance],
   );
 

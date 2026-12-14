@@ -601,6 +601,7 @@ function StoreContainer({
               id={id}
               widthByContent={sizing?.w === 'content'}
               observe={sizing ? layout.observeNatural : undefined}
+              markContainer={sizing !== undefined}
             >
               <NodeRenderer id={id} chrome={chrome} />
             </MeasuredContent>
