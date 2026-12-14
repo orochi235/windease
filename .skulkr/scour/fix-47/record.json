@@ -1,0 +1,199 @@
+{
+ "run": 47,
+ "areas": [
+  {
+   "area": "layout.desktop",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 11,
+   "batches": [
+    {
+     "n": 1,
+     "on": "dd80249517d22edd725d514c67618ccd8be27799",
+     "defects": [
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts",
+        "src/layout/desktop/strategy.ts",
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts",
+        "src/layout/desktop/place.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/place.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/place.ts",
+        "src/layout/desktop/strategy.ts",
+        "src/layout/desktop/layout.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts",
+        "src/layout/desktop/layout.ts",
+        "src/layout/desktop/resize.ts",
+        "src/layout/desktop/place.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts",
+        "src/layout/desktop/place.ts"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/place.ts",
+        "src/layout/forward.ts",
+        "src/layout/desktop/strategy.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/layout/stack.ts",
+        "src/layout-types.ts",
+        "src/layout/desktop/mirror.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/mirror.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/mirror.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] (scour): fixed a5f3115c8a (guided)",
+       "sha": "a5f3115c8a"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed a5f3115c8a (guided)",
+       "sha": "a5f3115c8a"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] (scour): fixed a5f3115c8a (guided)",
+       "sha": "a5f3115c8a"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] (scour): fixed a5f3115c8a (guided)",
+       "sha": "a5f3115c8a"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] (scour): fixed a5f3115c8a (guided)",
+       "sha": "a5f3115c8a"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] (scour): fixed a5f3115c8a (guided)",
+       "sha": "a5f3115c8a"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] (scour): fixed a5f3115c8a (guided)",
+       "sha": "a5f3115c8a"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed a5f3115c8a (guided)",
+       "sha": "a5f3115c8a"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] (scour): fixed a5f3115c8a (guided)",
+       "sha": "a5f3115c8a"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] (scour): fixed a5f3115c8a (guided)",
+       "sha": "a5f3115c8a"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] (scour): fixed a5f3115c8a (guided)",
+       "sha": "a5f3115c8a"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour47-layout.desktop-b1",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "testFiles": {
+       "failed": 0,
+       "passed": 130,
+       "total": 130
+      },
+      "tip": "a5f3115c8addac13bfcbacdc23d1a62d34521db9"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 3.8420833333333335,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "dd80249517d22edd725d514c67618ccd8be27799",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T15:30:15.543Z"
+}

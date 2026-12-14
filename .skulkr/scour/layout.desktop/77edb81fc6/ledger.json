@@ -1,0 +1,795 @@
+{
+ "area": "layout.desktop",
+ "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+ "files": [
+  "src/layout/desktop/config.ts",
+  "src/layout/desktop/dispatch.ts",
+  "src/layout/desktop/index.ts",
+  "src/layout/desktop/layout.ts",
+  "src/layout/desktop/mirror.ts",
+  "src/layout/desktop/place.ts",
+  "src/layout/desktop/resize.ts",
+  "src/layout/desktop/strategy.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.60829,
+   "minutes": 2.9746333333333332,
+   "at": "2026-12-14T13:42:16.166Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.4665488,
+   "minutes": 1.86995,
+   "at": "2026-12-14T13:44:08.473Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.47329240000000006,
+   "minutes": 2.28905,
+   "at": "2026-12-14T13:46:25.955Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "East and south resizing can move the opposite edge of a clamped window",
+   "where": "src/layout/desktop.ts:504 (resizeWindow)",
+   "severity": "medium",
+   "scenario": "A 200 px wide window stored at x=350 shows at x=200 on a 400 px desktop with `clamp: 'all'`. Drag its east edge 50 px left. The resize saves width 150 and leaves stored x=350, so the next layout moves the window to x=250 and keeps the east edge at x=400. The west edge should stay at x=200 and the east edge should follow the pointer to x=350.",
+   "size": "function",
+   "cause": "resize persists size against the old requested origin",
+   "confidence": "sure",
+   "fix": [
+    "src/layout/desktop.ts"
+   ],
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D6",
+    "sightings": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D2",
+   "claim": "A zero minimum lets edge resizing make the window unplaced",
+   "where": "src/layout/desktop.ts:203 (edgeRange)",
+   "severity": "medium",
+   "scenario": "Move a pane with `minSize: { w: 0, h: 40 }` to a resizable desktop and drag its east edge to its west edge. Zero on an unconstrained axis is used by the pane in `src/react/palette-dock.test.tsx`. The desktop writes width zero, then its size reader marks the pane unplaced and removes every handle that could grow it again. The resize floor should agree with the smallest size desktop can place.",
+   "size": "line",
+   "cause": "resize permits a size the layout rejects",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D7",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Desktop drops the live pointer before laying out its icon layer",
+   "where": "src/layout/desktop.ts:560 (compose)",
+   "severity": "medium",
+   "scenario": "Wrap `warp(stripStrategy, [swell({ reach: 150, gain: 1.18 })])` in desktop and hover an icon using the host's pointer input. The icon never swells because the wrapper drops `pointer` before invoking the inner layout. It should pass the pointer through in the icon layer's coordinate frame, including when using the inner preview path.",
+   "size": "function",
+   "cause": "inner layout input omits the live pointer",
+   "confidence": "sure",
+   "fix": [
+    "src/layout/desktop.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D11",
+    "sightings": [
+     1,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Mirroring the icon layer leaves sticky icons attached to the wrong edge",
+   "where": "src/layout/desktop.ts:322 (flipResult)",
+   "severity": "medium",
+   "scenario": "Put a grid with a sticky first row under desktop with `iconFrom: 'bottom-left'` and scroll enough to bring additional icon rows into view above it. The original top row is now at the bottom, but its sticky inset still uses the leading edge, so scrolling cannot hold it at the mirrored bottom edge. Sticky seam insets are likewise copied without changing the edge they attach to.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/layout/sticky.ts",
+    "src/layout/desktop.ts"
+   ],
+   "size": "design",
+   "cause": "geometry is reflected while sticky edge semantics are passed through",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D12",
+    "sightings": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Inner icon depth can put an icon above a desktop window",
+   "where": "src/layout/desktop.ts:578 (compose)",
+   "severity": "medium",
+   "scenario": "Wrap a grid that gives its sticky corner icon z=4, then overlap that icon with a single desktop window. Desktop copies the icon's z=4 and gives the window z=1. A host stacking the returned rectangles ends up drawing the icon over the window, contrary to the desktop's icon-layer contract.",
+   "size": "function",
+   "cause": "unbounded inner depths enter the desktop window stack",
+   "confidence": "sure",
+   "fix": [
+    "src/layout/desktop.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D13",
+    "sightings": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Iconifying a window drops its hide lock from strip seam policy",
+   "where": "src/layout/desktop.ts:371 (layers)",
+   "severity": "low",
+   "scenario": "Minimize a hide-locked window to an icon alongside another icon in an inner strip configured with neighbor resizing and `overshoot: 'hide'`. The projected icon lacks the lock, so the strip offers the protected icon as a hide target when the seam overshoots. Its seam should clamp on that side without arming a hide.",
+   "size": "line",
+   "cause": "icon projection discards node locks",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D14",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "The icon layer writes its page assignment to arriving desktop windows",
+   "where": "src/layout/desktop.ts:529 (desktopStrategy)",
+   "severity": "low",
+   "scenario": "Move a regular window carrying `placement.page: 2` into `desktopStrategy(pageStrategy(gridStrategy))`. The forwarded page hook sees the icons in `items` but the regular window in `ids`, so it rewrites the window's page to the icon page. Landing should forward only arrivals placed by the icon layer.",
+   "size": "function",
+   "cause": "arrival IDs bypass the icon filter",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D15",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "A full icon layer can reject an unrelated desktop window drop",
+   "where": "src/layout/desktop.ts:529 (desktopStrategy)",
+   "severity": "medium",
+   "scenario": "Configure an inner grid with `maxItems: 1` and minimize two windows into icons. Drag a regular window in from another container. The grid rejects the two existing icons, and desktop uses that answer to reject the window drop even though its window layer could place the new window without requiring another icon slot.",
+   "size": "function",
+   "cause": "icon capacity gates arrivals in the window layer",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D16",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Resizing a minimized icon can resize the underlying window instead",
+   "where": "src/layout/desktop.ts:371 (layers)",
+   "severity": "medium",
+   "scenario": "Wrap a resizable strip with desktop and minimize a window into the icon row. The strip's resize affordance updates the window's real `placement.size`, but the next icon layout discards that size and uses the configured icon size again. Restoring the window reveals the unintended size change. The equivalent grid span handle writes a span the icon projection also discards.",
+   "size": "design",
+   "cause": "forwarded affordances mutate placement fields that the icon projection hides",
+   "confidence": "sure",
+   "fix": [
+    "src/layout/desktop.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D18",
+    "sightings": [
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Resizing a grid track in the nested icon config writes to the wrong config bag",
+   "where": "src/layout/desktop.ts:683 (desktopStrategy.dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "Use `desktopStrategy(gridStrategy)` with resizable pixel tracks under `config.inner`. Drag a track seam. Grid receives the nested options but writes `tracks` to the desktop's top-level config. The desktop continues reading the original nested tracks, so the seam stays put.",
+   "fix": [
+    "src/layout/forward.ts",
+    "src/layout/grid.ts",
+    "src/layout/desktop.ts"
+   ],
+   "size": "design",
+   "cause": "forwarding translates config reads but leaves writes addressed to the outer container",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D19",
+    "sightings": [
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "A regular window can reserve a phantom icon cell during a drop preview",
+   "where": "src/layout/desktop.ts:572 (desktopStrategy compose)",
+   "severity": "medium",
+   "scenario": "Enable cell drops on a desktop wrapping grid and drag a regular window over a free icon cell. The window stays in the desktop window layer, but the wrapper still gives the grid the cell preview. Grid constructs a synthetic item for the missing source ID. The desktop overwrites that rect with the window rect, but the icon pass has still reserved a cell and can report overflow or suppress its resize handles for a preview that does not apply to it.",
+   "size": "function",
+   "cause": "the icon pass receives a cell preview for a source owned by the window pass",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D20",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Minimizing can remove the only restore control",
+   "where": "src/layout/desktop.ts:586 (desktopStrategy compose)",
+   "severity": "medium",
+   "scenario": "Wrap a grid with `maxItems: 1`, occupy its slot with an icon, and minimize a normal window using `minimize: 'icon'`. It is removed from the window layer, the full grid returns it unplaced, and no restore affordance is emitted. Using the built-in controls alone, the user cannot get the window back.",
+   "size": "function",
+   "cause": "iconification commits before accounting for whether the icon layer can display a restore target",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D21",
+    "sightings": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Move-locked windows advertise left and top resize ranges that cannot be used",
+   "where": "src/layout/desktop.ts:263 (resizeAffordances)",
+   "severity": "low",
+   "scenario": "Enable desktop resizing and set `lock.move` on an otherwise resizable window. Its west and north handles still advertise a live range and receive keyboard focus, but dispatch refuses every change on those edges. The handles should report the same permitted travel as dispatch.",
+   "size": "function",
+   "cause": "range generation ignores the move lock applied during dispatch",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D22",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "The outer desktop intercepts affordance controls that belong to a nested inner desktop",
+   "where": "src/layout/desktop.ts:144 (isOwnAffordance)",
+   "severity": "low",
+   "scenario": "Use desktopStrategy(desktopStrategy()) with outer minimize: 'icon' and inner controls: ['zoom']. A minimized outer window reaches the inner desktop as a shaded window and gets a zoom button. Clicking it routes to the outer desktop, which cannot find a shown window for that id because it is in the icon layer. The handler for the layer that drew the button should receive the click.",
+   "size": "design",
+   "cause": "affordance ownership is based on a shared prefix",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D23",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Mirroring a strip seam can arm the wrong pane for destruction",
+   "where": "src/layout/desktop.ts:305 (flipAffordance)",
+   "severity": "high",
+   "scenario": "Put two disk icons in a resizable horizontal strip with `resizeMode: 'neighbor'`, `overshoot: 'destroy'`, and `iconFrom: 'top-right'`. Drag the seam through the left-hand disk's minimum → the displayed bounds reverse, but the bury targets still name the original ends. The React gesture uses the displayed direction and can arm and destroy the right-hand disk instead.",
+   "fix": [
+    "src/layout/desktop.ts"
+   ],
+   "size": "function",
+   "cause": "mirrored affordance preserves unmirrored bury targets",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D25",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "An icon strip can hide an icon without drawing its reveal handle",
+   "where": "src/layout/desktop.ts:560 (compose)",
+   "severity": "medium",
+   "scenario": "Use a strip icon layer with `resizeMode: 'neighbor'` and `overshoot: 'hide'`. Overshoot a seam to hide a disk → the strip's reveal pass receives no hidden items from desktop, so the user gets no reveal handle for the icon even though the host supplies the hidden child to desktop. A standalone strip emits it.",
+   "fix": [
+    "src/layout/desktop.ts",
+    "src/layout/forward.ts"
+   ],
+   "size": "function",
+   "cause": "inner layout input omits hidden children",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D26",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "A flat icon overflow option works but is diagnosed as invalid",
+   "where": "src/layout/desktop.ts:657 (desktopStrategy)",
+   "severity": "low",
+   "scenario": "Configure `desktopStrategy(columnStrategy)` with the supported flat form `{ overflowMode: 'unplaced' }` to bound icons → column receives and honors it, but desktop's field spec replaces the inner field and reports that the value must be `'clip'` or `'scroll'`.",
+   "fix": [
+    "src/layout/desktop.ts",
+    "src/layout/inner-config.ts"
+   ],
+   "size": "design",
+   "cause": "flat config field collision replaces the inner validator",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.column-desktop",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D27",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "A minimized window with no icon slot changes where other windows resize and restore",
+   "where": "src/layout/desktop/dispatch.ts:41 (resizeWindow), src/layout/desktop/dispatch.ts:100 (dispatchDesktop)",
+   "severity": "medium",
+   "scenario": "On a desktop with `minimize: 'icon'` and a one-slot icon layer, put a permanent icon first, then a minimized window with no saved coordinates, then a normal unpositioned window. Layout shades the minimized window at (0,0) and cascades the normal window to (24,24). Drag the normal window's west edge 10px right. Dispatch omits the shaded sibling, sees the normal window at x=0, and writes x=10 instead of x=34. Zooming and restoring the same normal window also saves (0,0) instead of its visible (24,24).",
+   "fix": [
+    "src/layout/desktop/layout.ts",
+    "src/layout/desktop/strategy.ts",
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "design",
+   "cause": "gesture geometry omits icon-layer fallback windows",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Shrinking a wrapped cascade window can move it to a different slot",
+   "where": "src/layout/desktop/dispatch.ts:77 (resizeWindow)",
+   "severity": "medium",
+   "scenario": "In a 300px-wide desktop with wrap and resize enabled, put a 260px-wide unpositioned window first and a 290px-wide unpositioned window second. The second wraps to x=0 because it cannot fit at x=24. Shrink its east edge by 20px. Only the size is saved, so the smaller window now fits at x=24 and moves on both axes. Its west edge should stay at x=0.",
+   "size": "function",
+   "cause": "east and south resize leave the cascade position implicit",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/layout/desktop/dispatch.ts",
+    "src/layout/desktop/place.ts"
+   ]
+  },
+  {
+   "id": "D20",
+   "claim": "Icons arriving through ContainerHost never reach the wrapped strategy's landing hook",
+   "where": "src/layout/desktop/strategy.ts:129 (desktopStrategy.land)",
+   "severity": "medium",
+   "scenario": "Wrap an assigned page strategy in a desktop and show page 0. Move an icon carrying page 1 from another parent into the desktop. ContainerHost deliberately excludes the arrivals from the landing hook's items. Desktop intersects the arriving IDs with the icons in those items, drops the incoming icon, and never calls the page hook to put it on page 0. The icon retains its old parent's page assignment.",
+   "size": "function",
+   "cause": "arriving IDs are classified against the pre-arrival item list",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "A minimized window keeps its old grid span, which blocks valid cell drops on the icon layer",
+   "where": "src/layout/desktop/strategy.ts:145 (desktopStrategy.cellAt)",
+   "severity": "medium",
+   "scenario": "Drag a minimized window from another container into a desktop with a three-column grid icon layer. It carries `span: { cols: 2 }` from its previous grid. Aim for column 0 with column 1 already occupied. Desktop projects minimized windows as single-cell icons by stripping their span, but forwards the incoming insertItem unchanged to grid's cell hit-test. Grid refuses the otherwise free target cell because the original span overlaps column 1.",
+   "fix": [
+    "src/layout/desktop/place.ts",
+    "src/layout/forward.ts",
+    "src/layout/desktop/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "incoming drop item bypasses the icon projection",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Mirroring drops a stepped seam's pointer grab offset",
+   "where": "src/layout/desktop/mirror.ts:101 (flipEvent)",
+   "severity": "medium",
+   "scenario": "Use a horizontal strip with `step: 8` for a top-right icon layer and grab a seam 5px away from its center in the padded hit area. The React handle supplies grabOffset so strip can round the seam center to the nearest step. Desktop mirrors the point but drops the offset. The seam can jump by a whole step while barely moving the pointer. Forwarding the offset with its mirrored axis negated keeps the seam under the original grab.",
+   "size": "function",
+   "cause": "mirrored payload is rebuilt from only deltas and point",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/layout/desktop/mirror.ts"
+   ]
+  },
+  {
+   "id": "D23",
+   "claim": "Mirrored gestures leave the layout pointer in unmirrored desktop coordinates",
+   "where": "src/layout/desktop/mirror.ts:108 (flipEvent)",
+   "severity": "medium",
+   "scenario": "Use a pointer-dependent warp around a resizable strip as a top-right icon layer. The desktop mirrors the layout pointer to draw the warped seam. On a subsequent drag, warp uses event.layoutPointer to invert the gesture but receives the original desktop point. It can invert through a different deformation from the one that drew the handle, giving the strip the wrong delta or point.",
+   "size": "function",
+   "cause": "event layoutPointer bypasses the coordinate transform",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/layout/desktop/mirror.ts"
+   ]
+  },
+  {
+   "id": "D24",
+   "claim": "Mirroring a stack moves its body but leaves its tab coordinates unmirrored",
+   "where": "src/layout/desktop/mirror.ts:82 (flipResult)",
+   "severity": "medium",
+   "scenario": "Wrap a stack with a 30px top tab band in a 300px-high desktop with `iconFrom: 'bottom-left'`. The mirrored stack body occupies y=0 through y=270. The stack's bandY channel still says y=0, so a host following the documented channel draws its tab strip over the body instead of at y=270. Stacked tab rects have the same mismatch.",
+   "fix": [
+    "src/layout/stack.ts",
+    "src/layout-types.ts",
+    "src/layout/desktop/mirror.ts"
+   ],
+   "size": "design",
+   "cause": "geometry carried as channels has no mirror transform",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "A west-edge resize can move the east edge of an oversized clamped window",
+   "where": "src/layout/desktop/resize.ts:42 (edgeRange)",
+   "severity": "medium",
+   "scenario": "Show a 400px-wide window in a 300px-wide desktop with `clamp: 'all'`. The window is pinned at x=0. The west handle advertises positive travel and accepts a 20px drag. Dispatch saves x=20 and width=380, but layout clamps x back to 0. The grabbed edge stays put while the opposite edge moves from x=400 to x=380. The advertised range and resize result need to agree with where the window can actually be placed.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts",
+    "src/layout/desktop/layout.ts",
+    "src/layout/desktop/resize.ts",
+    "src/layout/desktop/place.ts"
+   ],
+   "size": "design",
+   "cause": "edge bounds omit the clamp applied to the resulting window",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Under the default strip, a minimized window becomes a zero-width icon and disappears",
+   "where": "src/layout/desktop/place.ts:59 (layers), src/layout/desktop/layout.ts:93 (composeDesktop)",
+   "severity": "medium",
+   "scenario": "Use `desktopStrategy(stripStrategy)` with `minimize: 'icon'` and a minimize control. Minimize the only window. Desktop supplies the configured 64px icon width only as a natural measurement, with no sizing hint. The default horizontal strip ignores that measurement and assigns the icon width zero. Desktop counts the zero-width placement as an icon slot and draws a zero-width restore button instead of a visible icon or shaded window.",
+   "size": "function",
+   "cause": "icon projection supplies size only through the measurement field",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Resizing a window that has lock.move can still move the window",
+   "where": "src/layout/desktop/dispatch.ts:80 (resizeWindow)",
+   "severity": "medium",
+   "scenario": "With clamp set to `all`, a move-locked window stored at x=400 can be displayed at x=300 after its viewport shrinks. Dragging its south edge writes x=300 to placement despite changing only height. When the viewport grows again, the window stays at x=300 instead of recovering its locked x=400.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "clamp compensation bypasses the move lock",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "A cell drop on the minimized-icon layer shows the target cell in the preview but loses it once the drop commits",
+   "where": "src/layout/desktop/place.ts:66 (layers)",
+   "severity": "medium",
+   "scenario": "Drop a minimized window with no span into an empty non-leading cell of a desktop grid with cell drops enabled. Grid preview assigns the requested cell and the drop commits that cell to placement. The next desktop layout deletes cell from the projected icon, so the window jumps to the first available cell.",
+   "fix": [
+    "src/layout/desktop/place.ts",
+    "src/layout/desktop/strategy.ts",
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "design",
+   "cause": "cell drops are exposed for icons whose committed cell is discarded",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Resizing from the north edge moves the opposite (south) edge when the title band clamps the window",
+   "where": "src/layout/desktop/resize.ts:62 (edgeRange)",
+   "severity": "medium",
+   "scenario": "With clamp 'bar', handleSize 22 and a 300px-high desktop, a window at y=270 with height 100 shows down to y=370. Drag the north edge down 30px. Dispatch computes y=300 and height 70, but layout clamps y to 278. The handle stops early and the south edge jumps to y=348 even though the gesture only moved the north edge.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts",
+    "src/layout/desktop/place.ts"
+   ],
+   "size": "function",
+   "cause": "resize bounds omit the reachable title-band position",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "carried": {
+  "area": "layout.column-desktop",
+  "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.337276,
+    "minutes": 2.29895,
+    "at": "2026-12-14T02:04:54.235Z",
+    "findings": 16
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.5361704,
+    "minutes": 2.9234,
+    "at": "2026-12-14T02:07:49.699Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 15
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.44259479999999995,
+    "minutes": 2.071416666666667,
+    "at": "2026-12-14T02:09:54.042Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.5033496000000001,
+    "minutes": 2.5215833333333335,
+    "at": "2026-12-14T02:12:25.407Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 16
+   }
+  ],
+  "after": 4,
+  "lines": 1642
+ },
+ "lines": 952
+}

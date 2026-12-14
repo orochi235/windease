@@ -1,0 +1,66 @@
+# layout.desktop: saturation
+
+Repeated blind reviews of the area `layout.desktop` (8 files, 952 lines) at the frozen commit
+`77edb81fc6`, with no fixes between them, from `codex`.
+Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
+defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
+finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
+Stopped: the next occasion's chance of a new finding is under 20% (18.9%). The next defect should cost about $0.20. `skulkr scour report layout.desktop` rewrites this file from the ledger.
+
+## Yield by occasion
+
+The estimates on each row are Chao2 over every occasion up to it. "Unseen" is the estimated number of defects no
+occasion has found; "next-new" is the chance the next occasion's finding is one of them. "$/defect" is what every
+occasion up to the row has cost, divided by the distinct defects found so far.
+
+|   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
+|----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
+|   1 | codex  |       10 |   9 |       10 |  10 |   0 |          – |      – |        – | $0.61 |    $0.06 |     3.0 |
+|   2 | codex  |        9 |   2 |       12 |   5 |   7 |       12.9 |    0.9 |     6.9% | $0.47 |    $0.09 |     1.9 |
+|   3 | codex  |        7 |   1 |       13 |   5 |   3 |       15.8 |    2.8 |    12.0% | $0.47 |    $0.12 |     2.3 |
+
+## Estimates
+
+Chao2 over one source is a floor for what that reviewer can find: its reviews resemble each other, so it misses
+the same things every time. Chapman between two sources is better while they find different kinds of defect.
+
+| over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
+|-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
+| codex       | Chao2     |         7 |       29 |       38.1 |    9.1 |    18.9% |       – |
+| all sources | Chao2     |         7 |       29 |        3.0 |    9.1 |    18.9% |       – |
+
+## Defects
+
+Each source's column counts the occasions that found the defect.
+
+| id  | defect                                                                                                          | where                                                                                                  | first | codex | severity |
+|-----|-----------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|------:|------:|----------|
+| D1  | East and south resizing can move the opposite edge of a clamped window                                          | src/layout/desktop.ts:504 (resizeWindow)                                                               |     1 |     1 | medium   |
+| D2  | A zero minimum lets edge resizing make the window unplaced                                                      | src/layout/desktop.ts:203 (edgeRange)                                                                  |     – |     0 | medium   |
+| D3  | Desktop drops the live pointer before laying out its icon layer                                                 | src/layout/desktop.ts:560 (compose)                                                                    |     – |     0 | medium   |
+| D4  | Mirroring the icon layer leaves sticky icons attached to the wrong edge                                         | src/layout/desktop.ts:322 (flipResult)                                                                 |     – |     0 | medium   |
+| D5  | Inner icon depth can put an icon above a desktop window                                                         | src/layout/desktop.ts:578 (compose)                                                                    |     – |     0 | medium   |
+| D6  | Iconifying a window drops its hide lock from strip seam policy                                                  | src/layout/desktop.ts:371 (layers)                                                                     |     – |     0 | low      |
+| D7  | The icon layer writes its page assignment to arriving desktop windows                                           | src/layout/desktop.ts:529 (desktopStrategy)                                                            |     – |     0 | low      |
+| D8  | A full icon layer can reject an unrelated desktop window drop                                                   | src/layout/desktop.ts:529 (desktopStrategy)                                                            |     – |     0 | medium   |
+| D9  | Resizing a minimized icon can resize the underlying window instead                                              | src/layout/desktop.ts:371 (layers)                                                                     |     – |     0 | medium   |
+| D10 | Resizing a grid track in the nested icon config writes to the wrong config bag                                  | src/layout/desktop.ts:683 (desktopStrategy.dispatchAffordance)                                         |     – |     0 | medium   |
+| D11 | A regular window can reserve a phantom icon cell during a drop preview                                          | src/layout/desktop.ts:572 (desktopStrategy compose)                                                    |     – |     0 | medium   |
+| D12 | Minimizing can remove the only restore control                                                                  | src/layout/desktop.ts:586 (desktopStrategy compose)                                                    |     – |     0 | medium   |
+| D13 | Move-locked windows advertise left and top resize ranges that cannot be used                                    | src/layout/desktop.ts:263 (resizeAffordances)                                                          |     – |     0 | low      |
+| D14 | The outer desktop intercepts affordance controls that belong to a nested inner desktop                          | src/layout/desktop.ts:144 (isOwnAffordance)                                                            |     – |     0 | low      |
+| D15 | Mirroring a strip seam can arm the wrong pane for destruction                                                   | src/layout/desktop.ts:305 (flipAffordance)                                                             |     – |     0 | high     |
+| D16 | An icon strip can hide an icon without drawing its reveal handle                                                | src/layout/desktop.ts:560 (compose)                                                                    |     – |     0 | medium   |
+| D17 | A flat icon overflow option works but is diagnosed as invalid                                                   | src/layout/desktop.ts:657 (desktopStrategy)                                                            |     – |     0 | low      |
+| D18 | A minimized window with no icon slot changes where other windows resize and restore                             | src/layout/desktop/dispatch.ts:41 (resizeWindow), src/layout/desktop/dispatch.ts:100 (dispatchDesktop) |     1 |     3 | medium   |
+| D19 | Shrinking a wrapped cascade window can move it to a different slot                                              | src/layout/desktop/dispatch.ts:77 (resizeWindow)                                                       |     1 |     3 | medium   |
+| D20 | Icons arriving through ContainerHost never reach the wrapped strategy's landing hook                            | src/layout/desktop/strategy.ts:129 (desktopStrategy.land)                                              |     1 |     1 | medium   |
+| D21 | A minimized window keeps its old grid span, which blocks valid cell drops on the icon layer                     | src/layout/desktop/strategy.ts:145 (desktopStrategy.cellAt)                                            |     1 |     2 | medium   |
+| D22 | Mirroring drops a stepped seam's pointer grab offset                                                            | src/layout/desktop/mirror.ts:101 (flipEvent)                                                           |     1 |     3 | medium   |
+| D23 | Mirrored gestures leave the layout pointer in unmirrored desktop coordinates                                    | src/layout/desktop/mirror.ts:108 (flipEvent)                                                           |     1 |     3 | medium   |
+| D24 | Mirroring a stack moves its body but leaves its tab coordinates unmirrored                                      | src/layout/desktop/mirror.ts:82 (flipResult)                                                           |     1 |     3 | medium   |
+| D25 | A west-edge resize can move the east edge of an oversized clamped window                                        | src/layout/desktop/resize.ts:42 (edgeRange)                                                            |     1 |     2 | medium   |
+| D26 | Under the default strip, a minimized window becomes a zero-width icon and disappears                            | src/layout/desktop/place.ts:59 (layers), src/layout/desktop/layout.ts:93 (composeDesktop)              |     1 |     1 | medium   |
+| D27 | Resizing a window that has lock.move can still move the window                                                  | src/layout/desktop/dispatch.ts:80 (resizeWindow)                                                       |     2 |     1 | medium   |
+| D28 | A cell drop on the minimized-icon layer shows the target cell in the preview but loses it once the drop commits | src/layout/desktop/place.ts:66 (layers)                                                                |     2 |     2 | medium   |
+| D29 | Resizing from the north edge moves the opposite (south) edge when the title band clamps the window              | src/layout/desktop/resize.ts:62 (edgeRange)                                                            |     3 |     1 | medium   |
