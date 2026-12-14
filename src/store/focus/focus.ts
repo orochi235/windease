@@ -1,4 +1,5 @@
 import { CapabilityMissingError } from '../../errors.js';
+import { shownChildren } from '../../focus/strategy-visibility.js';
 import { observeTransitions } from '../../fsm.js';
 import type { FocusEvent } from '../../machines/focus.js';
 import type { Node, NodeId } from '../../node.js';
@@ -19,7 +20,7 @@ import type { MutateOptions } from '../options.js';
 import { getPinnedIndex } from '../reads.js';
 import { rememberFocus } from './succession.js';
 
-export function focusNode(c: StoreCore, id: NodeId): void {
+export function focusNode(c: StoreCore, id: NodeId, departing?: NodeId): void {
   const target = requireNode(c, id);
   if (!target.focus) {
     throw new CapabilityMissingError(id, 'focus', 'focusNode');
@@ -38,7 +39,7 @@ export function focusNode(c: StoreCore, id: NodeId): void {
       if (childId !== id && !isDescendantOf(c, id, childId)) continue;
       const mode = configKey(c.nodes.get(parentId)?.container?.config, 'raise');
       if ((mode === 'focus' || mode === 'click') && !c.store.isLocked(parentId, 'arrange')) {
-        raiseIn(c, parentId, childId);
+        raiseIn(c, parentId, childId, departing);
       }
     }
   }, 'raise');
@@ -88,16 +89,21 @@ export function raise(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
   raiseIn(c, parentId, id);
 }
 
-function raiseIn(c: StoreCore, parentId: NodeId, id: NodeId): void {
-  const order = c.nodes.get(parentId)?.container?.childOrder;
+function raiseIn(c: StoreCore, parentId: NodeId, id: NodeId, departing?: NodeId): void {
+  const parent = c.nodes.get(parentId);
+  const order = parent?.container?.childOrder;
   if (!order?.includes(id)) return;
   const next = raisedOrder(c, order, id);
   if (next === null) return;
+  if (parent && departing !== undefined) {
+    const shown = shownChildren(c.store, parent, { departing, order: next });
+    if (shown && !shown.has(id)) return;
+  }
   const fromIndex = order.indexOf(id);
   const toIndex = next.indexOf(id);
   replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: next }));
   c.publisher.markDirty(parentId, { bypass: true });
-  emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order);
+  emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order, true);
   trace('store', `raise: ${id} in ${parentId} ${fromIndex} → ${toIndex}`);
   scheduleNotify(c);
 }

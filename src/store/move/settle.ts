@@ -13,6 +13,7 @@ import { emitReordered } from '../events.js';
 import { clearDepartedFocus, rememberFocus } from '../focus/succession.js';
 import { changePin } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
+import { arrivalConfig } from './arrival-config.js';
 
 /**
  * Repair what a structural change disturbed, once, after the last node has
@@ -199,12 +200,12 @@ export function showArrival(
   how: 'moved' | 'registered' = 'moved',
 ): void {
   const container = c.nodes.get(parentId)?.container;
-  if (!container || configKey(container.config, 'show') !== 'dropped') return;
+  const config = container && arrivalConfig(container, id);
+  if (!config) return;
   if (how === 'registered' && c.populating.has(parentId)) {
     trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);
     return;
   }
-  if (!container.childOrder.includes(id)) return;
-  c.store.updateContainerConfig(parentId, { activeId: id }, { force: true });
+  c.store.updateContainerConfig(parentId, config, { force: true });
   trace('store', `show: ${id} in ${parentId} (dropped)`);
 }

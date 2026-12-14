@@ -1,5 +1,6 @@
 import { createContext, createElement, type ReactNode, useContext, useMemo, useRef } from 'react';
 import type { GeometrySource, NodeId, PlacedRect, Rect } from '../../index.js';
+import { Context as StoreContext } from '../Provider.js';
 
 /**
  * The rect table plus a change signal. Layout arrives from a ResizeObserver,
@@ -8,6 +9,7 @@ import type { GeometrySource, NodeId, PlacedRect, Rect } from '../../index.js';
  */
 export interface GeometryRegistry {
   rects: Map<string, PlacedRect>;
+  unplaced: Map<NodeId, readonly NodeId[]>;
   /** Publish accumulated writes. No-op when nothing actually moved. */
   commit(): void;
   subscribe(fn: () => void): () => void;
@@ -41,13 +43,18 @@ function measurementDepth(measure: () => void): number {
 
 function createRegistry(): GeometryRegistry {
   const rects = new Map<string, PlacedRect>();
+  const unplaced = new Map<NodeId, readonly NodeId[]>();
   const subscribers = new Set<() => void>();
   const flowMeasurements = new Set<() => void>();
   let published = '';
   return {
     rects,
+    unplaced,
     commit() {
-      const next = JSON.stringify([...rects].sort(([a], [b]) => (a < b ? -1 : 1)));
+      const next = JSON.stringify([
+        [...rects].sort(([a], [b]) => (a < b ? -1 : 1)),
+        [...unplaced].sort(([a], [b]) => (a < b ? -1 : 1)),
+      ]);
       if (next === published) return;
       published = next;
       for (const fn of subscribers) fn();
@@ -98,16 +105,22 @@ export function useGeometryRegistry(): GeometryRegistry | null {
  */
 export function useGeometrySource(): GeometrySource {
   const registry = useContext(GeometryContext);
+  const store = useContext(StoreContext);
   return useMemo(
     () => ({
       rectOf(id: NodeId): Rect | null {
         return registry?.rects.get(String(id)) ?? null;
+      },
+      isPlaced(id: NodeId): boolean | undefined {
+        const parent = store?.getNodeTruth(id)?.membership?.parentId;
+        if (parent !== undefined && registry?.unplaced.get(parent)?.includes(id)) return false;
+        return registry?.rects.has(String(id)) ? true : undefined;
       },
       isCollapsed(id: NodeId): boolean | undefined {
         const rect = registry?.rects.get(String(id));
         return rect ? rect.collapsed === true : undefined;
       },
     }),
-    [registry],
+    [registry, store],
   );
 }

@@ -73,6 +73,24 @@ describe('useGeometrySource', () => {
     expect(geometry.rectOf(asNodeId('nope'))).toBeNull();
   });
 
+  it('distinguishes explicitly withheld children from unmeasured nodes', async () => {
+    const store = makeStore();
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const geometry = mount(store);
+    expect(geometry.isPlaced?.(a)).toBe(true);
+    expect(geometry.isPlaced?.(b)).toBe(true);
+    expect(geometry.isPlaced?.(asNodeId('missing'))).toBeUndefined();
+
+    await act(async () => store.updateContainerConfig(asNodeId('z'), { maxItems: 1 }));
+    expect(geometry.isPlaced?.(a)).toBe(true);
+    expect(geometry.rectOf(b)).toBeNull();
+    expect(geometry.isPlaced?.(b)).toBe(false);
+
+    await act(async () => store.updateContainerConfig(asNodeId('z'), { maxItems: 2 }));
+    expect(geometry.isPlaced?.(b)).toBe(true);
+  });
+
   it('publishes collapse changes even when a pane keeps the same bounds', async () => {
     const store = makeStore();
     const pane = asNodeId('a');

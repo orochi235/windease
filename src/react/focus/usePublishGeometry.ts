@@ -27,6 +27,7 @@ function sameRect(a: PlacedRect, b: PlacedRect): boolean {
 /** The part of a `useContainerLayout` result this hook reads. */
 export interface PublishableLayout {
   placements: ReadonlyMap<NodeId, PlacedRect>;
+  unplaced?: readonly NodeId[];
   scroll: { x: number; y: number };
   /** The container's pan and zoom. Absent reads as the identity. */
   view?: View;
@@ -118,6 +119,7 @@ export function usePublishGeometry(
   }, [enabled, isRoot, registry, nodeId]);
 
   const childrenWritten = useRef(new Map<string, PlacedRect>());
+  const unplacedWritten = useRef<readonly NodeId[] | undefined>(undefined);
   useEffect(() => {
     if (!enabled || !registry) return;
     return () => {
@@ -130,9 +132,14 @@ export function usePublishGeometry(
         }
       }
       childrenWritten.current.clear();
+      if (unplacedWritten.current && registry.unplaced.get(nodeId) === unplacedWritten.current) {
+        registry.unplaced.delete(nodeId);
+        changed = true;
+      }
+      unplacedWritten.current = undefined;
       if (changed) registry.commit();
     };
-  }, [enabled, registry]);
+  }, [enabled, nodeId, registry]);
 
   useEffect(() => {
     if (!enabled || !registry) return;
@@ -142,6 +149,18 @@ export function usePublishGeometry(
       const view = layout.view ?? IDENTITY_VIEW;
       const measured = el?.getBoundingClientRect();
       let changed = false;
+      const unplaced = layout.unplaced?.length ? layout.unplaced : undefined;
+      if (unplaced) {
+        registry.unplaced.set(nodeId, unplaced);
+        changed = unplaced !== unplacedWritten.current;
+      } else if (
+        unplacedWritten.current &&
+        registry.unplaced.get(nodeId) === unplacedWritten.current
+      ) {
+        registry.unplaced.delete(nodeId);
+        changed = true;
+      }
+      unplacedWritten.current = unplaced;
       if (isRoot && measured) {
         const next = {
           x: measured.x + (win?.scrollX ?? 0),

@@ -95,6 +95,36 @@ describe('bindAnnouncer', () => {
     expect(adapter.spoken).toEqual(['Editor moved to Sidebar, position 2 of 2']);
   });
 
+  it('announces a dropped tab in the position it will occupy after activating', () => {
+    const s = row('source', ['editor']);
+    row('destination', ['search'], s);
+    s.setStrategy(id('destination'), 'stack');
+    s.updateContainerConfig(id('destination'), { show: 'dropped', activeId: 'search' });
+    s.setMeta(id('editor'), { title: 'Editor' });
+    s.setMeta(id('destination'), { title: 'Stack' });
+    const adapter = spyAdapter();
+    bindAnnouncer(s, adapter, {
+      rectOf: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }),
+    });
+    s.focusNode(id('editor'));
+
+    s.moveNode(id('editor'), id('destination'));
+
+    expect(adapter.spoken).toEqual(['Editor moved to Stack, position 1 of 1']);
+  });
+
+  it('keeps an automatic raise silent inside an unrelated transaction', () => {
+    const s = row('z', ['a', 'b']);
+    s.updateContainerConfig(id('z'), { raise: 'focus' });
+    const adapter = spyAdapter();
+    bindAnnouncer(s, adapter);
+
+    s.transact(() => s.focusNode(id('a')), 'select');
+
+    expect(s.getContainerView(id('z'))?.childOrder).toEqual(['b', 'a']);
+    expect(adapter.spoken).toEqual([]);
+  });
+
   it('announces a reorder of the focused node without naming the parent', () => {
     const s = row('z', ['a', 'b', 'c']);
     s.setMeta(id('a'), { title: 'Editor' });
@@ -175,14 +205,18 @@ describe('bindAnnouncer', () => {
     expect(adapter.spoken).toEqual(['panel 3 moved to position 2 of 2']);
   });
 
-  it.each(['hidden sibling', 'withheld geometry', 'bulk reorder'])(
+  it.each(['hidden sibling', 'collapsed sibling', 'withheld geometry', 'bulk reorder'])(
     'does not announce an unchanged visible position after a %s',
     (caseName) => {
       const s = row('z', caseName === 'bulk reorder' ? ['b', 'a', 'c'] : ['a', 'b', 'c']);
       const adapter = spyAdapter();
-      if (caseName === 'withheld geometry') {
+      if (caseName === 'withheld geometry' || caseName === 'collapsed sibling') {
         bindAnnouncer(s, adapter, {
-          rectOf: (id) => (id === 'b' ? null : { x: 0, y: 0, z: 0, w: 100, h: 100 }),
+          rectOf: (id) =>
+            id === 'b' && caseName === 'withheld geometry'
+              ? null
+              : { x: 0, y: 0, z: 0, w: 100, h: 100 },
+          isCollapsed: (id) => id === 'b' && caseName === 'collapsed sibling',
         });
       } else {
         s.hideNode(id('b'));

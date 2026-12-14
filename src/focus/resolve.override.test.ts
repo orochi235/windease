@@ -11,16 +11,20 @@ function id(s: string): NodeId {
   return asNodeId(s);
 }
 
-function scene(navigate: NonNullable<LayoutStrategy['navigate']>, store = new Store()) {
+function scene(
+  navigate: NonNullable<LayoutStrategy['navigate']>,
+  store = new Store(),
+  parent = id('z'),
+) {
   store.registerNode(
-    createNode({ kind: 'zone', container: { strategyId: 'custom', config: {} }, id: id('z') }),
+    createNode({ kind: 'zone', container: { strategyId: 'custom', config: {} }, id: parent }),
   );
-  store.showNode(id('z'));
+  store.showNode(parent);
   for (const c of ['a', 'b']) {
-    store.registerNode(createNode({ kind: 'panel', focus: true, id: id(c), parentId: id('z') }));
+    store.registerNode(createNode({ kind: 'panel', focus: true, id: id(c), parentId: parent }));
     store.showNode(id(c));
   }
-  store.registerNode(createNode({ kind: 'panel', id: id('nofocus'), parentId: id('z') }));
+  store.registerNode(createNode({ kind: 'panel', id: id('nofocus'), parentId: parent }));
   store.showNode(id('nofocus'));
   const map: Record<string, Rect> = {
     a: { x: 0, y: 0, z: 0, w: 100, h: 100 },
@@ -37,6 +41,34 @@ function scene(navigate: NonNullable<LayoutStrategy['navigate']>, store = new St
 }
 
 describe('resolveNavigation — strategy override', () => {
+  it('honors a strategy refusal from an empty-string parent id', () => {
+    const { store, geometry, strategies } = scene(() => null, new Store(), id(''));
+    expect(
+      resolveNavigation({ store, from: id('a'), intent: 'right', geometry, strategies }),
+    ).toBeNull();
+  });
+
+  it('ignores a measured but collapsed override', () => {
+    const { store, geometry, strategies } = scene(() => 'a');
+    const measured = { ...geometry, isCollapsed: (id: NodeId) => id === 'a' };
+    expect(
+      resolveNavigation({ store, from: id('a'), intent: 'right', geometry: measured, strategies }),
+    ).toBe(id('b'));
+  });
+
+  it('starts sibling traversal from a recursive pane with a navigable child', () => {
+    const { store, geometry } = scene(() => undefined);
+    store.ensureContainer(id('a'), 'strip', {});
+    store.registerNode(createNode({ id: id('child'), focus: true, parentId: id('a') }));
+    store.showNode(id('child'));
+    const measured = {
+      rectOf: (id: NodeId) =>
+        id === 'child' ? geometry.rectOf(asNodeId('a')) : geometry.rectOf(id),
+    };
+    expect(resolveNavigation({ store, from: id('a'), intent: 'next', geometry: measured })).toBe(
+      id('b'),
+    );
+  });
   it('an id returned by the strategy wins', () => {
     const { store, geometry, strategies } = scene(() => 'a');
     expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry, strategies })).toBe(

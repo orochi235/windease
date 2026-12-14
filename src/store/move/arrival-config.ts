@@ -1,0 +1,13 @@
+import type { ContainerCap, NodeId } from '../../node.js';
+import { configKey } from '../core.js';
+
+/** Config written when an arriving child activates itself in a stack. */
+export function arrivalConfig(
+  container: ContainerCap,
+  id: NodeId,
+): { activeId: NodeId } | undefined {
+  if (configKey(container.config, 'show') === 'dropped' && container.childOrder.includes(id)) {
+    return { activeId: id };
+  }
+  return undefined;
+}

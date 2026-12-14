@@ -1,9 +1,10 @@
 import type { NodeId } from '../node.js';
-import { previousOrderOfReorder } from '../store/events.js';
+import { previousOrderOfReorder, reorderWasRaise } from '../store/events.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { announcementName } from './name.js';
-import { hasNavigableRect } from './navigable.js';
+import { hasReachableRect } from './navigable.js';
+import { shownChildren } from './strategy-visibility.js';
 import { isWithin } from './successor.js';
 import type { FocusAdapter, GeometrySource } from './types.js';
 
@@ -30,7 +31,7 @@ function visibleOrder(
     (cid) =>
       cid === id ||
       (store.getNodeTruth(cid)?.lifecycle.state === 'visible' &&
-        (!geometry || hasNavigableRect(geometry, cid))),
+        (!geometry || hasReachableRect(store, geometry, cid))),
   );
 }
 
@@ -71,26 +72,23 @@ export function bindAnnouncer(
     const name = blurredNames.get(from) ?? announcementName(store, from);
     blurredNames.delete(from);
     const what = `${name} ${DEPARTURE[reason]}`;
-    say(to || refused ? what : `${what}. Nothing left to focus`);
+    say(to !== null || refused ? what : `${what}. Nothing left to focus`);
   });
 
   const offMoved = store.events.on('node.moved', ({ id, toParentId }) => {
     if (!isFocusInside(store, id)) return;
-    const order = visibleOrder(store, toParentId, id, geometry);
+    const parent = store.getNodeTruth(toParentId);
+    const shown = parent && shownChildren(store, parent, { arrival: id });
+    const order = shown?.has(id)
+      ? (parent?.container?.childOrder.filter((child) => shown.has(child)) ?? [])
+      : visibleOrder(store, toParentId, id, geometry);
     const where = `${announcementName(store, toParentId)}, ${describePosition(order, id)}`;
     say(`${announcementName(store, id)} moved to ${where}`);
   });
 
-  let raising = false;
-  const offBegin = store.events.on('transaction.begin', ({ label }) => {
-    raising = label === 'raise';
-  });
-  const offEnd = store.events.on('transaction.end', () => {
-    raising = false;
-  });
   const offReordered = store.events.on('node.reordered', (event) => {
     const { id, parentId, fromIndex, toIndex } = event;
-    if (raising || fromIndex === toIndex || !isFocusInside(store, id)) return;
+    if (reorderWasRaise(event) || fromIndex === toIndex || !isFocusInside(store, id)) return;
     const order = visibleOrder(store, parentId, id, geometry);
     const previous = previousOrderOfReorder(event);
     if (
@@ -107,8 +105,6 @@ export function bindAnnouncer(
     offUnregistered();
     offSuccessor();
     offMoved();
-    offBegin();
-    offEnd();
     offReordered();
   };
 }

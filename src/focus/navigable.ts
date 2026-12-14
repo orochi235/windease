@@ -1,26 +1,26 @@
 import { resolveCollapse } from '../collapse.js';
 import { getPublishedChildren } from '../layout-node-adapter.js';
-import type { Node, NodeId } from '../node.js';
+import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
+import { MIN_NAVIGABLE_PX } from './minimum-extent.js';
 import { isFocusable, rendersSubtree } from './successor.js';
 import type { GeometrySource } from './types.js';
-
-/** Below this, a pane is as unreachable as one at zero, and float geometry
- *  makes exact-zero comparisons unreliable. */
-const MIN_NAVIGABLE_PX = 1;
-
-function isOnScreen(node: Node): boolean {
-  return (
-    rendersSubtree(node) &&
-    (node.lifecycle.state === 'visible' ||
-      (node.membership === undefined && Boolean(node.container?.childOrder.length)))
-  );
-}
 
 /** Whether the host can measure a pane large enough for navigation. */
 export function hasNavigableRect(geometry: GeometrySource, id: NodeId): boolean {
   const rect = geometry.rectOf(id);
   return rect !== null && rect.w >= MIN_NAVIGABLE_PX && rect.h >= MIN_NAVIGABLE_PX;
+}
+
+/** Whether a measured pane has a usable rect and is open in its layout. */
+export function hasReachableRect(store: Store, geometry: GeometrySource, id: NodeId): boolean {
+  if (!hasNavigableRect(geometry, id) || geometry.isPlaced?.(id) === false) return false;
+  const collapsed = geometry.isCollapsed?.(id);
+  if (collapsed !== undefined) return !collapsed;
+  const drag = geometry.activeDrag?.();
+  // A host without collapse metadata may still report an open rect.
+  const held = resolveCollapse({ store, id, ...(drag ? { drag } : {}) });
+  return held === undefined || held.extent >= MIN_NAVIGABLE_PX;
 }
 
 /**
@@ -30,13 +30,12 @@ export function hasNavigableRect(geometry: GeometrySource, id: NodeId): boolean 
  */
 export function navigableLeaves(store: Store, geometry: GeometrySource): NodeId[] {
   const out: NodeId[] = [];
-  const drag = geometry.activeDrag?.();
   const walk = (ids: readonly NodeId[]): void => {
     for (const nid of ids) {
       const node = store.getNode(nid);
-      if (!node || !isOnScreen(node)) continue;
+      if (!node || !rendersSubtree(node) || geometry.isPlaced?.(nid) === false) continue;
       const children = getPublishedChildren(store, nid)
-        .filter(isOnScreen)
+        .filter(rendersSubtree)
         .map((c) => c.id);
       if (children.length > 0) {
         const bounds = geometry.rectOf(nid);
@@ -44,15 +43,7 @@ export function navigableLeaves(store: Store, geometry: GeometrySource): NodeId[
         walk(children);
         continue;
       }
-      if (!node.focus || node.lifecycle.state !== 'visible' || !isFocusable(store, nid)) continue;
-      const collapsed = geometry.isCollapsed?.(nid);
-      if (collapsed === true) continue;
-      if (collapsed === undefined) {
-        // A host without collapse metadata may still report the open rect.
-        const held = resolveCollapse({ store, id: nid, ...(drag ? { drag } : {}) });
-        if (held && held.extent < MIN_NAVIGABLE_PX) continue;
-      }
-      if (!hasNavigableRect(geometry, nid)) continue;
+      if (!isFocusable(store, nid) || !hasReachableRect(store, geometry, nid)) continue;
       out.push(nid);
     }
   };

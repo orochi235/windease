@@ -4,7 +4,12 @@ import { shownChildren } from './strategy-visibility.js';
 
 /** A mounted container can still render a subtree when hosted as a root. */
 export function rendersSubtree(node: Node): boolean {
-  return node.lifecycle.state !== 'hidden' && node.lifecycle.state !== 'destroyed';
+  return (
+    node.lifecycle.state === 'visible' ||
+    (node.lifecycle.state === 'mounted' &&
+      node.membership === undefined &&
+      Boolean(node.container?.childOrder.length))
+  );
 }
 
 // Truth throughout: the store decides succession mid-mutation, and under a
@@ -38,7 +43,7 @@ export function isShownSuccessor(store: Store, id: NodeId, departing: NodeId): b
   while (child?.membership) {
     const parent = store.getNodeTruth(child.membership.parentId);
     if (!parent) return false;
-    const shown = shownChildren(store, parent, departing);
+    const shown = shownChildren(store, parent, { departing });
     if (shown && !shown.has(child.id)) return false;
     child = parent;
   }
@@ -50,18 +55,12 @@ function firstLeafDepthFirst(store: Store, roots: readonly NodeId[], skip: NodeI
     if (rid === skip) continue;
     const node = store.getNodeTruth(rid);
     if (!node || !rendersSubtree(node)) continue;
-    const shown = shownChildren(store, node, skip);
+    const shown = shownChildren(store, node, { departing: skip });
     const children = store
       .getChildren(rid)
-      .filter(
-        (c) =>
-          c.id !== skip &&
-          (!shown || shown.has(c.id)) &&
-          rendersSubtree(c) &&
-          (c.lifecycle.state === 'visible' || Boolean(c.container?.childOrder.length)),
-      )
+      .filter((c) => c.id !== skip && (!shown || shown.has(c.id)) && rendersSubtree(c))
       .map((c) => c.id);
-    if (children.length === 0 && isFocusable(store, rid)) return rid;
+    if (children.length === 0 && isShownSuccessor(store, rid, skip)) return rid;
     const nested = firstLeafDepthFirst(store, children, skip);
     if (nested !== null) return nested;
   }
@@ -84,23 +83,18 @@ export function chooseSuccessor(store: Store, departing: NodeId): NodeId | null 
   if (parentId !== undefined) {
     const parent = store.getNodeTruth(parentId);
     if (parent?.container) {
-      const shown = shownChildren(store, parent, departing);
-      const eligible = (id: NodeId) => (!shown || shown.has(id)) && isFocusable(store, id);
+      const shown = shownChildren(store, parent, { departing });
       const order = parent.container.childOrder;
       const at = order.indexOf(departing);
-      const after = order.slice(at + 1).find(eligible);
-      if (after !== undefined) return after;
-      const before = order.slice(0, Math.max(0, at)).reverse().find(eligible);
-      if (before !== undefined) return before;
+      const neighbors = [
+        ...order.slice(at + 1),
+        ...order.slice(0, Math.max(0, at)).reverse(),
+      ].filter((id) => !shown || shown.has(id));
+      const sibling = neighbors.find((id) => isShownSuccessor(store, id, departing));
+      if (sibling !== undefined) return sibling;
 
-      if (shown) {
-        const nested = firstLeafDepthFirst(
-          store,
-          order.filter((id) => shown.has(id)),
-          departing,
-        );
-        if (nested !== null) return nested;
-      }
+      const nested = firstLeafDepthFirst(store, neighbors, departing);
+      if (nested !== null) return nested;
       const remembered = parent.container.lastFocusedId;
       if (
         remembered !== undefined &&
@@ -111,7 +105,7 @@ export function chooseSuccessor(store: Store, departing: NodeId): NodeId | null 
         return remembered;
       }
     }
-    if (isFocusable(store, parentId)) return parentId;
+    if (isShownSuccessor(store, parentId, departing)) return parentId;
   }
 
   return firstLeafDepthFirst(store, store.rootIdsTruth, departing);
