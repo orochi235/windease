@@ -145,16 +145,20 @@ export function dispatchDesktop(
   const cfg = ctx.options as DesktopConfig;
   const item = ctx.items.find((i) => i.id === id);
   const point = event.payload.point;
-  const pointer =
-    affordance.kind !== 'drag-y' && point ? { x: point.x, startX: point.x - dx } : undefined;
-  const unzoom = item && unzoomForDrag(store, item, affordance.rect, next, pointer);
+  const pointer = point
+    ? {
+        ...(affordance.kind !== 'drag-y' ? { x: { point: point.x, start: point.x - dx } } : {}),
+        ...(affordance.kind !== 'drag-x' ? { y: { point: point.y, start: point.y - dy } } : {}),
+      }
+    : undefined;
+  const handleSize = cfg.handleSize ?? DEFAULT_HANDLE_SIZE;
+  const unzoom = item && unzoomForDrag(store, item, affordance.rect, next, handleSize, pointer);
   if (unzoom) next = unzoom.at;
   const size = unzoom ? unzoom.size : item && itemSize(item);
   if (cfg.clamp && item && size) {
     const h =
       placementOf(item).minimized === true ? (cfg.shadeHeight ?? DEFAULT_SHADE_HEIGHT) : size.h;
-    const band = cfg.handleSize ?? DEFAULT_HANDLE_SIZE;
-    next = clampWindow(next, { w: size.w, h }, ctx.container, cfg.clamp, band);
+    next = clampWindow(next, { w: size.w, h }, ctx.container, cfg.clamp, handleSize);
   }
   trace('layout', `desktop: ${id} dragged to ${next.x},${next.y}`);
   return [{ id, patch: unzoom ? { ...unzoom.patch, ...next } : next }];

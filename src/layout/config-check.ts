@@ -44,9 +44,11 @@ export function oneOrList(values: readonly string[]): ListSpec {
  *  the strategy checks itself), the set of allowed values, a list of them
  *  ({@link listOf}), or a nested spec checked key by key, as a composite's
  *  `inner` is. A set may mix strings and booleans, for a key like
- *  `drag: true | 'x' | 'y'`. */
+ *  `drag: true | 'x' | 'y'`. `'number >= 1'` accepts finite counts or extents
+ *  of at least one. */
 export type ConfigFieldSpec =
   | 'number'
+  | 'number >= 1'
   | 'boolean'
   | 'string'
   | 'object'
@@ -96,6 +98,8 @@ function distance(a: string, b: string, cap: number): number {
 }
 
 function nearestKey(key: string, known: string[]): string | null {
+  const dimension = key === 'height' ? 'h' : key === 'width' ? 'w' : undefined;
+  if (dimension && known.includes(dimension)) return dimension;
   // Two edits: enough for a transposition plus a dropped letter ('axl' for
   // 'axis'), not enough to pair any two keys a real strategy declares.
   const cap = 2;
@@ -116,7 +120,9 @@ function list(keys: readonly string[]): string {
 
 function kindOf(value: unknown): string {
   if (value === null) return 'null';
-  return Array.isArray(value) ? 'array' : typeof value;
+  if (Array.isArray(value)) return 'array';
+  if (typeof value === 'object' && !isPlainObject(value)) return 'non-plain object';
+  return typeof value;
 }
 
 function describeValue(value: unknown): string {
@@ -131,9 +137,14 @@ function article(word: string): string {
   return word === 'null' ? word : `${/^[aeiou]/.test(word) ? 'an' : 'a'} ${word}`;
 }
 
-function isPlainObject(value: unknown): boolean {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === null || prototype === Object.prototype;
 }
+
+const validMinimumNumber = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 1;
 
 function describe(spec: readonly (string | boolean)[] | string): string {
   return Array.isArray(spec)
@@ -142,12 +153,13 @@ function describe(spec: readonly (string | boolean)[] | string): string {
 }
 
 function hasValidValue(config: unknown, spec: ConfigSpec, key: string): boolean {
-  if (typeof config !== 'object' || config === null || Array.isArray(config)) return false;
-  const bag = config as Record<string, unknown>;
-  const dot = key.indexOf('.');
+  if (!isPlainObject(config)) return false;
+  // A literal declared key takes precedence over the dotted path syntax
+  // used for conflicts forwarded through nested specs.
+  const dot = Object.hasOwn(spec, key) ? -1 : key.indexOf('.');
   const name = dot === -1 ? key : key.slice(0, dot);
-  if (!Object.hasOwn(bag, name) || !Object.hasOwn(spec, name)) return false;
-  const value = bag[name];
+  if (!Object.hasOwn(config, name) || !Object.hasOwn(spec, name)) return false;
+  const value = config[name];
   const field = spec[name];
   if (value === undefined || field === undefined) return false;
   if (dot !== -1) {
@@ -166,6 +178,7 @@ function hasValidValue(config: unknown, spec: ConfigSpec, key: string): boolean 
   }
   if (Array.isArray(field)) return field.includes(value as string | boolean);
   if (typeof field === 'object' || field === 'object') return isPlainObject(value);
+  if (field === 'number >= 1') return validMinimumNumber(value);
   return typeof value === field && (typeof value !== 'number' || Number.isFinite(value));
 }
 
@@ -254,6 +267,14 @@ function checkKeys(
       if (!field.includes(value as string | boolean)) {
         problems.push(
           `${strategyName}: config '${key}' is ${describeValue(value)}, expected ${describe(field)}`,
+        );
+      }
+      continue;
+    }
+    if (field === 'number >= 1') {
+      if (!validMinimumNumber(value)) {
+        problems.push(
+          `${strategyName}: config '${key}' is ${describeValue(value)}, expected a finite number at least 1`,
         );
       }
       continue;

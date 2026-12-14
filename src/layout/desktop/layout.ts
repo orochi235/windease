@@ -147,7 +147,14 @@ export function composeDesktop<TInner>(
     if (!minimized) {
       affordances.push(...resizeAffordances(item, rect, container, cfg, resizeEdges(item, cfg)));
     }
-    const controls = controlAffordances(item, rect, minimized, cfg, handleSize);
+    const controls = controlAffordances(
+      item,
+      rect,
+      minimized,
+      cfg,
+      handleSize,
+      axes !== null && !item.lock?.move,
+    );
     // With no icon slot the window stays shaded, so its configured restore
     // control is still available. It belongs to the outer desktop.
     affordances.push(

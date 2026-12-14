@@ -35,12 +35,12 @@ function desktop(config: Record<string, unknown>, wins: Win[]): Store {
 const strategy = desktopStrategy();
 const itemsOf = (s: Store): LayoutItem[] => s.getChildren(Z).map((n) => nodeToLayoutItem(n));
 const optionsOf = (s: Store) => (s.getNode(Z)?.container?.config ?? {}) as Record<string, unknown>;
-const layoutOf = (s: Store) => {
+const layoutOf = (s: Store, container = CONTAINER) => {
   const items = itemsOf(s);
   const options = optionsOf(s);
   return strategy.layout({
     items,
-    container: CONTAINER,
+    container,
     state: strategy.initialState(items, options),
     options,
   });
@@ -94,6 +94,24 @@ describe('desktop window controls', () => {
       ['desktop:zoom:a', 88, 'zoom'],
     ]);
   });
+
+  it.each(['start', 'end'])(
+    'leaves a narrow draggable band reachable with controls at the %s',
+    (controlsSide) => {
+      const store = desktop({ drag: true, controlsSide, controls: ['close', 'minimize', 'zoom'] }, [
+        { id: 'a', placement: { size: { w: 66, h: 80 } } },
+      ]);
+      const drag = affordance(store, 'desktop:drag:a').rect;
+      const controls = clicks(store).map((a) => a.rect);
+      expect(controls).toHaveLength(3);
+      expect(controls.reduce((sum, rect) => sum + rect.w, 0)).toBeLessThan(drag.w);
+      const uncovered =
+        controlsSide === 'start'
+          ? drag.x + drag.w - (controls[2]!.x + controls[2]!.w)
+          : controls[0]!.x - drag.x;
+      expect(uncovered).toBeGreaterThan(0);
+    },
+  );
 
   it("packs them against the start with controlsSide: 'start'", () => {
     const s = desktop({ controls: ['close', 'minimize', 'zoom'], controlsSide: 'start' }, [
@@ -232,6 +250,29 @@ describe('desktop zoom box', () => {
     expect(layoutOf(s).placements.get('a')?.h).toBe(300);
   });
 
+  it('unshades a zoomed window when restoring its original size', () => {
+    const store = desktop({ controls: ['zoom', 'minimize'] }, [
+      { id: 'a', placement: { x: 30, y: 40, size: { w: 150, h: 90 } } },
+    ]);
+    send(store, 'desktop:zoom:a', 'click');
+    send(store, 'desktop:minimize:a', 'click');
+    expect(placementOf(store, 'a').minimized).toBe(true);
+    send(store, 'desktop:zoom:a', 'click');
+    expect(placementOf(store, 'a').minimized).toBeUndefined();
+    expect(layoutOf(store).placements.get('a')).toMatchObject({ x: 30, y: 40, w: 150, h: 90 });
+  });
+
+  it('restores the stored position of a temporarily clamped window', () => {
+    const store = desktop({ controls: ['zoom'], clamp: 'all' }, [
+      { id: 'a', placement: { x: 500, y: 40, size: { w: 200, h: 90 } } },
+    ]);
+    expect(layoutOf(store).placements.get('a')?.x).toBe(200);
+    send(store, 'desktop:zoom:a', 'click');
+    send(store, 'desktop:zoom:a', 'click');
+    expect(placementOf(store, 'a').x).toBe(500);
+    expect(layoutOf(store, { w: 900, h: 300 }).placements.get('a')?.x).toBe(500);
+  });
+
   it('counts a window resized since as unzoomed, so the next press zooms again', () => {
     const s = desktop({ controls: ['zoom'] }, [{ id: 'a', placement: { x: 30, y: 40 } }]);
     send(s, 'desktop:zoom:a', 'click');
@@ -251,6 +292,18 @@ describe('desktop zoom box', () => {
     // The pointer at the middle of the 400px band, 5 below where it was pressed.
     send(s, 'desktop:drag:a', 'drag', { dx: 10, dy: 5, point: { x: 200, y: 15 } });
     expect(placementOf(s, 'a')).toEqual({ x: 152.5, y: 5 });
+  });
+
+  it('keeps a diagonal grab inside the band of a short restored window', () => {
+    const store = desktop({ controls: ['zoom'], drag: true }, [
+      { id: 'a', placement: { x: 30, y: 40, size: { w: 150, h: 12 } } },
+    ]);
+    send(store, 'desktop:zoom:a', 'click');
+    send(store, 'desktop:drag:a', 'drag', { dx: 12, dy: 32, point: { x: 200, y: 50 } });
+    const frame = layoutOf(store).placements.get('a')!;
+    expect(frame.h).toBe(12);
+    expect(frame.y).toBeCloseTo(50 - (18 / 22) * 12);
+    expect(frame.y + frame.h).toBeGreaterThan(50);
   });
 
   it('keeps x fixed when a vertical-only drag restores a zoomed window', () => {

@@ -40,7 +40,7 @@ export const ZOOM_RECORD_KEY = 'zoomRecord';
  */
 export interface ZoomRecord {
   wrote: { x: number; y: number; size: Size };
-  /** Where the window showed, and the `placement.size` it had, if any. */
+  /** The prior stored position, or the displayed cascade position for an unpositioned window. */
   prior: { x: number; y: number; size: { w?: number; h?: number } | null };
 }
 
@@ -154,10 +154,11 @@ export function controlAffordances(
   minimized: boolean,
   cfg: DesktopControlsConfig,
   handleSize: number,
+  draggable: boolean,
 ): Affordance[] {
   const list = windowControls(item, cfg);
   if (list.length === 0) return [];
-  const side = Math.min(handleSize, rect.h, rect.w / list.length);
+  const side = Math.min(handleSize, rect.h, rect.w / (list.length + Number(draggable)));
   const start = cfg.controlsSide === 'start' ? rect.x : rect.x + rect.w - list.length * side;
   return list.map((control, i) =>
     controlBox(
@@ -203,7 +204,14 @@ export function dispatchControl(
   if (zoomed) {
     const { x, y, size } = zoomed.prior;
     trace('layout', `desktop: ${id} unzoomed to ${x},${y}`);
-    return [{ id, patch: { x, y, size: size ?? undefined, [ZOOM_RECORD_KEY]: undefined } }];
+    const patch: Record<string, unknown> = {
+      x,
+      y,
+      size: size ?? undefined,
+      [ZOOM_RECORD_KEY]: undefined,
+    };
+    if (placement.minimized === true) patch.minimized = undefined;
+    return [{ id, patch }];
   }
   const rect = shown(id);
   if (!rect) return;
@@ -214,9 +222,14 @@ export function dispatchControl(
   };
   if (!Number.isFinite(size.w) || !Number.isFinite(size.h) || size.w <= 0 || size.h <= 0) return;
   const prior = (placement.size as ZoomRecord['prior']['size'] | undefined) ?? null;
+  const { x, y } = placement;
+  const stored =
+    typeof x === 'number' && Number.isFinite(x) && typeof y === 'number' && Number.isFinite(y)
+      ? { x, y }
+      : { x: rect.x, y: rect.y };
   const record: ZoomRecord = {
     wrote: { x: 0, y: 0, size },
-    prior: { x: rect.x, y: rect.y, size: prior },
+    prior: { ...stored, size: prior },
   };
   const patch: Record<string, unknown> = { x: 0, y: 0, size, [ZOOM_RECORD_KEY]: record };
   if (placement.minimized === true) patch.minimized = undefined;
@@ -236,7 +249,10 @@ export function unzoomForDrag(
   item: LayoutItem,
   band: Rect,
   at: { x: number; y: number },
-  pointer: { x: number; startX: number } | undefined,
+  handleSize: number,
+  pointer:
+    | { x?: { point: number; start: number }; y?: { point: number; start: number } }
+    | undefined,
 ): { at: { x: number; y: number }; size: Size | null; patch: Record<string, unknown> } | null {
   const placement = placementOf(item);
   if (placement[ZOOM_RECORD_KEY] === undefined) return null;
@@ -252,11 +268,16 @@ export function unzoomForDrag(
   if (prior) restored.placement = { ...restored.placement, size: prior };
   else delete restored.placement?.size;
   const size = itemSize(restored);
-  let x = at.x;
-  if (pointer && size && band.w > 0) {
-    const frac = Math.max(0, Math.min(1, (pointer.startX - band.x) / band.w));
-    x = pointer.x - frac * size.w;
-  }
+  const grip = (start: number, origin: number, extent: number) =>
+    Math.max(0, Math.min(1, (start - origin) / extent));
+  const x =
+    pointer?.x && size && band.w > 0
+      ? pointer.x.point - grip(pointer.x.start, band.x, band.w) * size.w
+      : at.x;
+  const y =
+    pointer?.y && size && band.h > 0
+      ? pointer.y.point - grip(pointer.y.start, band.y, band.h) * Math.min(handleSize, size.h)
+      : at.y;
   trace('layout', `desktop: ${item.id} unzoomed by a drag`);
-  return { at: { x, y: at.y }, size, patch: { ...clear, size: prior ?? undefined } };
+  return { at: { x, y }, size, patch: { ...clear, size: prior ?? undefined } };
 }
