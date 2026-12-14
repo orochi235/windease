@@ -47,7 +47,7 @@ function twoZoneTree(store: Store) {
             <Container parentId={asNodeId('z2')} chrome={{}} viewport={{ w: 200, h: 100 }} />
             <hr
               data-affordance-hit="test-gutter"
-              aria-orientation="vertical"
+              aria-orientation="horizontal"
               aria-valuenow={100}
               tabIndex={0}
             />
