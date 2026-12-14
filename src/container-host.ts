@@ -219,14 +219,16 @@ export class ContainerHost {
   #wire(): void {
     const store = this.#store;
     this.#containerRef = store.getNode(this.#parentId)?.container;
+    let publishedChild = false;
 
     // Mirrors what the React hook watched: the parent node's container
     // reference, plus two events whose effects that reference cannot show.
     this.#unsubs.push(
       store.subscribe(() => {
         const next = this.#store.getNode(this.#parentId)?.container;
-        if (next !== this.#containerRef) {
+        if (next !== this.#containerRef || publishedChild) {
           this.#containerRef = next;
+          publishedChild = false;
           this.#invalidate();
         }
         this.#recollapse();
@@ -253,6 +255,13 @@ export class ContainerHost {
       this.#store.getChildren(this.#parentId).some((c) => c.id === e.id);
     // An unregistered child has already left `childOrder` when its event fires.
     const formerChild = (e: { id: NodeId }) => this.#cachedChildren.has(e.id);
+    // A truth event may have invalidated a layout that was read again while
+    // publication was still held. Invalidate when that child actually lands.
+    this.#unsubs.push(
+      store.events.on('throttle.published', (e) => {
+        if (child(e) || formerChild(e)) publishedChild = true;
+      }),
+    );
 
     for (const name of ['container.stateChanged', 'container.configChanged'] as const) {
       this.#unsubs.push(store.events.on(name, (e) => self(e) && this.#invalidate()));

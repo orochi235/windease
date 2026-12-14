@@ -48,7 +48,7 @@ describe('ContainerHost', () => {
 
   it('keeps a pane laid out until its lifecycle change publishes', () => {
     const clock = new FakeClock();
-    const s = build(new Store({ throttle: { dwell: { lifecycle: 100 } }, clock }));
+    const s = build(new Store({ throttle: { notifyMs: 10, dwell: { lifecycle: 100 } }, clock }));
     s.flushNow();
     const h = host(s);
     expect([...h.layout().placements.keys()]).toEqual(['p1', 'p2']);
