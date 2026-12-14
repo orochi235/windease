@@ -11,8 +11,9 @@ import { readCount } from './layout/capacity.js';
 import type { GridConfig } from './layout/grid/config.js';
 import { layoutGrid } from './layout/grid/layout.js';
 import { resolveTiling } from './layout/grid/tiling.js';
+import { listedTracks } from './layout/grid/tracks.js';
 import { stripStrategy } from './layout/strip/index.js';
-import { nodeToLayoutItem } from './layout-node-adapter.js';
+import { childToLayoutItem } from './layout-node-adapter.js';
 import type { LayoutItem, Size } from './layout-types.js';
 import type { Node, NodeHints, NodeId } from './node.js';
 import { placeRunRespectingPins } from './pinning.js';
@@ -388,11 +389,12 @@ function retainedFloors(id: NodeId, nodes: readonly Node[], axis: 'x' | 'y'): Si
 }
 
 function proposedPane(
+  store: Store,
   node: Node,
   floor: Size,
   retainPlacement: boolean,
 ): LayoutItem & { hints: { minSize: Size } } {
-  const { placement, meta: _meta, ...item } = nodeToLayoutItem(node);
+  const { placement, meta: _meta, ...item } = childToLayoutItem(store, node);
   return {
     ...item,
     hints: { ...item.hints, minSize: floor },
@@ -415,7 +417,7 @@ function stripPlacementShortfall(
   options: Record<string, unknown>,
 ): SplitShortfall | null {
   const layout = strictStripLayout(items, size, options);
-  return placementShortfall(items, layout.placements, actualAxis(options));
+  return placementShortfall(items, layout, size, actualAxis(options));
 }
 
 function assertStripCapacity(
@@ -454,7 +456,7 @@ function assertSplitFits(
   const newFloor = floorOf(strict.minSize);
   const existing =
     mode === 'reconfigure'
-      ? store.getChildren(id).filter((child) => child.lifecycle.state === 'visible')
+      ? store.getChildrenTruth(id).filter((child) => child.lifecycle.state === 'visible')
       : node
         ? [node]
         : [];
@@ -465,7 +467,7 @@ function assertSplitFits(
     ...input.newIds.map(() => newFloor),
   ];
   const items = [
-    ...existing.map((child, index) => proposedPane(child, floors[index]!, mode !== 'wrap')),
+    ...existing.map((child, index) => proposedPane(store, child, floors[index]!, mode !== 'wrap')),
     ...input.newIds.map((id) => ({ id, hints: { minSize: newFloor } })),
   ];
   let short: SplitShortfall | null;
@@ -490,7 +492,10 @@ function assertSplitFits(
     if (!short) {
       const groups = input.groupIds.slice(1).map((id) => ({ id }));
       const retainedItems = mode === 'reconfigure' ? items.slice(0, existing.length) : [];
-      const layout = strictStripLayout([...retainedItems, ...groups], strict.size, outerConfig);
+      const outerItems = [...retainedItems, ...groups];
+      const layout = strictStripLayout(outerItems, strict.size, outerConfig);
+      const outerShort = placementShortfall(outerItems, layout, strict.size, 'x');
+      if (outerShort) refuse(id, 'split', outerShort);
       const columnItems = mode === 'reconfigure' ? items.slice(existing.length) : items;
       for (const [i, group] of groups.entries()) {
         const widest = Math.max(0, ...columns[i]!.map((floor) => floor.w));
@@ -523,6 +528,10 @@ function assertSplitFits(
     short = gridShortfall(strict.size, cols, floors, spacingOf(options), {
       rows,
       spans: items.map((item) => cells.get(item.id)!),
+      tracked: {
+        x: listedTracks(options as GridConfig, 'cols') !== undefined,
+        y: listedTracks(options as GridConfig, 'rows') !== undefined,
+      },
       cell: {
         ...(positive(cell.w) ? { w: cell.w } : {}),
         ...(positive(cell.h) ? { h: cell.h } : {}),
@@ -530,7 +539,7 @@ function assertSplitFits(
     });
     if (!short) {
       const layout = layoutGrid(items, strict.size, options as GridConfig, true);
-      short = placementShortfall(items, layout.placements, 'y');
+      short = placementShortfall(items, layout, strict.size, 'y');
     }
   } else if (mode === 'flatten') {
     // New siblings share the original slot. The spacing between them belongs
@@ -543,7 +552,7 @@ function assertSplitFits(
     };
     const axis = input.direction;
     const visible = store
-      .getChildren(parentId)
+      .getChildrenTruth(parentId)
       .filter((child) => child.lifecycle.state === 'visible');
     const capacity = visible.length + input.newIds.length;
     const zoom = isRecord(parentConfig) ? parentConfig.zoom : undefined;
@@ -612,7 +621,7 @@ export function assertSplitIntoFits(
   const ids = edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
   const panes = ids.map((id) => {
     const node = store.getNodeTruth(id)!;
-    return proposedPane(node, checkedFloor(id, 'splitInto', node, strict.minSize), false);
+    return proposedPane(store, node, checkedFloor(id, 'splitInto', node, strict.minSize), false);
   });
   let short = rowShortfall(
     strict.size,
@@ -624,12 +633,19 @@ export function assertSplitIntoFits(
   if (short) refuse(ontoId, 'splitInto', short);
 }
 
-export function splitNode(store: Store, id: NodeId, input: SplitInput): void {
+function preflightSplit(store: Store, id: NodeId, input: SplitInput): SplitMode {
   const mode = validateSplit(store, id, input);
   assertSplitUnlocked(store, id, mode, input.force === true);
   if (input.strict) assertSplitFits(store, id, input, mode, input.strict);
+  return mode;
+}
+
+export function splitNode(store: Store, id: NodeId, input: SplitInput): void {
+  preflightSplit(store, id, input);
 
   store.transact(() => {
+    // Begin listeners can change locks or layout constraints before any writes.
+    const mode = preflightSplit(store, id, input);
     store.withLocksSuspended(() => {
       if (mode !== 'reconfigure') applyStrictFloor(store, id, input.strict);
       if (mode === 'flatten') {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { NoSpaceError, WindeaseError } from './errors.js';
 import { stripStrategy } from './layout/strip/index.js';
@@ -10,8 +11,7 @@ import { Store } from './store/index.js';
 const id = (s: string) => asNodeId(s);
 
 /** zone `z` (strip on x, gap 4) › panels `a`, `b`; `a` has a 100×50 floor. */
-function seeded(zoneConfig: Record<string, unknown> = { axis: 'x', gap: 4 }) {
-  const s = new Store();
+function seeded(zoneConfig: Record<string, unknown> = { axis: 'x', gap: 4 }, s = new Store()) {
   s.registerNode(
     createNode({
       kind: 'zone',
@@ -45,6 +45,79 @@ const catchIt = (fn: () => void): unknown => {
 };
 
 describe('strict split', () => {
+  it('rechecks arrange locks after begin listeners and before registering any panes', () => {
+    const s = seeded({ axis: 'x', gap: 0 });
+    s.events.on('transaction.begin', ({ label }) => {
+      if (label === 'split') s.setLock(id('z'), { arrange: true });
+    });
+    expect(
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          into: 3,
+          newIds: [id('n1'), id('n2')],
+          strict: { size: { w: 300, h: 100 }, minSize: { w: 50, h: 0 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'locked', axis: 'arrange' });
+    expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
+    expect(s.getNodeTruth(id('n1'))).toBeUndefined();
+    expect(s.getNodeTruth(id('n2'))).toBeUndefined();
+    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toBeUndefined();
+  });
+
+  it('uses the store collapse extent in the strict geometry for an empty pane', () => {
+    const s = seeded({ axis: 'y' }, new Store({ collapsePolicy: collapse({ to: 24 }) }));
+    s.ensureContainer(id('b'), 'strip', { axis: 'y' });
+    expect(
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          groupId: id('g'),
+          newIds: [id('n')],
+          strict: { size: { w: 220, h: 100 }, minSize: { w: 80, h: 0 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', axis: 'x', needed: 80, available: 24 });
+    expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
+  });
+
+  it('refuses scroll-strip panes that draw beyond the strict slot', () => {
+    const s = seeded({ axis: 'y' });
+    s.setHints(id('b'), { preferredSize: { w: 180, h: 20 } });
+    expect(
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          groupId: id('g'),
+          newIds: [id('n')],
+          config: { overflowMode: 'scroll' },
+          strict: { size: { w: 160, h: 100 }, minSize: { w: 60, h: 0 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', axis: 'x', needed: 240, available: 160 });
+    expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
+  });
+
+  it('checks the actual cross-axis size of a retained pane beside new columns', () => {
+    const s = seeded({ axis: 'x' });
+    s.unregisterNode(id('a'));
+    s.setHints(id('b'), { aspect: 4, minSize: { w: 0, h: 60 } });
+    expect(
+      catchIt(() =>
+        s.split(id('z'), {
+          direction: 'both',
+          into: [2, 2],
+          groupIds: [id('unused'), id('left'), id('right')],
+          newIds: [id('n1'), id('n2'), id('n3')],
+          config: { crossAlign: 'center' },
+          strict: { size: { w: 300, h: 150 }, minSize: { w: 20, h: 20 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', axis: 'y', needed: 60, available: 25 });
+    expect(order(s, id('z'))).toEqual([id('b')]);
+  });
+
   it.each([
     { width: 180, fixed: 200, maximum: 100, shown: 100 },
     { width: 200, fixed: 180, maximum: undefined, shown: 120 },
@@ -302,6 +375,38 @@ describe('strict split', () => {
         }),
       ),
     ).toMatchObject({ axis: 'x', needed: 100, available: 60 });
+  });
+
+  it('uses listed grid tracks instead of the fallback cell width for strict fit', () => {
+    const s = seeded();
+    s.split(id('a'), {
+      direction: 'grid',
+      into: 2,
+      cols: 2,
+      groupId: id('g'),
+      newIds: [id('n')],
+      config: { cell: { w: 50 }, tracks: { cols: [100, 100] } },
+      strict: { size: { w: 200, h: 100 }, minSize: { w: 80, h: 0 } },
+    });
+    expect(order(s, id('g'))).toEqual([id('a'), id('n')]);
+  });
+
+  it('refuses listed grid tracks that run past the strict slot', () => {
+    const s = seeded();
+    expect(
+      catchIt(() =>
+        s.split(id('a'), {
+          direction: 'grid',
+          into: 2,
+          cols: 2,
+          groupId: id('g'),
+          newIds: [id('n')],
+          config: { tracks: { cols: [200, 200] } },
+          strict: { size: { w: 300, h: 100 }, minSize: { w: 50, h: 0 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', axis: 'x', needed: 400, available: 300 });
+    expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
   });
 
   it('uses the configured axis of the wrapping strip', () => {
