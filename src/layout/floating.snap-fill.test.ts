@@ -41,8 +41,11 @@ const drag = (dx: number, dy: number, point?: { x: number; y: number }): LayoutE
 });
 const reduce = (st: FloatingState<undefined>, e: LayoutEvent, options = fill, c = container) =>
   s.reduce?.(st, e, { container: c, options, items }) as FloatingState<undefined>;
-const layout = (st: FloatingState<undefined>, options = fill, c = container) =>
-  s.layout({ items, container: c, state: st, options });
+const layout = (
+  st: FloatingState<undefined>,
+  options: Record<string, unknown> = fill,
+  c = container,
+) => s.layout({ items, container: c, state: st, options });
 
 describe("floating snap: 'fill'", () => {
   it('picks the topmost inner pane and keeps floats above the inner placements', () => {
