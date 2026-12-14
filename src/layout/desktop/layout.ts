@@ -10,7 +10,6 @@ import { innerHidden, type LayoutInput, type RunInner, scopedAffordance } from '
 import { innerConfig } from '../inner-config.js';
 import { placementOf } from '../placement-of.js';
 import {
-  DEFAULT_EDGE_SIZE,
   DEFAULT_HANDLE_SIZE,
   DESKTOP_DRAG_PREFIX,
   type DesktopConfig,
@@ -30,9 +29,9 @@ function dragAxes(item: LayoutItem, cfg: DesktopConfig): keyof typeof DRAG_KIND 
   return drag === 'x' || drag === 'y' ? drag : null;
 }
 
-/** `desktopStrategy`'s layout: the icon layer from `inner`, mirrored into its
- *  corner, with the windows placed over it. `run` lays the icons out. */
-export function composeDesktop<TInner>(
+/** Resolve the visible icons and shaded fallback windows together. Dispatch
+ *  uses this same arrangement, including the cascade slots used by shades. */
+export function desktopGeometry<TInner>(
   inner: LayoutStrategy<TInner, string, unknown> | undefined,
   {
     items,
@@ -44,10 +43,9 @@ export function composeDesktop<TInner>(
     pointer,
   }: LayoutInput<DesktopState<TInner | undefined>>,
   run: RunInner<TInner>,
-): LayoutResult<string> {
+) {
   const hasInner = inner !== undefined;
   const cfg = options as DesktopConfig;
-  const handleSize = cfg.handleSize ?? DEFAULT_HANDLE_SIZE;
   const { icons, windows } = layers(items, options, hasInner);
 
   const mirror = mirrorOf(cfg);
@@ -73,6 +71,31 @@ export function composeDesktop<TInner>(
       )
     : { placements: new Map(), affordances: [] };
 
+  const projected = new Set(
+    icons.filter((icon) => placementOf(icon).icon !== true).map((icon) => icon.id),
+  );
+  const shaded = new Set([...projected].filter((id) => !result.placements.has(id)));
+  const placed = placeWindows(
+    shaded.size === 0
+      ? windows
+      : items.filter((item) => shaded.has(item.id) || windows.includes(item)),
+    cfg,
+    container,
+  );
+  return { icons, result, projected, shaded, placed };
+}
+
+/** `desktopStrategy`'s layout: the icon layer from `inner`, mirrored into its
+ *  corner, with the windows placed over it. */
+export function composeDesktop<TInner>(
+  inner: LayoutStrategy<TInner, string, unknown> | undefined,
+  input: LayoutInput<DesktopState<TInner | undefined>>,
+  run: RunInner<TInner>,
+): LayoutResult<string> {
+  const { container, options } = input;
+  const cfg = options as DesktopConfig;
+  const handleSize = cfg.handleSize ?? DEFAULT_HANDLE_SIZE;
+  const { icons, result, projected, shaded, placed } = desktopGeometry(inner, input, run);
   // Keep the inner stack's relative order below every window, including
   // sticky icons that the inner strategy placed at a positive depth.
   let topIcon = 0;
@@ -80,9 +103,6 @@ export function composeDesktop<TInner>(
   for (const affordance of result.affordances) topIcon = Math.max(topIcon, affordance.rect.z);
   const windowLayer = Math.ceil(topIcon);
   const placements = new Map(result.placements);
-  const projected = new Set(
-    icons.filter((icon) => placementOf(icon).icon !== true).map((icon) => icon.id),
-  );
   const affordances = result.affordances
     .filter(
       (a) =>
@@ -90,7 +110,6 @@ export function composeDesktop<TInner>(
         ![...(a.affects ?? []), ...(a.childId ? [a.childId] : [])].some((id) => projected.has(id)),
     )
     .map((a) => scopedAffordance(a, isOwnAffordance));
-  const shaded = new Set([...projected].filter((id) => !placements.has(id)));
   const unplaced = (result.unplaced ?? []).filter((id) => !shaded.has(id));
   if (!inner) for (const icon of icons) unplaced.push(icon.id);
   for (const icon of icons) {
@@ -105,14 +124,6 @@ export function composeDesktop<TInner>(
     }
   }
 
-  const edgeSize = cfg.edgeSize ?? DEFAULT_EDGE_SIZE;
-  const placed = placeWindows(
-    shaded.size === 0
-      ? windows
-      : items.filter((item) => shaded.has(item.id) || windows.includes(item)),
-    cfg,
-    container,
-  );
   unplaced.push(...placed.unplaced);
   let overW = result.overflow?.w ?? 0;
   let overH = result.overflow?.h ?? 0;
@@ -134,9 +145,7 @@ export function composeDesktop<TInner>(
       });
     }
     if (!minimized) {
-      affordances.push(
-        ...resizeAffordances(item, rect, container, edgeSize, resizeEdges(item, cfg)),
-      );
+      affordances.push(...resizeAffordances(item, rect, container, cfg, resizeEdges(item, cfg)));
     }
     const controls = controlAffordances(item, rect, minimized, cfg, handleSize);
     // With no icon slot the window stays shaded, so its configured restore

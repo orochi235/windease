@@ -7,11 +7,14 @@ import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { desktopStrategy } from './desktop/index.js';
+import { flipEvent, mirrorOf } from './desktop/mirror.js';
 import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { shelfStrategy } from './shelf.js';
+import { stackStrategy } from './stack.js';
 import { stuckRect } from './sticky.js';
 import { stripStrategy } from './strip/index.js';
+import { tilt, warp } from './warp.js';
 
 const Z = asNodeId('z');
 const CONTAINER = { w: 400, h: 300 };
@@ -56,18 +59,18 @@ function harness(inner?: Inner) {
       options,
     });
   };
-  const affordance = (s: Store, id: string): Affordance => {
-    const aff = layoutOf(s).affordances.find((a) => a.id === id);
+  const affordance = (s: Store, id: string, container = CONTAINER): Affordance => {
+    const aff = layoutOf(s, container).affordances.find((a) => a.id === id);
     if (!aff) throw new Error(`no affordance ${id}`);
     return aff;
   };
-  const drag = (s: Store, id: string, dx: number, dy: number) =>
+  const drag = (s: Store, id: string, dx: number, dy: number, container = CONTAINER) =>
     dispatchStrategyAffordance(strategy, {
       event: { affordanceId: id, kind: 'drag', payload: { dx, dy } },
-      affordance: affordance(s, id),
+      affordance: affordance(s, id, container),
       store: s,
       parentId: Z,
-      container: CONTAINER,
+      container,
       options: optionsOf(s),
       items: itemsOf(s),
     });
@@ -911,5 +914,178 @@ describe('desktop wrap', () => {
 
   it('declares wrap in its config spec', () => {
     expect(desktopStrategy().configSpec).toMatchObject({ wrap: 'boolean' });
+  });
+});
+
+describe('desktop resize and icon frame regressions', () => {
+  it('resizes and restores from the cascade slot following a shaded fallback icon', () => {
+    const { strategy } = harness(stripStrategy as Inner);
+    const store = desktop(
+      { minimize: 'icon', resizable: true, controls: ['zoom', 'minimize'], maxItems: 1 },
+      [
+        { id: 'icon', placement: { icon: true, size: { w: 40, h: 40 } } },
+        { id: 'shade', placement: { minimized: true } },
+        { id: 'window' },
+      ],
+    );
+    const host = new ContainerHost(store, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport(CONTAINER);
+    const window = asNodeId('window');
+    expect(host.layout().placements.get(window)).toMatchObject({ x: 24, y: 24, w: 100 });
+    const zoom = { affordanceId: 'desktop:zoom:window', kind: 'click', payload: {} } as const;
+    host.dispatchAffordance(zoom);
+    host.dispatchAffordance(zoom);
+    expect(host.layout().placements.get(window)).toMatchObject({ x: 24, y: 24, w: 100 });
+    // Keep testing the implicit position so resize must read the same cascade.
+    store.patchPlacement(window, { x: undefined, y: undefined });
+    host.dispatchAffordance({
+      affordanceId: 'desktop:resize:w:window',
+      kind: 'drag',
+      payload: { dx: 10, dy: 0 },
+    });
+    expect(host.layout().placements.get(window)).toMatchObject({ x: 34, y: 24, w: 90 });
+    host.destroy();
+  });
+
+  it('anchors the wrapped cascade position when shrinking from the east', () => {
+    const { layoutOf, drag } = harness();
+    const store = desktop({ wrap: true, resizable: true }, [
+      { id: 'a', w: 260 },
+      { id: 'b', w: 290 },
+    ]);
+    const viewport = { w: 300, h: 300 };
+    expect(layoutOf(store, viewport).placements.get('b')).toMatchObject({ x: 0, y: 0, w: 290 });
+    drag(store, 'desktop:resize:e:b', -20, 0, viewport);
+    expect(layoutOf(store, viewport).placements.get('b')).toMatchObject({ x: 0, y: 0, w: 270 });
+  });
+
+  it('leaves the clamped source coordinates of a move-locked window unchanged', () => {
+    const { layoutOf, drag } = harness();
+    const store = desktop({ clamp: 'all', resizable: true }, [
+      { id: 'a', placement: { x: 400, y: 25 } },
+    ]);
+    store.setLock(asNodeId('a'), { move: true });
+    expect(layoutOf(store).placements.get('a')).toMatchObject({ x: 300, h: 80 });
+    drag(store, 'desktop:resize:s:a', 0, 20);
+    expect(placementOf(store, 'a')).toMatchObject({ x: 400, y: 25, size: { h: 100 } });
+    expect(layoutOf(store, { w: 600, h: 300 }).placements.get('a')).toMatchObject({
+      x: 400,
+      h: 100,
+    });
+  });
+
+  it('holds the west handle when an oversized window cannot move in from its clamp', () => {
+    const { layoutOf, affordance, drag } = harness();
+    const store = desktop({ clamp: 'all', resizable: true }, [{ id: 'a', w: 400 }]);
+    const viewport = { w: 300, h: 300 };
+    const id = 'desktop:resize:w:a';
+    expect(affordance(store, id, viewport).bounds).toMatchObject({ valueNow: 0, valueMax: 0 });
+    drag(store, id, 20, 0, viewport);
+    expect(layoutOf(store, viewport).placements.get('a')).toMatchObject({ x: 0, w: 400 });
+    expect(placementOf(store, 'a').size).toBeUndefined();
+  });
+
+  it('bounds a north resize at the title clamp without moving the south edge', () => {
+    const { layoutOf, affordance, drag } = harness();
+    const store = desktop({ clamp: 'bar', resizable: true, handleSize: 22 }, [
+      { id: 'a', h: 100, placement: { x: 10, y: 270 } },
+    ]);
+    const id = 'desktop:resize:n:a';
+    expect(affordance(store, id).bounds).toMatchObject({ valueNow: 270, valueMax: 278 });
+    drag(store, id, 0, 30);
+    expect(layoutOf(store).placements.get('a')).toMatchObject({ y: 278, h: 92 });
+  });
+
+  it('gives a minimized icon and its restore control visible width in the default strip', () => {
+    const { layoutOf } = harness(stripStrategy as Inner);
+    const store = desktop({ minimize: 'icon', controls: ['minimize'] }, [
+      { id: 'a', placement: { minimized: true } },
+    ]);
+    const result = layoutOf(store);
+    expect(result.placements.get('a')?.w).toBe(64);
+    expect(result.affordances.find((a) => a.id === 'desktop:minimize:a')?.rect.w).toBe(64);
+  });
+
+  it('hit-tests and places a minimized icon using its icon-layer cell and single-cell span', () => {
+    const { strategy } = harness(gridStrategy as Inner);
+    const options = { minimize: 'icon', cols: 3 };
+    const container = { w: 300, h: 100 };
+    const items = [{ id: 'held', placement: { icon: true, cell: { col: 1, row: 0 } } }];
+    const insertItem = { id: 'moving', placement: { minimized: true, span: { cols: 2 } } };
+    const target = strategy.cellAt?.({
+      items,
+      container,
+      options,
+      point: { x: 50, y: 50 },
+      insertItem,
+    });
+    expect(target).toEqual({ col: 0, row: 0 });
+    const landed = [
+      ...items,
+      { ...insertItem, placement: { ...insertItem.placement, cell: { col: 2, row: 0 } } },
+    ];
+    const result = strategy.layout({
+      items: landed,
+      container,
+      options,
+      state: strategy.initialState(landed, options),
+    });
+    expect(result.placements.get('moving')).toMatchObject({ x: 200, w: 100 });
+  });
+
+  it('mirrors a seam grab as a vector and the hover pointer as a position', () => {
+    const mirror = mirrorOf({ iconFrom: 'bottom-right' });
+    expect(
+      flipEvent(
+        {
+          affordanceId: 'resize-x-a',
+          kind: 'drag',
+          layoutPointer: { x: 33, y: 56 },
+          payload: { dx: 2, dy: 3, point: { x: 196, y: 72 }, grabOffset: { x: 5, y: -2 } },
+        },
+        mirror,
+        CONTAINER,
+      ),
+    ).toMatchObject({
+      layoutPointer: { x: 367, y: 244 },
+      payload: { dx: -2, dy: -3, point: { x: 204, y: 228 }, grabOffset: { x: -5, y: 2 } },
+    });
+  });
+
+  it('mirrors both shared and withheld stack tab geometry', () => {
+    const strategy = desktopStrategy(stackStrategy);
+    const items = ['active', 'inactive'].map((id) => ({ id, placement: { icon: true } }));
+    const options = { iconFrom: 'bottom-left', tabs: 'stacked', tabSize: 15, headerSize: 30 };
+    const result = strategy.layout({
+      items,
+      container: CONTAINER,
+      options,
+      state: strategy.initialState(items, options),
+    });
+    expect(result.placements.get('active')).toMatchObject({ y: 0, h: 270 });
+    expect(result.channels?.get('active')).toMatchObject({ bandY: 270, bandH: 30, tabY: 285 });
+    expect(result.channels?.get('inactive')).toMatchObject({ bandY: 270, bandH: 30, tabY: 270 });
+  });
+
+  it('warps a stack band by the same transform as any other rectangle', () => {
+    const pass = tilt({ tilt: 1 });
+    const strategy = warp(stackStrategy, [pass]);
+    const input = {
+      items: [{ id: 'active' }],
+      container: CONTAINER,
+      options: { headerSize: 30 },
+      state: undefined,
+    };
+    const warped = strategy.layout(input).channels?.get('active');
+    const band = { x: 0, y: 0, w: 400, h: 30, z: 0 };
+    const expected = pass
+      .apply({ placements: new Map([['band', band]]), affordances: [] }, input)
+      .placements.get('band')!;
+    expect(warped).toMatchObject({
+      bandX: expected.x,
+      bandY: expected.y,
+      bandW: expected.w,
+      bandH: expected.h,
+    });
   });
 });

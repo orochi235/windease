@@ -244,6 +244,7 @@ export type {
   PlacedRect,
   PlacementProposal,
   Rect,
+  RectChannelKeys,
   Size,
   StatefulLayoutStrategy,
   StickyInset,

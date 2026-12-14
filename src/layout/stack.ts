@@ -5,6 +5,9 @@ import { zoomedOf, zoomLayout } from './zoom.js';
 
 /** The values a stack's `config.tabs` accepts. `'strip'` is one band of tabs;
  *  `'stacked'` is i3's stacked layout, one title bar per child. */
+const BAND_CHANNEL = { x: 'bandX', y: 'bandY', w: 'bandW', h: 'bandH' } as const;
+const TAB_CHANNEL = { x: 'tabX', y: 'tabY', w: 'tabW', h: 'tabH' } as const;
+
 export const STACK_TABS = ['strip', 'stacked'] as const;
 
 /** The values a stack's `config.side` accepts: the edge the tab band sits on. */
@@ -142,6 +145,7 @@ export const stackStrategy: LayoutStrategy<void, string> = {
     const result: LayoutResult<string> = { placements, affordances: [] };
     if (unplaced.length > 0) result.unplaced = unplaced;
     if (band.w > 0 && band.h > 0) {
+      result.channelRects = bars ? [BAND_CHANNEL, TAB_CHANNEL] : [BAND_CHANNEL];
       const shared = { bandX: band.x, bandY: band.y, bandW: band.w, bandH: band.h };
       result.channels = new Map(
         items.map((item, i) => {
