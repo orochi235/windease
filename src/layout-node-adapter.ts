@@ -273,7 +273,8 @@ export function runStrategyForContainer<TState>(
   const ordinary = !drop ? projectContainerChildren(store, parentId, natural, drag) : undefined;
   let items = drop?.items ?? ordinary?.items ?? [];
   let hidden = drop?.hidden ?? ordinary?.hidden ?? [];
-  let movedInPreview = false;
+  let incoming = false;
+  let reordered = false;
   if (split && resolvedPreview) {
     const { cell: _cell, ...splitPreview } = resolvedPreview;
     resolvedPreview = splitPreview;
@@ -281,7 +282,7 @@ export function runStrategyForContainer<TState>(
     const { insertId } = resolvedPreview;
     const before = items.findIndex((item) => item.id === insertId);
     const source = store.getNodeTruth(insertId as NodeId);
-    const incoming = Boolean(source?.membership && source.membership.parentId !== parentId);
+    incoming = Boolean(source?.membership && source.membership.parentId !== parentId);
     if (source?.membership?.parentId !== parentId) {
       if (source && before === -1 && !resolvedPreview.insertItem) {
         const insertItem = childToLayoutItem(store, source, drag, natural);
@@ -324,7 +325,7 @@ export function runStrategyForContainer<TState>(
     }
     items = withPreviewItem(items, resolvedPreview);
     const after = items.findIndex((item) => item.id === insertId);
-    movedInPreview = incoming || (before !== -1 && before !== after);
+    reordered = before !== -1 && before !== after;
     if (after !== -1 && (!resolvedPreview.cell || before === -1)) {
       hidden = hidden.map((item) => {
         const gap = item.before - Number(before >= 0 && before < item.before);
@@ -346,8 +347,38 @@ export function runStrategyForContainer<TState>(
   if (pointer) input.pointer = pointer;
   const result = strategy.layout(input) as LayoutResult<NodeId, unknown>;
   if (!preview?.split) {
-    if (resolvedPreview && movedInPreview && result.isPreview === undefined) {
-      return { ...result, isPreview: result.placements.has(resolvedPreview.insertId as NodeId) };
+    if (resolvedPreview && result.isPreview === undefined) {
+      const placed = result.placements.has(resolvedPreview.insertId as NodeId);
+      if (incoming) return { ...result, isPreview: placed };
+      if (reordered && placed && drop) {
+        // Some strategies ignore the tentative order. Only report an inferred
+        // same-parent preview once a rendered pane actually changes.
+        const { preview: _preview, hidden: _hidden, ...ordinaryInput } = input;
+        const baseline = strategy.layout({
+          ...ordinaryInput,
+          items: drop.items,
+          ...(drop.hidden.length > 0 ? { hidden: drop.hidden } : {}),
+        });
+        if (
+          baseline.placements.size !== result.placements.size ||
+          [...result.placements].some(([id, rect]) => {
+            const prior = baseline.placements.get(id);
+            return (
+              !prior ||
+              rect.x !== prior.x ||
+              rect.y !== prior.y ||
+              rect.w !== prior.w ||
+              rect.h !== prior.h ||
+              rect.z !== prior.z ||
+              rect.turn?.deg !== prior.turn?.deg ||
+              rect.turn?.w !== prior.turn?.w ||
+              rect.turn?.h !== prior.turn?.h
+            );
+          })
+        ) {
+          return { ...result, isPreview: true };
+        }
+      }
     }
     return result;
   }
