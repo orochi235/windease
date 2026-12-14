@@ -7,6 +7,7 @@ import {
   layoutPointIn,
   observeFit,
   transformedBounds,
+  transformedPlacementBounds,
 } from '../view-dom.js';
 
 class Matrix {
@@ -73,6 +74,21 @@ describe('DOM view measurements', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('maps opposing nested turns before flattening the pane to bounds', () => {
+    const angle = Math.PI / 6;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const span = (cos + sin) * 40;
+    const bounds = transformedPlacementBounds(
+      { a: cos, b: sin, c: -sin, d: cos },
+      { x: 10, y: 20, w: span, h: span, z: 0, turn: { deg: -30, w: 40, h: 40 } },
+    );
+    expect(bounds.w).toBeCloseTo(40);
+    expect(bounds.h).toBeCloseTo(40);
+    expect(bounds.x + bounds.w / 2).toBeCloseTo(cos * (10 + span / 2) - sin * (20 + span / 2));
+    expect(bounds.y + bounds.h / 2).toBeCloseTo(sin * (10 + span / 2) + cos * (20 + span / 2));
   });
 
   it('preserves the sign of an ancestor reflection for pointer and rect mapping', () => {
