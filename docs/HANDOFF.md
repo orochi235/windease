@@ -5,18 +5,13 @@ For the next session in this repo. Branch: `main`, nothing in flight. Unpushed w
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
-## First: finish the skulkr carry fix (2026-12-14)
+## First: run the skulkr carry on windease (2026-12-14)
 
-Built and committed on skulkr branch `carry-successors` (`e56d0b7`, worktree `~/src/skulkr/.worktrees/carry-successors`):
-`scour carry` now follows a deleted file to the files that took its code (`src/scourSuccessors.mjs`). Two steps left:
-
-- **Merge it into skulkr `main`.** Not done: another session has uncommitted edits in skulkr's `main` tree, including
-  `docs/scour.md`, which the branch also changes, so a fast-forward would refuse. Merge once that tree is committed.
-- **Run the carry on windease** once the `react.presets` delve finishes (it was running at 00:05, holding the ledger):
-  `node ~/src/skulkr/.worktrees/carry-successors/bin/skulkr.mjs scour carry react.presets-hooks --config .skulkr/config.mjs`
-  (or the main checkout after the merge). The dry plan moves all 23 `presets.tsx` defects (D7–D25, D27–D30) to
-  `react.presets`, each on the file now holding its code. Since that delve may re-find some of them, rule any
-  duplicates in the next ruling round.
+skulkr `e56d0b7` (on its `main`) makes `scour carry` follow a deleted file to the files that took its code. Run it
+once the `react.presets` delve no longer holds that ledger:
+`node ~/src/skulkr/bin/skulkr.mjs scour carry react.presets-hooks --config .skulkr/config.mjs`. The dry plan moves all
+23 `presets.tsx` defects (D7–D25, D27–D30) to `react.presets`, each on the file now holding its code. That delve may
+re-find some of them; rule any duplicates in the next ruling round.
 
 ## Splitting the large source files (2026-12-14)
 
