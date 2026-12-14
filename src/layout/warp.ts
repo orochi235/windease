@@ -120,6 +120,22 @@ export function mergeChannels(
   return out;
 }
 
+function frameScale(from: number, to: number): number {
+  return from > 0 ? to / from : 1;
+}
+
+/** Carry a point by the same relative coordinates between two drawn frames. */
+function pointInFrame(point: Point, from: Rect, to: Rect): Point {
+  return {
+    x: to.x + (point.x - from.x) * frameScale(from.w, to.w),
+    y: to.y + (point.y - from.y) * frameScale(from.h, to.h),
+  };
+}
+
+function invertInFrame(point: Point, original: Rect, shown: Rect): Point {
+  return pointInFrame(point, shown, original);
+}
+
 /**
  * `result` with every placement and affordance rect run through `map`, and
  * `channels` merged with whatever `map` emitted for that id. Affordance rects
@@ -139,11 +155,20 @@ function mapResult(
   }
   const sticky = result.sticky && mappedSticky(result.sticky, result.placements, placements);
   const affordances: Affordance<unknown>[] = result.affordances.map((affordance) => {
-    const rect = map(affordance.rect, affordance.id).rect;
-    if (!affordance.sticky) return { ...affordance, rect };
     const child = affordance.childId;
     const oldPane = child ? result.placements.get(child) : undefined;
     const pane = child ? placements.get(child) : undefined;
+    const at = affordance.rect;
+    const rect =
+      oldPane && pane
+        ? {
+            ...pointInFrame(at, oldPane, pane),
+            w: at.w * frameScale(oldPane.w, pane.w),
+            h: at.h * frameScale(oldPane.h, pane.h),
+            z: pane.z + (at.z - oldPane.z),
+          }
+        : map(at, affordance.id).rect;
+    if (!affordance.sticky) return { ...affordance, rect };
     const inset = child ? sticky?.get(child) : undefined;
     if (!oldPane || !pane || !inset)
       return { ...affordance, rect: { ...rect, z: affordance.rect.z } };
@@ -152,7 +177,7 @@ function mapResult(
       if (next[axis] === undefined || inset[axis] === undefined) continue;
       const extent = axis === 'x' ? 'w' : 'h';
       const fromEnd = oldPane[axis] + oldPane[extent] - affordance.rect[axis];
-      const scale = affordance.rect[extent] > 0 ? rect[extent] / affordance.rect[extent] : 1;
+      const scale = frameScale(oldPane[extent], pane[extent]);
       next[axis] = inset[axis] + pane[extent] - fromEnd * scale;
     }
     return { ...affordance, rect: { ...rect, z: affordance.rect.z }, sticky: next };
@@ -305,6 +330,9 @@ export function tilt(camera: Camera = {}): Pass {
         trace('layout', `tilt: 0, ${result.placements.size} rects unchanged`);
         return result;
       }
+      // A desktop or custom strategy can already rank its panes. Keep that
+      // order rather than sorting its windows by their projected depth.
+      const ranked = [...result.placements.values()].some((rect) => rect.z !== 0);
       const next = mapResult(result, (rect) => {
         const near = project({ x: rect.x, y: rect.y + rect.h }, lens);
         const far = project({ x: rect.x, y: rect.y }, lens).s;
@@ -315,7 +343,7 @@ export function tilt(camera: Camera = {}): Pass {
             ...rect,
             x: near.x,
             y: near.y - h,
-            z: clamp01(near.d),
+            z: ranked ? rect.z : clamp01(near.d),
             w,
             h,
             ...(rect.turn
@@ -334,12 +362,7 @@ export function tilt(camera: Camera = {}): Pass {
     invert(point, args) {
       return unproject(point, lensOf(camera, args));
     },
-    invertAffordance(point, original, shown) {
-      return {
-        x: shown.w > 0 ? original.x + (point.x - shown.x) * (original.w / shown.w) : point.x,
-        y: shown.h > 0 ? original.y + (point.y - shown.y) * (original.h / shown.h) : point.y,
-      };
-    },
+    invertAffordance: invertInFrame,
   };
 }
 
@@ -457,8 +480,21 @@ export function swell(options: SwellOptions = {}): Pass {
           field.axis === 'x'
             ? { x: start, y: nextCross - h / 2, w: end - start, h }
             : { x: nextCross - w / 2, y: start, w, h: end - start };
+        const drawingScale = Math.min(frameScale(rect.w, shown.w), frameScale(rect.h, shown.h));
         return {
-          rect: { ...rect, ...shown },
+          rect: {
+            ...rect,
+            ...shown,
+            ...(rect.turn
+              ? {
+                  turn: {
+                    ...rect.turn,
+                    w: rect.turn.w * drawingScale,
+                    h: rect.turn.h * drawingScale,
+                  },
+                }
+              : {}),
+          },
           channels: { focus, lift: field.lift * focus },
         };
       });
@@ -476,6 +512,7 @@ export function swell(options: SwellOptions = {}): Pass {
       const cross = (field.axis === 'x' ? point.y : point.x) + field.lift * focus;
       return field.axis === 'x' ? { x: main, y: cross } : { x: cross, y: main };
     },
+    invertAffordance: invertInFrame,
   };
 }
 
@@ -696,9 +733,7 @@ export function warp<TState, TMeta = unknown>(
   const configSpec: Record<string, ConfigSpec[string]> = { ...strategy.configSpec };
   for (const pass of passes) Object.assign(configSpec, pass.configSpec);
 
-  const movesRects = passes.some((pass) => pass.moves === true);
   const contentPasses = passes.filter((pass) => pass.affectsOverflow !== false);
-  const movesContent = contentPasses.some((pass) => pass.moves);
   const name = `warp(${[strategy.name, ...passes.map((p) => p.name)].join(', ')})`;
   trace('layout', `${name}: composed over ${passes.length} pass(es)`);
 
@@ -729,13 +764,16 @@ export function warp<TState, TMeta = unknown>(
     const frames = new Map(
       result.affordances.map((a) => [a.id, { original: a, frames: [a.rect] }]),
     );
+    let moved = false;
     passes.forEach((pass, i) => {
-      result = pass.apply(result, { ...args, pointer: pointers[i] });
+      const mapped = pass.apply(result, { ...args, pointer: pointers[i] });
+      if (pass.moves && result !== mapped) moved = true;
+      result = mapped;
       seeFrame?.(result.placements);
       for (const affordance of result.affordances)
         frames.get(affordance.id)?.frames.push(affordance.rect);
     });
-    if (movesRects && frames.size > 0) {
+    if (moved && frames.size > 0) {
       result = {
         ...result,
         affordances: result.affordances.map((a): WarpedAffordance => {
@@ -746,19 +784,18 @@ export function warp<TState, TMeta = unknown>(
         }),
       };
     }
-    if (!movesRects) return result;
+    if (!moved) return result;
     if (passes.length === contentPasses.length)
       return withDeformedOverflow(result, input.container);
-    const contentPointers = movesContent ? pointersFor(contentPasses, input.pointer, args) : [];
-    const scrollLayout = movesContent
-      ? withDeformedOverflow(
-          contentPasses.reduce(
-            (layout, pass, i) => pass.apply(layout, { ...args, pointer: contentPointers[i] }),
-            base,
-          ),
-          input.container,
-        )
-      : base;
+    const contentPointers = pointersFor(contentPasses, input.pointer, args);
+    let scrollLayout = base;
+    let movedContent = false;
+    contentPasses.forEach((pass, i) => {
+      const mapped = pass.apply(scrollLayout, { ...args, pointer: contentPointers[i] });
+      if (pass.moves && mapped !== scrollLayout) movedContent = true;
+      scrollLayout = mapped;
+    });
+    if (movedContent) scrollLayout = withDeformedOverflow(scrollLayout, input.container);
     const { overflow: _viewportOverflow, ...viewport } = result;
     return scrollLayout.overflow ? { ...viewport, overflow: scrollLayout.overflow } : viewport;
   };
@@ -807,7 +844,7 @@ export function warp<TState, TMeta = unknown>(
         container: args.container,
         state,
         options: args.options,
-        pointer: point,
+        ...(args.pointer ? { pointer: args.pointer } : {}),
       },
       (input) => strategy.layout(input) as LayoutResult<string>,
       (placements) => frames.push(placements),
@@ -844,8 +881,10 @@ export function warp<TState, TMeta = unknown>(
         ),
       affordance: (affordance: WarpedAffordance) =>
         affordance[WARPED_AFFORDANCE]?.original ?? affordance,
-      point: (p, { items, container, state, options }) =>
-        pointOnCell(p, { items, container, state, options, pointer: p }),
+      point: (p, { items, container, state, options, pointer }) =>
+        pointOnCell(p, { items, container, state, options, pointer }),
+      pointer: (p, { items, container, state, options }) =>
+        pointersFor(passes, p, { items, container, state, options, pointer: p })[0] ?? p,
     }),
   );
 

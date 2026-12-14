@@ -31,6 +31,7 @@ export interface ViewContext<TState> {
   container?: Size;
   state?: TState | undefined;
   affordance?: Affordance;
+  pointer?: Point;
 }
 
 /**
@@ -49,6 +50,8 @@ export interface InnerView<TState, TInner> {
   container?(container: Size, options: Record<string, unknown>): Size;
   /** A point in the wrapper's frame, in the inner strategy's. */
   point?(point: Point, ctx: ViewContext<TState> & { container: Size }): Point;
+  /** Convert a hover point independently when hit-testing uses drawn geometry. */
+  pointer?(point: Point, ctx: ViewContext<TState> & { container: Size }): Point;
   /** Defaults to carrying absolute event points through `point`, deltas unchanged. */
   event?(event: LayoutEvent, ctx: ViewContext<TState> & { container: Size }): LayoutEvent;
   affordance?(affordance: Affordance, ctx: ViewContext<TState> & { container: Size }): Affordance;
@@ -276,16 +279,21 @@ export function forwardInner<TState, TInner>(
       });
   }
   if (cellAt && has('cellAt')) {
-    out.cellAt = (input) =>
-      cellAt.call(inner, {
+    out.cellAt = (input) => {
+      const pointer =
+        input.pointer && (view.pointer?.(input.pointer, input) ?? point(input.pointer, input));
+      return cellAt.call(inner, {
         ...input,
         items: items(input),
         options: options(input.options),
         container: container(input.container, input.options),
         point: point(input.point, input),
+        ...(pointer ? { pointer } : {}),
         state: input.state === undefined ? undefined : unwrap(input.state),
       });
+    };
   }
+
   return out;
 }
 
