@@ -147,6 +147,24 @@ describe('resolveMove — across parents', () => {
     expect(order(store, 'z2')).toEqual(['c', 'd']);
   });
 
+  it('checks the planned insertion slot at resolve time and again before committing', () => {
+    const { store, geometry } = twoZones();
+    const acceptPolicyFor =
+      () =>
+      ({ items }: { items: { id: NodeId }[] }) =>
+        items.at(-1)?.id === id('d');
+    const plan = resolveMove({
+      store,
+      from: id('b'),
+      direction: 'right',
+      geometry,
+      acceptPolicyFor,
+    });
+    expect(plan?.kind).toBe('reparent');
+    applyMove(store, plan!, { acceptPolicyFor });
+    expect(order(store, 'z2')).toEqual(['b', 'c', 'd']);
+  });
+
   it('honors declarative target capacity even without a controller', () => {
     const { store, geometry } = twoZones();
     store.updateContainerConfig(id('z2'), { accepts: { max: 2 } });

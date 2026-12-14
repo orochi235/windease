@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, type LayoutStrategy, Store } from '../index.js';
+import {
+  asNodeId,
+  createNode,
+  desktopStrategy,
+  type LayoutStrategy,
+  Store,
+  stackStrategy,
+} from '../index.js';
 import { DragController } from './DragController.js';
 
 /** Refuses anything but exactly 2 items — enough to exercise
@@ -71,6 +78,78 @@ describe('DragController', () => {
     c.drop();
     expect(s.getContainerView(asNodeId('z2'))?.childOrder).toEqual(['p']);
     expect(c.state()).toBeNull();
+  });
+
+  it('keeps the client viewport clipping through an additional policy layer', async () => {
+    const controller = new DragController(buildStore());
+    const node = asNodeId('p');
+    const destination = asNodeId('z2');
+    const target = makeFakeElement(0, 0, 200, 200);
+    const scroller = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      clientLeft: 4,
+      clientTop: 4,
+      clientWidth: 78,
+      clientHeight: 92,
+      scrollLeft: 0,
+      scrollTop: 0,
+      contains: (element: Element) => element === target,
+    });
+    const detachScroll = controller.registerDropTarget(destination, target, { scrollEl: scroller });
+    controller.registerDropTarget(destination, target, { acceptPolicy: () => true });
+    controller.tryBegin(node);
+    controller.updateHoverByPoint(50, 50);
+    await vi.waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
+
+    controller.updateHoverByPoint(90, 50);
+    await vi.waitFor(() => expect(controller.state()?.hover).toBeNull());
+
+    detachScroll();
+    controller.updateHoverByPoint(90, 50);
+    await vi.waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
+    controller.cancel();
+  });
+
+  it('tears into content coordinates when the target scrolls itself', () => {
+    const s = new Store();
+    const desktop = asNodeId('desktop');
+    const stack = asNodeId('stack');
+    const pane = asNodeId('pane');
+    s.registerNode(
+      createNode({ id: desktop, kind: 'zone', container: { strategyId: 'desktop', config: {} } }),
+    );
+    s.registerNode(
+      createNode({
+        id: stack,
+        kind: 'group',
+        parentId: desktop,
+        container: { strategyId: 'stack', config: { tear: 'float', tearSize: { w: 50, h: 50 } } },
+      }),
+    );
+    s.registerNode(createNode({ id: pane, parentId: stack, kind: 'panel' }));
+    s.showNode(stack);
+    s.showNode(pane);
+    const strategies = { desktop: desktopStrategy(), stack: stackStrategy };
+    const controller = new DragController(
+      s,
+      (id) => strategies[id as keyof typeof strategies] as never,
+    );
+    const el = makeFakeElement(0, 0, 320, 240);
+    Object.assign(el, {
+      clientLeft: 0,
+      clientTop: 0,
+      clientWidth: 320,
+      clientHeight: 240,
+      scrollLeft: 0,
+      scrollTop: 150,
+      contains: (element: Element) => element === el,
+    });
+    controller.registerDropTarget(desktop, el, { scrollEl: el });
+    controller.tryBegin(pane, { cursor: { x: 25, y: 40 } });
+    controller.drop();
+    expect(s.getNodeTruth(pane)?.membership).toMatchObject({
+      parentId: desktop,
+      placement: { x: 25, y: 190 },
+    });
   });
 
   it('cancel clears state without moving', () => {

@@ -53,6 +53,36 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
     expect(s.getNode(Z2)?.container?.childOrder).toEqual(['head', 'p', 'a', 'b']);
   });
 
+  it.each([true, false])(
+    'projects the committed arrival pin when destination pinning is %s',
+    (allowsPinning) => {
+      const s = build();
+      const source = asNodeId('p');
+      s.setPinned(source, 0);
+      s.setAllowsPinning(Z2, allowsPinning);
+      const e = new DragEngine(s);
+      const projected: unknown[] = [];
+      e.addDropTarget(Z2, {
+        bounds: () => SQUARE,
+        getInsertionIndex: () => 2,
+        acceptPolicy: ({ items }) => {
+          projected.push(items.find(({ id }) => id === source)?.placement?.pinned);
+          return true;
+        },
+      });
+      e.tryBegin(source);
+      e.updateHoverByPoint(50, 50);
+      e.drop();
+      expect(
+        projected.every((index) => index === s.getNodeTruth(source)?.membership?.placement.pinned),
+      ).toBe(true);
+      expect(s.getNodeTruth(source)?.membership?.placement.pinned).toBe(
+        allowsPinning ? 2 : undefined,
+      );
+      expect(projected.length).toBeGreaterThan(0);
+    },
+  );
+
   it('keeps the surviving source pin in its slot for a controlled drag-out', () => {
     const s = build();
     const head = asNodeId('head');

@@ -4,7 +4,7 @@ import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { toLayoutDelta } from '../view.js';
-import { elementScale } from '../view-dom.js';
+import { elementScale, layoutContentPointIn } from '../view-dom.js';
 import {
   type AcceptPolicy,
   type ChildOrderCommit,
@@ -62,10 +62,27 @@ function rectOf(el: Element): { x: number; y: number; z: number; w: number; h: n
   return { x: r.left, y: r.top, z: 0, w: r.right - r.left, h: r.bottom - r.top };
 }
 
+function clientViewport(el: Element) {
+  const rect = rectOf(el);
+  const scale = elementScale(el);
+  const w = el.clientWidth * Math.abs(scale.x);
+  const h = el.clientHeight * Math.abs(scale.y);
+  return {
+    x:
+      scale.x < 0
+        ? rect.x + rect.w + el.clientLeft * scale.x - w
+        : rect.x + el.clientLeft * scale.x,
+    y: scale.y < 0 ? rect.y + rect.h + el.clientTop * scale.y - h : rect.y + el.clientTop * scale.y,
+    z: 0,
+    w,
+    h,
+  };
+}
+
 function targetBounds(el: Element, scrollEl: Element | null | undefined) {
   const bounds = rectOf(el);
   if (!scrollEl?.contains(el)) return bounds;
-  const viewport = rectOf(scrollEl);
+  const viewport = clientViewport(scrollEl);
   const x = Math.max(bounds.x, viewport.x);
   const y = Math.max(bounds.y, viewport.y);
   const w = Math.min(bounds.x + bounds.w, viewport.x + viewport.w) - x;
@@ -113,7 +130,10 @@ export class DragController {
    */
   readonly splitConfig: Record<string, unknown> | undefined;
   private readonly engine: DragEngine;
-  private readonly elements = new Map<NodeId, { el: Element }[]>();
+  private readonly elements = new Map<
+    NodeId,
+    { el: Element; scrollElement: (() => Element | null) | undefined }[]
+  >();
   private stamped: Element | null = null;
   private unbindEscape: (() => void) | null = null;
   private unbindRelease: (() => void) | null = null;
@@ -174,14 +194,22 @@ export class DragController {
 
   registerDropTarget(id: NodeId, el: Element, options?: DropTargetOptions): () => void {
     const layers = this.elements.get(id) ?? [];
-    const registration = { el };
+    const scroll = options?.scrollEl;
+    const scrollElement = typeof scroll === 'function' ? scroll : scroll ? () => scroll : undefined;
+    const registration = { el, scrollElement };
     layers.push(registration);
     this.elements.set(id, layers);
-    const scroll = options?.scrollEl;
-    const scrollElement = typeof scroll === 'function' ? scroll : () => scroll;
+    const clippingElement = () => {
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const layer = layers[i]!;
+        if (layer.el === el && layer.scrollElement) return layer.scrollElement();
+      }
+      return null;
+    };
     const off = this.engine.addDropTarget(id, {
-      bounds: () => targetBounds(el, scrollElement()),
+      bounds: () => targetBounds(el, clippingElement()),
       frame: () => rectOf(el),
+      contentPoint: (point) => layoutContentPointIn(point, el),
       scale: () => elementScale(el),
       depth: () => ancestorDepth(el),
       ...(options?.acceptPolicy ? { acceptPolicy: options.acceptPolicy } : {}),
@@ -189,12 +217,12 @@ export class DragController {
       ...(options?.getDropIntent ? { getDropIntent: options.getDropIntent } : {}),
       ...(options?.splits !== undefined ? { splits: options.splits } : {}),
       ...(options?.cedes ? { cedes: options.cedes } : {}),
-      ...(scroll
+      ...(scrollElement
         ? {
             scroll: {
               bounds: () => {
                 const box = scrollElement();
-                return box ? rectOf(box) : null;
+                return box ? clientViewport(box) : null;
               },
               // The ramp runs in screen pixels; a scroller inside a scaled view
               // scrolls in its own, so the same rate on screen needs dividing.

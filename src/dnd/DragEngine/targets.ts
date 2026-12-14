@@ -24,6 +24,7 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
     const keys = [
       'bounds',
       'frame',
+      'contentPoint',
       'scale',
       'depth',
       'acceptPolicy',
