@@ -100,6 +100,8 @@ describe('DragEngine', () => {
     zone(s, 'z2', 'exactly-two');
     panel(s, 'a', 'z2');
     panel(s, 'b', 'z2');
+    s.showNode(asNodeId('a'));
+    s.showNode(asNodeId('b'));
     panel(s, 'p', 'z1');
     const e = new DragEngine(s, {
       getStrategy: (id) => (id === 'exactly-two' ? exactlyTwoStrategy : undefined),
@@ -373,6 +375,7 @@ describe('DragEngine — drop re-checks the verdict', () => {
     e.updateHoverByPoint(50, 50);
     expect(e.state()?.hover?.accepted).toBe(true);
     panel(s, 'q', 'z2');
+    s.showNode(asNodeId('q'));
     e.drop();
     expect(s.getContainerView(asNodeId('z2'))?.childOrder).toEqual(['q']);
     expect(log.matching(/cancel \(rejected\)/)).toHaveLength(1);
