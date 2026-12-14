@@ -136,7 +136,11 @@ export function stickTo(
   affordances: Affordance[],
 ): Map<string, StickyInset> {
   const out = new Map<string, StickyInset>();
-  const seams = new Map(affordances.map((a) => [a.childId, a]));
+  const seams = new Map(affordances.filter((a) => !a.reveal).map((a) => [a.childId, a]));
+  const reveals = affordances.filter((a) => a.reveal);
+  const span = axis === 'x' ? 'w' : 'h';
+  const across = axis === 'x' ? 'y' : 'x';
+  const crossSpan = axis === 'x' ? 'h' : 'w';
   let at = padding;
   items.forEach((it, i) => {
     if (placementOf(it).sticky !== true) return;
@@ -148,6 +152,22 @@ export function stickTo(
     if (seam) {
       seam.rect = { ...seam.rect, z: STICKY_Z };
       seam.sticky = axis === 'x' ? { x: at + size - 2 } : { y: at + size - 2 };
+    }
+    // A reveal occupying the pane's slot must travel with its frozen surface.
+    if (rect) {
+      for (const reveal of reveals) {
+        const hit = reveal.rect;
+        if (
+          reveal.sticky ||
+          hit[axis] >= rect[axis] + rect[span] ||
+          hit[axis] + hit[span] <= rect[axis] ||
+          hit[across] >= rect[across] + rect[crossSpan] ||
+          hit[across] + hit[crossSpan] <= rect[across]
+        )
+          continue;
+        reveal.rect = { ...hit, z: STICKY_Z };
+        reveal.sticky = { [axis]: at + hit[axis] - rect[axis] };
+      }
     }
     at += size + spacing;
   });

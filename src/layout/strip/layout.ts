@@ -84,13 +84,20 @@ export function layoutStrip({
     const bounds = trailing
       ? trailingBounds(axis, at - padding, next, nextSize, free, step)
       : boundsFor(item, size, placedItems, sizes, axis, usableMain, cfg, range, step);
+    let affects = range ? [item.id, next.id] : [item.id];
+    if (trailing) affects = [next.id];
     // A full end-aligned row opens leftward by trading size with panes after
     // the seam. Its rightward endpoint still comes from the next pane's floor.
     if (trailing && full) {
-      const floor = fullEndFloor(placedItems, sizes, i, axis);
+      const floor = item.lock?.resize ? size : fullEndFloor(placedItems, sizes, i, axis);
       const min = step === undefined ? floor : Math.min(size, stepUp(floor, step));
       bounds.valueMin = bounds.valueNow - (size - min);
       bounds.atMin = size <= min + EPS;
+      if (next.lock?.resize) {
+        bounds.valueMax = bounds.valueNow;
+        bounds.atMax = true;
+      }
+      if (!item.lock?.resize) affects = next.lock?.resize ? [item.id] : [item.id, next.id];
     }
     // The binding floor stays the cause of an endpoint after step rounding.
     const bury = range
@@ -98,7 +105,7 @@ export function layoutStrip({
       : undefined;
     return {
       childId: item.id,
-      affects: trailing && !full ? [next.id] : range || trailing ? [item.id, next.id] : [item.id],
+      affects,
       bounds,
       ...(bury ? { bury, join: bury } : {}),
     };
@@ -168,12 +175,12 @@ export function layoutStrip({
       ),
     );
   }
+  affordances.push(...revealHandles(cfg, axis, container, hidden, items, placedItems, starts, end));
   const result: LayoutResult<string> = { placements, affordances };
   if (cfg.overflowMode === 'scroll') {
     const sticky = stickTo(placedItems, sizes, axis, padding, spacing, placements, affordances);
     if (sticky.size > 0) result.sticky = sticky;
   }
-  affordances.push(...revealHandles(cfg, axis, container, hidden, items, placedItems, starts, end));
   // Children hold their constraints and the row grows past the container
   // rather than crushing them; say so instead of leaving it to be noticed.
   const consumed =

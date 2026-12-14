@@ -51,6 +51,36 @@ describe('strip resize regressions', () => {
     expect(row.drag(50).layout.placements.get('a')?.w).toBe(350);
   });
 
+  it('preserves the scroll sibling across both single and segmented drags', () => {
+    const a = sized('a', 100, { maxSize: { w: 500, h: 200 } });
+    const b = sized('b', 100);
+    const options = { overflowMode: 'scroll' };
+    const row = strip([a, b], 300, options);
+    const once = row.drag(150).layout;
+    const first = row.drag(100).writes;
+    const items = [a, b].map((item) => {
+      const write = first.find(({ id }) => id === item.id);
+      return write ? withPlacement(item, write.patch) : item;
+    });
+    expect(once.placements).toEqual(strip(items, 300, options).drag(50).layout.placements);
+    expect([...once.placements.values()].map((pane) => pane.w)).toEqual([250, 100]);
+  });
+
+  it('keeps the available direction of a full end-aligned seam around a locked pane', () => {
+    const a = sized('a', 100);
+    const b = { ...sized('b', 100), lock: { resize: true } };
+    const c = sized('c', 100);
+    const row = strip([a, b, c], 300, { justify: 'end' });
+    expect(row.seam).toMatchObject({
+      affects: ['a'],
+      bounds: { valueNow: 100, valueMax: 100, atMax: true },
+    });
+    expect(row.drag(20).writes).toEqual([]);
+    expect([...row.drag(-20).layout.placements.values()].map((pane) => pane.w)).toEqual([
+      80, 100, 120,
+    ]);
+  });
+
   it('starts an overlapping resize at the rendered extent', () => {
     const row = strip([sized('a', 160), sized('b', 160)], 140, { overflowMode: 'overlap' });
     expect(row.seam?.bounds).toMatchObject({ valueNow: 160, valueMax: 160 });
@@ -93,6 +123,12 @@ describe('strip resize regressions', () => {
     });
     expect(row.layout.placements.get('a')?.w).toBe(16);
     expect(row.layout.placements.get('b')?.w).toBe(84);
+  });
+
+  it('conserves extent when every pane is intentionally below its floor', () => {
+    const floor = { minSize: { w: 18, h: 0 } };
+    const row = strip([sized('a', 14, floor), sized('b', 14, floor)], 28, { step: 10 });
+    expect([...row.layout.placements.values()].map((pane) => pane.w)).toEqual([14, 14]);
   });
 
   it('keeps a no-op drag from storing a preferred-size row', () => {
