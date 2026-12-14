@@ -19,7 +19,15 @@ export default defineConfig({
         test: {
           name: 'node',
           environment: 'node',
-          exclude: [...defaultExclude, '**/dist/**', '**/.claude/**', '.worktrees/**', 'src/react/**', 'e2e/**', ...EXOTIC],
+          exclude: [
+            ...defaultExclude,
+            '**/dist/**',
+            '**/.claude/**',
+            '.worktrees/**',
+            'src/react/**',
+            'e2e/**',
+            ...EXOTIC,
+          ],
         },
       },
       {
