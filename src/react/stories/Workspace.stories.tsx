@@ -20,6 +20,7 @@ import {
   GeometryProvider,
   Provider,
   StrategyRegistryProvider,
+  useFocusedNode,
   useNode,
   useRootNodes,
   Workspace,
@@ -157,7 +158,7 @@ function FocusedRoot({ store }: { store: Store }) {
     () => (store.focusedId ? store.getRoot(store.focusedId)?.id : undefined),
   );
   const title = rootId ? String(store.getNode(rootId)?.meta?.title ?? rootId) : 'nothing';
-  const panel = store.focusedId;
+  const panel = useFocusedNode()?.id;
   return (
     <div className="ws-readout">
       Focus is in <code data-testid="ws-focused-root">{title}</code>{' '}

@@ -94,8 +94,12 @@ export const MOTIFS: Record<string, Motif> = {
   },
 
   drawer: {
-    ink: ['M 10 42 L 90 42 L 90 96 L 10 96 Z', 'M 40 62 L 60 62 L 60 74 L 40 74 Z'],
-    cut: ['M 20 50 L 80 50 L 80 56 L 20 56 Z', 'M 20 82 L 80 82 L 80 88 L 20 88 Z'],
+    ink: ['M 10 42 L 90 42 L 90 96 L 10 96 Z'],
+    cut: [
+      'M 20 50 L 80 50 L 80 56 L 20 56 Z',
+      'M 40 62 L 60 62 L 60 74 L 40 74 Z',
+      'M 20 82 L 80 82 L 80 88 L 20 88 Z',
+    ],
   },
 
   sack: {
@@ -420,7 +424,7 @@ export const MOTIFS: Record<string, Motif> = {
       'M 30 22 L 70 22 L 70 30 L 30 30 Z',
     ],
     cut: [
-      'M 16 44 L 84 44 L 84 52 L 16 52 Z M 16 68 L 84 68 L 84 76 L 16 76 Z',
+      'M 25 44 L 75 44 L 75 52 L 25 52 Z M 25 68 L 75 68 L 75 76 L 25 76 Z',
       'M 48 30 L 52 30 L 52 96 L 48 96 Z',
     ],
   },

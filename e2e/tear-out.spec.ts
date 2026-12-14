@@ -41,6 +41,24 @@ async function tearOut(page: Page, id: string, frac = { x: 0.3, y: 0.3 }) {
 }
 
 test.describe('tear-out', () => {
+  test('arrow, Home, and End keys focus and select tabs', async ({ page }) => {
+    await openStory(page, STORY);
+    const layers = page.getByRole('tab', { name: 'Layers' });
+    const channels = page.getByRole('tab', { name: 'Channels' });
+    const paths = page.getByRole('tab', { name: 'Paths' });
+    await layers.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(channels).toBeFocused();
+    await expect(channels).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('page-channels')).toBeVisible();
+    await page.keyboard.press('End');
+    await expect(paths).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(layers).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(layers).toHaveAttribute('aria-selected', 'true');
+  });
+
   test('a tab dragged onto the canvas floats with its corner at the drop point', async ({
     page,
   }) => {
@@ -59,13 +77,18 @@ test.describe('tear-out', () => {
     await expect.poll(() => drift(page, 'palette-channels', want)).toBeLessThan(0.5);
   });
 
-  test('a tearSize in the stack config sizes the torn tab', async ({ page }) => {
-    await openFixed(page);
+  test('changing the size control applies the new tearSize to later tears', async ({ page }) => {
+    await openStory(page, STORY);
+    await tearOut(page, 'channels', { x: 0.05, y: 0.05 });
+    const channels = await settledBox(page.getByTestId('palette-channels'));
+    await page.getByTestId('addon-control').click();
+    await page.locator('input[name="size"][value="fixed"]').check();
+    await page.getByRole('button', { name: 'Close modal' }).click();
 
-    const to = await tearOut(page, 'layers');
-
+    const to = await tearOut(page, 'layers', { x: 0.6, y: 0.3 });
     const want = { x: to.x, y: to.y, w: 240, h: 200 };
     await expect.poll(() => drift(page, 'palette-layers', want)).toBeLessThan(0.5);
+    await expect.poll(() => drift(page, 'palette-channels', channels)).toBeLessThan(0.5);
   });
 
   test('a floating tab dragged onto the tab strip docks there as the shown tab', async ({
