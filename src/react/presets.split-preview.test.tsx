@@ -217,9 +217,9 @@ describe('<Zone splitPreview>', () => {
               splitOnDrop
               splitPreview="element"
             >
-              <Panel id={A} />
-              <Panel id={B} placement={{ layer: 'top' }} />
-              <Panel id={asNodeId('c')} />
+              <Panel id={A} placement={{ x: 0, y: 0, size: { w: 100, h: 100 } }} />
+              <Panel id={B} placement={{ x: 100, y: 0, size: { w: 100, h: 100 }, layer: 'top' }} />
+              <Panel id={asNodeId('c')} placement={{ x: 100, y: 0, size: { w: 100, h: 100 } }} />
             </Zone>
           </DragProvider>
         </StrategyRegistryProvider>
