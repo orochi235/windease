@@ -61,6 +61,61 @@
    "at": "2026-12-14T20:52:42.392Z",
    "matcher": "claude-opus-5-5",
    "findings": 10
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.34310589999999996,
+   "minutes": 2.141566666666667,
+   "at": "2026-12-14T21:28:11.550Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.47813079999999997,
+   "minutes": 3.0182166666666665,
+   "at": "2026-12-14T21:31:15.158Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.42649859999999995,
+   "minutes": 2.35665,
+   "at": "2026-12-14T21:33:38.653Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.3916824,
+   "minutes": 2.236866666666667,
+   "at": "2026-12-14T21:35:53.516Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.48421419999999993,
+   "minutes": 3.11645,
+   "at": "2026-12-14T21:39:00.701Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -206,7 +261,12 @@
     2,
     3,
     4,
-    5
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
    ],
    "sources": {
     "codex": [
@@ -214,7 +274,12 @@
      2,
      3,
      4,
-     5
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
     ]
    },
    "carried": {
@@ -774,7 +839,11 @@
     2,
     3,
     4,
-    5
+    5,
+    6,
+    8,
+    9,
+    10
    ],
    "sources": {
     "codex": [
@@ -782,12 +851,20 @@
      2,
      3,
      4,
-     5
+     5,
+     6,
+     8,
+     9,
+     10
     ]
    },
    "fix": [
     "src/store/store.ts",
-    "src/store/wrap.ts"
+    "src/store/wrap.ts",
+    "src/store/core.ts",
+    "src/store.stack.test.ts",
+    "src/store.split-into.test.ts",
+    "src/store/move/move-node.ts"
    ]
   },
   {
@@ -1148,6 +1225,251 @@
      5
     ]
    }
+  },
+  {
+   "id": "D44",
+   "claim": "When the source is a descendant, it can land on the wrong edge of the split",
+   "where": "src/store/wrap.ts:281 (moveIntoWrapper)",
+   "severity": "medium",
+   "scenario": "Pin a pane as the first child of a regular container and split that pane onto the container with edge 'end'. The descendant source moves into the wrapper first, carrying its pin to index 0. The target is then inserted at 0 but routed around the source pin to index 1. Clearing the pins after both moves leaves the source first, so the pane appears at the start edge.",
+   "fix": [
+    "src/store.split-into.test.ts",
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "outgoing pin remains active during second insertion",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Reentrant ticks can merge two completed turns into one undo step at commit",
+   "where": "src/store/turn.ts:90 (commitTurn)",
+   "severity": "low",
+   "scenario": "Start linear turns A (100 ms) and B (200 ms) and establish their epoch with tick(0). In A's node.hintsChanged completion listener, advance the caller clock with tick(200), as supported by the reentrant tick path. Call tick(100). B commits while A's transaction is still open, so history's settled snapshot at transaction.end includes both completed angles. Undo restores both cards in one step, whereas independently completing the same two turns produces separate undo steps.",
+   "fix": [
+    "src/turn.store.test.ts"
+   ],
+   "size": "design",
+   "cause": "reentrant completion shares the outer turn transaction",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "A new stack can make the onto pane active instead of the pane being stacked",
+   "where": "src/store/wrap.ts:174 (stackNodes), src/store/wrap.ts:281 (moveIntoWrapper)",
+   "severity": "medium",
+   "scenario": "Stack a visible pane onto its own non-pruning container with config { show: 'dropped' }. The new stack starts with activeId set to the source. To keep the target subtree intact, the source moves first and the onto container moves second. The second move's arrival hook overwrites activeId with the onto container. The resulting stack shows the old container and withholds the pane just dropped, although the same configuration selects the source when stacking onto a sibling.",
+   "fix": [
+    "src/store.stack.test.ts"
+   ],
+   "size": "function",
+   "cause": "internal move order overrides the requested active tab",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Locks set at transaction begin can make a stack or split fail midway and leave a partially built wrapper behind",
+   "where": "src/store/wrap.ts:163 (stackNodes), src/store/wrap.ts:232 (splitInto)",
+   "severity": "medium",
+   "scenario": "A transaction.begin observer sets lock.move on the source when a wrap begins, using the same observer pattern as src/store.structural-observers.test.ts. Both wrap paths validate before the observer runs and then register and show the wrapper. The source move subsequently throws LockedError. The wrapper survives, and if the target moved first it stays reparented, despite the refused operation.",
+   "size": "function",
+   "cause": "preflight precedes synchronous transaction begin",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "A wrap exposes its intermediate topology to synchronous publication",
+   "where": "src/store/store.ts:631 (stackNodes), src/store/store.ts:656 (splitInto)",
+   "severity": "medium",
+   "scenario": "A host calls flushNow from node.registered to update layout as soon as a node appears. When a wrap registers its replacement, subscribers see it alongside the old target, with no children. The same flush request during a move is deferred until the operation finishes. A registration listener can also unregister the target at this point, causing the later move to throw and leaving the new wrapper behind.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "structural guard covers individual moves but not the enclosing wrap",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "The documented focused-root lookup mixes published focus with truth topology",
+   "where": "src/store/store.ts:187 (getRoot)",
+   "severity": "medium",
+   "scenario": "Use the README's `store.focusedId ? store.getRoot(store.focusedId) : undefined` to place a dock beside the focused root. On a throttled store, publish focus on a child in root A, then move it to root B before the next publish. The published child and rendered tree still place it under A, but the example returns B immediately. If the focused child is removed during that interval, the example returns undefined while the focused child is still published.",
+   "fix": [
+    "README.md",
+    "src/store/store.ts",
+    "src/store/reads.ts",
+    "src/react/stories/Workspace.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "root selector walks truth while the example reads published focus",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "A synchronous flush inside a finishing turn's hint event does not see the finished turn",
+   "where": "src/store/turn.ts:95 (commitTurn)",
+   "severity": "medium",
+   "scenario": "In a throttled store, publish a turn's 45-degree midpoint, then listen for its final node.hintsChanged event and call flushNow to render that change immediately. At the final tick truth contains 90 degrees, but the listener's flush and its subscribers still see 45 because the node has not been marked dirty. The 90-degree record only gets queued after the flush returns.",
+   "fix": [
+    "src/throttle/publisher/Publisher.ts",
+    "src/store/turn.ts",
+    "src/throttle/publisher/mark.ts"
+   ],
+   "size": "design",
+   "cause": "commit emits before enrolling the new record for publication",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "An immediate turn can write its angle to a replacement node",
+   "where": "src/store/turn.ts:28 (turnTo)",
+   "severity": "low",
+   "scenario": "Call turnTo on a card with no running turn. A transaction.begin listener switches the displayed tree and unregisters the card, then registers a different card under the same id. The callback writes the old card's turn into the replacement. If the listener only removes the card, setHints throws. The animated completion path instead checks whether its original pending turn still exists after begin.",
+   "size": "function",
+   "cause": "immediate commit re-resolves the id after observers run",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "An instant turn with no predecessor writes its angle after its begin listener has started a newer turn, overwriting that newer turn",
+   "where": "src/store/turn.ts:28 (turnTo)",
+   "severity": "low",
+   "scenario": "Ask for an instant 90-degree turn from rest. A transaction.begin listener redirects it to an animated 45-degree turn. The first call then invokes setHints, which cancels the newly registered animation and sets 90. An instant turn interrupting an existing animation already respects the listener's replacement through commitTurn's identity check.",
+   "fix": [
+    "src/store/turn.ts"
+   ],
+   "size": "function",
+   "cause": "the no-predecessor path does not revalidate after transaction.begin",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Creating a new stack or split wrapper can move the target back into the parent it has just left",
+   "where": "src/store/wrap.ts:232 (splitInto)",
+   "severity": "medium",
+   "scenario": "Start a stack or split targeting a child of a strip. In a transaction.begin listener for that operation, move the target to another strip, as the existing-stack observer test does with tabs. The new-wrapper path still creates the group using the previous parent, order and placement, then moves the target out of its new strip into the stale slot. The existing-stack path detects the departed target and refuses the operation before writing.",
+   "size": "function",
+   "cause": "new-wrapper paths retain preflight topology across the begin event",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1205,13 +1527,20 @@
   "lines": 1509
  },
  "lines": 1085,
- "reviewAt": "37f5d7c847ffcf43a44406b402add0a3b3afa625",
+ "reviewAt": "5f50291082549277a2880c1c3345436e08ff98c4",
  "fixMoves": [
   {
    "run": 71,
    "after": 3,
    "from": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
    "to": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
+   "changed": true
+  },
+  {
+   "run": 110,
+   "after": 5,
+   "from": "37f5d7c847ffcf43a44406b402add0a3b3afa625",
+   "to": "28fd0ed336e2ac665baf2261155dea314aa37ff8",
    "changed": true
   }
  ],
@@ -1232,6 +1561,15 @@
    "after": 5,
    "from": "37f5d7c847ffcf43a44406b402add0a3b3afa625",
    "to": "37f5d7c847ffcf43a44406b402add0a3b3afa625",
+   "changed": false
+  },
+  {
+   "id": "D5",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "28fd0ed336e2ac665baf2261155dea314aa37ff8",
+   "to": "5f50291082549277a2880c1c3345436e08ff98c4",
    "changed": false
   }
  ]
