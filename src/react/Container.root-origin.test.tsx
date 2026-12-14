@@ -476,6 +476,52 @@ function PublishFixture({
   return <div ref={ref} data-node-container={id} />;
 }
 
+it('restores child geometry from a surviving nested renderer', async () => {
+  const root = asNodeId('root');
+  const nested = asNodeId('root-a');
+  const leaf = asNodeId('leaf');
+  const store = makeStore([root]);
+  store.ensureContainer(nested, 'strip', {});
+  store.registerNode(createNode({ id: leaf, parentId: nested }));
+  store.showNode(leaf);
+  const slot = { x: 0, y: 0, z: 0, w: 100, h: 100 };
+  let geometry: GeometrySource | undefined;
+  function ToggleSecond() {
+    const [shown, setShown] = useState(true);
+    return (
+      <>
+        <button type="button" onClick={() => setShown(false)}>
+          Remove duplicate renderer
+        </button>
+        {shown && <PublishFixture id={nested} child={leaf} place={{ ...slot, w: 40 }} />}
+      </>
+    );
+  }
+  const { getByRole } = render(
+    <Provider store={store}>
+      <GeometryProvider>
+        <PublishFixture id={root} child={nested} place={slot} />
+        <LayoutScope value={{ placements: new Map(), unplaced: [], settleMs: 0, mode: 'placed' }}>
+          <PublishFixture id={nested} child={leaf} place={slot} />
+          <ToggleSecond />
+        </LayoutScope>
+        <Probe
+          onSource={(value) => {
+            geometry = value;
+          }}
+        />
+      </GeometryProvider>
+    </Provider>,
+  );
+  expect(geometry?.rectOf(leaf)?.w).toBe(40);
+
+  await act(async () =>
+    fireEvent.click(getByRole('button', { name: 'Remove duplicate renderer' })),
+  );
+
+  expect(geometry?.rectOf(leaf)?.w).toBe(100);
+});
+
 it('keeps fractional updates and rejects foreign drag-preview geometry', () => {
   const source = asNodeId('source');
   const target = asNodeId('target');
