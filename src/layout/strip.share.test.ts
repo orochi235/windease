@@ -296,6 +296,44 @@ describe('a redistribute drag beside a resize-locked pane', () => {
   });
 });
 
+describe('neighbor seam travel', () => {
+  it('uses the movement of the seam, including the overlap shift', () => {
+    const rows = ['a', 'b', 'c'].map((id) => sized(id, 160));
+    const options = { resizeMode: 'neighbor', overflowMode: 'overlap' };
+    const { before, after, afterStart } = dragAndRelayout(rows, 'b', -80, options, 300);
+    expect(before).toEqual({ a: 160, b: 160, c: 160 });
+    expect(afterStart.b! + after.b!).toBeCloseTo(150, 5);
+    expect(after.b! + after.c!).toBeCloseTo(320);
+  });
+
+  it('blocks growth that would withhold a shared pane outside the dragged pair', () => {
+    const rows = [
+      sized('a', 20),
+      shared('b', 0.5, { preferredSize: { w: 150, h: 0 } }),
+      shared('c', 0.5, { preferredSize: { w: 30, h: 0 } }),
+    ];
+    const options = { resizeMode: 'neighbor', overflowMode: 'unplaced' };
+    const { before, after, patches } = dragAndRelayout(rows, 'a', 20, options, 200);
+    expect(before).toEqual({ a: 20, b: 90, c: 90 });
+    expect(after).toEqual(before);
+    expect(patches.size).toBe(0);
+  });
+
+  it.each([undefined, 10])(
+    'clamps before a withheld pane can displace the neighbor (step %s)',
+    (step) => {
+      const rows = [sized('a', 100), sized('b', 250), sized('c', 100)];
+      const options = { resizeMode: 'neighbor', overflowMode: 'unplaced', step };
+      const { before, after } = dragAndRelayout(rows, 'a', -50, options, 300);
+      expect(before).toEqual({ a: 100, c: 100 });
+      expect(after.a).toBeGreaterThan(50);
+      expect(after.a).toBeCloseTo(step === undefined ? 50 : 60);
+      expect(after.c).toBeCloseTo(200 - after.a!);
+      expect(after.b).toBeUndefined();
+    },
+  );
+});
+
 /** The width share a drag wrote, from the per-axis form it writes. */
 const shareOf = (p: Record<string, unknown> | undefined) =>
   (p?.share as { w?: number } | undefined)?.w;

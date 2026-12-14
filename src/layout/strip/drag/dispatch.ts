@@ -1,6 +1,7 @@
-import type { LayoutStrategy } from '../../../layout-types.js';
+import type { LayoutPlacement, LayoutStrategy } from '../../../layout-types.js';
 import { trace } from '../../../trace.js';
 import { PACK_EPSILON } from '../../pack.js';
+import { withPlacement } from '../../placement-of.js';
 import { zoomedOf } from '../../zoom.js';
 import { fullEndFloor, neighborRange, resizeCeiling } from '../bounds.js';
 import type { StripConfig } from '../config.js';
@@ -14,13 +15,48 @@ import {
   paneStart,
   resizesTrailing,
 } from '../row.js';
-import { resizeTarget, stepOf } from '../step.js';
+import { EPS, resizeTarget, stepDown, stepOf, stepUp } from '../step.js';
 import { pinRest, placementWrites, withNominalWrites } from './stored.js';
 import { overlapTarget, seamGrowth, shareOut, steppedTarget } from './travel.js';
 
 type Dispatch = NonNullable<LayoutStrategy<void, string>['dispatchAffordance']>;
 type DispatchContext = Parameters<Dispatch>[0];
 type DispatchResult = ReturnType<Dispatch>;
+type Proposals = ReturnType<typeof placementWrites>;
+
+/** Clamp a neighbor drag where its stored writes would admit a different row. */
+function preserveAdmission(
+  base: number,
+  target: number,
+  step: number | undefined,
+  proposalsAt: (extent: number) => Proposals,
+  stillAdmitted: (proposals: Proposals) => boolean,
+): Proposals {
+  const proposed = proposalsAt(target);
+  if (stillAdmitted(proposed)) return proposed;
+  const direction = Math.sign(target - base);
+  let held = base;
+  let changed = target;
+  let best: Proposals = [];
+  for (let i = 0; i < 40; i++) {
+    const midpoint = (held + changed) / 2;
+    const extent =
+      step === undefined
+        ? midpoint
+        : direction > 0
+          ? stepDown(midpoint, step)
+          : stepUp(midpoint, step);
+    if ((extent - held) * direction <= EPS || (changed - extent) * direction <= EPS) break;
+    const candidate = proposalsAt(extent);
+    if (stillAdmitted(candidate)) {
+      held = extent;
+      best = candidate;
+    } else {
+      changed = extent;
+    }
+  }
+  return best;
+}
 
 /** `stripStrategy.dispatchAffordance`: turns a seam drag into placement writes. */
 export function dispatchStrip({
@@ -59,6 +95,7 @@ export function dispatchStrip({
   const base = sizes[index] ?? 0;
   const want = steppedTarget(cfg, sizes, index, axis, usableMain, delta, centered);
   const travel = want - base;
+  const overlapped = overlapSpacing(cfg, sizes, usableMain) !== undefined;
 
   if (cfg.resizeMode === 'neighbor') {
     const next = placedItems[index + 1];
@@ -68,23 +105,45 @@ export function dispatchStrip({
 
     const baseB = sizes[index + 1] ?? 0;
     const { lo, hi } = neighborRange(item, base, next, baseB, axis);
-    const d = resizeTarget(want, base, base + lo, base + hi, step) - base;
-    if (d * travel <= 0) return;
+    const desired = overlapped
+      ? overlapTarget(cfg, sizes, index, usableMain, travel, base + (travel < 0 ? lo : hi), true)
+      : want;
+    const target = resizeTarget(desired, base, base + lo, base + hi, step);
+    if ((target - base) * travel <= 0) return;
 
-    // Two new sizes can move the rest of the row: a squeezed row rescales
-    // against the new stored sum, and a row sized by preferredSize leaves that
-    // path for the stored-size one. Pin whatever would move where it renders.
-    const writes = new Map<string, number>([
-      [item.id, base + d],
-      [next.id, baseB - d],
-    ]);
-    pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
-    if (writes.size > 2)
-      trace('layout', `strip: pinned ${writes.size - 2} panes beside ${childId}`);
-    return placementWrites(placedItems, writes, cfg, axis, usableMain);
+    const proposalsAt = (extent: number) => {
+      const shift = extent - base;
+      const writes = new Map<string, number>([
+        [item.id, extent],
+        [next.id, baseB - shift],
+      ]);
+      // A squeezed or hint-sized row can reallocate untouched panes.
+      pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
+      return placementWrites(placedItems, writes, cfg, axis, usableMain);
+    };
+    const stillAdmitted = (proposals: Proposals) => {
+      const changes = new Map<string, LayoutPlacement>(
+        proposals.map(({ id, patch }) => [id, patch]),
+      );
+      const draft = items.map((it) => {
+        const patch = changes.get(it.id);
+        return patch === undefined ? it : withPlacement(it, patch);
+      });
+      const admitted = placedOf(draft, cfg, axis, main).placed;
+      return (
+        admitted.length === placedItems.length &&
+        admitted.every((it, i) => it.id === placedItems[i]?.id)
+      );
+    };
+    const proposals =
+      cfg.overflowMode === 'unplaced'
+        ? preserveAdmission(base, target, step, proposalsAt, stillAdmitted)
+        : proposalsAt(target);
+    if (proposals.length > 2)
+      trace('layout', `strip: pinned ${proposals.length - 2} panes beside ${childId}`);
+    return proposals;
   }
 
-  const overlapped = overlapSpacing(cfg, sizes, usableMain) !== undefined;
   const free = usableMain - sizes.reduce((s, v) => s + v, 0);
   const roomy = free > PACK_EPSILON;
 
