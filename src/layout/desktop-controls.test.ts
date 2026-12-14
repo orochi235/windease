@@ -120,6 +120,17 @@ describe('desktop window controls', () => {
     expect(clicks(s).map((a) => a.rect.x)).toEqual([10, 32, 54]);
   });
 
+  it.each(['start', 'end'])('keeps the resize corner clear at the %s', (controlsSide) => {
+    const s = desktop({ resizable: true, controls: ['close'], controlsSide }, [
+      { id: 'a', placement: { x: 10, y: 20, size: { w: 200, h: 100 } } },
+    ]);
+    const edge = controlsSide === 'start' ? 'nw' : 'ne';
+    const corner = affordance(s, `desktop:resize:${edge}:a`).rect;
+    const close = affordance(s, 'desktop:close:a').rect;
+    if (controlsSide === 'start') expect(close.x).toBe(corner.x + corner.w);
+    else expect(close.x + close.w).toBe(corner.x);
+  });
+
   it("lets a window's placement.controls override the config, and [] turn them off", () => {
     const s = desktop({ minimizable: true }, [
       { id: 'a', placement: { x: 0, y: 0, controls: [] } },
@@ -229,6 +240,16 @@ describe('desktop zoom box', () => {
     expect(placementOf(s, 'a')).toEqual({ size: { w: 150, h: 90 } });
     expect(layoutOf(s).placements.get('a')).toMatchObject({ x: 0, y: 0, w: 150, h: 90 });
     expect(layoutOf(s).placements.get('b')).toMatchObject({ x: 24, y: 24 });
+  });
+
+  it.each(['x', 'y'] as const)('restores the independently stored %s coordinate', (axis) => {
+    const other = axis === 'x' ? 'y' : 'x';
+    const s = desktop({ controls: ['zoom'] }, [{ id: 'a', placement: { [axis]: 120 } }]);
+    send(s, 'desktop:zoom:a', 'click');
+    send(s, 'desktop:zoom:a', 'click');
+    expect(placementOf(s, 'a')).toEqual({ [axis]: 120 });
+    s.patchPlacement(asNodeId('a'), { [other]: 40 });
+    expect(layoutOf(s).placements.get('a')).toMatchObject({ [axis]: 120, [other]: 40 });
   });
 
   it("stops at the window's maxSize", () => {

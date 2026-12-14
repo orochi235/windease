@@ -276,6 +276,34 @@ describe('strategy config validation uses the strategy’s supported option shap
     ]);
   });
 
+  it('rejects zero column width and accepts positive fractions', () => {
+    expect(column({ columnWidth: 0 })).toEqual([
+      "column: config 'columnWidth' is 0, expected a finite number greater than 0",
+    ]);
+    expect(column({ columnWidth: 0.5 })).toEqual([]);
+  });
+
+  it('checks conflicts in class-backed option bags', () => {
+    class Columns {
+      cols = 3;
+      columnWidth = 100;
+    }
+    expect(column(new Columns())).toEqual([
+      "column: config 'cols' and 'columnWidth' are mutually exclusive — set one",
+    ]);
+  });
+
+  it('keeps an active grid row cap out of ignored-key diagnostics', () => {
+    expect(
+      checkStrategyConfig(
+        'grid',
+        { cols: 3, rows: 2, maxRows: 4 },
+        gridStrategy.configSpec!,
+        gridStrategy.configConflicts,
+      ),
+    ).toEqual(["grid: config 'rows' is ignored when 'cols' is set"]);
+  });
+
   it('diagnoses a misspelled dimension on a column pocket', () => {
     expect(column({ pocket: { w: 40, height: 40 } })).toEqual([
       "column: unknown config key 'pocket.height' — did you mean 'pocket.h'?",

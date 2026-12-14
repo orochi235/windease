@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { boxOf, dragMouse, openStory, settledBox } from './fixtures.js';
+import { boxOf, centerOf, dragMouse, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'desktop-controls--window-controls&mode=preview';
 
@@ -79,15 +79,18 @@ test.describe('desktop window controls', () => {
     ).toHaveCount(0);
   });
 
-  test("controlsSide: 'end' puts the boxes at the right of the title bar", async ({ page }) => {
+  test('end-side title controls leave the northeast corner usable', async ({ page }) => {
     await openStory(page, `${STORY}&arg-side=end`);
     const win = await settledBox(node(page, 'notes'));
-    await expect
-      .poll(async () => {
-        const zoom = await boxOf(page.getByRole('button', { name: 'zoom notes' }));
-        return Math.round(zoom.x + zoom.w);
-      })
-      .toBe(Math.round(win.x + win.w));
+    const corner = await settledBox(
+      page.locator('[data-affordance-hit="desktop:resize:ne:notes"]'),
+    );
+    const button = await settledBox(page.getByRole('button', { name: 'zoom notes' }));
+    expect(button.x + button.w).toBeLessThan(win.x + win.w);
+    const from = centerOf(corner);
+    await dragMouse(page, from, { x: from.x + 25, y: from.y - 10 });
+    await expect.poll(async () => (await boxOf(node(page, 'notes'))).w).toBeGreaterThan(win.w);
+    await expect(page.getByRole('button', { name: 'zoom notes' })).toBeVisible();
   });
 
   test('turning every control off leaves no buttons', async ({ page }) => {
