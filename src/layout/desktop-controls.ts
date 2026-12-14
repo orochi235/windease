@@ -154,8 +154,8 @@ export function iconRestore(item: LayoutItem, rect: Rect): Affordance {
   return controlBox('minimize', item, rect, true);
 }
 
-/** One square box per control, `handleSize` on a side, packed in listed order
- *  against the band's start or end after reserving live resize corners. */
+/** Pack square controls in the largest available part of the title band,
+ *  keeping the live resize edges and corners clear. */
 export function controlAffordances(
   item: LayoutItem,
   rect: Rect,
@@ -163,22 +163,46 @@ export function controlAffordances(
   cfg: DesktopControlsConfig,
   handleSize: number,
   draggable: boolean,
-  corners: { start: number; end: number },
+  resize: {
+    north: number;
+    start: number;
+    end: number;
+    startCorner: Rect | undefined;
+    endCorner: Rect | undefined;
+  },
 ): Affordance[] {
   const list = windowControls(item, cfg);
   if (list.length === 0) return [];
-  const room = rect.w - corners.start - corners.end;
-  const side = Math.min(handleSize, rect.h, room / (list.length + Number(draggable)));
+  const band = Math.min(handleSize, rect.h);
+  const slots = list.length + Number(draggable);
+  const candidate = (top: number, start: number, end: number) => ({
+    top,
+    start,
+    end,
+    side: Math.min(band - top, (rect.w - start - end) / slots),
+  });
+  const between = candidate(resize.north, resize.startCorner?.w ?? 0, resize.endCorner?.w ?? 0);
+  const under = candidate(
+    Math.max(resize.north, resize.startCorner?.h ?? 0, resize.endCorner?.h ?? 0),
+    resize.start,
+    resize.end,
+  );
+  const {
+    top,
+    side,
+    start: startInset,
+    end: endInset,
+  } = under.side > between.side ? under : between;
   if (side <= 0) return [];
   const start =
     cfg.controlsSide === 'start'
-      ? rect.x + corners.start
-      : rect.x + rect.w - corners.end - list.length * side;
+      ? rect.x + startInset
+      : rect.x + rect.w - endInset - list.length * side;
   return list.map((control, i) =>
     controlBox(
       control,
       item,
-      { x: start + i * side, y: rect.y, z: rect.z, w: side, h: side },
+      { x: start + i * side, y: rect.y + top, z: rect.z, w: side, h: side },
       minimized,
     ),
   );

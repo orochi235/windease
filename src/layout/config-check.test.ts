@@ -234,6 +234,25 @@ describe('checkStrategyConfig — conflicting keys', () => {
     expect(checkStrategyConfig('strip', { axis: 'y' }, SPEC, CONFLICTS)).toEqual([]);
   });
 
+  it('keeps blockers active when their own blocker is ignored in a precedence chain', () => {
+    const spec = {
+      profile: 'boolean',
+      template: 'boolean',
+      preset: 'boolean',
+      gap: 'number',
+    } as const;
+    const conflicts: ConfigConflict[] = [
+      { kind: 'ignored', key: 'gap', when: ['preset'] },
+      { kind: 'ignored', key: 'preset', when: ['template'] },
+      { kind: 'ignored', key: 'template', when: ['profile'] },
+    ];
+    const config = { profile: true, template: true, preset: true, gap: 4 };
+    expect(checkStrategyConfig('custom', config, spec, conflicts)).toEqual([
+      "custom: config 'gap' is ignored when 'preset' is set",
+      "custom: config 'template' is ignored when 'profile' is set",
+    ]);
+  });
+
   it('treats an explicit undefined as absent on both sides of a conflict', () => {
     expect(
       checkStrategyConfig(

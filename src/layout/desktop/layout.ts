@@ -14,7 +14,7 @@ import {
 } from './config.js';
 import { flipPoint, flipResult, mirrorOf } from './mirror.js';
 import { isIcon, layers, placeWindows } from './place.js';
-import { resizeAffordances, resizeEdges } from './resize.js';
+import { type Edge, resizeAffordances, resizeEdges } from './resize.js';
 
 const DRAG_KIND = { xy: 'drag-xy', x: 'drag-x', y: 'drag-y' } as const;
 
@@ -145,8 +145,8 @@ export function composeDesktop<TInner>(
       ? []
       : resizeAffordances(item, rect, container, cfg, resizeEdges(item, cfg));
     affordances.push(...resize);
-    const cornerWidth = (edge: 'nw' | 'ne') =>
-      resize.find(({ id }) => id === `${DESKTOP_RESIZE_PREFIX}${edge}:${item.id}`)?.rect.w ?? 0;
+    const resizeRect = (edge: Edge) =>
+      resize.find(({ id }) => id === `${DESKTOP_RESIZE_PREFIX}${edge}:${item.id}`)?.rect;
     const controls = controlAffordances(
       item,
       rect,
@@ -154,7 +154,13 @@ export function composeDesktop<TInner>(
       cfg,
       handleSize,
       axes !== null && !item.lock?.move,
-      { start: cornerWidth('nw'), end: cornerWidth('ne') },
+      {
+        north: resizeRect('n')?.h ?? 0,
+        start: resizeRect('w')?.w ?? 0,
+        end: resizeRect('e')?.w ?? 0,
+        startCorner: resizeRect('nw'),
+        endCorner: resizeRect('ne'),
+      },
     );
     affordances.push(...controls);
     overW = Math.max(overW, rect.x + rect.w - container.w);
