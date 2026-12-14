@@ -201,6 +201,15 @@ test('the story reports the packing it shows', async ({ page }) => {
   );
 });
 
+test('preset details describe the current packer and viewport', async ({ page }) => {
+  await open(page, 'pinterest-home-feed', 'column', 600);
+  const details = page.getByRole('region', { name: 'Preset details' });
+  await expect(details.getByRole('row', { name: /Viewport/ })).toContainText('600 ×');
+  await details.getByRole('tab', { name: 'JSX' }).click();
+  await expect(details.getByRole('tabpanel', { name: 'JSX' })).toContainText('strategyId="column"');
+  await expect(details.getByRole('tabpanel', { name: 'JSX' })).toContainText('viewport={{ w: 600,');
+});
+
 test('picking another preset from the dropdown packs it', async ({ page }) => {
   await open(page, 'pinterest-home-feed', 'preset');
   await expect(

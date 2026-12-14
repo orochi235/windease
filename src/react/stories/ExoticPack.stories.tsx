@@ -72,7 +72,8 @@ export const Scenarios: Story<Args> = ({ scenario, strategy: pick, width }) => {
   const strategy = pick === 'preset' ? ownStrategy(preset) : pick;
   const vw = width > 0 ? width : preset.viewport.w;
   const vh = preset.viewport.h;
-  const store = useMemo(() => presetToStore(withStrategy(preset, strategy)), [preset, strategy]);
+  const activePreset = useMemo(() => withStrategy(preset, strategy), [preset, strategy]);
+  const store = useMemo(() => presetToStore(activePreset), [activePreset]);
 
   const stats = useMemo(() => {
     const flat = packScenario(preset, strategy);
@@ -120,7 +121,7 @@ export const Scenarios: Story<Args> = ({ scenario, strategy: pick, width }) => {
               overlay={TurnedOverlay}
             />
           </div>
-          <PresetCode preset={preset} viewport={{ w: vw, h: vh }} />
+          <PresetCode preset={{ ...activePreset, viewport: { w: vw, h: vh } }} />
         </StrategyRegistryProvider>
       </Provider>
     </section>

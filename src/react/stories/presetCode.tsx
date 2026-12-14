@@ -1,4 +1,4 @@
-import { createElement, type ReactElement, useState } from 'react';
+import { createElement, type ReactElement, useId, useState } from 'react';
 import type { Size } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import {
@@ -130,11 +130,12 @@ function literal(value: unknown, depth: number, shown: number): string {
   const pad = '  '.repeat(depth + 1);
   const end = '  '.repeat(depth);
   if (Array.isArray(value)) {
-    const items =
-      value.length > shown ? [...value.slice(0, shown - 1), ELIDED, value.at(-1)] : value;
-    const parts = items.map((v) =>
-      v === ELIDED ? `/* …${value.length - shown} more */` : literal(v, depth + 1, shown),
-    );
+    const elided = value.length > shown;
+    const items = elided ? value.slice(0, shown - 1) : value;
+    const parts = items.map((v) => literal(v, depth + 1, shown));
+    if (elided) {
+      parts.push(`/* …${value.length - shown} more */ ${literal(value.at(-1), depth + 1, shown)}`);
+    }
     const flat = `[${parts.join(', ')}]`;
     if (flat.length <= 72 && !flat.includes('\n')) return flat;
     return `[\n${parts.map((p) => `${pad}${p},`).join('\n')}\n${end}]`;
@@ -147,8 +148,6 @@ function literal(value: unknown, depth: number, shown: number): string {
   if (flat.length <= 72 && !flat.includes('\n')) return flat;
   return `{\n${parts.map((p) => `${pad}${p},`).join('\n')}\n${end}}`;
 }
-
-const ELIDED = Symbol('elided');
 
 const TABS = [
   ['properties', 'Properties'],
@@ -165,28 +164,56 @@ type Tab = (typeof TABS)[number][0];
  */
 export function PresetCode({ preset, viewport }: { preset: Preset; viewport?: Size }) {
   const [tab, setTab] = useState<Tab>('properties');
+  const idPrefix = useId();
+  const panelId = `${idPrefix}-panel`;
+  const tabId = (tab: Tab) => `${idPrefix}-tab-${tab}`;
   return (
     <section className="preset-code" aria-label="Preset details">
       <div className="preset-code__tabs" role="tablist">
-        {TABS.map(([id, label]) => (
+        {TABS.map(([id, label], index) => (
           <button
             key={id}
             type="button"
             role="tab"
-            id={`preset-code-tab-${id}`}
+            id={tabId(id)}
             aria-selected={tab === id}
-            aria-controls="preset-code-panel"
+            aria-controls={panelId}
+            tabIndex={tab === id ? 0 : -1}
             className="preset-code__tab"
             onClick={() => setTab(id)}
+            onKeyDown={(event) => {
+              let next: number;
+              switch (event.key) {
+                case 'ArrowRight':
+                  next = (index + 1) % TABS.length;
+                  break;
+                case 'ArrowLeft':
+                  next = (index + TABS.length - 1) % TABS.length;
+                  break;
+                case 'Home':
+                  next = 0;
+                  break;
+                case 'End':
+                  next = TABS.length - 1;
+                  break;
+                default:
+                  return;
+              }
+              event.preventDefault();
+              setTab(TABS[next]![0]);
+              event.currentTarget.parentElement
+                ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                [next]?.focus();
+            }}
           >
             {label}
           </button>
         ))}
       </div>
       <div
-        id="preset-code-panel"
+        id={panelId}
         role="tabpanel"
-        aria-labelledby={`preset-code-tab-${tab}`}
+        aria-labelledby={tabId(tab)}
         className={`preset-code__panel preset-code__panel--${tab}`}
         data-testid="preset-code"
       >
