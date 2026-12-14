@@ -4,15 +4,8 @@ function pixels(value: string): number {
   return value.endsWith('px') ? Number.parseFloat(value) : Number.NaN;
 }
 
-/**
- * How many screen pixels one of `el`'s own CSS pixels covers, per axis, after
- * the axis-aligned scales and translations between the element and page.
- * Rotated or skewed elements are outside this mapping. SVG elements use the
- * nearest HTMLElement ancestor. An axis without a layout box returns 1.
- *
- * Divide a pointer delta taken against `el` by this to get `el`'s own pixels.
- */
-export function elementScale(el: Element): AxisScale {
+/** Measure each axis against its untransformed layout box. */
+function measuredScale(el: Element, matrix?: LinearTransform): AxisScale {
   const view = el.ownerDocument?.defaultView;
   let target = el;
   while (view && !(target instanceof view.HTMLElement)) {
@@ -48,9 +41,20 @@ export function elementScale(el: Element): AxisScale {
     : offsetHeight;
   if (!(ow > 0) && !(oh > 0)) return { x: 1, y: 1 };
   const r = box.getBoundingClientRect();
-  const x = ow > 0 && r.width > 0 ? r.width / ow : 1;
-  const y = oh > 0 && r.height > 0 ? r.height / oh : 1;
+  const transform = matrix ?? linearTransform(box);
+  const aligned = transform.b === 0 && transform.c === 0;
+  const x = ow > 0 && r.width > 0 ? ((aligned && transform.a < 0 ? -1 : 1) * r.width) / ow : 1;
+  const y = oh > 0 && r.height > 0 ? ((aligned && transform.d < 0 ? -1 : 1) * r.height) / oh : 1;
   return { x, y };
+}
+
+/**
+ * Screen pixels per CSS pixel, with a negative value on a reflected axis.
+ * Rotated or skewed elements are outside this mapping. SVG elements use the
+ * nearest HTMLElement ancestor. An axis without a layout box returns 1.
+ */
+export function elementScale(el: Element): AxisScale {
+  return measuredScale(el);
 }
 
 interface LinearTransform {
@@ -77,13 +81,9 @@ export function transformedBounds(
   };
 }
 
-/** A box's CSS transforms composed into viewport space. The rect supplies
- * its translation, including transform origins, scroll, and margins. */
-export function elementTransform(
-  el: Element,
-  rect = el.getBoundingClientRect(),
-): LinearTransform & { x: number; y: number } {
-  const win = el.ownerDocument.defaultView;
+/** Compose the linear part of the element's own and ancestor transforms. */
+function linearTransform(el: Element): LinearTransform {
+  const win = el.ownerDocument?.defaultView;
   let matrix = IDENTITY_MATRIX;
   if (win?.DOMMatrixReadOnly) {
     for (let node: Element | null = el; node !== null; node = node.parentElement) {
@@ -99,10 +99,20 @@ export function elementTransform(
       };
     }
   }
+  return matrix;
+}
+
+/** A box's CSS transforms composed into viewport space. The rect supplies
+ * its translation, including transform origins, scroll, and margins. */
+export function elementTransform(
+  el: Element,
+  rect = el.getBoundingClientRect(),
+): LinearTransform & { x: number; y: number } {
+  const matrix = linearTransform(el);
   if (matrix.b === 0 && matrix.c === 0 && matrix.a >= 0 && matrix.d >= 0) {
     // The axis-aligned path also accounts for CSS zoom and headless DOMs
     // whose computed style does not expose transform matrices.
-    const scale = elementScale(el);
+    const scale = measuredScale(el, matrix);
     return { a: scale.x, b: 0, c: 0, d: scale.y, x: rect.x, y: rect.y };
   }
   const box = el as HTMLElement;
@@ -110,6 +120,14 @@ export function elementTransform(
   const h = box.offsetHeight || 0;
   const bounds = transformedBounds(matrix, { x: 0, y: 0, w, h });
   return { ...matrix, x: rect.x - bounds.x, y: rect.y - bounds.y };
+}
+
+/** The screen corner that maps to the top-left of the layout box. */
+export function layoutOrigin(
+  rect: Pick<DOMRectReadOnly, 'left' | 'right' | 'top' | 'bottom'>,
+  scale: AxisScale,
+): { x: number; y: number } {
+  return { x: scale.x < 0 ? rect.right : rect.left, y: scale.y < 0 ? rect.bottom : rect.top };
 }
 
 /**
@@ -122,8 +140,34 @@ export function layoutPointIn(
   el: Element,
 ): { x: number; y: number } {
   const r = el.getBoundingClientRect();
-  const local = toLocalPoint(point, { x: r.left, y: r.top }, elementScale(el));
+  const scale = elementScale(el);
+  const local = toLocalPoint(point, layoutOrigin(r, scale), scale);
   return { x: local.x - (el.clientLeft ?? 0), y: local.y - (el.clientTop ?? 0) };
+}
+
+/** Convert a screen point to layout pixels within the box’s scrolled content. */
+export function layoutContentPointIn(
+  point: { x: number; y: number },
+  el: Element,
+): { x: number; y: number } {
+  const local = layoutPointIn(point, el);
+  return { x: local.x + (el.scrollLeft ?? 0), y: local.y + (el.scrollTop ?? 0) };
+}
+
+/** Reuse one layout-element measurement to map screen rectangles to its content. */
+export function contentRectMapper(el: Element) {
+  const scale = elementScale(el);
+  const origin = layoutOrigin(el.getBoundingClientRect(), scale);
+  const offset = { x: (el.scrollLeft ?? 0) - el.clientLeft, y: (el.scrollTop ?? 0) - el.clientTop };
+  return (rect: DOMRectReadOnly) => {
+    const local = toLocalPoint(layoutOrigin(rect, scale), origin, scale);
+    return {
+      x: local.x + offset.x,
+      y: local.y + offset.y,
+      w: rect.width / Math.abs(scale.x),
+      h: rect.height / Math.abs(scale.y),
+    };
+  };
 }
 
 /**

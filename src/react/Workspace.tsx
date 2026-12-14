@@ -14,16 +14,15 @@ import {
 import {
   arrangeWorkspace,
   dispatchWorkspaceSeam,
-  elementScale,
   type LayoutEvent,
   type NodeId,
   type Rect,
   type Store,
-  toLocalPoint,
   type WorkspaceInput,
   type WorkspaceLayout,
   type WorkspaceSeam,
 } from '../index.js';
+import { contentRectMapper } from '../view-dom.js';
 import { canCommitWorkspaceReveal } from '../workspace.js';
 import { buryArmed } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
@@ -98,22 +97,13 @@ function measure(
   wrapper: HTMLElement,
   els: ReadonlyMap<NodeId, HTMLElement>,
 ): ReadonlyMap<NodeId, Rect> {
-  const scale = elementScale(wrapper);
-  const frame = wrapper.getBoundingClientRect();
-  const origin = { x: frame.left, y: frame.top };
+  const mapRect = contentRectMapper(wrapper);
   const out = new Map<NodeId, Rect>();
   for (const [id, el] of els) {
     const r = el.getBoundingClientRect();
     // A root out of view has no box; a seam must not be drawn against one.
     if (r.width === 0 && r.height === 0) continue;
-    const at = toLocalPoint({ x: r.left, y: r.top }, origin, scale);
-    out.set(id, {
-      x: at.x - wrapper.clientLeft + wrapper.scrollLeft,
-      y: at.y - wrapper.clientTop + wrapper.scrollTop,
-      z: 0,
-      w: r.width / scale.x,
-      h: r.height / scale.y,
-    });
+    out.set(id, { ...mapRect(r), z: 0 });
   }
   return out;
 }

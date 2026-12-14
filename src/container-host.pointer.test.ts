@@ -61,6 +61,27 @@ describe('ContainerHost pointer input', () => {
     off();
   });
 
+  it('updates a stationary pointer when the layout element scrolls', () => {
+    const { host: h } = host();
+    const el = Object.assign(new EventTarget(), {
+      offsetWidth: 200,
+      offsetHeight: 100,
+      scrollLeft: 0,
+      scrollTop: 120,
+      getBoundingClientRect: () => ({ left: 30, top: 20, width: 200, height: 100 }),
+    });
+    const off = h.observePointer(el as unknown as Element);
+    el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 50, clientY: 40 }));
+    expect(seen(h)).toMatchObject({ x: 20, y: 140 });
+    el.scrollTop = 175;
+    el.dispatchEvent(new Event('scroll'));
+    expect(seen(h)).toMatchObject({ x: 20, y: 195 });
+    el.dispatchEvent(new Event('pointerleave'));
+    el.dispatchEvent(new Event('scroll'));
+    expect(seen(h).x).toBe(-1);
+    off();
+  });
+
   it('goes absent again when the pointer leaves', () => {
     const { host: h } = host();
     h.setPointer({ x: 40, y: 12 });
