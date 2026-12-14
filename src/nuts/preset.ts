@@ -42,6 +42,14 @@ export interface PresetNode {
 }
 
 const MERGED = ['config', 'hints', 'placement', 'meta'] as const;
+const CONTAINER_FIELDS = [
+  'state',
+  'config',
+  'allowsPinning',
+  'autoPrune',
+  'autoUnsplit',
+  'item',
+] as const;
 
 /** `child` over `template`: object fields merge key by key, anything else falls back. */
 function withTemplate(template: NonNullable<PresetNode['item']>, child: PresetNode): PresetNode {
@@ -187,6 +195,12 @@ export function presetTree(preset: Preset): PresetNode {
     if (node.children?.length && !node.strategy) {
       throw new Error(`preset ${preset.id}: ${node.id} has children but is not a container`);
     }
+    if (!node.strategy) {
+      const field = CONTAINER_FIELDS.find((key) => node[key] !== undefined);
+      if (field) {
+        throw new Error(`preset ${preset.id}: ${node.id} sets ${field} but is not a container`);
+      }
+    }
     if (node.children !== undefined || added !== undefined) {
       const template = node.item;
       const fromData = template ? (added ?? []).map((c) => withTemplate(template, c)) : added;
@@ -221,8 +235,23 @@ export function presetNodes(preset: Preset): { node: PresetNode; parentId?: stri
 /** Registers `preset` into `store` (a new one by default). Throws on a duplicate id. */
 export function presetToStore(preset: Preset, store: Store = new Store()): Store {
   const entries = presetNodes(preset);
-  const declared = new Map(entries.map(({ node }) => [node.id, node]));
-  const pins: Array<{ id: NodeId; at?: number }> = [];
+  const declared = new Map(entries.map((entry) => [entry.node.id, entry]));
+  const focus = preset.data?.initialFocus;
+  if (focus !== undefined) {
+    const target = declared.get(focus);
+    if (!target || target.node.strategy) {
+      throw new Error(`preset ${preset.id}: initialFocus ${focus} must name a leaf in the preset`);
+    }
+    let current: (typeof entries)[number] | undefined = target;
+    while (current) {
+      if (current.node.hidden) {
+        throw new Error(`preset ${preset.id}: initialFocus ${focus} is hidden`);
+      }
+      current = current.parentId === undefined ? undefined : declared.get(current.parentId);
+    }
+  }
+  const explicitPins: { id: NodeId; at: number; cell: unknown }[] = [];
+  const implicitPins: NodeId[] = [];
   const built = entries.map(({ node, parentId }) => {
     const id = asNodeId(node.id);
     if (store.getNodeTruth(id)) throw new DuplicateNodeError(id);
@@ -230,15 +259,15 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
       throw new Error(`preset ${preset.id}: placement on ${node.id} requires a parent`);
     }
     const { pinned, ...placement } = node.placement ?? {};
-    const owner = parentId === undefined ? undefined : declared.get(parentId);
+    const owner = parentId === undefined ? undefined : declared.get(parentId)?.node;
     if (owner && owner.allowsPinning !== false) {
-      if (pinned === true) pins.push({ id });
+      if (pinned === true) implicitPins.push(id);
       else if (typeof pinned === 'number') {
         const count = owner.children?.length ?? 0;
         if (!Number.isInteger(pinned) || pinned < 0 || pinned >= count) {
           throw new PinIndexError(id, pinned, count);
         }
-        pins.push({ id, at: pinned });
+        explicitPins.push({ id, at: pinned, cell: placement.cell });
       }
     }
     return {
@@ -271,13 +300,21 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
     if (node.container && state !== undefined)
       store.setContainerState(node.id, state, { force: true });
   }
-  for (const { id, at } of pins) store.setPinned(id, at, { force: true });
+  for (const { id, at, cell } of explicitPins) {
+    if (cell === undefined) {
+      store.setPinned(id, at, { force: true });
+    } else {
+      store.reorderInParent(id, at, { force: true, arrivalPlacement: { cell } });
+      store.setPinned(id, undefined, { force: true });
+    }
+  }
+  for (const id of implicitPins) store.setPinned(id, undefined, { force: true });
   for (const { node } of built) store.showNode(node.id);
   // Stack fallback sees the complete, visible sibling order before hiding its active pane.
   for (const { node, hidden } of built) {
     if (hidden) store.hideNode(node.id, { force: true });
   }
-  if (preset.data?.initialFocus !== undefined) store.focusNode(asNodeId(preset.data.initialFocus));
+  if (focus !== undefined) store.focusNode(asNodeId(focus));
   return store;
 }
 
@@ -314,7 +351,7 @@ export interface PresetProperty {
 }
 
 const HINT_KEYS = ['minSize', 'maxSize', 'preferredSize', 'sizing'] as const;
-const PLACEMENT_KEYS = ['size', 'share', 'span', 'pinned', 'sticky'] as const;
+const PLACEMENT_KEYS = ['size', 'share', 'span', 'cell', 'sticky'] as const;
 
 /**
  * What a preset exercises, read off its tree rather than written by hand, so
@@ -367,6 +404,15 @@ export function presetProperties(preset: Preset): PresetProperty[] {
   for (const key of PLACEMENT_KEYS) {
     const n = count((node) => node.placement?.[key] !== undefined);
     if (n > 0) rows.push({ label: `placement.${key}`, value: `${n} node${n === 1 ? '' : 's'}` });
+  }
+  const pinCount = containers
+    .filter((node) => node.allowsPinning !== false)
+    .flatMap((node) => node.children ?? [])
+    .filter(
+      ({ placement }) => placement?.pinned === true || typeof placement?.pinned === 'number',
+    ).length;
+  if (pinCount > 0) {
+    rows.push({ label: 'placement.pinned', value: `${pinCount} node${pinCount === 1 ? '' : 's'}` });
   }
   const extras: [string, (n: PresetNode) => boolean][] = [
     [
