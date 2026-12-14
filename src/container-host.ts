@@ -3,6 +3,7 @@ import { checkStrategyConfig } from './layout/config-check.js';
 import { splitPreviewPlacements } from './layout/split-preview.js';
 import {
   childToLayoutItem,
+  getPublishedChildren,
   nodeToLayoutItem,
   runStrategyForContainer,
 } from './layout-node-adapter.js';
@@ -218,14 +219,16 @@ export class ContainerHost {
   #wire(): void {
     const store = this.#store;
     this.#containerRef = store.getNode(this.#parentId)?.container;
+    let publishedChild = false;
 
     // Mirrors what the React hook watched: the parent node's container
     // reference, plus two events whose effects that reference cannot show.
     this.#unsubs.push(
       store.subscribe(() => {
         const next = this.#store.getNode(this.#parentId)?.container;
-        if (next !== this.#containerRef) {
+        if (next !== this.#containerRef || publishedChild) {
           this.#containerRef = next;
+          publishedChild = false;
           this.#invalidate();
         }
         this.#recollapse();
@@ -252,6 +255,13 @@ export class ContainerHost {
       this.#store.getChildren(this.#parentId).some((c) => c.id === e.id);
     // An unregistered child has already left `childOrder` when its event fires.
     const formerChild = (e: { id: NodeId }) => this.#cachedChildren.has(e.id);
+    // A truth event may have invalidated a layout that was read again while
+    // publication was still held. Invalidate when that child actually lands.
+    this.#unsubs.push(
+      store.events.on('throttle.published', (e) => {
+        if (child(e) || formerChild(e)) publishedChild = true;
+      }),
+    );
 
     for (const name of ['container.stateChanged', 'container.configChanged'] as const) {
       this.#unsubs.push(store.events.on(name, (e) => self(e) && this.#invalidate()));
@@ -836,10 +846,11 @@ export class ContainerHost {
   }
 
   #visibleItems() {
-    return this.#store
-      .getChildren(this.#parentId)
-      .filter((c) => c.lifecycle.state === 'visible')
-      .map((c) => childToLayoutItem(this.#store, c, this.#drag ?? undefined, this.#natural));
+    return getPublishedChildren(this.#store, this.#parentId)
+      .filter((child) => child.lifecycle.state === 'visible')
+      .map((child) =>
+        childToLayoutItem(this.#store, child, this.#drag ?? undefined, this.#natural),
+      );
   }
 
   // Coalesces: a mutation fires a synchronous `node.*` event and then, later,
@@ -938,8 +949,7 @@ export class ContainerHost {
       persisted ??
       (strategy.initialState
         ? strategy.initialState(
-            this.#store
-              .getChildren(this.#parentId)
+            getPublishedChildren(this.#store, this.#parentId)
               .filter((c) => c.lifecycle.state === 'visible')
               .map((c) => ({ id: c.id })),
             (container.config ?? {}) as Record<string, unknown>,

@@ -542,15 +542,16 @@ export function unsplitNode(store: Store, groupId: NodeId, opts?: MutateOptions)
       // One batch, so the group settles once, emptied: moved a child at a time,
       // an autoUnsplit group dissolves itself after the first.
       store.moveNodes(children, parentId, at);
+      // Free the wrapper's pin before the survivor claims the same slot.
+      // An emptied autoPrune group has already been removed by the move.
+      if (store.getNodeTruth(groupId)) store.unregisterNode(groupId);
+      else trace('store', `unsplit: ${groupId} pruned when emptied`);
       if (children.length === 1 && children[0] !== undefined) {
         const childId = children[0];
         const { pinned: _pinned, ...rest } = groupPlacement;
-        if (Object.keys(rest).length > 0) store.patchPlacement(childId, rest);
         if (groupPinnedIndex !== null) store.setPinned(childId, groupPinnedIndex);
+        if (Object.keys(rest).length > 0) store.patchPlacement(childId, rest);
       }
-      // An emptied autoPrune group has already been removed by that settle.
-      if (store.getNodeTruth(groupId)) store.unregisterNode(groupId);
-      else trace('store', `unsplit: ${groupId} pruned when emptied`);
     });
   }, 'unsplit');
 

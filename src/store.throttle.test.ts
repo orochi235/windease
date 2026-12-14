@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { HistoryController } from './history.js';
 import { asNodeId } from './node.js';
@@ -218,6 +218,55 @@ describe('Store dwell', () => {
     clock.advance(200);
     expect(store.getNode(nid('p'))?.lifecycle.state).toBe('hidden');
   });
+
+  it('continues both current and deferred publication when a subscriber throws', () => {
+    const { store, clock } = seeded();
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      store.showNode(nid('p'));
+      store.flushNow();
+      store.subscribe(() => {
+        throw new Error('subscriber failed');
+      });
+      const states: string[] = [];
+      store.subscribe(() => states.push(store.getNode(nid('p'))?.lifecycle.state ?? 'missing'));
+
+      store.hideNode(nid('p'));
+      store.setMeta(nid('z'), { changed: true });
+      clock.advance(10);
+      expect(states).toEqual(['visible']);
+      clock.advance(150);
+      expect(states).toEqual(['visible', 'hidden']);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it.each(['moveNode', 'moveNodes', 'unregisterNode'] as const)(
+    'publishes parent orders with the structural changes from %s',
+    (operation) => {
+      const { store, clock } = seeded();
+      const p = nid('p');
+      const src = nid('z');
+      const dst = nid('dst');
+      store.registerNode(zone(dst));
+      store.flushNow();
+
+      store.showNode(src);
+      store.showNode(dst);
+      if (operation === 'moveNode') store.moveNode(p, dst);
+      else if (operation === 'moveNodes') store.moveNodes([p], dst);
+      else store.unregisterNode(p);
+
+      clock.advance(10);
+      expect(store.getNode(src)?.container?.childOrder).toEqual([]);
+      if (operation === 'unregisterNode') expect(store.getNode(p)).toBeUndefined();
+      else {
+        expect(store.getNode(dst)?.container?.childOrder).toEqual([p]);
+        expect(store.getNode(p)?.membership?.parentId).toBe(dst);
+      }
+    },
+  );
 
   it('publishes an unregister immediately despite dwell', () => {
     const { store, clock } = seeded();

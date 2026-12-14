@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
-import { asNodeId, deserialize, Store, serialize } from './index.js';
+import {
+  asNodeId,
+  deserialize,
+  HistoryController,
+  type SerializedStore,
+  Store,
+  serialize,
+} from './index.js';
 
 const ID = asNodeId('card');
 
@@ -80,21 +87,67 @@ describe('turnTo', () => {
     expect(turnOf(store)).toBeCloseTo(midway / 2, 5);
   });
 
-  it('brackets the whole turn in one transaction, not one per frame', () => {
+  it('opens a history transaction only for the final angle', () => {
     const begin = vi.fn();
     const end = vi.fn();
+    const changed = vi.fn();
     store.events.on('transaction.begin', begin);
     store.events.on('transaction.end', end);
+    store.events.on('node.hintsChanged', changed);
 
     store.turnTo(ID, 90, { ms: 100 });
-    for (const t of [0, 25, 50, 75, 100]) store.tick(t);
+    for (const t of [0, 25, 50, 75]) store.tick(t);
+    expect(begin).not.toHaveBeenCalled();
+    expect(changed).not.toHaveBeenCalled();
 
-    expect(begin).toHaveBeenCalledTimes(1);
-    expect(begin).toHaveBeenCalledWith({ label: 'turn' });
+    store.tick(100);
+    expect(begin).toHaveBeenCalledExactlyOnceWith({ label: 'turn' });
+    expect(changed).toHaveBeenCalledExactlyOnceWith({
+      id: ID,
+      changes: { turn: { from: undefined, to: 90 } },
+    });
     expect(end).toHaveBeenCalledTimes(1);
   });
 
-  it('does not open a second bracket when re-targeted mid-turn', () => {
+  it('records overlapping cards as independent undo steps', () => {
+    const other = asNodeId('other');
+    store.registerNode(createNode({ kind: 'card', id: other, hints: { turn: 0 } }));
+    const history = new HistoryController<SerializedStore>();
+    const snapshot = () => serialize(store, { settledTurns: true });
+    history.push(snapshot());
+    store.events.on('transaction.begin', () => history.beginTransaction());
+    store.events.on('transaction.end', () => history.endTransaction(snapshot()));
+
+    store.turnTo(ID, 90, { ms: 100 });
+    store.turnTo(other, 180, { ms: 200 });
+    store.tick(0);
+    store.tick(100);
+    expect(store.getNode(other)?.hints?.turn).toBe(90);
+    store.tick(200);
+
+    const firstUndo = history.undo()?.nodes;
+    expect(firstUndo?.find(({ id }) => id === ID)?.hints?.turn).toBe(90);
+    expect(firstUndo?.find(({ id }) => id === other)?.hints?.turn).toBe(0);
+    const secondUndo = history.undo()?.nodes;
+    expect(secondUndo?.find(({ id }) => id === ID)?.hints?.turn).toBeUndefined();
+    expect(history.canUndo()).toBe(false);
+  });
+
+  it('continues a return turn scheduled by the final-angle event', () => {
+    store.events.on('node.hintsChanged', ({ changes }) => {
+      if (changes.turn?.to === 90) store.turnTo(ID, 0, { ms: 100 });
+    });
+    store.turnTo(ID, 90, { ms: 100 });
+    store.tick(0);
+
+    expect(store.tick(100)).toBe(true);
+    expect(turnOf(store)).toBe(90);
+    store.tick(110);
+    expect(store.tick(210)).toBe(false);
+    expect(turnOf(store)).toBe(0);
+  });
+
+  it('commits one transaction when re-targeted mid-turn', () => {
     const begin = vi.fn();
     const end = vi.fn();
     store.events.on('transaction.begin', begin);
@@ -110,7 +163,7 @@ describe('turnTo', () => {
     expect(end).toHaveBeenCalledTimes(1);
   });
 
-  it('closes the bracket when a running turn is cut short by an instant one', () => {
+  it('commits the settled angle when a running turn is cut short', () => {
     const end = vi.fn();
     store.events.on('transaction.end', end);
     store.turnTo(ID, 90, { ms: 100 });
@@ -121,7 +174,7 @@ describe('turnTo', () => {
     expect(store.tick(50)).toBe(false);
   });
 
-  it("writes an instant turn's angle before closing the bracket it cuts short", () => {
+  it("publishes the final angle before closing the instant turn's transaction", () => {
     store.turnTo(ID, 90, { ms: 100, ease: (p) => p });
     store.tick(0);
     store.tick(50);
@@ -178,14 +231,14 @@ describe('turnTo', () => {
 });
 
 describe('turnTo on a node that goes away', () => {
-  it('drops the turn and closes its bracket when the node is unregistered', () => {
+  it('drops the turn without a history entry when the node is unregistered', () => {
     const s = storeWithCard();
     const labels: (string | undefined)[] = [];
     s.events.on('transaction.end', (p) => labels.push(p.label));
     s.turnTo(ID, 90, { ms: 100 });
     s.tick(0);
     s.unregisterNode(ID);
-    expect(labels).toContain('turn');
+    expect(labels).toEqual(['unregisterNode']);
     expect(() => s.tick(50)).not.toThrow();
     expect(s.tick(60)).toBe(false);
   });

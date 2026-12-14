@@ -5,12 +5,12 @@ import { stripStrategy } from './layout/strip.js';
 import type { StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
 import { Store } from './store.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 const REGISTRY: StrategyRegistry = new Map([['stack', stripStrategy as never]]);
 const Z = asNodeId('z');
 
-function build(): Store {
-  const s = new Store();
+function build(s = new Store()): Store {
   s.registerNode(
     createNode({
       kind: 'zone',
@@ -43,6 +43,21 @@ describe('ContainerHost', () => {
   it('lays out with no DOM — setViewport is the whole requirement', () => {
     const h = host(build());
     expect([...h.layout().placements.keys()]).toEqual(['p1', 'p2']);
+    h.destroy();
+  });
+
+  it('keeps a pane laid out until its lifecycle change publishes', () => {
+    const clock = new FakeClock();
+    const s = build(new Store({ throttle: { notifyMs: 10, dwell: { lifecycle: 100 } }, clock }));
+    s.flushNow();
+    const h = host(s);
+    expect([...h.layout().placements.keys()]).toEqual(['p1', 'p2']);
+
+    s.hideNode(asNodeId('p2'));
+    expect([...h.layout().placements.keys()]).toEqual(['p1', 'p2']);
+
+    clock.advance(100);
+    expect([...h.layout().placements.keys()]).toEqual(['p1']);
     h.destroy();
   });
 

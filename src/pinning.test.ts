@@ -82,6 +82,14 @@ describe('placeRunRespectingPins', () => {
   const none = () => null;
   const pinnedAt = (map: Record<string, number>) => (id: NodeId) => map[id as string] ?? null;
 
+  it('takes a contiguous run beyond a held slot when one fits', () => {
+    const order = ['u', 'a', 'pin', 'b', 'v'].map(asNodeId);
+    const run = ['a', 'b'].map(asNodeId);
+    expect(placeRunRespectingPins(order, run, 1, pinnedAt({ pin: 2 }))).toEqual(
+      ['u', 'v', 'pin', 'a', 'b'].map(asNodeId),
+    );
+  });
+
   it('lands the run on consecutive slots at the requested index', () => {
     const order = ['x', 'y', 'a', 'b'].map(asNodeId);
     expect(placeRunRespectingPins(order, ['a', 'b'].map(asNodeId), 1, none)).toEqual(

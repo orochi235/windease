@@ -78,12 +78,23 @@ export function nodeToLayoutNode(node: Node): LayoutNode {
   return out;
 }
 
+/** @internal Read child order and records from the same published tree. */
+export function getPublishedChildren(store: Store, parentId: NodeId): Node[] {
+  const order = store.getNode(parentId)?.container?.childOrder ?? [];
+  const children: Node[] = [];
+  for (const id of order) {
+    const child = store.getNode(id);
+    if (child) children.push(child);
+  }
+  return children;
+}
+
 /**
  * Collect visible children of `parentId` as LayoutNodes in childOrder order.
  * A child that is hidden, destroyed, or registered and never shown is excluded.
  */
 export function getLayoutNodes(store: Store, parentId: NodeId): LayoutNode[] {
-  const children = store.getChildren(parentId);
+  const children = getPublishedChildren(store, parentId);
   const out: LayoutNode[] = [];
   for (const child of children) {
     if (child.lifecycle.state !== 'visible') continue;
@@ -117,7 +128,7 @@ export function runStrategyForContainer<TState>(
 ): LayoutResult<NodeId, unknown> {
   const parent = store.getNode(parentId);
   const config = (parent?.container?.config ?? {}) as Record<string, unknown>;
-  const children = store.getChildren(parentId);
+  const children = getPublishedChildren(store, parentId);
   let items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
   for (const child of children) {

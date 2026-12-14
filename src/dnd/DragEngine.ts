@@ -964,7 +964,7 @@ export class DragEngine {
           from,
         });
       } else {
-        this.store.moveNode(draggingId, hover.targetId, at);
+        this.store.moveNode(draggingId, hover.targetId, at, { clearCell: true });
       }
       trace(
         'dnd',
