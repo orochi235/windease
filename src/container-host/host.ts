@@ -7,7 +7,7 @@ import type {
   StrategyRegistry,
 } from '../layout-types.js';
 import type { NodeId } from '../node.js';
-import type { Store } from '../store/index.js';
+import type { MutateOptions, Store } from '../store/index.js';
 import type { View } from '../view.js';
 import { compute } from './compute.js';
 import {
@@ -243,8 +243,13 @@ export class ContainerHost {
    * Write a gesture's placement patch for child `id`: to the store, or, for a
    * controlled child, to its host as the whole placement it would make.
    */
-  writePlacement(id: NodeId, patch: Record<string, unknown>, affordanceId: string): void {
-    writePlacement(this.#s, id, patch, affordanceId);
+  writePlacement(
+    id: NodeId,
+    patch: Record<string, unknown>,
+    affordanceId: string,
+    opts?: MutateOptions,
+  ): void {
+    writePlacement(this.#s, id, patch, affordanceId, opts);
   }
 
   /**
@@ -263,8 +268,8 @@ export class ContainerHost {
    * Feed a strategy event (e.g. a gutter drag delta) into the container's
    * `reduce()` and persist the result. No-op when a lock forbids it.
    */
-  dispatchAffordance(input: LayoutEvent, written?: Set<NodeId>): void {
-    dispatchAffordance(this.#s, input, written);
+  dispatchAffordance(input: LayoutEvent, written?: Set<NodeId>, held?: Set<NodeId>): void {
+    dispatchAffordance(this.#s, input, written, held);
   }
 
   /**

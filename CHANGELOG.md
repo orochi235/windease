@@ -40,6 +40,8 @@ section below.
 
 - Strip seam drags leave resize-locked panes at their rendered extent, keep
   proportional shares, and assign step remainders to the pane that stores them.
+- Hiding a pane with a seam restores temporary size holds on resize-locked
+  neighbors. Custom hosts can pass the optional hold set to `commitBury`.
 
 - Declarative panels update their drop-policy kind and promote to containers
   on commit. Flow Zones honor pan and fit, and overflowing Zones let their

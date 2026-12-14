@@ -37,7 +37,12 @@ export function cellAt(
   });
 }
 
-export function dispatchAffordance(s: HostState, input: LayoutEvent, written?: Set<NodeId>): void {
+export function dispatchAffordance(
+  s: HostState,
+  input: LayoutEvent,
+  written?: Set<NodeId>,
+  held?: Set<NodeId>,
+): void {
   const event = s.pointer ? { ...input, layoutPointer: s.pointer } : input;
   const node = s.store.getNodeTruth(s.parentId);
   const container = node?.container;
@@ -69,7 +74,7 @@ export function dispatchAffordance(s: HostState, input: LayoutEvent, written?: S
     items,
     state: current,
   });
-  applyPlacements(s, proposed ?? [], event.affordanceId, currentLayout.placements, written, () => {
+  const prepareState = () => {
     if (!strategy.reduce || s.store.isLocked(s.parentId, 'arrange')) return;
     const next = strategy.reduce(current as never, event, {
       container: viewport,
@@ -84,7 +89,16 @@ export function dispatchAffordance(s: HostState, input: LayoutEvent, written?: S
         s.store.setContainerState(s.parentId, next);
       }
     };
-  });
+  };
+  applyPlacements(
+    s,
+    proposed ?? [],
+    event.affordanceId,
+    currentLayout.placements,
+    written,
+    prepareState,
+    held,
+  );
 }
 
 export function command(s: HostState, cmd: StrategyCommand): void {
