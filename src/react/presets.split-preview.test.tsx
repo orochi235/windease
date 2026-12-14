@@ -225,7 +225,7 @@ describe('<Zone splitPreview>', () => {
         </StrategyRegistryProvider>
       </Provider>,
     );
-    await hover(controller, container, { x: 150, y: 5 }, { ...ROW, c: ROW.b! });
+    await hover(controller, container, { x: 105, y: 50 }, { ...ROW, c: ROW.b! });
     expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'split', ontoId: B });
     const front = container.querySelector<HTMLElement>(`[data-placement-box="${B}"]`)!;
     expect(Number(front.style.zIndex)).toBeGreaterThan(0);
