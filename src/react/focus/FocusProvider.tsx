@@ -1,5 +1,6 @@
 import {
   createContext,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useContext,
   useEffect,
@@ -27,6 +28,7 @@ import {
   createDomFocusAdapter,
   focusOwner,
   focusWrapper,
+  inFocusScope,
 } from './domFocusAdapter.js';
 import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
 
@@ -97,7 +99,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       const id = focusOwner(el, initial, (candidate) => store.canFocus(candidate));
       if (id !== null && store.focusedIdTruth !== id) store.focusNode(id);
     };
-    const onFocusIn = (event: FocusEvent) => focusFrom(event.target as Element | null);
+    const onFocusIn = (event: FocusEvent) => focusFrom(event.composedPath()[0] as Element | null);
     if (store.focusedIdTruth === null) focusFrom(activeElementFor(el));
     el.addEventListener('focusin', onFocusIn);
     return () => el.removeEventListener('focusin', onFocusIn);
@@ -124,11 +126,17 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (!el) return;
     const aimedOutside = { current: false };
     const onPointerDown = (e: Event) => {
-      const t = e.target as Node | null;
-      aimedOutside.current = !t || !el.contains(t);
+      const path = e.composedPath();
+      const ElementHere = el.ownerDocument.defaultView?.Element;
+      aimedOutside.current =
+        path.find(
+          (target) =>
+            ElementHere && target instanceof ElementHere && target.matches('.windease-focus-root'),
+        ) !== el;
     };
     const onIn = (event?: FocusEvent) => {
-      const target = (event?.target as Element | null) ?? activeElementFor(el);
+      const target = (event?.composedPath()[0] as Element | null) ?? activeElementFor(el);
+      if (!inFocusScope(el, target)) return;
       caretOurs.current = focusOwner(el, target, (id) => store.canFocus(id)) !== null;
       pendingBlur.current = null;
       aimedOutside.current = false;
@@ -137,10 +145,12 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       }
     };
     const onOut = (e: FocusEvent) => {
-      const next = e.relatedTarget as Node | null;
+      const blurred = e.composedPath()[0] as Element | null;
+      if (!inFocusScope(el, blurred)) return;
+      const next = e.relatedTarget as Element | null;
       if (next && next !== el.ownerDocument.body) {
         pendingBlur.current = null;
-        caretOurs.current = el.contains(next);
+        caretOurs.current = inFocusScope(el, next);
         if (!caretOurs.current) presentation.current = null;
         return;
       }
@@ -149,7 +159,6 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         presentation.current = null;
         return;
       }
-      const blurred = e.target as Element | null;
       pendingBlur.current = blurred;
       // A removing element may still be connected when focusout fires.
       // If it remains after the event, this was an explicit blur.
@@ -260,92 +269,86 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     };
   }, [store, geometry, registry]);
 
-  useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
-      const from = store.focusedIdTruth;
-      const target = e.target as Element | null;
-      const wrapperId = target?.getAttribute('data-node');
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    const target = e.target as Element | null;
+    if (e.defaultPrevented || !inFocusScope(el, target)) return;
+    const from = store.focusedIdTruth;
+    const wrapperId = target?.getAttribute('data-node');
 
-      const arrow: NavDirection | null =
-        e.key === 'ArrowLeft'
-          ? 'left'
-          : e.key === 'ArrowRight'
-            ? 'right'
-            : e.key === 'ArrowUp'
-              ? 'up'
-              : e.key === 'ArrowDown'
-                ? 'down'
-                : null;
+    const arrow: NavDirection | null =
+      e.key === 'ArrowLeft'
+        ? 'left'
+        : e.key === 'ArrowRight'
+          ? 'right'
+          : e.key === 'ArrowUp'
+            ? 'up'
+            : e.key === 'ArrowDown'
+              ? 'down'
+              : null;
 
-      // Shift+arrow rearranges instead of navigating: the pane takes the slot
-      // the same arrow would have moved the caret to, in its own parent or in
-      // whichever container that node lives in.
-      if (arrow && e.shiftKey && wrapperId != null) {
-        if (from === null || from !== wrapperId) return;
-        registry?.refreshFlowGeometry();
-        const acceptance = {
-          strategies,
-          ...(drag
-            ? { acceptPolicyFor: (parentId: NodeId) => drag.acceptPolicyFor(parentId) }
-            : {}),
-        };
-        const plan = resolveMove({ store, from, direction: arrow, geometry, ...acceptance });
-        if (!plan) return;
-        if (plan.kind === 'reparent') {
-          const destination =
-            focusWrapper(el, plan.parentId) ??
-            el.querySelector(`[data-workspace-root="${CSS.escape(plan.parentId)}"]`);
-          if (destination?.closest(WITHHELD_ROOT)) return;
-        }
-        e.preventDefault();
-        applyMove(store, plan, acceptance);
-        return;
-      }
-
-      let intent: NavIntent | null = null;
-      if (e.key === 'F6') {
-        intent = e.shiftKey ? 'cyclePrev' : 'cycleNext';
-      } else if (arrow && target?.matches('[data-affordance-hit][aria-orientation]')) {
-        const orientation = target.getAttribute('aria-orientation');
-        const horizontal = arrow === 'left' || arrow === 'right';
-        if (orientation === (horizontal ? 'horizontal' : 'vertical')) intent = arrow;
-      } else if (wrapperId != null) {
-        if (arrow) intent = arrow;
-        else if (e.key === 'Home') intent = 'first';
-        else if (e.key === 'End') intent = 'last';
-      }
-      if (!intent) return;
+    // Shift+arrow rearranges instead of navigating: the pane takes the slot
+    // the same arrow would have moved the caret to, in its own parent or in
+    // whichever container that node lives in.
+    if (arrow && e.shiftKey && wrapperId != null) {
+      if (from === null || from !== wrapperId) return;
       registry?.refreshFlowGeometry();
-
-      let to: NodeId | null;
-      if (from !== null) {
-        to = resolveNavigation({ store, from, intent, geometry, strategies });
-      } else if (intent === 'cycleNext' || intent === 'cyclePrev') {
-        const candidates = cycleOrder(store, geometry).filter((id) => {
-          const candidate = focusWrapper(el, id);
-          return candidate && !candidate.closest(WITHHELD_ROOT);
-        });
-        to = (intent === 'cyclePrev' ? candidates.at(-1) : candidates[0]) ?? null;
-      } else {
-        return;
+      const acceptance = {
+        strategies,
+        ...(drag ? { acceptPolicyFor: (parentId: NodeId) => drag.acceptPolicyFor(parentId) } : {}),
+      };
+      const plan = resolveMove({ store, from, direction: arrow, geometry, ...acceptance });
+      if (!plan) return;
+      if (plan.kind === 'reparent') {
+        const destination =
+          focusWrapper(el, plan.parentId) ??
+          el.querySelector(`[data-workspace-root="${CSS.escape(plan.parentId)}"]`);
+        if (destination?.closest(WITHHELD_ROOT)) return;
       }
-      if (to === null || focusWrapper(el, to)?.closest(WITHHELD_ROOT)) return;
       e.preventDefault();
-      if (to === from && (intent === 'cycleNext' || intent === 'cyclePrev')) {
-        focusWrapper(el, to)?.focus();
-      }
-      store.focusNode(to);
-    };
-    el.addEventListener('keydown', onKeyDown);
-    return () => el.removeEventListener('keydown', onKeyDown);
-  }, [store, geometry, strategies, drag, registry]);
+      applyMove(store, plan, acceptance);
+      return;
+    }
+
+    let intent: NavIntent | null = null;
+    if (e.key === 'F6') {
+      intent = e.shiftKey ? 'cyclePrev' : 'cycleNext';
+    } else if (arrow && target?.matches('[data-affordance-hit][aria-orientation]')) {
+      const orientation = target.getAttribute('aria-orientation');
+      const horizontal = arrow === 'left' || arrow === 'right';
+      if (orientation === (horizontal ? 'horizontal' : 'vertical')) intent = arrow;
+    } else if (wrapperId != null) {
+      if (arrow) intent = arrow;
+      else if (e.key === 'Home') intent = 'first';
+      else if (e.key === 'End') intent = 'last';
+    }
+    if (!intent) return;
+    registry?.refreshFlowGeometry();
+
+    let to: NodeId | null;
+    if (from !== null) {
+      to = resolveNavigation({ store, from, intent, geometry, strategies });
+    } else if (intent === 'cycleNext' || intent === 'cyclePrev') {
+      const candidates = cycleOrder(store, geometry).filter((id) => {
+        const candidate = focusWrapper(el, id);
+        return candidate && !candidate.closest(WITHHELD_ROOT);
+      });
+      to = (intent === 'cyclePrev' ? candidates.at(-1) : candidates[0]) ?? null;
+    } else {
+      return;
+    }
+    if (to === null || focusWrapper(el, to)?.closest(WITHHELD_ROOT)) return;
+    e.preventDefault();
+    if (to === from && (intent === 'cycleNext' || intent === 'cyclePrev')) {
+      focusWrapper(el, to)?.focus();
+    }
+    store.focusNode(to);
+  };
 
   return (
     <FocusBindingContext.Provider value={binding}>
-      <div ref={rootRef} className="windease-focus-root">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: This delegates navigation from the focused descendants. */}
+      <div ref={rootRef} className="windease-focus-root" onKeyDown={onKeyDown}>
         {children}
         {announce ? (
           <div className="windease-live-region" aria-live="polite" aria-atomic="true">

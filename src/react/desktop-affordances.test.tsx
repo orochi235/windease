@@ -64,6 +64,17 @@ describe('desktop affordances in <Container>', () => {
     expect(hit('desktop:drag:b').style.zIndex).toBe('2');
   });
 
+  it('keeps existing resize edges above a newly enabled drag band', async () => {
+    const { store, hit } = renderDesktop({ drag: false, resize: true });
+    const top = hit('desktop:resize:n:a');
+    expect(top).not.toBeNull();
+    expect(hit('desktop:drag:a')).toBeNull();
+    await act(async () => store.updateContainerConfig(ZONE, { drag: true }));
+    const band = hit('desktop:drag:a');
+    expect(hit('desktop:resize:n:a')).toBe(top);
+    expect(band.compareDocumentPosition(top) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('moves a window by a pointer drag on its band', () => {
     const { store, hit } = renderDesktop({ drag: true });
     const band = hit('desktop:drag:b');

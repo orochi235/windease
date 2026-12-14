@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { stripStrategy } from '../index.js';
 import { asNodeId } from '../node.js';
@@ -179,6 +179,37 @@ describe('reveal handle — pointer', () => {
     await act(async () => store.updateContainerConfig(asNodeId('root'), { buryThreshold: 48 }));
     up(document.body, 30);
     expect(stateOf(store, SIDE)).toBe('hidden');
+  });
+
+  it('blocks a held reveal if an earlier release listener disables it', () => {
+    const { handle } = mount(store, 'side');
+    const disable = () => store.updateContainerConfig(asNodeId('root'), { overshoot: 'clamp' });
+    window.addEventListener('pointerup', disable, { capture: true, once: true });
+    try {
+      down(handle);
+      moveTo(handle, 30);
+      expect(armed(handle)).toBe('true');
+      up(document.body, 30);
+      expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
+    } finally {
+      window.removeEventListener('pointerup', disable, true);
+    }
+  });
+
+  it('keeps the press scale after the handle is covered and tracks moves outside it', () => {
+    const { handle } = mount(store, 'side');
+    const width = vi.spyOn(handle, 'offsetWidth', 'get').mockReturnValue(10);
+    vi.spyOn(handle, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, Number.parseFloat(handle.style.width) * 2, 100),
+    );
+    down(handle);
+    width.mockReturnValue(0);
+    moveTo(document.body, 30);
+    expect(armed(handle)).toBeNull();
+    moveTo(document.body, 50);
+    expect(armed(handle)).toBe('true');
+    up(document.body, 50);
+    expect(stateOf(store, SIDE)).toBe('visible');
   });
 
   it('disarms when dragged back, and then shows nothing', () => {
