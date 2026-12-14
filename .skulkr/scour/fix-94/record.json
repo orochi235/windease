@@ -1,0 +1,72 @@
+{
+ "run": 94,
+ "areas": [
+  {
+   "area": "react.gesture-binding",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 2,
+   "batches": [
+    {
+     "n": 1,
+     "on": "185a78fb9f948a4f7895a0141eeb9c0e0ef1fbd2",
+     "defects": [
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx",
+        "src/layout/desktop/layout.ts"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx",
+        "src/react/Container.tsx",
+        "src/react/presets/zone/ZoneShell.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D78",
+       "verdict": "fixed",
+       "line": "[D78] (scour): fixed b11c7cfe80 (guided)",
+       "sha": "b11c7cfe80"
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] (scour): fixed b11c7cfe80 (guided)",
+       "sha": "b11c7cfe80"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour94-react.gesture-binding-b1",
+     "verify": {
+      "ok": true,
+      "files": 5,
+      "testFiles": {
+       "failed": 0,
+       "passed": 125,
+       "total": 125
+      },
+      "tip": "b11c7cfe809276c92c357f0b74353bac0ceceb80"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 2.0178666666666665,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "185a78fb9f948a4f7895a0141eeb9c0e0ef1fbd2",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:30:08.131Z"
+}
