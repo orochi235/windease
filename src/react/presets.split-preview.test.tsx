@@ -202,7 +202,7 @@ describe('<Zone splitPreview>', () => {
     let controller!: DragController;
     const { container } = render(
       <Provider store={new Store()}>
-        <StrategyRegistryProvider strategies={{ desktop: desktopStrategy as never }}>
+        <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
           <DragProvider>
             <CaptureController
               into={(c) => {
