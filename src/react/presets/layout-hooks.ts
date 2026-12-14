@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef } from 'react';
-import type { NodeId, PlacementCommit } from '../../index.js';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { readRaiseConfig, readReorderConfig } from '../../container-config.js';
+import type { Node, NodeId, PlacementCommit } from '../../index.js';
 import { useNodeSelector } from '../hooks.js';
 import { type LayoutInfo, useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
@@ -11,6 +12,21 @@ export function usePresetStrategy(id: NodeId): string | undefined {
   return (
     useNodeSelector(id, (node) => node.container?.strategyId) ??
     store.getNodeTruth(id)?.container?.strategyId
+  );
+}
+
+/** Let CSS flow follow the Store order for a container whose children can reorder or raise. */
+export function usePresetFlowOrder(
+  id: NodeId,
+  isFlow: boolean,
+  children: readonly Node[],
+): ReadonlyMap<NodeId, number> | undefined {
+  const config = useNodeSelector(id, (node) => node.container?.config);
+  const managesOrder =
+    isFlow && (readReorderConfig(config) !== undefined || readRaiseConfig(config) !== undefined);
+  return useMemo(
+    () => (managesOrder ? new Map(children.map(({ id }, index) => [id, index])) : undefined),
+    [children, managesOrder],
   );
 }
 

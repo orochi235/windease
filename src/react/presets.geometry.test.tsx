@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GeometrySource } from '../index.js';
@@ -218,6 +218,54 @@ function mountFlow(): GeometrySource {
 }
 
 describe('preset geometry — flow', () => {
+  it('keeps a nested Zone pan in published geometry when the Store switches it to flow', async () => {
+    const store = new Store();
+    let geometry!: GeometrySource;
+    const pan = { x: 80, y: 0, scale: 1 };
+    stubRects({
+      [String(ZONE)]: { x: 40, y: 10, w: 100, h: 200 },
+      [String(FLOW)]: { x: 120, y: 10, w: 100, h: 200 },
+      [String(F1)]: { x: 120, y: 10, w: 100, h: 80 },
+    });
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <Zone
+              id={ZONE}
+              strategyId="strip"
+              config={{ fill: true }}
+              viewport={{ w: 100, h: 200 }}
+            >
+              <Zone
+                id={FLOW}
+                strategyId="strip"
+                viewport={{ w: 100, h: 200 }}
+                view={pan}
+                data-testid="nested"
+              >
+                <Panel id={F1} />
+              </Zone>
+            </Zone>
+            <Probe
+              onSource={(value) => {
+                geometry = value;
+              }}
+            />
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+
+    await act(async () => store.setHints(FLOW, { render: 'flow' }));
+
+    expect(getByTestId('nested').style.transform).toContain('translate(80px, 0px)');
+    await waitFor(() => {
+      expect(geometry.rectOf(F1)?.x).toBe(120);
+      expect(geometry.rectOf(F1)?.h).toBe(80);
+    });
+  });
+
   beforeEach(() => {
     stubRects({
       [String(ZONE)]: { x: 40, y: 10, w: 100, h: 200 },

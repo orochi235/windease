@@ -1,9 +1,10 @@
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
   type DragController,
+  desktopStrategy,
   type EdgeScrollOptions,
   type Rect,
   Store,
@@ -242,7 +243,80 @@ it.each(['zone', 'panel'])('reserves overflow inside a measured %s without resiz
   );
   const viewport = getByTestId('measured');
   expect(viewport.style.height).toBe('');
+  expect(viewport.style.overflow).toBe('visible');
   const spacer = viewport.querySelector<HTMLElement>('[aria-hidden="true"]');
   expect(spacer?.style.position).toBe('absolute');
   expect(spacer?.style.height).toBe('200px');
+});
+
+it('places a child after the Store promotes a Panel that has no container prop', async () => {
+  class RO {
+    constructor(private callback: ResizeObserverCallback) {}
+    observe(el: Element) {
+      this.callback(
+        [{ target: el, contentRect: { width: 200, height: 100 } } as ResizeObserverEntry],
+        this as never,
+      );
+    }
+    disconnect() {}
+  }
+  vi.stubGlobal('ResizeObserver', RO);
+  const store = new Store();
+  const tree = (child: boolean) => (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <Zone hints={{ render: 'flow' }}>
+          <Panel id={Z}>{child && <Panel id={A} data-testid="child" />}</Panel>
+        </Zone>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+  const { rerender, getByTestId } = render(tree(false));
+  await act(async () => store.ensureContainer(Z, 'strip', { axis: 'x', fill: true }));
+  rerender(tree(true));
+
+  const placement = getByTestId('child').parentElement;
+  expect(placement?.style.position).toBe('absolute');
+  expect(placement?.style.width).toBe('200px');
+});
+
+it('lets a Panel with a scrollRef show a desktop window left of its origin', () => {
+  class RO {
+    constructor(private callback: ResizeObserverCallback) {}
+    observe(el: Element) {
+      this.callback(
+        [{ target: el, contentRect: { width: 200, height: 100 } } as ResizeObserverEntry],
+        this as never,
+      );
+    }
+    disconnect() {}
+  }
+  vi.stubGlobal('ResizeObserver', RO);
+  function DesktopPanel() {
+    const scrollRef = useRef<HTMLDivElement | null>(null);
+    return (
+      <div ref={scrollRef} style={{ overflow: 'auto' }}>
+        <Panel
+          id={Z}
+          container={{ strategyId: 'desktop' }}
+          scrollRef={scrollRef}
+          data-testid="desktop"
+        >
+          <Panel id={A} placement={{ x: -40, y: 0, size: { w: 80, h: 70 } }} />
+        </Panel>
+      </div>
+    );
+  }
+  const { getByTestId } = render(
+    <Provider store={new Store()}>
+      <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
+        <Zone hints={{ render: 'flow' }}>
+          <DesktopPanel />
+        </Zone>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+
+  expect(getByTestId('desktop').style.marginLeft).toBe('40px');
+  expect(getByTestId('desktop').style.overflow).toBe('visible');
 });

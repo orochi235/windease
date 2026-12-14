@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
 import { Suspense, startTransition, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -12,11 +12,108 @@ import {
 import { useNode } from './hooks.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
+import { usePresetReconciler } from './presets/reconcile.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
 afterEach(cleanup);
 
 describe('declarative presets', () => {
+  it.each(['Panel', 'Zone'])(
+    'retries a pending %s pin against its current parent on unlock',
+    async (preset) => {
+      const store = new Store();
+      const source = asNodeId('source');
+      const target = asNodeId('target');
+      const pane = asNodeId('pane');
+      for (const id of [source, target]) {
+        store.registerNode(
+          createNode({
+            id,
+            lock: { arrange: true },
+            container: { strategyId: 'grid', config: {} },
+          }),
+        );
+      }
+      render(
+        <Provider store={store}>
+          {preset === 'Panel' ? (
+            <Panel id={pane} parentId={source} pinned={0} />
+          ) : (
+            <Zone id={pane} parentId={source} strategyId="grid" pinned={0} />
+          )}
+        </Provider>,
+      );
+      expect(store.getPinnedIndex(pane)).toBeNull();
+
+      await act(async () => store.moveNode(pane, target));
+      expect(store.getPinnedIndex(pane)).toBeNull();
+      await act(async () => store.setLock(target, false));
+
+      expect(store.getPinnedIndex(pane)).toBe(0);
+    },
+  );
+
+  it('validates a placement bag before writing the same preset update’s meta or hints', () => {
+    const store = new Store();
+    const id = asNodeId('pane');
+    store.registerNode(createNode({ id, meta: { title: 'before' }, hints: { zoom: false } }));
+    const { result } = renderHook(() =>
+      usePresetReconciler({
+        meta: { title: 'after' },
+        hints: { zoom: true },
+        placement: { pinned: 0 },
+      }),
+    );
+
+    expect(() => result.current.reconcile(store, id)).toThrow('cannot set "pinned"');
+
+    expect(store.getNodeTruth(id)?.meta?.title).toBe('before');
+    expect(store.getNodeTruth(id)?.hints?.zoom).toBe(false);
+  });
+
+  it('leaves a flow Zone in normal CSS sizing when it has fit without a viewport', () => {
+    const { getByTestId } = render(
+      <Provider store={new Store()}>
+        <Zone hints={{ render: 'flow' }} fit="contain" data-testid="unfitted">
+          <p>Content sets the height</p>
+        </Zone>
+      </Provider>,
+    );
+    const zone = getByTestId('unfitted');
+    expect(zone.style.position).toBe('');
+    expect(zone.parentElement?.style.display).toBe('contents');
+  });
+
+  it('follows Store order in a recursive flow Panel without remounting its children', async () => {
+    const store = new Store();
+    const tray = asNodeId('tray');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <Zone hints={{ render: 'flow' }}>
+          <Panel
+            id={tray}
+            hints={{ render: 'flow' }}
+            container={{ strategyId: 'grid', config: { reorder: true } }}
+            style={{ display: 'flex' }}
+          >
+            <Panel id={a} data-testid="a" />
+            <Panel id={b} data-testid="b" />
+          </Panel>
+        </Zone>
+      </Provider>,
+    );
+    const node = getByTestId('a');
+    expect(node.style.order).toBe('0');
+
+    await act(async () => store.reorderInParent(a, 1));
+
+    expect(getByTestId('a')).toBe(node);
+    expect(node.style.order).toBe('1');
+    expect(getByTestId('b').style.order).toBe('0');
+  });
+
   it('Panel registers and renders DOM', () => {
     const store = new Store();
     const { getByTestId } = render(

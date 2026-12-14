@@ -8,14 +8,18 @@ import type { CommonBindingProps } from './props.js';
 /** Forces a re-render when `targetId`'s lock changes. Nothing else re-renders
  *  the caller on a bare lock flip, so a render-time reconcile gated on
  *  `isLocked(targetId, ...)` would otherwise stay stuck after an unlock. */
-export function useForceRerenderOnLockChange(store: Store, targetId: NodeId | undefined): void {
+export function useForceRerenderOnLockChange(
+  store: Store,
+  id: NodeId,
+  target: 'self' | 'parent' = 'self',
+): void {
   const [, forceRerender] = useState(0);
   useEffect(() => {
-    if (targetId === undefined) return;
     return store.events.on('node.lockChanged', (e) => {
+      const targetId = target === 'parent' ? store.getNodeTruth(id)?.membership?.parentId : id;
       if (e.id === targetId) notifyOrHold(() => forceRerender((t) => t + 1));
     });
-  }, [store, targetId]);
+  }, [store, id, target]);
 }
 
 export function reconcileStrategy(store: Store, id: NodeId, next: string, prev: string): string {
@@ -33,6 +37,7 @@ export function usePresetReconciler(props: CommonBindingProps) {
     declaredLock.current = props.lock !== undefined;
   };
   const reconcile = (store: Store, id: NodeId) => {
+    assertPlacementProp(id, props.placement);
     if (props.meta !== undefined) {
       // setMeta is a patch (not a replace), so the JSX_OWNER_META_KEY marker
       // stamped by useNodeBinding survives untouched.
@@ -45,8 +50,6 @@ export function usePresetReconciler(props: CommonBindingProps) {
     declaredRender.current = props.hints?.render;
     if (props.placement !== undefined && store.getNodeTruth(id)?.membership) {
       reconcilePlacement(store, id, props.placement);
-    } else {
-      assertPlacementProp(id, props.placement);
     }
     reconcileLock(store, id);
   };

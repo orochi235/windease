@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { readRaiseConfig, readReorderConfig } from '../../../container-config.js';
 import type { NodeId } from '../../../index.js';
 import { accessibleName, IDENTITY_VIEW, toLayoutScroll } from '../../../index.js';
 import { clickRaiseHandler } from '../../affordance-hit.js';
@@ -14,7 +13,7 @@ import { AffordanceLayer } from '../../affordances.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
 import { useFocusBinding } from '../../focus/FocusProvider.js';
 import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
-import { useChildren, useFocusedNode, useNodeSelector } from '../../hooks.js';
+import { useChildren, useFocusedNode } from '../../hooks.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
 import { MeasuredContent, ScrollExtent } from '../../measure.js';
 import { useStore } from '../../Provider.js';
@@ -34,6 +33,7 @@ import {
 import { JSX_OWNER_META_KEY } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
+import { usePresetFlowOrder } from '../layout-hooks.js';
 import { AbsoluteWrapper } from '../shell/AbsoluteWrapper.js';
 import { PresetShell } from '../shell/PresetShell.js';
 import { SplitPreview } from '../shell/SplitPreview.js';
@@ -70,10 +70,11 @@ export function ZoneShell(props: ZoneShellProps) {
     ref,
   );
   const [flowView, setFlowView] = useState(IDENTITY_VIEW);
+  const fit = props.viewport ? props.fit : undefined;
   useViewBinding(
     placesChildren ? layout.setView : setFlowView,
     props.view,
-    props.fit,
+    fit,
     frameRef,
     props.viewport,
   );
@@ -107,12 +108,12 @@ export function ZoneShell(props: ZoneShellProps) {
   // wrapper div is the absolute box and PresetShell's div needs to fill it
   // and serve as the positioned ancestor for descendants. When the Zone is
   // a root, the viewport prop (or style) sets its size.
-  const extent = placesChildren ? scrollExtentStyle(layout, props.fit) : undefined;
+  const extent = placesChildren ? scrollExtentStyle(layout, fit) : undefined;
   const zoneStyle: CSSProperties = {
     ...(placesChildren ? { position: 'relative' } : null),
-    ...(props.fit ? FITTED_BOX : null),
+    ...(fit ? FITTED_BOX : null),
     ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
-    ...(props.fit && props.unclipped ? { overflow: 'visible' } : null),
+    ...(fit && props.unclipped ? { overflow: 'visible' } : null),
     ...extent,
     ...(measuresOwnBox && extent
       ? { width: props.style?.width, height: props.style?.height, overflow: 'visible' }
@@ -127,18 +128,14 @@ export function ZoneShell(props: ZoneShellProps) {
   // is needed for sibling-order reconciliation); the duplicate subscription
   // is cheap and keeps both responsibilities co-located with their use.
   const allChildren = useChildren(props.id);
-  const config = useNodeSelector(props.id, (node) => node.container?.config);
-  const managesFlowOrder =
-    layout.mode === 'flow' && (readReorderConfig(config) || readRaiseConfig(config)) !== undefined;
-  const flowOrder = useMemo(
-    () => (managesFlowOrder ? new Map(allChildren.map(({ id }, index) => [id, index])) : undefined),
-    [allChildren, managesFlowOrder],
-  );
+  const flowOrder = usePresetFlowOrder(props.id, layout.mode === 'flow', allChildren);
   if (flowOrder) layoutInfo.flowOrder = flowOrder;
   const renderImperative = props.renderImperative;
   // Raising changes paint depth. Keep the DOM order the panes last committed
   // so focus during a pointer press cannot move the pressed pane's element.
   const imperativeOrder = useRef(new Map<NodeId, number>());
+  const renderedImperative = useRef(new Set<NodeId>());
+  const mayPlaceImperative = placesChildren && layout.mode === 'placed';
   const imperativeChildren = useMemo(() => {
     const seen = imperativeOrder.current;
     return allChildren
@@ -148,6 +145,17 @@ export function ZoneShell(props: ZoneShellProps) {
   useLayoutEffect(() => {
     imperativeOrder.current = new Map(imperativeChildren.map((node, index) => [node.id, index]));
   }, [imperativeChildren]);
+  useLayoutEffect(() => {
+    renderedImperative.current = new Set(
+      mayPlaceImperative && renderImperative
+        ? imperativeChildren
+            .filter(
+              (node) => layout.placements.has(node.id) || renderedImperative.current.has(node.id),
+            )
+            .map((node) => node.id)
+        : [],
+    );
+  }, [imperativeChildren, layout.placements, mayPlaceImperative, renderImperative]);
   const placements = useMemo(() => {
     if (renderImperative) return layout.placements;
     const result = new Map(layout.placements);
@@ -159,13 +167,14 @@ export function ZoneShell(props: ZoneShellProps) {
   const focusedId = useFocusedNode()?.id;
   const rovingId = focusBinding?.entryId === undefined ? focusedId : focusBinding.entryId;
   const imperativeRenders = useMemo(() => {
-    if (!renderImperative) return null;
+    if (!renderImperative || !mayPlaceImperative) return null;
     const out: ReactNode[] = [];
     for (const node of imperativeChildren) {
       const rect = layout.placements.get(node.id);
       const sizing = node.hints?.sizing;
       const measureUnplaced = !rect && sizing !== undefined && node.lifecycle.state === 'visible';
-      if (!rect && !measureUnplaced) continue;
+      const hidden = !rect && !measureUnplaced;
+      if (hidden && !renderedImperative.current.has(node.id)) continue;
       out.push(
         <AbsoluteWrapper
           key={`imp-${node.id}`}
@@ -175,6 +184,7 @@ export function ZoneShell(props: ZoneShellProps) {
           nodeId={node.id}
           previewSource={layoutInfo.previewSourceId === node.id}
           armed={buryArmedId === node.id}
+          hidden={hidden}
           measureUnplaced={measureUnplaced}
           clickRaise={clickRaiseHandler(store, props.id, node.id)}
           name={node.focus ? accessibleName(store, node.id) : undefined}
@@ -197,6 +207,7 @@ export function ZoneShell(props: ZoneShellProps) {
     return out;
   }, [
     renderImperative,
+    mayPlaceImperative,
     imperativeChildren,
     layout.placements,
     layout.observeNatural,
@@ -216,7 +227,7 @@ export function ZoneShell(props: ZoneShellProps) {
         initialParentId={props.parentId}
         className={props.className}
         style={zoneStyle}
-        flowView={placesChildren ? undefined : view}
+        flowView={placesChildren && layout.mode === 'placed' ? undefined : view}
         title={props.title}
         testId={props['data-testid']}
         sort={props.sort}
@@ -228,8 +239,8 @@ export function ZoneShell(props: ZoneShellProps) {
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
         frame={{
           ref: frameRef,
-          style: props.fit
-            ? fitFrameStyle(props.fit, props.viewport, view, props.unclipped)
+          style: fit
+            ? fitFrameStyle(fit, props.viewport, view, props.unclipped)
             : { display: 'contents' },
         }}
       >

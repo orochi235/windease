@@ -163,7 +163,7 @@ export function Zone(props: ZoneProps) {
     props.hints?.render !== 'flow' && !!strategyId && !!registry && registry.has(strategyId);
   // A config skipped under this zone's arrange lock applies on the unlock render.
   useForceRerenderOnLockChange(store, id);
-  useForceRerenderOnLockChange(store, store.getNode(id)?.membership?.parentId);
+  useForceRerenderOnLockChange(store, id, 'parent');
   // Read the parent's scope here, before the shell provides its own.
   const measure = useMeasure(id, useLayoutContext());
   return <ZoneShell {...props} id={id} measure={measure} placesChildren={canProvideLayout} />;

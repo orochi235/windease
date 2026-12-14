@@ -22,8 +22,8 @@ export interface PanelProps extends CommonBindingProps, PresentationalProps, Aff
   /** Kind registered for this panel, for chrome dispatch and drop policies. Defaults to 'panel'. */
   kind?: string;
   /** Promotes this panel to a container with the given strategy. Lets it host
-   *  nested presets (`<Panel container={...}><Panel /></Panel>`). When absent,
-   *  Panel is a leaf — nested presets will fail with "parent has no container".
+   *  nested presets (`<Panel container={...}><Panel /></Panel>`). A container
+   *  capability added directly to this node also supports nested presets.
    *  `config` reconciles the way `<Zone config>` does. */
   container?: { strategyId: string; config?: unknown };
   /** When true, wraps the panel's rendered content in a DragHandle so the
@@ -145,7 +145,7 @@ export function Panel(props: PanelProps) {
   // locked, or a container config skipped under this node's own lock, needs a
   // re-render on unlock to re-run the reconcile above.
   const store = useStore();
-  useForceRerenderOnLockChange(store, store.getNode(id)?.membership?.parentId);
+  useForceRerenderOnLockChange(store, id, 'parent');
   useForceRerenderOnLockChange(store, id);
   usePlacementControl(id, props.onPlacementChange);
   // Read the parent's scope here, before PanelWithLayout provides its own.
@@ -153,6 +153,6 @@ export function Panel(props: PanelProps) {
 
   const registry = useOptionalStrategyRegistry();
   const strategyId = usePresetStrategy(id);
-  const hostsLayout = !!container && !!strategyId && !!registry && registry.has(strategyId);
+  const hostsLayout = strategyId !== undefined && registry?.has(strategyId) === true;
   return <PanelShell {...props} id={id} measure={measure} hostsLayout={hostsLayout} />;
 }
