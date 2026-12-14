@@ -57,9 +57,8 @@ describe('DragEngine — drop intent', () => {
 
   it('publishes changed values from a resolver that reuses its cell object', () => {
     const engine = engineWith(buildStore());
-    const intent = { kind: 'cell', cell: { col: 0, row: 0 } } as const;
-    const cell = { ...intent.cell };
-    const reused = { ...intent, cell };
+    const cell = { col: 0, row: 0 };
+    const reused: DropIntent = { kind: 'cell', cell };
     engine.addDropTarget(asNodeId('z'), target(reused));
     engine.tryBegin(asNodeId('p'));
     engine.updateHoverByPoint(50, 50);

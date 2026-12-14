@@ -455,6 +455,7 @@ describe('DragEngine — drop re-checks the verdict', () => {
     const log = captureTrace('dnd');
     const s = buildStore();
     s.updateContainerConfig(asNodeId('z2'), { accepts: { max: 1 } });
+    s.showNode(asNodeId('p'));
     const e = new DragEngine(s);
     e.addDropTarget(asNodeId('z2'), at(SQUARE));
     e.tryBegin(asNodeId('p'));

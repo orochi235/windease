@@ -32,8 +32,9 @@ export function tearStrategyFor(
   if (draggingId === undefined || !getStrategy) return undefined;
   const stackId = store.getNodeTruth(draggingId)?.membership?.parentId;
   if (stackId === undefined || stackId === targetId) return undefined;
-  const config = store.getNodeTruth(stackId)?.container?.config as { tear?: unknown } | undefined;
-  if (config?.tear !== 'float') return undefined;
+  const stack = store.getNodeTruth(stackId)?.container;
+  if (stack?.strategyId !== STACK_STRATEGY_ID) return undefined;
+  if ((stack.config as { tear?: unknown } | undefined)?.tear !== 'float') return undefined;
   if (floatAncestor(store, getStrategy, stackId) !== targetId) return undefined;
   const strategyId = store.getNodeTruth(targetId)?.container?.strategyId;
   return strategyId ? getStrategy(strategyId) : undefined;
@@ -42,14 +43,15 @@ export function tearStrategyFor(
 /** The strategy of the source's floating parent, when this drop docks it
  *  into a stack whose config sets `tear`. */
 export function dockingFromFor(
-  world: Pick<DropWorld, 'store' | 'getStrategy'>,
+  world: DropWorld,
   draggingId: NodeId,
   targetId: NodeId,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
-  const config = world.store.getNodeTruth(targetId)?.container?.config as
-    | { tear?: unknown }
-    | undefined;
-  return config?.tear === 'float' ? sourceFloatStrategy(world, draggingId, targetId) : undefined;
+  const stack = world.store.getNodeTruth(targetId)?.container;
+  if (stack?.strategyId !== STACK_STRATEGY_ID) return undefined;
+  return (stack.config as { tear?: unknown } | undefined)?.tear === 'float'
+    ? sourceFloatStrategy(world, draggingId, targetId)
+    : undefined;
 }
 
 /** The strategy of `draggingId`'s current parent when it floats children and
