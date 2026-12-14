@@ -1,7 +1,14 @@
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { Suspense, startTransition, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, gridStrategy, Store, stripStrategy } from '../index.js';
+import {
+  asNodeId,
+  createNode,
+  desktopStrategy,
+  gridStrategy,
+  Store,
+  stripStrategy,
+} from '../index.js';
 import { useNode } from './hooks.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
@@ -221,6 +228,55 @@ describe('declarative presets', () => {
       </Provider>,
     );
     expect(view.getByTestId('flow').style.transform).toBe('translate(20px, 0px) scale(2)');
+  });
+
+  it('raises an imperative desktop pane without moving its DOM slot', () => {
+    const store = new Store();
+    const zone = asNodeId('desktop');
+    const first = asNodeId('first');
+    const second = asNodeId('second');
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
+          <Zone
+            id={zone}
+            strategyId="desktop"
+            viewport={{ w: 200, h: 100 }}
+            config={{ raise: 'focus' }}
+            renderImperative={(node) => <button type="button">{node.id}</button>}
+          />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    act(() => {
+      for (const id of [first, second]) {
+        store.registerNode(
+          createNode({
+            id,
+            parentId: zone,
+            focus: true,
+            placement: { x: 10, y: 10, size: { w: 120, h: 70 } },
+          }),
+        );
+        store.showNode(id);
+      }
+      store.flushNow();
+    });
+    const pane = (id: string) => container.querySelector<HTMLElement>(`[data-node="${id}"]`)!;
+    const domOrder = () =>
+      [...container.querySelectorAll('[data-placement-box]')].map((el) =>
+        el.getAttribute('data-node'),
+      );
+    expect(domOrder()).toEqual([first, second]);
+    const firstBox = pane(first);
+    act(() => {
+      store.focusNode(first);
+      store.flushNow();
+    });
+    expect(store.getContainerView(zone)?.childOrder).toEqual([second, first]);
+    expect(pane(first)).toBe(firstBox);
+    expect(domOrder()).toEqual([first, second]);
+    expect(Number(pane(first).style.zIndex)).toBeGreaterThan(Number(pane(second).style.zIndex));
   });
 
   it('reconciles a mounted Zone kind with matching wrapper chrome', () => {

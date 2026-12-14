@@ -1,4 +1,11 @@
-import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { NodeId } from '../../../index.js';
 import { accessibleName, IDENTITY_VIEW, toLayoutScroll } from '../../../index.js';
 import { clickRaiseHandler } from '../../affordance-hit.js';
@@ -120,14 +127,24 @@ export function ZoneShell(props: ZoneShellProps) {
   // is cheap and keeps both responsibilities co-located with their use.
   const allChildren = useChildren(props.id);
   const renderImperative = props.renderImperative;
+  // Raising changes paint depth. Keep the DOM order the panes last committed
+  // so focus during a pointer press cannot move the pressed pane's element.
+  const imperativeOrder = useRef(new Map<NodeId, number>());
+  const imperativeChildren = useMemo(() => {
+    const seen = imperativeOrder.current;
+    return allChildren
+      .filter((node) => !node.meta?.[JSX_OWNER_META_KEY])
+      .sort((a, b) => (seen.get(a.id) ?? seen.size) - (seen.get(b.id) ?? seen.size));
+  }, [allChildren]);
+  useLayoutEffect(() => {
+    imperativeOrder.current = new Map(imperativeChildren.map((node, index) => [node.id, index]));
+  }, [imperativeChildren]);
   const placements = useMemo(() => {
     if (renderImperative) return layout.placements;
     const result = new Map(layout.placements);
-    for (const child of allChildren) {
-      if (!child.meta?.[JSX_OWNER_META_KEY]) result.delete(child.id);
-    }
+    for (const child of imperativeChildren) result.delete(child.id);
     return result;
-  }, [allChildren, layout.placements, renderImperative]);
+  }, [imperativeChildren, layout.placements, renderImperative]);
   usePublishGeometry(props.id, ref, { ...layout, placements }, props.scrollRef);
   const focusBinding = useFocusBinding();
   const focusedId = useFocusedNode()?.id;
@@ -135,9 +152,7 @@ export function ZoneShell(props: ZoneShellProps) {
   const imperativeRenders = useMemo(() => {
     if (!renderImperative) return null;
     const out: ReactNode[] = [];
-    for (const node of allChildren) {
-      const meta = node.meta as Record<string, unknown> | undefined;
-      if (meta?.[JSX_OWNER_META_KEY]) continue;
+    for (const node of imperativeChildren) {
       const rect = layout.placements.get(node.id);
       const sizing = node.hints?.sizing;
       const measureUnplaced = !rect && sizing !== undefined && node.lifecycle.state === 'visible';
@@ -173,7 +188,7 @@ export function ZoneShell(props: ZoneShellProps) {
     return out;
   }, [
     renderImperative,
-    allChildren,
+    imperativeChildren,
     layout.placements,
     layout.observeNatural,
     layoutInfo.previewSourceId,

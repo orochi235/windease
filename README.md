@@ -2011,7 +2011,15 @@ the gesture hands you the bag it would have written, leaving the store alone:
 ```tsx
 const [h, setH] = useState(200);
 
-<Panel id={a} placement={{ size: { h } }} onPlacementChange={(next) => setH(next.size.h)} />
+<Panel
+  id={a}
+  placement={{ size: { h } }}
+  onPlacementChange={({ size }) => {
+    if (size && typeof size === 'object' && 'h' in size && typeof size.h === 'number') {
+      setH(size.h);
+    }
+  }}
+/>
 <Panel id={b} />  {/* uncontrolled — its own drags commit as usual */}
 ```
 
