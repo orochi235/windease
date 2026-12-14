@@ -91,6 +91,61 @@
    "at": "2026-12-14T14:34:55.532Z",
    "matcher": "claude-opus-5-5",
    "findings": 13
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.5807810000000001,
+   "minutes": 2.7380833333333334,
+   "at": "2026-12-14T18:12:02.656Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.567502,
+   "minutes": 2.4458333333333337,
+   "at": "2026-12-14T18:14:29.671Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.49627239999999995,
+   "minutes": 2.1170833333333334,
+   "at": "2026-12-14T18:16:36.897Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5491868,
+   "minutes": 2.5646666666666667,
+   "at": "2026-12-14T18:19:10.904Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.6213915999999999,
+   "minutes": 3.0210166666666667,
+   "at": "2026-12-14T18:22:12.301Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -102,18 +157,23 @@
    "scenario": "the class doc says \"pair it with `serialize`/`deserialize` to get history over a `Store`\", and the guide (src/guide/09-05-undo.stories.mdx) wires it as `store.subscribe(() => history.push(serialize(store)))` plus `undo() { deserialize(store, history.undo()) }`. `deserialize(store, snap)` hydrates in place through `unregisterNode`/`registerNode` (src/snapshot.ts:721-736), which notifies subscribers, so the subscriber pushes the restored snapshot. With stack [A,B,C] at cursor 2: undo → cursor 1, returns B; hydrate → push(B') truncates the redo tail → stack [A,B,B'], cursor 2. The next undo returns B again, forever. Redo is never possible. Expected: undo walks back to A, and redo works. HistoryController has no way to tell a restore apart from a user edit (no suppress/\"applying\" flag), and the doc doesn't warn about it.",
    "fix": [
     "src/history.ts",
-    "src/guide/09-05-undo.stories.mdx"
+    "src/guide/09-05-undo.stories.mdx",
+    "src/snapshot/serialize.ts"
    ],
    "size": "function",
    "cause": "restore re-enters push; no reentrancy guard or documented suppression",
-   "confidence": "likely",
+   "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
-    1
+    1,
+    9
    ],
    "sources": {
     "claude": [
      1
+    ],
+    "codex": [
+     9
     ]
    }
   },
@@ -245,12 +305,14 @@
    "firstOccasion": 2,
    "sightings": [
     2,
-    3
+    3,
+    11
    ],
    "sources": {
     "codex": [
      2,
-     3
+     3,
+     11
     ]
    },
    "fix": [
@@ -301,7 +363,12 @@
     3,
     4,
     6,
-    7
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
    ],
    "sources": {
     "codex": [
@@ -309,7 +376,12 @@
      3,
      4,
      6,
-     7
+     7,
+     8,
+     9,
+     10,
+     11,
+     12
     ]
    },
    "fix": [
@@ -494,12 +566,14 @@
    "firstOccasion": 3,
    "sightings": [
     3,
-    5
+    5,
+    8
    ],
    "sources": {
     "codex": [
      3,
-     5
+     5,
+     8
     ]
    }
   },
@@ -833,20 +907,29 @@
    "where": "src/layout-node-adapter.ts:156 (runStrategyForContainer)",
    "severity": "medium",
    "scenario": "A headless host measures a pane with hints.sizing.w set to content at 140 pixels, then supplies that measurement to runStrategyForContainer while previewing the pane in another strip. The synthesized insertItem has the sizing hints but no natural measurement, so the strip uses its fallback size. After landing, the same measurement map yields 140 pixels through childToLayoutItem.",
-   "size": "line",
+   "size": "design",
    "cause": "preview projection skips the measurement-aware child adapter",
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
     6,
-    7
+    7,
+    10,
+    11
    ],
    "sources": {
     "codex": [
      6,
-     7
+     7,
+     10,
+     11
     ]
-   }
+   },
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/dnd/structuralDrop.ts",
+    "src/react/dnd/useDropPreview.ts"
+   ]
   },
   {
    "id": "D32",
@@ -972,19 +1055,603 @@
      7
     ]
    }
+  },
+  {
+   "id": "D38",
+   "claim": "Reentrant equivalent offers can leave the arm indicator on the old target",
+   "where": "src/gesture.ts:119 (Gesture.offer)",
+   "severity": "medium",
+   "scenario": "A gesture has reported target A to its onArm handler, which draws the highlight. The next offer arms B, and a state subscriber immediately refreshes B with a new object C for the same target ID. The nested offer treats B and C as equivalent, and the outer offer skips its stale B callback. The highlight stays on A while release commits C.",
+   "size": "design",
+   "cause": "arm change detection uses unpublished callback state",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   "fix": [
+    "src/gesture.ts"
+   ]
+  },
+  {
+   "id": "D39",
+   "claim": "Ending one gesture can run its cleanup after the next gesture has armed",
+   "where": "src/gesture.ts:182 (Gesture.end)",
+   "severity": "medium",
+   "scenario": "A host subscribes to idle to start and arm a queued gesture. Releasing the first armed gesture publishes idle synchronously. The subscriber begins and arms the second gesture, then the first gesture calls onArm(null) and onEnd. A host using those callbacks to clear its highlight and release its input bindings clears them for the still-active second gesture.",
+   "size": "function",
+   "cause": "idle notification precedes end callbacks",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10,
+     11,
+     12
+    ]
+   },
+   "fix": [
+    "src/gesture.ts"
+   ]
+  },
+  {
+   "id": "D40",
+   "claim": "A release is lost when the undo wrapper refreshes an equivalent target during release",
+   "where": "src/gesture.ts:141 (Gesture.release)",
+   "severity": "low",
+   "scenario": "A host arms a drop target object and defines same by target ID. Its undo transaction opens, and a transaction.begin observer refreshes the offer with a new object for the same valid target. Gesture.offer accepts the refresh without an arm change, but release compares object identity, skips the commit and ends as canceled. The refreshed equivalent target should still be eligible to commit after checking its current permissions.",
+   "size": "function",
+   "cause": "release uses identity for equivalent offers",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "A rejected async event listener escapes the emitter's error handling",
+   "where": "src/events.ts:34 (TypedEmitter.emit)",
+   "severity": "medium",
+   "scenario": "A store event listener is registered as an async callback to persist changes and awaits a save that rejects. The callback type accepts it, but emit discards the promise, so the documented logging never runs and the host receives an unhandled rejection. Other listeners can still be called synchronously while the failure is handled.",
+   "size": "function",
+   "cause": "listener error handling only observes synchronous throws",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "StrategyRejectionError is documented for a refusal that never throws it",
+   "where": "src/errors.ts:125 (StrategyRejectionError)",
+   "severity": "low",
+   "scenario": "A host follows the error guide to catch StrategyRejectionError when a target grid's canAccept rejects a full drop. The drag acceptance path returns false and the class is never thrown anywhere in the library. The host's exception handler cannot observe the refusal and needs documentation for the actual rejection path.",
+   "fix": [
+    "src/guide/10-05-errors.stories.mdx"
+   ],
+   "size": "line",
+   "cause": "error documentation describes an unused exception path",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Undo can skip the latest committed state while a history transaction is open",
+   "where": "src/history.ts:54 (HistoryController.undo)",
+   "severity": "medium",
+   "scenario": "A host records states A and B, starts an interactive transaction, and draws an uncommitted state C. The user invokes Undo before the gesture ends. canUndo is true but undo restores A, skipping B, and when the still-open gesture ends its final snapshot can truncate the redo branch. The controller should either defer traversal until the transaction closes or make the transaction itself the step undone.",
+   "size": "design",
+   "cause": "traversal and transaction state are independent",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "Splitting onto a pinned sibling previews the new group in the wrong slot",
+   "where": "src/layout-node-adapter.ts:161 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "In a four-pane strip ordered A, B, C, D, pin B to slot 1 and split A onto B. Preview filters out A and lays out the stand-in for B first. Commit's restoreWrappedSlot pins the wrapper to slot 1, so C takes the first slot and the pair occupies the second. The preview should show the same three slots as the committed arrangement.",
+   "size": "function",
+   "cause": "outer split projection removes the source without restoring the inherited pin",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Split preview drops the dragged half's sticky positioning",
+   "where": "src/layout-node-adapter.ts:231 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Scroll a strip with a sticky target pane and preview splitting another pane onto it. The simulated wrapper is keyed by the target ID, so the parent layout reports a sticky inset for that ID. The adapter adds the source half's rectangle but leaves the sticky map keyed only by the target. The target half stays in the fixed band, and the dragged half and its layout-mode overlay can scroll away. Both halves should stay together in the wrapper's fixed slot.",
+   "fix": [
+    "src/react/dnd/useDropPreview.ts",
+    "src/layout-node-adapter.ts",
+    "src/react/Container.tsx"
+   ],
+   "size": "design",
+   "cause": "split results copy rectangles without projecting slot-level sticky geometry",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     8,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Async machine subscriber failures become unhandled rejections",
+   "where": "src/fsm.ts:65 (Machine.deliver)",
+   "severity": "medium",
+   "scenario": "A host subscribes to a lifecycle machine with an async callback that saves a pane when it becomes hidden. If the save rejects, the subscriber's void callback type accepts the function but delivery discards the promise and bypasses the synchronous catch. The host gets an unhandled rejection instead of the machine's subscriber error trace.",
+   "size": "function",
+   "cause": "subscriber error handling only observes synchronous throws",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A split preview leaves room for a source group that the drop will prune",
+   "where": "src/layout-node-adapter.ts:161 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A horizontal strip has two children, an unpinned auto-pruning group with one visible pane A, and pane B. Split A onto B in layout-preview mode. The adapter filters outer items by A's ID, so A's parent group remains in the outer preview and B's prospective group gets half the available width. On drop A leaves its group, the old group prunes, and B's new group takes the whole strip.",
+   "size": "design",
+   "cause": "split projection only removes a direct source and omits tree settlement",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Splitting a sole child beside its own container previews that container at full size",
+   "where": "src/layout-node-adapter.ts:205 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "Under collapse({ to: 24 }), a visible group B contains only A and has no auto-prune or auto-unsplit. Split A onto B along the wrapper's main axis. The inner preview projects B from the current store, where A still keeps B open, and allocates B a normal pane. After the drop B and A are siblings, B is empty and the wrapper's layout gives it 24px.",
+   "size": "design",
+   "cause": "inner split projection evaluates collapse against the pre-drop tree",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "The core entry point re-exports the DOM reader childRectsForContainer, so the core is no longer DOM-independent",
+   "where": "src/index.ts:59 (childRectsForContainer export)",
+   "severity": "low",
+   "scenario": "A core consumer calling the exported childRectsForContainer enters src/dnd/insertionIndex.ts, queries elements, and reads getBoundingClientRect. The DOM harvesting belongs in a DOM adapter, as specified by the core boundary.",
+   "fix": [
+    "src/dnd/insertionIndex.ts",
+    "src/dnd/DragController.ts"
+   ],
+   "size": "design",
+   "cause": "DOM harvesting shares the core insertion module",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "The core entry point re-exports the browser observer observePixelRatio, so the core is no longer DOM-independent",
+   "where": "src/index.ts:297 (observePixelRatio export)",
+   "severity": "low",
+   "scenario": "A browser host calling this core export reads window.devicePixelRatio and installs matchMedia listeners in src/pixel-ratio.ts. The headless guard prevents a crash without window, but the core export resolves to the implementation that reads browser state outside the DOM adapter boundary.",
+   "fix": [
+    "src/pixel-ratio.ts"
+   ],
+   "size": "design",
+   "cause": "browser observer implemented in core",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "A split preview over an unpinned grid pane can show the new group in a different cell from the one it gets on commit",
+   "where": "src/layout-node-adapter.ts:166 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Put an unpinned pane in an explicit grid cell away from its flow slot, then split it with a pane dragged from another container. The outer preview puts the prospective group at the onto pane's explicit cell. The committed split registers the group at the end, then reorders it to the old pane's slot, clearing the group's copied cell. The new group flows into a different cell despite the preview.",
+   "fix": [
+    "src/store/wrap.ts",
+    "src/store/move/reorder.ts"
+   ],
+   "size": "function",
+   "cause": "structural replacement clears the inherited grid cell",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "A split preview over the selected stack tab shows a slot that the group can lose on commit",
+   "where": "src/layout-node-adapter.ts:166 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A stack's second tab is explicitly active and its host accepts split intents. The preview gives the prospective group the active tab's ID, so the stack draws both preview halves. The committed group has a new ID, and moving the active tab out invalidates the old selection. A default stack then displays its first tab, leaving the new group unplaced.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "split preview keeps identity that stack selection depends on",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "The release and Escape watchers listen on the library's window instead of the gesture's window, so releases and Escape presses in another window are missed",
+   "where": "src/gesture-dom.ts:11 (cancelOnEscape) and src/gesture-dom.ts:35 (watchRelease)",
+   "severity": "medium",
+   "scenario": "A React host portals a seam into a same-origin iframe or a popout while the application code remains in the main window. The press runs in the embedded document, but the watchers subscribe in the main window. Neither pointerup nor Escape propagates between documents, so the gesture stays active after either action. The watchers need a way to subscribe to the pressed element's owning window.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts",
+    "src/react/RevealHandle.tsx",
+    "src/react/stories/CustomSeam.stories.tsx",
+    "src/dnd/DragController.ts",
+    "README.md"
+   ],
+   "size": "design",
+   "cause": "listeners use the ambient window",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "A gesture canceled by a start subscriber still reports a successful begin",
+   "where": "src/gesture.ts:97 (Gesture.begin)",
+   "severity": "medium",
+   "scenario": "A pointer adapter attaches capture and release handlers only when begin returns true. A subscriber synchronously cancels on seeing the active state because the source was removed. onEnd runs before the adapter gets control back, then begin returns true and the adapter installs handlers for an idle gesture. A subsequent release does not run onEnd to remove them.",
+   "size": "function",
+   "cause": "start result ignores reentrant cancellation",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "An async commit is reported as successful before its target action runs",
+   "where": "src/gesture.ts:18 (GestureOptions.commit)",
+   "severity": "medium",
+   "scenario": "Pass an async commit that waits for a confirmation before closing the armed pane. The void callback type accepts it. release returns true, clears the arm and reports commit as soon as the promise is returned. A labeled transaction closes before the pane mutation, and a rejection escapes the synchronous error handling. The callback type should enforce the synchronous contract.",
+   "fix": [
+    "src/react/useGesture.ts"
+   ],
+   "size": "design",
+   "cause": "void callback accepts promises",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "Writes that pass the type checker can change a published machine's state without a transition",
+   "where": "src/fsm.ts:27 (Machine.state)",
+   "severity": "low",
+   "scenario": "In a throttled store the published machine is documented as frozen. A consumer can assign getNode(id)!.lifecycle.state = 'hidden' with no cast. Layout reads the modified published object and omits the pane, while truth and subsequent Machine.can calls still see the live state. The assignment emits no state-change notification. Expose state as read-only.",
+   "size": "design",
+   "cause": "published machine inherits writable state",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "The history docs promise snapshot safety but leave out container config and state that snapshots share",
+   "where": "src/history.ts:26 (HistoryController documentation)",
+   "severity": "medium",
+   "scenario": "Push serialize(store) to history, then serialize again to prepare a separately redacted export. Editing a nested container config in the export also changes that earlier undo entry and the live store, since serializeNode passes the same config object through. The documentation promises serialize is safe to pair with history on the basis that it returns a fresh object.",
+   "fix": [
+    "src/snapshot/serialize.ts"
+   ],
+   "size": "function",
+   "cause": "nested snapshot objects alias live records",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "Undo and redo accept async restore callbacks, and one that settles late can erase the redo tail",
+   "where": "src/history.ts:54 (HistoryController.undo), src/history.ts:64 (HistoryController.redo)",
+   "severity": "medium",
+   "scenario": "A TypeScript consumer passes an async restore that awaits loading resources before hydrating the snapshot. The void callback type accepts it, but visit drops the suppression flag as soon as the promise is returned. A recording subscriber can then push the hydrated snapshot as a new entry and discard the redo tail. The documented synchronous callback requirement needs to be reflected by the type.",
+   "fix": [
+    "src/history.ts"
+   ],
+   "size": "design",
+   "cause": "void callback accepts promises",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "A split preview accepts a drop that also targets a grid cell, so it previews a split and a cell drop at once",
+   "where": "src/layout-node-adapter.ts:157 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A headless TypeScript host constructs a LayoutPreview with split and cell while converting a grid hover into a split. The outer preview removes the source to make room for a split group, then grid layout consumes cell and inserts the source as a separate grid item. The adapter replaces that item's rect with a split half, leaving other cells or overflow laid out around a child that will never occupy that grid cell. The type should prevent carrying both intents.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/react/dnd/useDropPreview.ts"
+   ],
+   "size": "design",
+   "cause": "competing drop intents share an optional-field bag",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "The final argument for a collapse drag has a different type from the one the docs describe",
+   "where": "src/layout-node-adapter.ts:150 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A headless caller follows the README instruction to pass its collapse drag as the last argument of runStrategyForContainer. That parameter is splitStrategy, so a CollapseDrag passed there fails to typecheck. The drag belongs in the preceding slot.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "positional documentation drift",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "A transaction listener that revokes the target's permission during release does not stop the cell drop from committing",
+   "where": "src/gesture.ts:140 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A grid pane is dropped into another cell of its current parent. A synchronous transaction.begin listener sets lock.move on the pane as the host enters a read-only mode. The release checked permits before that listener ran, and apply only checks gesture identity. The same-parent cell commit calls patchPlacement, which does not check lock.move, so the cell changes even though a fresh accept check would refuse it.",
+   "size": "function",
+   "cause": "permission check precedes transaction callbacks",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "A split preview keeps a zoom that the drop releases, so the preview differs from the committed layout",
+   "where": "src/layout-node-adapter.ts:161 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A strip has visible children A and B and zoom: A. Split an incoming pane onto A. The preview uses A's ID for the synthetic group and divides the full zoomed viewport between A and the source. The drop creates a group with a new ID, so zoom: A no longer matches a direct child and B regains its share of the viewport. The highlighted split and the resulting panes use different slot sizes.",
+   "size": "design",
+   "cause": "synthetic wrapper reuses the original child's ID",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "A subscriber added during a nested transition is delivered an older transition that happened before it subscribed",
+   "where": "src/fsm.ts:63 (Machine.deliver)",
+   "severity": "low",
+   "scenario": "In B's entry hook a machine sends the event into C. In C's entry hook a new observer reads state C and subscribes for subsequent changes. The outer send drains the queue afterward and sends the new observer A → B and B → C, so it can run B's effects after the observer was installed in C. A subscription should observe transitions accepted after it was installed.",
+   "size": "function",
+   "cause": "subscriber membership is captured at delivery time",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1359,
  "firstArea": "core_2",
- "reviewAt": "c3840dfb6e6e7dba633eac36309716c1ab2c7899",
+ "reviewAt": "f3ca269c58cc15621038c8d5c6a384ca889569a3",
  "fixMoves": [
   {
    "run": 19,
    "after": 5,
    "from": "33b40c8c2faccb76727fe8697f0217a5ef227412",
    "to": "77edb81fc61138432414a376b43f93d82123aabf",
+   "changed": true
+  },
+  {
+   "run": 42,
+   "after": 7,
+   "from": "c3840dfb6e6e7dba633eac36309716c1ab2c7899",
+   "to": "7059db30ada1a6673c6d5460d54e8292462020c8",
    "changed": true
   }
  ],
@@ -1006,6 +1673,15 @@
    "from": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
    "to": "c3840dfb6e6e7dba633eac36309716c1ab2c7899",
    "changed": false
+  },
+  {
+   "id": "D8",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "7059db30ada1a6673c6d5460d54e8292462020c8",
+   "to": "f3ca269c58cc15621038c8d5c6a384ca889569a3",
+   "changed": true
   }
  ]
 }
