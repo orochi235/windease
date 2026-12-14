@@ -13,6 +13,10 @@ export function resizeCeiling(
   cfg: StripConfig,
 ): number {
   const ownMax = effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY;
+  if (cfg.overflowMode === 'overlap') {
+    const viewport = usableMain + (cfg.gap ?? 0) * Math.max(0, items.length - 1);
+    return Number.isFinite(ownMax) ? ownMax : Math.max(base, viewport);
+  }
   const otherMin = items.reduce((sum, other, i) => {
     if (other === item) return sum;
     return (
@@ -21,10 +25,10 @@ export function resizeCeiling(
     );
   }, 0);
   const available = usableMain - otherMin;
-  if (cfg.overflowMode === 'scroll' || cfg.overflowMode === 'overlap') {
+  if (cfg.overflowMode === 'scroll') {
     return Number.isFinite(ownMax) ? ownMax : Math.max(base, available);
   }
-  return Math.min(ownMax, Math.max(effectiveMinAxis(item, axis), available));
+  return Math.min(ownMax, Math.max(Math.min(base, effectiveMinAxis(item, axis)), available));
 }
 
 /** The reachable pane extents, including its current rendered extent. */
@@ -45,6 +49,24 @@ export function boundsFor(
     : resizeCeiling(item, valueNow, placedItems, sizes, axis, usableMain, cfg);
   const b = finishBounds(axis, valueNow, Math.min(min, valueNow), Math.max(max, valueNow));
   return step === undefined ? b : stepBounds(b, step);
+}
+
+/** Convert an extent range to the same seam-position units the drag consumes. */
+export function seamPositionBounds(
+  widths: NonNullable<Affordance['bounds']>,
+  position: (extent: number) => number,
+): NonNullable<Affordance['bounds']> {
+  const now = position(widths.valueNow);
+  const min = position(widths.valueMin);
+  const max = position(widths.valueMax);
+  return {
+    ...widths,
+    valueNow: now,
+    valueMin: Math.min(now, min),
+    valueMax: Math.max(now, max),
+    atMin: now <= min + EPS,
+    atMax: now >= max - EPS,
+  };
 }
 
 function finishBounds(

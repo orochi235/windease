@@ -9,8 +9,10 @@ import type {
 import { PACK_EPSILON } from '../pack.js';
 import { SEAM_SIZE } from '../seam-bury.js';
 import { zoomedOf, zoomLayout } from '../zoom.js';
-import { boundsFor, fullEndFloor, neighborRange, trailingBounds } from './bounds.js';
+import { boundsFor, fullEndFloor, seamPositionBounds, trailingBounds } from './bounds.js';
 import type { StripConfig } from './config.js';
+import { neighborResize } from './drag/admission.js';
+import { overlapSeamAt } from './drag/travel.js';
 import { buryFor, revealHandles, stickTo } from './handles.js';
 import { placedOf, seamed } from './placed.js';
 import { justified, mainSizes, overlapSpacing, resizesTrailing } from './row.js';
@@ -62,6 +64,7 @@ export function layoutStrip({
 
   const usableMain = main - 2 * padding - gap * Math.max(0, placedItems.length - 1);
   const sizes = mainSizes(placedItems, cfg, axis, usableMain);
+  const row = { items, placed: placedItems, sizes, cfg, axis, main, usableMain };
   const starts: number[] = [];
   const overlapped = overlapSpacing(cfg, sizes, usableMain);
   const free = overlapped === undefined ? usableMain - sizes.reduce((s, v) => s + v, 0) : 0;
@@ -78,12 +81,16 @@ export function layoutStrip({
     const next = placedItems[i + 1]!;
     const size = sizes[i]!;
     const nextSize = sizes[i + 1]!;
-    const range =
-      cfg.resizeMode === 'neighbor' ? neighborRange(item, size, next, nextSize, axis) : undefined;
+    const range = cfg.resizeMode === 'neighbor' ? neighborResize(row, i).range : undefined;
     const full = free <= PACK_EPSILON;
-    const bounds = trailing
+    let bounds = trailing
       ? trailingBounds(axis, at - padding, next, nextSize, free, step)
       : boundsFor(item, size, placedItems, sizes, axis, usableMain, cfg, range, step);
+    if (!trailing && cfg.overflowMode === 'overlap') {
+      bounds = seamPositionBounds(bounds, (extent) =>
+        overlapSeamAt(cfg, sizes, i, usableMain, extent, range !== undefined),
+      );
+    }
     let affects = range ? [item.id, next.id] : [item.id];
     if (trailing) affects = [next.id];
     // A full end-aligned row opens leftward by trading size with panes after
@@ -175,7 +182,9 @@ export function layoutStrip({
       ),
     );
   }
-  affordances.push(...revealHandles(cfg, axis, container, hidden, items, placedItems, starts, end));
+  affordances.push(
+    ...revealHandles(cfg, axis, container, hidden, items, placedItems, starts, end, affordances),
+  );
   const result: LayoutResult<string> = { placements, affordances };
   if (cfg.overflowMode === 'scroll') {
     const sticky = stickTo(placedItems, sizes, axis, padding, spacing, placements, affordances);

@@ -65,15 +65,17 @@ export function stepped(
   if (Math.abs(drift) <= EPS) return out;
   const adjustable = items
     .flatMap((item, index) =>
-      collapseOf(item) === undefined && sizes[index]! >= effectiveMinAxis(item, axis) - EPS
+      collapseOf(item) === undefined &&
+      explicitAxis(item, axis) !== 0 &&
+      sizes[index]! >= effectiveMinAxis(item, axis) - EPS
         ? [index]
         : [],
     )
     .reverse();
   const automatic = adjustable.filter((index) => requestedAxis(items[index]!, axis) === undefined);
   const explicit = adjustable.filter((index) => requestedAxis(items[index]!, axis) !== undefined);
-  // A drag may store the off-step remainder in one pane. Let it keep the
-  // remainder before adjusting an automatic pane or a pane stored on-step.
+  // If every pane has a request, a drag may leave an off-step remainder in
+  // one of them. Let it keep that remainder before adjusting on-step panes.
   const offStep = new Set(
     explicit.filter((index) => {
       const stored = explicitAxis(items[index]!, axis);
@@ -84,8 +86,8 @@ export function stepped(
     }),
   );
   for (const index of [
-    ...offStep,
     ...automatic,
+    ...offStep,
     ...explicit.filter((index) => !offStep.has(index)),
   ]) {
     const item = items[index]!;

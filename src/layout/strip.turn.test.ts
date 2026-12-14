@@ -103,6 +103,26 @@ describe('strip: cross axis', () => {
 });
 
 describe('strip: turn', () => {
+  it('retains a measured main extent at the exact upright angle', () => {
+    const item: LayoutItem = {
+      id: 'a',
+      natural: { w: 100, h: 50 },
+      hints: { sizing: { h: 'content' }, turn: 0 },
+    };
+    expect(rect([item], {}, 'a')).toMatchObject({ w: 100 });
+    expect(rect([item], {}, 'a').turn).toBeUndefined();
+  });
+
+  it('fits the intrinsic aspect at the exact zoomed quarter turn', () => {
+    const item: LayoutItem = { id: 'a', hints: { preferredSize: { w: 100, h: 50 }, turn: 90 } };
+    const result = stripStrategy.layout({
+      items: [item],
+      container: { w: 300, h: 300 },
+      options: { zoom: 'a' },
+      state: undefined,
+    });
+    expect(result.placements.get('a')?.turn).toEqual({ deg: 90, w: 300, h: 150 });
+  });
   it('reserves the swapped box for a quarter-turned card', () => {
     const r = rect([card('a', 90), card('b')], { crossAlign: 'center' }, 'a');
     expect(r.w).toBeCloseTo(120, 1);
