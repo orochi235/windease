@@ -1,0 +1,387 @@
+{
+ "run": 12,
+ "areas": [
+  {
+   "area": "stories.pack-split",
+   "ledgerCommit": "e632a70ae260096e6282c994765c784805fd115e",
+   "size": 25,
+   "batches": [
+    {
+     "n": 1,
+     "on": "04c222e490b18f01177da72a43fa140c44378c03",
+     "defects": [
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx",
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx",
+        "src/react/useNodeBinding.ts",
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards.ts"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards.ts"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/board-cards.ts"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] (scour): fixed c80ec8ccfe (guided)",
+       "sha": "c80ec8ccfe"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour12-stories.pack-split-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 5.048166666666667,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "8c6129ee1047ea4e00262afcae5f0644742f051d",
+     "defects": [
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.tsx"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticPack.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] (scour): fixed e13cbafde9 (guided)",
+       "sha": "e13cbafde9"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed e13cbafde9 (guided)",
+       "sha": "e13cbafde9"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] (scour): fixed e13cbafde9 (guided)",
+       "sha": "e13cbafde9"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed e13cbafde9 (guided)",
+       "sha": "e13cbafde9"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] (scour): fixed e13cbafde9 (guided)",
+       "sha": "e13cbafde9"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] (scour): fixed e13cbafde9 (guided)",
+       "sha": "e13cbafde9"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] (scour): fixed e13cbafde9 (guided)",
+       "sha": "e13cbafde9"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed e13cbafde9 (guided)",
+       "sha": "e13cbafde9"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] (scour): fixed e13cbafde9 (guided)",
+       "sha": "e13cbafde9"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour12-stories.pack-split-b2",
+     "verify": {
+      "ok": true,
+      "files": 10,
+      "testFiles": {
+       "failed": 0,
+       "passed": 109,
+       "total": 109
+      },
+      "tip": "e13cbafde993c28543e0a646062b7f6a895f51e1"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 1.9000833333333333,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "04c222e490b18f01177da72a43fa140c44378c03",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-14T05:16:23.313Z"
+ },
+ "started": "2026-12-14T05:11:20.399Z"
+}

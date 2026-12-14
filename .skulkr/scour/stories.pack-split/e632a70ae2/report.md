@@ -1,0 +1,64 @@
+# stories.pack-split: saturation
+
+Repeated blind reviews of the area `stories.pack-split` (3 files, 1246 lines) at the frozen commit
+`e632a70ae2`, with no fixes between them, from `codex`.
+Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
+defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
+finds something new falls under 20%, the next defect would cost over $0.46, or 40 occasions have run.
+Stopped: the next occasion's chance of a new finding is under 20% (5.8%). The next defect should cost about $0.56. `skulkr scour report stories.pack-split` rewrites this file from the ledger.
+
+## Yield by occasion
+
+The estimates on each row are Chao2 over every occasion up to it. "Unseen" is the estimated number of defects no
+occasion has found; "next-new" is the chance the next occasion's finding is one of them. "$/defect" is what every
+occasion up to the row has cost, divided by the distinct defects found so far.
+
+|   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
+|----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
+|   1 | codex  |       10 |  10 |       10 |  10 |   0 |          – |      – |        – | $0.22 |    $0.02 |     1.4 |
+|   2 | codex  |       11 |   2 |       12 |   3 |   9 |       12.3 |    0.3 |     2.0% | $0.39 |    $0.05 |     1.9 |
+|   3 | codex  |       10 |   1 |       13 |   3 |   2 |       14.5 |    1.5 |     5.8% | $0.40 |    $0.08 |     1.6 |
+
+## Estimates
+
+Chao2 over one source is a floor for what that reviewer can find: its reviews resemble each other, so it misses
+the same things every time. Chapman between two sources is better while they find different kinds of defect.
+
+| over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
+|-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
+| codex       | Chao2     |         3 |       13 |       14.5 |    1.5 |     5.8% |       – |
+| all sources | Chao2     |         3 |       13 |        3.0 |    1.5 |     5.8% |       – |
+
+## Defects
+
+Each source's column counts the occasions that found the defect.
+
+| id  | defect                                                                               | where                                                                                           | first | codex | severity |
+|-----|--------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------|------:|------:|----------|
+| D1  | The JSX listing passes plain strings to branded NodeId props                         | src/react/stories/presetCode.tsx:71 (presetJsx)                                                 |     1 |     3 | medium   |
+| D2  | The JSX builder drops preset pinning and group cleanup policies                      | src/react/stories/presetCode.tsx:20 (nodeProps)                                                 |     1 |     3 | medium   |
+| D3  | Elided arrays in source listings contain an extra empty slot                         | src/react/stories/presetCode.tsx:129 (literal)                                                  |     1 |     3 | medium   |
+| D4  | Multiline preset strings produce invalid JavaScript literals                         | src/react/stories/presetCode.tsx:116 (literal)                                                  |     1 |     3 | medium   |
+| D5  | JSX attributes containing quote or entity text fail to round-trip                    | src/react/stories/presetCode.tsx:71 (presetJsx)                                                 |     1 |     3 | low      |
+| D6  | Preset detail tabs do not support arrow-key navigation                               | src/react/stories/presetCode.tsx:165 (PresetCode)                                               |     1 |     3 | low      |
+| D7  | Ordinary nonland cards leak into sets reserved for themes                            | src/react/stories/board-cards.ts:897 (OPEN_EXPANSIONS)                                          |     1 |     3 | low      |
+| D8  | Themed auras lack the type and rules cues needed to play them                        | src/react/stories/board-cards.ts:998 (cardPool)                                                 |     1 |     2 | medium   |
+| D9  | Custom leaf kinds are lost in the generated React tree                               | src/react/stories/presetCode.tsx:30 (nodeProps)                                                 |     1 |     2 | medium   |
+| D10 | Multiple preset detail sections cross-reference the first section's tabs and panel   | src/react/stories/presetCode.tsx:170 (PresetCode)                                               |     1 |     3 | low      |
+| D11 | Rounding small pools independently can erase later themed runs                       | src/react/stories/board-cards.ts:931 (themePlan)                                                |     2 |     1 | low      |
+| D12 | Pack details mix the active viewport and strategy with the authored defaults         | src/react/stories/presetCode.tsx:189 (PresetCode)                                               |     2 |     1 | low      |
+| D13 | Rebuilding a Golden Layout preset that holds a single component as JSX throws        | src/react/stories/presetCode.tsx:54 (presetElement)                                             |     3 |     1 | low      |
+| D14 | The declarative preset drops container policies that the same preset advertises      | src/react/stories/presetCode.tsx:20 (nodeProps)                                                 |     – |     0 | medium   |
+| D15 | Multiline preset strings produce invalid JavaScript                                  | src/react/stories/presetCode.tsx:117 (literal)                                                  |     – |     0 | medium   |
+| D16 | Quoted and entity-like IDs change or break in the JSX listing                        | src/react/stories/presetCode.tsx:72 (presetJsx)                                                 |     – |     0 | low      |
+| D17 | Custom leaf kinds disappear in the declarative preset                                | src/react/stories/presetCode.tsx:30 (nodeProps)                                                 |     – |     0 | medium   |
+| D18 | The JSX tab emits plain strings where React expects branded node IDs                 | src/react/stories/presetCode.tsx:72 (presetJsx)                                                 |     – |     0 | medium   |
+| D19 | Elided array listings introduce a sparse element when copied                         | src/react/stories/presetCode.tsx:130 (literal)                                                  |     – |     0 | medium   |
+| D20 | Preset detail tabs have no arrow-key navigation                                      | src/react/stories/presetCode.tsx:164 (PresetCode)                                               |     – |     0 | low      |
+| D21 | Preset detail instances point their tabs at the same IDs                             | src/react/stories/presetCode.tsx:170 (PresetCode)                                               |     – |     0 | low      |
+| D22 | Themed cards conceal the kind that determines where they can be dropped              | src/react/stories/board-cards.ts:998 (cardPool)                                                 |     – |     0 | medium   |
+| D23 | Rounding each run independently silently cuts the last run in smaller pools          | src/react/stories/board-cards.ts:931 (themePlan)                                                |     – |     0 | low      |
+| D24 | Rendering a preset whose root is a leaf as an element throws                         | src/react/stories/presetCode.tsx:54 (presetElement)                                             |     – |     0 | low      |
+| D25 | The JSX listing drops layout options when it shortens a long child list              | src/react/stories/presetCode.tsx:72 (presetJsx)                                                 |     – |     0 | low      |
+| D26 | Nonland cards with no theme get expansion marks that are meant only for themed cards | src/react/stories/board-cards.ts:1001 (cardPool)                                                |     – |     0 | low      |
+| D27 | Two card name generators form incorrect English plurals                              | src/react/stories/board-cards.ts:449 (nameOf), src/react/stories/board-cards.ts:505 (spellName) |     – |     0 | low      |
