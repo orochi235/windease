@@ -41,7 +41,7 @@ describe('Machine', () => {
   });
 
   it('does not accept an inherited event name as a configured transition', () => {
-    const machine = new Machine<S, E | 'constructor'>(def);
+    const machine = new Machine<S>(def);
     expect(machine.can('constructor')).toBe(false);
     expect(machine.send('constructor')).toBe(false);
     expect(machine.state).toBe('a');
