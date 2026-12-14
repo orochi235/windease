@@ -54,6 +54,7 @@ export function useChildRegistry(): ChildRegistryAPI {
         entries.set(entry.id, entry);
       },
       forget(id) {
+        observed.delete(id);
         entries.delete(id);
       },
       snapshot() {

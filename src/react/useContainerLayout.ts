@@ -93,7 +93,7 @@ export interface ContainerLayout extends HostLayout {
  * replaced, and would leave the binding on a detached node. Re-binds only
  * when the element or `bind` itself changes; `null` binds nothing.
  */
-function useElementBinding(
+export function useElementBinding(
   ref: RefObject<Element | null> | null,
   bind: ((el: Element) => () => void) | null,
 ): void {

@@ -26,6 +26,7 @@ import { useGesture } from './useGesture.js';
 export interface RevealHandleProps {
   affordance: Affordance;
   store: Store;
+  parentId?: NodeId | undefined;
   hitPad: number;
   tabStop: boolean;
   label: string | undefined;
@@ -42,6 +43,7 @@ export interface RevealHandleProps {
 export function RevealHandle({
   affordance,
   store,
+  parentId,
   hitPad,
   tabStop,
   label,
@@ -59,9 +61,15 @@ export function RevealHandle({
   const scale = useRef<AxisScale>({ x: 1, y: 1 });
   const travel = useRef(0);
   const name = reveal ? accessibleName(store, reveal.id as NodeId) : '';
+  const permitsReveal = () => parentId === undefined || !store.isLocked(parentId, 'arrange');
+  const show = useCallback(() => {
+    if (parentId === undefined || !store.isLocked(parentId, 'arrange'))
+      commitReveal(store, affordance);
+  }, [store, affordance, parentId]);
   const [gesture, { armed, message }] = useGesture<string>({
     name: `reveal ${affordance.id}`,
-    commit: () => commitReveal(store, affordance),
+    permits: permitsReveal,
+    commit: show,
     describe: () => `${name} will show. Release to confirm, Escape to cancel.`,
     onEnd: () => {
       travel.current = 0;
@@ -212,9 +220,9 @@ export function RevealHandle({
     (e: ReactKeyboardEvent<HTMLButtonElement>) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      commitReveal(store, affordance);
+      show();
     },
-    [store, affordance],
+    [show],
   );
 
   const { outerStyle, innerStyle } = hitArea(affordance, hitPad, reveal?.direction);

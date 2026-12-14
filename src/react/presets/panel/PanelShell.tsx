@@ -123,6 +123,7 @@ export function PanelShell(props: PanelShellProps) {
           affordances={layout.affordances}
           dispatch={layout.dispatchAffordance}
           store={store}
+          parentId={props.id}
           hitPad={props.affordanceHitPad ?? 4}
           keyStep={props.affordanceKeyStep ?? 8}
           tabStop={props.affordanceTabStops ?? true}

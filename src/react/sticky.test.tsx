@@ -82,12 +82,13 @@ const left = (root: HTMLElement, selector: string) =>
   (root.querySelector(selector) as HTMLElement | null)?.style.left;
 
 it('keeps a nearby seam’s padded hit target outside a frozen column', () => {
+  const dispatch = vi.fn();
   const frozen = asNodeId('frozen');
   const { container } = render(
     <AffordanceLayer
       render
       store={new Store()}
-      dispatch={() => {}}
+      dispatch={dispatch}
       hitPad={4}
       keyStep={1}
       tabStop={false}
@@ -99,6 +100,7 @@ it('keeps a nearby seam’s padded hit target outside a frozen column', () => {
           rect: { x: 51, y: 0, w: 4, h: 200, z: 3 },
           bounds: {
             orientation: 'horizontal',
+            step: 10,
             valueMin: 10,
             valueMax: 200,
             valueNow: 100,
@@ -111,9 +113,13 @@ it('keeps a nearby seam’s padded hit target outside a frozen column', () => {
       sticky={new Map([[frozen, { x: 0 }]])}
     />,
   );
-  const hit = container.querySelector<HTMLElement>('[data-affordance-hit="gutter"]');
+  const hit = container.querySelector<HTMLElement>('[data-affordance-hit="gutter"]')!;
   expect(hit?.style.left).toBe('50px');
-  expect(hit?.querySelector<HTMLElement>('[data-affordance]')?.style.left).toBe('1px');
+  expect(hit.querySelector<HTMLElement>('[data-affordance]')?.style.left).toBe('1px');
+  hit.getBoundingClientRect = () => new DOMRect(50, 0, 9, 200);
+  fireEvent.pointerDown(hit, { pointerId: 1, clientX: 51, clientY: 100 });
+  fireEvent.pointerMove(hit, { pointerId: 1, clientX: 52, clientY: 100 });
+  expect(dispatch.mock.calls[0]?.[0].payload.grabOffset.x).toBe(-2);
 });
 
 it('leaves the exposed seam between two frozen cells', () => {

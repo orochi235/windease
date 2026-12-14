@@ -64,6 +64,7 @@ export interface AffordanceLayerProps {
   affordances: readonly Affordance[];
   dispatch: ContainerLayout['dispatchAffordance'];
   store: Store;
+  parentId?: NodeId | undefined;
   hitPad: number;
   keyStep: number;
   tabStop: boolean;
@@ -121,6 +122,7 @@ export function AffordanceLayer({
   affordances,
   dispatch,
   store,
+  parentId,
   hitPad,
   keyStep,
   tabStop,
@@ -188,16 +190,19 @@ export function AffordanceLayer({
         const dispatchAtTrack: ContainerLayout['dispatchAffordance'] =
           offsetX === 0 && offsetY === 0
             ? dispatch
-            : (event) => {
+            : (event, written) => {
                 if (event.kind !== 'drag' || !event.payload.point) {
-                  dispatch(event);
+                  dispatch(event, written);
                   return;
                 }
                 const { x, y } = event.payload.point;
-                dispatch({
-                  ...event,
-                  payload: { ...event.payload, point: { x: x - offsetX, y: y - offsetY } },
-                });
+                dispatch(
+                  {
+                    ...event,
+                    payload: { ...event.payload, point: { x: x - offsetX, y: y - offsetY } },
+                  },
+                  written,
+                );
               };
         const onBuryArmChange = (victim: NodeId | null) => reportArm(aff.id, victim);
         return typeof render === 'function' ? (
@@ -218,6 +223,7 @@ export function AffordanceLayer({
             key={aff.id}
             affordance={aff}
             store={store}
+            parentId={parentId}
             hitPad={hitPad}
             tabStop={tabStop}
             label={affordanceLabel(store, aff)}
@@ -229,6 +235,8 @@ export function AffordanceLayer({
             affordance={aff}
             dispatch={dispatchAtTrack}
             store={store}
+            parentId={parentId}
+            trackRect={rect}
             hitPad={hitPad}
             keyStep={keyStep}
             tabStop={tabStop}
