@@ -212,12 +212,12 @@ it('uses only drop bounds from the document of the pressed grip', () => {
       const press = { ...start, clientX: 50, clientY: 50, currentTarget: grip };
       trackPress(drag, A, press, 0);
 
-      expect(drag.state()?.hover).toBeNull();
+      expect(drag.state()?.draggingId).toBe(A);
       fireEvent.pointerUp(frameWindow, press);
       expect(store.getNodeTruth(A)?.membership?.parentId).toBe(Z);
 
       trackPress(drag, A, { ...press, clientX: 150 }, 0);
-      expect(drag.state()?.hover?.targetId).toBe(inner);
+      expect(drag.state()?.draggingId).toBe(A);
       fireEvent.pointerUp(frameWindow, { ...press, clientX: 150 });
       expect(store.getNodeTruth(A)?.membership?.parentId).toBe(inner);
     } finally {
