@@ -55,7 +55,8 @@ export function shareOut(
 }
 
 /** Convert a seam's requested travel back into pane extent. Overlap changes
- *  the gaps before the seam as well as the resized pane's own width. */
+ *  the gaps before the seam as well as the resized pane's own width. A
+ *  neighbor drag transfers extent to or from the next pane. */
 export function overlapTarget(
   cfg: StripConfig,
   sizes: number[],
@@ -63,11 +64,13 @@ export function overlapTarget(
   usableMain: number,
   travel: number,
   limit: number,
+  neighbor = false,
 ): number {
   const base = sizes[index]!;
   const seam = (width: number) => {
     const next = [...sizes];
     next[index] = width;
+    if (neighbor) next[index + 1] = sizes[index + 1]! + base - width;
     return paneStart(cfg, next, index, usableMain) + width;
   };
   const from = seam(base);
