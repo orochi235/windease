@@ -47,6 +47,41 @@ test.describe('a custom strategy reading its own placement key', () => {
     await expect.poll(() => lanes(page)).toContain('payroll:now');
   });
 
+  test('the lower half of a Now card inserts after it even with Later cards above it', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    await page.getByTestId('flip-audit').click();
+    await dragToBoard(page, 'invoice');
+    await dragToBoard(page, 'refund');
+    const invoice = await settledBox(page.getByTestId('card-invoice'));
+    const refund = await settledBox(page.getByTestId('card-refund'));
+    await dragMouse(page, centerOf(refund), {
+      x: invoice.x + invoice.w / 2,
+      y: invoice.y + invoice.h * 0.8,
+    });
+    await expect.poll(() => lanes(page)).toContain('invoice:now, refund:now');
+  });
+
+  test('a Later card can move below another Later card despite a longer Now lane', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    await dragToBoard(page, 'invoice');
+    await dragToBoard(page, 'refund');
+    await page.getByTestId('flip-payroll').click();
+    await page.getByTestId('flip-taxes').click();
+    await page.getByTestId('flip-invoice').click();
+    await page.getByTestId('flip-refund').click();
+    const invoice = await settledBox(page.getByTestId('card-invoice'));
+    const refund = await settledBox(page.getByTestId('card-refund'));
+    await dragMouse(page, centerOf(invoice), {
+      x: refund.x + refund.w / 2,
+      y: refund.y + refund.h * 0.8,
+    });
+    await expect.poll(() => lanes(page)).toMatch(/refund:later.*invoice:later/);
+  });
+
   test('save and restore round-trip the custom key', async ({ page }) => {
     await openStory(page, STORY);
     await page.getByTestId('save').click();

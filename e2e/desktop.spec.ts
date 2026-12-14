@@ -80,6 +80,17 @@ test.describe('desktop minimize', () => {
     await page.getByTestId('restore-win-2').click();
     await expect.poll(win).toEqual(before);
   });
+
+  test('icon minimization transfers keyboard focus to Restore and back', async ({ page }) => {
+    await openStory(page, ICON);
+    const minimize = page.getByTestId('minimize-win-2');
+    const restore = page.getByTestId('restore-win-2');
+    await minimize.focus();
+    await page.keyboard.press('Enter');
+    await expect(restore).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(minimize).toBeFocused();
+  });
 });
 
 /** Where placement `(0, 0)` lands: inside the desktop's border. */
@@ -290,6 +301,14 @@ test.describe('desktop iconFrom', () => {
     expect(disk.y + disk.h).toBeCloseTo(desk.y + 360, 0);
     expect(trash.x).toBeCloseTo(disk.x + disk.w + 8, 0);
     expect(trash.y).toBeCloseTo(disk.y, 0);
+  });
+
+  test('clicking a static shelf icon preserves icon order', async ({ page }) => {
+    await openStory(page, BEHAVIOR);
+    const disk = node(page, 'disk');
+    const before = await settledBox(disk);
+    await disk.click();
+    await expectStill(page, () => boxOf(disk), before);
   });
 
   test('a window minimized to an icon joins the row at the bottom', async ({ page }) => {

@@ -66,7 +66,9 @@ test.describe('a drop on a preset resolves where the cursor is', () => {
     await page.keyboard.press('ArrowLeft');
     await expect(previous).toBeFocused();
     await expect(previous).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByTestId('grip-alpha')).toBeVisible();
+    const panel = page.getByRole('tabpanel', { name: 'Alpha' });
+    await expect(previous).toHaveAttribute('aria-controls', (await panel.getAttribute('id')) ?? '');
+    await expect(panel.getByTestId('grip-alpha')).toBeVisible();
   });
 
   test('a drop on a pane’s cross-axis edge splits its slot', async ({ page }) => {
