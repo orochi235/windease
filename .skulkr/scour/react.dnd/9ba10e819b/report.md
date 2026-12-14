@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.dnd` (12 files, 1096 lines) at the fro
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.28, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.13. `skulkr scour report react.dnd` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.29, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.09. `skulkr scour report react.dnd` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -23,6 +23,8 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   6 | codex  |       14 |  11 |       58 |  33 |  11 |       99.3 |   41.3 |    29.1% | $0.51 |    $0.05 |     2.6 |
 |   7 | codex  |       13 |   2 |       60 |  28 |  18 |       78.7 |   18.7 |    20.4% | $0.51 |    $0.06 |     2.2 |
 |   8 | codex  |       17 |   3 |       63 |  26 |  16 |       81.5 |   18.5 |    17.0% | $0.60 |    $0.07 |     3.5 |
+|   9 | codex  |       13 |   9 |       72 |  35 |  16 |      106.0 |   34.0 |    22.0% | $0.50 |    $0.06 |     3.1 |
+|  10 | codex  |        7 |   4 |       76 |  39 |  16 |      118.8 |   42.8 |    23.8% | $0.41 |    $0.07 |     2.1 |
 
 ## Estimates
 
@@ -31,7 +33,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |         8 |       63 |        8.0 |   18.5 |    17.0% |       – |
+| all sources | Chao2     |        10 |       76 |       10.0 |   42.8 |    23.8% |       – |
 
 ## Defects
 
@@ -52,7 +54,7 @@ Each source's column counts the occasions that found the defect.
 | D11 | Rendering a drag-state consumer on the server throws                                                                                   | src/react/dnd/useDragState.ts:12 (useDragState)                                                               |     1 |     3 | medium   |
 | D12 | A custom intent cannot choose a drop in an empty container                                                                             | src/react/dnd/useDropIntentTarget.ts:133 (useDropIntentTarget)                                                |     1 |     3 | medium   |
 | D13 | A split preview hit-tests against pre-scroll screen coordinates                                                                        | src/react/dnd/useDropIntentTarget.ts:126 (useDropIntentTarget)                                                |     1 |     2 | medium   |
-| D14 | A stable drop-target ref stays registered to an old element                                                                            | src/react/dnd/useDropTarget.ts:51 (useDropTarget)                                                             |     1 |     8 | medium   |
+| D14 | A stable drop-target ref stays registered to an old element                                                                            | src/react/dnd/useDropTarget.ts:51 (useDropTarget)                                                             |     1 |    10 | medium   |
 | D15 | Element-only split previews can also reflow a grid as an insertion                                                                     | src/react/dnd/useDropPreview.ts:75 (useDropPreview)                                                           |     1 |     2 | medium   |
 | D16 | Reorder setup blocks native drags even outside a marked grip                                                                           | src/react/dnd/useReorderSources.ts:110 (useReorderSources)                                                    |     1 |     1 | medium   |
 | D17 | Hidden stack children can remain selected in the tab model                                                                             | src/react/dnd/useStack.ts:59 (useStack)                                                                       |     1 |     3 | medium   |
@@ -71,9 +73,9 @@ Each source's column counts the occasions that found the defect.
 | D30 | Changing inline drop configuration cancels an in-progress drag                                                                         | src/react/dnd/DragProvider.tsx:86 (DragProvider)                                                              |     4 |     2 | medium   |
 | D31 | Rerendering a target can reverse which registration supplies its policy                                                                | src/react/dnd/useDropTarget.ts:18 (useDropRegistration)                                                       |     4 |     4 | medium   |
 | D32 | Re-registering a live preview target makes release resolve against displaced panes                                                     | src/react/dnd/useDropIntentTarget.ts:126 (useDropIntentTarget)                                                |     4 |     2 | medium   |
-| D33 | A two-item horizontal flow list uses a vertical axis during same-parent reorder                                                        | src/react/dnd/useDropIntentTarget.ts:153 (useDropIntentTarget)                                                |     4 |     3 | medium   |
+| D33 | A two-item horizontal flow list uses a vertical axis during same-parent reorder                                                        | src/react/dnd/useDropIntentTarget.ts:153 (useDropIntentTarget)                                                |     4 |     5 | medium   |
 | D34 | A configured split axis makes the layout preview disagree with the drop                                                                | src/react/dnd/useDropPreview.ts:70 (useDropPreview)                                                           |     4 |     1 | medium   |
-| D35 | During an insert preview the selected tab disagrees with the pane shown                                                                | src/react/dnd/useStack.ts:61 (useStack)                                                                       |     4 |     5 | medium   |
+| D35 | During an insert preview the selected tab disagrees with the pane shown                                                                | src/react/dnd/useStack.ts:61 (useStack)                                                                       |     4 |     7 | medium   |
 | D36 | Canceling an active drag with Escape lets the release click activate the grip                                                          | src/react/dnd/pointerDrag.ts:89 (trackPress)                                                                  |     4 |     2 | medium   |
 | D37 | An interrupted mouse press can later start or resume a drag with no button held                                                        | src/react/dnd/pointerDrag.ts:113 (trackPress)                                                                 |     4 |     1 | medium   |
 | D38 | Scrolling during a preview shifts the cached hit box of a frozen pane                                                                  | src/react/dnd/useDropIntentTarget.ts:135 (useDropIntentTarget)                                                |     4 |     2 | medium   |
@@ -94,7 +96,7 @@ Each source's column counts the occasions that found the defect.
 | D53 | Scrolling the same box offsets grid cell drops by the scroll distance                                                                  | src/react/dnd/useDropIntentTarget.ts:204 (useDropIntentTarget)                                                |     6 |     2 | medium   |
 | D54 | A drop callback that throws skips click suppression, so the release click activates controls                                           | src/react/dnd/pointerDrag.ts:181 (trackPress)                                                                 |     6 |     2 | medium   |
 | D55 | A hold already pending when touch dragging is disabled can still start a drag                                                          | src/react/dnd/useDragHandle.ts:82 (useDragHandle); src/react/dnd/useReorderSources.ts:114 (useReorderSources) |     6 |     2 | medium   |
-| D56 | The drag ghost is placed in the outer document using iframe coordinates                                                                | src/react/dnd/DragProvider.tsx:143 (DragOverlayPortal)                                                        |     6 |     3 | medium   |
+| D56 | The drag ghost is placed in the outer document using iframe coordinates                                                                | src/react/dnd/DragProvider.tsx:143 (DragOverlayPortal)                                                        |     6 |     4 | medium   |
 | D57 | A child that stops pointermove propagation can keep a grip from starting a drag                                                        | src/react/dnd/pointerDrag.ts:195 (trackPress)                                                                 |     6 |     1 | medium   |
 | D58 | In layout mode the split shade can be drawn underneath a lower window                                                                  | src/react/dnd/useDropPreview.ts:126 (splitPreviewStyle)                                                       |     6 |     3 | medium   |
 | D59 | Changing a fitted container's scale during a preview leaves the cached hit bands at the old scale                                      | src/react/dnd/useDropIntentTarget.ts:176 (useDropIntentTarget)                                                |     7 |     2 | medium   |
@@ -102,3 +104,16 @@ Each source's column counts the occasions that found the defect.
 | D61 | The layout preview passes a scrolled box's viewport point as the layout cursor, so the preview is offset by the box's scroll           | src/react/dnd/useDropPreview.ts:99 (localCursor)                                                              |     8 |     1 | low      |
 | D62 | A nested grip with touch scrolling enabled inherits the outer pane's touch-action block, so touches on it cannot scroll                | src/react/dnd/useReorderSources.ts:171 (useReorderSources)                                                    |     8 |     1 | medium   |
 | D63 | A custom split intent cannot claim a drop while the pointer is over a nested stack                                                     | src/react/dnd/useDropIntentTarget.ts:136 (useDropIntentTarget)                                                |     8 |     1 | medium   |
+| D64 | During a mouse chord, releasing the primary button does not drop; the drop happens on the later secondary-button release               | src/react/dnd/pointerDrag.ts:185 (trackPress)                                                                 |     9 |     1 | low      |
+| D65 | Release listeners sit on the window, so a mouse drag released over an iframe never gets its pointerup and is left stranded             | src/react/dnd/pointerDrag.ts:208 (trackPress)                                                                 |     9 |     1 | medium   |
+| D66 | In a wrapped flow row, a taller card next to the pointer hides the next insertion seam                                                 | src/react/dnd/useDropIntentTarget.ts:95 (flowDropIntent)                                                      |     9 |     1 | medium   |
+| D67 | Wrapped reverse flow picks the wrong seam between tracks                                                                               | src/react/dnd/useDropIntentTarget.ts:103 (flowDropIntent)                                                     |     9 |     1 | low      |
+| D68 | Custom split targets registered through useDropTarget cannot receive a stack's drop handoff                                            | src/react/dnd/useDropTarget.ts:104 (useDropTarget)                                                            |     9 |     1 | medium   |
+| D69 | A pending hold can still start a drag after its reorder grip has been removed                                                          | src/react/dnd/useReorderSources.ts:109 (useReorderSources)                                                    |     9 |     1 | medium   |
+| D70 | Resizing the viewport during an insertion preview leaves the cached drop midpoints out of date                                         | src/react/dnd/useDropIntentTarget.ts:203 (useDropIntentTarget)                                                |     9 |     1 | medium   |
+| D71 | Unplaced panes kept only for measurement end up in the drop resolver's child list                                                      | src/react/dnd/useDropIntentTarget.ts:207 (useDropIntentTarget)                                                |     9 |     1 | medium   |
+| D72 | A nested stack's insert-only custom resolver claims the drop and blocks the enclosing split                                            | src/react/dnd/useDropIntentTarget.ts:155 (useDropIntentTarget)                                                |     9 |     1 | medium   |
+| D73 | A move-locked grip still cancels native drags started from its descendants                                                             | src/react/dnd/useDragHandle.ts:125 (useDragHandle)                                                            |    10 |     1 | medium   |
+| D74 | Live previews keep hit-testing children that were removed during the drag                                                              | src/react/dnd/useDropIntentTarget.ts:203 (useDropIntentTarget)                                                |    10 |     1 | medium   |
+| D75 | An outer explicit grip can claim a press that a nested reorder source exempts                                                          | src/react/dnd/useReorderSources.ts:78 (isNestedReorderGrip)                                                   |    10 |     1 | medium   |
+| D76 | A drag inside an iframe can drop on a target in the enclosing document                                                                 | src/react/dnd/pointerDrag.ts:181 (trackPress)                                                                 |    10 |     1 | medium   |

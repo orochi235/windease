@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, type Rect, Store } from '../index.js';
+import {
+  asNodeId,
+  createNode,
+  floatingStrategy,
+  gridStrategy,
+  type Rect,
+  Store,
+} from '../index.js';
 import { DragEngine, type DragEngineOptions, type DropTarget } from './DragEngine/index.js';
 import type { DropIntent } from './dropIntent.js';
 
@@ -40,6 +47,29 @@ function engineWith(s: Store, extra: Partial<DragEngineOptions> = {}): DragEngin
 }
 
 describe('DragEngine — drop intent', () => {
+  it('accepts a floating panel whose only size comes from its source host', () => {
+    const store = buildStore();
+    const source = asNodeId('p');
+    const origin = asNodeId('other');
+    const destination = asNodeId('z');
+    const strategy = floatingStrategy(gridStrategy);
+    store.setStrategy(destination, strategy.name);
+    store.patchPlacement(source, { floating: true });
+    store.setHints(source, { sizing: { w: 'content', h: 'content' } });
+    const e = engineWith(store, {
+      getStrategy: (id) => (id === strategy.name ? strategy : undefined),
+      naturalSizeOf: (parentId, id) =>
+        parentId === origin && id === source ? { w: 42, h: 31 } : undefined,
+    });
+    e.addDropTarget(destination, target({ kind: 'insert', index: 1 }));
+    e.tryBegin(source);
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(store.getNodeTruth(source)?.membership?.parentId).toBe(destination);
+    expect(store.getNodeTruth(source)?.hints?.preferredSize).toBeUndefined();
+  });
+
   it('does not republish a fresh intent for the same cell at the same point', () => {
     const store = buildStore();
     const engine = engineWith(store);
@@ -552,8 +582,15 @@ describe('DragEngine — an inner target ceding to an enclosing split', () => {
     expect(setup({})?.targetId).toBe('inner');
   });
 
-  it('never takes the hover from an inner target that splits itself', () => {
-    expect(setup({ cedes: () => true, splits: true })?.targetId).toBe('inner');
+  it('hands off from a split-capable inner target where it cedes', () => {
+    expect(setup({ cedes: () => true, splits: true })?.targetId).toBe('z');
+  });
+
+  it('keeps the hover where the inner target resolves its own split', () => {
+    const intent: DropIntent = { ...SPLIT, axis: 'x' };
+    const hover = setup({ cedes: () => false, splits: true, getDropIntent: () => intent });
+    expect(hover?.targetId).toBe('inner');
+    expect(hover?.intent).toEqual(intent);
   });
 
   it('leaves the hover inside when the enclosing target asks for no split there', () => {

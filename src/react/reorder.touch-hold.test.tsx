@@ -204,6 +204,16 @@ describe("touchScroll: 'hold'", () => {
     up();
   });
 
+  it('does not start a drag after the pending grip is hidden and unmounted', async () => {
+    const { getByTestId, queryByTestId, controller, store } = tree();
+    down(getByTestId('row-a'), 'touch');
+    await act(async () => store.hideNode(asNodeId('a')));
+    expect(queryByTestId('row-a')).toBeNull();
+    wait(TOUCH_HOLD_DELAY);
+    expect(controller().state()).toBeNull();
+    up();
+  });
+
   it('cancels a pending custom grip hold when its touch mode changes', () => {
     const store = makeStore('hold');
     let controller!: DragController;

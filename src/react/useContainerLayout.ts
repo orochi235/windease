@@ -9,6 +9,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from 'react';
+import { layoutBeforePreview } from '../container-host/host.js';
 import type {
   FitMode,
   LayoutEvent,
@@ -164,6 +165,26 @@ export function useContainerLayout(
   enabled = true,
   pointerRef = viewportRef,
 ): ContainerLayout {
+  return useDropContainerLayout(
+    parentId,
+    viewportRef,
+    fixedViewport,
+    preview,
+    pointer,
+    enabled,
+    pointerRef,
+  ).layout;
+}
+
+export function useDropContainerLayout(
+  parentId: NodeId,
+  viewportRef: RefObject<Element | null> | null,
+  fixedViewport?: { w: number; h: number },
+  preview?: LayoutPreview,
+  pointer?: boolean,
+  enabled = true,
+  pointerRef = viewportRef,
+): { layout: ContainerLayout; readBaseLayout: () => HostLayout | undefined } {
   const store = useStore();
   const registry = useOptionalStrategyRegistry();
   if (enabled && !registry) {
@@ -182,6 +203,12 @@ export function useContainerLayout(
     host.attach();
     return () => host.destroy();
   }, [host]);
+
+  const dragController = useContext(DragContext);
+  useEffect(() => {
+    if (!host || !dragController) return;
+    return dragController.registerNaturalSizeReader(parentId, (id) => host.naturalSize(id));
+  }, [dragController, host, parentId]);
 
   const fixedW = fixedViewport?.w;
   const fixedH = fixedViewport?.h;
@@ -212,7 +239,6 @@ export function useContainerLayout(
   // A collapse policy may open an empty child for a drag, which only the drag
   // controller knows about. The host compares by identity and the controller
   // holds one object per drag, so the hover samples in between cost nothing.
-  const dragController = useContext(DragContext);
   useEffect(() => {
     if (!host || !dragController || !store.collapsePolicy) return;
     host.setDrag(dragController.collapseDrag());
@@ -274,17 +300,21 @@ export function useContainerLayout(
     (point: { x: number; y: number }, sourceId?: NodeId) => host?.cellAt(point, sourceId),
     [host],
   );
+  const readBaseLayout = useCallback(() => host?.[layoutBeforePreview](), [host]);
 
   return {
-    ...layout,
-    dispatchAffordance,
-    observeNatural,
-    registerPlacementControl,
-    writePlacement,
-    observeScroll,
-    setView,
-    command,
-    cellAt,
+    layout: {
+      ...layout,
+      dispatchAffordance,
+      observeNatural,
+      registerPlacementControl,
+      writePlacement,
+      observeScroll,
+      setView,
+      command,
+      cellAt,
+    },
+    readBaseLayout,
   };
 }
 

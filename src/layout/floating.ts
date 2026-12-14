@@ -88,12 +88,14 @@ export function snapCorner(
   inset: number,
   threshold: number,
   eligible: readonly Corner[],
+  container?: Size,
 ): SnapHit | null {
   let best: SnapHit | null = null;
   let bestDistance = Number.POSITIVE_INFINITY;
   for (const target of targets) {
     for (const corner of eligible) {
-      const origin = cornerOrigin(corner, size, target.rect, inset);
+      const atCorner = cornerOrigin(corner, size, target.rect, inset);
+      const origin = container ? clampToContainer(atCorner, size, container) : atCorner;
       const dx = Math.abs(origin.x - at.x);
       const dy = Math.abs(origin.y - at.y);
       if (dx > threshold || dy > threshold) continue;
@@ -190,12 +192,14 @@ export function rectOf(
   container: Size,
   inset: number,
   panes?: ReadonlyMap<string, Rect>,
-  fill = true,
+  fill = false,
 ): Rect {
   const filled = fill && place.fill !== undefined ? panes?.get(place.fill) : undefined;
   if (filled) return { x: filled.x, y: filled.y, z: FLOATING_Z, w: filled.w, h: filled.h };
   const size = sizeOf(item);
-  const origin = resolveOrigin(place, size, container, inset, panes);
+  const origin = fill
+    ? clampToContainer(place, size, container)
+    : resolveOrigin(place, size, container, inset, panes);
   return { x: origin.x, y: origin.y, z: FLOATING_Z, w: size.w, h: size.h };
 }
 
@@ -230,7 +234,7 @@ function dragFill(
   ctx: { container: Size; inset: number; panes: ReadonlyMap<string, Rect> },
 ): FloatingPlacement {
   const size = sizeOf(item);
-  const shown = rectOf(item, place, ctx.container, ctx.inset, ctx.panes);
+  const shown = rectOf(item, place, ctx.container, ctx.inset, ctx.panes, true);
   const filled = place.fill !== undefined && ctx.panes.has(place.fill);
   let hit = point;
   let free: Point;
@@ -419,6 +423,7 @@ export function floatingStrategy<TInner>(
           ? { ...insetOfPane, y: insetOfPane.y + rect.h - handle.h }
           : insetOfPane;
       if (insetOfPane) sticky.set(item.id, insetOfPane);
+      if (item.lock?.move) continue;
       affordances.push({
         id: `${FLOATING_DRAG_PREFIX}${item.id}`,
         kind: 'drag-xy',
@@ -427,7 +432,6 @@ export function floatingStrategy<TInner>(
         cursor: 'grab',
         label: 'move',
         childId: item.id,
-        affects: [item.id],
         travel: { x: true, y: true },
       });
     }
@@ -507,7 +511,7 @@ export function floatingStrategy<TInner>(
       const id = event.affordanceId.slice(FLOATING_DRAG_PREFIX.length);
       const item = context.items.find((i) => i.id === id);
       const { dx, dy } = dragDelta(`floating: ${id}`, event.payload);
-      if (!item || (dx === 0 && dy === 0)) return state;
+      if (event.kind !== 'drag' || !item || item.lock?.move || (dx === 0 && dy === 0)) return state;
 
       const cfg = context.options as FloatingConfig;
       const inset = cfg.inset ?? DEFAULT_INSET;
@@ -556,7 +560,15 @@ export function floatingStrategy<TInner>(
           : shown;
 
       const next = clampToContainer({ x: base.x + dx, y: base.y + dy }, size, context.container);
-      const hit = snapCorner(next, size, targets, inset, threshold, eligibleCorners(item));
+      const hit = snapCorner(
+        next,
+        size,
+        targets,
+        inset,
+        threshold,
+        eligibleCorners(item),
+        context.container,
+      );
 
       trace(
         'layout',

@@ -103,6 +103,20 @@ it('tracks motion in capture when editor chrome stops bubbling moves', () => {
   }
 });
 
+it('drops on the primary mouse release before a chord ends', () => {
+  const drag = controller();
+  const drop = vi.spyOn(drag, 'drop');
+  trackPress(drag, A, start, 4);
+  move(1);
+  expect(drag.state()?.draggingId).toBe(A);
+  fireEvent.mouseDown(window, { button: 2, buttons: 3 });
+  fireEvent.mouseUp(window, { clientX: 17, clientY: 12, button: 0, buttons: 2 });
+  expect(drag.state()).toBeNull();
+  expect(drop).toHaveBeenCalledWith({ x: 17, y: 12 });
+  fireEvent.pointerUp(window, { ...start, clientX: 22, button: 2, buttons: 0 });
+  expect(drop).toHaveBeenCalledOnce();
+});
+
 it('drops a pending press on Escape or return without the primary button', () => {
   const drag = controller();
   trackPress(drag, A, start, 4);

@@ -2,6 +2,7 @@ import type { CollapseDrag } from '../collapse.js';
 import type {
   LayoutEvent,
   LayoutPreview,
+  Size,
   StrategyCommand,
   StrategyRegistry,
 } from '../layout-types.js';
@@ -32,6 +33,9 @@ import { createHostState, type HostState, invalidate } from './state.js';
 import { cellAt, command, dispatchAffordance } from './strategy-calls.js';
 import type { ContainerLayout, PlacementCommit } from './types.js';
 import { wire } from './wire.js';
+
+/** Internal projection for drop hit tests while a preview displaces the DOM. */
+export const layoutBeforePreview = Symbol('layoutBeforePreview');
 
 /**
  * Owns one container's layout: viewport measurement, strategy resolution, the
@@ -92,6 +96,11 @@ export class ContainerHost {
    */
   setNaturalSize(id: NodeId, size: { w: number; h: number } | null): void {
     writeNatural(this.#s, String(id), size);
+  }
+
+  /** The latest content measurement for this child, in layout pixels. */
+  naturalSize(id: NodeId): Size | undefined {
+    return this.#s.natural.get(String(id));
   }
 
   /**
@@ -199,6 +208,10 @@ export class ContainerHost {
     s.dirty = false;
     return s.cache;
   };
+
+  [layoutBeforePreview](): ContainerLayout {
+    return this.#s.preview ? compute({ ...this.#s, preview: null }) : this.layout();
+  }
 
   /**
    * Notified when the layout goes stale. Notifications describe a transition

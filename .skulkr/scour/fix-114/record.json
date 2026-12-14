@@ -1,0 +1,82 @@
+{
+ "run": 114,
+ "areas": [
+  {
+   "area": "core.events-history",
+   "ledgerCommit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+   "size": 3,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
+     "defects": [
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "[D81] (scour): fixed 682ef08c15 (guided)",
+       "sha": "682ef08c15"
+      },
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] (scour): fixed 682ef08c15 (guided)",
+       "sha": "682ef08c15"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] (scour): fixed 682ef08c15 (guided)",
+       "sha": "682ef08c15"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour114-core.events-history-b1",
+     "verify": {
+      "ok": true,
+      "files": 3,
+      "testFiles": {
+       "failed": 0,
+       "passed": 148,
+       "total": 148
+      },
+      "tip": "7ff523d4277cf2d8842c26e1ffa74b5280f67498"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 6.059566666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T21:00:38.599Z"
+}

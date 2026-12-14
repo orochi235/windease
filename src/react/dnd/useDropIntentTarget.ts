@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useContext } from 'react';
+import type { DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy, Point } from '../../dnd/DragEngine/index.js';
 import { type DropIntent, resolveDropIntent } from '../../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
@@ -8,8 +9,22 @@ import {
   childRectsForContainer,
 } from '../../dnd/insertionIndex.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
-import { type NodeId, type Rect, type StickyInset, trace } from '../../index.js';
-import { elementScale, layoutContentPointIn } from '../../view-dom.js';
+import {
+  type ContainerLayout,
+  type NodeId,
+  type Rect,
+  type StickyInset,
+  stuckRect,
+  toLayoutScroll,
+  trace,
+} from '../../index.js';
+import {
+  elementScale,
+  elementTransform,
+  layoutContentPointIn,
+  layoutOrigin,
+  transformedBounds,
+} from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { DragContext } from './DragProvider.js';
 import { useCommittedOptions, useDropRegistration } from './useDropTarget.js';
@@ -63,8 +78,31 @@ export interface DropIntentTargetOptions {
   scrollRef?: RefObject<Element | null> | undefined;
   acceptPolicy?: AcceptPolicy | undefined;
   sticky?: ReadonlyMap<NodeId, StickyInset> | undefined;
+  /** The placement the host would draw without a drag preview. */
+  readBaseLayout?: (() => ContainerLayout | undefined) | undefined;
   /** Ramp shape for edge scrolling. Inert without `scrollRef`. */
   edgeScroll?: EdgeScrollOptions | undefined;
+}
+
+function unshiftedChildren(
+  el: Element,
+  box: DOMRect,
+  layout: ContainerLayout,
+  order: readonly string[],
+): { id: string; rect: Rect }[] {
+  const transform = elementTransform(el, box);
+  const scroll = toLayoutScroll(layout.scroll, layout.view);
+  const offsetX = (el.clientLeft ?? 0) - (el.scrollLeft ?? 0);
+  const offsetY = (el.clientTop ?? 0) - (el.scrollTop ?? 0);
+  return order.flatMap((id) => {
+    const placement = layout.placements.get(id as NodeId);
+    if (!placement) return [];
+    const r = stuckRect(placement, layout.sticky?.get(id as NodeId), scroll, layout.viewport);
+    const bounds = transformedBounds(transform, { ...r, x: r.x + offsetX, y: r.y + offsetY });
+    return [
+      { id, rect: { ...bounds, x: transform.x + bounds.x, y: transform.y + bounds.y, z: r.z } },
+    ];
+  });
 }
 
 function measuredChild(element: Element, readDepth: boolean): Rect {
@@ -90,30 +128,61 @@ function flowDropIntent(
 ): DropIntent {
   const across = axis === 'x' ? 'y' : 'x';
   const extent = axis === 'x' ? 'h' : 'w';
-  const onTrack = ({ rect }: { rect: Rect }) =>
-    point[across] >= rect[across] && point[across] <= rect[across] + rect[extent];
-  const row = children
+  const css = el.ownerDocument.defaultView?.getComputedStyle(el);
+  const ordered = rects
     .map((child, index) => ({ child, index }))
-    .filter(({ child }) => onTrack(child));
-  if (row.length === 0) {
-    // Between wrapped tracks the seam follows the cross axis. Use the first
-    // pane on the next track in DOM order, including under wrap-reverse.
-    const first = children[0]?.rect[across];
-    const last = children.at(-1)?.rect[across];
-    const backwards = first !== undefined && last !== undefined && first > last;
-    const next = children.findIndex(({ rect }) =>
-      backwards ? rect[across] + rect[extent] < point[across] : rect[across] > point[across],
-    );
-    return { kind: 'insert', index: next < 0 ? children.length : next };
+    .sort((a, b) => a.child.rect[across] - b.child.rect[across]);
+  const tracks: { start: number; end: number; entries: typeof ordered }[] = [];
+  // Cross-axis overlap joins a track even when the pointer only covers one
+  // of its taller children. Adjacent tracks can touch without overlapping.
+  for (const entry of ordered) {
+    const start = entry.child.rect[across];
+    const end = start + entry.child.rect[extent];
+    const track = tracks.at(-1);
+    if (track && start < track.end) {
+      track.entries.push(entry);
+      track.end = Math.max(track.end, end);
+    } else {
+      tracks.push({ start, end, entries: [entry] });
+    }
   }
-  // Keep the source in this inference: during a two-pane reorder the row to
-  // resolve contains only the remaining pane, whose rect cannot tell direction.
-  const track = rects.filter(onTrack);
-  const start = track[0]?.rect[axis];
-  const finish = track.at(-1)?.rect[axis];
+  for (const track of tracks) track.entries.sort((a, b) => a.index - b.index);
+  tracks.sort((a, b) => a.entries[0]!.index - b.entries[0]!.index);
+  const indices = new Map(children.map((child, index) => [child.id, index]));
+  const first = tracks[0]?.start;
+  const last = tracks.at(-1)?.start;
+  const backwards =
+    first !== last && first !== undefined && last !== undefined
+      ? first > last
+      : css?.flexWrap === 'wrap-reverse';
+  const active = tracks.findIndex(
+    (track) => point[across] >= track.start && point[across] <= track.end,
+  );
+  const row = (tracks[active]?.entries ?? []).flatMap(({ child }) => {
+    const index = indices.get(child.id);
+    return index === undefined ? [] : [{ child, index }];
+  });
+  if (row.length === 0) {
+    const next =
+      active >= 0
+        ? active
+        : tracks.findIndex((track) =>
+            backwards ? track.end < point[across] : track.start > point[across],
+          );
+    for (const track of next < 0 ? [] : tracks.slice(next)) {
+      for (const { child } of track.entries) {
+        const index = indices.get(child.id);
+        if (index !== undefined) return { kind: 'insert', index };
+      }
+    }
+    return { kind: 'insert', index: children.length };
+  }
+  // Keep the dragged child in the track to infer direction during a reorder.
+  const track = tracks[active]!.entries;
+  const start = track[0]?.child.rect[axis];
+  const finish = track.at(-1)?.child.rect[axis];
   let descending = start !== undefined && finish !== undefined && start > finish;
   if (start === finish) {
-    const css = el.ownerDocument.defaultView?.getComputedStyle(el);
     const rtl = axis === 'x' && css?.direction === 'rtl';
     const reversed = css?.flexDirection === (axis === 'x' ? 'row-reverse' : 'column-reverse');
     descending = rtl !== reversed;
@@ -161,10 +230,17 @@ export function useDropIntentTarget(
       if (enabled === false) return;
       if (!controller) return;
       let original:
-        | { anchor: Point; scale: Point; children: { id: string; rect: Rect }[] }
+        | {
+            anchor: Point;
+            scale: Point;
+            width: number;
+            height: number;
+            members: readonly NodeId[];
+            children: { id: string; rect: Rect }[];
+          }
         | undefined;
       const scrollElement = () => latest.current.scrollRef?.current ?? null;
-      return controller.registerDropTarget(parentId, el, {
+      const target: DropTargetOptions = {
         ...(hasScroll ? { scrollEl: scrollElement } : {}),
         ...(hasPolicy ? { acceptPolicy: (details) => latest.current.acceptPolicy?.(details) } : {}),
         get edgeScroll() {
@@ -176,11 +252,11 @@ export function useDropIntentTarget(
         cedes: (point) =>
           latest.current.strategyId === 'stack' &&
           !latest.current.isFlow &&
-          !splits &&
           childRectsForContainer(el).some(
             ({ rect: r }) =>
               point.x >= r.left && point.x <= r.right && point.y >= r.top && point.y <= r.bottom,
-          ),
+          ) &&
+          target.getDropIntent?.(point)?.kind !== 'split',
         getDropIntent: (point) => {
           const {
             axis: declaredAxis,
@@ -191,24 +267,59 @@ export function useDropIntentTarget(
             cellAt,
             sticky,
             flowOrder,
+            readBaseLayout,
           } = latest.current;
           const box = el.getBoundingClientRect();
           const scale = elementScale(el);
+          const origin = layoutOrigin(box, scale);
           const anchor = {
-            x: box.left - (el.scrollLeft ?? 0) * scale.x,
-            y: box.top - (el.scrollTop ?? 0) * scale.y,
+            x: origin.x - (el.scrollLeft ?? 0) * scale.x,
+            y: origin.y - (el.scrollTop ?? 0) * scale.y,
           };
+          const width = box.width / Math.abs(scale.x);
+          const height = box.height / Math.abs(scale.y);
+          const sourceId = controller.state()?.draggingId;
+          const members = store
+            .getChildren(parentId)
+            .filter((child) => child.lifecycle.state === 'visible')
+            .map(({ id }) => id);
+          const liveIds = new Set<string>(members);
           const displaced =
             el.getAttribute('data-preview') === 'true' ||
             el.getAttribute('data-split-preview') === 'true';
-          if (!displaced || !original) {
+          const geometryChanged =
+            original &&
+            (Math.abs(width - original.width) > 0.01 ||
+              Math.abs(height - original.height) > 0.01 ||
+              original.members.length !== members.length ||
+              members.some((id, index) => original?.members[index] !== id));
+          const freshBase =
+            displaced && !isFlow && (!original || geometryChanged) ? readBaseLayout?.() : undefined;
+          if (!displaced || !original || freshBase) {
+            const elements = childElementsForContainer(el).filter(
+              ({ id, element }) =>
+                liveIds.has(id) &&
+                (id === sourceId || element.getAttribute('aria-hidden') !== 'true'),
+            );
+            const order = [
+              ...new Set([
+                ...(original?.children.map(({ id }) => id) ?? []),
+                ...elements.map(({ id }) => id),
+                ...members,
+              ]),
+            ].filter((id) => liveIds.has(id));
             original = {
               anchor,
               scale,
-              children: childElementsForContainer(el).map(({ id, element }) => ({
-                id,
-                rect: measuredChild(element, stackOnDrop === true || splits),
-              })),
+              width,
+              height,
+              members,
+              children: freshBase
+                ? unshiftedChildren(el, box, freshBase, order)
+                : elements.map(({ id, element }) => ({
+                    id,
+                    rect: measuredChild(element, stackOnDrop === true || splits),
+                  })),
             };
           }
           const scaleX = scale.x / original.scale.x;
@@ -227,10 +338,13 @@ export function useDropIntentTarget(
                     .map(({ id, element }) => [id, measuredChild(element, false)]),
                 )
               : undefined;
+          const baselineChildren = original.children.filter(({ id }) => liveIds.has(id));
           const measured = transformed
-            ? original.children.map(({ id, rect }) => {
+            ? baselineChildren.map(({ id, rect }) => {
                 const live = liveSticky?.get(id);
                 const inset = sticky?.get(id as NodeId);
+                const x = (rect.x - baseline.x) * scaleX;
+                const y = (rect.y - baseline.y) * scaleY;
                 return {
                   id,
                   rect: {
@@ -238,17 +352,17 @@ export function useDropIntentTarget(
                     x:
                       live && inset?.x !== undefined
                         ? live.x
-                        : anchor.x + (rect.x - baseline.x) * scaleX,
+                        : anchor.x + x + Math.min(0, rect.w * scaleX),
                     y:
                       live && inset?.y !== undefined
                         ? live.y
-                        : anchor.y + (rect.y - baseline.y) * scaleY,
-                    w: rect.w * scaleX,
-                    h: rect.h * scaleY,
+                        : anchor.y + y + Math.min(0, rect.h * scaleY),
+                    w: rect.w * Math.abs(scaleX),
+                    h: rect.h * Math.abs(scaleY),
                   },
                 };
               })
-            : original.children;
+            : baselineChildren;
           const rects = flowOrder
             ? [...measured].sort(
                 (a, b) =>
@@ -257,7 +371,6 @@ export function useDropIntentTarget(
               )
             : measured;
           // Skip the source itself for same-parent previews.
-          const sourceId = controller.state()?.draggingId;
           if (cellAt && sourceId && !dropIntent) {
             const cell = cellAt(layoutContentPointIn(point, el), sourceId);
             if (cell) return { kind: 'cell', cell };
@@ -294,7 +407,8 @@ export function useDropIntentTarget(
           const index = visibleIndex(intent.index);
           return index === intent.index ? intent : { ...intent, index };
         },
-      });
+      };
+      return controller.registerDropTarget(parentId, el, target);
     },
     [controller, store, parentId, enabled, splitOnDrop, splits, hasPolicy, hasScroll, latest],
   );

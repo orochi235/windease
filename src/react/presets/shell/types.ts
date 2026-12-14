@@ -3,7 +3,7 @@ import type { ChildSort } from '../../../child-sort.js';
 import type { AcceptPolicy } from '../../../dnd/DragEngine/index.js';
 import type { EdgeScrollOptions } from '../../../dnd/edgeScroll.js';
 import type { DropIntent, NodeId, View } from '../../../index.js';
-import type { DropIntentContext } from '../../dnd/useDropIntentTarget.js';
+import type { DropIntentContext, DropIntentTargetOptions } from '../../dnd/useDropIntentTarget.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
 import type { ContainerLayout } from '../../useContainerLayout.js';
 
@@ -40,6 +40,7 @@ export interface PresetShellProps {
         /** The free cell under a layout-pixel point, read under `drop.cell`. */
         cellAt?: ContainerLayout['cellAt'] | undefined;
         sticky?: ContainerLayout['sticky'] | undefined;
+        readBaseLayout?: DropIntentTargetOptions['readBaseLayout'];
       }
     | undefined;
   /** Wraps this preset's content in a measurement box reporting its natural

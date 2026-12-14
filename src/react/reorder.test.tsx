@@ -590,6 +590,51 @@ it('does not use a nested non-reorderable pane handle to drag its ancestor', () 
   expect(c.state()).toBeNull();
 });
 
+it('leaves text selection to an input inside a nested reorder source', () => {
+  const store = new Store();
+  let c!: DragController;
+  const { getByRole } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <CaptureController
+          into={(controller) => {
+            c = controller;
+          }}
+        />
+        <Zone hints={{ render: 'flow' }}>
+          <Panel
+            id={asNodeId('outer')}
+            container={{ strategyId: 'flow', config: { reorder: true } }}
+            draggable
+          >
+            <Panel id={asNodeId('inner')}>
+              <input aria-label="Draft" />
+            </Panel>
+          </Panel>
+        </Zone>
+      </DragProvider>
+    </Provider>,
+  );
+  act(() => {
+    fireEvent.pointerDown(getByRole('textbox', { name: 'Draft' }), {
+      pointerId: 1,
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 1,
+      clientY: 1,
+    });
+    fireEvent.pointerMove(window, {
+      pointerId: 1,
+      pointerType: 'mouse',
+      buttons: 1,
+      clientX: 30,
+      clientY: 1,
+    });
+  });
+  expect(c.state()).toBeNull();
+  fireEvent.pointerCancel(window, { pointerId: 1 });
+});
+
 it('does not start a handle drag from a control portaled outside its element', () => {
   const store = makeStore(true);
   let c!: DragController;

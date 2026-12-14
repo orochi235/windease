@@ -1,5 +1,6 @@
 import type { CollapseDrag } from '../collapse.js';
 import { cancelOnEscape, watchRelease } from '../gesture-dom.js';
+import type { Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
@@ -10,6 +11,7 @@ import {
   type ChildOrderCommit,
   type DragCancelReason,
   DragEngine,
+  type DragEngineOptions,
   type DragState,
   type FrameScheduler,
   type Point,
@@ -141,6 +143,7 @@ export class DragController {
    *  net ignores every other pointer's release. */
   private pointerId: number | undefined;
   private targetWindow: Window | null | undefined;
+  private readonly naturalReaders = new Map<NodeId, ((id: NodeId) => Size | undefined)[]>();
 
   constructor(
     store: Store,
@@ -148,13 +151,9 @@ export class DragController {
     stackConfig?: Record<string, unknown>,
     splitConfig?: Record<string, unknown>,
   ) {
-    const options: {
-      getStrategy?: StrategyLookup;
-      schedule: FrameScheduler;
-      stackConfig?: Record<string, unknown>;
-      splitConfig?: Record<string, unknown>;
-    } = {
+    const options: DragEngineOptions = {
       schedule: rafScheduler,
+      naturalSizeOf: (parentId, id) => this.naturalReaders.get(parentId)?.at(-1)?.(id),
     };
     this.splitConfig = splitConfig;
     if (getStrategy) options.getStrategy = getStrategy;
@@ -190,6 +189,20 @@ export class DragController {
   /** Resolve the live layered policy for a destination, including keyboard moves. */
   acceptPolicyFor(id: NodeId): AcceptPolicy | undefined {
     return this.engine.acceptPolicyFor(id);
+  }
+
+  /** Read prospective drag sizes even from hosts that do not accept drops. */
+  registerNaturalSizeReader(parentId: NodeId, read: (id: NodeId) => Size | undefined): () => void {
+    const readers = this.naturalReaders.get(parentId) ?? [];
+    this.naturalReaders.set(parentId, readers);
+    readers.push(read);
+    return () => {
+      const index = readers.indexOf(read);
+      if (index !== -1) readers.splice(index, 1);
+      if (readers.length === 0 && this.naturalReaders.get(parentId) === readers) {
+        this.naturalReaders.delete(parentId);
+      }
+    };
   }
 
   registerDropTarget(id: NodeId, el: Element, options?: DropTargetOptions): () => void {

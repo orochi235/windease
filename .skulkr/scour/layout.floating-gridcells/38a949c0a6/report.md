@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.floating-gridcells` (6 files, 1298 li
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.28, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (17.8%). The next defect should cost about $0.18. `skulkr scour report layout.floating-gridcells` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.29, or 40 occasions have run.
+Stopped: D20 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.15. `skulkr scour report layout.floating-gridcells` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -22,6 +22,8 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   5 | codex  |       12 |   5 |       35 |  16 |   9 |       46.4 |   11.4 |    19.5% | $0.75 |    $0.08 |     4.2 |
 |   6 | codex  |        9 |   4 |       39 |  19 |   6 |       64.1 |   25.1 |    23.1% | $0.58 |    $0.08 |     2.8 |
 |   7 | codex  |        8 |   1 |       40 |  17 |   9 |       53.8 |   13.8 |    17.8% | $0.53 |    $0.10 |     2.4 |
+|   8 | codex  |        4 |   4 |       44 |  21 |   9 |       65.4 |   21.4 |    22.0% | $0.43 |    $0.10 |     2.4 |
+|   9 | codex  |        6 |   3 |       47 |  22 |  11 |       66.6 |   19.6 |    21.5% | $0.48 |    $0.10 |     2.6 |
 
 ## Estimates
 
@@ -30,8 +32,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         4 |       21 |       26.4 |    5.4 |    17.0% |       – |
-| all sources | Chao2     |         7 |       40 |        7.0 |   13.8 |    17.8% |       – |
+| codex       | Chao2     |         2 |        8 |       12.5 |    4.5 |    36.0% |       – |
+| all sources | Chao2     |         9 |       47 |        9.0 |   19.6 |    21.5% |       – |
 
 ## Defects
 
@@ -58,7 +60,7 @@ Each source's column counts the occasions that found the defect.
 | D17 | A rejected wrapped grid preview can replace the incumbent with the dragged item                                                | src/layout/forward.ts:230 (forwardPreview)                   |     2 |     2 | medium   |
 | D18 | Fill snapping picks a pane that is hidden underneath another pane                                                              | src/layout/floating.ts:189 (paneAt)                          |     3 |     1 | medium   |
 | D19 | When floating strategies are nested, the inner strategy's drag handle stops working                                            | src/layout/floating.ts:382 (floatingStrategy.reduce)         |     3 |     1 | low      |
-| D20 | In a compact grid, an unpinned explicit cell can take the last slot before a pinned item gets it                               | src/layout/grid-cells.ts:84 (reserveCells)                   |     4 |     4 | medium   |
+| D20 | In a compact grid, an unpinned explicit cell can take the last slot before a pinned item gets it                               | src/layout/grid-cells.ts:84 (reserveCells)                   |     4 |     5 | medium   |
 | D21 | A flow pin whose span cannot fit leaves a capacity slot empty                                                                  | src/layout/grid-cells.ts:95 (reserveCells)                   |     4 |     2 | medium   |
 | D22 | Shrinking a span by one cell can evict a sibling even though the resize handle says the span fits                              | src/layout/grid-reach.ts:202 (spanReacher, reachOn)          |     4 |     4 | medium   |
 | D23 | A rejected drop through an assigned page wrapper leaves a page that holds only the ghost                                       | src/layout/forward.ts:324 (forwardPreview)                   |     4 |     2 | medium   |
@@ -79,3 +81,10 @@ Each source's column counts the occasions that found the defect.
 | D38 | Grid resize reach ignores columns the grid could add, so the reported maximum span is too low                                  | src/layout/grid-reach.ts:238 (spanReacher)                   |     6 |     1 | medium   |
 | D39 | Grid packing drops legacy span values from layout items that callers build themselves                                          | src/layout/grid-cells.ts:39 (clampSpan)                      |     6 |     1 | low      |
 | D40 | A float's first drag can fail to move it out of its seeded top-left corner                                                     | src/layout/floating.ts:499 (floatingStrategy reduce)         |     7 |     1 | medium   |
+| D41 | A measured floating panel with no preferred size is refused when dropped into a floating grid                                  | src/layout/floating.ts:470 (floatingStrategy.canAccept)      |     8 |     2 | medium   |
+| D42 | A floating panel dragged off a scrolled sticky zone fills the wrong row because dragFill ignores the scroll offset             | src/layout/floating.ts:252 (dragFill)                        |     8 |     2 | medium   |
+| D43 | Switching to fill snapping leaves the old corner anchors active in rectOf                                                      | src/layout/floating.ts:198 (rectOf)                          |     8 |     1 | low      |
+| D44 | A forwarded fast preview is given the already-reordered children as its current order                                          | src/layout/forward.ts:331 (forwardPreview)                   |     8 |     1 | medium   |
+| D45 | Floating move handles check the resize lock instead of the move lock                                                           | src/layout/floating.ts:428 (floatingStrategy)                |     9 |     1 | medium   |
+| D46 | A corner position can be unreachable by a drag even though a float would render at that same position                          | src/layout/floating.ts:557 (floatingStrategy.reduce)         |     9 |     1 | medium   |
+| D47 | When two children tie in a compact grid and the later one is pinned, the earlier child can be dropped                          | src/layout/grid/cells.ts:146 (compactCells)                  |     9 |     1 | medium   |

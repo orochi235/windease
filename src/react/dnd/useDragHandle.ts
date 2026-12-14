@@ -15,7 +15,7 @@ import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
 import { preventNativeDrag } from './nativeDrag.js';
 import { trackPress } from './pointerDrag.js';
-import { isNestedReorderGrip } from './useReorderSources.js';
+import { hasNestedReorderSource } from './useReorderSources.js';
 
 /**
  * Props to spread onto the drag grip. After pointerdown the gesture is
@@ -101,7 +101,7 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
           ? e.target.closest('[data-windease-drag-handle]')
           : null;
       if (grip && grip !== e.currentTarget && e.currentTarget.contains(grip)) return;
-      if (isNestedReorderGrip(e.target, e.currentTarget)) return;
+      if (hasNestedReorderSource(e.target, e.currentTarget)) return;
       trace('dnd', `pointerDown on handle for ${nodeId} at (${e.clientX},${e.clientY})`);
       dispose.current?.();
       dispose.current = trackPress(
@@ -122,8 +122,7 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
   return {
     ...NOOP_HANDLERS,
     onPointerDown: locked ? noop : onPointerDown,
-    onDragStart: preventNativeDrag,
-    draggable: false,
+    ...(locked ? {} : { onDragStart: preventNativeDrag, draggable: false as const }),
     'data-windease-drag-handle': nodeId,
     ...(holds ? { ref: retainGripTouchGuard, 'data-windease-touch-scroll': 'hold' } : {}),
   };

@@ -26,6 +26,8 @@ export interface TrackPressOptions {
   /** A touch press must hold still this long before it drags; moving first
    *  leaves it to the browser as a scroll. Mouse and pen are unaffected. */
   touchHold?: TouchHoldOptions;
+  /** Recheck ownership when a pending press becomes a drag. */
+  canBegin?: () => boolean;
 }
 
 /** The click a browser fires after a release belongs to the drag, not to
@@ -83,6 +85,7 @@ export function trackPress(
     (typeof window === 'undefined' ? undefined : window);
   if (!targetWindow) return () => {};
   const origin = { document: targetWindow.document };
+  const captureTarget = origin.document.documentElement;
   let begun = false;
   let stopped = false;
   let hold: TouchHold | null = null;
@@ -109,18 +112,27 @@ export function trackPress(
   const ours = () => !stopped && begun && controller.state()?.draggingId === nodeId;
 
   const begin = (x: number, y: number): boolean => {
-    if (stopped || controller.state()) return false;
-    const options = {
+    if (stopped || controller.state() || options?.canBegin?.() === false) return false;
+    const beginOptions = {
       cursor: { x, y },
       targetWindow,
       ...(start.pointerId !== undefined ? { pointerId: start.pointerId } : {}),
     };
     dragOrigins.set(controller, origin);
-    if (!controller.tryBegin(nodeId, options) || controller.state()?.draggingId !== nodeId) {
+    if (!controller.tryBegin(nodeId, beginOptions) || controller.state()?.draggingId !== nodeId) {
       if (dragOrigins.get(controller) === origin) dragOrigins.delete(controller);
       return false;
     }
     begun = true;
+    if (start.pointerType === 'mouse') {
+      // A stable element keeps the pointer in this document even when the grip
+      // moves into a preview or the pointer crosses an iframe.
+      try {
+        captureTarget.setPointerCapture?.(start.pointerId);
+      } catch {
+        // The browser may already have ended this press.
+      }
+    }
     unbindState = controller.subscribe((state) => {
       if (!state || state.draggingId !== nodeId) stop('drag ended', true);
     });
@@ -137,6 +149,7 @@ export function trackPress(
     unbindState?.();
     unbindState = null;
     targetWindow.removeEventListener('pointermove', onMove, true);
+    targetWindow.removeEventListener('mouseup', onMouseUp, true);
     targetWindow.removeEventListener('touchstart', onTouchStart, true);
     unbindRelease?.();
     unbindRelease = null;
@@ -150,6 +163,9 @@ export function trackPress(
     releaseGuard?.();
     releaseGuard = null;
     if (begun) {
+      if (captureTarget.hasPointerCapture?.(start.pointerId)) {
+        captureTarget.releasePointerCapture?.(start.pointerId);
+      }
       queueMicrotask(() => {
         if (dragOrigins.get(controller) === origin) dragOrigins.delete(controller);
       });
@@ -159,7 +175,8 @@ export function trackPress(
   const onMove = (e: PointerEvent) => {
     if (stopped || !same(e)) return;
     if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && (e.buttons & 1) === 0) {
-      cancelPress('primary button released');
+      if (begun && e.button === 0) onUp(e);
+      else cancelPress('primary button released');
       return;
     }
     if (hold) {
@@ -182,7 +199,7 @@ export function trackPress(
     controller.updateHoverByPoint(e.clientX, e.clientY);
   };
 
-  const onUp = (e: PointerEvent) => {
+  const onUp = (e: Pick<MouseEvent, 'clientX' | 'clientY'>) => {
     const dragging = ours();
     stop('released before the hold — left as a click');
     if (!begun) {
@@ -193,6 +210,17 @@ export function trackPress(
     trace('dnd', `pointerUp at (${e.clientX},${e.clientY}) — dispatching drop`);
     swallowNextClick(targetWindow);
     controller.drop({ x: e.clientX, y: e.clientY });
+  };
+  const onPointerUp = (e: PointerEvent) => {
+    if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.button > 0) {
+      cancelPress('primary button already released');
+      return;
+    }
+    onUp(e);
+  };
+  // Pointerup only fires when the last button in a mouse chord is released.
+  const onMouseUp = (e: MouseEvent) => {
+    if (e.button === 0) onUp(e);
   };
 
   const cancelPress = (reason: string, consumeRelease = false) => {
@@ -206,11 +234,12 @@ export function trackPress(
   targetWindow.addEventListener('blur', onBlur);
 
   targetWindow.addEventListener('pointermove', onMove, true);
+  if (start.pointerType === 'mouse') targetWindow.addEventListener('mouseup', onMouseUp, true);
   // Register before even an immediate drag begins, so this handles the
   // release and consumes the click before the controller's fallback.
   unbindRelease = watchRelease(
     start.pointerId,
-    { up: onUp, cancel: onCancel },
+    { up: onPointerUp, cancel: onCancel },
     { capture: true, targetWindow },
   );
   if (options?.touchHold && start.pointerType === 'touch') {
