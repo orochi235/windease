@@ -212,6 +212,39 @@
    "at": "2026-12-14T20:57:42.485Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.4569297,
+   "minutes": 2.3750500000000003,
+   "at": "2026-12-14T21:44:44.509Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.5669378,
+   "minutes": 3.244466666666667,
+   "at": "2026-12-14T21:47:59.637Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.5138068,
+   "minutes": 2.8428,
+   "at": "2026-12-14T21:50:50.524Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -439,7 +472,10 @@
     15,
     16,
     17,
-    18
+    18,
+    19,
+    20,
+    21
    ],
    "sources": {
     "codex": [
@@ -457,7 +493,10 @@
      15,
      16,
      17,
-     18
+     18,
+     19,
+     20,
+     21
     ]
    },
    "fix": [
@@ -1392,18 +1431,21 @@
    "scenario": "A core consumer calling the exported childRectsForContainer enters src/dnd/insertionIndex.ts, queries elements, and reads getBoundingClientRect. The DOM harvesting belongs in a DOM adapter, as specified by the core boundary.",
    "fix": [
     "src/dnd/insertionIndex.ts",
-    "src/dnd/DragController.ts"
+    "src/dnd/DragController.ts",
+    "src/dnd/insertionIndex-dom.ts"
    ],
    "size": "design",
    "cause": "DOM harvesting shares the core insertion module",
    "confidence": "sure",
    "firstOccasion": 9,
    "sightings": [
-    9
+    9,
+    19
    ],
    "sources": {
     "codex": [
-     9
+     9,
+     19
     ]
    }
   },
@@ -1606,7 +1648,9 @@
     14,
     15,
     16,
-    18
+    18,
+    19,
+    20
    ],
    "sources": {
     "codex": [
@@ -1614,7 +1658,9 @@
      14,
      15,
      16,
-     18
+     18,
+     19,
+     20
     ]
    }
   },
@@ -2030,16 +2076,21 @@
    "firstOccasion": 15,
    "sightings": [
     15,
-    16
+    16,
+    19,
+    20
    ],
    "sources": {
     "codex": [
      15,
-     16
+     16,
+     19,
+     20
     ]
    },
    "fix": [
-    "src/gesture.ts"
+    "src/gesture.ts",
+    "src/react/useGesture.ts"
    ]
   },
   {
@@ -2172,7 +2223,7 @@
    "id": "D83",
    "claim": "A preview within the same container can move panes while the host reports that no preview is active",
    "where": "src/layout-node-adapter.ts:327 (runStrategyForContainer)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Reorder two panes with known sizes in a shelf using its default input order. The adapter splices the dragged pane before calling the strategy, so the shelf draws the new order. Shelf supplies no isPreview flag and the adapter only infers it for incoming panes. ContainerHost consequently reports false, and React omits its active preview and source markers even though the preview moved the panes.",
    "fix": [
     "src/layout-node-adapter.ts"
@@ -2182,11 +2233,197 @@
    "confidence": "sure",
    "firstOccasion": 18,
    "sightings": [
-    18
+    18,
+    19
    ],
    "sources": {
     "codex": [
-     18
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "A synchronous entry callback that throws escapes from send after the machine has already changed state",
+   "where": "src/fsm.ts:83 (Machine.send)",
+   "severity": "medium",
+   "scenario": "A custom machine enters `connected` and its entry callback calls an application hook that throws. Subscribers still receive the transition, but the caller gets an exception instead of the accepted transition's boolean. If the same hook is async and rejects, the machine traces the error and returns true. The transition result should be consistent across the two callback forms.",
+   "size": "function",
+   "cause": "entry callback invocation precedes rejection handling and lacks a synchronous catch",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21
+    ]
+   },
+   "fix": [
+    "src/fsm.ts"
+   ]
+  },
+  {
+   "id": "D85",
+   "claim": "When the drop prunes the active tab, the preview shows a different successor tab from the one the committed move selects",
+   "where": "src/layout-node-adapter.ts:262 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A stack has visible children A, group G and B, with G active, `fallback: 'next'`, and no `show: 'dropped'`. Drag G's only child into the stack after B. The preview removes the auto-pruned G from its items but leaves G as `activeId`, so the stack shows its first remaining child A. On commit, unregistering G applies the configured fallback and activates B.",
+   "fix": [
+    "src/store/move/settle.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "preview projects structural pruning without projecting selection fallback",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "Async arm and end callbacks that reject produce unhandled promise rejections",
+   "where": "src/gesture.ts:135 (Gesture.reportArm)",
+   "severity": "medium",
+   "scenario": "A host uses an async `onArm` or `onEnd` notification that posts an announcement or saves a preference and the operation rejects. The callback type accepts the async function, but both notification paths discard its return value, leading to an unhandled rejection. Gesture state subscribers already observe and trace rejected listener promises.",
+   "size": "function",
+   "cause": "notification callbacks discard returned promises",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    21
+   ],
+   "sources": {
+    "codex": [
+     19,
+     21
+    ]
+   },
+   "fix": [
+    "src/gesture.ts"
+   ]
+  },
+  {
+   "id": "D87",
+   "claim": "A stack strategy registered under a name other than the built-in one is not recognized as a stack, so the arrival preview shows the wrong active pane",
+   "where": "src/layout-node-adapter.ts:292 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Register stackStrategy as 'tabs', set show to 'dropped' and activeId to an existing child, and preview an insertion from another container. The old child stays active and isPreview is false because the incoming pane is withheld. moveNode selects the incoming pane through showArrival, which checks show regardless of the registered strategy name. The preview should select the same pane as the move.",
+   "size": "line",
+   "cause": "preview selection adds a strategy ID restriction absent from the move",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "Previews within the same parent ignore changes to desktop stacking (z) order, so the preview differs from the committed result",
+   "where": "src/layout-node-adapter.ts:366 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Preview reordering two desktop panes whose rectangles overlap, with placement x and y fixed. The tentative desktop layout changes their z values and therefore which pane is in front. The adapter compares the baseline rectangles without z, leaving isPreview unset. ContainerHost reports false and React omits active preview treatment even though it received reordered placements.",
+   "size": "line",
+   "cause": "the placement comparison omits stacking depth",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21
+    ]
+   },
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ]
+  },
+  {
+   "id": "D89",
+   "claim": "A headless placeholder changes the layout while the host reports that no preview is active",
+   "where": "src/layout-node-adapter.ts:352 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A headless host uses ContainerHost.setPreview with a placeholder insertId and an insertItem before it creates the arriving node, and uses shelfStrategy, which has no fast preview path. The adapter inserts and lays out the placeholder but sets incoming only for a source with store membership. ContainerHost reports isPreview false even though the placeholder displaced real panes in its returned placements.",
+   "size": "function",
+   "cause": "an inserted preview item counts as incoming only if it already has store membership",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "A lifecycle change made reentrantly during a transition is emitted only after its enclosing transaction has ended",
+   "where": "src/fsm.ts:81 (Machine transition dispatch)",
+   "severity": "medium",
+   "scenario": "A store node.transitioned listener reacts to a panel becoming visible by calling store.transact(() => store.hideNode(id), 'hide after show'). The machine changes to hidden immediately, but the store's lifecycle observer is queued behind the current visible transition. transaction.end fires first, and only afterward does the store emit the hidden transition. A history integration listening to transitions and transaction brackets sees the hide outside the operation that performed it.",
+   "fix": [
+    "src/fsm.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "the store's lifecycle observer shares the deferred delivery queue with public subscribers",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "When history is at capacity, a reentrant push from the equality comparison during commit lets the commit overwrite a newer snapshot",
+   "where": "src/history.ts:138 (HistoryController.commit)",
+   "severity": "low",
+   "scenario": "A history with capacity 1 compares an incoming snapshot to the current one. The comparison calls a synchronous host hook that publishes another tracked edit, whose listener pushes a newer snapshot. The nested push evicts the old entry and leaves the same array and cursor 0. The original commit accepts the stale comparison and evicts the newer edit in favor of the older incoming snapshot.",
+   "fix": [
+    "src/history.ts"
+   ],
+   "size": "function",
+   "cause": "the reentrancy guard checks array identity and cursor but misses replacement of an entry at the same cursor",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
     ]
    }
   }
@@ -2195,7 +2432,7 @@
  "parent": "core",
  "lines": 1359,
  "firstArea": "core_2",
- "reviewAt": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
+ "reviewAt": "2569f1d7203af09d6a0d9bfb7d3aecc114f455d4",
  "fixMoves": [
   {
    "run": 19,
@@ -2230,6 +2467,13 @@
    "after": 17,
    "from": "185a78fb9f948a4f7895a0141eeb9c0e0ef1fbd2",
    "to": "f57ce1ddfb62b559c67d5a66f04442f10184363a",
+   "changed": true
+  },
+  {
+   "run": 114,
+   "after": 18,
+   "from": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
+   "to": "2569f1d7203af09d6a0d9bfb7d3aecc114f455d4",
    "changed": true
   }
  ],
