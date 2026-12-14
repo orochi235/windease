@@ -275,7 +275,7 @@ test.describe('workspace: a sized root whose neighbor is hidden', () => {
     await expect.poll(widthOf(page, 'side')).toBe(320);
     const style = await page.addStyleTag({ content: '.ws-row { width: 250px }' });
     await expect.poll(widthOf(page, 'side')).toBe(250);
-    await style.evaluate((el) => el.remove());
+    await style.evaluate((el) => el.parentNode?.removeChild(el));
     await expect.poll(widthOf(page, 'side')).toBe(320);
   });
 

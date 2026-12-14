@@ -293,11 +293,11 @@ export function Workspace({
   useEffect(() => {
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(remeasure);
-    if (wrapperRef.current) ro.observe(wrapperRef.current);
-    for (const el of els.values()) ro.observe(el);
     const frames = new Set([...els.values()].map((el) => el.parentElement));
     frames.delete(wrapperRef.current);
     for (const frame of frames) if (frame) ro.observe(frame);
+    if (wrapperRef.current) ro.observe(wrapperRef.current);
+    for (const el of els.values()) ro.observe(el);
     return () => ro.disconnect();
   }, [els, remeasure]);
 
