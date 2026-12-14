@@ -366,6 +366,95 @@ describe('strict split', () => {
     }
   });
 
+  it('refuses to tighten a pane’s minimum beyond its existing maximum', () => {
+    const s = seeded({ axis: 'y' });
+    s.setHints(id('b'), { maxSize: { w: 120, h: 240 } });
+    const strict = { size: { w: 500, h: 240 }, minSize: { w: 200, h: 40 } };
+    expect(
+      catchIt(() =>
+        s.split(id('b'), { direction: 'x', groupId: id('g'), newIds: [id('n')], strict }),
+      ),
+    ).toMatchObject({ code: 'no-space', axis: 'x', needed: 200, available: 120 });
+    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toBeUndefined();
+    expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
+  });
+
+  it('refuses to flatten into a strip that is displaying a zoomed pane', () => {
+    const s = seeded({ axis: 'x', zoom: id('b') });
+    expect(
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          newIds: [id('n')],
+          strict: { size: { w: 300, h: 150 }, minSize: { w: 40, h: 40 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', axis: 'x', needed: 3, available: 1, unit: 'panes' });
+    expect(s.getNodeTruth(id('n'))).toBeUndefined();
+    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toBeUndefined();
+  });
+
+  it('checks the actual column widths when fill is disabled', () => {
+    const s = seeded();
+    const split = {
+      direction: 'both' as const,
+      into: [2, 2] as const,
+      groupIds: ['g', 'c0', 'c1'].map(id),
+      newIds: ['n1', 'n2', 'n3'].map(id),
+      strict: { size: { w: 300, h: 200 }, minSize: { w: 40, h: 40 } },
+    };
+    expect(catchIt(() => s.split(id('b'), { ...split, config: { fill: false } }))).toMatchObject({
+      code: 'no-space',
+      axis: 'x',
+      needed: 40,
+      available: 0,
+    });
+    expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
+    s.split(id('b'), { ...split, config: { fill: false, defaultItemSize: 80 } });
+    const layout = runStrategyForContainer(s, id('g'), split.strict.size, stripStrategy, undefined);
+    expect([...layout.placements.values()].map((column) => column.w)).toEqual([80, 80]);
+  });
+
+  it('validates the outer group ID before applying the strict floor', () => {
+    const s = seeded();
+    expect(
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'both',
+          into: [2, 2],
+          groupIds: ['', 'c0', 'c1'].map(id),
+          newIds: ['n1', 'n2', 'n3'].map(id),
+          strict: { size: { w: 300, h: 200 }, minSize: { w: 40, h: 40 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'split-missing-group-id' });
+    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toBeUndefined();
+    expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
+  });
+
+  it('rejects a structural listener’s split before touching the pane’s hints', () => {
+    const s = seeded();
+    const other = id('other');
+    s.registerNode(createNode({ id: other, container: { strategyId: 'strip', config: {} } }));
+    let rejected: unknown;
+    s.events.on('node.moved', ({ id: moved }) => {
+      if (moved !== id('a')) return;
+      rejected = catchIt(() =>
+        s.split(id('b'), {
+          direction: 'y',
+          groupId: id('g'),
+          newIds: [id('n')],
+          strict: { size: { w: 300, h: 200 }, minSize: { w: 40, h: 40 } },
+        }),
+      );
+    });
+    s.moveNode(id('a'), other);
+    expect(rejected).toMatchObject({ code: 'structural-reentrancy' });
+    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toBeUndefined();
+    expect(order(s, id('z'))).toEqual([id('b')]);
+    expect(order(s, other)).toEqual([id('a')]);
+  });
+
   it('checks nothing without strict, as before', () => {
     const s = seeded();
     s.split(id('a'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });
