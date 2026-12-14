@@ -27,18 +27,26 @@ export interface ObservedChild {
  * differently. A binding supplies only what it observed.
  */
 
+/** Validate the placement prop before it can reach registration or reconciliation. */
+export function assertPlacementProp(
+  id: NodeId,
+  placement: Record<string, unknown> | undefined,
+): void {
+  if (placement && 'pinned' in placement) {
+    throw new Error(
+      `windease: the generic \`placement\` prop cannot set "pinned" on "${id}" — use the dedicated \`pinned\` prop instead.`,
+    );
+  }
+}
+
 /** Reconcile the generic `placement` bag. Forces: see the rule above. */
 export function reconcilePlacement(
   store: Store,
   id: NodeId,
   placement: Record<string, unknown>,
 ): void {
-  if ('pinned' in placement) {
-    throw new Error(
-      `windease: the generic \`placement\` prop cannot set "pinned" on "${id}" — use the dedicated \`pinned\` prop instead.`,
-    );
-  }
-  if (store.getNodeTruth(id)?.membership) store.patchPlacement(id, placement, { force: true });
+  assertPlacementProp(id, placement);
+  store.patchPlacement(id, placement, { force: true });
 }
 
 /**

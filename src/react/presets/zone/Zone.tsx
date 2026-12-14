@@ -2,13 +2,12 @@ import { type CSSProperties, type ReactNode, useRef } from 'react';
 import type { ChildSort } from '../../../child-sort.js';
 import type { FitMode, Node, View } from '../../../index.js';
 import { createNode, reconcileContainerConfig, reconcileContainerState } from '../../../index.js';
-import { useNodeSelector } from '../../hooks.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { useStore } from '../../Provider.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
 import { useNodeBinding } from '../../useNodeBinding.js';
 import { defined } from '../defined.js';
-import { useMeasure } from '../layout-hooks.js';
+import { useMeasure, usePresetStrategy } from '../layout-hooks.js';
 import type { AffordanceHostProps, CommonBindingProps, PresentationalProps } from '../props.js';
 import {
   lifecycleFor,
@@ -145,9 +144,7 @@ export function Zone(props: ZoneProps) {
 
   const registry = useOptionalStrategyRegistry();
   const store = useStore();
-  const strategyId =
-    useNodeSelector(id, (node) => node.container?.strategyId) ??
-    store.getNodeTruth(id)?.container?.strategyId;
+  const strategyId = usePresetStrategy(id);
   // A flow zone takes the plain path even with its strategy registered: the
   // hint is the declaration, not the absence of a registry entry.
   const canProvideLayout =

@@ -1,14 +1,13 @@
 import { useRef } from 'react';
 import type { PlacementCommit } from '../../../index.js';
 import { createNode, reconcileContainerConfig } from '../../../index.js';
-import { useNodeSelector } from '../../hooks.js';
 import { useLayoutContext } from '../../LayoutContext.js';
 import { useStore } from '../../Provider.js';
 import { writeDuringRender } from '../../renderWrites.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
 import { useNodeBinding } from '../../useNodeBinding.js';
 import { defined } from '../defined.js';
-import { useMeasure, usePlacementControl } from '../layout-hooks.js';
+import { useMeasure, usePlacementControl, usePresetStrategy } from '../layout-hooks.js';
 import type { AffordanceHostProps, CommonBindingProps, PresentationalProps } from '../props.js';
 import {
   lifecycleFor,
@@ -138,9 +137,7 @@ export function Panel(props: PanelProps) {
   const measure = useMeasure(id, useLayoutContext());
 
   const registry = useOptionalStrategyRegistry();
-  const strategyId =
-    useNodeSelector(id, (record) => record.container?.strategyId) ??
-    store.getNodeTruth(id)?.container?.strategyId;
+  const strategyId = usePresetStrategy(id);
   const hostsLayout = !!container && !!strategyId && !!registry && registry.has(strategyId);
   return <PanelShell {...props} id={id} measure={measure} hostsLayout={hostsLayout} />;
 }

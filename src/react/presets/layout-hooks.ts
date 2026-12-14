@@ -2,7 +2,17 @@ import { useLayoutEffect, useRef } from 'react';
 import type { NodeId, PlacementCommit } from '../../index.js';
 import { useNodeSelector } from '../hooks.js';
 import { type LayoutInfo, useLayoutContext } from '../LayoutContext.js';
+import { useStore } from '../Provider.js';
 import type { PresetShellProps } from './shell/types.js';
+
+/** Read the live strategy even when the preset has no layout host yet. */
+export function usePresetStrategy(id: NodeId): string | undefined {
+  const store = useStore();
+  return (
+    useNodeSelector(id, (node) => node.container?.strategyId) ??
+    store.getNodeTruth(id)?.container?.strategyId
+  );
+}
 
 /** Registers `commit` as `id`'s placement control on whichever container is
  *  providing layout above. Absent context (a Panel outside a laid-out parent)

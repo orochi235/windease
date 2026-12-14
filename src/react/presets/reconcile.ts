@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NodeId, Store } from '../../index.js';
 import { reconcileHints, reconcilePinned, reconcilePlacement } from '../../index.js';
+import { assertPlacementProp } from '../../reconcile.js';
 import type { CommonBindingProps } from './props.js';
 
 /** Forces a re-render when `targetId`'s lock changes. Nothing else re-renders
@@ -41,8 +42,10 @@ export function usePresetReconciler(props: CommonBindingProps) {
       store.setHints(id, { render: undefined });
     }
     declaredRender.current = props.hints?.render;
-    if (props.placement !== undefined) {
+    if (props.placement !== undefined && store.getNodeTruth(id)?.membership) {
       reconcilePlacement(store, id, props.placement);
+    } else {
+      assertPlacementProp(id, props.placement);
     }
     reconcileLock(store, id);
     if (props.pinned !== undefined) reconcilePinned(store, id, props.pinned);
