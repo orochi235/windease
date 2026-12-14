@@ -175,6 +175,17 @@
    "at": "2026-12-14T19:56:23.217Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.6604007,
+   "minutes": 4.16705,
+   "at": "2026-12-14T21:05:02.450Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
   }
  ],
  "defects": [
@@ -862,7 +873,8 @@
     10,
     11,
     12,
-    15
+    15,
+    16
    ],
    "sources": {
     "codex": [
@@ -871,7 +883,8 @@
      10,
      11,
      12,
-     15
+     15,
+     16
     ]
    },
    "fix": [
@@ -1372,7 +1385,8 @@
     8,
     10,
     13,
-    15
+    15,
+    16
    ],
    "sources": {
     "codex": [
@@ -1380,7 +1394,8 @@
      8,
      10,
      13,
-     15
+     15,
+     16
     ]
    }
   },
@@ -1509,14 +1524,16 @@
     7,
     9,
     12,
-    13
+    13,
+    16
    ],
    "sources": {
     "codex": [
      7,
      9,
      12,
-     13
+     13,
+     16
     ]
    }
   },
@@ -1730,18 +1747,20 @@
    "fix": [
     "src/react/focus/FocusProvider.tsx"
    ],
-   "size": "line",
+   "size": "function",
    "cause": "imperative focus adoption compares against published focus",
    "confidence": "sure",
    "firstOccasion": 9,
    "sightings": [
     9,
-    11
+    11,
+    16
    ],
    "sources": {
     "codex": [
      9,
-     11
+     11,
+     16
     ]
    }
   },
@@ -1791,14 +1810,16 @@
     10,
     13,
     14,
-    15
+    15,
+    16
    ],
    "sources": {
     "codex": [
      10,
      13,
      14,
-     15
+     15,
+     16
     ]
    }
   },
@@ -2212,12 +2233,110 @@
      15
     ]
    }
+  },
+  {
+   "id": "D87",
+   "claim": "Zoom fixes the workspace at the height it had before zoom, so a responsive workspace stops following later size changes",
+   "where": "src/react/Workspace.tsx:273 (Workspace)",
+   "severity": "medium",
+   "scenario": "Give a workspace `height: 50vh`, zoom a root, then shrink the browser window. The held pre-zoom height becomes a pixel minimum that overrides the smaller current height, so the zoomed root overflows the intended workspace box. The responsive height should still govern a workspace with a definite CSS height.",
+   "size": "function",
+   "cause": "unconditional pre-zoom height floor",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "A reveal gesture still held when the store is replaced can show a pane in the replacement store",
+   "where": "src/react/RevealHandle.tsx:137 (RevealHandle)",
+   "severity": "medium",
+   "scenario": "Arm a reveal, then swap the Provider's Store for a restored Store containing the same hidden pane ID and seam. React keeps the handle by its affordance ID, the geometry check accepts the unchanged kind, pane and direction, and release calls the latest commit against the replacement Store. The press should end when its originating Store is replaced.",
+   "size": "function",
+   "cause": "held gesture does not retain its Store identity",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "A positioned wrapper around a zoomed root confines it to part of the workspace instead of the whole workspace",
+   "where": "src/react/Workspace.tsx:361 (WorkspaceRoot)",
+   "severity": "medium",
+   "scenario": "Arrange the roots in a top row and a dock as in the Workspace story, with `position: relative` on the top row to anchor its own overlay. Zoom the main root. The absolute inset is relative to the row, so it cannot cover the workspace and its former dock area. The zoom box should use the workspace's own bounds.",
+   "fix": [
+    "src/react/styles.css"
+   ],
+   "size": "design",
+   "cause": "zoom depends on the nearest CSS containing block",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "A root resize that changes only its border is not observed, so the workspace seam stays at its old position",
+   "where": "src/react/Workspace.tsx:252 (Workspace)",
+   "severity": "low",
+   "scenario": "In a fixed-size workspace, a content-box sidebar with fixed content width gains a border via `:focus-within`. Its measured border box grows and moves the main root, but the observer watches content boxes. If neither root's content size changes, no React commit or scroll is required and the seam stays at the old edge. Border-box size changes should trigger measurement.",
+   "size": "line",
+   "cause": "observer box differs from measured box",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "Clipping a grid seam can drop its longest uncovered segment and keep a shorter one",
+   "where": "src/react/affordances.tsx:203 (AffordanceLayer)",
+   "severity": "low",
+   "scenario": "Scroll a 300px-tall column seam behind two separate x-sticky cells that cover y=100–110 and y=190–230. If those cells are visited in that order, the first clip drops y=0–100 and the second clip leaves y=110–190. The dropped 100px segment is actually the longest uncovered one and should remain grabbable. Reversing the iteration order selects that segment with the same geometry.",
+   "size": "function",
+   "cause": "greedy clipping discards candidates before considering all covers",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1280,
- "reviewAt": "185a78fb9f948a4f7895a0141eeb9c0e0ef1fbd2",
+ "reviewAt": "901abb43d6c674b4184e196cc54da3bf32509563",
  "fixMoves": [
   {
    "run": 2,
@@ -2245,6 +2364,13 @@
    "after": 15,
    "from": "d052751b4055d775da1d12adec38a33aed793366",
    "to": "185a78fb9f948a4f7895a0141eeb9c0e0ef1fbd2",
+   "changed": true
+  },
+  {
+   "run": 94,
+   "after": 15,
+   "from": "185a78fb9f948a4f7895a0141eeb9c0e0ef1fbd2",
+   "to": "56c87e1de73a0184f04f11a93c81706856ee9d56",
    "changed": true
   }
  ],
@@ -2292,6 +2418,24 @@
    "after": 15,
    "from": "e333c46f7d99613950460da76b6d46dcf2e58504",
    "to": "d052751b4055d775da1d12adec38a33aed793366",
+   "changed": false
+  },
+  {
+   "id": "D56",
+   "run": null,
+   "verdict": "fixed",
+   "after": 16,
+   "from": "56c87e1de73a0184f04f11a93c81706856ee9d56",
+   "to": "901abb43d6c674b4184e196cc54da3bf32509563",
+   "changed": true
+  },
+  {
+   "id": "D67",
+   "run": null,
+   "verdict": "fixed",
+   "after": 16,
+   "from": "901abb43d6c674b4184e196cc54da3bf32509563",
+   "to": "901abb43d6c674b4184e196cc54da3bf32509563",
    "changed": false
   }
  ]

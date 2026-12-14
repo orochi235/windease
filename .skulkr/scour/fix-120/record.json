@@ -1,0 +1,95 @@
+{
+ "run": 120,
+ "areas": [
+  {
+   "area": "react.gesture-binding",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 4,
+   "batches": [
+    {
+     "n": 1,
+     "on": "28fd0ed336e2ac665baf2261155dea314aa37ff8",
+     "defects": [
+      {
+       "id": "D90",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D87",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D91",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D90",
+       "verdict": "fixed",
+       "line": "[D90] (scour): fixed 6015d2bbf3 (guided)",
+       "sha": "6015d2bbf3"
+      },
+      {
+       "id": "D87",
+       "verdict": "fixed",
+       "line": "[D87] (scour): fixed 6015d2bbf3 (guided)",
+       "sha": "6015d2bbf3"
+      },
+      {
+       "id": "D91",
+       "verdict": "fixed",
+       "line": "[D91] (scour): fixed 6015d2bbf3 (guided)",
+       "sha": "6015d2bbf3"
+      },
+      {
+       "id": "D88",
+       "verdict": "fixed",
+       "line": "[D88] (scour): fixed 6015d2bbf3 (guided)",
+       "sha": "6015d2bbf3"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour120-react.gesture-binding-b1",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "testFiles": {
+       "failed": 0,
+       "passed": 115,
+       "total": 115
+      },
+      "tip": "5e890e83d1cbe7d49447fd2f7d64edb97bfdf267"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 6.194516666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "28fd0ed336e2ac665baf2261155dea314aa37ff8",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T21:13:40.749Z"
+}
