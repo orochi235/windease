@@ -106,6 +106,16 @@ describe('reveal handle — pointer', () => {
     expect(stateOf(store, SIDE)).toBe('hidden');
   });
 
+  it('checks the latest threshold when releasing without another pointer move', async () => {
+    const { handle } = mount(store, 'side');
+    down(handle);
+    moveTo(handle, 30);
+    expect(armed(handle)).toBe('true');
+    await act(async () => store.updateContainerConfig(asNodeId('root'), { buryThreshold: 48 }));
+    up(document.body, 30);
+    expect(stateOf(store, SIDE)).toBe('hidden');
+  });
+
   it('disarms when dragged back, and then shows nothing', () => {
     const { handle } = mount(store, 'side');
     down(handle);

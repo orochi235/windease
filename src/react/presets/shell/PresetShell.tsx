@@ -8,7 +8,7 @@ import { useDropIntentTarget } from '../../dnd/useDropIntentTarget.js';
 import { useReorderSources } from '../../dnd/useReorderSources.js';
 import { useFocusBinding } from '../../focus/FocusProvider.js';
 import { useFlowGeometry } from '../../focus/useFlowGeometry.js';
-import { useChildren, useFocusedNode, useNodeSelector } from '../../hooks.js';
+import { useFocusedNode, useNodeSelector } from '../../hooks.js';
 import {
   type LayoutInfo,
   LayoutScope,
@@ -89,18 +89,8 @@ export function PresetShell({
   // Start this render's order observations; memoized children keep their entries.
   registry.reset();
 
-  // Subscribe to children so this component re-renders (and the layout
-  // effect re-fires) when imperative siblings appear or disappear.
-  const shellChildren = useChildren(id);
-
-  // The plain path runs no strategy, so there are no placements to publish and
-  // the children have to be measured for the focus registry instead.
-  useFlowGeometry(
-    id,
-    wrapperRef,
-    ownContainer !== undefined && !drop?.hostsLayout,
-    shellChildren.map((c) => String(c.id)).join('|'),
-  );
+  // The plain path lets the browser place its children.
+  useFlowGeometry(id, wrapperRef, ownContainer !== undefined && !drop?.hostsLayout);
 
   // Same roving tab stop `<Container>` gives the children it renders: without
   // it a preset pane cannot take the caret, so nothing can navigate away from

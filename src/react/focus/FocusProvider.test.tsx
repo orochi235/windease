@@ -92,6 +92,52 @@ function tree(store: Store) {
   );
 }
 
+it('adopts React autofocus in an unfocused layout on mount', async () => {
+  const store = makeStore();
+  const { getByRole } = render(
+    <Provider store={store}>
+      <FocusProvider>
+        <div data-node="b">
+          {/* biome-ignore lint/a11y/noAutofocus: the host autofocus is what the test exercises. */}
+          <input autoFocus />
+        </div>
+      </FocusProvider>
+    </Provider>,
+  );
+  expect(document.activeElement).toBe(getByRole('textbox'));
+  await waitFor(() => expect(store.focusedId).toBe(asNodeId('b')));
+});
+
+it('keeps and clears the focused input inside the layout’s shadow root', async () => {
+  const store = makeStore();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shadow = host.attachShadow({ mode: 'open' });
+  const container = document.createElement('div');
+  shadow.append(container);
+  const { unmount } = render(
+    <Provider store={store}>
+      <FocusProvider>
+        <div data-node="b" tabIndex={-1}>
+          <input />
+        </div>
+      </FocusProvider>
+    </Provider>,
+    { container },
+  );
+  try {
+    const input = container.querySelector('input')!;
+    await act(async () => input.focus());
+    await act(async () => store.setMeta(asNodeId('b'), { title: 'Renamed' }));
+    expect(shadow.activeElement).toBe(input);
+    await act(async () => store.blurAll());
+    expect(shadow.activeElement).toBeNull();
+  } finally {
+    unmount();
+    host.remove();
+  }
+});
+
 /** Moving a node reparents its wrapper, which unmounts and remounts it. The
  *  adapter presents from a store subscription, and that runs before React
  *  commits — so the element it looks for may not be there yet. */

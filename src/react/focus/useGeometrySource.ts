@@ -11,6 +11,8 @@ export interface GeometryRegistry {
   /** Publish accumulated writes. No-op when nothing actually moved. */
   commit(): void;
   subscribe(fn: () => void): () => void;
+  registerFlowMeasurement(measure: () => void): () => void;
+  refreshFlowGeometry(): void;
 }
 
 const GeometryContext = createContext<GeometryRegistry | null>(null);
@@ -18,6 +20,7 @@ const GeometryContext = createContext<GeometryRegistry | null>(null);
 function createRegistry(): GeometryRegistry {
   const rects = new Map<string, Rect>();
   const subscribers = new Set<() => void>();
+  const flowMeasurements = new Set<() => void>();
   let published = '';
   return {
     rects,
@@ -30,6 +33,13 @@ function createRegistry(): GeometryRegistry {
     subscribe(fn) {
       subscribers.add(fn);
       return () => subscribers.delete(fn);
+    },
+    registerFlowMeasurement(measure) {
+      flowMeasurements.add(measure);
+      return () => flowMeasurements.delete(measure);
+    },
+    refreshFlowGeometry() {
+      for (const measure of flowMeasurements) measure();
     },
   };
 }

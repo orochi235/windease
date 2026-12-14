@@ -117,6 +117,17 @@ describe('<Workspace>', () => {
     expect(seam.style.height).toBe('400px');
   });
 
+  it('updates the seam name when a root title changes without moving', () => {
+    const store = build();
+    const { getByRole } = mount(store);
+    const seam = getByRole('separator', { name: 'resize Sidebar and Main' });
+    act(() => {
+      store.setMeta(SIDE, { title: 'Explorer' });
+      store.flushNow();
+    });
+    expect(getByRole('separator', { name: 'resize Explorer and Main' })).toBe(seam);
+  });
+
   it('writes an arrow key on the seam to the store and sizes the root from it', () => {
     const store = build();
     const { container } = mount(store);

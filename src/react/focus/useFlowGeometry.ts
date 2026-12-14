@@ -15,13 +15,12 @@ import { useGeometryRegistry } from './useGeometrySource.js';
  * flow counterpart to `usePublishGeometry`. Pass `enabled: false` and it does
  * nothing, so a placed container can call it unconditionally.
  *
- * `childKey` re-observes when the child set changes; it is never read.
+ * Mount changes update observation independently of Store child IDs.
  */
 export function useFlowGeometry(
   nodeId: NodeId,
   elementRef: RefObject<Element | null>,
   enabled: boolean,
-  childKey: string,
   view?: View,
 ): void {
   const registry = useGeometryRegistry();
@@ -64,18 +63,33 @@ export function useFlowGeometry(
     registry.commit();
   }, [elementRef, registry, nodeId, isRoot, viewX, viewY, viewScale]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: childKey re-observes when the child set changes; it is never read.
   useEffect(() => {
     if (!enabled || !registry) return;
     const el = elementRef.current;
     if (!el) return;
-    measure();
     el.addEventListener('scroll', measure, true);
-    const ro = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    const win = el.ownerDocument.defaultView;
+    const ro = win?.ResizeObserver ? new win.ResizeObserver(measure) : undefined;
+    const observed = new Set<Element>();
+    const measureChildren = () => {
+      if (ro) {
+        const children = new Set(el.querySelectorAll('[data-node]'));
+        for (const child of observed) if (!children.has(child)) ro.unobserve(child);
+        for (const child of children) if (!observed.has(child)) ro.observe(child);
+        observed.clear();
+        for (const child of children) observed.add(child);
+      }
+      measure();
+    };
     ro?.observe(el);
-    if (ro) for (const k of el.querySelectorAll('[data-node]')) ro.observe(k);
+    const mutations = win?.MutationObserver ? new win.MutationObserver(measureChildren) : undefined;
+    mutations?.observe(el, { childList: true, subtree: true });
+    measureChildren();
+    const unregister = registry.registerFlowMeasurement(measure);
     return () => {
+      unregister();
       ro?.disconnect();
+      mutations?.disconnect();
       el.removeEventListener('scroll', measure, true);
       for (const [id, rect] of published.current) {
         if (registry.rects.get(id) === rect) registry.rects.delete(id);
@@ -83,7 +97,7 @@ export function useFlowGeometry(
       published.current.clear();
       registry.commit();
     };
-  }, [enabled, registry, childKey, measure, elementRef]);
+  }, [enabled, registry, measure, elementRef]);
 
   // Our own rect is written by whoever places us, whose effects run after
   // ours — so the first measurement composes against an origin that is not

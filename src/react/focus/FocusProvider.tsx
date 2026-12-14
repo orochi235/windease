@@ -21,7 +21,7 @@ import {
 import { DragContext } from '../dnd/DragProvider.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
-import { createDomFocusAdapter, focusWrapper } from './domFocusAdapter.js';
+import { activeElementFor, createDomFocusAdapter, focusWrapper } from './domFocusAdapter.js';
 import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
 
 interface FocusBinding {
@@ -36,6 +36,7 @@ interface FocusBinding {
 }
 
 const FocusBindingContext = createContext<FocusBinding | null>(null);
+const WITHHELD_ROOT = '[data-workspace-state="hidden"], [data-workspace-state="withheld"]';
 
 /**
  * The enclosing {@link FocusProvider}'s binding, or `null` when there is none.
@@ -83,13 +84,13 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const onFocusIn = (e: FocusEvent) => {
+    const focusFrom = (initial: Element | null) => {
       if (applying.current) return;
-      let target = e.target as Element | null;
+      let target = initial;
       while (target) {
         const wrapper = target.closest('[data-node]');
         const raw = wrapper?.getAttribute('data-node');
-        if (!raw || !el.contains(wrapper)) return;
+        if (raw == null || !el.contains(wrapper) || wrapper?.closest(WITHHELD_ROOT)) return;
         const id = asNodeId(raw);
         if (store.canFocus(id)) {
           if (store.focusedId !== id) store.focusNode(id);
@@ -98,6 +99,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         target = wrapper?.parentElement ?? null;
       }
     };
+    const onFocusIn = (event: FocusEvent) => focusFrom(event.target as Element | null);
+    if (store.focusedId === null) focusFrom(activeElementFor(el));
     el.addEventListener('focusin', onFocusIn);
     return () => el.removeEventListener('focusin', onFocusIn);
   }, [store]);
@@ -158,6 +161,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       });
     };
     el.ownerDocument.addEventListener('pointerdown', onPointerDown, true);
+    if (el.contains(activeElementFor(el))) onIn();
     el.addEventListener('focusin', onIn);
     el.addEventListener('focusout', onOut);
     return () => {
@@ -227,13 +231,12 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       const selected = current !== null ? focusWrapper(root, current) : null;
       // Layout previews can briefly omit the source from navigation geometry.
       // Keep its tab stop while its real wrapper is still mounted and visible.
-      const withheld = '[data-workspace-state="hidden"], [data-workspace-state="withheld"]';
       setEntryId(
-        selected && !selected.closest(withheld)
+        selected && !selected.closest(WITHHELD_ROOT)
           ? null
           : (visible.find((id) => {
               const candidate = focusWrapper(root, id);
-              return candidate && !candidate.closest(withheld);
+              return candidate && !candidate.closest(WITHHELD_ROOT);
             }) ?? null),
       );
     };
@@ -271,6 +274,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       // the same arrow would have moved the caret to, in its own parent or in
       // whichever container that node lives in.
       if (onWrapper && arrow && e.shiftKey) {
+        registry?.refreshFlowGeometry();
         const acceptance = {
           strategies,
           ...(drag
@@ -297,15 +301,16 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         else if (e.key === 'End') intent = 'last';
       }
       if (!intent) return;
+      registry?.refreshFlowGeometry();
 
       const to = resolveNavigation({ store, from, intent, geometry, strategies });
-      if (!to) return;
+      if (to === null || focusWrapper(el, to)?.closest(WITHHELD_ROOT)) return;
       e.preventDefault();
       store.focusNode(to);
     };
     el.addEventListener('keydown', onKeyDown);
     return () => el.removeEventListener('keydown', onKeyDown);
-  }, [store, geometry, strategies, drag]);
+  }, [store, geometry, strategies, drag, registry]);
 
   return (
     <FocusBindingContext.Provider value={binding}>

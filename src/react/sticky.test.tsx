@@ -81,6 +81,41 @@ function scrollTo(el: HTMLElement, x: number) {
 const left = (root: HTMLElement, selector: string) =>
   (root.querySelector(selector) as HTMLElement | null)?.style.left;
 
+it('keeps a nearby seam’s padded hit target outside a frozen column', () => {
+  const frozen = asNodeId('frozen');
+  const { container } = render(
+    <AffordanceLayer
+      render
+      store={new Store()}
+      dispatch={() => {}}
+      hitPad={4}
+      keyStep={1}
+      tabStop={false}
+      onActiveChange={() => {}}
+      affordances={[
+        {
+          id: 'gutter',
+          kind: 'resize-x',
+          rect: { x: 51, y: 0, w: 4, h: 200, z: 3 },
+          bounds: {
+            orientation: 'horizontal',
+            valueMin: 10,
+            valueMax: 200,
+            valueNow: 100,
+            atMin: false,
+            atMax: false,
+          },
+        },
+      ]}
+      placements={new Map([[frozen, { x: 0, y: 0, w: 50, h: 200, z: 2 }]])}
+      sticky={new Map([[frozen, { x: 0 }]])}
+    />,
+  );
+  const hit = container.querySelector<HTMLElement>('[data-affordance-hit="gutter"]');
+  expect(hit?.style.left).toBe('50px');
+  expect(hit?.querySelector<HTMLElement>('[data-affordance]')?.style.left).toBe('1px');
+});
+
 it('leaves the exposed seam between two frozen cells', () => {
   const first = asNodeId('first');
   const last = asNodeId('last');

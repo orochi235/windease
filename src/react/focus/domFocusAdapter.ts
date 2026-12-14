@@ -18,6 +18,13 @@ export function focusWrapper(root: HTMLElement, id: NodeId): HTMLElement | null 
   return HTMLElementHere && wrapper instanceof HTMLElementHere ? wrapper : null;
 }
 
+export function activeElementFor(root: HTMLElement): Element | null {
+  const scope = root.getRootNode();
+  return 'activeElement' in scope
+    ? (scope as Document | ShadowRoot).activeElement
+    : root.ownerDocument.activeElement;
+}
+
 /**
  * The DOM implementation of `FocusAdapter`: moves the caret onto the wrapper
  * carrying `data-node`, and hands announcements to a live region the caller
@@ -34,7 +41,7 @@ export function createDomFocusAdapter({
       const el = root.current;
       if (!el) return;
       const HTMLElementHere = el.ownerDocument.defaultView?.HTMLElement;
-      const active = el.ownerDocument.activeElement;
+      const active = activeElementFor(el);
       if (id === null) {
         if (
           HTMLElementHere &&
