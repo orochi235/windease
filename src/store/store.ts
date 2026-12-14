@@ -14,7 +14,14 @@ import {
   systemClock,
 } from '../throttle/index.js';
 import * as container from './container.js';
-import { runStoreCallback, runStructuralChange, type StoreCore, transact } from './core.js';
+import {
+  runStoreCallback,
+  runStructuralChange,
+  runSynchronous,
+  type StoreCore,
+  type SynchronousCallback,
+  transact,
+} from './core.js';
 import { StoreEmitter, type StoreEvents } from './events.js';
 import * as focus from './focus/focus.js';
 import * as lifecycle from './lifecycle.js';
