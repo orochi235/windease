@@ -109,9 +109,8 @@ export function Zone(props: ZoneProps) {
           config: props.config ?? {},
           ...defined(policies),
         },
-        parentId: parentId ?? undefined,
+        ...(parentId === null ? {} : { parentId, placement: props.placement }),
         meta: props.meta,
-        placement: parentId === null ? undefined : props.placement,
         hints: props.hints,
         order: props.order,
       });
