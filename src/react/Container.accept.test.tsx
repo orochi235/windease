@@ -69,7 +69,7 @@ function tree({ store, capture, acceptPolicy }: TreeProps) {
           <CaptureController into={capture} />
           <Container
             parentId={Z}
-            chrome={{}}
+            chrome={() => null}
             viewport={{ w: 200, h: 100 }}
             {...(acceptPolicy ? { acceptPolicy } : {})}
           />
@@ -194,7 +194,7 @@ function Scrolling({ edgeScroll }: { edgeScroll?: EdgeScrollOptions }) {
     <div ref={scrollRef} data-testid="scroller">
       <Container
         parentId={Z}
-        chrome={{}}
+        chrome={() => null}
         viewport={{ w: 200, h: 100 }}
         scrollRef={scrollRef}
         {...(edgeScroll ? { edgeScroll } : {})}

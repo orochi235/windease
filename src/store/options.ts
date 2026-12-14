@@ -37,6 +37,12 @@ export interface UnregisterOptions extends MutateOptions {
   rehome?: NodeId;
 }
 
+/** Binding-owned descendants to remove inside a rehome transaction. */
+export const DESTROY_BEFORE_REHOME = Symbol('destroyBeforeRehome');
+export type BindingRehomeOptions = UnregisterOptions & {
+  [DESTROY_BEFORE_REHOME]?: readonly NodeId[];
+};
+
 /** How a turn is eased. `t` and the return are both 0…1. */
 export type Ease = (t: number) => number;
 

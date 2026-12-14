@@ -30,7 +30,7 @@ function row(store: Store, w: number) {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
-        <Container parentId={z} chrome={{}} viewport={{ w, h: 100 }} settleMs={200} />
+        <Container parentId={z} chrome={() => null} viewport={{ w, h: 100 }} settleMs={200} />
       </StrategyRegistryProvider>
     </Provider>
   );

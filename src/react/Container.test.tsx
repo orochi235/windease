@@ -1,6 +1,7 @@
 import { act, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, gridStrategy, Store, stripStrategy } from '../index.js';
+import { GeometryProvider, useGeometryRegistry } from './focus/useGeometrySource.js';
 import { type ChromeMap, Container, Panel } from './index.js';
 import { useLayoutContext } from './LayoutContext.js';
 import { Provider } from './Provider.js';
@@ -65,6 +66,30 @@ it('draws an overlay without chrome inside its own layout scope', () => {
 });
 
 describe('Container — overlay callback', () => {
+  it('keeps inline overlay content mounted through parent renders', () => {
+    const store = makeGridStore();
+    const tree = (label: string) =>
+      withProviders(
+        store,
+        { grid: gridStrategy },
+        <Container
+          parentId={asNodeId('z')}
+          viewport={{ w: 200, h: 100 }}
+          overlay={() => <input aria-label={label} />}
+        />,
+      );
+    const { getByRole, rerender } = render(tree('initial'));
+    const editor = getByRole('textbox') as HTMLInputElement;
+    editor.value = 'draft';
+    editor.focus();
+
+    rerender(tree('updated'));
+
+    expect(getByRole('textbox', { name: 'updated' })).toBe(editor);
+    expect(editor.value).toBe('draft');
+    expect(document.activeElement).toBe(editor);
+  });
+
   it('overlay function receives live layout (placements + viewport)', () => {
     const store = makeGridStore();
     let captured: { placementsCount?: number; w?: number | undefined; h?: number | undefined } = {};
@@ -283,3 +308,34 @@ describe('Container declarative children', () => {
     expect(store.getNode(asNodeId('nested'))?.membership?.parentId).toBe('z');
   });
 });
+
+it.each([false, true])(
+  'omits a pane with no matching chrome from focus and geometry (flow: %s)',
+  (flow) => {
+    const store = makeGridStore();
+    const missing = asNodeId('a');
+    const editor = asNodeId('b');
+    store.setKind(missing, 'preview');
+    if (flow) store.setHints(asNodeId('z'), { render: 'flow' });
+    let read!: ReturnType<typeof useGeometryRegistry>;
+    function Probe() {
+      read = useGeometryRegistry();
+      return null;
+    }
+    const { container } = render(
+      withProviders(
+        store,
+        { grid: gridStrategy },
+        <GeometryProvider>
+          <Container parentId={asNodeId('z')} viewport={{ w: 200, h: 100 }} chrome={PANEL_CHROME} />
+          <Probe />
+        </GeometryProvider>,
+      ),
+    );
+
+    expect(container.querySelector('[data-node="a"]')).toBeNull();
+    expect(container.querySelector('[data-node="b"]')).not.toBeNull();
+    expect(read?.rects.has(missing)).toBe(false);
+    if (!flow) expect(read?.rects.has(editor)).toBe(true);
+  },
+);

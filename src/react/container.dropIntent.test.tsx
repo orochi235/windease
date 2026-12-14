@@ -60,7 +60,7 @@ function tree({ store, capture, splitOnDrop, stackOnDrop, splitPreview, dropInte
           <CaptureController into={capture} />
           <Container
             parentId={Z}
-            chrome={{}}
+            chrome={() => null}
             viewport={{ w: 200, h: 100 }}
             {...(splitOnDrop !== undefined ? { splitOnDrop } : {})}
             {...(stackOnDrop !== undefined ? { stackOnDrop } : {})}

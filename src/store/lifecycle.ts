@@ -22,7 +22,7 @@ import {
 import { observeFocus, restoreFocus } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
 import { clampPins, coalesceParent, fallback, markPopulating, showArrival } from './move/settle.js';
-import type { MutateOptions, UnregisterOptions } from './options.js';
+import { type BindingRehomeOptions, DESTROY_BEFORE_REHOME, type MutateOptions } from './options.js';
 
 export function registerNode(c: StoreCore, node: Node): void {
   if (node.membership && 'pinned' in node.membership.placement) {
@@ -112,10 +112,15 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
   scheduleNotify(c);
 }
 
-export function unregisterNode(c: StoreCore, id: NodeId, opts?: UnregisterOptions): void {
+export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOptions): void {
   const node = requireNode(c, id);
   const rehome = opts?.rehome;
-  const kids = rehome === undefined ? [] : [...(node.container?.childOrder ?? [])];
+  const remove = rehome === undefined ? undefined : opts?.[DESTROY_BEFORE_REHOME];
+  const removed = new Set(remove);
+  const kids =
+    rehome === undefined
+      ? []
+      : (node.container?.childOrder ?? []).filter((kid) => !removed.has(kid));
   if (rehome !== undefined) assertRehome(c, id, rehome, kids, opts);
   // Rehomed children leave before the cascade, so only the node itself can block.
   const assertDestroyAllowed = () => {
@@ -129,6 +134,13 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: UnregisterOption
   const wasIn = node.membership?.parentId;
   c.store.transact(() => {
     assertDestroyAllowed();
+    // Remove bindings that are unmounting before the remaining panes move.
+    // A separate public unregister here could auto-unsplit their parent,
+    // lifting a survivor into the wrong container before the rehome.
+    for (const child of remove ?? []) {
+      const doomed = c.nodes.get(child);
+      if (doomed && isDescendantOf(c, child, id)) unregisterNodeInner(c, child, doomed);
+    }
     if (rehome !== undefined && kids.length > 0) {
       trace('store', `rehome: ${kids.length} children of ${id} → ${rehome}`);
       c.store.moveNodes(kids, rehome, undefined, opts);

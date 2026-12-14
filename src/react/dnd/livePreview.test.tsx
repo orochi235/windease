@@ -371,7 +371,7 @@ it('reports the tab the stack lays out during a same-stack insert preview', asyn
           <Container
             parentId={parent}
             viewport={{ w: 200, h: 100 }}
-            chrome={{}}
+            chrome={() => null}
             overlay={<Selection />}
             dropIntent={() => ({ kind: 'insert', index: 0 })}
           />
