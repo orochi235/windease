@@ -1,0 +1,205 @@
+{
+ "run": 65,
+ "areas": [
+  {
+   "area": "core.view-workspace",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 12,
+   "batches": [
+    {
+     "n": 1,
+     "on": "607fd5aebf3909ddb180d760ed87860cb56b6a05",
+     "defects": [
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx",
+        "src/react/RevealHandle.tsx",
+        "src/dnd/DragController.ts",
+        "src/react/dnd/useDropIntentTarget.ts",
+        "src/react/dnd/useDropPreview.ts",
+        "src/container-host/dom.ts",
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/events.ts"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/trace.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] (scour): fixed e999584d8e (guided)",
+       "sha": "e999584d8e"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] (scour): fixed e999584d8e (guided)",
+       "sha": "e999584d8e"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] (scour): fixed e999584d8e (guided)",
+       "sha": "e999584d8e"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] (scour): fixed e999584d8e (guided)",
+       "sha": "e999584d8e"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] (scour): fixed e999584d8e (guided)",
+       "sha": "e999584d8e"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] (scour): fixed e999584d8e (guided)",
+       "sha": "e999584d8e"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] (scour): fixed e999584d8e (guided)",
+       "sha": "e999584d8e"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] (scour): fixed e999584d8e (guided)",
+       "sha": "e999584d8e"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] (scour): fixed e999584d8e (guided)",
+       "sha": "e999584d8e"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] (scour): fixed e999584d8e (guided)",
+       "sha": "e999584d8e"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] (scour): fixed e999584d8e (guided)",
+       "sha": "e999584d8e"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] (scour): fixed e999584d8e (guided)",
+       "sha": "e999584d8e"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour65-core.view-workspace-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "testFiles": {
+       "failed": 0,
+       "passed": 224,
+       "total": 224
+      },
+      "tip": "c00b17c59b8cc654644c9b22b69bb6206a073841"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 5.365716666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "607fd5aebf3909ddb180d760ed87860cb56b6a05",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T19:33:36.107Z"
+}
