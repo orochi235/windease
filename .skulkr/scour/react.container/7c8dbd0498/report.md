@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.container` (6 files, 1347 lines) at th
 `7c8dbd0498`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.28, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.16. `skulkr scour report react.container` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.29, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.15. `skulkr scour report react.container` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -25,6 +25,8 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   8 | codex  |        5 |   3 |       49 |  27 |  11 |       78.0 |   29.0 |    27.5% | $0.57 |    $0.08 |     2.4 |
 |   9 | codex  |        8 |   1 |       50 |  23 |  15 |       65.7 |   15.7 |    20.6% | $0.52 |    $0.09 |     2.2 |
 |  10 | codex  |        9 |   3 |       53 |  25 |  14 |       73.1 |   20.1 |    21.2% | $0.60 |    $0.10 |     2.9 |
+|  11 | codex  |        8 |   6 |       59 |  31 |  14 |       90.2 |   31.2 |    25.2% | $0.64 |    $0.10 |     3.3 |
+|  12 | codex  |        4 |   1 |       60 |  31 |  15 |       89.4 |   29.4 |    24.4% | $0.58 |    $0.11 |     3.3 |
 
 ## Estimates
 
@@ -33,8 +35,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       19 |       35.1 |   16.1 |    26.9% |       – |
-| all sources | Chao2     |        10 |       53 |       10.0 |   20.1 |    21.2% |       – |
+| codex       | Chao2     |         2 |        9 |       12.0 |    3.0 |    25.0% |       – |
+| all sources | Chao2     |        12 |       60 |       12.0 |   29.4 |    24.4% |       – |
 
 ## Defects
 
@@ -52,7 +54,7 @@ Each source's column counts the occasions that found the defect.
 | D8  | Declarative Container accepts layout and gesture props it discards                                                                                              | src/react/Container.tsx:260 (Container)                               |     1 |     3 | medium   |
 | D9  | Escape leaves the canceled drag holding pointer capture                                                                                                         | src/react/AffordanceHandle.tsx:228 (AffordanceHandle)                 |     1 |     1 | low      |
 | D10 | Releasing an armed seam can throw after the target is locked                                                                                                    | src/react/AffordanceHandle.tsx:81 (AffordanceHandle)                  |     1 |     3 | medium   |
-| D11 | Memoized JSX children disappear from sibling-order reconciliation                                                                                               | src/react/ParentContext.tsx:64 (useChildRegistry)                     |     1 |    10 | medium   |
+| D11 | Memoized JSX children disappear from sibling-order reconciliation                                                                                               | src/react/ParentContext.tsx:64 (useChildRegistry)                     |     1 |    12 | medium   |
 | D12 | Isolated child renders accumulate duplicate registry entries indefinitely                                                                                       | src/react/ParentContext.tsx:57 (useChildRegistry)                     |     1 |     4 | medium   |
 | D13 | A second Provider over the same store can take over a live sibling's node                                                                                       | src/react/Provider.tsx:41 (Provider)                                  |     1 |     2 | medium   |
 | D14 | NodeRenderer does not mount nested strategies as the concepts guide promises                                                                                    | src/react/NodeRenderer.tsx:66 (NodeRenderer)                          |     1 |     1 | medium   |
@@ -89,9 +91,16 @@ Each source's column counts the occasions that found the defect.
 | D45 | When a scrolled sticky seam hides a pane, the pre-drag sizes are not restored                                                                                   | src/react/AffordanceHandle.tsx:91 (AffordanceHandle)                  |     7 |     1 | medium   |
 | D46 | Fit without a designed viewport still clips the container and discards its view                                                                                 | src/react/Container.tsx:459 (StoreContainer)                          |     7 |     1 | low      |
 | D47 | After fit is toggled, flow geometry keeps observing the old, detached box instead of the new one                                                                | src/react/Container.tsx:458 (StoreContainer)                          |     8 |     1 | medium   |
-| D48 | A seam commit can still close a pane after its parent is locked against arrangement                                                                             | src/react/AffordanceHandle.tsx:100 (AffordanceHandle commit callback) |     8 |     3 | medium   |
+| D48 | A seam commit can still close a pane after its parent is locked against arrangement                                                                             | src/react/AffordanceHandle.tsx:100 (AffordanceHandle commit callback) |     8 |     5 | medium   |
 | D49 | During a resize in a portaled iframe, Escape never reaches the cancel listener because the listener is bound to the wrong document, so the drag is not canceled | src/react/AffordanceHandle.tsx:313 (AffordanceHandle)                 |     8 |     2 | medium   |
 | D50 | When a child unregisters, the registry's forget does not re-render a stable Zone, so the Zone keeps the removed child's ID until something else makes it render | src/react/ParentContext.tsx:56 (useChildRegistry.forget)              |     9 |     1 | low      |
 | D51 | A fast pointer push past a seam's floor can skip arming the bury, so the pane is not buried                                                                     | src/react/AffordanceHandle.tsx:133 (AffordanceHandle.advanceBury)     |    10 |     1 | medium   |
 | D52 | A seam drag ignores motion delivered with the pointerup event, so the final movement is lost                                                                    | src/react/AffordanceHandle.tsx:269 (AffordanceHandle.onPointerUp)     |    10 |     1 | medium   |
 | D53 | Switching a pane to content sizing remounts it, which discards its local UI state                                                                               | src/react/Container.tsx:595 (StoreContainer)                          |    10 |     1 | medium   |
+| D54 | An inline chrome callback is treated as a new component type on each host re-render, so every pane remounts                                                     | src/react/NodeRenderer.tsx:73 (NodeRenderer)                          |    11 |     1 | medium   |
+| D55 | When Root's store is replaced by one with matching node IDs, the keyed chrome is reused and carries the old store's component state                             | src/react/NodeRenderer.tsx:99 (RootList)                              |    11 |     1 | medium   |
+| D56 | A directly mounted Container keeps rendering and accepting drops after its node is hidden                                                                       | src/react/Container.tsx:522 (StoreContainer)                          |    11 |     1 | medium   |
+| D57 | Switching between flow and placed layout remounts pane chrome, which discards its local state                                                                   | src/react/Container.tsx:550 (StoreContainer)                          |    11 |     1 | medium   |
+| D58 | An unfitted Container inserts an extra DOM ancestor, which breaks existing direct-child CSS selectors                                                           | src/react/Container.tsx:463 (StoreContainer)                          |    11 |     1 | medium   |
+| D59 | The flow split shade stays at stale geometry after CSS moves a flow pane                                                                                        | src/react/Container.tsx:319 (FlowSplitPreview)                        |    11 |     2 | low      |
+| D60 | A CSS flow container still cedes drops as if it rendered a stack body                                                                                           | src/react/Container.tsx:419 (StoreContainer)                          |    12 |     1 | medium   |

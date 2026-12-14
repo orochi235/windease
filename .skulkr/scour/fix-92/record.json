@@ -1,0 +1,108 @@
+{
+ "run": 92,
+ "areas": [
+  {
+   "area": "react.container",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 5,
+   "batches": [
+    {
+     "n": 1,
+     "on": "86631209591ef5a297017946592932ac9779a25f",
+     "defects": [
+      {
+       "id": "D59",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D56",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D57",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D60",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D55",
+       "recurrent": false,
+       "files": [
+        "src/react/NodeRenderer.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D59",
+       "verdict": "fixed",
+       "line": "[D59] (scour): fixed 713e311658 (guided)",
+       "sha": "713e311658"
+      },
+      {
+       "id": "D56",
+       "verdict": "fixed",
+       "line": "[D56] (scour): fixed 713e311658 (guided)",
+       "sha": "713e311658"
+      },
+      {
+       "id": "D57",
+       "verdict": "fixed",
+       "line": "[D57] (scour): fixed 713e311658 (guided)",
+       "sha": "713e311658"
+      },
+      {
+       "id": "D60",
+       "verdict": "fixed",
+       "line": "[D60] (scour): fixed 713e311658 (guided)",
+       "sha": "713e311658"
+      },
+      {
+       "id": "D55",
+       "verdict": "fixed",
+       "line": "[D55] (scour): fixed 713e311658 (guided)",
+       "sha": "713e311658"
+      }
+     ],
+     "commits": 32,
+     "branch": "scour92-react.container-b1",
+     "verify": {
+      "ok": true,
+      "files": 7,
+      "testFiles": {
+       "failed": 0,
+       "passed": 61,
+       "total": 61
+      },
+      "tip": "9ed010b141ffbaee88e94824835baebb8cb13a8b"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 5.52005,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "86631209591ef5a297017946592932ac9779a25f",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:25:56.418Z"
+}

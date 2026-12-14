@@ -118,6 +118,28 @@
    "at": "2026-12-14T18:35:30.917Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.6448881,
+   "minutes": 3.3272,
+   "at": "2026-12-14T20:22:02.747Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5779965,
+   "minutes": 3.2727166666666667,
+   "at": "2026-12-14T20:25:19.538Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -375,7 +397,9 @@
     7,
     8,
     9,
-    10
+    10,
+    11,
+    12
    ],
    "sources": {
     "codex": [
@@ -388,7 +412,9 @@
      7,
      8,
      9,
-     10
+     10,
+     11,
+     12
     ]
    }
   },
@@ -1239,13 +1265,17 @@
    "sightings": [
     8,
     9,
-    10
+    10,
+    11,
+    12
    ],
    "sources": {
     "codex": [
      8,
      9,
-     10
+     10,
+     11,
+     12
     ]
    }
   },
@@ -1358,12 +1388,150 @@
      10
     ]
    }
+  },
+  {
+   "id": "D54",
+   "claim": "An inline chrome callback is treated as a new component type on each host re-render, so every pane remounts",
+   "where": "src/react/NodeRenderer.tsx:73 (NodeRenderer)",
+   "severity": "medium",
+   "scenario": "Pass chrome={({ node }) => <Editor id={node.id} />} to Container, edit a field in Editor, then update unrelated state in the component that supplies chrome → the fresh callback becomes a different React component type, replacing the editor and losing local state, focus, and uncontrolled input. The public callback form previously kept the returned Editor mounted for the same node.",
+   "size": "design",
+   "cause": "callback identity is used as the rendered component type",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "When Root's store is replaced by one with matching node IDs, the keyed chrome is reused and carries the old store's component state",
+   "where": "src/react/NodeRenderer.tsx:99 (RootList)",
+   "severity": "medium",
+   "scenario": "Render Root for two open documents in turn, both with a node ID 'editor' and the same ChromeHandler component. An editor's local draft or uncontrolled input in the first document survives the switch and appears in the second document → replacing a document store should mount that document's chrome even when its IDs match.",
+   "size": "function",
+   "cause": "subtree reconciliation keys only on node IDs across stores",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A directly mounted Container keeps rendering and accepting drops after its node is hidden",
+   "where": "src/react/Container.tsx:522 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Mount a store-driven Container directly for a visible root containing visible panels, then call store.hideNode(root) while keeping the Container mounted → the root still has its container capability, its children keep their own visible lifecycle, and StoreContainer keeps rendering them and registering the root as a drop target. Hiding the root should hide its subtree and remove its interactive target.",
+   "size": "function",
+   "cause": "root lifecycle is absent from the rendering and target gates",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "Switching between flow and placed layout remounts pane chrome, which discards its local state",
+   "where": "src/react/Container.tsx:550 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Mount a visible panel with an uncontrolled input in a Container whose root has hints.render set to 'flow', then clear that hint to enable its registered strategy → the same keyed pane changes from a direct NodeRenderer child to MeasuredContent wrapping NodeRenderer, so the input loses its value and focus. The pane still exists and is placed in both modes.",
+   "size": "function",
+   "cause": "flow and placed branches give chrome different ancestor component types",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "An unfitted Container inserts an extra DOM ancestor, which breaks existing direct-child CSS selectors",
+   "where": "src/react/Container.tsx:463 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Style an unfitted Container with a selector such as .dashboard > .dashboard-grid, where dashboard-grid is the Container className → the added display: contents frame leaves layout boxes transparent but breaks the selector, dropping the grid's styles after upgrade. The documented wrapper migration covers Zone child wrappers rather than this new Container ancestor.",
+   "size": "design",
+   "cause": "the fit frame is always a DOM element",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "The flow split shade stays at stale geometry after CSS moves a flow pane",
+   "where": "src/react/Container.tsx:319 (FlowSplitPreview)",
+   "severity": "low",
+   "scenario": "With a fixed-viewport flow Container and an active split preview, leave the pointer still while a CSS grid track animates or a media query changes the onto-pane's size. The split shade retains the last measured rect until a React commit, even though the pane has moved or resized. It should track the pane's current half throughout the hover.",
+   "size": "function",
+   "cause": "DOM geometry is sampled only on React commits",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "A CSS flow container still cedes drops as if it rendered a stack body",
+   "where": "src/react/Container.tsx:419 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Switch a nested stack to `hints.render: 'flow'` while keeping its configured strategy, then drag over the edge of one of its now-visible CSS-arranged panes. If the enclosing target resolves a split at that point, the inner target hands the drop to the ancestor. The registration still reports `strategyId: 'stack'`, so the hit-test mistakes any child rectangle for a stack body even though this container is in flow mode.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "line",
+   "cause": "stack-specific hit-testing uses the configured strategy even in flow mode",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1347,
- "reviewAt": "9fd38f60c9f42044f7874edc32d5ce73fe538eb6",
+ "reviewAt": "86631209591ef5a297017946592932ac9779a25f",
  "fixMoves": [
   {
    "run": 11,
@@ -1377,6 +1545,13 @@
    "after": 5,
    "from": "c3840dfb6e6e7dba633eac36309716c1ab2c7899",
    "to": "5860a6127cbbf80470be5cf83d24db35027ad8b8",
+   "changed": true
+  },
+  {
+   "run": 57,
+   "after": 10,
+   "from": "9fd38f60c9f42044f7874edc32d5ce73fe538eb6",
+   "to": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
    "changed": true
   }
  ],
@@ -1397,6 +1572,15 @@
    "after": 10,
    "from": "5860a6127cbbf80470be5cf83d24db35027ad8b8",
    "to": "9fd38f60c9f42044f7874edc32d5ce73fe538eb6",
+   "changed": false
+  },
+  {
+   "id": "D48",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
+   "to": "86631209591ef5a297017946592932ac9779a25f",
    "changed": false
   }
  ]
