@@ -56,10 +56,11 @@ Record each `fix`/`dismiss`/`fixed` line with `node $S scour rule <area> <ids…
 with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
 fix, say "batch with <area> Dn" in its why.
 
-Seven rounds are done. The seventh (2026-12-14) ruled 15 defects and dismissed two `react.presets` repeats
+Eight rounds are done. The eighth (2026-12-14) ruled 21; Mike ruled `cols: 0` an invalid value (additive
+`ConfigFieldSpec` form), projected icons undraggable in an inner desktop, and strip admission by preferred size.
+The seventh (2026-12-14) ruled 15 defects and dismissed two `react.presets` repeats
 (D24 of D2, D51 of D3) left by the carry. Mike ruled dnd_2 D38: a controlled drop's `ChildOrderChange` gains an
-optional flag telling the host to clear the dragged child's cell (additive). Next round: whatever delves have filed
-since (dnd_2, layout.column-desktop, layout.desktop, and layout.strip had new defects when the seventh ended). A `$C`-style unquoted flag variable doesn't split in zsh, so
+optional flag telling the host to clear the dragged child's cell (additive). Next round: whatever delves have filed since. A `$C`-style unquoted flag variable doesn't split in zsh, so
 pass `--config .skulkr/config.mjs` literally.
 
 ## Decided in conversation, not in the code
