@@ -159,19 +159,7 @@ export function Zone(props: ZoneProps) {
   useForceRerenderOnLockChange(store, store.getNode(id)?.membership?.parentId);
   // Read the parent's scope here, before the shell provides its own.
   const measure = useMeasure(id, useLayoutContext());
-  const initialStrategy = store.getNodeTruth(id) ? undefined : props.strategyId;
-  const preparesLayout =
-    props.hints?.render !== 'flow' &&
-    initialStrategy !== undefined &&
-    registry?.has(initialStrategy) === true;
-  return (
-    <ZoneShell
-      {...props}
-      id={id}
-      measure={measure}
-      placesChildren={canProvideLayout || preparesLayout}
-    />
-  );
+  return <ZoneShell {...props} id={id} measure={measure} placesChildren={canProvideLayout} />;
 }
 
 export function composeZoneStyle(props: ZoneProps): CSSProperties {
