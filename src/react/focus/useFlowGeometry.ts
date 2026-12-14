@@ -3,7 +3,7 @@ import { childRectsForContainer } from '../../dnd/insertionIndex.js';
 import { elementScale, type NodeId, type Rect, type View } from '../../index.js';
 import { useNode } from '../hooks.js';
 import { useElementBinding } from '../useContainerLayout.js';
-import { useGeometryRegistry } from './useGeometrySource.js';
+import { registerElementMeasurement, useGeometryRegistry } from './useGeometrySource.js';
 
 /**
  * Report the children of a container the browser arranged, for the focus
@@ -105,7 +105,7 @@ export function useFlowGeometry(
         subtree: true,
       });
       measureChildren();
-      const unregister = registry.registerFlowMeasurement(measure);
+      const unregister = registerElementMeasurement(registry, el, measure);
       return () => {
         unregister();
         ro?.disconnect();
