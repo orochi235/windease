@@ -104,6 +104,69 @@ describe('preset geometry', () => {
     expect(geometry.rectOf(B)).toEqual({ x: 40, y: 110, z: 0, w: 100, h: 100 });
   });
 
+  it('includes a nested Zone’s measured inset and its padding edge', () => {
+    const inner = asNodeId('margin-zone');
+    stubRects({
+      decl: { x: 40, y: 10, w: 200, h: 100 },
+      'margin-zone': { x: 80, y: 10, w: 120, h: 100 },
+    });
+    let geometry!: GeometrySource;
+    render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <Zone id={asNodeId('decl')} strategyId="strip" viewport={{ w: 200, h: 100 }}>
+              <Zone
+                id={inner}
+                strategyId="strip"
+                viewport={{ w: 120, h: 100 }}
+                style={{ marginLeft: 40, borderLeft: '3px solid' }}
+              >
+                <Panel id={A} />
+              </Zone>
+            </Zone>
+            <Probe
+              onSource={(source) => {
+                geometry = source;
+              }}
+            />
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    expect(geometry.rectOf(A)?.x).toBe(83);
+  });
+
+  it('uses an already translated DOM origin under a flow Zone', () => {
+    const inner = asNodeId('panned-zone');
+    stubRects({ 'panned-zone': { x: 80, y: 10, w: 120, h: 100 } });
+    let geometry!: GeometrySource;
+    render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <Zone hints={{ render: 'flow' }}>
+              <Zone
+                id={inner}
+                strategyId="strip"
+                viewport={{ w: 120, h: 100 }}
+                view={{ x: 40, y: 0, scale: 1 }}
+              >
+                <Panel id={A} />
+              </Zone>
+            </Zone>
+            <Probe
+              onSource={(source) => {
+                geometry = source;
+              }}
+            />
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    expect(geometry.rectOf(A)?.x).toBe(80);
+  });
+
   it('gives the first preset pane the tab stop, so a keyboard user can enter', () => {
     const { container } = mount({ focus: true });
     expect(container.querySelector(`[data-node="${A}"]`)?.getAttribute('tabindex')).toBe('0');

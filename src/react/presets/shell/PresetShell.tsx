@@ -230,6 +230,7 @@ export function PresetShell({
               id={id}
               widthByContent={measure.widthByContent}
               observe={measure.observe}
+              includeChrome
             >
               {content}
             </MeasuredContent>

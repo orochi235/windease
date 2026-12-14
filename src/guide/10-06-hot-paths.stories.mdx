@@ -21,15 +21,17 @@ acceptPolicy: ({ items }) => items.some(expensiveCheck) // not
 
 The same applies to `strategy.canAccept`, which it overrides.
 
-## `useNodeSelector`'s selector runs on every notification
+## `useNodeSelector` reads a stable snapshot
 
 ```tsx
 useNodeSelector(id, (n) => n.meta?.title);        // stable — fine
-useNodeSelector(id, (n) => ({ ...n.meta }));      // fresh object every call
+useNodeSelector(id, (n) => n.meta);               // stable until metadata changes
 ```
 
-A selector returning a fresh object or array re-renders on every mutation
-*anywhere in the tree*. Return a primitive, or the same reference.
+React reads the selector more than once, including before the store changes.
+A selector such as `(n) => ({ ...n.meta })` returns a different snapshot every
+time and can cause a maximum-update-depth error. Return a primitive or a
+reference that stays the same while the selected data stays the same.
 
 ## `useDragState` re-renders on every hover sample
 

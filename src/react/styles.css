@@ -212,6 +212,7 @@
 
 .windease-measure.windease-measure--w {
   width: max-content;
+  flex-shrink: 0;
 }
 
 /*

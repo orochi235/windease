@@ -17,18 +17,20 @@ export function MeasuredContent({
   widthByContent,
   observe,
   children,
+  includeChrome = false,
 }: {
   id: NodeId;
   widthByContent: boolean;
   observe: ContainerLayout['observeNatural'] | undefined;
   children: ReactNode;
+  includeChrome?: boolean;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el || !observe) return;
-    return observe(id, el);
-  }, [observe, id]);
+    return observe(id, el, includeChrome ? (el.parentElement ?? undefined) : undefined);
+  }, [observe, id, includeChrome]);
   return (
     <div
       ref={ref}
