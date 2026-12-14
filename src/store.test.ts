@@ -347,6 +347,32 @@ describe('Store — moveNode', () => {
 });
 
 describe('Store — reorder + pinned slots', () => {
+  it.each(['reorderInParent', 'moveNode', 'moveNodes'] as const)(
+    '%s returns the pane to automatic grid placement even in the same slot',
+    (operation) => {
+      const s = fresh();
+      const z = id('grid');
+      const a = id('a');
+      s.registerNode(createNode({ id: z, container: { strategyId: 'grid', config: {} } }));
+      s.registerNode(createNode({ id: a, parentId: z, placement: { cell: { col: 2, row: 0 } } }));
+      if (operation === 'reorderInParent') s.reorderInParent(a, 0);
+      else if (operation === 'moveNode') s.moveNode(a, z, 0);
+      else s.moveNodes([a], z, 0);
+      expect(s.getNodeTruth(a)?.membership?.placement?.cell).toBeUndefined();
+      expect(s.getContainerView(z)?.childOrder).toEqual([a]);
+    },
+  );
+
+  it('replaces an array config instead of merging it like a record', () => {
+    const s = fresh();
+    const z = id('array-config');
+    s.registerNode(
+      createNode({ id: z, container: { strategyId: 'custom', config: [100, 150, 200] } }),
+    );
+    s.updateContainerConfig(z, [120, 180]);
+    expect(s.getContainerView(z)?.config).toEqual([120, 180]);
+  });
+
   it('reorderInParent emits node.reordered with from/to indices', () => {
     const s = fresh();
     s.registerNode(

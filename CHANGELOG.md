@@ -42,6 +42,12 @@ section below.
 - Grid resize handles respect track floors, keep placed panes in view, and
   follow the pointer in grids with centered or end-aligned tracks. Sticky
   pane handles stay with their panes during scrolling.
+- Stacks and splits inherit the target's grid cell and preserve neighboring
+  pins. They refuse moves that would dissolve the target. Reordering a pane
+  releases its explicit cell even when the child order stays the same.
+- Removing siblings preserves pins whose slots still exist, and direct
+  reorders announce pin changes. An arrange lock also guards pinning policy.
+- Array-shaped strategy configs are replaced as arrays.
 
 ### Changed
 

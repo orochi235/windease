@@ -1429,6 +1429,9 @@ tabbed stack: `stackStrategy` shows the active child and withholds the rest, and
 inheriting its placement, holding both. It carries `autoUnsplit`, so dragging
 the last tab out dissolves it again and lifts the survivor.
 
+The `config` option to `store.stackNodes` seeds a new stack. Appending a tab to
+an existing stack keeps that stack's configuration.
+
 The tab strip is yours to draw. `useStack(containerId)` gives you the model:
 
 ```tsx
