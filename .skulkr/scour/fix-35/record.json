@@ -1,0 +1,88 @@
+{
+ "run": 35,
+ "areas": [
+  {
+   "area": "react.workspace-focus",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 3,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f16510e0f2baee7b8cd9c9cbbee446dec1ffff26",
+     "defects": [
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts",
+        "src/react/Provider.tsx"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts",
+        "src/react/Provider.tsx"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/react/useContainerLayout.ts",
+        "src/react/Container.tsx",
+        "src/react/presets.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] (scour): fixed 2363888d01 (guided)",
+       "sha": "2363888d01"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] (scour): fixed 2363888d01 (guided)",
+       "sha": "2363888d01"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] (scour): fixed 2363888d01 (guided)",
+       "sha": "2363888d01"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour35-react.workspace-focus-b1",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "testFiles": {
+       "failed": 0,
+       "passed": 46,
+       "total": 46
+      },
+      "tip": "3ba825178f583f7778758d5e315329a1e0fe7ef4"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 23.31445,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "f16510e0f2baee7b8cd9c9cbbee446dec1ffff26",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T06:25:18.795Z",
+ "stopped": true,
+ "relanded": "2026-12-14T06:48:37.919Z"
+}
