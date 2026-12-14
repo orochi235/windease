@@ -88,3 +88,16 @@ export function placeRunRespectingPins(
   }
   return result as NodeId[];
 }
+
+/** Keep surviving pins in their slots when possible, preserving their relative order. */
+export function preservePinsAfterRemoval(order: NodeId[], pinnedIndexOf: PinnedIndexOf): NodeId[] {
+  const pinned = order.flatMap((id) => {
+    const index = pinnedIndexOf(id);
+    return index === null ? [] : [{ id, index }];
+  });
+  if (pinned.length === 0) return order;
+  const positions = new Map(
+    pinned.map(({ id, index }, at) => [id, Math.min(index, order.length - pinned.length + at)]),
+  );
+  return placeRunRespectingPins(order, [], 0, (id) => positions.get(id) ?? null);
+}

@@ -41,6 +41,7 @@ export class DragEngine {
   private readonly world: DropWorld;
   private readonly makers: GroupMakers;
   private autoScrolling = false;
+  private scrollTargetId: NodeId | undefined;
 
   constructor(
     private readonly store: Store,
@@ -214,19 +215,42 @@ export class DragEngine {
   }
 
   private sample(x: number, y: number, scrolling = true): void {
-    if (!this.active) return;
-    // Cursor always updates, regardless of hover target. The ghost overlay
-    // follows the cursor even when over no drop target.
-    const hit = hitTargetAt(this.world, x, y, (id) => this.shut(id));
-    if (!hit) {
-      this.gesture?.offer(null);
-      this.setHover(null, { x, y });
-      return;
+    const gesture = this.gesture;
+    if (!this.active || !gesture) return;
+    const point = { x, y };
+    const hitAtPoint = () => hitTargetAt(this.world, x, y, (id) => this.shut(id));
+    let hit = hitAtPoint();
+    if (hit) this.scrollTargetId = hit.id;
+    const scrollId = this.scrollTargetId;
+    const target =
+      scrollId === undefined || this.shut(scrollId) ? undefined : this.dropTargets.get(scrollId);
+    const scrolled = scrolling && this.autoScroll(target, point, hit === null);
+    if (this.gesture !== gesture || !this.active) return;
+    if (scrolled) hit = hitAtPoint();
+    if (hit) {
+      this.scrollTargetId = hit.id;
+      const candidate = candidateFor(
+        this.world,
+        this.active.draggingId,
+        hit,
+        this.dropTargets.get(hit.id),
+        point,
+      );
+      this.offer(candidate, point);
+    } else {
+      gesture.offer(null);
+      this.setHover(null, point);
     }
-    const target = this.dropTargets.get(hit.id);
-    if (scrolling) this.autoScroll(target, x, y);
-    const candidate = candidateFor(this.world, this.active?.draggingId, hit, target, { x, y });
-    this.offer(candidate, { x, y });
+    if (scrolled && this.gesture === gesture) {
+      // Inline schedulers offer the fresh hover, but must not recurse into
+      // another scroll step. Deferred schedulers continue on the next frame.
+      this.autoScrolling = true;
+      try {
+        this.samples.pushUnlessQueued(point);
+      } finally {
+        this.autoScrolling = false;
+      }
+    }
   }
 
   /** Hover `candidate`, armed if the accept checks let it be dropped there. */
@@ -244,13 +268,13 @@ export class DragEngine {
    * what the headless tests use) from recursing: it takes one step per real
    * sample instead of looping.
    */
-  private autoScroll(target: DropTarget | undefined, x: number, y: number): void {
-    if (this.autoScrolling) return;
-    const step = scrollStepFor(target, { x, y });
-    if (!step) return;
+  private autoScroll(target: DropTarget | undefined, point: Point, pastEdgeOnly: boolean): boolean {
+    if (this.autoScrolling) return false;
+    const step = scrollStepFor(target, point, pastEdgeOnly);
+    if (!step) return false;
     this.autoScrolling = true;
     try {
-      if (step.scroll.by(step.dx, step.dy) !== false) this.updateHoverByPoint(x, y);
+      return step.scroll.by(step.dx, step.dy) !== false;
     } finally {
       this.autoScrolling = false;
     }
@@ -316,6 +340,7 @@ export class DragEngine {
     this.active = null;
     this.inFlight = null;
     this.gesture = null;
+    this.scrollTargetId = undefined;
     this.emit();
   }
 

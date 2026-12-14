@@ -498,6 +498,27 @@ describe('DragEngine — auto-scroll', () => {
     expect(by).not.toHaveBeenCalled();
   });
 
+  it('continues along the scroll axis past an edge until another target is hit', () => {
+    const s = buildStore();
+    const e = new DragEngine(s);
+    const { target, by } = scrolling(SQUARE);
+    e.addDropTarget(asNodeId('z1'), target);
+    e.addDropTarget(asNodeId('z2'), at({ ...SQUARE, y: 130 }));
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 99);
+    by.mockClear();
+
+    e.updateHoverByPoint(50, 105);
+    expect(e.state()?.hover).toBeNull();
+    expect(by).toHaveBeenCalledWith(0, 16);
+    by.mockClear();
+    e.updateHoverByPoint(105, 105);
+    expect(by).not.toHaveBeenCalled();
+    e.updateHoverByPoint(50, 150);
+    e.updateHoverByPoint(50, 105);
+    expect(by).not.toHaveBeenCalled();
+  });
+
   it('does nothing for a target with no scrolling box', () => {
     const s = buildStore();
     const e = new DragEngine(s);

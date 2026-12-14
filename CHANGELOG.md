@@ -17,6 +17,11 @@ section below.
 - Drop targets follow replaced elements and use geometry from before the
   preview, adjusted as the container scrolls. Stack tabs reflect the pane
   actually shown, including when another pane is hidden or zoomed.
+- Dragging keeps scrolling when the pointer passes a scroll edge, and split
+  previews use the pane at the pointer after scrolling. Wrapped flow layouts
+  use the row or column under the pointer. Structural drops target the top
+  pane, and insertion previews and controlled moves preserve pinned slots.
+
 ### Strip fixes
 
 - Stepped strips distribute rounding within pane limits and keep a seam's

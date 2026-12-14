@@ -1,5 +1,5 @@
 import type { NodeId } from '../node.js';
-import { placeRespectingPins } from '../pinning.js';
+import { placeRespectingPins, preservePinsAfterRemoval } from '../pinning.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 
@@ -37,7 +37,7 @@ export function commitControlled(
   toParentId: NodeId,
   insertIndex: number | undefined,
 ): boolean {
-  const fromParentId = store.getNode(movedId)?.membership?.parentId;
+  const fromParentId = store.getNodeTruth(movedId)?.membership?.parentId;
   if (fromParentId === undefined) return false;
   const toCommit = orderControls.get(toParentId);
   const fromCommit = fromParentId === toParentId ? undefined : orderControls.get(fromParentId);
@@ -46,11 +46,16 @@ export function commitControlled(
   const change: ChildOrderChange = { movedId, fromParentId, toParentId };
   const pinnedIndexOf = (id: NodeId) => store.getPinnedIndex(id);
   const sourceOrder = fromCommit
-    ? (store.getNode(fromParentId)?.container?.childOrder ?? []).filter((id) => id !== movedId)
+    ? preservePinsAfterRemoval(
+        (store.getNodeTruth(fromParentId)?.container?.childOrder ?? []).filter(
+          (id) => id !== movedId,
+        ),
+        pinnedIndexOf,
+      )
     : undefined;
 
   if (toCommit) {
-    const current = store.getNode(toParentId)?.container?.childOrder ?? [];
+    const current = store.getNodeTruth(toParentId)?.container?.childOrder ?? [];
     const without = current.filter((cid) => cid !== movedId);
     const at = Math.max(0, Math.min(insertIndex ?? without.length, without.length));
     const spliced = [...without];

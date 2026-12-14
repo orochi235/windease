@@ -10,10 +10,10 @@ import type { DropWorld } from './types.js';
 
 /** Whether `id` sits anywhere under `ancestor`. */
 export function isWithin(world: DropWorld, id: NodeId, ancestor: NodeId): boolean {
-  let cursor = world.store.getNode(id)?.membership?.parentId;
+  let cursor = world.store.getNodeTruth(id)?.membership?.parentId;
   while (cursor !== undefined) {
     if (cursor === ancestor) return true;
-    cursor = world.store.getNode(cursor)?.membership?.parentId;
+    cursor = world.store.getNodeTruth(cursor)?.membership?.parentId;
   }
   return false;
 }
@@ -30,12 +30,13 @@ export function tearStrategyFor(
 ): LayoutStrategy<unknown, string, unknown> | undefined {
   const { store, getStrategy } = world;
   if (draggingId === undefined || !getStrategy) return undefined;
-  const stackId = store.getNode(draggingId)?.membership?.parentId;
+  const stackId = store.getNodeTruth(draggingId)?.membership?.parentId;
   if (stackId === undefined || stackId === targetId) return undefined;
-  const config = store.getNode(stackId)?.container?.config as { tear?: unknown } | undefined;
-  if (config?.tear !== 'float') return undefined;
+  const stack = store.getNodeTruth(stackId)?.container;
+  if (stack?.strategyId !== STACK_STRATEGY_ID) return undefined;
+  if ((stack.config as { tear?: unknown } | undefined)?.tear !== 'float') return undefined;
   if (floatAncestor(store, getStrategy, stackId) !== targetId) return undefined;
-  const strategyId = store.getNode(targetId)?.container?.strategyId;
+  const strategyId = store.getNodeTruth(targetId)?.container?.strategyId;
   return strategyId ? getStrategy(strategyId) : undefined;
 }
 
@@ -46,8 +47,11 @@ export function dockingFromFor(
   draggingId: NodeId,
   targetId: NodeId,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
-  const config = world.store.getNode(targetId)?.container?.config as { tear?: unknown } | undefined;
-  return config?.tear === 'float' ? sourceFloatStrategy(world, draggingId, targetId) : undefined;
+  const stack = world.store.getNodeTruth(targetId)?.container;
+  if (stack?.strategyId !== STACK_STRATEGY_ID) return undefined;
+  return (stack.config as { tear?: unknown } | undefined)?.tear === 'float'
+    ? sourceFloatStrategy(world, draggingId, targetId)
+    : undefined;
 }
 
 /** The strategy of `draggingId`'s current parent when it floats children and
@@ -72,9 +76,9 @@ export function wraps(world: Pick<DropWorld, 'store'>, intent: DropIntent): bool
   if (intent.kind === 'insert' || intent.kind === 'cell') return false;
   if (intent.kind === 'split') return true;
   const { store } = world;
-  const parentId = store.getNode(intent.ontoId as NodeId)?.membership?.parentId;
+  const parentId = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
   const strategyId =
-    parentId === undefined ? undefined : store.getNode(parentId)?.container?.strategyId;
+    parentId === undefined ? undefined : store.getNodeTruth(parentId)?.container?.strategyId;
   return strategyId !== STACK_STRATEGY_ID;
 }
 

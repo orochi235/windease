@@ -32,7 +32,7 @@ function build(): Store {
 
 function hoverAt(s: Store, dragging: string, index: number) {
   const e = new DragEngine(s, { getStrategy: () => anything });
-  e.addDropTarget(Z2, { bounds: () => SQUARE, getInsertionIndex: () => index });
+  e.addDropTarget(Z2, { bounds: () => SQUARE, getDropIntent: () => ({ kind: 'insert', index }) });
   e.tryBegin(asNodeId(dragging));
   e.updateHoverByPoint(50, 50);
   return e;
@@ -40,13 +40,31 @@ function hoverAt(s: Store, dragging: string, index: number) {
 
 describe('DragEngine — a hover over a slot a pinned child holds', () => {
   it('reports the index the drop will land at, past the pin', () => {
-    expect(hoverAt(build(), 'p', 0).state()?.hover?.insertIndex).toBe(1);
+    expect(hoverAt(build(), 'p', 0).state()?.hover).toMatchObject({
+      insertIndex: 1,
+      intent: { kind: 'insert', index: 1 },
+    });
   });
 
   it('lands where it said it would', () => {
     const s = build();
     hoverAt(s, 'p', 0).drop();
     expect(s.getNode(Z2)?.container?.childOrder).toEqual(['head', 'p', 'a', 'b']);
+  });
+
+  it('keeps the surviving source pin in its slot for a controlled drag-out', () => {
+    const s = build();
+    const head = asNodeId('head');
+    s.setPinned(head, 1);
+    const source = asNodeId('a');
+    const e = new DragEngine(s);
+    const orders: string[][] = [];
+    e.registerOrderControl(Z2, (order) => orders.push(order));
+    e.addDropTarget(Z1, { bounds: () => SQUARE });
+    e.tryBegin(source);
+    e.updateHoverByPoint(50, 50);
+    e.drop();
+    expect(orders).toEqual([['b', 'head']]);
   });
 
   it('does the same for a reorder inside the container', () => {
