@@ -175,8 +175,6 @@ export interface PendingPublish {
   machine: MachineName | null;
   /** Structural change (register/unregister/move); skips dwell entirely. */
   bypass: boolean;
-  /** Other dirty entries changed by the same structural mutation. */
-  group?: ReadonlySet<DirtyEntry>;
   /**
    * Internal dirty-marks after the first one in this episode. **Not** a
    * count of store operations — a single call like `showNode` marks the
@@ -202,6 +200,8 @@ export interface PendingPublish {
 
 interface DirtyEntry {
   id: NodeId;
+  /** Other dirty entries changed by the same structural mutation. */
+  group?: ReadonlySet<DirtyEntry>;
   /** clock.now() when this node first went dirty and has stayed dirty. */
   since: number;
   /**
