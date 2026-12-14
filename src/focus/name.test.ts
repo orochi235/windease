@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
-import { accessibleName } from './name.js';
+import { accessibleName, announcementName } from './name.js';
 
 function id(s: string): NodeId {
   return asNodeId(s);
@@ -25,6 +25,14 @@ describe('accessibleName', () => {
     s.registerNode(createNode({ kind: 'panel', focus: true, id: id('a'), parentId: id('z') }));
     s.registerNode(createNode({ kind: 'panel', focus: true, id: id('b'), parentId: id('z') }));
     expect(accessibleName(s, id('b'))).toBe('panel 2');
+  });
+
+  it('looks up the ordinal inside an empty-string parent id', () => {
+    const s = new Store();
+    s.registerNode(createNode({ id: id(''), container: { strategyId: 'strip', config: {} } }));
+    s.registerNode(createNode({ kind: 'panel', id: id('a'), parentId: id('') }));
+    expect(accessibleName(s, id('a'))).toBe('panel 1');
+    expect(announcementName(s, id('a'))).toBe('panel 1');
   });
 
   it('falls back when a title is entirely whitespace', () => {

@@ -25,6 +25,8 @@ section below.
 - Keyboard navigation uses the layout's collapsed state. Full-sized empty
   panes stay reachable when a grid keeps their shared tracks open. Custom
   hosts can supply the optional `GeometrySource.isCollapsed` method.
+- Custom hosts can report a withheld pane with `GeometrySource.isPlaced`.
+  Keyboard navigation skips its subtree while descendant measurements clear.
 - Focus succession stays on the active page in assigned page layouts. A
   strategy can report visible children with optional `shownChildren`.
 - Batch moves apply `arrivalPlacement` to every moved pane before arrival

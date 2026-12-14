@@ -23,11 +23,12 @@ function nameIn(store: Store, id: NodeId, truth: boolean): string {
   if (typeof title === 'string' && title.trim().length > 0) return title;
   if (!node.kind) return String(id);
   const parentId = node.membership?.parentId;
-  const order = parentId
-    ? (read(parentId)?.container?.childOrder ?? [])
-    : truth
-      ? store.rootIdsTruth
-      : store.rootIds;
+  const order =
+    parentId !== undefined
+      ? (read(parentId)?.container?.childOrder ?? [])
+      : truth
+        ? store.rootIdsTruth
+        : store.rootIds;
   const at = order.indexOf(id);
   return at >= 0 ? `${node.kind} ${at + 1}` : String(node.kind);
 }

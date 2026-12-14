@@ -107,6 +107,15 @@ describe('navigableLeaves', () => {
     expect(navigableLeaves(s, g)).toEqual([]);
   });
 
+  it('skips descendants with stale rects when their unmeasured parent is explicitly withheld', () => {
+    const s = row(['a']);
+    const g = rects({ a: [0, 0, 10, 10] });
+    expect(navigableLeaves(s, g)).toEqual([id('a')]);
+    expect(
+      navigableLeaves(s, { ...g, isPlaced: (id) => (id === 'z' ? false : undefined) }),
+    ).toEqual([]);
+  });
+
   it('includes a childless focusable container', () => {
     const s = new Store();
     s.registerNode(

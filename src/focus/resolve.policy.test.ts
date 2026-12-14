@@ -39,6 +39,28 @@ function scene(policy?: NavigationPolicy) {
 }
 
 describe('resolveNavigation — consumer policy', () => {
+  it('validates an empty-string destination from policy and can resolve it as an endpoint', () => {
+    const { store, geometry } = scene(({ intent }) => (intent === 'right' ? id('') : undefined));
+    const measured = {
+      rectOf: (id: NodeId) => (id === '' ? geometry.rectOf(asNodeId('a')) : geometry.rectOf(id)),
+    };
+    const input = { store, from: id('a'), intent: 'last' as const, geometry: measured };
+    expect(resolveNavigation({ ...input, intent: 'right' })).toBe(id('b'));
+    store.registerNode(createNode({ id: id(''), parentId: id('z'), focus: true }));
+    store.showNode(id(''));
+    expect(resolveNavigation(input)).toBe(id(''));
+    expect(resolveNavigation({ ...input, intent: 'right' })).toBe(id(''));
+    store.hideNode(id(''));
+    expect(resolveNavigation({ ...input, intent: 'right' })).toBe(id('b'));
+  });
+
+  it('keeps a collapsed override out of the navigation path', () => {
+    const { store, geometry } = scene(() => id('b'));
+    const measured = { ...geometry, isCollapsed: (id: NodeId) => id === 'b' };
+    expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry: measured })).toBe(
+      id('c'),
+    );
+  });
   it('the deprecated resolveNavigation key still sets the policy', () => {
     const store = new Store({ resolveNavigation: () => null });
     expect(store.navigationPolicy?.({} as never)).toBeNull();

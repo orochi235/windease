@@ -6,6 +6,8 @@ import type { NodeId } from '../node.js';
  *  resolver never measures — a host supplies this. */
 export interface GeometrySource {
   rectOf(id: NodeId): Rect | null;
+  /** Whether the parent placed this node, or undefined when placement is unknown. */
+  isPlaced?(id: NodeId): boolean | undefined;
   /** Whether the layout holds this pane collapsed, or undefined if unknown. */
   isCollapsed?(id: NodeId): boolean | undefined;
   /** The active layout drag, when it can open an empty container. */

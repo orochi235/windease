@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { pageStrategy } from '../layout/page.js';
@@ -25,6 +26,108 @@ function row(children: string[], options?: ConstructorParameters<typeof Store>[0
 }
 
 describe('focus successor', () => {
+  it('leaves the newly shown stack successor in front when a raise would hide it', () => {
+    const s = row(['a', 'b', 'c']);
+    s.setStrategy(id('z'), 'stack');
+    s.updateContainerConfig(id('z'), { raise: 'focus' });
+    s.restoreFocus(id('a'));
+
+    s.unregisterNode(id('a'));
+
+    expect(s.focusedIdTruth).toBe(id('b'));
+    expect(s.getContainerView(id('z'))?.childOrder).toEqual(['b', 'c']);
+  });
+
+  it('still raises a successor when its strategy keeps the pane shown', () => {
+    const s = row(['a', 'b', 'c']);
+    s.updateContainerConfig(id('z'), { raise: 'focus' });
+    s.restoreFocus(id('a'));
+
+    s.unregisterNode(id('a'));
+
+    expect(s.focusedIdTruth).toBe(id('b'));
+    expect(s.getContainerView(id('z'))?.childOrder).toEqual(['c', 'b']);
+  });
+
+  it('searches the now-visible tab when all local options were withheld', () => {
+    const s = row([]);
+    s.setStrategy(id('z'), 'stack');
+    for (const tab of ['old', 'new']) {
+      s.registerNode(
+        createNode({
+          id: id(tab),
+          parentId: id('z'),
+          focus: true,
+          container: { strategyId: 'strip', config: {} },
+        }),
+      );
+      s.showNode(id(tab));
+    }
+    for (const [pane, parent] of [
+      ['a', 'old'],
+      ['b', 'old'],
+      ['c', 'new'],
+    ] as const) {
+      s.registerNode(createNode({ id: id(pane), parentId: id(parent), focus: true }));
+      s.showNode(id(pane));
+    }
+    s.updateContainerConfig(id('z'), { activeId: 'old' });
+    s.focusNode(id('a'));
+
+    s.transact(() => {
+      s.updateContainerConfig(id('z'), { activeId: 'new' });
+      s.unregisterNode(id('a'));
+    });
+
+    expect(s.focusedIdTruth).toBe(id('c'));
+  });
+
+  it('skips a strip collapsed to zero between eligible siblings', () => {
+    const s = row(['a'], { collapsePolicy: collapse() });
+    s.registerNode(
+      createNode({
+        id: id('dock'),
+        parentId: id('z'),
+        focus: true,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    s.showNode(id('dock'));
+    s.registerNode(createNode({ id: id('b'), parentId: id('z'), focus: true }));
+    s.showNode(id('b'));
+    s.focusNode(id('a'));
+
+    s.hideNode(id('a'));
+
+    expect(s.focusedIdTruth).toBe(id('b'));
+  });
+
+  it('enters descendants of an ordinary shown sibling before falling back to the parent', () => {
+    const s = row([]);
+    s.registerNode(
+      createNode({
+        id: id('parent'),
+        parentId: id('z'),
+        focus: true,
+        container: { strategyId: 'custom-no-visibility', config: {} },
+      }),
+    );
+    s.registerNode(createNode({ id: id('a'), parentId: id('parent'), focus: true }));
+    s.registerNode(
+      createNode({
+        id: id('group'),
+        parentId: id('parent'),
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    s.registerNode(createNode({ id: id('b'), parentId: id('group'), focus: true }));
+    for (const node of ['parent', 'a', 'group', 'b']) s.showNode(id(node));
+    s.focusNode(id('a'));
+
+    s.hideNode(id('a'));
+
+    expect(s.focusedIdTruth).toBe(id('b'));
+  });
   function assignedPage(options?: ConstructorParameters<typeof Store>[0]) {
     const s = row(['editor', 'archive', 'preview'], options);
     s.setStrategy(id('z'), 'page');
@@ -266,6 +369,27 @@ describe('focus successor when a container holding focus departs', () => {
 });
 
 describe('focus successor fallback to the first leaf', () => {
+  it('skips a never-shown member group with visible descendants', () => {
+    const s = row([]);
+    s.registerNode(
+      createNode({
+        id: id('group'),
+        parentId: id('z'),
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    s.registerNode(createNode({ id: id('hidden-branch'), parentId: id('group'), focus: true }));
+    s.showNode(id('hidden-branch'));
+    for (const node of ['visible', 'departing']) {
+      s.registerNode(createNode({ id: id(node), focus: true }));
+      s.showNode(id(node));
+    }
+    s.focusNode(id('departing'));
+
+    s.hideNode(id('departing'));
+
+    expect(s.focusedIdTruth).toBe(id('visible'));
+  });
   it('can focus an empty visible container in another root', () => {
     const s = row(['old']);
     const dock = id('dock');

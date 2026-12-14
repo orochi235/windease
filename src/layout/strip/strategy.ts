@@ -1,7 +1,10 @@
+import { MIN_NAVIGABLE_PX } from '../../focus/minimum-extent.js';
 import type { LayoutStrategy } from '../../layout-types.js';
-import { readCount } from '../capacity.js';
+import { readCount, selectByCapacity } from '../capacity.js';
+import { zoomedOf } from '../zoom.js';
 import type { StripConfig } from './config.js';
 import { dispatchStrip } from './drag/dispatch.js';
+import { collapseOf } from './extent.js';
 import { layoutStrip } from './layout.js';
 
 /**
@@ -40,6 +43,14 @@ export const stripStrategy: LayoutStrategy<void, string> = {
   canAccept(items, options): boolean {
     const cap = readCount((options as StripConfig).maxItems);
     return cap === undefined || items.length <= cap;
+  },
+  shownChildren({ items, options }) {
+    const zoomed = zoomedOf(items, options.zoom);
+    if (zoomed) return [zoomed.id];
+    const cap = readCount(options.maxItems) ?? items.length;
+    return selectByCapacity(items, Math.min(items.length, cap))
+      .placed.filter((item) => (collapseOf(item) ?? Infinity) >= MIN_NAVIGABLE_PX)
+      .map(({ id }) => id);
   },
   layout: layoutStrip,
   dispatchAffordance: dispatchStrip,

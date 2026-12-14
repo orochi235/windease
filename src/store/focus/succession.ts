@@ -2,6 +2,7 @@ import { chooseSuccessor, isShownSuccessor, isWithin } from '../../focus/success
 import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { isDescendantOf, replaceContainer, runStoreCallback, type StoreCore } from '../core.js';
+import { focusNode } from './focus.js';
 
 /** Move focus out of `root`'s subtree when it holds it, choosing from outside. */
 export function succeedFocusLeaving(
@@ -49,7 +50,7 @@ function succeedFocus(
     !isWithin(store, candidate, scope) &&
     isShownSuccessor(store, candidate, scope)
   ) {
-    store.focusNode(candidate);
+    focusNode(c, candidate, scope);
   }
   const to = c.focusedId;
   store.events.emit('focus.successor', {

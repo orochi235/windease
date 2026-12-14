@@ -3,8 +3,8 @@ import type { LayoutStrategy, Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
-import { hasNavigableRect, navigableLeaves } from './navigable.js';
-import { isFocusable } from './successor.js';
+import { hasReachableRect, navigableLeaves } from './navigable.js';
+import { isFocusable, isWithin } from './successor.js';
 import type { GeometrySource, NavDirection, NavIntent } from './types.js';
 
 /** Input to {@link resolveNavigation} and to a {@link NavigationPolicy}. */
@@ -67,14 +67,21 @@ function directional(
   return best ? best.id : null;
 }
 
-function siblingsOf(store: Store, from: NodeId, geometry: GeometrySource): NodeId[] {
+function siblingsOf(store: Store, from: NodeId): readonly NodeId[] {
   const node = store.getNode(from);
   if (!node) return [];
   const parentId = node.membership?.parentId;
-  const siblings =
-    parentId === undefined ? store.rootIds : getPublishedChildren(store, parentId).map((c) => c.id);
-  const navigable = new Set(navigableLeaves(store, geometry));
-  return siblings.filter((id) => navigable.has(id));
+  return parentId === undefined
+    ? store.rootIds
+    : getPublishedChildren(store, parentId).map((c) => c.id);
+}
+
+function acceptsOverride(store: Store, geometry: GeometrySource, id: NodeId): boolean {
+  return (
+    isFocusable(store, id) &&
+    hasReachableRect(store, geometry, id) &&
+    store.getAncestors(id).every((node) => geometry.isPlaced?.(node.id) !== false)
+  );
 }
 
 /** Independent of stacking order: a raise changes z and childOrder, not x/y. */
@@ -104,9 +111,9 @@ function builtinResolve({
     case 'up':
     case 'down': {
       const parentId = store.getNode(from)?.membership?.parentId;
-      const parent = parentId ? store.getNode(parentId) : undefined;
+      const parent = parentId === undefined ? undefined : store.getNode(parentId);
       const strategy = parent?.container ? strategies?.get(parent.container.strategyId) : undefined;
-      if (strategy?.navigate && parentId) {
+      if (strategy?.navigate && parentId !== undefined) {
         const { items } = projectContainerChildren(
           store,
           parentId,
@@ -128,7 +135,7 @@ function builtinResolve({
         if (chosen === null) return null;
         if (chosen !== undefined) {
           const id = chosen as NodeId;
-          if (isFocusable(store, id) && hasNavigableRect(geometry, id)) return id;
+          if (acceptsOverride(store, geometry, id)) return id;
           trace(
             'workspace',
             `${strategy.name}.navigate returned unusable ${chosen}, using geometry`,
@@ -139,17 +146,25 @@ function builtinResolve({
     }
     case 'next':
     case 'prev': {
-      const row = siblingsOf(store, from, geometry);
+      const row = siblingsOf(store, from);
       const at = row.indexOf(from);
       if (at < 0) return null;
-      const to = intent === 'next' ? row[at + 1] : row[at - 1];
-      return to ?? null;
+      const candidates = intent === 'next' ? row.slice(at + 1) : row.slice(0, at).reverse();
+      const navigable = new Set(navigableLeaves(store, geometry));
+      if (
+        !navigable.has(from) &&
+        !(isFocusable(store, from) && [...navigable].some((id) => isWithin(store, id, from)))
+      ) {
+        return null;
+      }
+      return candidates.find((id) => navigable.has(id)) ?? null;
     }
     case 'first':
     case 'last': {
-      const row = siblingsOf(store, from, geometry);
+      const navigable = new Set(navigableLeaves(store, geometry));
+      const row = siblingsOf(store, from).filter((id) => navigable.has(id));
       const to = intent === 'first' ? row[0] : row[row.length - 1];
-      return to && to !== from ? to : null;
+      return to !== undefined && to !== from ? to : null;
     }
     case 'cycleNext':
     case 'cyclePrev': {
@@ -203,7 +218,7 @@ export function resolveNavigation(input: ResolveInput): NodeId | null {
   } finally {
     consulting.delete(store);
   }
-  if (chosen && (!isFocusable(store, chosen) || !hasNavigableRect(input.geometry, chosen))) {
+  if (chosen != null && !acceptsOverride(store, input.geometry, chosen)) {
     trace('workspace', `navigation policy returned unusable ${chosen}, using built-in`);
     chosen = undefined;
   }
