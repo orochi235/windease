@@ -170,8 +170,9 @@ export function stackNodes(
     if (pinned === null) store.reorderInParent(opts.id, at, force);
     store.moveNode(ontoId, opts.id, undefined, force);
     store.moveNode(sourceId, opts.id, undefined, force);
-    store.unpin(ontoId, force);
-    store.unpin(sourceId, force);
+    // These pins belong to the panes’ old containers, not to the new stack.
+    store.unpin(ontoId, { force: true });
+    store.unpin(sourceId, { force: true });
     if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
     transferWrappedSelection(store, t.parent, ontoId, opts.id);
   }, 'stackNodes');
@@ -244,8 +245,8 @@ export function splitInto(
     const cleared = { size: undefined, share: undefined };
     store.patchPlacement(sourceId, cleared, { force: true });
     store.patchPlacement(ontoId, cleared, { force: true });
-    store.unpin(sourceId, force);
-    store.unpin(ontoId, force);
+    store.unpin(sourceId, { force: true });
+    store.unpin(ontoId, { force: true });
     if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
     transferWrappedSelection(store, t.parent, ontoId, opts.id);
   }, 'splitInto');
