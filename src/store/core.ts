@@ -31,6 +31,8 @@ export interface StoreCore {
   txnDepth: number;
   callbackDepth: number;
   structuralCallbackDepth: number | null;
+  /** A synchronous observer requested a flush during a structural change. */
+  pendingStructuralFlush: boolean;
   /** Turns `turnTo` registered and `tick` has not finished. Transient: never
    *  snapshotted, because a half-finished turn is not state worth restoring. */
   readonly turning: Map<NodeId, PendingTurn>;
@@ -72,6 +74,10 @@ export function runStructuralChange(c: StoreCore, operation: string, change: () 
     change();
   } finally {
     c.structuralCallbackDepth = previous;
+    if (previous === null && c.pendingStructuralFlush) {
+      c.pendingStructuralFlush = false;
+      c.publisher.flushNow();
+    }
   }
 }
 

@@ -97,6 +97,7 @@ export class Store {
       txnDepth: 0,
       callbackDepth: 0,
       structuralCallbackDepth: null,
+      pendingStructuralFlush: false,
       turning: new Map(),
       populating: new Set(),
       successorPolicy: options.successorPolicy ?? options.chooseSuccessor,
@@ -540,12 +541,18 @@ export class Store {
 
   /**
    * Publish every pending change synchronously, bypassing `notifyMs`,
-   * dwell, and stagger alike. Subscribers are notified before this returns.
+   * dwell, and stagger alike. During a move or unregister, a flush requested
+   * by a synchronous observer waits until the enclosing structural change
+   * finishes. Otherwise subscribers are notified before this returns.
    *
    * Use at a synchronization point where pending latency is unwanted — an
    * explicit user gesture that must feel immediate, or a test assertion.
    */
   flushNow(): void {
+    if (this.#c.structuralCallbackDepth !== null) {
+      this.#c.pendingStructuralFlush = true;
+      return;
+    }
     this.#c.publisher.flushNow();
   }
 

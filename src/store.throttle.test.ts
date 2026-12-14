@@ -93,6 +93,43 @@ describe('Store published projection', () => {
     expect(store.rootIds).toEqual([nid('z')]);
   });
 
+  it.each(['moveNode', 'moveNodes'] as const)('flushes a %s only after it settles', (operation) => {
+    const store = new Store({ throttle: { notifyMs: 5000 }, clock: new FakeClock() });
+    for (const id of ['source', 'destination']) store.registerNode(zone(id));
+    for (const id of ['a', 'b']) store.registerNode(panel(id, 'source'));
+    store.flushNow();
+    const a = nid('a');
+    const b = nid('b');
+    const source = nid('source');
+    const destination = nid('destination');
+    const read = () => ({
+      parent: store.getNode(a)?.membership?.parentId,
+      source: store.getNode(source)?.container?.childOrder,
+      destination: store.getNode(destination)?.container?.childOrder,
+    });
+    const seen = vi.fn();
+    const duringClaim = vi.fn();
+    store.subscribe(() => seen(read()));
+    store.events.on('node.transitioned', ({ machine, to }) => {
+      if (machine === 'transit' && to === 'claiming') {
+        store.flushNow();
+        duringClaim(read());
+      }
+    });
+    if (operation === 'moveNode') store.moveNode(a, destination);
+    else store.moveNodes([a, b], destination);
+
+    expect(duringClaim).toHaveBeenCalled();
+    for (const call of duringClaim.mock.calls) {
+      expect(call[0]).toEqual({ parent: source, source: [a, b], destination: [] });
+    }
+    expect(seen).toHaveBeenCalledExactlyOnceWith({
+      parent: destination,
+      source: operation === 'moveNode' ? [b] : [],
+      destination: operation === 'moveNode' ? [a] : [a, b],
+    });
+  });
+
   it('flushNow() collapses pending latency', () => {
     const clock = new FakeClock();
     const store = new Store({ throttle: { notifyMs: 5000 }, clock });
