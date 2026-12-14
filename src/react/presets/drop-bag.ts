@@ -8,7 +8,7 @@ import type { PresetShellProps } from './shell/types.js';
  *  to reach, instead of four call sites that can silently diverge. */
 export function dropBag(
   props: CommonBindingProps,
-  layout?: Pick<ContainerLayout, 'cellAt' | 'mode'>,
+  layout?: Pick<ContainerLayout, 'cellAt' | 'mode' | 'sticky'>,
 ): PresetShellProps['drop'] {
   return defined({
     stackOnDrop: props.stackOnDrop,
@@ -19,5 +19,6 @@ export function dropBag(
     edgeScroll: props.edgeScroll,
     hostsLayout: layout?.mode === 'placed' ? true : undefined,
     cellAt: layout?.cellAt,
+    sticky: layout?.sticky,
   });
 }

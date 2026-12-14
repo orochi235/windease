@@ -8,11 +8,11 @@ import {
   childRectsForContainer,
 } from '../../dnd/insertionIndex.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
-import { type NodeId, type Rect, trace } from '../../index.js';
+import { type NodeId, type Rect, type StickyInset, trace } from '../../index.js';
 import { elementScale, layoutPointIn } from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { DragContext } from './DragProvider.js';
-import { useDropRegistration } from './useDropTarget.js';
+import { useCommittedOptions, useDropRegistration } from './useDropTarget.js';
 
 /** What a `dropIntent` callback is handed. The container has already measured
  *  and inferred the axis; the callback only decides what the drop means. */
@@ -59,6 +59,7 @@ export interface DropIntentTargetOptions {
    *  read it when it runs. */
   scrollRef?: RefObject<Element | null> | undefined;
   acceptPolicy?: AcceptPolicy | undefined;
+  sticky?: ReadonlyMap<NodeId, StickyInset> | undefined;
   /** Ramp shape for edge scrolling. Inert without `scrollRef`. */
   edgeScroll?: EdgeScrollOptions | undefined;
 }
@@ -110,42 +111,45 @@ export function useDropIntentTarget(
   ref: RefObject<Element | null>,
   opts: DropIntentTargetOptions = {},
 ): void {
-  const {
-    enabled,
-    axis: declaredAxis,
-    strategyId,
-    isFlow,
-    stackOnDrop,
-    splitOnDrop,
-    dropIntent,
-    cellAt,
-    scrollRef,
-    acceptPolicy,
-    edgeScroll,
-  } = opts;
+  const { enabled, splitOnDrop } = opts;
+  const latest = useCommittedOptions(opts);
+  const hasPolicy = opts.acceptPolicy !== undefined;
+  const hasScroll = opts.scrollRef !== undefined;
   const controller = useContext(DragContext);
   const store = useStore();
   const register = useCallback(
     (el: Element) => {
       if (enabled === false) return;
       if (!controller) return;
-      const scroll = scrollRef?.current ?? null;
       let original: { anchor: Point; children: { id: string; rect: Rect }[] } | undefined;
+      const scrollElement = () => latest.current.scrollRef?.current ?? null;
       return controller.registerDropTarget(parentId, el, {
-        scrollEl: scroll,
-        ...(acceptPolicy ? { acceptPolicy } : {}),
-        ...(edgeScroll ? { edgeScroll } : {}),
+        ...(hasScroll ? { scrollEl: scrollElement } : {}),
+        ...(hasPolicy ? { acceptPolicy: (details) => latest.current.acceptPolicy?.(details) } : {}),
+        get edgeScroll() {
+          return latest.current.edgeScroll;
+        },
         ...(splitOnDrop ? { splits: true } : {}),
         // Over its shown pane, rather than its tab band, a stack lets an
         // enclosing split claim the drop. Other containers keep their seams.
         cedes: (point) =>
-          strategyId === 'stack' &&
+          latest.current.strategyId === 'stack' &&
           !splitOnDrop &&
           childRectsForContainer(el).some(
             ({ rect: r }) =>
               point.x >= r.left && point.x <= r.right && point.y >= r.top && point.y <= r.bottom,
           ),
         getDropIntent: (point) => {
+          const {
+            axis: declaredAxis,
+            strategyId,
+            isFlow,
+            stackOnDrop,
+            dropIntent,
+            cellAt,
+            sticky,
+          } = latest.current;
+          const scroll = scrollElement();
           const box = el.getBoundingClientRect();
           const localScroll = scroll === null || scroll === el;
           const scale = localScroll ? elementScale(el) : { x: 1, y: 1 };
@@ -167,13 +171,29 @@ export function useDropIntentTarget(
           }
           const dx = anchor.x - original.anchor.x;
           const dy = anchor.y - original.anchor.y;
-          const rects =
-            dx === 0 && dy === 0
-              ? original.children
-              : original.children.map(({ id, rect }) => ({
+          const translated = dx !== 0 || dy !== 0;
+          const liveSticky =
+            translated && sticky?.size
+              ? new Map(
+                  childElementsForContainer(el)
+                    .filter(({ id }) => sticky.has(id as NodeId))
+                    .map(({ id, element }) => [id, measuredChild(element, false)]),
+                )
+              : undefined;
+          const rects = translated
+            ? original.children.map(({ id, rect }) => {
+                const live = liveSticky?.get(id);
+                const inset = sticky?.get(id as NodeId);
+                return {
                   id,
-                  rect: { ...rect, x: rect.x + dx, y: rect.y + dy },
-                }));
+                  rect: {
+                    ...rect,
+                    x: live && inset?.x !== undefined ? live.x : rect.x + dx,
+                    y: live && inset?.y !== undefined ? live.y : rect.y + dy,
+                  },
+                };
+              })
+            : original.children;
           // Skip the source itself for same-parent previews.
           const sourceId = controller.state()?.draggingId;
           if (cellAt && sourceId && !dropIntent) {
@@ -214,22 +234,7 @@ export function useDropIntentTarget(
         },
       });
     },
-    [
-      controller,
-      store,
-      parentId,
-      enabled,
-      declaredAxis,
-      strategyId,
-      isFlow,
-      stackOnDrop,
-      splitOnDrop,
-      dropIntent,
-      cellAt,
-      scrollRef,
-      acceptPolicy,
-      edgeScroll,
-    ],
+    [controller, store, parentId, enabled, splitOnDrop, hasPolicy, hasScroll, latest],
   );
   useDropRegistration(ref, register);
 }

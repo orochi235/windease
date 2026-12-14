@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
@@ -494,4 +495,96 @@ describe('drag threshold', () => {
     });
     expect(controller().state()).toBeNull();
   });
+});
+
+it('renders a reorderable Container on the server', () => {
+  expect(
+    renderToString(
+      <Provider store={makeStore(true)}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <DragProvider>
+            <Container parentId={Z} viewport={{ w: 300, h: 100 }} chrome={{}} />
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    ),
+  ).toContain('data-node-container="z"');
+});
+
+it('lets a nested implicit hold grip arm before its enclosing explicit grip', () => {
+  vi.useFakeTimers();
+  try {
+    const store = new Store();
+    let c!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null} touchHold={{ delay: 50 }}>
+          <CaptureController
+            into={(controller) => {
+              c = controller;
+            }}
+          />
+          <Zone hints={{ render: 'flow' }}>
+            <Panel
+              id={asNodeId('outer')}
+              container={{ strategyId: 'flow', config: { reorder: 'handle', touchScroll: 'hold' } }}
+              draggable
+            >
+              <Panel id={asNodeId('inner')}>
+                <button type="button" data-windease-handle data-testid="inner-grip">
+                  Grip
+                </button>
+              </Panel>
+            </Panel>
+          </Zone>
+        </DragProvider>
+      </Provider>,
+    );
+    act(() => {
+      fireEvent.pointerDown(getByTestId('inner-grip'), {
+        pointerType: 'touch',
+        pointerId: 1,
+        clientX: 0,
+        clientY: 0,
+      });
+      fireEvent.pointerMove(window, { pointerType: 'touch', pointerId: 1, clientX: 5, clientY: 0 });
+    });
+    expect(c.state()).toBeNull();
+    act(() => vi.advanceTimersByTime(50));
+    expect(c.state()?.draggingId).toBe('inner');
+    act(() => fireEvent.pointerCancel(window, { pointerId: 1 }));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('does not use a nested non-reorderable pane handle to drag its ancestor', () => {
+  const store = new Store();
+  let c!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null} dragThreshold={0}>
+        <CaptureController
+          into={(controller) => {
+            c = controller;
+          }}
+        />
+        <Zone hints={{ render: 'flow' }} config={{ reorder: 'handle' }}>
+          <Panel id={asNodeId('outer')} container={{ strategyId: 'flow' }}>
+            <Panel id={asNodeId('inner')}>
+              <button type="button" data-windease-handle data-testid="inner-grip">
+                Grip
+              </button>
+            </Panel>
+          </Panel>
+        </Zone>
+      </DragProvider>
+    </Provider>,
+  );
+  fireEvent.pointerDown(getByTestId('inner-grip'), {
+    pointerType: 'mouse',
+    pointerId: 1,
+    button: 0,
+  });
+  expect(c.state()).toBeNull();
 });

@@ -119,8 +119,11 @@ export function splitPreviewStyle(
   const { drawSplit, sourceId, laidOut } = state;
   if (!drawSplit) return null;
   const half = laidOut && sourceId ? placements.get(sourceId) : undefined;
-  if (half) {
-    return { ...CHILD_BASE, left: half.x, top: half.y, width: half.w, height: half.h };
+  if (half && sourceId !== undefined) {
+    const rect = layout?.scroll
+      ? stuckRect(half, layout.sticky?.get(sourceId), layout.scroll, layout.viewport)
+      : half;
+    return { ...CHILD_BASE, left: rect.x, top: rect.y, width: rect.w, height: rect.h };
   }
   const ontoId = drawSplit.ontoId as NodeId;
   const placed = placements.get(ontoId);

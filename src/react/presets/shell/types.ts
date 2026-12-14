@@ -39,6 +39,7 @@ export interface PresetShellProps {
         hostsLayout?: boolean | undefined;
         /** The free cell under a layout-pixel point, read under `drop.cell`. */
         cellAt?: ContainerLayout['cellAt'] | undefined;
+        sticky?: ContainerLayout['sticky'] | undefined;
       }
     | undefined;
   /** Wraps this preset's content in a measurement box reporting its natural

@@ -83,6 +83,7 @@ export function PresetShell({
     ...(drop?.cellAt && dropCfg.cell === true ? { cellAt: drop.cellAt } : {}),
     ...(drop?.acceptPolicy ? { acceptPolicy: drop.acceptPolicy } : {}),
     ...(drop?.scrollRef ? { scrollRef: drop.scrollRef } : {}),
+    sticky: drop?.sticky,
     ...(drop?.edgeScroll ? { edgeScroll: drop.edgeScroll } : {}),
   });
   const registry = useChildRegistry();
