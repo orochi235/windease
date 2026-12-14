@@ -1,0 +1,152 @@
+{
+ "run": 48,
+ "areas": [
+  {
+   "area": "nuts.grid-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 8,
+   "batches": [
+    {
+     "n": 1,
+     "on": "dd80249517d22edd725d514c67618ccd8be27799",
+     "defects": [
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/pixel.ts"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/pixel.ts"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid.exotic.test.ts",
+        "e2e/exotic-grid.spec.ts"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/excel.ts"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/launchpad.ts"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/keyboard.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/windows.ts"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/config.ts",
+        "src/layout/grid/strategy.ts",
+        "src/layout/grid/tiling.ts",
+        "src/layout/grid-cells.ts",
+        "src/layout/cell-packer.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] (scour): fixed 71e5a84537 (guided)",
+       "sha": "71e5a84537"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] (scour): fixed 71e5a84537 (guided)",
+       "sha": "71e5a84537"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] (scour): fixed 71e5a84537 (guided)",
+       "sha": "71e5a84537"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed 71e5a84537 (guided)",
+       "sha": "71e5a84537"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] (scour): fixed 71e5a84537 (guided)",
+       "sha": "71e5a84537"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed 71e5a84537 (guided)",
+       "sha": "71e5a84537"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed 71e5a84537 (guided)",
+       "sha": "71e5a84537"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] (scour): fixed 71e5a84537 (guided)",
+       "sha": "71e5a84537"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour48-nuts.grid-scenarios-b1",
+     "verify": {
+      "ok": true,
+      "files": 17,
+      "testFiles": {
+       "failed": 0,
+       "passed": 177,
+       "total": 177
+      },
+      "tip": "903d38dfc920bd08aa265f2c22a3465ba997a272"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 5.22525,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "dd80249517d22edd725d514c67618ccd8be27799",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T15:32:04.226Z"
+}

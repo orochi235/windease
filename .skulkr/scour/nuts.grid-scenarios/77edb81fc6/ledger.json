@@ -1,0 +1,432 @@
+{
+ "area": "nuts.grid-scenarios",
+ "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+ "files": [
+  "src/nuts/grid-scenarios/index.ts",
+  "src/nuts/grid-scenarios/pathological.ts",
+  "src/nuts/grid-scenarios/presets/excel.ts",
+  "src/nuts/grid-scenarios/presets/grafana.ts",
+  "src/nuts/grid-scenarios/presets/index.ts",
+  "src/nuts/grid-scenarios/presets/ios.ts",
+  "src/nuts/grid-scenarios/presets/keyboard.ts",
+  "src/nuts/grid-scenarios/presets/launchpad.ts",
+  "src/nuts/grid-scenarios/presets/nodes.ts",
+  "src/nuts/grid-scenarios/presets/periodic-table.ts",
+  "src/nuts/grid-scenarios/presets/pixel.ts",
+  "src/nuts/grid-scenarios/presets/windows.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.46103760000000005,
+   "minutes": 2.531433333333333,
+   "at": "2026-12-14T14:02:47.014Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.47939279999999995,
+   "minutes": 2.0848666666666666,
+   "at": "2026-12-14T14:04:52.202Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.41843680000000005,
+   "minutes": 1.4785666666666666,
+   "at": "2026-12-14T14:06:21.030Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "The Windows 8 preset squeezes additional columns into the screen",
+   "where": "src/nuts/grid-scenarios.ts:712 (win8-start-screen preset)",
+   "severity": "medium",
+   "scenario": "Load the Windows 8 preset or add more tiles to its four-row grid. With no fixed cell width or minimum width, gridGeometry divides the available width among all resolved columns and the story omits its horizontal scroller. The preset describes tiles retaining their size in a screen that grows sideways.",
+   "size": "function",
+   "cause": "missing fixed cell width and scroll configuration",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.grid-invariants",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D1",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "The fragmented Android preset supplies the wrong widget to drag",
+   "where": "src/nuts/grid-scenarios.ts:845 (android-fragmented preset)",
+   "severity": "medium",
+   "scenario": "Drag Weather from the picker onto the fragmented page. The picker supplies a 4×2 widget that fits the two fully empty rows. The preset promises a 3×3 widget whose nine cells fit by count but cannot form a rectangle. The headless test adds that widget separately, so it never checks the preset's actual drag source.",
+   "size": "function",
+   "cause": "shared picker hardcodes the full-page test widget",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.grid-invariants",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D2",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "The full Android icon page accepts reorders that leave every icon in place",
+   "where": "src/nuts/grid-scenarios.ts:830 (android-full-by-count preset)",
+   "severity": "medium",
+   "scenario": "Drag the first icon to the last slot and commit the reorder. The store changes childOrder and clears only the moved icon's explicit cell. The other 19 icons reserve their original cells before auto-placement runs, leaving the moved icon's original cell as its only possible destination. The story enables reordering but the page looks unchanged after the drop.",
+   "size": "design",
+   "cause": "explicit coordinates on every icon override reorder",
+   "confidence": "sure",
+   "fix": [
+    "src/dnd/DragEngine.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.grid-invariants",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D4",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "A Grafana resize can push the bottom of the dashboard past its frame",
+   "where": "src/nuts/grid-scenarios.ts:750 (grafana-node-exporter preset)",
+   "severity": "medium",
+   "scenario": "Extend the bottom full-width panel downward by one row. The fixed 30px rows and 8px gaps put its bottom beyond the 900px viewport, but the story supplies a viewport scroller only when the preset sets overflowMode to scroll. The panel spills out of its dashboard frame instead of scrolling within it.",
+   "size": "line",
+   "cause": "fixed-size expandable dashboard lacks scroll mode",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.grid-invariants",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D5",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Serializing the grid pathology corpus removes the inputs it is meant to test",
+   "where": "src/nuts/grid-scenarios.ts:1084 (PATHOLOGICAL)",
+   "severity": "low",
+   "scenario": "Round-trip GRID_PATHOLOGY through JSON to share the documented JSON-safe scenario data with a test process. The NaN span and the Infinity column count both become null, so the receiving test never exercises the numeric inputs named by those fixtures. The grid termination test already needs a custom replacer and reviver to preserve them.",
+   "fix": [
+    "src/nuts/invariants.ts"
+   ],
+   "size": "design",
+   "cause": "nonfinite numbers in the JSON-safe scenario contract",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.grid-invariants",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D6",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "A partially filled Pixel workspace changes its row sizes when an app is dropped into it",
+   "where": "src/nuts/grid-scenarios.ts:155 (pixelHome)",
+   "severity": "medium",
+   "scenario": "Open android-fragmented, which initially occupies rows 0–2. Drag Recorder from the picker to the page to fill the last slot in row 0, then drag a hotseat app to the page. That app lands in row 3. Grid switches from dividing the workspace height over three rows to dividing it over four, so the existing clock and row positions shift. The fixture describes a five-row workspace whose empty rows should keep their space before and after the drops.",
+   "size": "line",
+   "cause": "the row cap is set with the default fill behavior",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.grid-invariants",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D8",
+    "sightings": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Flattening the grid scenarios gives nested containers the root viewport instead of their own",
+   "where": "src/nuts/grid-scenarios.ts:1051 (presetGridScenarios)",
+   "severity": "medium",
+   "scenario": "Read the win10-start-6/productivity scenario from the exported collection. It gets the full 760×560 preset viewport because the flattening call omits the size argument. In the preset tree, the parent strip allocates only 356px of width to this group after padding and the gap. Running a strategy on the flattened scenario therefore exercises much wider tiles than the same fixture in the tree.",
+   "size": "function",
+   "cause": "flattening bypasses parent layout geometry",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.grid-invariants",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D9",
+    "sightings": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Excel preset freezes the sheet headers but lets cell A1 and column A scroll away",
+   "where": "src/nuts/grid-scenarios/presets/excel.ts:30 (frozenSheet)",
+   "severity": "medium",
+   "scenario": "Scroll the Excel preset past the first data row and the first data column. The corner, column-letter headers, and row-number headers stay in view, but A1 scrolls away on both axes. Freezing row 1 and column A should keep A1 on both axes, the remaining row 1 cells on y, and the remaining column A cells on x. The fixture adds one header track before each data axis and freezes only those header tracks.",
+   "fix": [
+    "src/layout/grid.exotic.test.ts",
+    "e2e/exotic-grid.spec.ts"
+   ],
+   "size": "function",
+   "cause": "sheet headings used as frozen data tracks",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Both keyboard presets give the space bar a generic panel name instead of its own label",
+   "where": "src/nuts/grid-scenarios/presets/keyboard.ts:43 (ANSI_60_ROWS)",
+   "severity": "low",
+   "scenario": "Inspect the accessible name of the space bar in either ANSI preset. The blank visual legend becomes an empty meta.title, so accessibleName supplies the tile's generic panel kind and sibling index. The key should have an accessible name identifying it as Space while retaining its blank keycap legend.",
+   "size": "function",
+   "cause": "one field for both keycap legend and accessible name",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Dragging a Pixel icon to an empty cell drops the requested position",
+   "where": "src/nuts/grid-scenarios/presets/pixel.ts:63 (pixelHome)",
+   "severity": "medium",
+   "scenario": "In Android Fragmented, move the Phone icon from the first cell to an empty cell in the last row. The page enables reorder without cell drops, so the host commits an order index and clears the source's explicit cell. Grid first-fit then fills the vacated first cell, leaving the icon where it started instead of where it was dropped.",
+   "size": "function",
+   "cause": "cell drops disabled on the explicitly positioned home screen",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "The Pixel preset's clock widget cannot be resized because it has no resize gesture",
+   "where": "src/nuts/grid-scenarios/presets/pixel.ts:63 (pixelHome)",
+   "severity": "low",
+   "scenario": "Open Android Fragmented and try to shrink the placed 4×2 Clock widget by dragging a trailing edge. The description says placed widgets can be resized, but grid.layout emits no resize affordances without resizable enabled, so the widget's existing span cannot be changed.",
+   "size": "function",
+   "cause": "home-screen config omits resizable",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Windows 8 tiles are ordered across rows even though the preset describes column flow",
+   "where": "src/nuts/grid-scenarios/presets/windows.ts:135 (WINDOWS_START_PRESETS)",
+   "severity": "low",
+   "scenario": "Open the Windows 8 Start preset. Desktop fills four columns across the top two rows. Internet Explorer goes immediately to its right because the packer searches across the first row before looking below Desktop. The advertised column flow would put Internet Explorer below Desktop, where its two-row span fits within the four-row screen. The row cap only changes which axis may grow.",
+   "size": "design",
+   "cause": "fixed row count used as a substitute for column-major packing",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   },
+   "fix": [
+    "src/layout/grid/config.ts",
+    "src/layout/grid/strategy.ts",
+    "src/layout/grid/tiling.ts",
+    "src/layout/grid-cells.ts",
+    "src/layout/cell-packer.ts"
+   ]
+  },
+  {
+   "id": "D13",
+   "claim": "Dock icon palettes count the outer Dock group as one of the apps",
+   "where": "src/nuts/grid-scenarios/presets/ios.ts:26 (IOS_CSS)",
+   "severity": "low",
+   "scenario": "Open iOS Dock. Phone is dock app 1 and should get the default gradient, but it gets the green gradient because its outer Dock group is child 2 of Springboard. The descendant selector matches both actual app wrappers and group wrappers. Launchpad uses the same selector pattern, making Finder orange because its outer Dock group is also child 2.",
+   "fix": [
+    "src/nuts/grid-scenarios/presets/launchpad.ts"
+   ],
+   "size": "line",
+   "cause": "icon-position selectors also match container ancestors",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Resizing a spreadsheet row shifts cells into the wrong columns",
+   "where": "src/nuts/grid-scenarios/presets/excel.ts:46 (frozenSheet)",
+   "severity": "medium",
+   "scenario": "In the Excel preset, drag down the bottom edge of the A heading by one 21px row pitch. With tracks configured only for columns, the vertical affordance gives that heading a two-row span. A1 then packs into the next available column under B. Resizing a sheet row should increase its track height and preserve the cells' column alignment.",
+   "size": "line",
+   "cause": "fixed row height configured without row tracks",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Windows 10 Start fixtures overstate what happens to the gaps between tiles",
+   "where": "src/nuts/grid-scenarios/presets/windows.ts:101 (WINDOWS_START_PRESETS)",
+   "severity": "low",
+   "scenario": "Compare the Explore group in the six-column and eight-column presets. In the six-column layout, the 1×1 Groove tile fits beside Microsoft Edge in the first row, contrary to the claim that nothing can fill the two-column holes. In the eight-column layout, Edge and Photos pair up, but Movies and Groove leave three empty cells in their first row and four in their second. The stress descriptions should match the remaining holes.",
+   "size": "line",
+   "cause": "stress text overlooks the small tile and the unpaired third wide tile",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "carried": {
+  "area": "nuts.grid-invariants",
+  "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.24240840000000002,
+    "minutes": 1.30975,
+    "at": "2026-12-14T03:08:31.457Z",
+    "findings": 7
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.4753796,
+    "minutes": 2.036766666666667,
+    "at": "2026-12-14T03:10:33.806Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 7
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.5437272,
+    "minutes": 2.1726,
+    "at": "2026-12-14T03:12:44.343Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   }
+  ],
+  "after": 3,
+  "lines": 1331
+ },
+ "lines": 1222
+}
