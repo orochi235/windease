@@ -8,6 +8,7 @@ import {
   HistoryController,
   type NodeId,
   nodeToLayoutItem,
+  pageStrategy,
   type SerializedStore,
   Store,
   serialize,
@@ -53,6 +54,51 @@ describe('split slot handoff', () => {
   const first = asNodeId('first');
   const second = asNodeId('second');
 
+  it.each([false, true])(
+    'replaces an incompatible inherited cap when switching a root to grid (strict: %s)',
+    (strict) => {
+      const s = seeded();
+      s.showNode(pane);
+      s.updateContainerConfig(root, { maxItems: 6 });
+      s.split(root, {
+        direction: 'grid',
+        into: 2,
+        cols: 2,
+        newIds: [first],
+        config: { maxRows: 2 },
+        ...(strict ? { strict: { size: { w: 200, h: 100 } } } : {}),
+      });
+      const config = s.getContainerView(root)?.config;
+      expect(config).toMatchObject({ cols: 2, maxRows: 2 });
+      expect(config).not.toHaveProperty('maxItems');
+      expect([...layoutOf(s, root).placements.keys()]).toEqual([pane, first]);
+    },
+  );
+
+  it('returns a survivor to the default page of its outer slot', () => {
+    const s = seeded();
+    s.setStrategy(root, 'page');
+    s.registerNode(
+      createNode({ id: wrapper, parentId: root, container: { strategyId: 'strip', config: {} } }),
+    );
+    s.moveNode(pane, wrapper);
+    s.showNode(wrapper);
+    s.showNode(pane);
+    s.patchPlacement(pane, { page: 1 });
+    s.unsplit(wrapper);
+    const strategy = pageStrategy(stripStrategy);
+    const items = s.getChildren(root).map(nodeToLayoutItem);
+    const options = { mode: 'assigned' };
+    const layout = strategy.layout({
+      items,
+      options,
+      container: { w: 200, h: 100 },
+      state: strategy.initialState(items, options),
+    });
+    expect(s.getPlacement(pane)).not.toHaveProperty('page');
+    expect(layout.placements.has(pane)).toBe(true);
+  });
+
   it('keeps a flattened run in order after a pinned sibling', () => {
     const s = seeded();
     const pinned = asNodeId('pinned');
@@ -78,9 +124,9 @@ describe('split slot handoff', () => {
     const s = seeded();
     s.registerNode(createNode({ id: first, parentId: root }));
     s.setStrategy(root, 'stack');
-    s.updateContainerConfig(root, { activeId: first });
+    s.updateContainerConfig(root, { activeId: first, zoom: first });
     s.split(first, { direction: 'y', groupId: wrapper, newIds: [second] });
-    expect(s.getContainerView(root)?.config).toMatchObject({ activeId: wrapper });
+    expect(s.getContainerView(root)?.config).toMatchObject({ activeId: wrapper, zoom: wrapper });
   });
 
   it('keeps a locked parent intact and carries sticky placement and zoom to the wrapper', () => {
@@ -162,9 +208,9 @@ describe('split slot handoff', () => {
     s.moveNode(pane, wrapper);
     s.registerNode(createNode({ id: second, parentId: root }));
     for (const child of [wrapper, pane, second]) s.showNode(child);
-    s.updateContainerConfig(root, { activeId: wrapper, fallback: 'next' });
+    s.updateContainerConfig(root, { activeId: wrapper, zoom: wrapper, fallback: 'next' });
     s.unsplit(wrapper);
-    expect(s.getContainerView(root)?.config).toMatchObject({ activeId: pane });
+    expect(s.getContainerView(root)?.config).toMatchObject({ activeId: pane, zoom: pane });
   });
 
   it('allows a pinned pane to split when its parent dissolves into a pin-disabled zone', () => {
