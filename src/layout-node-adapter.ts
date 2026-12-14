@@ -268,6 +268,7 @@ export function runStrategyForContainer<TState>(
   const ordinary = !drop ? projectContainerChildren(store, parentId, natural, drag) : undefined;
   let items = drop?.items ?? ordinary?.items ?? [];
   let hidden = drop?.hidden ?? ordinary?.hidden ?? [];
+  let incoming = false;
   if (split && resolvedPreview) {
     const { cell: _cell, ...splitPreview } = resolvedPreview;
     resolvedPreview = splitPreview;
@@ -275,6 +276,7 @@ export function runStrategyForContainer<TState>(
     const { insertId } = resolvedPreview;
     const before = items.findIndex((item) => item.id === insertId);
     const source = store.getNodeTruth(insertId as NodeId);
+    incoming = Boolean(source?.membership && source.membership.parentId !== parentId);
     if (source?.membership?.parentId !== parentId) {
       if (source && before === -1 && !resolvedPreview.insertItem) {
         const insertItem = childToLayoutItem(store, source, drag, natural);
@@ -312,7 +314,7 @@ export function runStrategyForContainer<TState>(
   if (pointer) input.pointer = pointer;
   const result = strategy.layout(input) as LayoutResult<NodeId, unknown>;
   if (!preview?.split) {
-    if (resolvedPreview && result.isPreview === undefined) {
+    if (resolvedPreview && incoming && result.isPreview === undefined) {
       return { ...result, isPreview: result.placements.has(resolvedPreview.insertId as NodeId) };
     }
     return result;
