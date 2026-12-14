@@ -1,7 +1,7 @@
 export default { title: 'Exotic / Trees' };
 
 import type { Story } from '@ladle/react';
-import { type KeyboardEvent, useMemo, useRef } from 'react';
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { asNodeId, type NodeId } from '../../index.js';
 import { type Preset, presetToStore } from '../../nuts/preset.js';
 import {
@@ -165,6 +165,16 @@ function Tree({ preset }: { preset: Preset }) {
   const store = useMemo(() => presetToStore(preset), [preset]);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const savedWorkspace = preset.id === 'trading-desk-4k';
+  const [measured, setMeasured] = useState(preset.viewport);
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (savedWorkspace || !frame) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setMeasured({ w: entry.contentRect.width, h: entry.contentRect.height });
+    });
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [savedWorkspace]);
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={TREE_STRATEGIES}>
@@ -183,7 +193,7 @@ function Tree({ preset }: { preset: Preset }) {
               {...(savedWorkspace ? { viewport: preset.viewport, scrollRef: frameRef } : {})}
             />
           </div>
-          <PresetCode preset={preset} />
+          <PresetCode preset={preset} viewport={savedWorkspace ? preset.viewport : measured} />
           <div className="xt-prose">
             <p>
               Drag a pane into a container of another kind: a horizontal split into a vertical one,

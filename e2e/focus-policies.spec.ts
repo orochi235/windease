@@ -56,13 +56,25 @@ test.describe('successorPolicy', () => {
 
   test('a hidden Home leaves the next visible sibling in charge', async ({ page }) => {
     await openStory(page, SUCCESSOR);
-    await board(page, 'custom').getByTestId('hide-home').click();
+    // Dispatch a click without focusing the button, as pointer activation can do.
+    await board(page, 'custom').getByTestId('hide-home').dispatchEvent('click');
+    await expect(focused(page, 'custom')).toHaveText('Alpha');
     await board(page, 'custom').getByTestId('close-bravo').click();
     await expect(focused(page, 'custom')).toHaveText('Charlie');
   });
 });
 
 test.describe('navigationPolicy', () => {
+  test('leaves focus at the start of the page so Tab enters the built-in board first', async ({
+    page,
+  }) => {
+    await openStory(page, `${NAVIGATION}&mode=preview`);
+    await expect(focused(page, 'builtin')).toHaveText('(nobody)');
+    await expect(focused(page, 'custom')).toHaveText('(nobody)');
+    await page.keyboard.press('Tab');
+    await expect(board(page, 'builtin').getByRole('group', { name: 'Alpha' })).toBeFocused();
+  });
+
   test('a policy reaches where geometry finds nothing', async ({ page }) => {
     await openStory(page, NAVIGATION);
 
