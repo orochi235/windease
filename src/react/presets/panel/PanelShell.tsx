@@ -34,11 +34,12 @@ export function PanelShell(props: PanelShellProps) {
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
   const layout = useContainerLayout(
     props.id,
-    ref,
+    props.scrollRef ?? ref,
     undefined,
     dropPreview.preview,
     undefined,
     props.hostsLayout,
+    ref,
   );
   usePublishGeometry(props.id, ref, layout, props.scrollRef, props.hostsLayout);
   useScrollOffset(props.scrollRef, layout.observeScroll);
@@ -81,6 +82,7 @@ export function PanelShell(props: PanelShellProps) {
         provide={props.hostsLayout ? layoutInfo : undefined}
         kind="panel"
         id={props.id}
+        initialParentId={props.parentId}
         className={props.className}
         style={panelStyle}
         title={props.title}

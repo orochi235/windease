@@ -44,11 +44,12 @@ export function ZoneShell(props: ZoneShellProps) {
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
   const layout = useContainerLayout(
     props.id,
-    ref,
+    props.scrollRef ?? ref,
     props.viewport,
     dropPreview.preview,
     undefined,
     props.placesChildren,
+    ref,
   );
   useViewBinding(layout.setView, props.view, props.fit, frameRef, props.viewport);
   useScrollOffset(props.scrollRef, layout.observeScroll);
@@ -163,6 +164,7 @@ export function ZoneShell(props: ZoneShellProps) {
         provide={layoutInfo}
         kind={props.kind ?? 'zone'}
         id={props.id}
+        initialParentId={props.parentId}
         className={props.className}
         style={zoneStyle}
         title={props.title}

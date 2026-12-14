@@ -135,7 +135,9 @@ export function Panel(props: PanelProps) {
   const measure = useMeasure(id, useLayoutContext());
 
   const registry = useOptionalStrategyRegistry();
-  const strategyId = store.getNodeTruth(id)?.container?.strategyId;
+  const strategyId = node
+    ? store.getNodeTruth(id)?.container?.strategyId
+    : props.container?.strategyId;
   const hostsLayout = !!props.container && !!strategyId && !!registry && registry.has(strategyId);
   return <PanelShell {...props} id={id} measure={measure} hostsLayout={hostsLayout} />;
 }

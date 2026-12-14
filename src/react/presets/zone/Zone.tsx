@@ -149,7 +149,8 @@ export function Zone(props: ZoneProps) {
 
   const registry = useOptionalStrategyRegistry();
   const store = useStore();
-  const strategyId = store.getNode(id)?.container?.strategyId;
+  const node = store.getNodeTruth(id);
+  const strategyId = node ? node.container?.strategyId : props.strategyId;
   // A flow zone takes the plain path even with its strategy registered: the
   // hint is the declaration, not the absence of a registry entry.
   const canProvideLayout =

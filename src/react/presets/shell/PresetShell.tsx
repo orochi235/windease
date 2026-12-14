@@ -17,7 +17,12 @@ import {
   useLayoutForSelf,
 } from '../../LayoutContext.js';
 import { MeasuredContent } from '../../measure.js';
-import { ChildRegistryContext, ParentScope, useChildRegistry } from '../../ParentContext.js';
+import {
+  ChildRegistryContext,
+  ParentScope,
+  useChildRegistry,
+  useParentId,
+} from '../../ParentContext.js';
 import { useStore } from '../../Provider.js';
 import { useForceRerenderOnLockChange } from '../reconcile.js';
 import { AbsoluteWrapper } from './AbsoluteWrapper.js';
@@ -39,6 +44,7 @@ export function compose(...parts: Array<string | undefined>): string {
 export function PresetShell({
   kind,
   id,
+  initialParentId,
   children,
   className,
   style,
@@ -122,7 +128,17 @@ export function PresetShell({
   const parentLayout = useLayoutContext();
   const isPreviewSource = parentLayout.previewSourceId === id;
   const armedByParent = useContext(BuryArmContext);
-  const parentId = useNodeSelector(id, (node) => node.membership?.parentId);
+  const publishedParentId = useNodeSelector(id, (node) => node.membership?.parentId ?? null);
+  const contextParent = useParentId();
+  // Before insertion the declared parent decides the initial DOM shape. Once
+  // registered, the store can move the preset independently of its JSX.
+  const node = publishedParentId === undefined ? store.getNodeTruth(id) : undefined;
+  const parentId =
+    publishedParentId === undefined
+      ? node
+        ? node.membership?.parentId
+        : (initialParentId ?? contextParent ?? undefined)
+      : (publishedParentId ?? undefined);
   const reorderSource = useReorderSources(parentId)(id);
   const onClick = clickRaiseHandler(store, parentId, id);
 
