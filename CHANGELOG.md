@@ -31,9 +31,6 @@ section below.
 - Desktop windows sit above the icon layer's resize handles. Window
   `rect.z` starts at 2 or higher when the desktop passes through icon handles.
 - DesktopConfig and FloatingConfig accept nested options for their wrapped strategies.
-- Flowed pagination builds each page in child order and ends it at the first
-  child that does not fit. If the inner strategy sorts items, page boundaries
-  can change.
 
 - Strip seam drags leave resize-locked panes at their rendered extent, keep
   proportional shares, and assign step remainders to the pane that stores them.
@@ -51,6 +48,9 @@ section below.
 
 - Tilted grids draw each column resize seam in row-sized segments that follow
   the projected track edges.
+- Flowed pagination builds each page in child order and ends it at the first
+  child that does not fit. If the inner strategy sorts items, page boundaries
+  can change.
 
 ## 2.6.0
 
