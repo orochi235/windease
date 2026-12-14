@@ -1,0 +1,247 @@
+{
+ "area": "nuts.grid-invariants",
+ "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+ "files": [
+  "src/nuts/grid-scenarios.ts",
+  "src/nuts/index.ts",
+  "src/nuts/invariants.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.24240840000000002,
+   "minutes": 1.30975,
+   "at": "2026-12-14T03:08:31.457Z",
+   "findings": 7
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.4753796,
+   "minutes": 2.036766666666667,
+   "at": "2026-12-14T03:10:33.806Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.5437272,
+   "minutes": 2.1726,
+   "at": "2026-12-14T03:12:44.343Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "The Windows 8 preset squeezes additional columns into the screen",
+   "where": "src/nuts/grid-scenarios.ts:712 (win8-start-screen preset)",
+   "severity": "medium",
+   "scenario": "Load the Windows 8 preset or add more tiles to its four-row grid. With no fixed cell width or minimum width, gridGeometry divides the available width among all resolved columns and the story omits its horizontal scroller. The preset describes tiles retaining their size in a screen that grows sideways.",
+   "size": "function",
+   "cause": "missing fixed cell width and scroll configuration",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "The fragmented Android preset supplies the wrong widget to drag",
+   "where": "src/nuts/grid-scenarios.ts:845 (android-fragmented preset)",
+   "severity": "medium",
+   "scenario": "Drag Weather from the picker onto the fragmented page. The picker supplies a 4×2 widget that fits the two fully empty rows. The preset promises a 3×3 widget whose nine cells fit by count but cannot form a rectangle. The headless test adds that widget separately, so it never checks the preset's actual drag source.",
+   "size": "function",
+   "cause": "shared picker hardcodes the full-page test widget",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Explicit null strategy state is replaced with initial state",
+   "where": "src/nuts/invariants.ts:25 (runScenario)",
+   "severity": "medium",
+   "scenario": "A custom strategy uses null for a deliberately cleared selection and its initializer selects the first item. A preset with state: null preserves that value through presetScenario, but runScenario invokes initialState and lays out the first item as selected. The helper promises to initialize only when state is absent.",
+   "size": "line",
+   "cause": "nullish fallback conflates null with absent state",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "The full Android icon page accepts reorders that leave every icon in place",
+   "where": "src/nuts/grid-scenarios.ts:830 (android-full-by-count preset)",
+   "severity": "medium",
+   "scenario": "Drag the first icon to the last slot and commit the reorder. The store changes childOrder and clears only the moved icon's explicit cell. The other 19 icons reserve their original cells before auto-placement runs, leaving the moved icon's original cell as its only possible destination. The story enables reordering but the page looks unchanged after the drop.",
+   "size": "design",
+   "cause": "explicit coordinates on every icon override reorder",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine.ts"
+   ]
+  },
+  {
+   "id": "D5",
+   "claim": "A Grafana resize can push the bottom of the dashboard past its frame",
+   "where": "src/nuts/grid-scenarios.ts:750 (grafana-node-exporter preset)",
+   "severity": "medium",
+   "scenario": "Extend the bottom full-width panel downward by one row. The fixed 30px rows and 8px gaps put its bottom beyond the 900px viewport, but the story supplies a viewport scroller only when the preset sets overflowMode to scroll. The panel spills out of its dashboard frame instead of scrolling within it.",
+   "size": "line",
+   "cause": "fixed-size expandable dashboard lacks scroll mode",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Serializing the grid pathology corpus removes the inputs it is meant to test",
+   "where": "src/nuts/grid-scenarios.ts:1084 (PATHOLOGICAL)",
+   "severity": "low",
+   "scenario": "Round-trip GRID_PATHOLOGY through JSON to share the documented JSON-safe scenario data with a test process. The NaN span and the Infinity column count both become null, so the receiving test never exercises the numeric inputs named by those fixtures. The grid termination test already needs a custom replacer and reviver to preserve them.",
+   "fix": [
+    "src/nuts/invariants.ts"
+   ],
+   "size": "design",
+   "cause": "nonfinite numbers in the JSON-safe scenario contract",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "A signed seed can generate values below the requested lower bound",
+   "where": "src/nuts/invariants.ts:95 (prng)",
+   "severity": "low",
+   "scenario": "Seed a generated layout with the signed integer -1 and request prng(-1)(1, 4). JavaScript preserves the negative dividend's sign in both remainders, so the generator returns 0 for a requested range of 1 through 4.",
+   "size": "line",
+   "cause": "seed remainder is never normalized to positive state",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "A partially filled Pixel workspace changes its row sizes when an app is dropped into it",
+   "where": "src/nuts/grid-scenarios.ts:155 (pixelHome)",
+   "severity": "medium",
+   "scenario": "Open android-fragmented, which initially occupies rows 0–2. Drag Recorder from the picker to the page to fill the last slot in row 0, then drag a hotseat app to the page. That app lands in row 3. Grid switches from dividing the workspace height over three rows to dividing it over four, so the existing clock and row positions shift. The fixture describes a five-row workspace whose empty rows should keep their space before and after the drops.",
+   "size": "line",
+   "cause": "the row cap is set with the default fill behavior",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Flattening the grid scenarios gives nested containers the root viewport instead of their own",
+   "where": "src/nuts/grid-scenarios.ts:1051 (presetGridScenarios)",
+   "severity": "medium",
+   "scenario": "Read the win10-start-6/productivity scenario from the exported collection. It gets the full 760×560 preset viewport because the flattening call omits the size argument. In the preset tree, the parent strip allocates only 356px of width to this group after padding and the gap. Running a strategy on the flattened scenario therefore exercises much wider tiles than the same fixture in the tree.",
+   "size": "function",
+   "cause": "flattening bypasses parent layout geometry",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "nuts",
+ "lines": 1331
+}
