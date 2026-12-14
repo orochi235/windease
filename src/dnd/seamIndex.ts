@@ -9,6 +9,12 @@ import type { Store } from '../store/index.js';
  * removed: the list `moveNode`'s `at` indexes.
  */
 
+function publishedVisibleOrder(store: Store, parentId: NodeId, sourceId?: NodeId): NodeId[] {
+  return (store.getNode(parentId)?.container?.childOrder ?? []).filter(
+    (id) => id !== sourceId && store.getNode(id)?.lifecycle.state === 'visible',
+  );
+}
+
 /** The truth order index immediately before the drawn anchor, or after the
  * previous surviving anchor when the pane at that seam has since moved away. */
 export function orderIndexOfSeam(
@@ -17,9 +23,7 @@ export function orderIndexOfSeam(
   sourceId: NodeId,
   seam: number,
 ): number {
-  const visible = (store.getNode(parentId)?.container?.childOrder ?? []).filter(
-    (id) => id !== sourceId && store.getNode(id)?.lifecycle.state === 'visible',
-  );
+  const visible = publishedVisibleOrder(store, parentId, sourceId);
   const truth = (store.getNodeTruth(parentId)?.container?.childOrder ?? []).filter(
     (id) => id !== sourceId,
   );
@@ -46,7 +50,7 @@ export function orderIndexOfVisibleSeam(
   return Math.min(at, order.length);
 }
 
-/** The visible seam an insertion at a truth order index occupies. */
+/** The published seam an insertion at a truth order index occupies. */
 export function seamOfOrderIndex(
   store: Store,
   parentId: NodeId,
@@ -54,12 +58,13 @@ export function seamOfOrderIndex(
   index: number,
 ): number {
   const order = store.getNodeTruth(parentId)?.container?.childOrder ?? [];
+  const visible = new Set(publishedVisibleOrder(store, parentId, sourceId));
   let seam = 0;
   let others = 0;
   for (const id of order) {
     if (id === sourceId) continue;
     if (others++ >= index) break;
-    if (store.getNodeTruth(id)?.lifecycle.state === 'visible') seam++;
+    if (visible.has(id)) seam++;
   }
   return seam;
 }
@@ -79,9 +84,7 @@ export function visibleSeamOf(
   seam: number,
 ): number {
   if (drawn.length === 0) return seam;
-  const visible = (store.getNode(parentId)?.container?.childOrder ?? []).filter(
-    (id) => id !== sourceId && store.getNode(id)?.lifecycle.state === 'visible',
-  );
+  const visible = publishedVisibleOrder(store, parentId, sourceId);
   if (visible.length === drawn.length && visible.every((id, i) => id === drawn[i])) return seam;
   const i = Math.max(0, Math.min(seam, drawn.length));
   const anchor = i < drawn.length ? drawn[i] : drawn[drawn.length - 1];

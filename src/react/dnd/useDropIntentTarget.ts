@@ -117,9 +117,22 @@ function measuredChild(element: Element, readDepth: boolean): Rect {
   return { x, y, w, h, z: Number.isFinite(z) ? z : 0 };
 }
 
+function flowAxis(
+  rects: readonly { rect: Rect }[],
+  css: CSSStyleDeclaration | undefined,
+): 'x' | 'y' {
+  if (rects.length > 1) return axisFromRects(rects);
+  if (!css || !['flex', 'inline-flex', 'inline flex', 'block flex'].includes(css.display)) {
+    return 'y';
+  }
+  const vertical = /^(vertical|sideways)-/.test(css.writingMode);
+  const rows = !css.flexDirection.startsWith('column');
+  return vertical === rows ? 'y' : 'x';
+}
+
 /** A wrapped CSS layout inserts within the row or column under the pointer. */
 function flowDropIntent(
-  el: Element,
+  css: CSSStyleDeclaration | undefined,
   children: readonly { id: string; rect: Rect }[],
   rects: readonly { id: string; rect: Rect }[],
   point: Point,
@@ -128,7 +141,6 @@ function flowDropIntent(
 ): DropIntent {
   const across = axis === 'x' ? 'y' : 'x';
   const extent = axis === 'x' ? 'h' : 'w';
-  const css = el.ownerDocument.defaultView?.getComputedStyle(el);
   const ordered = rects
     .map((child, index) => ({ child, index }))
     .sort((a, b) => a.child.rect[across] - b.child.rect[across]);
@@ -376,10 +388,11 @@ export function useDropIntentTarget(
             if (cell) return { kind: 'cell', cell };
           }
           const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;
-          // A flow container has no strategy to infer an axis from and no reason
-          // to have set one, so read it off the arrangement CSS produced.
+          const css = isFlow ? el.ownerDocument.defaultView?.getComputedStyle(el) : undefined;
+          // Use the arrangement CSS produced when two panes expose it.
+          // A lone flex pane needs the container's own direction instead.
           const axis: 'x' | 'y' =
-            declaredAxis ?? (isFlow ? axisFromRects(rects) : strategyId === 'strip' ? 'x' : 'y');
+            declaredAxis ?? (isFlow ? flowAxis(rects, css) : strategyId === 'strip' ? 'x' : 'y');
           const mapped = [...filtered];
           // Strip children keep their DOM order through a raise, while layout
           // places them in the new order. Midpoint scanning needs that order.
@@ -401,7 +414,7 @@ export function useDropIntentTarget(
             ...(splitOnDrop ? { split: true } : {}),
           };
           const intent = isFlow
-            ? flowDropIntent(el, mapped, rects, point, axis, options)
+            ? flowDropIntent(css, mapped, rects, point, axis, options)
             : resolveDropIntent(mapped, point, axis, options);
           if (intent.kind !== 'insert') return intent;
           const index = visibleIndex(intent.index);
