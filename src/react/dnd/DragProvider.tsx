@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom';
 import { DragController, type DragState } from '../../dnd/DragController.js';
 import type { TouchHoldOptions } from '../../dnd/touchHold.js';
 import { sameConfig } from '../../same-config.js';
+import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import { type DragOverlayRenderer, defaultDragOverlay } from './defaultDragOverlay.js';
@@ -131,8 +132,7 @@ export function DragProvider({
 }
 
 function DragOverlayPortal({ state, render }: { state: DragState; render: DragOverlayRenderer }) {
-  const store = useStore();
-  const node = store.getNode(state.draggingId);
+  const node = useNode(state.draggingId);
   const cursor = state.cursor;
   const rejected = state.hover?.accepted === false;
   if (typeof document === 'undefined') {

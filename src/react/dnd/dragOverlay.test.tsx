@@ -90,6 +90,8 @@ describe('DragProvider overlay', () => {
     const overlay = await findByTestId('windease-drag-overlay');
     expect(overlay.textContent).toBe('My Panel');
     expect(overlay.getAttribute('data-rejected')).toBe('false');
+    await act(async () => store.setMeta(asNodeId('src'), { title: 'Renamed without moving' }));
+    expect(overlay.textContent).toBe('Renamed without moving');
   });
 
   it('passes rejected=true when the hover is rejected', async () => {

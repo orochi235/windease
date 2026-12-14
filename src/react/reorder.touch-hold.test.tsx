@@ -52,8 +52,9 @@ function tree(touchScroll: unknown = 'hold', touchHold?: { delay?: number; slop?
     controller = useDragController();
     return null;
   }
+  const store = makeStore(touchScroll);
   const utils = render(
-    <Provider store={makeStore(touchScroll)}>
+    <Provider store={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
         <DragProvider dragOverlay={null} {...(touchHold ? { touchHold } : {})}>
           <Capture />
@@ -69,7 +70,7 @@ function tree(touchScroll: unknown = 'hold', touchHold?: { delay?: number; slop?
       </StrategyRegistryProvider>
     </Provider>,
   );
-  return { ...utils, controller: () => controller };
+  return { ...utils, controller: () => controller, store };
 }
 
 function down(el: Element, pointerType: string, x = 10, y = 10): void {
@@ -131,6 +132,42 @@ describe("touchScroll: 'hold'", () => {
       </Provider>,
     );
     expect(getByRole('button').getAttribute('data-windease-touch-scroll')).toBe('hold');
+  });
+
+  it('cancels a pending reorder hold when the parent starts leaving touches to scroll', async () => {
+    const { getByTestId, controller, store } = tree();
+    down(getByTestId('row-a'), 'touch');
+    await act(async () => store.updateContainerConfig(Z, { touchScroll: true }));
+    wait(TOUCH_HOLD_DELAY);
+    expect(controller().state()).toBeNull();
+    up();
+  });
+
+  it('cancels a pending custom grip hold when its touch mode changes', () => {
+    const store = makeStore('hold');
+    let controller!: DragController;
+    function Grip({ hold }: { hold: boolean }) {
+      controller = useDragController();
+      const grip = useDragHandle(asNodeId('a'), { touchScroll: hold ? 'hold' : true });
+      return (
+        <button type="button" {...grip}>
+          Drag tab
+        </button>
+      );
+    }
+    const renderGrip = (hold: boolean) => (
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Grip hold={hold} />
+        </DragProvider>
+      </Provider>
+    );
+    const { rerender, getByRole } = render(renderGrip(true));
+    down(getByRole('button'), 'touch');
+    rerender(renderGrip(false));
+    wait(TOUCH_HOLD_DELAY);
+    expect(controller.state()).toBeNull();
+    up();
   });
 
   it('starts a touch drag once the press holds still, then follows the finger', () => {
