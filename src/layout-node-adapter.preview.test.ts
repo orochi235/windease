@@ -113,7 +113,7 @@ describe('runStrategyForContainer — preview', () => {
     expect(host.layout().placements.get(b)?.x).toBe(0);
     expect(host.layout().placements.get(a)?.x).toBeGreaterThan(0);
     expect(host.layout().isPreview).toBe(true);
-    host.dispose();
+    host.destroy();
   });
 
   it('uses the current group ID for the slot of a projected unsplit survivor', () => {
