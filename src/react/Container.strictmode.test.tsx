@@ -1,6 +1,6 @@
 import { act, render } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, gridStrategy, Store } from '../index.js';
 import { type ChromeMap, Container } from './index.js';
 import { Provider } from './Provider.js';
@@ -25,10 +25,10 @@ function makeStore(): Store {
   return s;
 }
 
-function tree(store: Store) {
+function tree(store: Store, strategy = gridStrategy) {
   return (
     <Provider store={store}>
-      <StrategyRegistryProvider strategies={{ grid: gridStrategy as never }}>
+      <StrategyRegistryProvider strategies={{ grid: strategy as never }}>
         <Container parentId={ZONE} chrome={CHROME} viewport={{ w: 400, h: 300 }} />
       </StrategyRegistryProvider>
     </Provider>
@@ -40,6 +40,19 @@ describe('Container under StrictMode', () => {
     const { getByTestId } = render(<StrictMode>{tree(makeStore())}</StrictMode>);
     expect(getByTestId('p-a')).toBeDefined();
     expect(getByTestId('p-b')).toBeDefined();
+  });
+
+  it('runs an arrival hook once after the double mount', () => {
+    const store = makeStore();
+    const other = asNodeId('other');
+    const c = asNodeId('c');
+    store.registerNode(createNode({ id: other, container: { strategyId: 'grid', config: {} } }));
+    store.registerNode(createNode({ id: c, parentId: other }));
+    store.showNode(c);
+    const land = vi.fn(() => undefined);
+    render(<StrictMode>{tree(store, { ...gridStrategy, land })}</StrictMode>);
+    act(() => store.moveNode(c, ZONE));
+    expect(land).toHaveBeenCalledTimes(1);
   });
 
   it('still tracks the store after the double mount', () => {

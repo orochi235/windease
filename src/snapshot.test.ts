@@ -21,7 +21,6 @@ function buildSampleStore(): Store {
       id: asNodeId('p1'),
       parentId: asNodeId('z'),
       meta: { title: 'one' },
-      placement: { pinned: true },
     }),
   );
   s.registerNode(
@@ -41,6 +40,7 @@ function buildSampleStore(): Store {
       parentId: asNodeId('p2'),
     }),
   );
+  s.setPinned(asNodeId('p1'));
   return s;
 }
 
@@ -54,7 +54,7 @@ describe('serialize / deserialize — v4 round-trip', () => {
     expect(restored.getContainerView(asNodeId('z'))?.childOrder).toEqual(['p1', 'p2']);
     expect(restored.getContainerView(asNodeId('p2'))?.childOrder).toEqual(['leaf']);
     expect(restored.getNode(asNodeId('p1'))?.meta).toEqual({ title: 'one' });
-    expect(restored.getNode(asNodeId('p1'))?.membership?.placement).toEqual({ pinned: true });
+    expect(restored.getNode(asNodeId('p1'))?.membership?.placement).toEqual({ pinned: 0 });
   });
 
   it('round-trips focus', () => {

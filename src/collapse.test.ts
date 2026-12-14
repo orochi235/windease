@@ -47,6 +47,15 @@ describe('isEmptyContainer', () => {
     expect(isEmptyContainer(scene(undefined, { empty: false }), SIDE)).toBe(false);
   });
 
+  it('is empty while a registered child is still waiting to be shown', () => {
+    const store = scene(collapse());
+    store.registerNode(createNode({ id: PANEL, parentId: SIDE }));
+    expect(isEmptyContainer(store, SIDE)).toBe(true);
+    expect(resolveCollapse({ store, id: SIDE })).toEqual({ extent: 0 });
+    store.showNode(PANEL);
+    expect(isEmptyContainer(store, SIDE)).toBe(false);
+  });
+
   it('is true when every child is hidden', () => {
     const store = scene(undefined, { empty: false });
     store.hideNode(PANEL);
@@ -123,6 +132,21 @@ describe('resolveCollapse', () => {
     });
     resolveCollapse({ store, id: SIDE, drag: { ids: [PANEL], accepts: (t) => t === SIDE } });
     expect(seen).toEqual([[PANEL], true]);
+  });
+
+  it('can consult an independent container during a policy lookup', () => {
+    const other = asNodeId('other-side');
+    const store = scene((input) =>
+      input.id === SIDE
+        ? { extent: 24 }
+        : resolveCollapse({ store: input.store, id: SIDE }) === null
+          ? { extent: 12 }
+          : null,
+    );
+    store.registerNode(
+      createNode({ id: other, parentId: ROOT, container: { strategyId: 'strip', config: {} } }),
+    );
+    expect(resolveCollapse({ store, id: other })).toBeNull();
   });
 
   it('answers a policy that calls back into it without recursing', () => {

@@ -74,6 +74,14 @@ describe('ContainerHost split preview', () => {
     expect(h.layout().placements.get(A)).toEqual({ x: 0, y: 0, z: 0, w: 200, h: 45 });
   });
 
+  it('updates the geometry when split config changes at a stationary pointer', () => {
+    const h = host(build());
+    h.setPreview(splitOntoB);
+    expect(h.layout().placements.get(A)?.h).toBe(50);
+    h.setPreview({ ...splitOntoB, split: { ...splitOntoB.split!, config: { gap: 20 } } });
+    expect(h.layout().placements.get(A)?.h).toBe(40);
+  });
+
   it('shows the un-split layout when no split strategy is registered', () => {
     // The container lays out fine; it is the strategy the *group* would get
     // that is missing, which is the only reason this reaches the fallback.

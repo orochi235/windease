@@ -39,6 +39,9 @@ export const STACK_STRATEGY_ID = 'stack';
  */
 export const SPLIT_STRATEGY_ID = 'strip';
 
+/** Internal registration for snapshot nodes visited in their serialized order. */
+export const REGISTER_SNAPSHOT_NODE = Symbol('registerSnapshotNode');
+
 /**
  * Every event the store emits, as name → payload. Subscribe with `store.on`.
  *
@@ -339,6 +342,22 @@ export class Store {
   // ===== Register / unregister =====
 
   registerNode(node: Node): void {
+    if (node.membership && 'pinned' in node.membership.placement) {
+      throw new InvariantViolationError(
+        'pinned-reserved',
+        `registerNode cannot write 'pinned' directly on ${node.id}; use setPinned`,
+        { id: node.id },
+      );
+    }
+    this.#registerNode(node);
+  }
+
+  [REGISTER_SNAPSHOT_NODE](node: Node): void {
+    this.#registerNode(node);
+  }
+
+  #registerNode(input: Node): void {
+    let node = input;
     if (this.nodesMap.has(node.id)) {
       throw new DuplicateNodeError(node.id);
     }
@@ -351,6 +370,13 @@ export class Store {
           `parent ${node.membership.parentId} has no container capability`,
           { parentId: node.membership.parentId, childId: node.id },
         );
+      }
+      if ('pinned' in node.membership.placement) {
+        const { pinned, ...placement } = node.membership.placement;
+        if (parent.container.allowsPinning && (typeof pinned === 'number' || pinned === true)) {
+          placement.pinned = parent.container.childOrder.length;
+        }
+        node = { ...node, membership: { ...node.membership, placement } };
       }
       this.nodesMap.set(node.id, node);
       this.publisher.markDirty(node.id, { bypass: true });
@@ -1993,7 +2019,7 @@ export class Store {
     this.assertUnlocked(source.membership.parentId, 'dragOut', 'stackNodes', opts);
 
     const at = parent.container.childOrder.indexOf(ontoId);
-    const placement = { ...onto.membership.placement };
+    const { pinned, ...placement } = onto.membership.placement;
     const force: MutateOptions = { force: opts.force === true };
 
     this.transact(() => {
@@ -2015,6 +2041,12 @@ export class Store {
       this.reorderInParent(opts.id, at, force);
       this.moveNode(ontoId, opts.id, undefined, force);
       this.moveNode(sourceId, opts.id, undefined, force);
+      if (
+        typeof pinned === 'number' &&
+        this.nodesMap.get(opts.id)?.membership?.parentId === parentId
+      ) {
+        this.setPinned(opts.id, undefined, force);
+      }
     }, 'stackNodes');
     trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${at}`);
   }

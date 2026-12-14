@@ -25,6 +25,7 @@ import type { ContainerCap, NodeId } from './node.js';
 import { SPLIT_STRATEGY_ID, type Store } from './store.js';
 import { trace } from './trace.js';
 import { IDENTITY_VIEW, type View } from './view.js';
+import { layoutPointIn } from './view-dom.js';
 
 /**
  * One layout pass's result as a host consumes it: where each child goes, what
@@ -199,17 +200,23 @@ export class ContainerHost {
   #cachedChildren: ReadonlySet<NodeId> = new Set();
   #dirty = false;
   #containerRef: ContainerCap | undefined;
-  #destroyed = false;
+  #destroyed: boolean;
 
-  constructor(store: Store, parentId: NodeId, registry: StrategyRegistry) {
+  constructor(
+    store: Store,
+    parentId: NodeId,
+    registry: StrategyRegistry,
+    options?: { detached?: boolean },
+  ) {
     this.#store = store;
     this.#parentId = parentId;
     this.#registry = registry;
-    this.#wire();
+    this.#destroyed = options?.detached ?? false;
+    if (!this.#destroyed) this.#wire();
   }
 
   /**
-   * Re-wire a host a previous `destroy()` tore down. A no-op while attached.
+   * Wire a detached host or re-wire a host that `destroy()` tore down.
    *
    * React's StrictMode mounts effects, tears them down and mounts them again
    * against the same host, so without this the second mount runs on a host
@@ -319,7 +326,8 @@ export class ContainerHost {
     );
     this.#unsubs.push(
       store.events.on('node.transitioned', (e) => {
-        if (e.machine === 'transit' && e.to === 'idle' && arriving.delete(e.id)) this.#land(e.id);
+        if (e.machine === 'transit' && e.to === 'idle' && arriving.delete(e.id))
+          this.#land(e.id, arriving);
       }),
     );
     // A resize lock lands on a *child*, leaving the parent's reference
@@ -522,13 +530,15 @@ export class ContainerHost {
         p !== null &&
         a.insertId === p.insertId &&
         a.insertIndex === p.insertIndex &&
+        a.reorder === p.reorder &&
         a.cursor.x === p.cursor.x &&
         a.cursor.y === p.cursor.y &&
         a.cell?.col === p.cell?.col &&
         a.cell?.row === p.cell?.row &&
         a.split?.ontoId === p.split?.ontoId &&
         a.split?.edge === p.split?.edge &&
-        a.split?.axis === p.split?.axis);
+        a.split?.axis === p.split?.axis &&
+        placementEqual(a.split?.config ?? {}, p.split?.config ?? {}));
     if (same) return;
     this.#preview = p;
     this.#invalidate();
@@ -592,8 +602,7 @@ export class ContainerHost {
     previous?.();
     const move = (e: Event) => {
       const ev = e as PointerEvent;
-      const box = (el as HTMLElement).getBoundingClientRect();
-      this.setPointer({ x: ev.clientX - box.left, y: ev.clientY - box.top });
+      this.setPointer(layoutPointIn({ x: ev.clientX, y: ev.clientY }, el));
     };
     const leave = () => this.setPointer(null);
     el.addEventListener('pointermove', move);
@@ -794,13 +803,13 @@ export class ContainerHost {
     this.#store.setContainerState(this.#parentId, next);
   }
 
-  #land(id: NodeId): void {
+  #land(id: NodeId, arriving: ReadonlySet<NodeId>): void {
     if (this.#destroyed) return;
-    const container = this.#store.getNode(this.#parentId)?.container;
+    const container = this.#store.getNodeTruth(this.#parentId)?.container;
     if (!container) return;
     const strategy = this.#registry.get(container.strategyId);
     if (!strategy?.land) return;
-    const items = this.#visibleItems();
+    const items = this.#visibleItems().filter((item) => !arriving.has(item.id as NodeId));
     const options = (container.config ?? {}) as Record<string, unknown>;
     const current = this.#currentState(strategy, items, options);
     const next = strategy.land({
@@ -928,14 +937,14 @@ export class ContainerHost {
     const node = this.#store.getNodeTruth(this.#parentId);
     const container = node?.container;
     const viewport = this.#viewport;
-    if (!container) return viewport ? { ...EMPTY, viewport, view: this.#view } : EMPTY;
+    const empty = { ...EMPTY, viewport, scroll: this.#scroll, view: this.#view };
+    if (!container) return empty;
     // Checked before the viewport guard: a flow container needs no measurement,
     // so waiting for one would leave its children unrendered forever.
-    if (node?.hints?.render === 'flow')
-      return { ...EMPTY, viewport, mode: 'flow', scroll: this.#scroll, view: this.#view };
-    if (!viewport) return this.#view === IDENTITY_VIEW ? EMPTY : { ...EMPTY, view: this.#view };
+    if (node?.hints?.render === 'flow') return { ...empty, mode: 'flow' };
+    if (!viewport) return empty;
     const strategy = this.#registry.get(container.strategyId);
-    if (!strategy) return { ...EMPTY, viewport, view: this.#view };
+    if (!strategy) return empty;
     this.#checkConfig(strategy, container.config);
 
     const projected = this.#preview;

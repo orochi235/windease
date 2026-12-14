@@ -10,7 +10,7 @@ import { createFocusMachine } from './machines/focus.js';
 import { createLifecycleMachine } from './machines/lifecycle.js';
 import { createTransitMachine } from './machines/transit.js';
 import { asNodeId, type Node, type NodeHints, type NodeId, type NodeKind } from './node.js';
-import { type MutateOptions, Store } from './store.js';
+import { type MutateOptions, REGISTER_SNAPSHOT_NODE, Store } from './store.js';
 import { trace } from './trace.js';
 
 /**
@@ -234,7 +234,7 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
     const visit = (id: string): void => {
       const sn = byId.get(id);
       if (!sn) return;
-      store.registerNode(buildNodeFromSerialized(sn, { emptyChildOrder: true }));
+      store[REGISTER_SNAPSHOT_NODE](buildNodeFromSerialized(sn, { emptyChildOrder: true }));
       if (sn.container) {
         for (const cid of sn.container.childOrder) visit(cid);
       }
@@ -733,7 +733,7 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
     const sn = byId.get(id);
     if (!sn) return;
     const node = buildNodeFromSerialized(sn, { emptyChildOrder: true });
-    store.registerNode(node);
+    store[REGISTER_SNAPSHOT_NODE](node);
     if (sn.container) {
       for (const cid of sn.container.childOrder) visit(cid);
     }

@@ -37,6 +37,16 @@ describe('ContainerHost — scroll', () => {
     expect(host.layout().scroll).toEqual({ x: 0, y: 40 });
   });
 
+  it('retains scroll measured before the first layout without a strategy', () => {
+    const { store } = seeded();
+    const host = new ContainerHost(store, Z, new Map());
+    host.setViewport({ w: 200, h: 100 });
+    host.setScroll({ x: 5, y: 10 });
+    expect(host.layout().scroll).toEqual({ x: 5, y: 10 });
+    host.setScroll({ x: 5, y: 10 });
+    expect(host.layout().scroll).toEqual({ x: 5, y: 10 });
+  });
+
   it('leaves placements alone — they are unscrolled', () => {
     const { host } = seeded();
     const before = new Map(host.layout().placements);

@@ -172,7 +172,7 @@ export function controlAffordances(
  * zoom saves: a cascaded window has no stored `x` / `y` to save.
  */
 export function dispatchControl(
-  store: Pick<Store, 'getNode' | 'getNodeTruth' | 'isLocked' | 'events'>,
+  store: Pick<Store, 'getNodeTruth' | 'isLocked' | 'events'>,
   affordanceId: string,
   shown: (id: string) => Rect | undefined,
   container: Size,

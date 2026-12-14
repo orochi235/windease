@@ -3,6 +3,7 @@ import { requestClose } from './close.js';
 import { createNode } from './constructors.js';
 import { asNodeId } from './node.js';
 import { Store } from './store.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 const A = asNodeId('a');
 
@@ -28,6 +29,26 @@ describe('requestClose', () => {
     expect(requestClose(s, A)).toBe(false);
     expect(requestClose(s, asNodeId('nope'))).toBe(false);
     expect(heard).toEqual([]);
+  });
+
+  it('refuses a second close immediately after the first hides the node', () => {
+    const clock = new FakeClock();
+    const s = new Store({ throttle: { dwell: { lifecycle: 100 } }, clock });
+    s.registerNode(createNode({ id: A }));
+    s.showNode(A);
+    clock.advance(100);
+    s.events.on('node.closeRequested', () => s.hideNode(A));
+    expect(requestClose(s, A)).toBe(true);
+    expect(s.getNode(A)?.lifecycle.state).toBe('visible');
+    expect(requestClose(s, A)).toBe(false);
+  });
+
+  it('refuses a node removed before the next store notification', () => {
+    const s = new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() });
+    s.registerNode(createNode({ id: A }));
+    s.showNode(A);
+    s.unregisterNode(A);
+    expect(requestClose(s, A)).toBe(false);
   });
 
   it('refuses under lock.destroy or lock.hide, and not once locks are suspended', () => {
