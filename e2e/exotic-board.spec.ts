@@ -290,8 +290,8 @@ test.describe('duel board', () => {
     );
     await expect(wrapper).toHaveCSS('transform', /^matrix\(/);
     const { width, height } = await wrapper.evaluate((el) => ({
-      width: el.offsetWidth,
-      height: el.offsetHeight,
+      width: Number.parseFloat(getComputedStyle(el).width),
+      height: Number.parseFloat(getComputedStyle(el).height),
     }));
     expect(width).toBeLessThan(height);
   });
