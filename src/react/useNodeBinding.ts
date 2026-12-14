@@ -1,5 +1,6 @@
 import { useId, useInsertionEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import { type Node, type NodeId, reconcilePinned, type Store, trace } from '../index.js';
+import { type BindingRehomeOptions, DESTROY_BEFORE_REHOME } from '../store/options.js';
 import { useChildRegistryFromContext, useParentId } from './ParentContext.js';
 import { useStore } from './Provider.js';
 import { releaseHeld, writeDuringRender } from './renderWrites.js';
@@ -239,7 +240,11 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       const descendants = ownedDescendants(store, scope, node);
       // Forced teardown belongs to JSX even when the host locks user removal.
       writeDuringRender(() => {
-        store.unregisterNode(id, to === undefined ? { force: true } : { force: true, rehome: to });
+        const removal: BindingRehomeOptions =
+          to === undefined
+            ? { force: true }
+            : { force: true, rehome: to, [DESTROY_BEFORE_REHOME]: descendants };
+        store.unregisterNode(id, removal);
         for (const child of descendants) {
           if (!store.getNodeTruth(child)) scope.mounted.get(child)?.recover();
         }
