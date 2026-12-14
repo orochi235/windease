@@ -5,15 +5,18 @@ For the next session in this repo. Branch: `main`, nothing in flight. Unpushed w
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
-## First: make skulkr's `scour carry` follow a split file (2026-12-14)
+## First: finish the skulkr carry fix (2026-12-14)
 
-Mike, 2026-12-14: "yes, fix skulkr carry first", before any more splits. The entry is the P2 at the
-top of `~/src/skulkr/docs/TODO.md` (`c960a02`): carry moves a defect only to the area holding its
-`where` path today, so the `react.presets-hooks` defects naming the deleted `src/react/presets.tsx`
-stayed put after `4bf2f1c`. It closes when carry resolves a gone path through git's rename and
-split detection to its successors and moves those defects to `react.presets`, with a test. Another
-session has uncommitted work in skulkr: settle who owns what before editing there (a worktree if
-needed). Then run the carry on windease and check `react.presets` holds them.
+Built and committed on skulkr branch `carry-successors` (`e56d0b7`, worktree `~/src/skulkr/.worktrees/carry-successors`):
+`scour carry` now follows a deleted file to the files that took its code (`src/scourSuccessors.mjs`). Two steps left:
+
+- **Merge it into skulkr `main`.** Not done: another session has uncommitted edits in skulkr's `main` tree, including
+  `docs/scour.md`, which the branch also changes, so a fast-forward would refuse. Merge once that tree is committed.
+- **Run the carry on windease** once the `react.presets` delve finishes (it was running at 00:05, holding the ledger):
+  `node ~/src/skulkr/.worktrees/carry-successors/bin/skulkr.mjs scour carry react.presets-hooks --config .skulkr/config.mjs`
+  (or the main checkout after the merge). The dry plan moves all 23 `presets.tsx` defects (D7–D25, D27–D30) to
+  `react.presets`, each on the file now holding its code. Since that delve may re-find some of them, rule any
+  duplicates in the next ruling round.
 
 ## Splitting the large source files (2026-12-14)
 
