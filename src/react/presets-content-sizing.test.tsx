@@ -132,6 +132,7 @@ describe('content sizing in the declarative path', () => {
             this as never,
           );
         }
+        unobserve() {}
         disconnect() {}
       }
       vi.stubGlobal('ResizeObserver', RO);

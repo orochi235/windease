@@ -8,10 +8,6 @@ section below.
 
 ## Unreleased
 
-- `Store.removeContainer` removes an empty node's container capability, and
-  `Store.setKind` updates its kind. Panels use the first when their `container`
-  prop is removed, and a Zone's `kind` prop updates its store record.
-
 - `MoveOptions.arrivalPlacement` lets a move write destination placement before
   the destination strategy runs its arrival hook. Cell drops use it to publish
   the destination cell alongside the move.
@@ -87,6 +83,9 @@ section below.
 
 ### Added
 
+- `Store.removeContainer` removes an empty node's container capability, and
+  `Store.setKind` updates its kind. Panels use the first when their `container`
+  prop is removed, and a Zone's `kind` prop updates its store record.
 - `<Zone>` accepts `allowsPinning`, `autoPrune`, and `autoUnsplit`.
   `<Panel kind>` sets the registered kind used by drop policies and chrome.
 
