@@ -411,9 +411,9 @@ describe('Store — reorder + pinned slots', () => {
       const a = id('a');
       s.registerNode(createNode({ id: z, container: { strategyId: 'grid', config: {} } }));
       s.registerNode(createNode({ id: a, parentId: z, placement: { cell: { col: 2, row: 0 } } }));
-      if (operation === 'reorderInParent') s.reorderInParent(a, 0);
-      else if (operation === 'moveNode') s.moveNode(a, z, 0);
-      else s.moveNodes([a], z, 0);
+      if (operation === 'reorderInParent') s.reorderInParent(a, 0, { clearCell: true });
+      else if (operation === 'moveNode') s.moveNode(a, z, 0, { clearCell: true });
+      else s.moveNodes([a], z, 0, { clearCell: true });
       expect(s.getNodeTruth(a)?.membership?.placement?.cell).toBeUndefined();
       expect(s.getContainerView(z)?.childOrder).toEqual([a]);
     },

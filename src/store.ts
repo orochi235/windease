@@ -494,7 +494,7 @@ export class Store {
 
   // ===== Move / reorder =====
 
-  moveNode(id: NodeId, newParentId: NodeId, at?: number, opts?: MutateOptions): void {
+  moveNode(id: NodeId, newParentId: NodeId, at?: number, opts?: MoveOptions): void {
     const node = this.requireNode(id);
     if (!node.membership) {
       throw new InvariantViolationError('move-unparented', `cannot move unparented node ${id}`, {
@@ -569,7 +569,9 @@ export class Store {
     });
     const toIndex =
       this.nodesMap.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
-    this.releaseCell(id);
+    if (opts?.clearCell || newParentId !== fromParentId || toIndex !== fromIndex) {
+      this.releaseCell(id);
+    }
 
     this.events.emit('node.moved', {
       id,
@@ -682,7 +684,7 @@ export class Store {
    *
    * `placement` carries across the move, exactly as `moveNode` leaves it.
    */
-  moveNodes(ids: readonly NodeId[], toParentId: NodeId, at?: number, opts?: MutateOptions): void {
+  moveNodes(ids: readonly NodeId[], toParentId: NodeId, at?: number, opts?: MoveOptions): void {
     const target = this.requireNode(toParentId);
     if (!target.container) {
       throw new InvariantViolationError(
@@ -801,7 +803,7 @@ export class Store {
         const from = sourceOf.get(id) as NodeId;
         const fromIndex = fromIndexOf.get(id) ?? -1;
         const toIndex = landed.indexOf(id);
-        this.releaseCell(id);
+        if (opts?.clearCell || from !== toParentId || toIndex !== fromIndex) this.releaseCell(id);
         if (from === toParentId) {
           this.events.emit('node.reordered', { parentId: toParentId, id, fromIndex, toIndex });
         } else {
@@ -937,7 +939,7 @@ export class Store {
     }, 'autoPrune');
   }
 
-  reorderInParent(id: NodeId, at: number, opts?: MutateOptions): void {
+  reorderInParent(id: NodeId, at: number, opts?: MoveOptions): void {
     const node = this.requireNode(id);
     if (!node.membership) {
       throw new InvariantViolationError('reorder-unparented', `node ${id} not parented`, { id });
@@ -963,7 +965,7 @@ export class Store {
     }
     const targetIndex = clampIndex(at, parent.container.childOrder.length - 1);
     if (targetIndex === fromIndex && this.getPinnedIndex(id) === null) {
-      if ('cell' in (node.membership.placement ?? {})) {
+      if (opts?.clearCell && 'cell' in (node.membership.placement ?? {})) {
         this.releaseCell(id);
         this.scheduleNotify();
       }
@@ -977,7 +979,7 @@ export class Store {
     const finalIndex =
       this.nodesMap.get(parentId)?.container?.childOrder.indexOf(id) ?? targetIndex;
     if (this.getPinnedIndex(id) !== null) this.changePin(id, finalIndex);
-    this.releaseCell(id);
+    if (opts?.clearCell || finalIndex !== fromIndex) this.releaseCell(id);
     this.events.emit('node.reordered', { parentId, id, fromIndex, toIndex: finalIndex });
     this.scheduleNotify();
   }
@@ -2286,6 +2288,12 @@ function clampIndex(at: number | undefined, length: number): number {
 export interface MutateOptions {
   /** Bypass lock guards for this call. */
   force?: boolean;
+}
+
+/** Options for moving or reordering nodes. */
+export interface MoveOptions extends MutateOptions {
+  /** Release a grid cell even when inserting at the existing child-order index. */
+  clearCell?: boolean;
 }
 
 /** Options for {@link Store.unregisterNode}. */
