@@ -7,9 +7,9 @@ describe('clampExplicitSizes', () => {
     const sizes = clampExplicitSizes({
       available: 100,
       items: [
-        { id: 'capped', share: 1, min: 0, max: 20 },
-        { id: 'floored', share: 1, min: 60 },
-        { id: 'free', share: 1, min: 0 },
+        { id: 'capped', explicit: undefined, share: 1, min: 0, max: 20 },
+        { id: 'floored', explicit: undefined, share: 1, min: 60 },
+        { id: 'free', explicit: undefined, share: 1, min: 0 },
       ],
     });
     expect([...sizes.values()]).toEqual([20, 60, 20]);
