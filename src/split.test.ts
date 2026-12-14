@@ -118,6 +118,22 @@ describe('split slot handoff', () => {
 });
 
 describe('Store.split validation', () => {
+  it('rejects a one-row two-axis split at an empty root before changing it', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    store.registerNode(createNode({ id: root }));
+    expect(() =>
+      store.split(root, {
+        direction: 'both',
+        into: [2, 1],
+        groupIds: ['unused', 'col1', 'col2'].map(asNodeId),
+        newIds: [asNodeId('first')],
+      }),
+    ).toThrow(/use direction 'x'/);
+    expect(store.getNodeTruth(root)?.container).toBeUndefined();
+    expect(store.nodesTruth.size).toBe(1);
+  });
+
   it('throws unknown-node for an absent target', () => {
     const store = seeded();
     expect(() =>

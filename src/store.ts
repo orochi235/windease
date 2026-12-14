@@ -42,6 +42,9 @@ export const SPLIT_STRATEGY_ID = 'strip';
 /** Internal slot handoff shared with the structural split operations. */
 export const RESTORE_REPLACEMENT_SLOT = Symbol('restoreReplacementSlot');
 
+/** Internal ordering for a graft whose snapshot already supplies the new cell. */
+export const ORDER_GRAFT_ROOT = Symbol('orderGraftRoot');
+
 /**
  * Every event the store emits, as name → payload. Subscribe with `store.events.on`.
  *
@@ -943,6 +946,16 @@ export class Store {
   }
 
   reorderInParent(id: NodeId, at: number, opts?: MoveOptions): void {
+    this.#reorderInParent(id, at, opts);
+  }
+
+  [ORDER_GRAFT_ROOT](id: NodeId, at: number): void {
+    // Graft has already checked the target parent; the restored move lock
+    // governs moves after the root has reached its initial slot.
+    this.#reorderInParent(id, at, { force: true }, true);
+  }
+
+  #reorderInParent(id: NodeId, at: number, opts?: MoveOptions, preserveCell = false): void {
     const node = this.requireNode(id);
     if (!node.membership) {
       throw new InvariantViolationError('reorder-unparented', `node ${id} not parented`, { id });
@@ -982,7 +995,7 @@ export class Store {
     const finalIndex =
       this.nodesMap.get(parentId)?.container?.childOrder.indexOf(id) ?? targetIndex;
     if (this.getPinnedIndex(id) !== null) this.changePin(id, finalIndex);
-    if (opts?.clearCell || finalIndex !== fromIndex) this.releaseCell(id);
+    if (!preserveCell && (opts?.clearCell || finalIndex !== fromIndex)) this.releaseCell(id);
     this.events.emit('node.reordered', { parentId, id, fromIndex, toIndex: finalIndex });
     this.scheduleNotify();
   }

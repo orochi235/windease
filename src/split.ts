@@ -79,6 +79,13 @@ export function validateSplit(store: Store, id: NodeId, input: SplitInput): Spli
       );
     }
   }
+  if (input.direction === 'both' && mode === 'reconfigure' && input.into[1] === 1) {
+    throw new InvariantViolationError(
+      'split-arity',
+      "use direction 'x' for a one-row split at a root",
+      { id, into: input.into },
+    );
+  }
   if (total < 2 || !Number.isInteger(total)) {
     throw new InvariantViolationError(
       'split-arity',

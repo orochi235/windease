@@ -109,6 +109,12 @@ section below.
   slot. Flattened panes keep their supplied order around pins, and unsplitting
   restores the survivor's outer slot without carrying over inner resize state.
 
+- A one-row split at a root uses direction `x`. Two-axis requests for that
+  shape are refused before creating an empty column.
+- Saved placements keep independent nested values. Indexed grafts keep the
+  saved cell and lock, and legacy split snapshots retain direction, gutter
+  spacing, and the translated slots of their pinned panes.
+
 ## 2.5.0
 
 ### Added

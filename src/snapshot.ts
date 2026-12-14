@@ -10,7 +10,8 @@ import { createFocusMachine } from './machines/focus.js';
 import { createLifecycleMachine } from './machines/lifecycle.js';
 import { createTransitMachine } from './machines/transit.js';
 import { asNodeId, type Node, type NodeHints, type NodeId, type NodeKind } from './node.js';
-import { type MutateOptions, Store } from './store.js';
+import { isRecord } from './same-config.js';
+import { type MutateOptions, ORDER_GRAFT_ROOT, Store } from './store.js';
 import { trace } from './trace.js';
 
 /**
@@ -95,7 +96,7 @@ function serializeNode(node: Node, turn: number | undefined): SerializedNode {
   if (node.membership) {
     out.membership = {
       parentId: node.membership.parentId,
-      placement: { ...node.membership.placement },
+      placement: structuredClone(node.membership.placement),
     };
   }
   if (node.focus) {
@@ -253,9 +254,7 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
       }
     };
     visit(rootId);
-    if (opts?.at !== undefined) {
-      store.reorderInParent(rootId, opts.at, { force: opts.force ?? false });
-    }
+    if (opts?.at !== undefined) store[ORDER_GRAFT_ROOT](rootId, opts.at);
     if ((typeof pinned === 'number' || pinned === true) && parent.container?.allowsPinning) {
       store.setPinned(rootId, undefined, { force: true });
     }
@@ -417,8 +416,11 @@ function isLegacySplitTree(
 
 /** The removed strategy laid `horizontal` children side by side along
  *  `rect.w` (x) and `vertical` children stacked along `rect.h` (y). */
-function stripConfigFor(direction: 'horizontal' | 'vertical'): Record<string, unknown> {
-  return { axis: direction === 'horizontal' ? 'x' : 'y', fill: true };
+function stripConfigFor(
+  direction: 'horizontal' | 'vertical',
+  gap: number,
+): Record<string, unknown> {
+  return { axis: direction === 'horizontal' ? 'x' : 'y', fill: true, gap };
 }
 
 /** Every leaf id reachable from `node`, or `null` if one repeats — a tree
@@ -443,14 +445,15 @@ function treeMatchesChildren(
   state: LegacySplitTree,
   childOrder: readonly string[],
   byId: Map<string, SerializedNode>,
+  parentId: string,
 ): boolean {
   const leafIds = collectLeafIds(state);
   if (!leafIds) return false;
   for (const id of leafIds) {
-    if (!byId.has(id)) return false;
+    if (byId.get(id)?.membership?.parentId !== parentId) return false;
   }
   const order = new Set(childOrder);
-  if (leafIds.size !== order.size) return false;
+  if (leafIds.size !== order.size || childOrder.length !== order.size) return false;
   for (const id of order) {
     if (!leafIds.has(id)) return false;
   }
@@ -478,11 +481,17 @@ function migrateToV5(nodes: SerializedNode[]): void {
     if (container?.strategyId !== 'split') continue;
     const state = container.state;
     const originalChildOrder = container.childOrder;
+    const config = isRecord(container.config) ? container.config : {};
+    const defaultDirection = config.direction === 'vertical' ? 'vertical' : 'horizontal';
+    const gap =
+      typeof config.gutterSize === 'number' && Number.isFinite(config.gutterSize)
+        ? config.gutterSize
+        : 4;
     container.strategyId = 'strip';
     delete container.state;
 
     const flatten = (reason: string): void => {
-      container.config = stripConfigFor('horizontal');
+      container.config = stripConfigFor(defaultDirection, gap);
       trace('store', `snapshot: split container ${sn.id} kept flat — ${reason}`);
     };
 
@@ -496,11 +505,11 @@ function migrateToV5(nodes: SerializedNode[]): void {
       flatten('single-leaf state, nothing to rebuild');
       continue;
     }
-    if (!treeMatchesChildren(state, originalChildOrder, byId)) {
+    if (!treeMatchesChildren(state, originalChildOrder, byId, sn.id)) {
       flatten("tree's leaves don't match childOrder one-to-one");
       continue;
     }
-    container.config = stripConfigFor(state.direction);
+    container.config = stripConfigFor(state.direction, gap);
 
     const mintId = (path: number[]): string => {
       let candidate = `${sn.id}:s${path.join('')}`;
@@ -516,16 +525,27 @@ function migrateToV5(nodes: SerializedNode[]): void {
     // Returns the id to place in `parentId`'s childOrder for `node`: the
     // node's own id (reparented) for a leaf, or a freshly minted group id
     // for a nested split, whose own children are built recursively.
-    const convert = (node: LegacySplitTree, path: number[], parentId: string): string => {
+    const convert = (
+      node: LegacySplitTree,
+      path: number[],
+      parentId: string,
+      slot: number,
+    ): string => {
       if (node.kind === 'leaf') {
         const leaf = byId.get(node.id);
-        if (leaf) leaf.membership = { parentId, placement: leaf.membership?.placement ?? {} };
+        if (leaf?.membership) {
+          const { pinned, ...placement } = leaf.membership.placement;
+          const allowsPinning = parentId !== sn.id || container.allowsPinning;
+          if (allowsPinning && (typeof pinned === 'number' || pinned === true))
+            placement.pinned = slot;
+          leaf.membership = { parentId, placement };
+        }
         return node.id;
       }
       const groupId = mintId(path);
       const childOrder = [
-        convert(node.a, [...path, 0], groupId),
-        convert(node.b, [...path, 1], groupId),
+        convert(node.a, [...path, 0], groupId, 0),
+        convert(node.b, [...path, 1], groupId, 1),
       ];
       const group: SerializedNode = {
         id: groupId,
@@ -534,7 +554,7 @@ function migrateToV5(nodes: SerializedNode[]): void {
         membership: { parentId, placement: {} },
         container: {
           strategyId: 'strip',
-          config: stripConfigFor(node.direction),
+          config: stripConfigFor(node.direction, gap),
           childOrder,
           allowsPinning: true,
         },
@@ -544,7 +564,7 @@ function migrateToV5(nodes: SerializedNode[]): void {
       return groupId;
     };
 
-    container.childOrder = [convert(state.a, [0], sn.id), convert(state.b, [1], sn.id)];
+    container.childOrder = [convert(state.a, [0], sn.id, 0), convert(state.b, [1], sn.id, 1)];
   }
 }
 

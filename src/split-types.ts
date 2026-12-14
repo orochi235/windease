@@ -36,7 +36,7 @@ export type SplitInput =
     }
   | {
       direction: 'both';
-      /** `[cols, rows]`. Both >= 1, product >= 2. */
+      /** `[cols, rows]`. Both >= 1, product >= 2. Use `'x'` for one row at a root. */
       into: readonly [number, number];
       /** Outer group, then one per column, left to right. */
       groupIds: readonly NodeId[];
@@ -50,9 +50,9 @@ export type SplitInput =
       /**
        * One `gridStrategy` container, no nesting.
        *
-       * NOTE: `gridStrategy` honors `placement.span` but has no resize
-       * affordances that write it, so a tiling built this way has **no
-       * draggable gutters**. Use `'both'` if the panes must be resizable.
+       * Grid honors `placement.span`. A tracked axis can emit draggable
+       * gutters that update its track list, while a uniform axis can emit
+       * gutters that adjust pane spans.
        */
       direction: 'grid';
       into: number;
