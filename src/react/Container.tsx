@@ -325,15 +325,7 @@ function FlowSplitPreview({
         setRect(null);
         return;
       }
-      const own = box.getBoundingClientRect();
-      const scale = elementScale(box);
-      const next = {
-        x: (child.rect.x - own.x) / scale.x - box.clientLeft + box.scrollLeft,
-        y: (child.rect.y - own.y) / scale.y - box.clientTop + box.scrollTop,
-        z: 0,
-        w: child.rect.width / scale.x,
-        h: child.rect.height / scale.y,
-      };
+      const next = { ...contentRectMapper(box)(child.rect), z: 0 };
       setRect((old) =>
         old && old.x === next.x && old.y === next.y && old.w === next.w && old.h === next.h
           ? old
