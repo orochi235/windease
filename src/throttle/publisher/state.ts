@@ -85,6 +85,7 @@ export interface PublisherState {
   scheduled: ScheduledFlush | undefined;
   /** Depth of flushes in progress; a stagger policy defers marks made inside one. */
   flushing: number;
+  notifying: boolean;
   readonly maxWaitMs: number;
 }
 
@@ -116,6 +117,7 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     globalsDirty: false,
     scheduled: undefined,
     flushing: 0,
+    notifying: false,
     maxWaitMs: deps.policy?.maxWaitMs ?? largestDwell * 4,
   };
 }

@@ -34,6 +34,39 @@ function seeded(): Store {
 }
 
 describe('Store — moveNodes', () => {
+  it('applies arrival placement to every node before reporting arrivals and reorders', () => {
+    const s = seeded();
+    const a = id('a');
+    const x = id('x');
+    const dst = id('dst');
+    const cell = { col: 2, row: 0 };
+    const observed: unknown[][] = [];
+    const read = () =>
+      observed.push([a, x].map((node) => s.getNodeTruth(node)?.membership?.placement.cell));
+    s.events.on('node.moved', read);
+    s.events.on('node.reordered', read);
+
+    s.moveNodes([a, x], dst, 0, { arrivalPlacement: { cell } });
+
+    expect(observed).toEqual([
+      [cell, cell],
+      [cell, cell],
+    ]);
+    expect(order(s, dst)).toEqual([a, x, id('y')]);
+  });
+
+  it('checks all arrival placement locks before opening the transaction', () => {
+    const s = seeded();
+    s.setLock(id('b'), { resize: true });
+    const rec = recordEvents(s, 'transaction.begin');
+    expect(() =>
+      s.moveNodes([id('a'), id('b')], id('dst'), 0, { arrivalPlacement: { size: { w: 200 } } }),
+    ).toThrow(LockedError);
+    expect(rec.of('transaction.begin')).toEqual([]);
+    expect(order(s, id('src'))).toEqual([id('a'), id('b'), id('c'), id('d')]);
+    rec.stop();
+  });
+
   it('lands the whole set together at the insertion point', () => {
     const s = seeded();
     s.moveNodes([id('a'), id('b')], id('dst'), 1);

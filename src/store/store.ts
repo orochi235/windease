@@ -100,6 +100,7 @@ export class Store {
       structuralCallbackDepth: null,
       pendingStructuralFlush: false,
       turning: new Map(),
+      turnTickGeneration: 0,
       populating: new Set(),
       lifecycleSubscriptions: new Map(),
       successorPolicy: options.successorPolicy ?? options.chooseSuccessor,
@@ -247,7 +248,8 @@ export class Store {
    * cycle. Coalescing, pin clamping and focus bookkeeping happen once, after
    * the last node lands, so a source that dissolves cannot strand the rest.
    *
-   * `placement` carries across the move, exactly as `moveNode` leaves it.
+   * `placement` carries across as in `moveNode`. An `arrivalPlacement` patch
+   * applies to every node in the run. A cell value puts them all on that cell.
    */
   moveNodes(ids: readonly NodeId[], toParentId: NodeId, at?: number, opts?: MoveOptions): void {
     runStructuralChange(this.#c, 'moveNodes', () => moveNodes(this.#c, ids, toParentId, at, opts));

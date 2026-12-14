@@ -25,6 +25,65 @@ function seeded(): { s: Store; z: NodeId; a: NodeId; b: NodeId; c: NodeId } {
 const order = (s: Store, parent: NodeId) => s.getContainerView(parent)?.childOrder ?? [];
 
 describe('Store.splitInto', () => {
+  it('keeps the active tab and zoom chosen by a departure listener', () => {
+    const { s, a, b, c } = seeded();
+    const stack = id('stack');
+    const wrapper = id('split');
+    s.stackNodes(c, b, { id: stack, config: { fallback: 'next', zoom: c } });
+    s.events.on('node.moved', ({ id: moved, fromParentId }) => {
+      if (moved === c && fromParentId === stack) {
+        s.setActiveChild(stack, b);
+        s.updateContainerConfig(stack, { zoom: undefined });
+      }
+    });
+
+    s.splitInto(a, c, { id: wrapper, axis: 'x', edge: 'start' });
+
+    expect(s.getContainerView(stack)?.config).toMatchObject({ activeId: b });
+    expect(s.getContainerView(stack)?.config).not.toHaveProperty('zoom');
+  });
+
+  it.each(['start', 'end'] as const)(
+    'can force a wrap at the %s when the outer arrange lock preserves the target',
+    (edge) => {
+      const { s, z, a, b } = seeded();
+      const group = id('group');
+      const wrapper = id('split');
+      s.registerNode(
+        createNode({
+          id: group,
+          parentId: z,
+          container: { strategyId: 'strip', autoUnsplit: true },
+        }),
+      );
+      s.moveNodes([a, b], group);
+      s.setLock(z, { arrange: true });
+
+      s.splitInto(a, group, { id: wrapper, axis: 'x', edge, force: true });
+
+      expect(order(s, wrapper)).toEqual(edge === 'start' ? [a, group] : [group, a]);
+      expect(order(s, group)).toEqual([b]);
+    },
+  );
+
+  it('reports the sibling reorder that restores an inherited pin', () => {
+    const { s, z, a, b, c } = seeded();
+    const tail = id('tail');
+    const wrapper = id('split');
+    s.registerNode(createNode({ id: tail, parentId: z }));
+    s.setPinned(c, 2);
+    s.setPinned(tail, 3);
+    const tailSlots: Array<[number, number]> = [];
+    s.events.on('node.reordered', ({ id: moved, fromIndex, toIndex }) => {
+      if (moved === tail) tailSlots.push([fromIndex, toIndex]);
+    });
+
+    s.splitInto(a, c, { id: wrapper, axis: 'x', edge: 'start' });
+
+    expect(order(s, z)).toEqual([b, tail, wrapper]);
+    expect(tailSlots.at(-1)).toEqual([2, 1]);
+  });
+
   it('finishes a split when the former zoomed parent auto-unsplits', () => {
     const { s, z, a, b } = seeded();
     const nested = id('nested');

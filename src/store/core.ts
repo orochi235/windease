@@ -36,6 +36,8 @@ export interface StoreCore {
   /** Turns `turnTo` registered and `tick` has not finished. Transient: never
    *  snapshotted, because a half-finished turn is not state worth restoring. */
   readonly turning: Map<NodeId, PendingTurn>;
+  /** A nested tick supersedes the timestamp of its enclosing tick. */
+  turnTickGeneration: number;
   /** Containers registered in the current synchronous task whose `activeId`
    *  nothing has written since: a child registered into one is part of the
    *  build, not an arrival, so `show: 'dropped'` leaves the declared tab. */

@@ -64,10 +64,20 @@ export function cancelScheduled(s: PublisherState): void {
   s.scheduled = undefined;
 }
 
+export function notify(s: PublisherState): void {
+  const wasNotifying = s.notifying;
+  s.notifying = true;
+  try {
+    s.notify();
+  } finally {
+    s.notifying = wasNotifying;
+  }
+}
+
 /** Publish the eligible wave (every gate open when `full`), notify, and re-arm for what's left. */
 export function flush(s: PublisherState, full: boolean): void {
   if (!s.publishedNodes || !s.dirty) {
-    s.notify();
+    notify(s);
     return;
   }
   s.flushing++;
@@ -136,7 +146,7 @@ function publishWave(
   publishGlobals(s);
   if (publishedCount > 0 || dirty.size === 0) {
     trace('throttle', `flush: published ${publishedCount}, still held ${dirty.size}`);
-    s.notify();
+    notify(s);
   }
   if (dirty.size > 0) scheduleNextWave(s, publishedCount >= batch);
 }

@@ -17,6 +17,9 @@ section below.
 
 ### Fixed
 
+- Batch moves apply `arrivalPlacement` to every moved pane before arrival
+  hooks run. Supplying a cell places every pane in the batch on that cell.
+
 - Desktop windows sit above the icon layer's resize handles. Window
   `rect.z` starts at 2 or higher when the desktop passes through icon handles.
 
