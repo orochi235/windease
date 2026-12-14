@@ -146,6 +146,7 @@ describe('pageStrategy — bar', () => {
         kind: 'click',
         rect: { x: 50, y: 80, z: 0, w: 50, h: 20 },
         name: 'Page 2 of 2',
+        current: 'page',
         meta: { page: 1, count: 2, current: true },
       },
     ]);

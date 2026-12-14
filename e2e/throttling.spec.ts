@@ -1,0 +1,57 @@
+import { expect, test } from '@playwright/test';
+import { openStory } from './fixtures.js';
+
+const BOUNCE = 'throttling--bounce';
+const TRUTH = 'throttling--truth-vs-published';
+
+for (const [label, args] of [
+  ['passthrough', 'arg-throttled=false'],
+  ['zero dwell', 'arg-dwellMs=0'],
+] as const) {
+  test(`replay publishes its initial hide and every bounce phase in ${label}`, async ({ page }) => {
+    await page.goto(`/?story=${BOUNCE}&${args}`);
+    const bounce = page.getByRole('button', { name: /^Bounce/ });
+    await bounce.click();
+    await expect(page.locator('.throttling-table tbody .is-published')).toHaveCount(3);
+    await expect(bounce).toBeEnabled();
+
+    const states = page.locator('.throttling-state strong');
+    await states.evaluate((el) => {
+      const observed: string[] = [];
+      const observer = new MutationObserver(() => {
+        const state = el.textContent ?? '';
+        if (state !== observed.at(-1)) observed.push(state);
+        el.setAttribute('data-observed', observed.join(' '));
+      });
+      observer.observe(el, { childList: true, characterData: true, subtree: true });
+    });
+
+    await bounce.click();
+    await expect(page.locator('.throttling-table tbody .is-published')).toHaveCount(7);
+    await expect(states).toHaveAttribute('data-observed', 'hidden visible hidden visible');
+  });
+}
+
+test('the first withheld countdown has a future deadline', async ({ page }) => {
+  await page.goto(`/?story=${BOUNCE}&arg-dwellMs=400`);
+  const demo = page.locator('.throttling-demo');
+  await demo.evaluate((el) => {
+    const observer = new MutationObserver(() => {
+      const first = el.querySelector('.throttling-pending strong')?.textContent;
+      if (!first) return;
+      el.setAttribute('data-first-deadline', first);
+      observer.disconnect();
+    });
+    observer.observe(el, { childList: true, subtree: true });
+  });
+  await page.getByRole('button', { name: /^Bounce/ }).click();
+  await expect(demo).toHaveAttribute('data-first-deadline', /^[1-9]\d*ms$/);
+});
+
+test('the readout shows a truth-only lifecycle change before it publishes', async ({ page }) => {
+  await openStory(page, `${TRUTH}&arg-dwellMs=400&arg-churnMs=600`);
+  const first = page.getByRole('row').filter({ hasText: 'tvp-1' });
+  await page.getByRole('button', { name: 'Start churn' }).click();
+  await expect(first.getByRole('cell')).toHaveText(['tvp-1', 'hidden', 'visible']);
+  await expect(first.getByRole('cell')).toHaveText(['tvp-1', 'hidden', 'hidden']);
+});

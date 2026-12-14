@@ -1,0 +1,281 @@
+{
+ "run": 25,
+ "areas": [
+  {
+   "area": "stories.desktop-board",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 17,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ee30fdc78431d4620be68c0a595ef11086af3ef9",
+     "defects": [
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx",
+        "src/react/stories/exotic-board.css"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DropOnEdge.stories.tsx"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DropOnEdge.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      },
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] (scour): fixed 420abaa1a5 (guided)",
+       "sha": "420abaa1a5"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour25-stories.desktop-board-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 14.8512,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "a74c40629daa1b2c946a70417be0afeb3cc868ae",
+     "defects": [
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/drop-on-edge.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed fa7953e0a3 (guided)",
+       "sha": "fa7953e0a3"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour25-stories.desktop-board-b2",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "testFiles": {
+       "failed": 0,
+       "passed": 107,
+       "total": 107
+      },
+      "tip": "fa7953e0a36fecde5ea080755a34b41c9296eb43"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 1.1748666666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "ee30fdc78431d4620be68c0a595ef11086af3ef9",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-14T06:04:24.609Z"
+ },
+ "started": "2026-12-14T05:49:33.515Z"
+}

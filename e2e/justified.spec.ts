@@ -112,6 +112,17 @@ test.describe('justified rows', () => {
     await expect.poll(() => faults(page)).toEqual([]);
   });
 
+  test('reducing the target lowers a selected minimum and updates its readout', async ({
+    page,
+  }) => {
+    await slide(page, 'justified-min-row-height', 140);
+    await slide(page, 'justified-row-height', 80);
+    const minimum = page.getByTestId('justified-min-row-height');
+    await expect(minimum).toHaveValue('80');
+    await expect(minimum).toHaveAttribute('max', '80');
+    await expect(minimum.locator('..').locator('output')).toHaveText('80');
+  });
+
   test('a taller target makes more rows, each holding fewer photos', async ({ page }) => {
     const rowCount = async () =>
       new Set((await measure(page)).photos.map((p) => Math.round(p.top))).size;

@@ -93,7 +93,7 @@ function buildBounceStore(throttled: boolean, dwellMs: number): Store {
  */
 function resolveRows(
   rows: readonly BounceRow[],
-  event: { heldMs: number; forced: boolean },
+  event?: { heldMs: number; forced: boolean },
 ): BounceRow[] {
   let landed = -1;
   for (let i = rows.length - 1; i >= 0; i--) {
@@ -109,9 +109,9 @@ function resolveRows(
   // the demo. The suppressed count below is derived from the truth log,
   // which is the number this story is actually about.
   const suppressed = rows.filter((r, i) => r.status === 'pending' && i !== landed).length;
-  const parts = [`held ${event.heldMs}ms`];
+  const parts = [event ? `held ${event.heldMs}ms` : 'published on notification'];
   if (suppressed > 0) parts.push(`${suppressed} suppressed`);
-  if (event.forced) parts.push('forced');
+  if (event?.forced) parts.push('forced');
   const detail = parts.join(', ');
 
   return rows.map((row, i) => {
@@ -129,95 +129,76 @@ function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) 
   const state = node?.lifecycle.state ?? 'mounted';
 
   const [running, setRunning] = useState(false);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [rows, setRows] = useState<BounceRow[]>([]);
-  const [withheld, setWithheld] = useState(false);
-  const [opensIn, setOpensIn] = useState(0);
+  const [opensIn, setOpensIn] = useState<number | null>(null);
+  const withheld = opensIn !== null;
+  const updateCountdown = useCallback(() => {
+    const pending = store.getPending(BOUNCE_PANEL);
+    setOpensIn(pending ? Math.max(0, Math.round(pending.eligibleAt - Date.now())) : null);
+  }, [store]);
 
-  // Truth transitions and publish events, both off `store.events` — which
-  // is synchronous and never throttled. An un-throttled store emits no
-  // throttle events at all, so that arm marks each row published on
-  // arrival instead of waiting for a resolution that will never come.
   useEffect(() => {
     const offTruth = store.events.on('node.transitioned', (payload) => {
       if (payload.id !== BOUNCE_PANEL || payload.machine !== 'lifecycle') return;
-      setRows((prev) => [
-        ...prev,
-        throttled
-          ? { truth: payload.to, status: 'pending', detail: '' }
-          : { truth: payload.to, status: 'published', detail: 'published immediately' },
-      ]);
+      setRows((prev) => [...prev, { truth: payload.to, status: 'pending', detail: '' }]);
+      updateCountdown();
     });
-    const offPending = store.events.on('throttle.pending', (payload) => {
-      if (payload.id !== BOUNCE_PANEL) return;
-      setWithheld(true);
-    });
-    const offPublished = store.events.on('throttle.published', (payload) => {
-      if (payload.id !== BOUNCE_PANEL) return;
-      setWithheld(false);
-      setRows((prev) => resolveRows(prev, payload));
-    });
+    // Passthrough stores have no throttle events. The store notification
+    // confirms which truth state reached subscribers.
+    const offPublished = throttled
+      ? store.events.on('throttle.published', (payload) => {
+          if (payload.id !== BOUNCE_PANEL) return;
+          setOpensIn(null);
+          setRows((prev) => resolveRows(prev, payload));
+        })
+      : store.subscribe(() => setRows((prev) => resolveRows(prev)));
     return () => {
       offTruth();
-      offPending();
       offPublished();
     };
-  }, [store, throttled]);
+  }, [store, throttled, updateCountdown]);
 
-  // The countdown ticker only runs while something is actually withheld —
-  // `getPending` is a point read, so the story supplies the repaint.
   useEffect(() => {
-    if (!withheld) {
-      setOpensIn(0);
-      return;
-    }
-    const handle = setInterval(() => {
-      const pending = store.getPending(BOUNCE_PANEL);
-      if (!pending) return;
-      setOpensIn(Math.max(0, Math.round(pending.eligibleAt - Date.now())));
-    }, 16);
+    if (!withheld) return;
+    const handle = setInterval(updateCountdown, 16);
     return () => clearInterval(handle);
-  }, [withheld, store]);
+  }, [withheld, updateCountdown]);
 
-  // Unmount-only cleanup. This component fully remounts (a fresh `store`)
-  // whenever the story's `<Provider key=...>` changes, so there is no
-  // "same component, new store" case to guard here — only "component goes
-  // away with a bounce still in flight."
-  useEffect(() => {
-    return () => {
-      for (const t of timers.current) clearTimeout(t);
-      timers.current = [];
-    };
-  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   const bounce = useCallback(() => {
-    if (running) return;
-    // A completed bounce leaves the panel `visible`, and the lifecycle FSM
-    // rejects show-from-visible — so reset before replaying. Checked against
-    // *truth* (getNodeTruth), not the published view: the published view can
-    // legitimately lag behind while a transition is held, and deciding this
-    // off a stale `visible` would throw exactly when throttling is doing its
-    // job. That truth/published distinction is the whole subject of this
-    // story. This reset is itself a real transition and shows up in the
-    // truth log, which is honest.
+    if (timer.current !== null) return;
+    const afterBeat = (next: () => void) => {
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        next();
+      }, 40);
+    };
+    const start = () => {
+      store.showNode(BOUNCE_PANEL);
+      afterBeat(() => {
+        store.hideNode(BOUNCE_PANEL);
+        afterBeat(() => {
+          store.showNode(BOUNCE_PANEL);
+          setRunning(false);
+        });
+      });
+    };
+
+    setRunning(true);
     if (store.getNodeTruth(BOUNCE_PANEL)?.lifecycle.state === 'visible') {
       store.hideNode(BOUNCE_PANEL);
+      afterBeat(start);
+    } else {
+      start();
     }
-    setRunning(true);
-    store.showNode(BOUNCE_PANEL);
-    timers.current.push(
-      setTimeout(() => {
-        store.hideNode(BOUNCE_PANEL);
-        timers.current.push(
-          setTimeout(() => {
-            store.showNode(BOUNCE_PANEL);
-            setRunning(false);
-          }, 40),
-        );
-      }, 40),
-    );
-  }, [store, running]);
+  }, [store]);
 
   const clearLog = useCallback(() => {
     setRows([]);
@@ -226,13 +207,13 @@ function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) 
   return (
     <div className="throttling-demo">
       <p className="throttling-caption">
-        Click <strong>Bounce</strong>: the panel is shown, hidden, and shown again within ~80ms.
-        With dwell at 150ms all three truth transitions collapse into a single publish — only the
-        last <code>visible</code> row reaches the published view; the first <code>visible</code> and
-        the intermediate <code>hidden</code> are both marked <em>suppressed</em>. The row that did
-        land reports how long it was held and how many earlier rows were suppressed. Set{' '}
-        <strong>dwellMs</strong> to 0 and click <strong>Bounce</strong> again: now every truth
-        transition publishes on its own.
+        Click <strong>Bounce</strong>: the panel is shown, hidden, and shown again within ~80ms. A
+        replay first hides the visible panel for one beat. With dwell at 150ms all three truth
+        transitions collapse into a single publish — only the last <code>visible</code> row reaches
+        the published view; the first <code>visible</code> and the intermediate <code>hidden</code>{' '}
+        are both marked <em>suppressed</em>. The row that did land reports how long it was held and
+        how many earlier rows were suppressed. Set <strong>dwellMs</strong> to 0 and click{' '}
+        <strong>Bounce</strong> again: now every truth transition publishes on its own.
       </p>
       <p className="throttling-caption">
         The two knobs are not the same lever. <strong>dwellMs</strong> at 0 keeps the throttle
@@ -244,7 +225,7 @@ function BounceDemo({ store, throttled }: { store: Store; throttled: boolean }) 
         the withheld banner below never appears in that mode.
       </p>
       <div className="throttling-toolbar">
-        <button type="button" onClick={bounce} disabled={running}>
+        <button type="button" onClick={bounce} disabled={running || withheld}>
           Bounce (show → hide → show, ~40ms apart)
         </button>
         <button type="button" onClick={clearLog} disabled={running || withheld}>
@@ -537,7 +518,16 @@ function TvpDemo({ store, churnMs }: { store: Store; churnMs: number }) {
   }, [churning, store, churnMs]);
 
   const snapshot = useSyncExternalStore(
-    (cb) => store.subscribe(cb),
+    (cb) => {
+      const offPublished = store.subscribe(cb);
+      const offTruth = store.events.on('node.transitioned', ({ id, machine }) => {
+        if (machine === 'lifecycle' && TVP_PANEL_IDS.includes(id)) cb();
+      });
+      return () => {
+        offPublished();
+        offTruth();
+      };
+    },
     () => readoutSnapshot(store, TVP_PANEL_IDS),
   );
   const rows = snapshot.split('|').map((entry) => {

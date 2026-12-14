@@ -7,6 +7,10 @@
   height: 460px;
 }
 
+.cap-stage--flow-demo {
+  width: min(100%, 720px);
+}
+
 .cap-stage--narrow {
   width: 300px;
   height: 360px;

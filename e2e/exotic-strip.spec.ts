@@ -142,6 +142,18 @@ test.describe('bloomberg four-panel', () => {
   });
 });
 
+test('the Properties map includes the scrollable extent of the Firefox tabs', async ({ page }) => {
+  await openPreset(page, 'firefox-100-tabs');
+  await page.getByRole('tab', { name: 'Properties' }).click();
+  const map = page.getByRole('img', { name: /Layout map/ });
+  await expect
+    .poll(async () => {
+      const viewBox = await map.getAttribute('viewBox');
+      return Number(viewBox?.split(' ')[2] ?? 0);
+    })
+    .toBeGreaterThan(1280);
+});
+
 test.describe('tmux, one pane zoomed', () => {
   test('the zoomed pane fills the window, and unzooming gives every pane its width back', async ({
     page,
@@ -296,6 +308,7 @@ test.describe('vscode: a sidebar dragged shut hides', () => {
   }) => {
     await openPreset(page, 'vscode-hinted-sidebars');
     await hideExplorer(page);
+    await expect(page.getByTestId('xs-zoom').locator('option[value="vh-sidebar"]')).toHaveCount(0);
     // The rest of the row goes back as the drag found it, and the editor takes the space.
     await expect.poll(width(page, 'vh-editor')).toBe(1600 - 48 - 300);
     await expect.poll(width(page, 'vh-aux')).toBe(300);

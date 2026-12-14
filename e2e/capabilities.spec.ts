@@ -58,6 +58,27 @@ test.describe('flow mode', () => {
     const style = await page.locator('[data-node="alpha"]').getAttribute('style');
     expect(style ?? '').not.toContain('position: absolute');
   });
+
+  test('the mode toggle keeps keyboard focus across both modes', async ({ page }) => {
+    await openStory(page, STORY);
+    const toggle = page.getByTestId('flow-toggle');
+    await toggle.press('Space');
+    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toBeFocused();
+    await toggle.press('Space');
+    await expect(toggle).toBeChecked();
+    await expect(toggle).toBeFocused();
+  });
+
+  test('CSS panes wrap inside a narrowed stage', async ({ page }) => {
+    await page.setViewportSize({ width: 500, height: 900 });
+    await openStory(page, STORY);
+    const stage = page.locator('.cap-stage--flow-demo');
+    await expect.poll(async () => (await boxOf(stage)).w).toBeLessThanOrEqual(500);
+    const first = await settledBox(page.locator('[data-node="alpha"]'));
+    const last = await settledBox(page.locator('[data-node="echo"]'));
+    expect(last.y).toBeGreaterThan(first.y);
+  });
 });
 
 test.describe('flow mode on a preset', () => {

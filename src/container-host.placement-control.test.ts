@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { captureSeam, commitBury } from './layout/seam-bury.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
@@ -57,6 +58,29 @@ describe('controlled placement', () => {
     expect(commit).toHaveBeenCalledTimes(1);
     expect(commit.mock.calls[0]?.[0]).toEqual({ size: { h: 250 } });
     expect(commit.mock.calls[0]?.[1]).toEqual({ affordanceId: 'resize-y-p1', parentId: Z });
+    h.destroy();
+  });
+
+  it('restores a controlled size before the host publishes its deferred seam resize', () => {
+    const s = build({ resizeMode: 'neighbor', overshoot: 'hide' });
+    s.patchPlacement(P1, { size: { h: 200 } });
+    const h = host(s);
+    const commit = vi.fn();
+    h.registerPlacementControl(P1, commit);
+    const aff = h.layout().affordances.find((a) => a.id === 'resize-y-p1')!;
+    const before = captureSeam(s, aff);
+    const written = new Set<NodeId>();
+
+    h.dispatchAffordance(
+      { affordanceId: aff.id, kind: 'drag', payload: { dx: 0, dy: -50 } },
+      written,
+    );
+    expect(sizeOf(s, P1)).toBe(200);
+    expect(commit.mock.calls[0]?.[0]).toMatchObject({ size: { h: 150 } });
+
+    commitBury(s, aff, P1, before, (id, patch) => h.writePlacement(id, patch, aff.id), written);
+    expect(commit.mock.calls[1]?.[0]).toMatchObject({ size: { h: 200 } });
+    expect(s.getNode(P1)?.lifecycle.state).toBe('hidden');
     h.destroy();
   });
 

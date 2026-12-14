@@ -39,6 +39,7 @@ export const GRAFANA_PRESETS: Preset[] = [
           gap: 8,
           padding: 8,
           cell: { h: 30 },
+          overflowMode: 'scroll',
           resizable: true,
           compact: 'up',
           // A dragged panel keeps the column it is dropped in; compact floats it up.

@@ -13,7 +13,7 @@ import type { AcceptItem, DropWorld } from '../types.js';
  *  that wraps the onto-child leaves the source out: it lands in the new
  *  group, which takes the onto-child's slot and placement. */
 export function prospectiveItems(
-  world: DropWorld,
+  world: Pick<DropWorld, 'store' | 'getStrategy'>,
   targetId: NodeId,
   draggingId: NodeId,
   tear = false,

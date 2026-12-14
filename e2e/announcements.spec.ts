@@ -42,10 +42,13 @@ test('a relocation names the destination and the position in it', async ({ page 
 
 test('a reorder inside the same parent speaks the new position', async ({ page }) => {
   await openStory(page, STORY);
+  await focusPane(page, 'editor');
+  await expect(page.getByTestId('reorder')).toBeDisabled();
   await focusPane(page, 'console');
   await page.getByTestId('reorder').click();
 
   await expect(region(page)).toHaveText('Console moved to position 1 of 2');
+  await expect(page.getByTestId('reorder')).toBeDisabled();
 });
 
 test('announce={false} removes the region entirely', async ({ page }) => {

@@ -59,6 +59,23 @@ test.describe('sibling root zones', () => {
     await expect.poll(() => focusedNode(page)).toBe('left-b');
   });
 
+  test('shift+arrow respects the drop target capacity', async ({ page }) => {
+    await openStory(page, STORY);
+    for (const id of ['left-a', 'left-b']) {
+      await page.locator(`[data-node="${id}"]`).click();
+      await expect.poll(() => focusedNode(page)).toBe(id);
+      await page.keyboard.press('Shift+ArrowRight');
+      await expect.poll(() => zoneOf(page, id)).toBe('right-zone');
+    }
+
+    await page.locator('[data-node="left-c"]').click();
+    await expect.poll(() => focusedNode(page)).toBe('left-c');
+    await page.keyboard.press('Shift+ArrowRight');
+    await settleFrames(page);
+    expect(await zoneOf(page, 'left-c')).toBe('left-zone');
+    await expect(page.locator('[data-node-container="right-zone"] > [data-node]')).toHaveCount(4);
+  });
+
   test('an arrow key at the outer edge is inert', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));

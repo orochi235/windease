@@ -1,7 +1,7 @@
 export default { title: 'Canvas host' };
 
 import type { Story } from '@ladle/react';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { asNodeId, createNode, gridStrategy, type Rect, Store } from '../../index.js';
 import {
   type ChromeMap,
@@ -41,15 +41,38 @@ function makeStore(): Store {
 /** Nothing to draw: the wrapper `<Container>` gives each child is the proxy. */
 const PROXIES: ChromeMap = { panel: () => null };
 
+const readPixelRatio = () => window.devicePixelRatio || 1;
+const readServerPixelRatio = () => 1;
+
+function subscribePixelRatio(notify: () => void): () => void {
+  let query = window.matchMedia(`(resolution: ${readPixelRatio()}dppx)`);
+  const change = () => {
+    query.removeEventListener('change', change);
+    query = window.matchMedia(`(resolution: ${readPixelRatio()}dppx)`);
+    query.addEventListener('change', change);
+    notify();
+  };
+  query.addEventListener('change', change);
+  return () => query.removeEventListener('change', change);
+}
+
 /** One canvas for the whole zone, painted from the placements the strategy
  *  produced. The focus ring is drawn here too, since the proxies are invisible. */
 function Scene({ placements }: { placements: ReadonlyMap<string, Rect> }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const store = useStore();
   const focused = useFocusedNode()?.id;
+  const pixelRatio = useSyncExternalStore(
+    subscribePixelRatio,
+    readPixelRatio,
+    readServerPixelRatio,
+  );
+  const width = Math.max(1, Math.round(VIEWPORT.w * pixelRatio));
+  const height = Math.max(1, Math.round(VIEWPORT.h * pixelRatio));
   useEffect(() => {
     const ctx = ref.current?.getContext('2d');
     if (!ctx) return;
+    ctx.setTransform(width / VIEWPORT.w, 0, 0, height / VIEWPORT.h, 0, 0);
     ctx.clearRect(0, 0, VIEWPORT.w, VIEWPORT.h);
     ctx.font = '13px system-ui, sans-serif';
     for (const [id, r] of placements) {
@@ -63,13 +86,14 @@ function Scene({ placements }: { placements: ReadonlyMap<string, Rect> }) {
       ctx.fillStyle = '#0f172a';
       ctx.fillText(String(store.getNode(asNodeId(id))?.meta?.title ?? id), r.x + 10, r.y + 22);
     }
-  }, [placements, focused, store]);
+  }, [placements, focused, store, width, height]);
   return (
     <canvas
       ref={ref}
       className="ch-canvas"
-      width={VIEWPORT.w}
-      height={VIEWPORT.h}
+      width={width}
+      height={height}
+      style={{ width: VIEWPORT.w, height: VIEWPORT.h }}
       data-testid="scene"
       data-focused={focused ?? ''}
     />

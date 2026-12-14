@@ -40,6 +40,10 @@ section below.
 - Paged layouts keep sticky headings below the top bar, expose hidden panes'
   reveal handles through wrappers, and place floated panes on the shown page.
   A nested page switcher uses an `inner:` prefix when its ID would collide.
+- Grid preset scenarios use their actual nested pane sizes. The Windows
+  Start and Grafana presets scroll when their layouts grow. Pixel pages keep
+  five rows, let full-page icons reorder, and show the intended widget in
+  the fragmented page's picker. Scenario runs preserve explicit null state.
 
 ### Added
 
@@ -67,6 +71,8 @@ section below.
   gesture-owned keys, and a partial child sort keeps omitted children in
   store order. Failed pixel-ratio subscriptions release their listeners.
 
+- Keyboard transfers between panes check the destination's drop capacity and
+  acceptance policies before moving a pane.
 
 - Desktop restores zoomed windows under the original grip and respects
   single-axis dragging. Zoom and resize leave controls reachable at small

@@ -11,6 +11,7 @@ import {
   DragProvider,
   Provider,
   StrategyRegistryProvider,
+  useChildren,
   useStore,
 } from '../index.js';
 import '../styles.css';
@@ -63,22 +64,19 @@ function Zoom({ preset }: { preset: Preset }) {
     (cb) => store.subscribe(cb),
     () => (store.getNode(rootId)?.container?.config as { zoom?: string } | undefined)?.zoom ?? '',
   );
-  const panes = useSyncExternalStore(
-    (cb) => store.subscribe(cb),
-    () => store.getNode(rootId)?.container?.childOrder,
-  );
+  const panes = useChildren(rootId).filter((node) => node.lifecycle.state === 'visible');
   return (
     <label className="xs-zoom">
       Zoomed:{' '}
       <select
         data-testid="xs-zoom"
-        value={zoomed}
+        value={panes.some((pane) => pane.id === zoomed) ? zoomed : ''}
         onChange={(e) => store.updateContainerConfig(rootId, { zoom: e.target.value || undefined })}
       >
         <option value="">(none)</option>
-        {(panes ?? []).map((id) => (
-          <option key={id} value={id}>
-            {titleOf(store.getNode(id)!)}
+        {panes.map((pane) => (
+          <option key={pane.id} value={pane.id}>
+            {titleOf(pane)}
           </option>
         ))}
       </select>

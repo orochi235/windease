@@ -9,6 +9,7 @@ import {
   type ChromeMap,
   Container,
   DragProvider,
+  type OverlayContext,
   Provider,
   StrategyRegistryProvider,
   useChildren,
@@ -19,6 +20,8 @@ import {
 } from '../index.js';
 import '../styles.css';
 import './exotic-desktop.css';
+
+import * as React from 'react';
 import { PresetInfo } from './PresetInfo.js';
 import { PresetPicker, usePresetPick } from './PresetPicker.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
@@ -59,11 +62,15 @@ function Tab({
   title,
   active,
   onPick,
+  onNavigate,
+  tearable,
 }: {
   id: NodeId;
   title: string;
   active: boolean;
   onPick: () => void;
+  onNavigate: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
+  tearable: boolean;
 }) {
   const drag = useDragHandle(id);
   return (
@@ -75,6 +82,8 @@ function Tab({
       aria-selected={active}
       tabIndex={active ? 0 : -1}
       onClick={onPick}
+      onKeyDown={onNavigate}
+      style={tearable ? { touchAction: 'none' } : undefined}
       {...drag}
     >
       {title}
@@ -88,6 +97,24 @@ function TabStrip({ node }: { node: Node }) {
   const { tabs, activeId, activate } = useStack(node.id);
   const config = node.container?.config as { headerSize?: number; tear?: string } | undefined;
   const header = config?.headerSize ?? 0;
+  const navigate = (id: NodeId, event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const { key } = event;
+    const n = tabs.length;
+    const index = tabs.findIndex((tab) => tab.id === id);
+    let nextIndex: number;
+    if (key === 'ArrowLeft') nextIndex = (index + n - 1) % n;
+    else if (key === 'ArrowRight') nextIndex = (index + 1) % n;
+    else if (key === 'Home') nextIndex = 0;
+    else if (key === 'End') nextIndex = n - 1;
+    else return;
+    const next = tabs[nextIndex];
+    if (!next) return;
+    event.preventDefault();
+    activate(next.id);
+    const strip = event.currentTarget.closest('[role="tablist"]');
+    strip?.querySelector<HTMLButtonElement>(`[data-testid="tab-${CSS.escape(next.id)}"]`)?.focus();
+  };
   return (
     <div className={`xd-tabs ${header >= 30 ? 'xd-tabs--tall' : 'xd-tabs--short'}`} role="tablist">
       {tabs.map((tab) => (
@@ -97,6 +124,8 @@ function TabStrip({ node }: { node: Node }) {
             title={tab.title}
             active={tab.id === activeId}
             onPick={() => activate(tab.id)}
+            onNavigate={(event) => navigate(tab.id, event)}
+            tearable={Boolean(config?.tear)}
           />
           {config?.tear ? null : (
             <button
@@ -172,18 +201,35 @@ const chrome: ChromeMap = {
   ),
 };
 
-function Readout({ rootId }: { rootId: NodeId }) {
+function Readout({ rootId, top }: { rootId: NodeId; top: NodeId | null }) {
   const children = useChildren(rootId);
-  const root = useNode(rootId);
   const floating = children.filter((c) => placementOf(c).floating === true).map((c) => c.id);
   return (
     <dl className="xd-readout">
       <dt>Top window</dt>
-      <dd data-testid="xd-top">{String(root?.container?.childOrder.at(-1) ?? '')}</dd>
+      <dd data-testid="xd-top">{top ?? ''}</dd>
       <dt>Floating</dt>
       <dd data-testid="xd-floating">{floating.join(' ')}</dd>
     </dl>
   );
+}
+
+function ReportTopWindow({
+  placements,
+  report,
+}: {
+  placements: OverlayContext['placements'];
+  report: (top: NodeId | null) => void;
+}) {
+  let top: NodeId | null = null;
+  let depth = 0;
+  for (const [id, rect] of placements) {
+    if (rect.z <= depth) continue;
+    top = id;
+    depth = rect.z;
+  }
+  React.useLayoutEffect(() => report(top), [report, top]);
+  return null;
 }
 
 /** A stack at the root has no parent chrome to draw its tab strip, so draw it here. */
@@ -211,6 +257,7 @@ function fitOf(preset: Preset): 'width' | undefined {
 
 function PresetView({ preset }: { preset: Preset }) {
   const store = useMemo(() => presetToStore(preset), [preset]);
+  const [top, setTop] = React.useState<NodeId | null>(null);
   const rootId = asNodeId(preset.mechanics.id);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const fit = fitOf(preset);
@@ -234,13 +281,16 @@ function PresetView({ preset }: { preset: Preset }) {
               chrome={chrome}
               viewport={preset.viewport}
               affordances={true}
+              overlay={({ placements }) => (
+                <ReportTopWindow placements={placements} report={setTop} />
+              )}
               settleMs={0}
               className="windease-zone xd-root"
               {...(fit ? { fit } : { scrollRef: frameRef })}
             />
           </RootFrame>
         </div>
-        <Readout rootId={rootId} />
+        <Readout rootId={rootId} top={top} />
         <PresetCode preset={preset} />
       </DragProvider>
     </Provider>

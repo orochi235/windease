@@ -27,6 +27,7 @@ import {
 import {
   type ChromeMap,
   Container,
+  DragHandle,
   DragProvider,
   FocusProvider,
   GeometryProvider,
@@ -166,53 +167,72 @@ const HAND_WANTS: CardKind[] = ['land', 'unit', 'aura', 'artifact', 'spell', 'en
 const POOL = cardPool();
 
 /** The deal: take from the pool in order, honoring each band's want. */
-function deal(): { hands: Map<NodeId, PoolCard[]>; left: number } {
+function deal(): { hands: Map<NodeId, PoolCard[]>; library: PoolCard[] } {
   const hands = new Map<NodeId, PoolCard[]>();
+  const dealt = new Set<number>();
   let next = 0;
   for (const [band, n, want] of DEAL) {
     const taken: PoolCard[] = [];
     if (band === YOUR_HAND) {
       // Scan the rest of the pool for one of each wanted kind rather than
       // taking in order, so a stacked hand does not eat the library.
-      const used = new Set<number>();
       for (const kind of HAND_WANTS) {
         for (let i = next; i < POOL.length; i++) {
-          if (used.has(i) || POOL[i]!.kind !== kind) continue;
-          used.add(i);
+          if (dealt.has(i) || POOL[i]!.kind !== kind) continue;
+          dealt.add(i);
           taken.push(POOL[i]!);
           break;
         }
       }
-      next = Math.max(next, ...used) + 1;
       hands.set(band, taken);
       continue;
     }
     while (taken.length < n && next < POOL.length) {
-      const card = POOL[next++]!;
+      const index = next++;
+      const card = POOL[index]!;
       // A hand may hold an aura; a band may not, because an aura is played
       // onto a unit rather than into a row.
-      if (want === 'any' ? false : !want.includes(card.kind)) continue;
+      if (want !== 'any' && !want.includes(card.kind)) continue;
+      dealt.add(index);
       taken.push(card);
     }
     hands.set(band, taken);
   }
-  return { hands, left: POOL.length - next };
+  return { hands, library: POOL.filter((_, index) => !dealt.has(index)) };
 }
 
-/** The deal happens once, at module scope, so `DEALT` can say where in the
- *  pool the library now starts. */
 const DEALT_HANDS = deal();
-const DEALT = POOL.length - DEALT_HANDS.left;
 
 /** An aura riding on a unit is drawn as a tab on its host, not as a card. */
 const CHIP = { w: 20, h: 26 };
 
+/** Attached cards belong to the player who owns their host's band. */
+function ownedCard(store: Store, id: NodeId): boolean {
+  const parentId = store.getNodeTruth(id)?.membership?.parentId;
+  if (parentId === undefined) return false;
+  if (YOURS.includes(parentId)) return true;
+  const parent = store.getNodeTruth(parentId);
+  return (
+    parent?.kind === 'card' &&
+    parent.membership !== undefined &&
+    YOURS.includes(parent.membership.parentId)
+  );
+}
+
+function canPlay(store: Store, id: NodeId, affordable: Game['affordable']): boolean {
+  const card = store.getNodeTruth(id);
+  return card?.membership?.parentId !== YOUR_HAND || affordable(Number(card.meta?.cost ?? 0));
+}
+
 /** An aura is the only thing a unit will take, and only on your side. */
-function unitAccepts(store: Store, hostId: NodeId) {
-  return ({ sourceId }: { sourceId: NodeId }) => {
-    if (!YOURS.includes(store.getNode(hostId)?.membership?.parentId as NodeId)) return false;
-    return store.getNode(sourceId)?.meta?.cardKind === 'aura';
-  };
+function unitAccepts(store: Store, hostId: NodeId, affordable: Game['affordable']) {
+  return ({ sourceId }: { sourceId: NodeId }) =>
+    sourceId !== hostId &&
+    ownedCard(store, hostId) &&
+    store.getNodeTruth(hostId)?.membership?.parentId !== YOUR_HAND &&
+    ownedCard(store, sourceId) &&
+    store.getNodeTruth(sourceId)?.meta?.cardKind === 'aura' &&
+    canPlay(store, sourceId, affordable);
 }
 
 /** One card node, however it reached the table — dealt at setup or drawn. */
@@ -340,7 +360,7 @@ function makeStore(): Store {
       parentId: MAIN,
       container: {
         strategyId: 'hand',
-        config: bandConfig({ peek: HAND_PEEK, crossAlign: 'end' }),
+        config: bandConfig({ peek: HAND_PEEK, crossAlign: 'end', touchScroll: 'hold' }),
       },
       meta: { title: 'Your hand' },
       placement: { size: { h: HAND_BAND_H } },
@@ -372,7 +392,7 @@ function makeStore(): Store {
     s.showNode(id);
   }
 
-  const { hands, left } = DEALT_HANDS;
+  const { hands, library } = DEALT_HANDS;
 
   s.registerNode(
     createNode({
@@ -394,7 +414,7 @@ function makeStore(): Store {
   s.showNode(asNodeId('draw'));
 
   for (const [id, label, count] of [
-    ['library', 'Library', left],
+    ['library', 'Library', library.length],
     ['graveyard', 'Graveyard', 0],
     ['exile', 'Exile', 0],
   ] as const) {
@@ -629,9 +649,10 @@ function AuraSlot({ nodeId }: { nodeId: NodeId }) {
     (cb) => store.subscribe(cb),
     () => store.getNode(nodeId)?.container?.childOrder.join(',') ?? '',
   );
-  const draggingAura = drag !== null && store.getNode(drag.draggingId)?.meta?.cardKind === 'aura';
+  const { affordable } = useGame();
+  const accepts = unitAccepts(store, nodeId, affordable);
 
-  if (draggingAura) {
+  if (drag && accepts({ sourceId: drag.draggingId })) {
     return (
       <Container
         parentId={nodeId}
@@ -640,7 +661,7 @@ function AuraSlot({ nodeId }: { nodeId: NodeId }) {
         // Container writes `position` inline, which beats the class, so the
         // box that gets registered as the drop target is placed here.
         style={{ position: 'absolute', inset: 0 }}
-        acceptPolicy={unitAccepts(store, nodeId)}
+        acceptPolicy={accepts}
       />
     );
   }
@@ -649,7 +670,7 @@ function AuraSlot({ nodeId }: { nodeId: NodeId }) {
   return (
     <span className="xb-card__auras">
       {ids.map((id) => (
-        <AuraTab key={id} nodeId={id} />
+        <AuraTab key={id} nodeId={id} dragSource={ownedCard(store, id)} />
       ))}
     </span>
   );
@@ -671,7 +692,7 @@ function CardOrAura({ nodeId }: { nodeId: NodeId }) {
 
 /** An aura attached to a unit: a tab down the host's edge, carrying its type
  *  and enough of its name to tell two apart. */
-function AuraTab({ nodeId }: { nodeId: NodeId }) {
+function AuraTab({ nodeId, dragSource = false }: { nodeId: NodeId; dragSource?: boolean }) {
   const store = useStore();
   const node = useSyncExternalStore(
     (cb) => store.subscribe(cb),
@@ -681,22 +702,27 @@ function AuraTab({ nodeId }: { nodeId: NodeId }) {
   if (!node) return null;
   const meta = (node.meta ?? {}) as Record<string, unknown>;
   const mana = (meta.mana ?? 'peat') as Mana;
-  return (
-    <div className="xb-aura-drag">
-      <button
-        type="button"
-        className={`xb-aura xb-aura--${mana}`}
-        data-testid={`xb-aura-${nodeId}`}
-        title={String(meta.title ?? '')}
-        aria-label={String(meta.title ?? 'Aura')}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          zoom(nodeId);
-        }}
-      >
-        {MANA[mana].glyph}
-      </button>
-    </div>
+  const tab = (
+    <button
+      type="button"
+      className={`xb-aura xb-aura--${mana}`}
+      data-testid={`xb-aura-${nodeId}`}
+      title={String(meta.title ?? '')}
+      aria-label={String(meta.title ?? 'Aura')}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        zoom(nodeId);
+      }}
+    >
+      {MANA[mana].glyph}
+    </button>
+  );
+  return dragSource ? (
+    <DragHandle nodeId={nodeId} className="xb-aura-drag">
+      {tab}
+    </DragHandle>
+  ) : (
+    <div className="xb-aura-drag">{tab}</div>
   );
 }
 
@@ -707,18 +733,11 @@ function CardFace({ nodeId }: { nodeId: NodeId }) {
     () => store.getNode(nodeId),
   );
   const channels = useChannelsForSelf(nodeId);
-  const { tapLand, zoom } = useGame();
+  const { turn, zoom } = useGame();
   if (!node) return null;
   const meta = (node.meta ?? {}) as Record<string, unknown>;
-  const land = meta.land === true;
   const tapped = isTapped(node.hints?.turn);
   const mana = (meta.mana ?? 'peat') as Mana;
-  // Turning a land is how you make mana, so the same click does both: the
-  // library moves the card, the game moves the number.
-  const turn = () => {
-    store.turnTo(nodeId, tapped ? 0 : 90, { ms: 220 });
-    if (land && node.membership?.parentId === YOUR_LAND) tapLand(mana, !tapped);
-  };
   const className = cardClass(meta, mana, [
     tapped ? 'xb-card--tapped' : '',
     channels?.focus ? 'xb-card--focus' : '',
@@ -739,7 +758,7 @@ function CardFace({ nodeId }: { nodeId: NodeId }) {
         data-tapped={tapped ? 'true' : undefined}
         data-kind={String(meta.cardKind ?? 'unit')}
         data-mana={mana}
-        onClick={turn}
+        onClick={() => turn(nodeId)}
         onContextMenu={(e) => {
           e.preventDefault();
           zoom(nodeId);
@@ -755,6 +774,7 @@ function CardFace({ nodeId }: { nodeId: NodeId }) {
 function Band({ id }: { id: NodeId }) {
   const drag = useDragState();
   const store = useStore();
+  const { affordable } = useGame();
   // Every band lays out in the same logical box, so a card is the same shape
   // wherever it sits, and `fit="width"` scales that box uniformly into the
   // width the projection left this row. Reading the projected height instead
@@ -782,13 +802,12 @@ function Band({ id }: { id: NodeId }) {
         chrome={CHROME}
         viewport={{ w: BAND_W, h: BAND_H }}
         fit="contain"
-        // `sourceId` is the card being dragged, so the side it belongs to is
-        // its parent band, not the card itself.
-        acceptPolicy={({ sourceId }) => {
-          if (!YOURS.includes(id)) return false;
-          const from = store.getNode(sourceId)?.membership?.parentId;
-          return from !== undefined && YOURS.includes(from);
-        }}
+        acceptPolicy={({ sourceId }) =>
+          YOURS.includes(id) &&
+          ownedCard(store, sourceId) &&
+          store.getNodeTruth(sourceId)?.meta?.cardKind !== 'aura' &&
+          canPlay(store, sourceId, affordable)
+        }
       />
     </div>
   );
@@ -810,8 +829,11 @@ function Band({ id }: { id: NodeId }) {
 function YourHand() {
   const store = useStore();
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const dockRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState<number | null>(null);
+  const accepts = useCallback(
+    ({ sourceId }: { sourceId: NodeId }) => ownedCard(store, sourceId),
+    [store],
+  );
 
   // The surface's own width is what the board gave it, and does not move with
   // its content — unlike the Container's box, which grows to
@@ -829,7 +851,7 @@ function YourHand() {
 
   return (
     <div className="xb-hand-surface" ref={scrollRef} data-testid="xb-hand-surface">
-      <div className="xb-hand-dock" ref={dockRef} data-testid="xb-hand-dock">
+      <div className="xb-hand-dock" data-testid="xb-hand-dock">
         {width !== null && (
           <Container
             parentId={YOUR_HAND}
@@ -848,10 +870,7 @@ function YourHand() {
             // animates toward each new position and never arrives, which reads
             // as jitter; the swell is already continuous, so it needs no easing.
             settleMs={0}
-            acceptPolicy={({ sourceId }) => {
-              const from = store.getNode(sourceId)?.membership?.parentId;
-              return from !== undefined && YOURS.includes(from);
-            }}
+            acceptPolicy={accepts}
           />
         )}
       </div>
@@ -875,8 +894,8 @@ const REFUSE = () => false;
  */
 interface Game {
   pool: Record<Mana, number>;
-  /** Turning a land face-down pays you; turning it back takes it away. */
-  tapLand: (mana: Mana, on: boolean) => void;
+  /** Turn a card a quarter. An eligible land contributes mana once. */
+  turn: (id: NodeId) => void;
   /** Spends `cost` from the pool, cheapest types first. False when short. */
   spend: (cost: number) => boolean;
   affordable: (cost: number) => boolean;
@@ -896,35 +915,79 @@ const useGame = (): Game => {
 
 function useGameState(store: Store): Game {
   const [pool, setPool] = useState(emptyMana);
+  const currentPool = useRef(pool);
+  const credited = useRef(new Map<NodeId, Mana>());
   const [zoomed, setZoomed] = useState<NodeId | null>(null);
-  const [library, setLibrary] = useState(() => POOL.length - DEALT);
-  const drawn = useRef(DEALT);
+  const [library, setLibrary] = useState(DEALT_HANDS.library.length);
+  const drawn = useRef(0);
 
-  const tapLand = useCallback((mana: Mana, on: boolean) => {
-    setPool((p) => ({ ...p, [mana]: Math.max(0, p[mana] + (on ? 1 : -1)) }));
+  const publishPool = useCallback((next: Record<Mana, number>) => {
+    currentPool.current = next;
+    setPool(next);
   }, []);
 
-  const affordable = useCallback((cost: number) => manaTotal(pool) >= cost, [pool]);
+  const debitLand = useCallback(
+    (id: NodeId) => {
+      const mana = credited.current.get(id);
+      if (mana === undefined) return;
+      credited.current.delete(id);
+      const pool = currentPool.current;
+      publishPool({ ...pool, [mana]: Math.max(0, pool[mana] - 1) });
+    },
+    [publishPool],
+  );
 
-  const spend = useCallback((cost: number) => {
-    let ok = false;
-    setPool((p) => {
-      if (manaTotal(p) < cost) return p;
-      ok = true;
-      const next = { ...p };
+  const turn = useCallback(
+    (id: NodeId) => {
+      const card = store.getNodeTruth(id);
+      if (!card) return;
+      const tapping = !isTapped(card.hints?.turn);
+      if (!tapping) debitLand(id);
+      else if (
+        card.meta?.land === true &&
+        card.membership?.parentId === YOUR_LAND &&
+        !credited.current.has(id)
+      ) {
+        const mana = (card.meta.mana ?? 'peat') as Mana;
+        credited.current.set(id, mana);
+        const pool = currentPool.current;
+        publishPool({ ...pool, [mana]: pool[mana] + 1 });
+      }
+      store.turnTo(id, tapping ? 90 : 0, { ms: 220 });
+    },
+    [store, debitLand, publishPool],
+  );
+
+  useEffect(() => {
+    const offMove = store.events.on('node.moved', ({ id, fromParentId, toParentId }) => {
+      if (fromParentId === YOUR_LAND && toParentId !== YOUR_LAND) debitLand(id);
+    });
+    const offRemove = store.events.on('node.unregistered', ({ id }) => debitLand(id));
+    return () => {
+      offMove();
+      offRemove();
+    };
+  }, [store, debitLand]);
+
+  const affordable = useCallback((cost: number) => manaTotal(currentPool.current) >= cost, []);
+  const spend = useCallback(
+    (cost: number) => {
+      if (!affordable(cost)) return false;
+      const next = { ...currentPool.current };
       let left = cost;
       for (const m of MANA_TYPES) {
         const take = Math.min(left, next[m]);
         next[m] -= take;
         left -= take;
       }
-      return next;
-    });
-    return ok;
-  }, []);
+      publishPool(next);
+      return true;
+    },
+    [affordable, publishPool],
+  );
 
   const draw = useCallback(() => {
-    const card = POOL[drawn.current];
+    const card = DEALT_HANDS.library[drawn.current];
     if (!card) return;
     drawn.current += 1;
     setLibrary((n) => Math.max(0, n - 1));
@@ -935,7 +998,7 @@ function useGameState(store: Store): Game {
 
   const zoom = useCallback((id: NodeId | null) => setZoomed(id), []);
 
-  return { pool, tapLand, spend, affordable, draw, library, zoomed, zoom };
+  return { pool, turn, spend, affordable, draw, library, zoomed, zoom };
 }
 
 const CHROME: ChromeMap = {
@@ -1001,20 +1064,29 @@ function Lightbox() {
     () => (zoomed ? store.getNode(zoomed) : undefined),
   );
 
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const visible = zoomed !== null && node !== undefined;
   useEffect(() => {
-    if (!zoomed) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') zoom(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [zoomed, zoom]);
+    const dialog = dialogRef.current;
+    if (!visible || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [visible]);
 
   if (!zoomed || !node) return null;
   const meta = (node.meta ?? {}) as Record<string, unknown>;
   const mana = (meta.mana ?? 'peat') as Mana;
   return (
-    <div className="xb-lightbox" data-testid="xb-lightbox" role="dialog" aria-modal="true">
+    <dialog
+      ref={dialogRef}
+      className="xb-lightbox"
+      data-testid="xb-lightbox"
+      aria-label={String(meta.title ?? 'Card details')}
+      onCancel={(event) => {
+        event.preventDefault();
+        zoom(null);
+      }}
+    >
       <button
         type="button"
         className="xb-lightbox__scrim"
@@ -1034,13 +1106,14 @@ function Lightbox() {
         <div
           className={`${cardClass(meta, mana)} xb-card--zoomed`}
           style={{ '--xb-hue': String(meta.hue ?? 200) } as CSSProperties}
+          data-kind={String(meta.cardKind ?? 'unit')}
           data-mana={mana}
           data-testid="xb-lightbox-card"
         >
           <CardPrint meta={meta} mana={mana} />
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -1074,7 +1147,7 @@ export const DuelBoard: Story = () => {
     () =>
       store.events.on('node.moved', ({ id, fromParentId, toParentId }) => {
         if (fromParentId !== YOUR_HAND || toParentId === YOUR_HAND) return;
-        const cost = Number(store.getNode(id)?.meta?.cost ?? 0);
+        const cost = Number(store.getNodeTruth(id)?.meta?.cost ?? 0);
         if (cost > 0) spend(cost);
       }),
     [store, spend],

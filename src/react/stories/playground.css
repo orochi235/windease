@@ -48,14 +48,17 @@ body {
 }
 
 .pg-zone-shell {
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
   position: relative;
 }
 
 .pg-zone-inner {
+  flex: 1;
   width: 100%;
-  height: 100%;
+  min-height: 0;
 }
 
 .pg-drag {
@@ -116,7 +119,7 @@ body {
   touch-action: none;
 }
 
-.pg-panel-btn:hover {
+.pg-panel-btn:hover:not(:disabled) {
   opacity: 1;
   background: rgba(0, 0, 0, 0.08);
 }
@@ -133,8 +136,8 @@ body {
 }
 
 .pg-zone-controls {
+  flex: 0 0 auto;
   width: 100%;
-  height: 100%;
   display: flex;
   flex-direction: column;
   gap: 4px;

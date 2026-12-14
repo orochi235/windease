@@ -44,6 +44,18 @@ async function dropOn(
 }
 
 test.describe('drop on edge', () => {
+  test('only the header starts a pane drag', async ({ page }) => {
+    await openStory(page, STORY);
+    const body = pane(page, 'a').getByText('Drop on the top or bottom edge to split.');
+    const from = centerOf(await settledBox(body));
+    const to = await settledBox(pane(page, 'b'));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.w / 2, to.y + to.h * 0.08, { steps: 12 });
+    await page.mouse.up();
+    await expect(readout(page)).toContainText('workbench:a,b,c');
+  });
+
   test('a drop in the top band splits the pane, source first', async ({ page }) => {
     await openStory(page, STORY);
     await dropOn(page, 'a', 'b', 0.5, 0.08);

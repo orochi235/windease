@@ -74,6 +74,10 @@ export class DragEngine {
     };
   }
 
+  acceptPolicyFor(id: NodeId): DropTarget['acceptPolicy'] {
+    return this.dropTargets.get(id)?.acceptPolicy;
+  }
+
   /**
    * Registrations for one id stack: the target the engine asks is the latest,
    * with each field it leaves out answered by the one before. So a host that

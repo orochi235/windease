@@ -29,7 +29,8 @@ import {
  * raising it, the narrower wins, upright on a tie. An item that fits neither
  * way goes upright, raising the row, if it fits the width, and otherwise
  * starts a new one. An item is also turned when only turned does it fit the
- * container at all. Each placement then carries a `rotation` channel, 90 or 0.
+ * container at all, or where turning is the only fit left in a bounded row.
+ * Each placement then carries a `rotation` channel, 90 or 0.
  *
  * Items are placed in the order given, or by `sort`, descending by that
  * measure with ties kept in input order. Size is `natural`, else
@@ -74,7 +75,11 @@ export const shelfStrategy: LayoutStrategy<void, string> = {
       if (x > 0) {
         const fit = turns.filter((t) => fitsWithin(x + t.w, container.w) && below(y, t));
         const under = fit.filter((t) => fitsWithin(t.h, rowHeight));
-        turn = packLeast(under, (t) => t.w) ?? fit.find((t) => !t.turned) ?? null;
+        turn =
+          packLeast(under, (t) => t.w) ??
+          fit.find((t) => !t.turned) ??
+          (bounded ? fit[0] : undefined) ??
+          null;
       }
       if (!turn) {
         const top = x > 0 ? y + rowHeight + gap : y;

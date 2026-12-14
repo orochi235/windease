@@ -1,0 +1,365 @@
+{
+ "area": "stories.exotic",
+ "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+ "files": [
+  "src/react/stories/ExoticDesktop.stories.tsx",
+  "src/react/stories/ExoticGrid.stories.tsx",
+  "src/react/stories/ExoticPack.stories.tsx",
+  "src/react/stories/ExoticStrip.stories.tsx",
+  "src/react/stories/ExoticTrees.stories.tsx",
+  "src/react/stories/Floating.stories.tsx",
+  "src/react/stories/FlowMode.stories.tsx"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.255188,
+   "minutes": 1.4882166666666667,
+   "at": "2026-12-14T03:50:33.033Z",
+   "findings": 9
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.4547564,
+   "minutes": 1.8920833333333333,
+   "at": "2026-12-14T03:52:26.674Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.4766676,
+   "minutes": 1.9277,
+   "at": "2026-12-14T03:54:22.454Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "The desktop readout calls an image window the top window while the Layers dock remains above it",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:182 (Readout)",
+   "severity": "medium",
+   "scenario": "Pick GIMP 2.8 and click photo.jpg in its exposed body. The readout shows gimp-img-2 as the top window, even though the Layers dock still covers it at their overlap. The readout should reflect the rendered layer order.",
+   "fix": [
+    "e2e/exotic-desktop.spec.ts"
+   ],
+   "size": "function",
+   "cause": "child order used as stacking order",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Desktop tabs cannot be selected by keyboard in the Chrome preset",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:76 (Tab)",
+   "severity": "medium",
+   "scenario": "Pick the Chrome preset and tab to its selected tab. Arrow keys cannot select a neighbor and Tab skips every inactive tab. A keyboard user should be able to focus and select another tab.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "roving tab index without keyboard navigation",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Pack's JSX and Mechanics tabs describe the preset strategy after a strategy override",
+   "where": "src/react/stories/ExoticPack.stories.tsx:123 (Scenarios)",
+   "severity": "medium",
+   "scenario": "Override the Pinterest preset to Shelf and open JSX or Mechanics. The canvas and stats use Shelf, but those tabs show the original strategy because PresetCode receives the original preset. Those tabs should describe the effective configuration that produced the displayed packing.",
+   "fix": [
+    "src/react/stories/ExoticPack.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "original preset passed to code listing",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "The active Chrome tab opens outside the visible tab strip",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:91 (TabStrip)",
+   "severity": "medium",
+   "scenario": "Open the 150-tab Chrome preset. It selects tab 150, but the tab strip starts at its left edge and each tab is at least 28 px wide. Its visible tabs therefore show no selection. The story should bring the active tab into view when it opens or when closing a tab changes the selection.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "tab scroll position never follows selection",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "The Strip zoom selector offers a hidden pane as a zoom target",
+   "where": "src/react/stories/ExoticStrip.stories.tsx:79 (Zoom)",
+   "severity": "medium",
+   "scenario": "In the hinted VS Code preset, bury Explorer using its seam, then choose Explorer in the Zoomed selector. The selector says Explorer is zoomed and the layout still shows the ordinary split because the strategy ignores a hidden zoom target. The selector should offer only visible targets and show the effective zoom.",
+   "fix": [
+    "src/react/stories/ExoticStrip.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "selector reads child order and raw config without visibility",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Dragging a Dockview tab by its label never starts a drag",
+   "where": "src/react/stories/ExoticTrees.stories.tsx:28 (TabStrip)",
+   "severity": "medium",
+   "scenario": "In the Dockview preset, drag the visible util.ts tab toward the Terminal group as described in the preset. The label only handles clicks. The reorder handle lives on the active pane's inner title, so the tab label cannot drag and an inactive tab must be activated before the story exposes any handle for it.",
+   "fix": [
+    "src/react/stories/ExoticTrees.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "tab labels missing drag handle wiring",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Floating's live story controls update the instructions while leaving the canvas on its old settings",
+   "where": "src/react/stories/Floating.stories.tsx:175 (FloatingZone)",
+   "severity": "medium",
+   "scenario": "In Handle Band, change the handleSize story arg from 24 to 0. The legend says whole panel and a fresh Store is constructed, but the mounted Provider still uses its original Store and the drag target keeps its 24px band. The canvas and legend should agree after a control change.",
+   "fix": [
+    "src/react/stories/Floating.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "store capture on Provider mount",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "The Flow demo keeps a fixed grid width when the window narrows",
+   "where": "src/react/stories/FlowMode.stories.tsx:109 (FlowVersusPlaced)",
+   "severity": "medium",
+   "scenario": "Narrow the story window below 720px in flow mode. The stage has a fixed 720px width and Container has an inline 720px width from viewport. CSS auto-fit therefore keeps laying out the same columns and the canvas overflows instead of rewrapping as the story promises.",
+   "fix": [
+    "src/react/stories/capabilities.css"
+   ],
+   "size": "function",
+   "cause": "fixed stage and viewport widths",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Toggling flow mode by keyboard discards focus",
+   "where": "src/react/stories/FlowMode.stories.tsx:82 (FlowVersusPlaced)",
+   "severity": "low",
+   "scenario": "Tab to the mode checkbox and press Space. Switching mode replaces the keyed Provider subtree including the focused checkbox, so focus leaves the control and pressing Space again cannot toggle back. The mode switch should preserve focus on the checkbox.",
+   "fix": [
+    "src/react/stories/FlowMode.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "mode control inside the remounted subtree",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Photoshop dock tabs cannot reliably be torn out by touch",
+   "where": "src/react/stories/ExoticDesktop.stories.tsx:70 (Tab)",
+   "severity": "medium",
+   "scenario": "On a touch device, drag a docked Photoshop tab vertically toward the workspace. The tab uses useDragHandle directly and leaves the default touch action, so a browser can claim the pan and cancel the pointer sequence before the tab tears. The shipped DragHandle sets touch-action to none for this gesture.",
+   "fix": [
+    "src/react/stories/exotic-desktop.css"
+   ],
+   "size": "line",
+   "cause": "missing touch-action on a custom drag handle",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Golden Layout's tab strip leaves part of its reserved header inactive",
+   "where": "src/react/stories/ExoticTrees.stories.tsx:54 (chrome.group)",
+   "severity": "low",
+   "scenario": "Open the Golden Layout IDE and click the bottom few pixels of the 24px band reserved for a tab. The story draws 20px buttons and a 20px strip, leaving a gap before the pane that does not activate the tab.",
+   "fix": [
+    "src/react/stories/exotic-trees.css"
+   ],
+   "size": "function",
+   "cause": "tab geometry hardcoded separately from the stack header",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "The trading desk story clips its absolutely positioned tickets at laptop viewport sizes",
+   "where": "src/react/stories/ExoticTrees.stories.tsx:93 (Tree)",
+   "severity": "medium",
+   "scenario": "Open the 4K trading-desk preset on a 1366px-wide screen. The responsive 16:9 root is under 800px high, while the CL ticket and Positions start at y=1300. The nested desktop reports an overflow extent, but the outer zone clips it and the story provides no scroller to reach either window.",
+   "fix": [
+    "src/react/stories/exotic-trees.css"
+   ],
+   "size": "function",
+   "cause": "desktop overflow placed inside a clipped responsive frame",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "The Grafana tile badge shows the requested span rather than the span the layout clamped it to",
+   "where": "src/react/stories/ExoticGrid.stories.tsx:29 (spanLabel)",
+   "severity": "low",
+   "scenario": "Open Grafana Node Exporter and inspect Imported panel with w: 30. The grid clamps it to the 24-column dashboard width, but the span badge still shows 30×3 without identifying that as the requested span.",
+   "size": "function",
+   "cause": "tile badge reads placement input without showing the effective span",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "stories.part1",
+ "lines": 1320
+}

@@ -24,7 +24,7 @@ export function isWithin(world: DropWorld, id: NodeId, ancestor: NodeId): boolea
  * is that stack's nearest ancestor with a strategy that floats children.
  */
 export function tearStrategyFor(
-  world: DropWorld,
+  world: Pick<DropWorld, 'store' | 'getStrategy'>,
   draggingId: NodeId | undefined,
   targetId: NodeId,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
@@ -59,7 +59,7 @@ export function dockingFromFor(
 /** Whether committing `intent` wraps the onto-child in a new group, rather
  *  than adding the source to the hovered target's own children. A stack onto
  *  a child of a stack is the exception: `stackNodes` moves the source in. */
-export function wraps(world: DropWorld, intent: DropIntent): boolean {
+export function wraps(world: Pick<DropWorld, 'store'>, intent: DropIntent): boolean {
   if (intent.kind === 'insert' || intent.kind === 'cell') return false;
   if (intent.kind === 'split') return true;
   const { store } = world;

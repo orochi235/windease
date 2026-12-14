@@ -66,6 +66,20 @@ async function emptyTheSidebar(page: Page): Promise<void> {
 }
 
 test.describe('collapsePolicy', () => {
+  test('keeps focus on the policy picker while rebuilding the workspace', async ({ page }) => {
+    await openStory(page, STORY);
+    const picker = page.getByTestId('policy');
+    await picker.focus();
+    await choose(page, 'shut');
+    await expect(picker).toBeFocused();
+  });
+
+  test('keeps the Files pane reachable at the occupied sidebar minimum', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.locator('[role="separator"]').first().press('Home');
+    await expect.poll(() => widthOf(page, 'sidebar')).toBe(72);
+    await expect(handle(page, 'files')).toBeVisible();
+  });
   test('a sidebar shuts when its last pane leaves, and keeps its stored width', async ({
     page,
   }) => {

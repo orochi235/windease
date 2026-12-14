@@ -43,9 +43,8 @@
   overflow: hidden;
 }
 
-/* Plain `:focus` — a click on the wrapper div never matches `:focus-visible`,
-   and the focused pane has to be obvious or these gestures don't read. */
-.pol-pane:focus {
+/* The provider focuses the layout wrapper, which owns the pane's chrome. */
+.pol-frame [data-node]:focus-within > .pol-pane {
   outline: 2px solid #2563eb;
   outline-offset: -2px;
 }

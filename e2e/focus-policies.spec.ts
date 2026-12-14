@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { openStory } from './fixtures.js';
+import { boxOf, openStory } from './fixtures.js';
 
 /**
  * `successorPolicy` and `navigationPolicy` both decide where the caret goes,
@@ -43,6 +43,23 @@ test.describe('successorPolicy', () => {
     await expect(focused(page, 'builtin')).toHaveText('Charlie');
     await expect(focused(page, 'custom')).toHaveText('Charlie');
   });
+
+  test('closing Home demonstrates fallback even when Bravo held focus', async ({ page }) => {
+    await openStory(page, SUCCESSOR);
+    await board(page, 'custom').getByTestId('close-home').click();
+    await expect(focused(page, 'custom')).toHaveText('Alpha');
+    await expect(board(page, 'custom').locator('[data-node="alpha"] .pol-pane')).toHaveCSS(
+      'outline-style',
+      'solid',
+    );
+  });
+
+  test('a hidden Home leaves the next visible sibling in charge', async ({ page }) => {
+    await openStory(page, SUCCESSOR);
+    await board(page, 'custom').getByTestId('hide-home').click();
+    await board(page, 'custom').getByTestId('close-bravo').click();
+    await expect(focused(page, 'custom')).toHaveText('Charlie');
+  });
 });
 
 test.describe('navigationPolicy', () => {
@@ -57,6 +74,20 @@ test.describe('navigationPolicy', () => {
     await board(page, 'custom').getByLabel('Alpha').click();
     await page.keyboard.press('ArrowLeft');
     await expect(focused(page, 'custom')).toHaveText('Delta');
+  });
+
+  test('a policy follows the sibling order after a keyboard reorder', async ({ page }) => {
+    await openStory(page, NAVIGATION);
+    const custom = board(page, 'custom');
+    const alpha = custom.getByLabel('Alpha', { exact: true });
+    const bravo = custom.getByLabel('Bravo', { exact: true });
+    await alpha.click();
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect
+      .poll(async () => (await boxOf(alpha)).x - (await boxOf(bravo)).x)
+      .toBeGreaterThan(0);
+    await page.keyboard.press('ArrowRight');
+    await expect(focused(page, 'custom')).toHaveText('Charlie');
   });
 
   test('returning null refuses the move outright', async ({ page }) => {

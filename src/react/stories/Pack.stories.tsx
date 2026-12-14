@@ -67,9 +67,16 @@ interface Args {
   justify: 'start' | 'center' | 'end';
 }
 
+function readoutTop({ placements, viewport }: OverlayContext): number {
+  let bottom = viewport?.h ?? 0;
+  for (const rect of placements.values()) bottom = Math.max(bottom, rect.y + rect.h);
+  return bottom;
+}
+
 /** The count readout, and a ↻ on every box the packer turned, read from its
  *  `rotation` channel. */
-function PackOverlay({ placements, unplaced, channels }: OverlayContext) {
+function PackOverlay(layout: OverlayContext) {
+  const { placements, unplaced, channels } = layout;
   const turned = [...(channels ?? [])].filter(([, c]) => c.rotation === 90);
   return (
     <>
@@ -87,7 +94,11 @@ function PackOverlay({ placements, unplaced, channels }: OverlayContext) {
           </span>
         ) : null;
       })}
-      <p className="pack-demo__readout" data-testid="pack-readout">
+      <p
+        className="pack-demo__readout"
+        data-testid="pack-readout"
+        style={{ top: readoutTop(layout) }}
+      >
         {placements.size} placed, {unplaced.length} unplaced
         {channels ? `, ${turned.length} turned` : ''}
       </p>
@@ -235,7 +246,8 @@ interface PocketArgs {
 }
 
 /** Outlines the pocket — the hull of every box carrying a `pocket` channel. */
-function PocketOverlay({ placements, unplaced, channels }: OverlayContext) {
+function PocketOverlay(layout: OverlayContext) {
+  const { placements, unplaced, channels } = layout;
   const ids = [...(channels ?? [])].filter(([, c]) => c.pocket === 1).map(([id]) => id);
   const rects = ids.map((id) => placements.get(id)).filter((r) => r !== undefined);
   const box = rects.length
@@ -257,7 +269,11 @@ function PocketOverlay({ placements, unplaced, channels }: OverlayContext) {
           <span className="pack-demo__pocket-label">pocket</span>
         </div>
       ) : null}
-      <p className="pack-demo__readout" data-testid="pocket-readout">
+      <p
+        className="pack-demo__readout"
+        data-testid="pocket-readout"
+        style={{ top: readoutTop(layout) }}
+      >
         {placements.size} placed, {unplaced.length} unplaced, {ids.length} pocketed
       </p>
     </>

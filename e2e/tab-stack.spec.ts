@@ -147,5 +147,37 @@ test.describe('stack config show and fallback', () => {
     await page.getByTestId('hide-active').click();
     await expect(active(page)).toHaveText('changelog');
     await expect(pane(page, 'changelog')).toBeVisible();
+    await expect(page.getByTestId('tab-license')).toHaveCount(0);
+    await page.getByTestId('tab-changelog').press('ArrowLeft');
+    await expect(active(page)).toHaveText('readme');
+    await expect(page.getByTestId('close-active')).toHaveText('Close readme');
+    await expect(page.getByRole('tabpanel', { name: 'README' })).toBeVisible();
+  });
+});
+
+test.describe('tabs and side', () => {
+  const SIDED = 'tab-stack--tabs-and-side';
+  for (const [side, key] of [
+    ['top', 'ArrowRight'],
+    ['left', 'ArrowDown'],
+  ] as const) {
+    test(`moves tab focus on the ${side} side`, async ({ page }) => {
+      await openStory(page, `${SIDED}&arg-tabs=strip&arg-side=${side}`);
+      const editor = page.getByTestId('tab-editor');
+      const preview = page.getByTestId('tab-preview');
+      await expect(preview).toHaveAttribute('tabindex', '-1');
+      await editor.press(key);
+      await expect(preview).toBeFocused();
+      await expect(preview).toHaveAttribute('tabindex', '0');
+      await expect(page.getByRole('tabpanel', { name: 'Preview' })).toBeVisible();
+    });
+  }
+
+  test('stops adding stacked tabs before the next one would be clipped', async ({ page }) => {
+    await openStory(page, SIDED);
+    const add = page.getByTestId('add-pane');
+    for (let i = 0; i < 7; i++) await add.click();
+    await expect(page.getByTestId('ts-band').getByRole('tab')).toHaveCount(10);
+    await expect(add).toBeDisabled();
   });
 });

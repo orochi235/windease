@@ -29,7 +29,7 @@ const titleOf = (node: Node) => String(node.meta?.title ?? node.id);
 function spanLabel(node: Node): string | null {
   const span = node.membership?.placement?.span as { cols?: number; rows?: number } | undefined;
   if (!span) return null;
-  return `${span.cols ?? 1}×${span.rows ?? 1}`;
+  return `Requested ${span.cols ?? 1}×${span.rows ?? 1}`;
 }
 
 /** The hover verdict for `id`, as the frame class the e2e spec reads. */

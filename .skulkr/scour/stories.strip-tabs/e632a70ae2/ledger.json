@@ -1,0 +1,305 @@
+{
+ "area": "stories.strip-tabs",
+ "commit": "e632a70ae260096e6282c994765c784805fd115e",
+ "files": [
+  "src/react/stories/StrategyMap.tsx",
+  "src/react/stories/Strip.stories.tsx",
+  "src/react/stories/SuccessorPolicy.stories.tsx",
+  "src/react/stories/TabStack.stories.tsx"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.3306852,
+   "minutes": 2.135883333333333,
+   "at": "2026-12-14T04:01:48.704Z",
+   "findings": 8
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.529678,
+   "minutes": 2.1431833333333334,
+   "at": "2026-12-14T04:03:57.469Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.5073284,
+   "minutes": 1.9980333333333333,
+   "at": "2026-12-14T04:05:57.813Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "The strategy map crops panes that the live preset can scroll to",
+   "where": "src/react/stories/StrategyMap.tsx:126 (StrategyMap)",
+   "severity": "medium",
+   "scenario": "Open Exotic / Strip's Firefox 100-tabs preset and open Properties. The live strip scrolls to tab-97, but the SVG viewBox ends at the 1280px viewport and clips the offscreen tab boxes. The miniature takes neither the full scrollable extent nor the current scroll offset into account, so it cannot show those tabs even after the live strip scrolls to them.",
+   "size": "function",
+   "cause": "fixed viewport bounds and no scroll input",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/StrategyMap.tsx"
+   ]
+  },
+  {
+   "id": "D2",
+   "claim": "The map paints pane outlines in insertion order instead of window stacking order",
+   "where": "src/react/stories/StrategyMap.tsx:132 (StrategyMap)",
+   "severity": "low",
+   "scenario": "Open the GIMP 2.8 multi-window preset. The Layers utility window overlaps photo.jpg and has higher rect.z in the live desktop. The SVG paints Layers first because the desktop strategy preserves input order in its placement map, so photo.jpg covers part of Layers in the miniature.",
+   "size": "function",
+   "cause": "SVG draw order ignores layout depth",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "The close-Home demonstration relies on the browser focusing a clicked button",
+   "where": "src/react/stories/SuccessorPolicy.stories.tsx:159 (SendingFocusHome)",
+   "severity": "low",
+   "scenario": "On a fresh custom board, click Home's close button in Safari, where clicking a button leaves focus unchanged. Bravo still holds store focus, so unregistering Home never calls the successor policy. The story says the policy will return undefined and the built-in successor will decide. The exercise needs Home to hold focus before it is closed.",
+   "size": "line",
+   "cause": "implicit pointer focus prerequisite",
+   "confidence": "likely",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "The Shares story promises proportions even when pane floors change them",
+   "where": "src/react/stories/Strip.stories.tsx:188 (Shares)",
+   "severity": "low",
+   "scenario": "At 720px, select neighbor mode and drag the first seam left until Nav is 40px. Its stored share is about 5.7% of 696px. Set the width to 240px and that fraction would yield about 12px, but Nav stays at its 40px floor and the other panes divide the remaining space. The story should describe the width behavior subject to pane minimums.",
+   "size": "line",
+   "cause": "proportion claim omits pane floors",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/Strip.stories.tsx"
+   ]
+  },
+  {
+   "id": "D5",
+   "claim": "The Steps readout counts the remainder as a fractional cell",
+   "where": "src/react/stories/Strip.stories.tsx:350 (stepChrome)",
+   "severity": "low",
+   "scenario": "Focus the seam between Editor and Logs and press Right once. Editor goes from 240px to 252px and Logs from 245px to 233px. The neighbor resize stores both widths, and the readout prints 19.416666666666668 cols for Logs. The story describes whole cells plus the five spare pixels, which the readout should show separately.",
+   "size": "function",
+   "cause": "stored pixels divided directly by cell width",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/Strip.stories.tsx"
+   ]
+  },
+  {
+   "id": "D6",
+   "claim": "Hidden tabs can be selected and acted on while another pane is showing",
+   "where": "src/react/stories/TabStack.stories.tsx:74 (TabStrip)",
+   "severity": "medium",
+   "scenario": "In Show and Fallback with fallback set to next, hide the initial LICENSE tab. CHANGELOG shows, but LICENSE remains in the tab strip because useStack includes hidden children. Click LICENSE or press Left from CHANGELOG and useStack selects LICENSE while the layout still shows README. The Showing readout and Close/Hide buttons then target the hidden LICENSE instead of the pane on screen. The strip, readout, and actions need the same visible-child selection as the body.",
+   "fix": [
+    "src/react/dnd/useStack.ts",
+    "src/react/stories/TabStack.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "tab model includes lifecycle-hidden children",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Adding tabs can create controls clipped outside the stack",
+   "where": "src/react/stories/TabStack.stories.tsx:411 (BandTabs)",
+   "severity": "medium",
+   "scenario": "Leave Tabs and Side on its default stacked/top settings and click Add a pane nine times. The twelfth 24px bar starts at y=264px in a stack at most 244px tall, so the stack's overflow:hidden clips it completely. Add a pane keeps creating focusable controls that cannot be seen or clicked. The story needs to keep the added tabs reachable when the reserved band runs out of room.",
+   "fix": [
+    "src/react/stories/tab-stack.css",
+    "src/react/stories/TabStack.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "unbounded tab count in a fixed clipped band",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Tabs and Side has no arrow-key navigation in either tab layout",
+   "where": "src/react/stories/TabStack.stories.tsx:395 (BandTabs)",
+   "severity": "medium",
+   "scenario": "In Tabs and Side, focus Editor and press Right with the tabs on top, or Down with the tabs on the left. The active tab remains Editor because the tablist has no keyboard handler. Every tab is also a separate Tab stop, unlike TabStrip in the same story file, where arrow keys switch tabs within a single Tab stop.",
+   "size": "function",
+   "cause": "tab band omits tablist keyboard behavior",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/react/stories/TabStack.stories.tsx"
+   ]
+  },
+  {
+   "id": "D9",
+   "claim": "Tabs give keyboard users no usable link from a tab to the panel it controls",
+   "where": "src/react/stories/TabStack.stories.tsx:98 (TabStrip), src/react/stories/TabStack.stories.tsx:399 (BandTabs)",
+   "severity": "low",
+   "scenario": "Navigate either story with a screen reader → the buttons announce as tabs, but the selected tab has no associated tabpanel to identify or navigate to, since the pane body is ordinary div markup with no matching role or ID.",
+   "size": "function",
+   "cause": "tab markup lacks the corresponding panel semantics",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "The custom successor policy nominates Home as the focus successor even when Home is hidden",
+   "where": "src/react/stories/SuccessorPolicy.stories.tsx:64 (homeOnDestroy)",
+   "severity": "low",
+   "scenario": "On the custom board, hide Home with its minus button, then close Bravo → the policy returns the hidden Home ID and the store rejects the result as unusable before choosing Charlie. The example policy should defer explicitly when its target cannot take focus, as it does when Home was destroyed.",
+   "size": "line",
+   "cause": "checks record existence without checking visibility",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "The focus-successor boards draw the focus indicator on a different element from the one that actually holds focus",
+   "where": "src/react/stories/SuccessorPolicy.stories.tsx:79 (Pane)",
+   "severity": "low",
+   "scenario": "Close Bravo and watch focus move to Charlie or Home. FocusProvider focuses the outer Container-generated data-node wrapper, while the story's .pol-pane:focus outline applies only to the inner div. The story's pane highlight never follows the focus shown by its readout.",
+   "fix": [
+    "src/react/stories/policies.css"
+   ],
+   "size": "line",
+   "cause": "focus selector targets inner chrome",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "stories.part2",
+ "lines": 1506
+}
