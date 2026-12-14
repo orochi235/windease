@@ -83,6 +83,23 @@ describe('controlled placement', () => {
     h.destroy();
   });
 
+  it('applies both validated sizes when the first write locks the second pane', () => {
+    const s = build({ resizeMode: 'neighbor' });
+    const h = host(s);
+    s.events.on('node.placementChanged', ({ id }) => {
+      if (id === P1) s.setLock(P2, { resize: true });
+    });
+
+    expect(() => drag(h, 50)).not.toThrow();
+    expect(sizeOf(s, P1)).toBe(250);
+    expect(sizeOf(s, P2)).toBe(150);
+    expect(s.isLocked(P2, 'resize')).toBe(true);
+    drag(h, 30);
+    expect(sizeOf(s, P1)).toBe(250);
+    expect(sizeOf(s, P2)).toBe(150);
+    h.destroy();
+  });
+
   it.each(['locking', 'moving', 'replacing'] as const)(
     'drops a queued proposal after %s its controlled pane during an uncontrolled write',
     (change) => {

@@ -34,6 +34,7 @@ export function usePresetFlowOrder(
  *  providing layout above. Absent context (a Panel outside a laid-out parent)
  *  is a no-op rather than an error — the same component renders both ways. */
 export function usePlacementControl(id: NodeId, commit: PlacementCommit | undefined): void {
+  const store = useStore();
   const { registerPlacementControl } = useLayoutContext();
   const latest = useRef(commit);
   useLayoutEffect(() => {
@@ -46,8 +47,18 @@ export function usePlacementControl(id: NodeId, commit: PlacementCommit | undefi
   const enabled = commit !== undefined;
   useLayoutEffect(() => {
     if (!enabled || !registerPlacementControl) return;
-    return registerPlacementControl(id, (next, change) => latest.current?.(next, change));
-  }, [id, registerPlacementControl, enabled]);
+    const handler: PlacementCommit = (next, change) => latest.current?.(next, change);
+    let unregister = registerPlacementControl(id, handler);
+    const stop = store.events.on('node.registered', ({ id: registered }) => {
+      if (registered !== id) return;
+      unregister();
+      unregister = registerPlacementControl(id, handler);
+    });
+    return () => {
+      stop();
+      unregister();
+    };
+  }, [store, id, registerPlacementControl, enabled]);
 }
 
 /** The measurement box a node's `hints.sizing` asks for, bound to whichever

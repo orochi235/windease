@@ -1,7 +1,15 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, ContainerHost, type NodeId, Store, stripStrategy } from '../index.js';
+import {
+  asNodeId,
+  ContainerHost,
+  deserialize,
+  type NodeId,
+  Store,
+  serialize,
+  stripStrategy,
+} from '../index.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -171,6 +179,20 @@ describe('controlled placement in the declarative path', () => {
     expect(onA).toHaveBeenCalledTimes(1);
     expect(onA.mock.calls[0]?.[0]).toEqual({ size: { h: 208 } });
     expect(onA.mock.calls[0]?.[1]).toEqual({ affordanceId: 'resize-y-a', parentId: Z });
+  });
+
+  it('keeps a mounted placement owner after in-place hydration', () => {
+    const store = new Store();
+    const onA = vi.fn();
+    const { container } = render(controlledTree(store, onA));
+    const snapshot = serialize(store);
+    act(() => deserialize(store, snapshot));
+
+    fireEvent.keyDown(gutter(container), { key: 'ArrowDown' });
+
+    expect(onA).toHaveBeenCalledTimes(1);
+    expect(onA.mock.calls[0]?.[0]).toEqual({ size: { h: 208 } });
+    expect(sizeH(store, A)).toBeUndefined();
   });
 
   it('leaves the store untouched, so the host is the only writer', () => {

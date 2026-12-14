@@ -94,6 +94,36 @@ describe('ContainerHost', () => {
     h.destroy();
   });
 
+  it('hands a strategy one landing context for a group move', () => {
+    const s = build();
+    const source = asNodeId('source');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    s.registerNode(createNode({ id: source, container: { strategyId: 'stack', config: {} } }));
+    for (const id of [a, b]) {
+      s.registerNode(createNode({ id, parentId: source }));
+      s.showNode(id);
+    }
+    const calls: { ids: readonly string[]; residents: readonly string[] }[] = [];
+    const strategy: LayoutStrategy<undefined> = {
+      name: 'group landing',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      land: ({ ids, items }) => {
+        calls.push({ ids, residents: items.map(({ id }) => id) });
+        return undefined;
+      },
+    };
+    const h = new ContainerHost(s, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+
+    s.moveNodes([a, b], Z);
+    expect(calls).toEqual([{ ids: [a, b], residents: ['p1', 'p2'] }]);
+    s.moveNode(a, source);
+    s.moveNode(a, Z);
+    expect(calls[1]).toEqual({ ids: [a], residents: ['p1', 'p2', b] });
+    h.destroy();
+  });
+
   it('invalidates a stationary incoming preview on a source lock change', () => {
     const s = build();
     const source = asNodeId('source');
