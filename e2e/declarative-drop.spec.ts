@@ -42,6 +42,26 @@ test.describe('a drop on a preset resolves where the cursor is', () => {
     await expect(page.getByTestId('tab-charlie')).toBeVisible();
   });
 
+  test('a stack inside a split renders its tabs and can select them by arrow key', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    const alpha = await settledBox(page.locator('[data-node="alpha"]'));
+    await dropAt(page, 'grip-charlie', { x: alpha.x + alpha.w / 2, y: alpha.y + 6 });
+    await expect(page.getByTestId('dd-readout')).toContainText(/split-\d+:charlie,alpha/);
+    const nested = await settledBox(page.locator('[data-node="alpha"]'));
+    await dropAt(page, 'grip-bravo', { x: nested.x + nested.w / 2, y: nested.y + nested.h / 2 });
+    const bravo = page.getByTestId('tab-bravo');
+    const previous = page.getByTestId('tab-alpha');
+    await expect(bravo).toHaveAttribute('aria-selected', 'true');
+    await expect(previous).toBeVisible();
+    await bravo.focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(previous).toBeFocused();
+    await expect(previous).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('grip-alpha')).toBeVisible();
+  });
+
   test('a drop on a pane’s cross-axis edge splits its slot', async ({ page }) => {
     await openStory(page, STORY);
     const alpha = await settledBox(page.locator('[data-node="alpha"]'));

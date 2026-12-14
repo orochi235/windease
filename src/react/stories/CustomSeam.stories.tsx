@@ -89,7 +89,7 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
   const bury = affordance.bury;
   const bounds = affordance.bounds;
   const overshoot = useRef(0);
-  const last = useRef<number | null>(null);
+  const pointer = useRef<{ id: number; x: number } | null>(null);
   const unbind = useRef<(() => void) | null>(null);
   const [gesture, { active, armed, message }] = useGesture<NodeId>({
     name: `grip ${affordance.id}`,
@@ -99,7 +99,7 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
     onArm,
     onEnd: () => {
       overshoot.current = 0;
-      last.current = null;
+      pointer.current = null;
       unbind.current?.();
       unbind.current = null;
     },
@@ -120,8 +120,10 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || pointer.current !== null) return;
+    if (gesture.state().active) gesture.cancel('pointer start');
     if (!gesture.begin()) return;
-    last.current = e.clientX;
+    pointer.current = { id: e.pointerId, x: e.clientX };
     e.currentTarget.setPointerCapture(e.pointerId);
     const offRelease = watchRelease(e.pointerId, {
       up: () => gesture.release(),
@@ -134,15 +136,16 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
     };
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (last.current === null) return;
-    const dx = e.clientX - last.current;
+    const activePointer = pointer.current;
+    if (!activePointer || e.pointerId !== activePointer.id) return;
+    const dx = e.clientX - activePointer.x;
     if (dx === 0) return;
-    last.current = e.clientX;
+    activePointer.x = e.clientX;
     move(dx);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const dx = e.key === 'ArrowLeft' ? -KEY_STEP : e.key === 'ArrowRight' ? KEY_STEP : 0;
-    if (dx !== 0) {
+    if (dx !== 0 && pointer.current === null) {
       e.preventDefault();
       if (!gesture.state().active) gesture.begin();
       move(dx);
@@ -168,7 +171,7 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
       data-grip-armed={armed !== null ? '' : undefined}
       role="separator"
       tabIndex={0}
-      aria-orientation="horizontal"
+      aria-orientation={bounds?.orientation === 'vertical' ? 'horizontal' : 'vertical'}
       aria-valuenow={bounds ? Math.round(bounds.valueNow) : undefined}
       aria-valuemin={bounds ? Math.round(bounds.valueMin) : undefined}
       aria-valuemax={bounds ? Math.round(bounds.valueMax) : undefined}
@@ -177,7 +180,7 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
       onPointerMove={onPointerMove}
       onKeyDown={onKeyDown}
       onBlur={() => {
-        if (last.current === null) gesture.cancel('blur');
+        if (pointer.current === null) gesture.cancel('blur');
       }}
     >
       {armed !== null ? <span className="cs-grip__badge">✕</span> : null}

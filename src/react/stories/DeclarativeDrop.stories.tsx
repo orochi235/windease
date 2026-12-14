@@ -60,12 +60,14 @@ const NARROW_PANES: Pane[] = [
  *  usually one call plus a rule, not a reimplementation. */
 const MIN_STACK_W = 160;
 
-function noStackOnSlivers({ rects, point, axis }: DropIntentContext): Intent {
-  const intent = resolveDropIntent(rects, point, axis, { stack: true, split: true });
-  if (intent.kind !== 'stack') return intent;
-  const onto = rects.find((r) => r.id === intent.ontoId);
-  if (onto && onto.rect.w < MIN_STACK_W) return resolveDropIntent(rects, point, axis, {});
-  return intent;
+function noStackOnSlivers({ rects, point, axis, visibleIndex }: DropIntentContext): Intent {
+  let intent = resolveDropIntent(rects, point, axis, { stack: true, split: true });
+  if (intent.kind === 'stack') {
+    const ontoId = intent.ontoId;
+    const onto = rects.find((rect) => rect.id === ontoId);
+    if (onto && onto.rect.w < MIN_STACK_W) intent = resolveDropIntent(rects, point, axis, {});
+  }
+  return intent.kind === 'insert' ? { ...intent, index: visibleIndex(intent.index) } : intent;
 }
 
 function PaneBody({ id, title }: { id: NodeId; title: string }) {
@@ -83,7 +85,31 @@ function PaneBody({ id, title }: { id: NodeId; title: string }) {
 function Tabs({ id }: { id: NodeId }) {
   const { tabs, activeId, activate } = useStack(id);
   return (
-    <div className="dd-tabs" role="tablist">
+    <div
+      className="dd-tabs"
+      role="tablist"
+      onKeyDown={(event) => {
+        if (tabs.length === 0) return;
+        const selected = tabs.findIndex((tab) => tab.id === activeId);
+        const last = tabs.length - 1;
+        const next =
+          event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? last
+              : event.key === 'ArrowRight'
+                ? (selected + 1) % tabs.length
+                : event.key === 'ArrowLeft'
+                  ? (Math.max(0, selected) + last) % tabs.length
+                  : undefined;
+        if (next === undefined) return;
+        const tab = tabs[next];
+        if (!tab) return;
+        event.preventDefault();
+        activate(tab.id);
+        event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+      }}
+    >
       {tabs.map((t) => (
         <button
           type="button"
@@ -140,13 +166,6 @@ interface ShelfProps {
 
 function Shelf({ panes = PANES, intent, preview = 'layout' }: ShelfProps = {}) {
   const store = useStore();
-  const chrome: ChromeMap = useMemo(
-    () => ({
-      panel: ({ node }) => <PaneBody id={node.id} title={String(node.meta?.title ?? node.id)} />,
-    }),
-    [],
-  );
-
   // The zone is JSX-owned; its panes are not. A drop that stacks or splits
   // re-parents a pane under a container the store made, and a preset can only
   // adopt a node it created itself — so the panes are the store's.
@@ -170,9 +189,13 @@ function Shelf({ panes = PANES, intent, preview = 'layout' }: ShelfProps = {}) {
   }, [store, panes]);
 
   const renderNested = useCallback(
-    (node: Node) => {
+    function renderNested(node: Node) {
       if (!node.container)
         return <PaneBody id={node.id} title={String(node.meta?.title ?? node.id)} />;
+      const chrome: ChromeMap = {
+        panel: ({ node }) => renderNested(node),
+        group: ({ node }) => renderNested(node),
+      };
       const isStack = node.container.strategyId === 'stack';
       return (
         <div className="dd-nested">
@@ -190,7 +213,7 @@ function Shelf({ panes = PANES, intent, preview = 'layout' }: ShelfProps = {}) {
         </div>
       );
     },
-    [chrome, intent, preview],
+    [intent, preview],
   );
 
   return (
@@ -241,8 +264,8 @@ export const DropIntent: Story = () => {
           <Readout />
           <div className="dd-prose">
             <p>
-              The shelf is a <code>&lt;Zone&gt;</code> holding <code>&lt;Panel&gt;</code>s — no{' '}
-              <code>&lt;Container&gt;</code> at the top. Drag a pane by its header onto a{' '}
+              A <code>&lt;Zone&gt;</code> displays the store's panes and nested groups through{' '}
+              <code>renderImperative</code>. Drag a pane by its header onto a{' '}
               <b>left or right seam</b> to insert it there, onto a pane's <b>middle</b> to stack the
               two into tabs, or onto its <b>top or bottom edge</b> to split that slot.
             </p>

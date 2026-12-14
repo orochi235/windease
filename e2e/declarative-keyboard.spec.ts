@@ -78,6 +78,17 @@ test.describe('preset-built tree', () => {
     await expect.poll(() => focusedNode(page)).toBe('kb-a');
   });
 
+  test('shift+arrow leaves panes in the column that renders them', async ({ page }) => {
+    await openStory(page, STORY);
+    const alpha = page.locator('[data-node="kb-a"]');
+    await alpha.click();
+    await page.keyboard.press('Shift+ArrowRight');
+    await settleFrames(page);
+    await expect(alpha).toBeVisible();
+    expect(await focusedNode(page)).toBe('kb-a');
+    expect(await leftColumnOrder(page)).toEqual(['kb-a', 'kb-b', 'kb-c']);
+  });
+
   test('an arrow key at the outer edge is inert', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));

@@ -1,5 +1,5 @@
 import type { Story } from '@ladle/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { asNodeId, createNode, gridStrategy, Store, stripStrategy } from '../../index.js';
 import {
   DragProvider,
@@ -21,6 +21,10 @@ export default { title: 'Declarative' };
 export const MixedProvenance: Story = () => {
   const store = useMemo(() => new Store(), []);
   const [impCount, setImpCount] = useState(2);
+  const canEditImperative = useSyncExternalStore(
+    store.subscribe,
+    () => store.getNodeTruth(asNodeId('imp-1')) !== undefined,
+  );
 
   // Imperatively pre-register two children of "root" once the JSX zone
   // has registered itself. We can't pre-register before the zone exists,
@@ -118,8 +122,10 @@ export const MixedProvenance: Story = () => {
               store.setMeta(asNodeId('jsx-b'), { title: 'mutated-from-outside' });
               alert('Set meta on jsx-b. Next render of <Panel> will overwrite it back to "jsx-b".');
             }}
+            canEditImperative={canEditImperative}
             onMutateImperative={() => {
-              store.setMeta(asNodeId('imp-1'), { title: 'mutated-imp-1' });
+              const id = asNodeId('imp-1');
+              if (store.getNodeTruth(id)) store.setMeta(id, { title: 'mutated-imp-1' });
             }}
           />
         </DragProvider>
@@ -134,6 +140,7 @@ function ImperativeControls(props: {
   onAttemptCollision: () => void;
   onMutateJsxOwned: () => void;
   onMutateImperative: () => void;
+  canEditImperative: boolean;
 }) {
   return (
     <div
@@ -157,7 +164,7 @@ function ImperativeControls(props: {
       <button type="button" onClick={props.onMutateJsxOwned}>
         setMeta(jsx-b) (should revert)
       </button>
-      <button type="button" onClick={props.onMutateImperative}>
+      <button type="button" disabled={!props.canEditImperative} onClick={props.onMutateImperative}>
         setMeta(imp-1) (should stick)
       </button>
     </div>
@@ -190,6 +197,7 @@ export const KeyboardNav: Story<{ settleMs: number }> = ({ settleMs }) => {
             >
               <Zone
                 id={asNodeId('kb-left')}
+                lock={{ accept: true }}
                 strategyId="stack"
                 config={{ axis: 'y', fill: true, gap: 8, padding: 8 }}
                 sort={preserveStoreOrder}
@@ -202,6 +210,7 @@ export const KeyboardNav: Story<{ settleMs: number }> = ({ settleMs }) => {
               </Zone>
               <Panel
                 id={asNodeId('kb-right')}
+                lock={{ accept: true }}
                 className="kb-col"
                 settleMs={settleMs}
                 container={{
@@ -216,7 +225,7 @@ export const KeyboardNav: Story<{ settleMs: number }> = ({ settleMs }) => {
             <p className="kb-hint">
               Click a pane, then use <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> to move the
               caret — the sideways ones cross between the two columns. <kbd>Shift</kbd> plus an
-              arrow moves the pane itself; the left column keeps whatever order you leave it in.
+              arrow reorders a pane within its column. The columns accept no moves between them.
             </p>
           </FocusProvider>
         </GeometryProvider>

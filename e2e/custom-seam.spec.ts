@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { centerOf, expectStill, openStory, settledBox } from './fixtures.js';
+import { centerOf, dragMouse, expectStill, openStory, settledBox } from './fixtures.js';
 
 /**
  * A seam drawn by a function-form `affordances` renderer, running its drag
@@ -67,4 +67,27 @@ test('arrowing past the floor arms the custom seam, and Enter commits', async ({
   await expect(grip(page, 'files')).toHaveAttribute('data-grip-armed', '');
   await page.keyboard.press('Enter');
   await expect(readout(page)).toHaveText('Files, Terminal');
+});
+
+test('a primary drag replaces the keyboard gesture while a secondary press does nothing', async ({
+  page,
+}) => {
+  await openStory(page, STORY);
+  const handle = grip(page, 'files');
+  await expect(handle).toHaveAttribute('aria-orientation', 'vertical');
+  await handle.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(handle).toHaveAttribute('data-grip-active', '');
+
+  const from = centerOf(await settledBox(handle));
+  const before = await attr(page, 'files', 'aria-valuenow');
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(from.x + 60, from.y, { steps: 6 });
+  await page.mouse.up({ button: 'right' });
+  expect(await attr(page, 'files', 'aria-valuenow')).toBe(before);
+
+  await dragMouse(page, from, { x: from.x + 30, y: from.y });
+  await expect.poll(() => attr(page, 'files', 'aria-valuenow')).toBeGreaterThan(before);
+  await expect(handle).not.toHaveAttribute('data-grip-active', '');
 });
