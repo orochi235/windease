@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
+import { ContainerHost } from '../container-host/index.js';
 import { nodeToLayoutItem, runStrategyForContainer } from '../layout-node-adapter.js';
 import type { Affordance, HiddenItem, LayoutItem } from '../layout-types.js';
 import { asNodeId } from '../node.js';
@@ -272,7 +273,6 @@ describe('strip reveal handles', () => {
         cursor: 'ew-resize',
         label: 'show',
         childId: 'b',
-        affects: ['b'],
         reveal: { id: 'b', threshold: 24, direction: 1 },
       },
     ]);
@@ -311,6 +311,24 @@ describe('strip reveal handles', () => {
       ['reveal-x-b1', at + 2],
       ['reveal-x-b2', at + 6],
     ]);
+  });
+
+  it('keeps neighboring hidden slots independently reachable', () => {
+    const result = stripStrategy.layout({
+      items: [100, 4, 100].map((w, id) => ({ id: String(id), placement: { size: { w } } })),
+      container: { w: 204, h: 100 },
+      state: undefined,
+      options: { resizeMode: 'neighbor', overshoot: 'hide' },
+      hidden: [
+        { id: 'one', before: 1 },
+        { id: 'two', before: 1 },
+        { id: 'three', before: 2 },
+      ],
+    });
+    const rects = handles(result.affordances).map((a) => a.rect);
+    expect(rects).toHaveLength(3);
+    expect(rects[0]!.x + rects[0]!.w).toBeLessThanOrEqual(rects[1]!.x);
+    expect(rects[1]!.x + rects[1]!.w).toBeLessThanOrEqual(rects[2]!.x);
   });
 
   it('runs down a column as reveal-y', () => {
@@ -365,6 +383,20 @@ describe('a hidden pane in a store', () => {
     const [handle] = handles(layoutOf(store).affordances);
     expect(handle?.reveal).toEqual({ id: 'editor', threshold: 24, direction: 1 });
     expect(handle?.rect.x).toBe(layoutOf(store).placements.get(asNodeId('panel'))!.x + 2);
+  });
+
+  it('publishes a visibility-only reveal handle for a resize-locked pane', () => {
+    const store = seed('hide');
+    const side = asNodeId('side');
+    store.setLock(side, { resize: true });
+    store.hideNode(side);
+    const host = new ContainerHost(store, ROOT, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 600, h: 200 });
+    const handle = host.layout().affordances.find((a) => a.reveal?.id === side);
+    expect(handle).toBeDefined();
+    commitReveal(store, handle!);
+    expect(store.getNode(side)?.lifecycle.state).toBe('visible');
+    host.destroy();
   });
 
   it('comes back at the size it had when a committed reveal shows it', () => {

@@ -1,5 +1,4 @@
 import type { LayoutItem } from '../../layout-types.js';
-import { trace } from '../../trace.js';
 import { PACK_EPSILON } from '../pack.js';
 import { clampExplicitSizes } from '../resize.js';
 import type { StripConfig } from './config.js';
@@ -23,6 +22,19 @@ export function mainSizes(
   usableMain: number,
 ): number[] {
   const { sizes } = resolveRow(placedItems, cfg, axis, usableMain);
+  const first = placedItems[0];
+  // An oversized first pane is shown at the viewport edge in clamp mode.
+  // That edge takes precedence over the normal content floor and the step.
+  if (
+    first &&
+    placedItems.length === 1 &&
+    cfg.overflowMode === 'unplaced' &&
+    cfg.oversize !== 'overflow' &&
+    collapseOf(first) === undefined &&
+    intrinsicAxis(first, axis, cfg, true) > usableMain
+  ) {
+    return [Math.max(0, usableMain)];
+  }
   const step = stepOf(cfg);
   return step === undefined ? sizes : stepped(placedItems, sizes, axis, step);
 }
@@ -52,28 +64,26 @@ export function resolveRow(
     (cfg.overflowMode === 'unplaced' && cfg.oversize === 'overflow');
   const budget = asked ? Math.max(usableMain, intrinsicMain) : usableMain;
 
-  // Once any child states a size, every child without one shares the rest and
-  // preferredSize is not consulted; otherwise preferredSize (or, under
-  // `fill: false`, defaultItemSize) is what each child states.
+  // Under unplaced mode an unwritten pane gets the hinted extent it
+  // was admitted with, even beside a pane storing pixels.
   const clamp = clampExplicitSizes({
     available: budget,
-    items: placedItems.map((it) => ({
-      id: it.id,
-      explicit: hinted ? hintedAxis(it, axis, cfg) : requestedAxis(it, axis),
-      share: hinted ? undefined : shareAxis(it, axis),
-      min: effectiveMinAxis(it, axis),
-      max: effectiveMaxAxis(it, axis),
-    })),
+    items: placedItems.map((it) => {
+      const share = shareAxis(it, axis);
+      return {
+        id: it.id,
+        explicit:
+          requestedAxis(it, axis) ??
+          (share === undefined && (hinted || cfg.overflowMode === 'unplaced')
+            ? hintedAxis(it, axis, cfg)
+            : undefined),
+        share,
+        min: effectiveMinAxis(it, axis),
+        max: effectiveMaxAxis(it, axis),
+      };
+    }),
   });
   const sizes = placedItems.map((it) => clamp.get(it.id) ?? 0);
-  if (
-    cfg.overflowMode === 'unplaced' &&
-    cfg.oversize !== 'overflow' &&
-    placedItems.length === 1 &&
-    collapseOf(placedItems[0]!) === undefined
-  ) {
-    sizes[0] = Math.min(sizes[0]!, Math.max(0, usableMain));
-  }
   const pixels = placedItems.reduce(
     (sum, it, i) => sum + (requestedAxis(it, axis) !== undefined ? (sizes[i] ?? 0) : 0),
     0,
@@ -203,8 +213,23 @@ export function overlapSpacing(
     remaining -= descending[i]!;
     spacing = remaining / (floors.length - i - 1);
   }
-  trace('layout', `strip: overlap ${sizes.length} panes, peek ${peek}`);
-  return floors.map((floor) => Math.max(spacing, floor));
+  const viewport = usableMain + (cfg.gap ?? 0) * floors.length;
+  const latest = sizes.map((size) => viewport - size);
+  for (let i = floors.length - 1; i >= 0; i--) {
+    const peek = sizes[i]! + floors[i]!;
+    latest[i] = Math.min(latest[i]!, latest[i + 1]! - peek);
+  }
+
+  let start = 0;
+  let reclaimed = 0;
+  return floors.map((floor, i) => {
+    const nominal = Math.max(spacing, floor);
+    const preferred = Math.min(Math.max(cfg.gap ?? 0, floor), nominal + reclaimed);
+    const next = Math.max(floor, Math.min(preferred, latest[i + 1]! - start - sizes[i]!));
+    reclaimed += nominal - next;
+    start += sizes[i]! + next;
+    return next;
+  });
 }
 
 /** Where pane `index` starts along the row, inside the padding, once panes of

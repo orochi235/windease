@@ -26,12 +26,18 @@ export function turnOf(item: LayoutItem): number | undefined {
 }
 
 /** The box a child is drawn at, before any turn — its preferredSize, else what
- *  the adapter measured. Undefined when it states neither, which is what makes
+ *  the adapter measured. Content-sized axes prefer measurements. Undefined when it states neither, which is what makes
  *  a turn inert on a child whose size the row decides. */
 export function drawnBox(item: LayoutItem): Size | undefined {
-  const p = item.hints?.preferredSize;
-  const w = sane(p?.w, item, 'preferredSize') ?? sane(item.natural?.w, item, 'natural');
-  const h = sane(p?.h, item, 'preferredSize') ?? sane(item.natural?.h, item, 'natural');
+  const extent = (axis: 'w' | 'h') => {
+    const natural = sane(item.natural?.[axis], item, 'natural');
+    const preferred = sane(item.hints?.preferredSize?.[axis], item, 'preferredSize');
+    return item.hints?.sizing?.[axis] === 'content'
+      ? (natural ?? preferred)
+      : (preferred ?? natural);
+  };
+  const w = extent('w');
+  const h = extent('h');
   if (w === undefined || h === undefined || w <= 0 || h <= 0) return undefined;
   return { w, h };
 }

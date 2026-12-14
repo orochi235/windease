@@ -2,7 +2,7 @@ import type { LayoutStrategy } from '../../../layout-types.js';
 import { trace } from '../../../trace.js';
 import { PACK_EPSILON } from '../../pack.js';
 import { zoomedOf } from '../../zoom.js';
-import { neighborRange, resizeCeiling } from '../bounds.js';
+import { fullEndFloor, neighborRange, resizeCeiling } from '../bounds.js';
 import type { StripConfig } from '../config.js';
 import { effectiveMaxAxis, effectiveMinAxis } from '../extent.js';
 import { placedOf } from '../placed.js';
@@ -16,7 +16,7 @@ import {
 } from '../row.js';
 import { resizeTarget, stepOf } from '../step.js';
 import { pinRest, placementWrites, withNominalWrites } from './stored.js';
-import { seamGrowth, shareOut, steppedTarget } from './travel.js';
+import { overlapTarget, seamGrowth, shareOut, steppedTarget } from './travel.js';
 
 type Dispatch = NonNullable<LayoutStrategy<void, string>['dispatchAffordance']>;
 type DispatchContext = Parameters<Dispatch>[0];
@@ -104,8 +104,20 @@ export function dispatchStrip({
     return placementWrites(placedItems, writes, cfg, axis, usableMain);
   }
 
-  const floor = effectiveMinAxis(item, axis);
-  const cap = resizeCeiling(item, base, placedItems, axis, usableMain, cfg);
+  const floor =
+    !overlapped && !roomy && resizesTrailing(cfg, free)
+      ? fullEndFloor(placedItems, sizes, index, axis)
+      : Math.min(base, effectiveMinAxis(item, axis));
+  const cap = resizeCeiling(item, base, placedItems, sizes, axis, usableMain, cfg);
+  if (overlapped) {
+    const limit = travel < 0 ? floor : Math.max(base, cap);
+    const want = overlapTarget(cfg, sizes, index, usableMain, travel, limit);
+    const next = resizeTarget(want, base, floor, cap, step);
+    if ((next - base) * travel <= 0) return;
+    const writes = new Map([[item.id, next]]);
+    pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
+    return placementWrites(placedItems, writes, cfg, axis, usableMain);
+  }
   const sizeFor = (grow: number): number => resizeTarget(base + grow, base, floor, cap, step);
   const share = leadShare(cfg, index, placedItems.length);
   // `justify` re-spreads whatever free space the pane takes or gives back, so
@@ -149,7 +161,7 @@ export function dispatchStrip({
     pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
   } else if (
     Math.abs((landed[index] ?? 0) - next) > 1e-6 ||
-    (!overlapped && !spreads && Math.abs(seamAt(landed) - seamAt(sizes) - (next - base)) > 1e-6)
+    (!spreads && Math.abs(seamAt(landed) - seamAt(sizes) - (next - base)) > 1e-6)
   ) {
     // The seam would miss the pointer: a squeezed row rescales, a pane before
     // it sized to fill takes up the change, or `end` opens it before the row.

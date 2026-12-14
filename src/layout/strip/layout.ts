@@ -9,14 +9,13 @@ import type {
 import { PACK_EPSILON } from '../pack.js';
 import { SEAM_SIZE } from '../seam-bury.js';
 import { zoomedOf, zoomLayout } from '../zoom.js';
-import { boundsFor, neighborRange, trailingBounds } from './bounds.js';
+import { boundsFor, fullEndFloor, neighborRange, trailingBounds } from './bounds.js';
 import type { StripConfig } from './config.js';
-import { effectiveMaxAxis, effectiveMinAxis } from './extent.js';
 import { buryFor, revealHandles, stickTo } from './handles.js';
 import { placedOf, seamed } from './placed.js';
 import { justified, mainSizes, overlapSpacing, resizesTrailing } from './row.js';
 import { crossOf, placedRect } from './shape.js';
-import { EPS, stepOf } from './step.js';
+import { EPS, stepOf, stepUp } from './step.js';
 
 /** `stripStrategy.layout`: places the row's panes and emits a seam between each pair. */
 export function layoutStrip({
@@ -82,37 +81,18 @@ export function layoutStrip({
     const full = free <= PACK_EPSILON;
     const bounds = trailing
       ? trailingBounds(axis, at - padding, next, nextSize, free, step)
-      : boundsFor(item, size, placedItems, axis, usableMain, cfg, range, step);
+      : boundsFor(item, size, placedItems, sizes, axis, usableMain, cfg, range, step);
     // A full end-aligned row opens leftward by trading size with panes after
     // the seam. Its rightward endpoint still comes from the next pane's floor.
     if (trailing && full) {
-      const capacity = placedItems
-        .slice(i + 1)
-        .reduce(
-          (sum, pane, j) =>
-            sum + Math.max(0, (effectiveMaxAxis(pane, axis) ?? Infinity) - sizes[i + j + 1]!),
-          0,
-        );
-      const min = Math.max(Math.min(effectiveMinAxis(item, axis), size), size - capacity);
-      const left = boundsFor(
-        item,
-        size,
-        placedItems,
-        axis,
-        usableMain,
-        cfg,
-        { lo: min - size, hi: 0, reachesFloorA: false, reachesFloorB: false },
-        step,
-      );
-      bounds.valueMin = bounds.valueNow - (size - left.valueMin);
-      bounds.atMin = left.atMin;
+      const floor = fullEndFloor(placedItems, sizes, i, axis);
+      const min = step === undefined ? floor : Math.min(size, stepUp(floor, step));
+      bounds.valueMin = bounds.valueNow - (size - min);
+      bounds.atMin = size <= min + EPS;
     }
+    // The binding floor stays the cause of an endpoint after step rounding.
     const bury = range
-      ? buryFor(
-          cfg,
-          range.reachesFloorA && bounds.valueMin <= size + range.lo + EPS ? item : undefined,
-          range.reachesFloorB && bounds.valueMax >= size + range.hi - EPS ? next : undefined,
-        )
+      ? buryFor(cfg, range.reachesFloorA ? item : undefined, range.reachesFloorB ? next : undefined)
       : undefined;
     return {
       childId: item.id,

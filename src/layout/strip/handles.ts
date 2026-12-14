@@ -68,40 +68,53 @@ export function revealHandles(
     return -1;
   };
   const slots = hidden.map(slotOf);
-  const out: Affordance[] = [];
-  hidden.forEach((h, i) => {
+  const edge = Math.max(main - padding, end);
+  const thickness = Math.min(SEAM_SIZE, Math.max(0, edge - padding) / hidden.length);
+  const positions = hidden.map((h, i) => {
     const slot = slots[i]!;
     const peers = slots.filter((s) => s === slot).length;
     const nth = slots.slice(0, i).filter((s) => s === slot).length;
     let at: number;
-    let thickness = SEAM_SIZE;
     let direction: 1 | -1 = 1;
     if (placed.length === 0) {
-      thickness = Math.min(SEAM_SIZE, Math.max(0, main - 2 * padding) / peers);
       at = padding + thickness * nth;
     } else if (slot !== -1) {
-      at = starts[slot]! + (slot > 0 ? Math.max(0, SEAM_SIZE / 2 - gap) : 0) + SEAM_SIZE * nth;
-    } else if (end + SEAM_SIZE * peers <= main - padding) {
-      at = end + SEAM_SIZE * nth;
+      at = starts[slot]! + (slot > 0 ? Math.max(0, SEAM_SIZE / 2 - gap) : 0) + thickness * nth;
+    } else if (end + thickness * peers <= edge) {
+      at = end + thickness * nth;
     } else {
-      at = end - SEAM_SIZE * (peers - nth);
+      at = end - thickness * (peers - nth);
       direction = -1;
     }
-    out.push({
-      id: `reveal-${axis}-${h.id}`,
-      kind: axis === 'x' ? 'resize-x' : 'resize-y',
-      rect:
-        axis === 'x'
-          ? { x: at, y: padding, z: 0, w: thickness, h: cross }
-          : { x: padding, y: at, z: 0, w: cross, h: thickness },
-      cursor: axis === 'x' ? 'ew-resize' : 'ns-resize',
-      label: 'show',
-      childId: h.id,
-      affects: [h.id],
-      reveal: { id: h.id, threshold, direction },
-    });
+    return { h, at, direction };
   });
-  return out;
+
+  // Pack in visual order so handles belonging to nearby slots cannot share
+  // the same hit area. Move a trailing cluster left only if it runs out of room.
+  const ordered = [...positions].sort((a, b) => a.at - b.at);
+  let available = padding;
+  for (const position of ordered) {
+    position.at = Math.max(position.at, available);
+    available = position.at + thickness;
+  }
+  available = edge;
+  for (const position of ordered.reverse()) {
+    position.at = Math.min(position.at, available - thickness);
+    available = position.at;
+  }
+
+  return positions.map(({ h, at, direction }) => ({
+    id: `reveal-${axis}-${h.id}`,
+    kind: axis === 'x' ? 'resize-x' : 'resize-y',
+    rect:
+      axis === 'x'
+        ? { x: at, y: padding, z: 0, w: thickness, h: cross }
+        : { x: padding, y: at, z: 0, w: cross, h: thickness },
+    cursor: axis === 'x' ? 'ew-resize' : 'ns-resize',
+    label: 'show',
+    childId: h.id,
+    reveal: { id: h.id, threshold, direction },
+  }));
 }
 
 /** Depth of a sticky pane and its seam: above the panes that scroll under
