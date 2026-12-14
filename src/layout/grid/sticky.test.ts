@@ -113,6 +113,17 @@ describe('gridStrategy placement.sticky', () => {
     expect(seam('track-x-0', { x: 60, y: 0 }).h).toBeGreaterThan(0);
   });
 
+  it('ignores a frozen pane with no width', () => {
+    const empty = { x: 50, y: 0, z: 0, w: 0, h: 100 };
+    const seam = { x: 48, y: 0, z: 0, w: 4, h: 100 };
+    const bands = frozenBands(new Map([['collapsed', empty]]), new Map([['collapsed', { x: 0 }]]), {
+      x: 50,
+      y: 0,
+    });
+    expect(bands).toEqual({});
+    expect(clipUnderBand(seam, 'x', { x: empty }, undefined)).toBe(seam);
+  });
+
   it('reports nothing when no cell is sticky', () => {
     const r = gridStrategy.layout({
       items: [{ id: 'a' }],

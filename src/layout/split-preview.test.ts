@@ -37,6 +37,33 @@ describe('splitPreviewPlacements', () => {
     expect(out?.get('b')).toEqual({ x: 100, y: 145, z: 0, w: 300, h: 95 });
   });
 
+  it('supplies the old placement alias with the sanitized split weights', () => {
+    const weights: LayoutStrategy<never, string, unknown> = {
+      name: 'placement-weights',
+      layout: ({ items, container }) => {
+        const [a, b] = items;
+        expect(a?.meta).toBe(a?.placement);
+        expect(b?.meta).toEqual({ weight: 3 });
+        const first = Number(a?.meta?.weight);
+        const second = Number(b?.meta?.weight);
+        const width = (container.w * first) / (first + second);
+        return {
+          placements: new Map([
+            [a!.id, { x: 0, y: 0, w: width, h: container.h, z: 0 }],
+            [b!.id, { x: width, y: 0, w: container.w - width, h: container.h, z: 0 }],
+          ]),
+          affordances: [],
+        };
+      },
+    };
+    const out = splitPreviewPlacements(slot, 'd', split({ axis: 'x' }), weights, [
+      { id: 'd', placement: { weight: 1 } },
+      { id: 'b', meta: { weight: 3, size: { w: 280 }, pinned: true } },
+    ]);
+    expect(out?.get('d')?.w).toBe(75);
+    expect(out?.get('b')?.w).toBe(225);
+  });
+
   it('places both children even when the slot is too small to halve cleanly', () => {
     const out = splitPreviewPlacements({ x: 0, y: 0, z: 0, w: 10, h: 3 }, 'd', split(), strip);
     expect(out?.size).toBe(2);

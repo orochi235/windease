@@ -48,7 +48,7 @@ export function frozenBands(
   const bands: { x?: Rect; y?: Rect } = {};
   for (const [id, inset] of sticky) {
     const placed = placements.get(id);
-    if (!placed) continue;
+    if (!placed || !(placed.w > 0 && placed.h > 0)) continue;
     const r = stuckRect(placed, inset, scroll, viewport);
     if (inset.x !== undefined) bands.x = union(bands.x, r);
     if (inset.y !== undefined) bands.y = union(bands.y, r);
@@ -71,7 +71,7 @@ export function clipUnderBand<T extends Rect>(
   own: StickyInset | undefined,
 ): T {
   const band = bands[across];
-  if (!band || own?.[across] !== undefined) return rect;
+  if (!band || !(band.w > 0 && band.h > 0) || own?.[across] !== undefined) return rect;
   const along = across === 'x' ? 'y' : 'x';
   const span = across === 'x' ? 'w' : 'h';
   const length = across === 'x' ? 'h' : 'w';

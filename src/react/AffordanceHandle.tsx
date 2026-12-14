@@ -16,6 +16,7 @@ import {
   commitBury,
   destroyBlockedBy,
   elementScale,
+  type LayoutEvent,
   type NodeId,
   type Rect,
   type SeamCapture,
@@ -94,11 +95,19 @@ export function AffordanceHandle({
       captured.current = { before: captureSeam(store, affordance), written: new Set() };
     }
   }, [hides, store, affordance]);
-  const dispatch = useCallback<ContainerLayout['dispatchAffordance']>(
-    (event) => {
+  const dispatch = useCallback(
+    (event: LayoutEvent, delta = 0) => {
       const written = captured.current?.written;
-      if (written) dispatchAffordance(event, written);
+      const retreat = delta * (overshoot.current ?? 0) < 0;
+      const applied = retreat ? new Set<NodeId>() : written;
+      if (applied) dispatchAffordance(event, applied);
       else dispatchAffordance(event);
+      if (retreat && applied?.size) {
+        // Once a reverse move resizes a pane, the seam has left the clamp.
+        // A stepped move that writes nothing still unwinds overshoot normally.
+        overshoot.current = 0;
+        if (written) for (const id of applied) written.add(id);
+      }
     },
     [dispatchAffordance],
   );
@@ -193,20 +202,24 @@ export function AffordanceHandle({
       const bounds = affordance.bounds;
       const grabAlong =
         bounds?.orientation === 'vertical' ? grabOffset.current.y : grabOffset.current.x;
-      dispatch({
-        affordanceId: affordance.id,
-        kind: 'drag',
-        payload: {
-          dx,
-          dy,
-          point,
-          ...(bounds?.step !== undefined || (bounds && grabAlong !== 0)
-            ? { grabOffset: grabOffset.current }
-            : {}),
-          ...(grabRatio.current ? { grabRatio: grabRatio.current } : {}),
+      const along = bounds?.orientation === 'vertical' ? dy : dx;
+      dispatch(
+        {
+          affordanceId: affordance.id,
+          kind: 'drag',
+          payload: {
+            dx,
+            dy,
+            point,
+            ...(bounds?.step !== undefined || (bounds && grabAlong !== 0)
+              ? { grabOffset: grabOffset.current }
+              : {}),
+            ...(grabRatio.current ? { grabRatio: grabRatio.current } : {}),
+          },
         },
-      });
-      advanceBury(affordance.bounds?.orientation === 'vertical' ? dy : dx);
+        along,
+      );
+      advanceBury(along);
     },
     [dispatch, affordance.id, affordance.rect.x, affordance.rect.y, affordance.bounds, advanceBury],
   );
@@ -397,11 +410,14 @@ export function AffordanceHandle({
       capture();
       // The same event the pointer sends: the strategy clamps once, where it
       // already clamps.
-      dispatch({
-        affordanceId: affordance.id,
-        kind: 'drag',
-        payload: horizontal ? { dx: delta, dy: 0 } : { dx: 0, dy: delta },
-      });
+      dispatch(
+        {
+          affordanceId: affordance.id,
+          kind: 'drag',
+          payload: horizontal ? { dx: delta, dy: 0 } : { dx: 0, dy: delta },
+        },
+        delta,
+      );
       advanceBury(delta);
     },
     [
