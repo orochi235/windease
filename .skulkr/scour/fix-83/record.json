@@ -1,0 +1,56 @@
+{
+ "run": 83,
+ "areas": [
+  {
+   "area": "react.presets",
+   "ledgerCommit": "72a4b75f23b71df430b4a7cc849112d755b690bb",
+   "size": 1,
+   "batches": [
+    {
+     "n": 1,
+     "on": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
+     "defects": [
+      {
+       "id": "D90",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D90",
+       "verdict": "fixed",
+       "line": "[D90] (scour): fixed 95764d23ed (guided)",
+       "sha": "95764d23ed"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour83-react.presets-b1",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "testFiles": {
+       "failed": 0,
+       "passed": 61,
+       "total": 61
+      },
+      "tip": "28b3b1fc1a7b3586038c88c9e8053ff3034698ed"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 2.411583333333333,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:11:51.378Z"
+}
