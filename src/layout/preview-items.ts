@@ -13,14 +13,8 @@ export function withPreviewItem(
 ): LayoutItem[] {
   const out = [...items];
   const from = out.findIndex((it) => it.id === preview.insertId);
-  const index = preview.insertIndex;
-  if (from === -1) {
-    const ghost: LayoutItem = { ...preview.insertItem, id: preview.insertId };
-    if (index !== undefined && index >= 0 && index <= out.length) out.splice(index, 0, ghost);
-    else out.push(ghost);
-  } else if (index !== undefined) {
-    const [picked] = out.splice(from, 1);
-    out.splice(Math.max(0, Math.min(out.length, index)), 0, picked!);
-  }
+  const [picked] = from === -1 ? [] : out.splice(from, 1);
+  const index = Math.max(0, Math.min(out.length, preview.insertIndex ?? out.length));
+  out.splice(index, 0, picked ?? { ...preview.insertItem, id: preview.insertId });
   return out;
 }

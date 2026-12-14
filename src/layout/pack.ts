@@ -21,10 +21,12 @@ export function fitsWithin(end: number, limit: number): boolean {
  * positive, finite width and height.
  */
 export function packSize(item: LayoutItem): Size | null {
-  const size = item.natural ?? item.hints?.preferredSize;
-  if (!size) return null;
   const usable = (n: number) => Number.isFinite(n) && n > 0;
-  return usable(size.w) && usable(size.h) ? size : null;
+  const valid = (size: Size | undefined): size is Size =>
+    size !== undefined && usable(size.w) && usable(size.h);
+  if (valid(item.natural)) return item.natural;
+  const preferred = item.hints?.preferredSize;
+  return valid(preferred) ? preferred : null;
 }
 
 /** The orders a packing strategy's `sort` config accepts. Every order but
@@ -54,6 +56,7 @@ const SORT_KEYS: Record<Exclude<PackSort, 'none'>, (size: Size) => number> = {
 function sortKeys(sort: unknown): ((size: Size) => number)[] {
   const names: unknown[] = Array.isArray(sort) ? sort : [sort];
   return names.flatMap((name) => {
+    if (typeof name !== 'string' || !Object.hasOwn(SORT_KEYS, name)) return [];
     const key = SORT_KEYS[name as Exclude<PackSort, 'none'>];
     return key ? [key] : [];
   });
@@ -253,6 +256,9 @@ export function packPocketPass(
   });
 
   const placed = new Map<string, Rect>(main.placements);
+  const hasRotation = (result: LayoutResult<string>) =>
+    Array.from(result.channels?.values() ?? []).some((channels) => channels.rotation !== undefined);
+  let rotate = hasRotation(main);
   const turned = new Set<string>(turnedIn(main));
   const inPocket = new Set<string>();
   const rect =
@@ -267,6 +273,7 @@ export function packPocketPass(
       options: { ...rest, overflowMode: 'unplaced' },
     });
     const innerTurned = new Set(turnedIn(inner));
+    rotate ||= hasRotation(inner);
     for (const [id, r] of inner.placements) {
       // Justified rows ignore overflowMode, so the bound is enforced here too.
       if (!fitsContainer(r.x, r.y, r, rect)) continue;
@@ -287,11 +294,15 @@ export function packPocketPass(
       state: undefined,
       options: rest,
     });
-    for (const [id, r] of after.placements) placed.set(id, { ...r, y: r.y + bottom });
+    rotate ||= hasRotation(after);
+    for (const [id, r] of after.placements) {
+      const y = r.y + bottom;
+      if (packBounded(args.options) && !fitsContainer(r.x, y, r, args.container)) continue;
+      placed.set(id, { ...r, y });
+    }
     for (const id of turnedIn(after)) turned.add(id);
   }
 
-  const rotate = packRotate(args.options);
   const result = packResult(args.items, placed, args.container, rotate ? turned : null);
   if (inPocket.size > 0) {
     const channels = new Map(result.channels ?? []);

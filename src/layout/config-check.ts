@@ -127,6 +127,34 @@ function describe(spec: readonly (string | boolean)[] | string): string {
     : String(spec);
 }
 
+function hasValidValue(config: unknown, spec: ConfigSpec, key: string): boolean {
+  if (typeof config !== 'object' || config === null || Array.isArray(config)) return false;
+  const bag = config as Record<string, unknown>;
+  const dot = key.indexOf('.');
+  const name = dot === -1 ? key : key.slice(0, dot);
+  if (!Object.hasOwn(bag, name) || !Object.hasOwn(spec, name)) return false;
+  const value = bag[name];
+  const field = spec[name];
+  if (value === undefined || field === undefined) return false;
+  if (dot !== -1) {
+    return (
+      typeof field === 'object' &&
+      !Array.isArray(field) &&
+      !(field instanceof ListSpec) &&
+      hasValidValue(value, field as ConfigSpec, key.slice(dot + 1))
+    );
+  }
+  if (field instanceof ListSpec) {
+    const allowed = (item: unknown) => field.values.includes(item as string);
+    return Array.isArray(value)
+      ? (!field.single || value.length > 0) && value.every(allowed)
+      : field.single && allowed(value);
+  }
+  if (Array.isArray(field)) return field.includes(value as string | boolean);
+  if (typeof field === 'object' || field === 'object') return isPlainObject(value);
+  return typeof value === field && (typeof value !== 'number' || Number.isFinite(value));
+}
+
 /**
  * Problems with `config` as `strategyName` understands it, as sentences ready
  * to trace. Empty when the config is fine, and when it is not an object —
@@ -224,8 +252,7 @@ function checkKeys(
     }
   }
 
-  const bag = config as Record<string, unknown>;
-  const set = (key: string): boolean => Object.hasOwn(bag, key) && bag[key] !== undefined;
+  const set = (key: string): boolean => hasValidValue(config, spec, key);
 
   for (const conflict of conflicts ?? []) {
     if (conflict.kind === 'exclusive') {

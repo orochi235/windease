@@ -305,7 +305,8 @@ export class ContainerHost {
     );
     this.#unsubs.push(
       store.events.on('node.transitioned', (e) => {
-        if (e.machine === 'transit' && e.to === 'idle' && arriving.delete(e.id)) this.#land(e.id);
+        if (e.machine === 'transit' && e.to === 'idle' && arriving.delete(e.id))
+          this.#land(e.id, arriving);
       }),
     );
     // A resize lock lands on a *child*, leaving the parent's reference
@@ -785,13 +786,13 @@ export class ContainerHost {
     this.#store.setContainerState(this.#parentId, next);
   }
 
-  #land(id: NodeId): void {
+  #land(id: NodeId, arriving: ReadonlySet<NodeId>): void {
     if (this.#destroyed) return;
     const container = this.#store.getNode(this.#parentId)?.container;
     if (!container) return;
     const strategy = this.#registry.get(container.strategyId);
     if (!strategy?.land) return;
-    const items = this.#visibleItems();
+    const items = this.#visibleItems().filter((item) => !arriving.has(item.id as NodeId));
     const options = (container.config ?? {}) as Record<string, unknown>;
     const current = this.#currentState(strategy, items, options);
     const next = strategy.land({

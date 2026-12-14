@@ -9,8 +9,14 @@ import type {
 } from '../layout-types.js';
 import { RAISE_MODES } from '../policies.js';
 import { trace } from '../trace.js';
-import { forwardInner, forwardPreview, type LayoutInput, type RunInner } from './forward.js';
-import { compositeSpec, innerConfig } from './inner-config.js';
+import {
+  forwardInner,
+  forwardPreview,
+  innerHidden,
+  type LayoutInput,
+  type RunInner,
+} from './forward.js';
+import { compositeSpec, innerConfig, innerConfigPatch } from './inner-config.js';
 import { dragDelta } from './item-place.js';
 import { onTopLayer } from './layer.js';
 import { placementOf } from './placement-of.js';
@@ -284,6 +290,7 @@ export function floatingStrategy<TInner>(
   const fwd = forwardInner<FloatingState<TInner | undefined>, TInner>(inner, {
     items: ({ items }) => items.filter((i) => !isFloating(i)),
     options: (o) => innerConfig(o, true),
+    writeOptions: (patch, options) => innerConfigPatch(patch, options, true),
     owns: (id) => id.startsWith(FLOATING_DRAG_PREFIX),
     state: { inner: (s) => s.inner as TInner, wrap: (s, next) => ({ ...s, inner: next }) },
   });
@@ -298,7 +305,14 @@ export function floatingStrategy<TInner>(
   };
 
   const compose = (
-    { items, container, state, options, preview }: LayoutInput<FloatingState<TInner | undefined>>,
+    {
+      items,
+      container,
+      state,
+      options,
+      preview,
+      hidden,
+    }: LayoutInput<FloatingState<TInner | undefined>>,
     run: RunInner<TInner>,
   ): LayoutResult<string> => {
     const cfg = options as FloatingConfig;
@@ -306,12 +320,15 @@ export function floatingStrategy<TInner>(
     const handleSize = cfg.handleSize ?? 0;
     const floating = items.filter(floats);
     const tiled = items.filter((i) => !floats(i));
+    const localHidden =
+      hidden && innerHidden(hidden, items, tiled, (item) => item.placement?.floating !== true);
 
     const innerInput = {
       items: tiled,
       container,
       state: state.inner as TInner,
       options: innerConfig(options, true),
+      ...(localHidden?.length ? { hidden: localHidden } : {}),
     };
     const result: LayoutResult<string> = inner
       ? run(preview ? { ...innerInput, preview } : innerInput)
