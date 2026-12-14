@@ -536,7 +536,13 @@ test.describe('duel board', () => {
     await page.mouse.up();
 
     // It now belongs to the creature, and is drawn as a tab rather than a card.
-    await expect(page.getByTestId(`xb-aura-${auraId}`)).toBeVisible();
+    const auraTab = page.getByTestId(`xb-aura-${auraId}`);
+    await expect(auraTab).toBeVisible();
+    await auraTab.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('xb-lightbox')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('xb-lightbox')).toHaveCount(0);
     // It is inside the creature's own box, not the row's.
     const onHost = await page.evaluate(
       ({ id, on }) => {
