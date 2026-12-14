@@ -7,13 +7,15 @@ export function resizeCeiling(
   item: LayoutItem,
   base: number,
   items: LayoutItem[],
+  sizes: number[],
   axis: 'x' | 'y',
   usableMain: number,
   cfg: StripConfig,
 ): number {
   const ownMax = effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY;
   const otherMin = items.reduce(
-    (sum, other) => sum + (other === item ? 0 : effectiveMinAxis(other, axis)),
+    (sum, other, i) =>
+      sum + (other === item ? 0 : Math.min(sizes[i]!, effectiveMinAxis(other, axis))),
     0,
   );
   const available = usableMain - otherMin;
@@ -28,6 +30,7 @@ export function boundsFor(
   item: LayoutItem,
   valueNow: number,
   placedItems: LayoutItem[],
+  sizes: number[],
   axis: 'x' | 'y',
   usableMain: number,
   cfg: StripConfig,
@@ -37,7 +40,7 @@ export function boundsFor(
   const min = range ? valueNow + range.lo : effectiveMinAxis(item, axis);
   const max = range
     ? valueNow + range.hi
-    : resizeCeiling(item, valueNow, placedItems, axis, usableMain, cfg);
+    : resizeCeiling(item, valueNow, placedItems, sizes, axis, usableMain, cfg);
   const b = finishBounds(axis, valueNow, Math.min(min, valueNow), Math.max(max, valueNow));
   return step === undefined ? b : stepBounds(b, step);
 }
@@ -81,6 +84,22 @@ export function neighborRange(
     reachesFloorA: lo <= floorA + EPS,
     reachesFloorB: hi >= floorB - EPS,
   };
+}
+
+/** Minimum size of the pane before a full end-aligned seam, limited by
+ *  how much of its width the panes after the seam can absorb. */
+export function fullEndFloor(
+  items: LayoutItem[],
+  sizes: number[],
+  index: number,
+  axis: 'x' | 'y',
+): number {
+  let capacity = 0;
+  for (let i = index + 1; i < items.length; i++) {
+    capacity += Math.max(0, (effectiveMaxAxis(items[i]!, axis) ?? Infinity) - sizes[i]!);
+  }
+  const size = sizes[index]!;
+  return Math.max(Math.min(effectiveMinAxis(items[index]!, axis), size), size - capacity);
 }
 
 /** Bounds for a seam that resizes the pane after it, as the seam's offset along

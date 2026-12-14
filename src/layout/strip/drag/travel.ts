@@ -53,6 +53,45 @@ export function shareOut(
   return out;
 }
 
+/** Convert a seam's requested travel back into pane extent. Overlap changes
+ *  the gaps before the seam as well as the resized pane's own width. */
+export function overlapTarget(
+  cfg: StripConfig,
+  sizes: number[],
+  index: number,
+  usableMain: number,
+  travel: number,
+  limit: number,
+): number {
+  const base = sizes[index]!;
+  const seam = (width: number) => {
+    const next = [...sizes];
+    next[index] = width;
+    return paneStart(cfg, next, index, usableMain) + width;
+  };
+  const from = seam(base);
+  const direction = Math.sign(travel);
+  const need = Math.abs(travel);
+  const reach = (width: number) => direction * (seam(width) - from);
+  const direct = base + travel;
+  if ((limit - direct) * direction >= 0 && Math.abs(reach(direct) - need) < 1e-7) return direct;
+  const reachable = reach(limit);
+  if (reachable <= 1e-7) return base;
+  if (reachable <= need) return limit;
+  // Gap floors bind at different widths, so invert the piecewise travel by
+  // bracketing it between the current extent and the reachable limit.
+  let near = base;
+  let far = limit;
+  for (let i = 0; i < 32; i++) {
+    const middle = (near + far) / 2;
+    const moved = reach(middle);
+    if (Math.abs(moved - need) < 1e-7) return middle;
+    if (moved < need) near = middle;
+    else far = middle;
+  }
+  return (near + far) / 2;
+}
+
 /** How much a pane grows for its trailing seam to travel `travel` while every
  *  other pane holds, `share` of each free pixel landing before the seam. Past
  *  the free space the row is full, and growth goes one for one. */

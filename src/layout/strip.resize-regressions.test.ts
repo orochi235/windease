@@ -7,7 +7,8 @@ function strip(items: LayoutItem[], w: number, options: Record<string, unknown> 
   const context = { items, container: { w, h }, options, state: undefined };
   const layout = stripStrategy.layout(context);
   const seam = layout.affordances[0];
-  const drag = (dx: number) => {
+  const drag = (dx: number, childId = items[0]?.id) => {
+    const seam = layout.affordances.find((a) => a.childId === childId);
     if (!seam) throw new Error('Expected a strip seam');
     const writes =
       stripStrategy.dispatchAffordance?.({
@@ -197,5 +198,121 @@ describe('strip resize regressions', () => {
     });
     expect([...row.layout.placements.values()].map((pane) => pane.x)).toEqual([0, 70, 150]);
     expect(row.layout.overflow?.w).toBe(50);
+  });
+});
+
+describe('strip travel and intrinsic sizing', () => {
+  it('uses the rendered sliver when reserving a sibling floor', () => {
+    const row = strip([sized('a', 100), sized('b', 20, { minSize: { w: 100, h: 0 } })], 200);
+    expect(row.seam?.bounds?.valueMax).toBe(180);
+    const moved = row.drag(80).layout;
+    expect(moved.placements.get('a')?.w).toBe(180);
+    expect(moved.placements.get('b')?.w).toBe(20);
+  });
+
+  it('opens an explicitly undersized pane by the drag distance', () => {
+    const row = strip([sized('a', 20, { minSize: { w: 100, h: 0 } }), sized('b', 100)], 250);
+    expect(row.drag(1).layout.placements.get('a')?.w).toBe(21);
+    expect(row.drag(-1).writes).toEqual([]);
+  });
+
+  it('accounts for shifting gaps while moving a second overlap seam', () => {
+    const row = strip([sized('a', 160), sized('b', 160), sized('c', 160)], 300, {
+      overflowMode: 'overlap',
+    });
+    const seam = row.layout.affordances[1]!;
+    expect(seam.rect.x + seam.rect.w / 2).toBe(230);
+    const moved = row.drag(-20, 'b').layout;
+    expect(moved.placements.get('a')?.w).toBe(160);
+    expect(moved.placements.get('b')?.w).toBeCloseTo(120, 5);
+    expect(moved.affordances[1]!.rect.x + seam.rect.w / 2).toBeCloseTo(210, 5);
+  });
+
+  it('fits middle panes by trading gap space before they protrude', () => {
+    const row = strip([sized('a', 100), sized('b', 200), sized('c', 30)], 230, {
+      overflowMode: 'overlap',
+    });
+    expect(row.layout.overflow).toBeUndefined();
+    expect(row.layout.placements.get('b')!.x).toBeGreaterThanOrEqual(24);
+    expect(
+      row.layout.placements.get('b')!.x + row.layout.placements.get('b')!.w,
+    ).toBeLessThanOrEqual(230);
+  });
+
+  it('leaves panes before the dragged pane alone at a full end seam’s stop', () => {
+    const row = strip(
+      [sized('a', 100), sized('b', 100), sized('c', 100, { maxSize: { w: 110, h: 200 } })],
+      300,
+      { justify: 'end' },
+    );
+    expect(row.layout.affordances[1]?.bounds?.valueMin).toBe(190);
+    expect([...row.drag(-40, 'b').layout.placements.values()].map((pane) => pane.w)).toEqual([
+      100, 90, 110,
+    ]);
+  });
+
+  it('arms the shrinking pane at its reachable stepped floor', () => {
+    const row = strip([sized('a', 100, { minSize: { w: 55, h: 0 } }), sized('b', 100)], 200, {
+      resizeMode: 'neighbor',
+      overshoot: 'hide',
+      step: 10,
+    });
+    const seam = row.drag(-100).layout.affordances[0];
+    expect(seam?.bounds).toMatchObject({ valueNow: 60, valueMin: 60, atMin: true });
+    expect(seam?.bury?.atMin).toBe('a');
+  });
+
+  it.each([94, 106])(
+    'uses the exact %ipx viewport clamp before snapping an oversized pane',
+    (w) => {
+      const roomy = preferred('a', 200);
+      roomy.hints = { ...roomy.hints, minSize: { w: 115, h: 0 } };
+      const row = strip([roomy], w, { overflowMode: 'unplaced', step: 10 });
+      expect(row.layout.placements.get('a')?.w).toBe(w);
+      expect(row.layout.overflow).toBeUndefined();
+    },
+  );
+
+  it('clamps an oversized first pane even when a negative gap could admit a sibling', () => {
+    const row = strip([sized('a', 180), sized('b', 30)], 150, {
+      overflowMode: 'unplaced',
+      gap: -60,
+    });
+    expect(row.layout.placements.get('a')?.w).toBe(150);
+    expect(row.layout.unplaced).toEqual(['b']);
+    expect(row.layout.overflow).toBeUndefined();
+  });
+
+  it('renders mixed preferred and explicit panes at the extents used for admission', () => {
+    const row = strip([preferred('a', 100), sized('b', 80)], 400, { overflowMode: 'unplaced' });
+    expect([...row.layout.placements.values()].map((pane) => pane.w)).toEqual([100, 80]);
+  });
+
+  it('rotates the measured content box where that axis is content-sized', () => {
+    const row = strip(
+      [
+        {
+          id: 'card',
+          natural: { w: 180, h: 40 },
+          hints: { sizing: { w: 'content' }, preferredSize: { w: 100, h: 40 }, turn: 45 },
+        },
+      ],
+      300,
+      { crossAlign: 'start' },
+    );
+    const card = row.layout.placements.get('card')!;
+    expect(card.w).toBeCloseTo(220 / Math.sqrt(2));
+    expect(card.turn?.w).toBeCloseTo(180);
+  });
+
+  it('aligns the drawn turn after scaling the main axis', () => {
+    const row = strip([sized('a', 100, { preferredSize: { w: 100, h: 200 }, turn: 90 })], 300, {
+      crossAlign: 'start',
+    });
+    expect(row.layout.placements.get('a')).toMatchObject({
+      y: 0,
+      h: 50,
+      turn: { w: 50, h: 100 },
+    });
   });
 });

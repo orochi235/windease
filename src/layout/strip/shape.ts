@@ -47,7 +47,9 @@ export function crossOf(
   const box = deg === undefined ? undefined : drawnBox(item);
   if (box !== undefined && deg !== undefined) {
     const turned = turnedExtent(box.w, box.h, deg);
-    wanted = axis === 'x' ? turned.h : turned.w;
+    const main = axis === 'x' ? turned.w : turned.h;
+    const cross = axis === 'x' ? turned.h : turned.w;
+    wanted = cross * Math.min(1, mainExtent / main);
   } else {
     const aspect = sane(item.hints?.aspect, item, 'aspect');
     if (aspect !== undefined && aspect > 0) {

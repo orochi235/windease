@@ -44,15 +44,17 @@ export function placedOf(
   const placed: LayoutItem[] = [];
   const unplaced = [...byCount.unplaced];
   let used = 2 * padding;
+  let firstOversized = false;
   for (const item of byCount.placed) {
     const need = intrinsicAxis(item, axis, cfg, true) + (placed.length > 0 ? gap : 0);
     // The first pane is placed whatever its extent: an empty container hides
     // the overflow instead of showing it.
-    if (placed.length > 0 && used + need > main) {
+    if (placed.length > 0 && (firstOversized || used + need > main)) {
       unplaced.push(item.id);
       continue;
     }
     used += need;
+    if (placed.length === 0 && cfg.oversize !== 'overflow') firstOversized = used > main;
     placed.push(item);
   }
   const retained = new Set(placed);
