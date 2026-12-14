@@ -90,15 +90,16 @@ export function hitTargetAt(
 }
 
 /** Where a drop on `hit` at `point` would land: a tear, or the intent and
- *  seam the target reports, the seam moved past any pinned children. */
+ *  seam `target` (the hit's registration, read before any auto-scroll)
+ *  reports, the seam moved past any pinned children. */
 export function candidateFor(
   world: DropWorld,
-  draggingId: NodeId,
+  draggingId: NodeId | undefined,
   hit: Hit,
+  target: DropTarget | undefined,
   point: Point,
 ): DropCandidate {
   if (tearStrategyFor(world, draggingId, hit.id)) return { targetId: hit.id, tear: true };
-  const target = world.dropTargets.get(hit.id);
   const intent = hit.ceded ?? target?.getDropIntent?.(point);
   // An intent that names a seam is the authority on the index too, so the
   // two answers cannot disagree about where the drop lands.
@@ -117,14 +118,17 @@ export function candidateFor(
   return candidate;
 }
 
-/** Scroll `target`'s box one step toward a cursor held near its edge.
- *  Whether it moved, so the caller can sample again and keep it going. */
-export function scrollToward(target: DropTarget | undefined, point: Point): boolean {
+/** How far one auto-scroll step moves `target`'s box toward a cursor held
+ *  near its edge, or null when it has no scroller or the cursor is clear. */
+export function scrollStepFor(
+  target: DropTarget | undefined,
+  point: Point,
+): { scroll: NonNullable<DropTarget['scroll']>; dx: number; dy: number } | null {
   const scroll = target?.scroll;
-  if (!scroll) return false;
+  if (!scroll) return null;
   const box = scroll.bounds();
-  if (!box) return false;
+  if (!box) return null;
   const d = edgeScrollDelta(box, point, scroll.options);
-  if (d.x === 0 && d.y === 0) return false;
-  return scroll.by(d.x, d.y) !== false;
+  if (d.x === 0 && d.y === 0) return null;
+  return { scroll, dx: d.x, dy: d.y };
 }

@@ -10,7 +10,7 @@ import { checkAccept } from './accept/check.js';
 import { commitDrop, createIdMaker, type GroupMakers } from './commit/drop.js';
 import { sameCandidate, traceHover, withHover } from './hover.js';
 import { immediate, SampleQueue } from './samples.js';
-import { candidateFor, hitTargetAt, mergedTarget, scrollToward } from './targets.js';
+import { candidateFor, hitTargetAt, mergedTarget, scrollStepFor } from './targets.js';
 import { tearStrategyFor } from './tree.js';
 import type {
   DragCancelReason,
@@ -219,9 +219,10 @@ export class DragEngine {
       this.setHover(null, { x, y });
       return;
     }
-    if (scrolling) this.autoScroll(this.dropTargets.get(hit.id), x, y);
-    if (!this.active) return;
-    this.offer(candidateFor(this.world, this.active.draggingId, hit, { x, y }), { x, y });
+    const target = this.dropTargets.get(hit.id);
+    if (scrolling) this.autoScroll(target, x, y);
+    const candidate = candidateFor(this.world, this.active?.draggingId, hit, target, { x, y });
+    this.offer(candidate, { x, y });
   }
 
   /** Hover `candidate`, armed if the accept checks let it be dropped there. */
@@ -241,9 +242,11 @@ export class DragEngine {
    */
   private autoScroll(target: DropTarget | undefined, x: number, y: number): void {
     if (this.autoScrolling) return;
+    const step = scrollStepFor(target, { x, y });
+    if (!step) return;
     this.autoScrolling = true;
     try {
-      if (scrollToward(target, { x, y })) this.updateHoverByPoint(x, y);
+      if (step.scroll.by(step.dx, step.dy) !== false) this.updateHoverByPoint(x, y);
     } finally {
       this.autoScrolling = false;
     }
