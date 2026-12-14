@@ -67,7 +67,7 @@ describe('ContainerHost — flow mode', () => {
     host.setViewport({ w: 200, h: 100 });
     host.layout();
     expect(host.cellAt({ x: 0, y: 0 })).toBeUndefined();
-    host.dispatchAffordance({ kind: 'click', affordanceId: 'hidden' });
+    host.dispatchAffordance({ kind: 'click', affordanceId: 'hidden', payload: {} });
     expect(layout).not.toHaveBeenCalled();
     expect(cellAt).not.toHaveBeenCalled();
   });
