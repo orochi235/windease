@@ -1,4 +1,4 @@
-import type { LayoutItem, LayoutStrategy, Rect } from '../../layout-types.js';
+import type { LayoutItem, LayoutStrategy, Rect, Size } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
 import type { AxisScale } from '../../view.js';
@@ -131,6 +131,8 @@ export interface FrameScheduler {
 /** Construction options for {@link DragEngine}. */
 export interface DragEngineOptions {
   getStrategy?: StrategyLookup;
+  /** Last measured content extent from the source layout host, if available. */
+  naturalSizeOf?: (parentId: NodeId, childId: NodeId) => Size | undefined;
   schedule?: FrameScheduler;
   /** Id for a container a stack drop creates, or `drop.wrap` puts a
    *  split-dropped pane in. Defaults to `stack-N`, skipping any id the store
@@ -162,6 +164,7 @@ export type DropCandidate = Omit<NonNullable<DragState['hover']>, 'accepted'> & 
 export interface DropWorld {
   readonly store: Store;
   readonly getStrategy: StrategyLookup | undefined;
+  readonly naturalSizeOf?: DragEngineOptions['naturalSizeOf'];
   readonly dropTargets: ReadonlyMap<NodeId, DropTarget>;
   readonly orderControls: ReadonlyMap<NodeId, ChildOrderCommit>;
 }

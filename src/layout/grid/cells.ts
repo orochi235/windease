@@ -90,7 +90,10 @@ export function reserveCells(
     if (at) placed.set(item.id, { ...at, ...span });
   };
   if (compact) {
-    compactCells(packer, order, itemCap, placed, childOrder !== order);
+    // Pins win a count limit. When every item can enter, the compacting
+    // skyline resolves cell ties in the actual child order.
+    const prioritizePins = childOrder !== order && itemCap < order.length;
+    compactCells(packer, childOrder, itemCap, placed, prioritizePins);
   } else if (childOrder !== order) {
     // Settle the cell owners in child order before deciding which ones the
     // capacity budget admits. Keep slots for pins that will be placed by flow.

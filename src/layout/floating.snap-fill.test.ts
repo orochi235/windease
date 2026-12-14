@@ -49,6 +49,16 @@ const layout = (
 ) => s.layout({ items, container: c, state: st, options });
 
 describe("floating snap: 'fill'", () => {
+  it('uses free coordinates after switching from a saved corner', () => {
+    const st = state({ x: 23, y: 37, anchor: 'bottom-right' });
+    const larger = { w: 600, h: 500 };
+    expect(layout(st, { snap: 'corner' }, larger).placements.get('win')).toMatchObject({
+      x: 488,
+      y: 408,
+    });
+    expect(layout(st, fill, larger).placements.get('win')).toMatchObject({ x: 23, y: 37 });
+  });
+
   it('picks the topmost inner pane and keeps floats above the inner placements', () => {
     const overlap: LayoutStrategy<void, string> = {
       name: 'overlap',

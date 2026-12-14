@@ -96,7 +96,7 @@ export function checkAccept(
 
 /** Check the same destination policy for a normal cross-container keyboard move. */
 export function checkReparentPolicy(
-  world: Pick<DropWorld, 'store' | 'getStrategy'>,
+  world: Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf'>,
   source: NodeId,
   parent: NodeId,
   acceptPolicy: AcceptPolicy | undefined,
@@ -109,7 +109,7 @@ export function checkReparentPolicy(
 }
 
 function checkTargetPolicy(
-  world: Pick<DropWorld, 'store' | 'getStrategy'>,
+  world: Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf'>,
   draggingId: NodeId,
   targetId: NodeId,
   container: ContainerCap,

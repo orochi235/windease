@@ -29,6 +29,37 @@ describe('floatingStrategy.reduce', () => {
     });
   });
 
+  it('offers and applies movement only when the move lock allows it', () => {
+    const before = at(200, 100);
+    const locked = { ...context, items: [{ ...panel, lock: { move: true } }] };
+    expect(s.layout({ ...locked, state: before }).affordances).toEqual([]);
+    expect(s.reduce?.(before, drag(10, 0), locked)).toBe(before);
+    const resizeLocked = { ...context, items: [{ ...panel, lock: { resize: true } }] };
+    const [handle] = s.layout({ ...resizeLocked, state: before }).affordances;
+    expect(handle).toMatchObject({ id: 'floating:drag:legend', kind: 'drag-xy' });
+    expect(handle?.affects).toBeUndefined();
+    expect(s.reduce?.(before, drag(10, 0), resizeLocked).at.legend?.x).toBe(210);
+  });
+
+  it('snaps to the clamped corner where the pane actually appears', () => {
+    const small = {
+      container: { w: 100, h: 100 },
+      options: { inset: 20, snapThreshold: 5 },
+      items: [
+        {
+          ...panel,
+          natural: { w: 90, h: 90 },
+          meta: { floating: true, snapCorners: ['top-left'] },
+        },
+      ],
+    };
+    const next = s.reduce?.(at(0, 0), drag(10, 10), small);
+    expect(next?.at.legend).toMatchObject({ anchor: 'top-left', anchoredAt: { x: 10, y: 10 } });
+    expect(
+      s.layout({ ...small, state: next!, container: { w: 200, h: 200 } }).placements.get('legend'),
+    ).toMatchObject({ x: 20, y: 20 });
+  });
+
   it('accumulates across events', () => {
     const first = s.reduce?.(at(200, 100), drag(10, 20), context);
     expect(s.reduce?.(first!, drag(-4, 0), context).at.legend).toMatchObject({ x: 206, y: 120 });

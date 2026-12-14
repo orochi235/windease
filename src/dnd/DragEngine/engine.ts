@@ -52,6 +52,7 @@ export class DragEngine {
     this.world = {
       store,
       getStrategy: options.getStrategy,
+      naturalSizeOf: options.naturalSizeOf,
       dropTargets: this.dropTargets,
       orderControls: this.orderControls,
     };
