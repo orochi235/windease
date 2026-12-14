@@ -797,8 +797,10 @@ the rest of the visual styling.
 
 ## History
 
-`HistoryController<T>` is a snapshot stack with transactions. Wire it
-externally: snapshot → push on mutations you want to track, hydrate the
-returned snapshot on undo. Container state (resize ratios, split trees) is
+`HistoryController<T>` is a snapshot stack with transactions. Push snapshots
+of mutations you want to track. Pass a synchronous restore callback to
+`undo` and `redo` to suppress history pushes while it hydrates the store.
+Provide `equals(current, next)` to preserve redo when a direct push or
+transaction ends with an equivalent snapshot. Container state (resize ratios, split trees) is
 captured by `serialize` but conventionally excluded from the history path
 — resize gestures shouldn't pollute the undo timeline.

@@ -139,6 +139,7 @@ export function runStrategyForContainer<TState>(
     if (child.lifecycle.state !== 'visible') continue;
     items.push(childToLayoutItem(store, child, drag, natural));
   }
+  let resolvedPreview = preview;
   // A split preview inverts an insert's rule: the group takes the onto-child's
   // slot, so the parent's child count is unchanged, and a same-parent source
   // is one the drop will move *out*. Splicing it in would narrow every slot.
@@ -146,8 +147,19 @@ export function runStrategyForContainer<TState>(
     const from = items.findIndex((it) => it.id === preview.insertId);
     if (from !== -1) items.splice(from, 1);
   }
-  // Strategies that do read `preview` use the cursor for sub-index positioning.
-  else if (preview) items = withPreviewItem(items, preview);
+  // An incoming child supplies its own hints and placement, minus a cell
+  // reserved in another parent's grid. Explicit preview data takes priority.
+  else if (preview) {
+    if (!preview.insertItem && !items.some((item) => item.id === preview.insertId)) {
+      const source = store.getNodeTruth(preview.insertId as NodeId);
+      if (source && source.membership?.parentId !== parentId) {
+        const insertItem = nodeToLayoutItem(source);
+        if (insertItem.placement) delete insertItem.placement.cell;
+        resolvedPreview = { ...preview, insertItem };
+      }
+    }
+    items = withPreviewItem(items, resolvedPreview ?? preview);
+  }
   const input: {
     items: LayoutItem[];
     container: Size;
@@ -159,7 +171,7 @@ export function runStrategyForContainer<TState>(
   } = { items, container: viewport, state, options: config };
   // A preview moves `items` around, so `before` would count the wrong panes.
   if (hidden.length > 0 && !preview) input.hidden = hidden;
-  if (preview) input.preview = preview;
+  if (resolvedPreview) input.preview = resolvedPreview;
   if (pointer) input.pointer = pointer;
   const result = strategy.layout(input);
   return result as LayoutResult<NodeId, unknown>;

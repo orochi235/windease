@@ -13,8 +13,8 @@ export function cancelOnEscape(cancel: () => void): () => void {
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') cancel();
   };
-  window.addEventListener('keydown', onKey);
-  return () => window.removeEventListener('keydown', onKey);
+  window.addEventListener('keydown', onKey, true);
+  return () => window.removeEventListener('keydown', onKey, true);
 }
 
 /** What {@link watchRelease} calls on the watched pointer's release or cancel.

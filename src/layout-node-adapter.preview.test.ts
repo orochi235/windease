@@ -81,6 +81,37 @@ describe('runStrategyForContainer — preview', () => {
     expect(Array.from(result.placements.keys())).toEqual(['a', 'ghost']);
   });
 
+  it('carries a pane’s preferred size into a different container’s preview', () => {
+    const store = new Store();
+    const origin = asNodeId('origin');
+    const target = asNodeId('target');
+    const pane = asNodeId('pane');
+    store.registerNode(createNode({ id: origin, container: { strategyId: 'grid', config: {} } }));
+    store.registerNode(createNode({ id: target, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(
+      createNode({
+        id: pane,
+        parentId: origin,
+        hints: { preferredSize: { w: 70, h: 20 } },
+        placement: { cell: { col: 4, row: 4 } },
+      }),
+    );
+    store.showNode(pane);
+    const result = runStrategyForContainer(
+      store,
+      target,
+      { w: 200, h: 100 },
+      stripStrategy,
+      undefined,
+      {
+        insertId: pane,
+        cursor: { x: 20, y: 20 },
+      },
+    );
+    expect(result.placements.get(pane)?.w).toBe(70);
+    expect(store.getPlacement(pane)?.cell).toEqual({ col: 4, row: 4 });
+  });
+
   it('reorders existing source for same-parent preview', () => {
     const store = new Store();
     store.registerNode(

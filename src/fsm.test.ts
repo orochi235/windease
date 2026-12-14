@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createNode } from './constructors.js';
 import { Machine } from './fsm.js';
+import { Store } from './index.js';
+import { asNodeId } from './node.js';
 
 describe('Machine', () => {
   type S = 'a' | 'b' | 'c';
@@ -35,6 +38,35 @@ describe('Machine', () => {
     expect(m.can('go')).toBe(true);
     expect(m.can('back')).toBe(false);
     expect(m.state).toBe('a');
+  });
+
+  it('does not accept an inherited event name as a configured transition', () => {
+    const machine = new Machine<S>(def);
+    expect(machine.can('constructor')).toBe(false);
+    expect(machine.send('constructor')).toBe(false);
+    expect(machine.state).toBe('a');
+  });
+
+  it('finishes moving a pane despite a throwing transit subscriber', () => {
+    const s = new Store();
+    const source = asNodeId('source');
+    const target = asNodeId('target');
+    const pane = asNodeId('pane');
+    for (const id of [source, target]) {
+      s.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+    }
+    const node = createNode({ id: pane, parentId: source });
+    s.registerNode(node);
+    node.membership!.transit.subscribe((state) => {
+      if (state === 'claiming') throw new Error('listener failed');
+    });
+    const next = vi.fn();
+    node.membership!.transit.subscribe(next);
+    s.moveNode(pane, target);
+    expect(s.getContainerView(source)?.childOrder).toEqual([]);
+    expect(s.getContainerView(target)?.childOrder).toEqual([pane]);
+    expect(s.getNodeTruth(pane)?.membership?.parentId).toBe(target);
+    expect(next).toHaveBeenCalledWith('claiming', 'idle', 'beginClaim');
   });
 
   it('notifies subscribers with (next, prev, event)', () => {

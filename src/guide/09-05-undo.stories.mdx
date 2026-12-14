@@ -11,20 +11,29 @@ import { DraftBanner } from './Draft.tsx';
 Pair it with `serialize` / `deserialize` and you have undo over a store.
 
 ```ts
-const history = new HistoryController<SerializedStore>({ capacity: 100 });
+const history = new HistoryController<SerializedStore>({
+  capacity: 100,
+  equals: (current, next) => JSON.stringify(current) === JSON.stringify(next),
+});
 
-history.push(serialize(store));               // seed
-
+history.push(serialize(store));
 store.subscribe(() => history.push(serialize(store)));
 
+const restore = (snap: SerializedStore) => deserialize(store, snap);
+
 function undo() {
-  const snap = history.undo();
-  if (snap) deserialize(store, snap);         // in place — keeps subscribers
+  history.undo(restore);
+}
+
+function redo() {
+  history.redo(restore);
 }
 ```
 
-Note `deserialize(store, snap)`, not `deserialize(snap)`
+The restore callback hydrates the same store, keeping its subscribers
 ([9.3](/?story=guide--09-history-and-persistence--9-03-hydrating-in-place)).
+History suppresses their pushes while the callback runs so undo retains the
+redo tail. An `equals` comparison skips snapshots that match the current step.
 
 ## The cursor
 

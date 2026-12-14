@@ -12,18 +12,18 @@ A zone holds panes and lays them out with a named strategy.
 
 ```tsx
 import { Provider, StrategyRegistryProvider, Zone, Panel } from 'windease/react';
-import { stripStrategy } from 'windease';
+import { asNodeId, stripStrategy } from 'windease';
 import 'windease/styles.css';
 
-const strategies = { strip: stripStrategy };
+const strategies = { strip: stripStrategy as never };
 
 export function App() {
   return (
     <Provider>
       <StrategyRegistryProvider strategies={strategies}>
         <Zone strategyId="strip" config={{ axis: 'x', gap: 8, padding: 8, fill: true }}>
-          <Panel id="left">left</Panel>
-          <Panel id="right">right</Panel>
+          <Panel id={asNodeId('left')}>left</Panel>
+          <Panel id={asNodeId('right')}>right</Panel>
         </Zone>
       </StrategyRegistryProvider>
     </Provider>
@@ -66,7 +66,7 @@ for (const name of ['left', 'right']) {
   store.showNode(id);
 }
 
-const host = new ContainerHost(store, root, new Map([['strip', stripStrategy]]));
+const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
 host.setViewport({ w: 420, h: 160 });
 host.layout().placements;   // Map { 'left' => Rect, 'right' => Rect }
 ```

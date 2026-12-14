@@ -140,6 +140,20 @@ section below.
 - Workspace seams stay active while any pointer is still dragging, and
   Workspace can render on the server.
 
+- Event emitter and gesture subscriptions are independent even when they
+  register the same callback. Listeners added during an emission wait for
+  the next emission.
+- Gestures recheck permissions on release and report thrown commits as
+  canceled. Canceling during commit still ends the gesture once. Escape
+  cancels even when the focused widget stops propagation.
+- State machines check declared transitions only. Throwing state
+  subscribers no longer interrupt store operations.
+
+- History can suppress pushes during an undo or redo restore callback and
+  preserve redo across equal snapshots with a custom comparison.
+- Headless previews of panes arriving from another parent retain the pane's
+  sizing hints.
+
 ### Changed
 
 - Floating window and drag-band `rect.z` values now increase in window order.

@@ -12,8 +12,7 @@ export interface GestureOptions<T> {
   name: string;
   /** The lock check on starting at all: a reason to refuse, or null. */
   refuse?: () => string | null;
-  /** The lock check on one target. Asked only when a target is offered, so a
-   *  reducer that offers nothing below its threshold costs nothing per move. */
+  /** The lock check on one target. Runs when offered and again on release. */
   permits?: (target: T) => boolean;
   /** Carry the gesture out on release. Runs while the gesture is still active. */
   commit: (target: T) => void;
@@ -26,8 +25,8 @@ export interface GestureOptions<T> {
   };
   /** What a screen reader hears while `target` is armed. */
   describe?: (target: T) => string;
-  /** Whether two offers name the same target; an offer of the same one updates
-   *  the armed value without reporting a change. Defaults to `Object.is`. */
+  /** Whether two offers name the same target. Equivalent offers update the
+   *  armed value, notifying subscribers if its message changes. Defaults to `Object.is`. */
   same?: (a: T, b: T) => boolean;
   /** How a target reads in a trace. Defaults to `String`. */
   show?: (target: T) => string;
@@ -63,6 +62,8 @@ const IDLE: GestureState<never> = Object.freeze({ active: false, armed: null, me
  */
 export class Gesture<T> {
   private current: GestureState<T> = IDLE;
+  private generation = 0;
+  private releasing: number | null = null;
   private readonly listeners = new Set<(state: GestureState<T>) => void>();
 
   constructor(private readonly options: GestureOptions<T>) {}
@@ -72,9 +73,10 @@ export class Gesture<T> {
   }
 
   subscribe(fn: (state: GestureState<T>) => void): () => void {
-    this.listeners.add(fn);
+    const listener = (state: GestureState<T>) => fn(state);
+    this.listeners.add(listener);
     return () => {
-      this.listeners.delete(fn);
+      this.listeners.delete(listener);
     };
   }
 
@@ -90,6 +92,7 @@ export class Gesture<T> {
       return false;
     }
     trace('dnd', `${name}: begin`);
+    this.generation++;
     this.set({ active: true, armed: null, message: '' });
     return true;
   }
@@ -102,8 +105,10 @@ export class Gesture<T> {
     const was = this.current.armed;
     const changed = next === null || was === null ? next !== was : !same(was, next);
     if (changed) this.trace(next, was);
-    if (changed || next !== was) {
-      this.set({ active: true, armed: next, message: this.describe(next) }, changed);
+    const message = this.describe(next);
+    const messageChanged = message !== this.current.message;
+    if (changed || next !== was || messageChanged) {
+      this.set({ active: true, armed: next, message }, changed || messageChanged);
     }
     if (changed) this.options.onArm?.(next);
     return next !== null;
@@ -111,22 +116,47 @@ export class Gesture<T> {
 
   /** Commit the armed target, if any, and end. Answers whether it committed. */
   release(): boolean {
-    if (!this.current.active) return false;
+    const generation = this.generation;
+    if (!this.current.active || this.releasing === generation) return false;
     const target = this.current.armed;
     if (target === null) {
       this.end('cancel', 'released unarmed');
       return false;
     }
-    const { name, commit, undo } = this.options;
+    const { name, permits, commit, undo } = this.options;
+    let committed = false;
+    this.releasing = generation;
     try {
-      trace('dnd', `${name}: commit ${this.show(target)}`);
-      const label = undo?.label(target);
-      if (undo && label !== undefined) undo.transact(() => commit(target), label);
-      else commit(target);
-    } finally {
-      this.end('commit');
+      if ((!permits || permits(target)) && this.isCurrent(generation)) {
+        trace('dnd', `${name}: commit ${this.show(target)}`);
+        const label = undo?.label(target);
+        if (undo && label !== undefined) undo.transact(() => commit(target), label);
+        else commit(target);
+        committed = true;
+      }
+    } catch (error) {
+      try {
+        this.finishRelease(generation, 'cancel', 'commit threw');
+      } catch (cleanupError) {
+        trace('dnd', `${name}: cleanup failed after the commit threw`, cleanupError);
+      }
+      throw error;
     }
-    return true;
+    this.finishRelease(
+      generation,
+      committed ? 'commit' : 'cancel',
+      'armed target no longer permitted',
+    );
+    return committed;
+  }
+
+  private isCurrent(generation: number): boolean {
+    return this.current.active && this.generation === generation;
+  }
+
+  private finishRelease(generation: number, how: GestureEnd, reason: string): void {
+    if (this.releasing === generation) this.releasing = null;
+    if (this.isCurrent(generation)) this.end(how, reason);
   }
 
   cancel(reason: string): void {
@@ -137,9 +167,15 @@ export class Gesture<T> {
   private end(how: GestureEnd, reason?: string): void {
     const wasArmed = this.current.armed !== null;
     if (how === 'cancel') trace('dnd', `${this.options.name}: cancel (${reason})`);
-    this.set(IDLE);
-    if (wasArmed) this.options.onArm?.(null);
-    this.options.onEnd?.(how);
+    try {
+      this.set(IDLE);
+    } finally {
+      try {
+        if (wasArmed) this.options.onArm?.(null);
+      } finally {
+        this.options.onEnd?.(how);
+      }
+    }
   }
 
   private trace(next: T | null, was: T | null): void {
@@ -158,6 +194,6 @@ export class Gesture<T> {
 
   private set(next: GestureState<T>, notify = true): void {
     this.current = next;
-    if (notify) for (const fn of this.listeners) fn(next);
+    if (notify) for (const fn of [...this.listeners]) fn(next);
   }
 }
