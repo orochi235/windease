@@ -37,19 +37,22 @@ export function tearInputAt(
   cursor?: Point,
 ): FloatInput | undefined {
   if (!cursor) return { at: { x: 0, y: 0 } };
-  const frame = layoutFrame(world.dropTargets.get(targetId));
+  const target = world.dropTargets.get(targetId);
+  const frame = layoutFrame(target);
   if (!frame) return undefined;
   const { box, scale, container } = frame;
-  const at = scale
-    ? toLocalPoint(
-        cursor,
-        {
-          x: scale.x < 0 ? box.x + box.w : box.x,
-          y: scale.y < 0 ? box.y + box.h : box.y,
-        },
-        scale,
-      )
-    : { x: cursor.x - box.x, y: cursor.y - box.y };
+  const at =
+    target?.contentPoint?.(cursor) ??
+    (scale
+      ? toLocalPoint(
+          cursor,
+          {
+            x: scale.x < 0 ? box.x + box.w : box.x,
+            y: scale.y < 0 ? box.y + box.h : box.y,
+          },
+          scale,
+        )
+      : { x: cursor.x - box.x, y: cursor.y - box.y });
   const size = tornSize(world, draggingId);
   const from = sourceFloatStrategy(world, draggingId, targetId);
   return { at, container, ...(size ? { size } : {}), ...(from ? { from } : {}) };

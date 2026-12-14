@@ -96,7 +96,7 @@ export class DragEngine {
       'dnd',
       `registerDropTarget: ${id}${layers.length > 1 ? ` (over ${layers.length - 1} earlier)` : ''} (total: ${this.dropTargets.size})`,
     );
-    if (this.active?.hover?.targetId === id) this.resample();
+    this.resample();
     return () => {
       const at = layers.indexOf(registration);
       if (at === -1) return;
@@ -153,7 +153,7 @@ export class DragEngine {
     return resolveCollapse(drag ? { ...input, drag } : input)?.extent === 0;
   }
 
-  tryBegin(sourceId: NodeId, cursor: Point = { x: 0, y: 0 }): boolean {
+  tryBegin(sourceId: NodeId, cursor?: Point): boolean {
     if (this.active) {
       trace(
         'dnd',
@@ -161,7 +161,7 @@ export class DragEngine {
       );
       return false;
     }
-    const node = this.store.getNode(sourceId);
+    const node = this.store.getNodeTruth(sourceId);
     const parentId = node?.membership?.parentId;
     const gesture = new Gesture<DropCandidate>({
       name: `drag ${sourceId}`,
@@ -187,7 +187,8 @@ export class DragEngine {
     });
     if (!gesture.begin()) return false;
     this.gesture = gesture;
-    this.active = { draggingId: sourceId, cursor, hover: null };
+    this.lastSample = cursor ?? null;
+    this.active = { draggingId: sourceId, cursor: cursor ?? { x: 0, y: 0 }, hover: null };
     this.inFlight = {
       ids: [sourceId],
       accepts: (targetId) =>
@@ -213,8 +214,7 @@ export class DragEngine {
    *  Deferred like any sample, so a target that unregisters and re-registers
    *  in one render is back before it runs. */
   private resample(): void {
-    if (!this.active) return;
-    this.samples.pushUnlessQueued(this.active.cursor);
+    if (this.active && this.lastSample) this.samples.pushUnlessQueued(this.lastSample);
   }
 
   private sample(x: number, y: number, scrolling = true): void {
@@ -346,6 +346,12 @@ export class DragEngine {
   }
 
   private emit(): void {
-    for (const fn of this.listeners) fn(this.active);
+    for (const fn of this.listeners) {
+      try {
+        fn(this.active);
+      } catch (err) {
+        trace('dnd', `drag state subscriber failed: ${err}`);
+      }
+    }
   }
 }

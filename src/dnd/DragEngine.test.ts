@@ -75,6 +75,62 @@ describe('DragEngine', () => {
     expect(e.state()?.hover?.targetId).toBe('inner');
   });
 
+  it('re-hits a stationary cursor when a deeper target appears', () => {
+    const s = buildStore();
+    s.registerNode(
+      createNode({
+        id: asNodeId('inner'),
+        parentId: asNodeId('z2'),
+        container: { strategyId: 'stack', config: {} },
+      }),
+    );
+    const e = new DragEngine(s);
+    e.addDropTarget(asNodeId('z2'), at(SQUARE));
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.targetId).toBe('z2');
+    e.addDropTarget(asNodeId('inner'), at(SQUARE, { depth: () => 2 }));
+    expect(e.state()?.hover?.targetId).toBe('inner');
+    e.cancel();
+  });
+
+  it('releases at the explicit start cursor before any move sample', () => {
+    const s = buildStore();
+    const e = new DragEngine(s);
+    e.addDropTarget(asNodeId('z2'), at(SQUARE));
+    e.tryBegin(asNodeId('p'), { x: 50, y: 50 });
+    e.drop();
+    expect(s.getNodeTruth(asNodeId('p'))?.membership?.parentId).toBe('z2');
+  });
+
+  it('checks the truth parent when publication still exposes the old drag-out lock', () => {
+    const s = buildStore();
+    const node = asNodeId('p');
+    const previous = s.getNode(node)!;
+    const original = s.getNode.bind(s);
+    s.setLock(asNodeId('z1'), { dragOut: true });
+    s.moveNode(node, asNodeId('z2'), undefined, { force: true });
+    const read = vi
+      .spyOn(s, 'getNode')
+      .mockImplementation((id) => (id === node ? previous : original(id)));
+    const e = new DragEngine(s);
+    expect(e.tryBegin(node)).toBe(true);
+    read.mockRestore();
+    e.cancel();
+  });
+
+  it('delivers teardown to later subscribers even if one fails', () => {
+    const e = new DragEngine(buildStore());
+    e.subscribe((state) => {
+      if (state === null) throw new Error('preview cleanup failed');
+    });
+    const notified = vi.fn();
+    e.subscribe(notified);
+    e.tryBegin(asNodeId('p'));
+    e.cancel();
+    expect(notified).toHaveBeenLastCalledWith(null);
+  });
+
   it('skips a target that has no geometry yet', () => {
     const s = buildStore();
     const e = new DragEngine(s);

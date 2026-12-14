@@ -77,7 +77,9 @@ export function resolveMove({
   if (store.isLocked(parentId, 'accept') || store.isLocked(fromParentId, 'dragOut')) return null;
   if (isWithin(store, parentId, from)) return null;
   const getStrategy = strategies ? (id: string) => strategies.get(id) : undefined;
-  if (!checkReparentPolicy({ store, getStrategy }, from, parentId, acceptPolicyFor?.(parentId))) {
+  if (
+    !checkReparentPolicy({ store, getStrategy }, from, parentId, at, acceptPolicyFor?.(parentId))
+  ) {
     return null;
   }
 
@@ -108,6 +110,7 @@ export function applyMove(
       { store, getStrategy },
       plan.id,
       plan.parentId,
+      plan.at,
       acceptPolicyFor?.(plan.parentId),
     )
   ) {

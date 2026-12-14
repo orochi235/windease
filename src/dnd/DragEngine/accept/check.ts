@@ -99,12 +99,16 @@ export function checkReparentPolicy(
   world: Pick<DropWorld, 'store' | 'getStrategy'>,
   source: NodeId,
   parent: NodeId,
+  at: number,
   acceptPolicy: AcceptPolicy | undefined,
 ): boolean {
   const container = world.store.getNodeTruth(parent)?.container;
   return (
     container !== undefined &&
-    checkTargetPolicy(world, source, parent, container, false, acceptPolicy)
+    checkTargetPolicy(world, source, parent, container, false, acceptPolicy, {
+      targetId: parent,
+      orderIndex: at,
+    })
   );
 }
 

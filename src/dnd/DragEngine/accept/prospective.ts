@@ -20,7 +20,8 @@ export function prospectiveItems(
   projection?: PlacementProjection,
 ): AcceptItem[] {
   const { store } = world;
-  const order = [...(store.getNodeTruth(targetId)?.container?.childOrder ?? [])];
+  const container = store.getNodeTruth(targetId)?.container;
+  const order = [...(container?.childOrder ?? [])];
   const intent = drop?.intent;
   const wrap = intent !== undefined && wraps(world, intent);
   const currentIndex = order.indexOf(draggingId);
@@ -30,7 +31,7 @@ export function prospectiveItems(
     const requested =
       intent?.kind === 'cell' && currentIndex !== -1
         ? currentIndex
-        : orderIndexFor(world, draggingId, targetId, drop?.asked);
+        : (drop?.orderIndex ?? orderIndexFor(world, draggingId, targetId, drop?.asked));
     const at = Math.min(Math.max(requested ?? order.length, 0), order.length);
     order.splice(at, 0, draggingId);
     if (intent?.kind !== 'cell' || currentIndex === -1) {
@@ -39,7 +40,7 @@ export function prospectiveItems(
   }
 
   const items: AcceptItem[] = [];
-  for (const id of projected) {
+  for (const [index, id] of projected.entries()) {
     const child = store.getNodeTruth(id);
     if (child?.lifecycle.state !== 'visible') continue;
     const item = nodeToLayoutItem(child) as AcceptItem;
@@ -48,6 +49,9 @@ export function prospectiveItems(
       // Ordinary flow moves release the old grid cell, even in the same parent.
       delete placement.cell;
       if (intent?.kind === 'cell') placement.cell = intent.cell;
+      if (store.getPinnedIndex(draggingId) !== null && container?.allowsPinning)
+        placement.pinned = index;
+      else delete placement.pinned;
       for (const [key, value] of Object.entries(projection?.patch ?? {})) {
         if (value === undefined) delete placement[key];
         else placement[key] = value;

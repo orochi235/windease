@@ -83,6 +83,8 @@ export interface DropTarget {
   bounds(): Rect | null;
   /** The unclipped layout frame, in cursor coordinates. Defaults to bounds. */
   frame?(): Rect | null;
+  /** Convert the cursor to a point in the target's scrolled layout content. */
+  contentPoint?(point: Point): Point;
   /** Screen pixels per layout pixel, when the target is in a scaled view. */
   scale?(): AxisScale;
   /** Innermost-wins tiebreak between overlapping targets: the largest depth
@@ -154,6 +156,8 @@ export type Listener = (state: DragState | null) => void;
 /** A hover before the accept check has answered: where the drop would land. */
 export type DropCandidate = Omit<NonNullable<DragState['hover']>, 'accepted'> & {
   asked?: number;
+  /** Explicit childOrder index for a keyboard transfer. */
+  orderIndex?: number;
   cursor?: Point;
 };
 
