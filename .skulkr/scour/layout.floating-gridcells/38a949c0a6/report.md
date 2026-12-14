@@ -4,7 +4,7 @@ Repeated blind reviews of the area `layout.floating-gridcells` (6 files, 1298 li
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.29, or 40 occasions have run.
+finds something new falls under 20%, the next defect would cost over $0.30, or 40 occasions have run.
 Stopped: D20 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.15. `skulkr scour report layout.floating-gridcells` rewrites this file from the ledger.
 
 ## Yield by occasion
@@ -32,7 +32,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         2 |        8 |       12.5 |    4.5 |    36.0% |       – |
 | all sources | Chao2     |         9 |       47 |        9.0 |   19.6 |    21.5% |       – |
 
 ## Defects
