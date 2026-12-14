@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { HistoryController } from './history.js';
-import { deserialize, type SerializedStore, serialize, Store } from './index.js';
+import { deserialize, type SerializedStore, Store, serialize } from './index.js';
 import { asNodeId } from './node.js';
 
 describe('HistoryController', () => {
