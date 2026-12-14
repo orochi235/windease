@@ -1,5 +1,5 @@
 import { type RefObject, useCallback, useContext } from 'react';
-import type { AcceptPolicy, Point } from '../../dnd/DragEngine.js';
+import type { AcceptPolicy, Point } from '../../dnd/DragEngine/index.js';
 import { type DropIntent, resolveDropIntent } from '../../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { axisFromRects, childRectsForContainer } from '../../dnd/insertionIndex.js';

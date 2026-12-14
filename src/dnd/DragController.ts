@@ -14,7 +14,7 @@ import {
   type FrameScheduler,
   type Point,
   type StrategyLookup,
-} from './DragEngine.js';
+} from './DragEngine/index.js';
 import type { DropIntent } from './dropIntent.js';
 import type { EdgeScrollOptions } from './edgeScroll.js';
 
@@ -27,7 +27,7 @@ export type {
   FrameScheduler,
   Point,
   StrategyLookup,
-} from './DragEngine.js';
+} from './DragEngine/index.js';
 
 /**
  * How one element behaves as a drop target: which container it stands for,

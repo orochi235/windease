@@ -1,0 +1,118 @@
+import type { NodeId } from '../../../node.js';
+import type { Store } from '../../../store/index.js';
+import { dockNode } from '../../../tear.js';
+import { trace } from '../../../trace.js';
+import { commitControlled } from '../../controlledOrder.js';
+import { dropSplit, dropStack } from '../../structuralDrop.js';
+import { dockingFromFor, orderIndexFor, wraps } from '../tree.js';
+import type { DropCandidate, DropWorld, Point } from '../types.js';
+import { dropTear } from './tear.js';
+
+/** How a drop that creates a stack or split names and configures it. */
+export interface GroupMakers {
+  makeStackId: () => NodeId;
+  stackConfig: Record<string, unknown> | undefined;
+  makeSplitId: () => NodeId;
+  splitConfig: Record<string, unknown> | undefined;
+}
+
+/** Ids `${prefix}-N` counting up, skipping any id the store already holds. */
+export function createIdMaker(store: Store, prefix: string): () => NodeId {
+  let seq = 0;
+  return () => {
+    let candidate: NodeId;
+    do {
+      seq += 1;
+      candidate = `${prefix}-${seq}` as NodeId;
+    } while (store.getNode(candidate) !== undefined);
+    return candidate;
+  };
+}
+
+/** Carry out the drop the gesture armed. A store refusal is traced, not
+ *  thrown: the drag ends either way. */
+export function commitDrop(
+  world: DropWorld,
+  makers: GroupMakers,
+  draggingId: NodeId,
+  cursor: Point,
+  hover: DropCandidate,
+): void {
+  const { store } = world;
+  if (hover.tear) {
+    dropTear(world, draggingId, hover.targetId, cursor);
+    return;
+  }
+  if (hover.intent?.kind === 'stack') {
+    const ontoId = hover.intent.ontoId as NodeId;
+    const parent = store.getNodeTruth(ontoId)?.membership?.parentId;
+    const from =
+      parent !== undefined && !wraps(world, hover.intent)
+        ? dockingFromFor(world, draggingId, parent)
+        : undefined;
+    if (parent !== undefined && from) {
+      try {
+        store.transact(() => {
+          dockNode(store, draggingId, parent, { from });
+          store.setActiveChild(parent, draggingId);
+        }, 'dockStack');
+      } catch (err) {
+        trace('dnd', `drop failed: ${(err as Error).message}`);
+      }
+      return;
+    }
+    dropStack(store, draggingId, ontoId, makers.makeStackId(), makers.stackConfig);
+    return;
+  }
+  if (hover.intent?.kind === 'split') {
+    const { ontoId, edge, axis } = hover.intent;
+    const parent = store.getNodeTruth(ontoId as NodeId)?.membership?.parentId;
+    if (parent === undefined) return;
+    dropSplit(store, {
+      draggingId,
+      targetId: parent,
+      ontoId: ontoId as NodeId,
+      axis,
+      edge,
+      id: makers.makeSplitId(),
+      wrapId: () => makers.makeStackId(),
+      splitConfig: makers.splitConfig,
+    });
+    return;
+  }
+  if (hover.intent?.kind === 'cell') {
+    const { cell } = hover.intent;
+    const targetId = hover.targetId;
+    try {
+      // The move releases any cell the child held, and the patch names the
+      // new one.
+      if (store.getNode(draggingId)?.membership?.parentId !== targetId) {
+        store.moveNode(draggingId, targetId);
+      }
+      store.patchPlacement(draggingId, { cell });
+      trace('dnd', `drop: ${draggingId} → ${targetId} cell ${cell.col},${cell.row}`);
+    } catch (err) {
+      trace('dnd', `drop failed: ${(err as Error).message}`);
+    }
+    return;
+  }
+  const at = orderIndexFor(world, draggingId, hover.targetId, hover.asked);
+  if (commitControlled(store, world.orderControls, draggingId, hover.targetId, at)) return;
+  try {
+    const from = dockingFromFor(world, draggingId, hover.targetId);
+    if (from) {
+      dockNode(store, draggingId, hover.targetId, {
+        ...(at !== undefined ? { at } : {}),
+        from,
+      });
+    } else {
+      store.moveNode(draggingId, hover.targetId, at, { clearCell: true });
+    }
+    trace(
+      'dnd',
+      `drop: ${draggingId} → ${hover.targetId}@${at ?? 'append'}${from ? ' (dock)' : ''}`,
+    );
+  } catch (err) {
+    trace('dnd', `drop failed: ${(err as Error).message}`);
+  }
+}

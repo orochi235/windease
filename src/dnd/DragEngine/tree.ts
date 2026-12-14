@@ -1,0 +1,115 @@
+import type { LayoutStrategy } from '../../layout-types.js';
+import type { NodeId } from '../../node.js';
+import { placeRespectingPins } from '../../pinning.js';
+import { STACK_STRATEGY_ID } from '../../store/index.js';
+import { floatAncestor } from '../../tear.js';
+import { trace } from '../../trace.js';
+import type { DropIntent } from '../dropIntent.js';
+import { orderIndexOfSeam, seamOfOrderIndex } from '../seamIndex.js';
+import type { DropWorld } from './types.js';
+
+/** Whether `id` sits anywhere under `ancestor`. */
+export function isWithin(world: DropWorld, id: NodeId, ancestor: NodeId): boolean {
+  let cursor = world.store.getNode(id)?.membership?.parentId;
+  while (cursor !== undefined) {
+    if (cursor === ancestor) return true;
+    cursor = world.store.getNode(cursor)?.membership?.parentId;
+  }
+  return false;
+}
+
+/**
+ * `targetId`'s strategy when dropping `draggingId` there is a tear: the
+ * source sits in a stack whose config sets `tear: 'float'`, and `targetId`
+ * is that stack's nearest ancestor with a strategy that floats children.
+ */
+export function tearStrategyFor(
+  world: DropWorld,
+  draggingId: NodeId | undefined,
+  targetId: NodeId,
+): LayoutStrategy<unknown, string, unknown> | undefined {
+  const { store, getStrategy } = world;
+  if (draggingId === undefined || !getStrategy) return undefined;
+  const stackId = store.getNode(draggingId)?.membership?.parentId;
+  if (stackId === undefined || stackId === targetId) return undefined;
+  const config = store.getNode(stackId)?.container?.config as { tear?: unknown } | undefined;
+  if (config?.tear !== 'float') return undefined;
+  if (floatAncestor(store, getStrategy, stackId) !== targetId) return undefined;
+  const strategyId = store.getNode(targetId)?.container?.strategyId;
+  return strategyId ? getStrategy(strategyId) : undefined;
+}
+
+/** The strategy of the source's floating parent, when this drop docks it
+ *  into a stack whose config sets `tear`. */
+export function dockingFromFor(
+  world: DropWorld,
+  draggingId: NodeId,
+  targetId: NodeId,
+): LayoutStrategy<unknown, string, unknown> | undefined {
+  const { store, getStrategy } = world;
+  const config = store.getNode(targetId)?.container?.config as { tear?: unknown } | undefined;
+  if (config?.tear !== 'float' || !getStrategy) return undefined;
+  const parentId = store.getNode(draggingId)?.membership?.parentId;
+  if (parentId === undefined || parentId === targetId) return undefined;
+  const strategyId = store.getNode(parentId)?.container?.strategyId;
+  const strategy = strategyId ? getStrategy(strategyId) : undefined;
+  return strategy?.float ? strategy : undefined;
+}
+
+/** Whether committing `intent` wraps the onto-child in a new group, rather
+ *  than adding the source to the hovered target's own children. A stack onto
+ *  a child of a stack is the exception: `stackNodes` moves the source in. */
+export function wraps(world: DropWorld, intent: DropIntent): boolean {
+  if (intent.kind === 'insert' || intent.kind === 'cell') return false;
+  if (intent.kind === 'split') return true;
+  const { store } = world;
+  const parentId = store.getNode(intent.ontoId as NodeId)?.membership?.parentId;
+  const strategyId =
+    parentId === undefined ? undefined : store.getNode(parentId)?.container?.strategyId;
+  return strategyId !== STACK_STRATEGY_ID;
+}
+
+/**
+ * The seam a drop asked for at `seam` in `targetId` will land at once the
+ * pinned children there have kept their slots. Reported on the hover, so the
+ * insertion preview shows the slot the drop takes, not one a pin refuses.
+ * Pins hold `childOrder` slots, so the check runs there and the answer is
+ * counted back in rendered children.
+ */
+export function landingIndexFor(
+  world: DropWorld,
+  dragging: NodeId | undefined,
+  targetId: NodeId,
+  seam: number,
+): number {
+  const { store } = world;
+  const order = store.getNode(targetId)?.container?.childOrder;
+  if (dragging === undefined || !order) return seam;
+  const pinnedIndexOf = (id: NodeId) => store.getPinnedIndex(id);
+  if (!order.some((id) => id !== dragging && pinnedIndexOf(id) !== null)) return seam;
+  const spliced = order.filter((id) => id !== dragging);
+  const at = Math.max(
+    0,
+    Math.min(orderIndexOfSeam(store, targetId, dragging, seam), spliced.length),
+  );
+  spliced.splice(at, 0, dragging);
+  const landed = placeRespectingPins(spliced, dragging, at, pinnedIndexOf).indexOf(dragging);
+  const back = landed === at ? seam : seamOfOrderIndex(store, targetId, dragging, landed);
+  if (back !== seam) trace('dnd', `hover ${targetId}: index ${seam} → ${back} (pinned)`);
+  return back;
+}
+
+/** Where in `targetId`'s `childOrder` a drop at `seam` inserts. The one
+ *  translation every insert commit goes through. */
+export function orderIndexFor(
+  world: DropWorld,
+  dragging: NodeId | undefined,
+  targetId: NodeId,
+  seam: number | undefined,
+): number | undefined {
+  if (seam === undefined || dragging === undefined) return seam;
+  const at = orderIndexOfSeam(world.store, targetId, dragging, seam);
+  if (at !== seam)
+    trace('dnd', `drop ${targetId}: seam ${seam} → childOrder ${at} (unrendered children)`);
+  return at;
+}

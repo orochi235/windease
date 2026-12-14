@@ -10,7 +10,7 @@ import {
   stackStrategy,
   stripStrategy,
 } from '../index.js';
-import { DragEngine } from './DragEngine.js';
+import { DragEngine } from './DragEngine/index.js';
 
 const STRATEGIES: Record<string, unknown> = {
   'floating-strip': floatingStrategy(stripStrategy),

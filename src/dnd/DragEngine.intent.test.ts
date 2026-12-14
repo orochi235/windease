@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, type Rect, Store } from '../index.js';
-import { DragEngine, type DragEngineOptions, type DropTarget } from './DragEngine.js';
+import { DragEngine, type DragEngineOptions, type DropTarget } from './DragEngine/index.js';
 import type { DropIntent } from './dropIntent.js';
 
 const SQUARE: Rect = { x: 0, y: 0, z: 0, w: 100, h: 100 };

@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { readDropConfig } from '../container-config.js';
-import type { AcceptPolicy } from '../dnd/DragEngine.js';
+import type { AcceptPolicy } from '../dnd/DragEngine/index.js';
 import type { DropIntent } from '../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../dnd/edgeScroll.js';
 import {

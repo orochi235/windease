@@ -47,7 +47,7 @@ export {
   type DropTarget,
   type FrameScheduler,
   type Point,
-} from './dnd/DragEngine.js';
+} from './dnd/DragEngine/index.js';
 export {
   type DropIntent,
   type DropIntentOptions,

@@ -1,5 +1,5 @@
 import type { Rect } from '../layout-types.js';
-import type { Point } from './DragEngine.js';
+import type { Point } from './DragEngine/index.js';
 
 /** Tunes the auto-scroll ramp: how wide the hot zone at each edge is and how
  *  fast the scroll runs across it. */

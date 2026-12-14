@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, type LayoutStrategy, type Rect, Store } from '../index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
-import { DragEngine, type DropTarget, type FrameScheduler } from './DragEngine.js';
+import { DragEngine, type DropTarget, type FrameScheduler } from './DragEngine/index.js';
 
 /** Refuses anything but exactly 2 items. */
 const exactlyTwoStrategy: LayoutStrategy<unknown, string, unknown> = {

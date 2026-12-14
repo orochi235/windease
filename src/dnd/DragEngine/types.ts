@@ -1,0 +1,162 @@
+import type { LayoutItem, LayoutStrategy, Rect } from '../../layout-types.js';
+import type { NodeId } from '../../node.js';
+import type { Store } from '../../store/index.js';
+import type { AxisScale } from '../../view.js';
+import type { ChildOrderCommit } from '../controlledOrder.js';
+import type { DropIntent } from '../dropIntent.js';
+import type { EdgeScrollOptions } from '../edgeScroll.js';
+
+/** Looks up a strategy by id. The engine uses it to consult
+ *  `strategy.canAccept` on the prospective post-drop child list. */
+export type StrategyLookup = (id: string) => LayoutStrategy<unknown, string, unknown> | undefined;
+
+/**
+ * Why a drag ended without a drop: the target refused it, the cursor left every
+ * target, the user pressed Escape, or the target went away mid-drag.
+ */
+export type DragCancelReason = 'rejected' | 'outside' | 'escape' | 'unregistered';
+
+/** A cursor position. Which space it is in depends on the call — hover
+ *  samples are viewport coordinates, scroll deltas are pixels per tick. */
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** The engine's public view of a drag in progress: what is moving, what is
+ *  under the cursor, and whether that target would take it. */
+export interface DragState {
+  draggingId: NodeId;
+  /** Latest cursor position, in whatever space the host samples in. Always
+   *  present during a drag, even when the cursor is outside every registered
+   *  drop target. Used by `<DragProvider>` to position the ghost overlay. */
+  cursor: Point;
+  hover: {
+    targetId: NodeId;
+    accepted: boolean;
+    /** 0-based prospective insertion index, counted among the target's
+     *  `visible` children with the dragged node left out — the children a host
+     *  renders. The drop translates it to a `childOrder` position, past any
+     *  hidden or never-shown children. Undefined when the strategy
+     *  gives no positional answer (e.g. splits) or when the target didn't
+     *  register a `getInsertionIndex`. */
+    insertIndex?: number;
+    /** What kind of drop this is, for a target that resolves one. Absent for a
+     *  target registering only `getInsertionIndex`. */
+    intent?: DropIntent;
+    /** The drop tears a tab out of a stack with `tear: 'float'` and floats it
+     *  in this target, the stack's nearest floating ancestor. A tear carries
+     *  no `intent` or `insertIndex`: the child lands at the cursor. */
+    tear?: true;
+  } | null;
+}
+
+export type AcceptItem = LayoutItem & { id: NodeId };
+
+/** What a drop target's `acceptPolicy` is asked about: the child list
+ *  `strategy.canAccept` would see for this drop, plus who is being dropped.
+ *  A stack or split intent that wraps the onto-child shows no new child: the
+ *  source is absent, and the onto-child stands for the group taking its slot. */
+export interface AcceptContext {
+  items: AcceptItem[];
+  options: Record<string, unknown>;
+  sourceId: NodeId;
+}
+
+/**
+ * Overrides `strategy.canAccept` for one drop target. `true` accepts even
+ * where the strategy would refuse, `false` refuses, `undefined` defers to it.
+ * One that throws is traced and read as `undefined`.
+ *
+ * Runs on every drag `pointermove` — keep it O(items.length) or smaller.
+ */
+export type AcceptPolicy = (ctx: AcceptContext) => boolean | undefined;
+
+/**
+ * A registered drop target, as data. The host supplies geometry; the engine
+ * never measures. `bounds` and `depth` are read once per hover sample, so keep
+ * both cheap.
+ */
+export interface DropTarget {
+  /** Where the target is, in the space the host samples cursors in. Null while
+   *  the target has no geometry — it is skipped. */
+  bounds(): Rect | null;
+  /** Screen pixels per layout pixel, when the target is in a scaled view. */
+  scale?(): AxisScale;
+  /** Innermost-wins tiebreak between overlapping targets: the largest depth
+   *  claims the hover. Absent counts as 0. */
+  depth?(): number;
+  /** Replaces `strategy.canAccept` for this target. `true` accepts even where
+   *  the strategy would refuse, `false` refuses, `undefined` defers to it.
+   *
+   *  Checks run in order `lock.accept`, `config.accepts`, this, then
+   *  `strategy.canAccept`. The first two only refuse, so `true` here cannot
+   *  override them. */
+  acceptPolicy?: AcceptPolicy;
+  /** The seam under `point`, counted as `DragState.hover.insertIndex` is. */
+  getInsertionIndex?(point: Point): number | undefined;
+  /** What kind of drop the cursor is asking for. Takes precedence over
+   *  `getInsertionIndex`, which stays for targets that answer only "which
+   *  seam". */
+  getDropIntent?(point: Point): DropIntent | undefined;
+  /** This target resolves `split` intents, so an inner target that cedes can
+   *  hand it the hover. */
+  splits?: boolean;
+  /** Whether this target, resolving no split of its own, gives `point` up to
+   *  an enclosing target whose intent there is a split. A stack cedes over
+   *  its body and keeps its tab band. */
+  cedes?(point: Point): boolean;
+  /**
+   * The scrolling box this target lives in, if it has one. The engine works
+   * out the rate and calls `by`; the host does the scrolling, since what
+   * scrolls is a DOM concern. Absent means the target never auto-scrolls.
+   */
+  scroll?: {
+    bounds(): Rect | null;
+    /** Return false when the scroller cannot move any farther. */
+    by(dx: number, dy: number): boolean | void;
+    options?: EdgeScrollOptions;
+  };
+}
+
+/** Coalesces hover samples. The DOM host schedules per animation frame; a
+ *  headless caller can run them synchronously. */
+export interface FrameScheduler {
+  request(cb: () => void): number;
+  cancel(handle: number): void;
+}
+
+/** Construction options for {@link DragEngine}. */
+export interface DragEngineOptions {
+  getStrategy?: StrategyLookup;
+  schedule?: FrameScheduler;
+  /** Id for a container a stack drop creates, or `drop.wrap` puts a
+   *  split-dropped pane in. Defaults to `stack-N`, skipping any id the store
+   *  already holds. */
+  makeStackId?: () => NodeId;
+  /** Container config for a stack a drop creates — `headerSize` above all,
+   *  since the strip it reserves room for is the host's to draw and its height
+   *  is the host's to know. */
+  stackConfig?: Record<string, unknown>;
+  /** Id for a container a split drop creates. Defaults to `split-N`, skipping
+   *  any id the store already holds. */
+  makeSplitId?: () => NodeId;
+  /** Container config for the strip a split drop creates, merged over its
+   *  `axis` and `fill` and over the `reorder`, `touchScroll`, and `drop` it
+   *  takes from the container it splits. */
+  splitConfig?: Record<string, unknown>;
+}
+
+export type Listener = (state: DragState | null) => void;
+
+/** A hover before the accept check has answered: where the drop would land. */
+export type DropCandidate = Omit<NonNullable<DragState['hover']>, 'accepted'> & { asked?: number };
+
+/** What the engine's helpers read: the store, the strategy lookup, and the
+ *  engine's two registries. The maps are the engine's own, shared live. */
+export interface DropWorld {
+  readonly store: Store;
+  readonly getStrategy: StrategyLookup | undefined;
+  readonly dropTargets: ReadonlyMap<NodeId, DropTarget>;
+  readonly orderControls: ReadonlyMap<NodeId, ChildOrderCommit>;
+}

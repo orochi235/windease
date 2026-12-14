@@ -1,7 +1,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { useEffect, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AcceptContext } from '../../dnd/DragEngine.js';
+import type { AcceptContext } from '../../dnd/DragEngine/index.js';
 import { asNodeId, createNode, Store } from '../../index.js';
 import { Provider } from '../Provider.js';
 import { DragProvider, useDragController } from './DragProvider.js';

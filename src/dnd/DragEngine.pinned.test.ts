@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, type LayoutStrategy, type Rect, Store } from '../index.js';
-import { DragEngine } from './DragEngine.js';
+import { DragEngine } from './DragEngine/index.js';
 
 const anything: LayoutStrategy<unknown, string, unknown> = {
   name: 'anything',

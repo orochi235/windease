@@ -8,7 +8,7 @@ import {
   type Rect,
   Store,
 } from '../index.js';
-import { type AcceptContext, DragEngine, type DropTarget } from './DragEngine.js';
+import { type AcceptContext, DragEngine, type DropTarget } from './DragEngine/index.js';
 import type { DropIntent } from './dropIntent.js';
 
 /** Refuses anything past 2 items — stands in for a strip at its maxItems cap. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DragEngine } from '../dnd/DragEngine.js';
+import { DragEngine } from '../dnd/DragEngine/index.js';
 import { runStrategyForContainer } from '../layout-node-adapter.js';
 import type {
   LayoutEvent,

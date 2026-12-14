@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type CollapsePolicy, collapse } from '../collapse.js';
 import { asNodeId, createNode, type Rect, Store } from '../index.js';
-import { DragEngine } from './DragEngine.js';
+import { DragEngine } from './DragEngine/index.js';
 
 const ROOT = asNodeId('root');
 const SIDE = asNodeId('side');

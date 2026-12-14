@@ -1,5 +1,5 @@
 import { type RefObject, useCallback, useContext, useEffect, useRef } from 'react';
-import type { AcceptPolicy } from '../../dnd/DragEngine.js';
+import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { DropIntent, NodeId } from '../../index.js';
 import { DragContext } from './DragProvider.js';
 

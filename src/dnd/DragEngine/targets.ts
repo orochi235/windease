@@ -1,0 +1,130 @@
+import type { Rect } from '../../layout-types.js';
+import type { NodeId } from '../../node.js';
+import { trace } from '../../trace.js';
+import type { DropIntent } from '../dropIntent.js';
+import { edgeScrollDelta } from '../edgeScroll.js';
+import { isWithin, landingIndexFor, tearStrategyFor } from './tree.js';
+import type { DropCandidate, DropTarget, DropWorld, Point } from './types.js';
+
+/**
+ * One target from the registrations stacked on an id: the latest wins, with
+ * each field it leaves out answered by the one before. Null when none remain.
+ */
+export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
+  if (layers.length === 0) return null;
+  const merged: Record<string, unknown> = {};
+  for (const layer of layers) {
+    // Where a drop lands is one question with two forms of answer; a layer
+    // that gives either replaces both.
+    if (layer.getInsertionIndex || layer.getDropIntent) {
+      delete merged.getInsertionIndex;
+      delete merged.getDropIntent;
+    }
+    const keys = [
+      'bounds',
+      'scale',
+      'depth',
+      'acceptPolicy',
+      'getInsertionIndex',
+      'getDropIntent',
+      'splits',
+      'cedes',
+      'scroll',
+    ] as const;
+    for (const key of keys) {
+      const value = layer[key];
+      if (value !== undefined)
+        merged[key] = typeof value === 'function' ? value.bind(layer) : value;
+    }
+  }
+  return merged as never as DropTarget;
+}
+
+function contains(r: Rect, x: number, y: number): boolean {
+  return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+}
+
+/** The target claiming a hover, and the split intent it took over from an
+ *  inner target that ceded the point to it. */
+export interface Hit {
+  id: NodeId;
+  ceded: DropIntent | undefined;
+}
+
+/**
+ * The target under `(x, y)`: the innermost, unless it cedes the point to an
+ * enclosing target that splits there. Null over no target. Targets `shut`
+ * reports collapsed are skipped.
+ */
+export function hitTargetAt(
+  world: DropWorld,
+  x: number,
+  y: number,
+  shut: (id: NodeId) => boolean,
+): Hit | null {
+  const under: { id: NodeId; depth: number; target: DropTarget }[] = [];
+  for (const [id, target] of world.dropTargets) {
+    const r = target.bounds();
+    if (!r || !contains(r, x, y) || shut(id)) continue;
+    under.push({ id, depth: target.depth?.() ?? 0, target });
+  }
+  if (under.length === 0) return null;
+  // Innermost wins; the first of equal depths, as registration order had it.
+  let best = under[0]!;
+  for (const u of under) if (u.depth > best.depth) best = u;
+  let ceded: DropIntent | undefined;
+  if (!best.target.splits && best.target.cedes?.({ x, y })) {
+    const outer = under
+      .filter((u) => u.depth < best.depth && u.target.splits && isWithin(world, best.id, u.id))
+      .sort((a, b) => b.depth - a.depth);
+    for (const u of outer) {
+      const asked = u.target.getDropIntent?.({ x, y });
+      if (asked?.kind !== 'split') continue;
+      trace('dnd', `hover: ${best.id} cedes to ${u.id}'s split of ${asked.ontoId}`);
+      best = u;
+      ceded = asked;
+      break;
+    }
+  }
+  return { id: best.id, ceded };
+}
+
+/** Where a drop on `hit` at `point` would land: a tear, or the intent and
+ *  seam the target reports, the seam moved past any pinned children. */
+export function candidateFor(
+  world: DropWorld,
+  draggingId: NodeId,
+  hit: Hit,
+  point: Point,
+): DropCandidate {
+  if (tearStrategyFor(world, draggingId, hit.id)) return { targetId: hit.id, tear: true };
+  const target = world.dropTargets.get(hit.id);
+  const intent = hit.ceded ?? target?.getDropIntent?.(point);
+  // An intent that names a seam is the authority on the index too, so the
+  // two answers cannot disagree about where the drop lands.
+  const asked =
+    intent === undefined
+      ? target?.getInsertionIndex?.(point)
+      : intent.kind === 'insert'
+        ? intent.index
+        : undefined;
+  const insertIndex =
+    asked === undefined ? undefined : landingIndexFor(world, draggingId, hit.id, asked);
+  const candidate: DropCandidate = { targetId: hit.id };
+  if (insertIndex !== undefined) candidate.insertIndex = insertIndex;
+  if (asked !== undefined) candidate.asked = asked;
+  if (intent !== undefined) candidate.intent = intent;
+  return candidate;
+}
+
+/** Scroll `target`'s box one step toward a cursor held near its edge.
+ *  Whether it moved, so the caller can sample again and keep it going. */
+export function scrollToward(target: DropTarget | undefined, point: Point): boolean {
+  const scroll = target?.scroll;
+  if (!scroll) return false;
+  const box = scroll.bounds();
+  if (!box) return false;
+  const d = edgeScrollDelta(box, point, scroll.options);
+  if (d.x === 0 && d.y === 0) return false;
+  return scroll.by(d.x, d.y) !== false;
+}
