@@ -43,6 +43,61 @@
    "at": "2026-12-14T03:41:35.413Z",
    "matcher": "claude-opus-5-5",
    "findings": 15
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.532186,
+   "minutes": 2.504166666666667,
+   "at": "2026-12-14T14:38:07.814Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.4943708,
+   "minutes": 2.3465166666666666,
+   "at": "2026-12-14T14:40:28.763Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.5290636,
+   "minutes": 2.4170499999999997,
+   "at": "2026-12-14T14:42:54.055Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4633952,
+   "minutes": 2.4356,
+   "at": "2026-12-14T14:45:20.340Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4509204,
+   "minutes": 1.76015,
+   "at": "2026-12-14T14:47:06.087Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -282,7 +337,9 @@
    "scenario": "A root Zone registers during render, then one of its children throws and an error boundary commits its fallback in the same Provider. The Zone never installs its cleanup, so it remains in store.rootIds and its registration-pass entry remains in the per-store map. With auto IDs, later attempts can leave a new node on each failure.",
    "fix": [
     "src/react/useNodeBinding.ts",
-    "src/react/Provider.tsx"
+    "src/react/Provider.tsx",
+    "src/react/ParentContext.tsx",
+    "src/react/presets/shell/PresetShell.tsx"
    ],
    "size": "design",
    "cause": "render-time mutations have no abort cleanup",
@@ -291,13 +348,15 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    6
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     6
     ]
    }
   },
@@ -411,16 +470,20 @@
    "fix": [
     "src/react/useSettle.ts"
    ],
-   "size": "line",
+   "size": "function",
    "cause": "frame cleanup leaves the suppression flag set",
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
-    1
+    1,
+    5,
+    6
    ],
    "sources": {
     "codex": [
-     1
+     1,
+     5,
+     6
     ]
    }
   },
@@ -570,18 +633,393 @@
      3
     ]
    }
+  },
+  {
+   "id": "D23",
+   "claim": "An outer hold source's touch policy disables text selection on grips that belong to nested sources",
+   "where": "src/react/styles.css:143 (hold touch policy)",
+   "severity": "low",
+   "scenario": "Nest a handle-mode reorder container that allows ordinary touch scrolling and text selection inside a handle-mode reorder source with touchScroll=\"hold\". Text in the inner marked grip cannot be selected because the outer hold rule matches across the nested source boundary. The grip belongs to the inner source and should follow its policy.",
+   "size": "function",
+   "cause": "unscoped hold descendant selector",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "src/react/styles.css"
+   ]
+  },
+  {
+   "id": "D24",
+   "claim": "With a throttled store, JSX presets re-render in a loop until React hits its update-depth limit",
+   "where": "src/react/useNodeBinding.ts:182 (useNodeBinding)",
+   "severity": "high",
+   "scenario": "Mount a Zone or Panel under a Provider using a Store with a throttle policy. The layout effect schedules an immediate rerender whenever the published node differs by identity from the truth record. Before publication the records can differ, and after publication the publisher uses a separate record with frozen machines, so even a no-op reconcile schedules another synchronous render. React eventually throws instead of mounting the preset.",
+   "size": "line",
+   "cause": "comparing published identity with truth identity",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ]
+  },
+  {
+   "id": "D25",
+   "claim": "A valid numeric pin can throw if it is applied before the node's siblings have registered",
+   "where": "src/react/useNodeBinding.ts:135 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Mount a pin-enabled Zone with two new Panels, the first declaring pinned={1}. The parent's queued child registrations run in order. The first panel tries to claim slot 1 while it is still the only registered child. setPinned throws PinIndexError and the hook surfaces it from the layout effect even though slot 1 exists in the committed two-panel tree.",
+   "fix": [
+    "src/react/presets/reconcile.ts"
+   ],
+   "size": "function",
+   "cause": "applying sibling-dependent props during registration",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "When a child replaces the element behind a ref, the binding stays on the previous element",
+   "where": "src/react/useContainerLayout.ts:104 (useElementBinding)",
+   "severity": "medium",
+   "scenario": "A component calls useContainerLayout with a viewport ref passed to a viewport child. The child uses its own state to replace the element receiving the ref. React updates ref.current, but the layout effect belongs to the ancestor, which did not render. The old element stays observed and resizes of the new viewport never reach the strategy until the ancestor renders for another reason.",
+   "size": "design",
+   "cause": "polling the ref only on the hook owner's commits",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ]
+  },
+  {
+   "id": "D27",
+   "claim": "Zooming a scrolling desktop makes its left and top overflow impossible to scroll to",
+   "where": "src/react/useContainerLayout.ts:409 (scrollExtentStyle)",
+   "severity": "medium",
+   "scenario": "Use a desktop with overflow scrolling, an external scrollRef, and view scale 2. Put a 100px-wide panel at x=-100. The reported left overflow is 100 layout pixels. The helper grants a 100px outer margin, but the transform puts the panel 200px to the left of the box origin. At scrollLeft=0, 100px of the panel is still past the reachable left edge.",
+   "size": "function",
+   "cause": "applying layout-pixel overflow as an unscaled outer margin",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     8
+    ]
+   },
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/useContainerLayout.ts"
+   ]
+  },
+  {
+   "id": "D28",
+   "claim": "A child's layout effect can release a gesture using the previous render's callbacks",
+   "where": "src/react/useGesture.ts:20 (useGesture)",
+   "severity": "medium",
+   "scenario": "A parent passes the gesture to a child and updates commit to act on a newly selected document. In that update the child releases an armed gesture from a layout effect. Child layout effects run before the parent's layout effect refreshes latest.current, so release invokes the previous document's callback.",
+   "size": "function",
+   "cause": "publishing gesture callbacks after descendant layout effects",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   },
+   "fix": [
+    "src/react/useGesture.ts"
+   ]
+  },
+  {
+   "id": "D29",
+   "claim": "A strategy-provider render that React discards can reset a live container's view",
+   "where": "src/react/strategies.tsx:39 (StrategyRegistryProvider)",
+   "severity": "medium",
+   "scenario": "A consumer of useContainerLayout sets its view to scale 2 through the returned setView. Start a transition that changes a registry entry and suspends below the provider. The provider has already overwritten its shared ref. A later urgent render with the original strategies then creates a new Map for the same committed entries. useContainerLayout replaces its host and the imperative view returns to identity even though the strategy change never committed.",
+   "size": "function",
+   "cause": "writing the committed registry cache during speculative render",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "A text field inside a reorder grip blocks touch scrolling but never starts a drag",
+   "where": "src/react/styles.css:138 (handle touch policy)",
+   "severity": "medium",
+   "scenario": "In a scrollable reorder container, mark a title bar as the handle and put a rename input inside it. Swiping on the input cannot scroll the container because the marked ancestor has touch-action: none. isReorderGrip exempts the input, so the same press starts no reorder either. The field is documented as exempt from reorder presses.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "design",
+   "cause": "touch-action applies across descendants that the gesture excludes",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "The workspace root's minimum size from the stylesheet overrides the zoomed dimensions",
+   "where": "src/react/styles.css:181 (zoomed workspace root rule)",
+   "severity": "medium",
+   "scenario": "Give a sidebar WorkspaceRoot a class with min-width: 320px so it stays usable in the host's normal layout. Zoom it in a 280px-wide workspace. The zoom rule clears width and max-width but leaves min-width, so the zoomed root is at least 320px wide and extends past the workspace instead of fitting it. The equivalent inline minWidth is stripped by WorkspaceRoot.",
+   "fix": [
+    "src/react/styles.css"
+   ],
+   "size": "line",
+   "cause": "zoom rule clears maximum sizes but leaves minimum sizes",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    8
+   ],
+   "sources": {
+    "codex": [
+     5,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Moving a preset between JSX branches reports a duplicate ID during a valid remount",
+   "where": "src/react/useNodeBinding.ts:125 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Under the same store, render two persistent sibling branches and put a Panel with explicit parentId and id in the second branch. In one update, move that Panel to the first branch. React visits the first branch's insertion effects before the second branch's deletion, so the new Panel records a duplicate error. The second branch then unregisters the old Panel and the first branch throws from its layout effect even though the committed tree has only one owner.",
+   "size": "design",
+   "cause": "uniqueness check runs before insertion cleanups in later sibling branches",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A consumer's fixed numeric margin scrolls the container on mount",
+   "where": "src/react/useContainerLayout.ts:454 (useOverflowOrigin)",
+   "severity": "low",
+   "scenario": "Give a Container a scrollRef and style={{ marginLeft: 48 }} to leave decorative space before its contents. In a scroller with at least 48px of horizontal range, the first layout effect sets scrollLeft to 48 from an initial 0, hiding the intended leading space. The same happens with a fixed numeric marginTop.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/panel/PanelShell.tsx"
+   ],
+   "size": "function",
+   "cause": "treats consumer margins as layout-generated overflow",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Content sizing measures the wrong axis in vertical writing mode",
+   "where": "src/react/styles.css:198 (measurement box rules)",
+   "severity": "low",
+   "scenario": "Set writing-mode: vertical-rl on a pane with hints.sizing.w = 'content'. The width-measurement class uses inline-size: max-content, which changes physical height in that writing mode. The observer reports physical width from the auto block size and height unconstrained by the pane, instead of applying content sizing to width while keeping height constrained.",
+   "size": "line",
+   "cause": "logical CSS dimensions are used for physical layout axes",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A gesture can commit an updated target while the hook still exposes the old one",
+   "where": "src/react/useGesture.ts:47 (useGesture)",
+   "severity": "medium",
+   "scenario": "Build a custom seam whose target contains a pane ID and the proposed extent. Supply same by pane ID and describe using the extent. On a second pointer sample for the same pane, Gesture.offer stores the new extent and description but suppresses its notification, so the React hook still renders the previous armed extent and message while release commits the new extent.",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "size": "function",
+   "cause": "suppresses snapshot updates along with arm-change notifications",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A suspended or discarded render reorders panels in the store using an order prop that never committed",
+   "where": "src/react/useNodeBinding.ts:162 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Start a transition that changes an already mounted Panel's order, then suspend from its content. The render already replaced that Panel's entry in the parent's persistent registry. If the parent commits an independent update while the transition is pending and reuses the memoized child, its layout effect reads the speculative order and writes it to the store even though the Panel never committed that prop.",
+   "fix": [
+    "src/react/ParentContext.tsx",
+    "src/react/presets/shell/PresetShell.tsx"
+   ],
+   "size": "design",
+   "cause": "speculative render mutates the committed child registry",
+   "confidence": "likely",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Replacing a JSX zone permanently drops separately mounted panels that still target its id",
+   "where": "src/react/useNodeBinding.ts:159 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Render a keyed Zone and a sibling Panel with an explicit parentId naming that Zone. Change the Zone's React key while keeping its node id and the sibling Panel mounted. The old Zone unregisters and cascades through the Panel; the new Zone registers, but the Panel's insertion effect does not rerun because its id and store are unchanged. Its layout effect also returns because its owned record is missing. The still-declared Panel never reappears.",
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "design",
+   "cause": "a surviving JSX child has no recovery path after parent replacement removes its store record",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1161,
- "reviewAt": "502fd90c4d69db73224fae955ca591f2d5f1d06a",
+ "reviewAt": "a09e981c2eacb9630e6b0c2128128b7650f31a70",
  "fixMoves": [
   {
    "run": 15,
    "after": 3,
    "from": "9ba10e819bfc88410eae84015b293a2875d5e898",
    "to": "502fd90c4d69db73224fae955ca591f2d5f1d06a",
+   "changed": true
+  },
+  {
+   "run": 35,
+   "after": 3,
+   "from": "502fd90c4d69db73224fae955ca591f2d5f1d06a",
+   "to": "a09e981c2eacb9630e6b0c2128128b7650f31a70",
    "changed": true
   }
  ]
