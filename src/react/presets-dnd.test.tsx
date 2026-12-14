@@ -9,7 +9,7 @@ import { StrategyRegistryProvider } from './strategies.js';
 afterEach(cleanup);
 
 describe('declarative DnD opt-in props', () => {
-  it('Panel with draggable exposes a grip around its children', () => {
+  it('uses the Panel shell as the whole-pane grip', () => {
     const store = new Store();
     const { container } = render(
       <Provider store={store}>
@@ -29,12 +29,9 @@ describe('declarative DnD opt-in props', () => {
         </StrategyRegistryProvider>
       </Provider>,
     );
-    // The grip wraps the panel's content and catches its pointer presses.
     const panel = container.querySelector('[data-testid="p1"]');
-    expect(panel).toBeTruthy();
-    const grip = panel?.querySelector('div[data-windease-drag-handle]');
-    expect(grip).toBeTruthy();
-    expect(grip?.querySelector('[data-testid="p1-content"]')).toBeTruthy();
+    expect(panel?.getAttribute('data-windease-drag-handle')).toBe('p1');
+    expect(panel?.querySelector('[data-testid="p1-content"]')).toBeTruthy();
   });
 
   it('Panel without draggable exposes no grip', () => {
@@ -56,7 +53,7 @@ describe('declarative DnD opt-in props', () => {
       </Provider>,
     );
     const panel = container.querySelector('[data-testid="p1"]');
-    expect(panel?.querySelector('div[data-windease-drag-handle]')).toBeNull();
+    expect(panel?.hasAttribute('data-windease-drag-handle')).toBe(false);
     expect(panel?.querySelector('[data-testid="p1-content"]')).toBeTruthy();
   });
 
@@ -66,7 +63,13 @@ describe('declarative DnD opt-in props', () => {
       <Provider store={store}>
         <DragProvider>
           <Zone hints={{ render: 'flow' }}>
-            <Panel id={asNodeId('editor-pane')} draggable={draggable}>
+            <Panel
+              id={asNodeId('editor-pane')}
+              draggable={draggable}
+              hints={{ render: 'flow' }}
+              style={{ display: 'flex' }}
+              data-testid="editor-pane"
+            >
               <input data-testid="editor" defaultValue="initial" />
             </Panel>
           </Zone>
@@ -75,13 +78,21 @@ describe('declarative DnD opt-in props', () => {
     );
     const { rerender, getByTestId } = render(tree(false));
     const editor = getByTestId('editor') as HTMLInputElement;
+    const pane = getByTestId('editor-pane');
+    const content = editor.parentElement;
+    expect(content?.style.display).toBe('contents');
+    expect(content?.parentElement).toBe(pane);
     editor.value = 'edited';
     editor.focus();
     rerender(tree(true));
     expect(getByTestId('editor')).toBe(editor);
     expect(editor.value).toBe('edited');
     expect(document.activeElement).toBe(editor);
-    expect(editor.closest('[data-windease-drag-handle]')).toBeTruthy();
+    expect(editor.closest('[data-windease-drag-handle]')).toBe(pane);
+    expect(editor.parentElement).toBe(content);
+    expect(content?.style.display).toBe('contents');
+    expect(pane.style.display).toBe('flex');
+    expect(pane.style.getPropertyValue('touch-action') || pane.style.touchAction).toBe('none');
     rerender(tree(false));
     expect(getByTestId('editor')).toBe(editor);
     expect(editor.closest('[data-windease-drag-handle]')).toBeNull();

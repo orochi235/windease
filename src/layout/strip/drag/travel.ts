@@ -54,9 +54,22 @@ export function shareOut(
   return out;
 }
 
-/** Convert a seam's requested travel back into pane extent. Overlap changes
- *  the gaps before the seam as well as the resized pane's own width. A
- *  neighbor drag transfers extent to or from the next pane. */
+/** Seam position at a candidate extent, including any changing overlap gaps. */
+export function overlapSeamAt(
+  cfg: StripConfig,
+  sizes: number[],
+  index: number,
+  usableMain: number,
+  width: number,
+  neighbor: boolean,
+): number {
+  const next = [...sizes];
+  next[index] = width;
+  if (neighbor) next[index + 1] = sizes[index + 1]! + sizes[index]! - width;
+  return paneStart(cfg, next, index, usableMain) + width;
+}
+
+/** Convert a seam's requested travel back into pane extent. */
 export function overlapTarget(
   cfg: StripConfig,
   sizes: number[],
@@ -67,12 +80,7 @@ export function overlapTarget(
   neighbor = false,
 ): number {
   const base = sizes[index]!;
-  const seam = (width: number) => {
-    const next = [...sizes];
-    next[index] = width;
-    if (neighbor) next[index + 1] = sizes[index + 1]! + base - width;
-    return paneStart(cfg, next, index, usableMain) + width;
-  };
+  const seam = (width: number) => overlapSeamAt(cfg, sizes, index, usableMain, width, neighbor);
   const from = seam(base);
   const direction = Math.sign(travel);
   const need = Math.abs(travel);
@@ -101,7 +109,10 @@ export function overlapTarget(
  *  the free space the row is full, and growth goes one for one. */
 export function seamGrowth(travel: number, free: number, share: number): number {
   const k = 1 - share;
-  if (travel <= 0) return travel / k;
+  if (travel <= 0) {
+    if (free >= 0) return travel / k;
+    return travel >= free ? travel : free + (travel - free) / k;
+  }
   return travel <= k * free ? travel / k : travel + share * free;
 }
 

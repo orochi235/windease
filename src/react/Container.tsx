@@ -1,11 +1,11 @@
 import {
   type CSSProperties,
-  createElement,
   type ReactNode,
   type RefObject,
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -19,6 +19,7 @@ import {
   type ChildOrderCommit,
   type FitMode,
   type NodeId,
+  type PlacedRect,
   type Rect,
   stuckRect,
   toLayoutScroll,
@@ -27,6 +28,7 @@ import {
 
 export type { DropIntentContext } from './dnd/useDropIntentTarget.js';
 
+import { reorderWasRaise } from '../store/events.js';
 import { contentRectMapper } from '../view-dom.js';
 import { buryArmed, clickRaiseHandler } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
@@ -40,7 +42,7 @@ import { usePublishGeometry } from './focus/usePublishGeometry.js';
 import { useChildren, useFocusedNode, useNode } from './hooks.js';
 import { type LayoutInfo, LayoutScope, useLayoutContext } from './LayoutContext.js';
 import { MeasuredContent } from './measure.js';
-import { type Chrome, NodeRenderer } from './NodeRenderer.js';
+import { type Chrome, NodeRenderer, resolveChrome } from './NodeRenderer.js';
 import { ParentScope } from './ParentContext.js';
 import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
@@ -68,6 +70,11 @@ export interface OverlayContext extends ContainerLayout {
 /** Draws custom chrome over a container's children, given the layout that
  *  just ran. Use it for drop indicators and selection rings. */
 export type OverlayRenderer = (ctx: OverlayContext) => ReactNode;
+
+/** Keep the overlay subtree mounted when its caller supplies an inline renderer. */
+function OverlaySlot({ render, context }: { render: OverlayRenderer; context: OverlayContext }) {
+  return render(context);
+}
 
 interface ContainerBoxProps {
   /** The container node whose children to render. */
@@ -384,6 +391,10 @@ function StoreContainer({
   const hidden = parent?.lifecycle.state === 'hidden' || parent?.lifecycle.state === 'destroyed';
   const active = parent?.container !== undefined && !hidden;
   const children = useChildren(parentId);
+  const chromeChildren = useMemo(
+    () => (chrome ? children.filter((child) => resolveChrome(chrome, child)) : []),
+    [children, chrome],
+  );
   const focusBinding = useFocusBinding();
   const focusedId = useFocusedNode()?.id ?? null;
   const rovingId = focusBinding?.entryId === undefined ? focusedId : focusBinding.entryId;
@@ -404,12 +415,15 @@ function StoreContainer({
   const effectiveFit = viewport ? fit : undefined;
   useViewBinding(layout.setView, view, effectiveFit, frameRef, viewport);
 
-  usePublishGeometry(
-    parentId,
-    ref,
-    chrome === undefined ? { ...layout, placements: new Map() } : layout,
-    scrollRef,
-  );
+  const renderedPlacements = useMemo(() => {
+    const placed = new Map<NodeId, PlacedRect>();
+    for (const child of chromeChildren) {
+      const rect = layout.placements.get(child.id);
+      if (rect) placed.set(child.id, rect);
+    }
+    return placed;
+  }, [chromeChildren, layout.placements]);
+  usePublishGeometry(parentId, ref, { ...layout, placements: renderedPlacements }, scrollRef);
 
   const isFlow = layout.mode === 'flow';
   const parentLayout = useLayoutContext();
@@ -424,6 +438,16 @@ function StoreContainer({
 
   const containerCfg = (parent?.container?.config ?? {}) as { axis?: 'x' | 'y'; raise?: string };
   const firstSeen = useRef(new Map<NodeId, number>());
+  const raises = containerCfg.raise === 'click' || containerCfg.raise === 'focus';
+  useLayoutEffect(() => {
+    if (!isFlow || !raises) return;
+    return store.events.on('node.reordered', (event) => {
+      if (event.parentId !== parentId || reorderWasRaise(event)) return;
+      // A reorder commits new flow slots. A raise only changes their depth.
+      const order = store.getNodeTruth(parentId)?.container?.childOrder ?? [];
+      firstSeen.current = new Map(order.map((id, index) => [id, index]));
+    });
+  }, [store, parentId, isFlow, raises]);
   const dropCfg = readDropConfig(containerCfg);
   const reorderSource = useReorderSources(parentId);
   useDropIntentTarget(parentId, ref, {
@@ -538,9 +562,29 @@ function StoreContainer({
   if (!active) return box(null);
 
   const renderedOverlay =
-    typeof overlay === 'function'
-      ? createElement(overlay, { ...layout, draggingAffordanceId })
-      : overlay;
+    typeof overlay === 'function' ? (
+      <OverlaySlot render={overlay} context={{ ...layout, draggingAffordanceId }} />
+    ) : (
+      overlay
+    );
+  const visible = chromeChildren.filter((child) => child.lifecycle.state === 'visible');
+  const ids = visible.map((child) => child.id);
+  const live = new Set(ids);
+  if (!isFlow && previewSourceId && !live.has(previewSourceId)) ids.push(previewSourceId);
+
+  // Keep each pane's DOM slot while raising. Under flow the Store rank can
+  // affect stacking without moving the pane to a different CSS slot.
+  const rank = raises && isFlow ? new Map(ids.map((id, index) => [id, index])) : undefined;
+  const seen = firstSeen.current;
+  if (raises) {
+    const retained = [...seen.keys()].filter((id) => live.has(id) || id === previewSourceId);
+    seen.clear();
+    for (const id of retained) seen.set(id, seen.size);
+    for (const id of ids) if (!seen.has(id)) seen.set(id, seen.size);
+    ids.sort((a, b) => (seen.get(a) ?? 0) - (seen.get(b) ?? 0));
+  } else {
+    seen.clear();
+  }
 
   // Flow: no placements to read, so every visible child renders in order and
   // the consumer's CSS arranges them. No affordances, no settle transition,
@@ -549,30 +593,32 @@ function StoreContainer({
     return box(
       <>
         {chrome &&
-          children
-            .filter((c) => c.lifecycle.state === 'visible')
-            .map((c) => (
+          ids.map((id) => {
+            const source = reorderSource(id);
+            return (
               // biome-ignore lint/a11y/useSemanticElements: <fieldset> carries form semantics and UA styling; this is a layout pane.
               // biome-ignore lint/a11y/useKeyWithClickEvents: a click-raise is the pointer path; the keyboard path raises on focus.
               <div
-                key={c.id}
-                {...reorderSource(c.id)}
-                onClick={clickRaiseHandler(store, parentId, c.id)}
-                data-node={c.id}
-                tabIndex={rovingId === c.id ? 0 : -1}
+                key={id}
+                {...source}
+                style={rank ? { ...source.style, zIndex: rank.get(id) } : source.style}
+                onClick={clickRaiseHandler(store, parentId, id)}
+                data-node={id}
+                tabIndex={rovingId === id ? 0 : -1}
                 role="group"
-                aria-label={accessibleName(store, c.id)}
+                aria-label={accessibleName(store, id)}
               >
                 <MeasuredContent
-                  id={c.id}
+                  id={id}
                   observe={undefined}
                   widthByContent={false}
                   markContainer={false}
                 >
-                  <NodeRenderer id={c.id} chrome={chrome} />
+                  <NodeRenderer id={id} chrome={chrome} />
                 </MeasuredContent>
               </div>
-            ))}
+            );
+          })}
         {dropPreview.drawSplit ? (
           <FlowSplitPreview container={ref} split={dropPreview.drawSplit} />
         ) : null}
@@ -581,44 +627,13 @@ function StoreContainer({
     );
   }
 
-  // During preview, the source's real chrome is suppressed (it appears as the
-  // ghost). For same-parent previews, the source is in `children`; for
-  // cross-parent previews, it's not — but its rect is in `layout.placements`
-  // (we skip rendering chrome for it either way because the ghost handles it).
-  // Build the render list = real children ∪ ghost (if cross-parent). For
-  // same-parent the ghost id is already a child; for cross-parent we synthesize
-  // a placeholder entry so we render the preview rect (but with no chrome —
-  // the DragProvider portal-ghost is what the user sees).
-  const renderEntries = new Map<NodeId, { isReal: boolean }>();
-  for (const c of children) {
-    if (!chrome || c.lifecycle.state !== 'visible') continue;
-    renderEntries.set(c.id, { isReal: true });
-  }
-  if (previewSourceId && !renderEntries.has(previewSourceId)) {
-    renderEntries.set(previewSourceId, { isReal: false });
-  }
-
-  // Under `raise`, child order is stacking order and `rect.z` already draws it.
-  // Following it in the DOM as well would move a pressed child mid-press, which
-  // cancels the click and drops a pointer capture. Each child keeps the slot it
-  // first rendered in, as each affordance handle does.
-  const seen = firstSeen.current;
-  const ordered = Array.from(renderEntries.entries());
-  if (containerCfg.raise === 'click' || containerCfg.raise === 'focus') {
-    const live = [...seen.keys()].filter((id) => renderEntries.has(id));
-    seen.clear();
-    for (const id of live) seen.set(id, seen.size);
-    for (const id of renderEntries.keys()) if (!seen.has(id)) seen.set(id, seen.size);
-    ordered.sort(([a], [b]) => (seen.get(a) ?? 0) - (seen.get(b) ?? 0));
-  } else {
-    seen.clear();
-  }
-
+  // A cross-parent preview can have a placement without real child chrome.
   const splitStyle = splitPreviewStyle(layout.placements, dropPreview, layoutInfo);
 
   return box(
     <>
-      {ordered.map(([id, { isReal }]) => {
+      {ids.map((id) => {
+        const isReal = live.has(id);
         const placement = layout.placements.get(id);
         const sizing = isReal && chrome ? store.getNode(id)?.hints?.sizing : undefined;
         const chromeContent =

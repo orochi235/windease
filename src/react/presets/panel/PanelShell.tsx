@@ -2,7 +2,7 @@ import { type CSSProperties, useRef, useState } from 'react';
 import type { NodeId } from '../../../index.js';
 import { toLayoutScroll } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
-import { DragHandle } from '../../dnd/DragHandle.js';
+import { useDragHandle } from '../../dnd/useDragHandle.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
 import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
 import { useChildren } from '../../hooks.js';
@@ -43,6 +43,7 @@ export function PanelShell(props: PanelShellProps) {
     props.hostsLayout ||
     (!live && initialStrategy !== undefined && registry?.has(initialStrategy) === true);
   const ref = useRef<HTMLDivElement | null>(null);
+  const grip = useDragHandle(props.id, { enabled: props.draggable === true });
   const measuresOwnBox = props.scrollRef === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
   const { layout, readBaseLayout } = useDropContainerLayout(
@@ -107,6 +108,7 @@ export function PanelShell(props: PanelShellProps) {
             : panelStyle
         }
         title={props.title}
+        grip={props.draggable ? grip : undefined}
         testId={props['data-testid']}
         innerRef={ref}
         acceptsDrops={props.acceptsDrops}
@@ -115,13 +117,7 @@ export function PanelShell(props: PanelShellProps) {
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
       >
-        <DragHandle
-          nodeId={props.id}
-          ownsChildren={ownsChildren}
-          enabled={props.draggable === true}
-        >
-          {props.children}
-        </DragHandle>
+        {props.children}
         <SplitPreview placements={layout.placements} state={dropPreview} />
         <AffordanceLayer
           render={hostsLayout ? (props.affordances ?? false) : false}

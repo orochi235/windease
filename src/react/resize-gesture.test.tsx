@@ -33,7 +33,7 @@ function renderContainer(resizing: boolean) {
         <ResizeGestureContext.Provider value={resizing}>
           <Container
             parentId={asNodeId('z')}
-            chrome={{}}
+            chrome={() => null}
             viewport={{ w: 200, h: 100 }}
             settleMs={200}
           />
@@ -102,7 +102,7 @@ describe('a seam drag that ends without a pointerup', () => {
         <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
           <Container
             parentId={asNodeId('z')}
-            chrome={{}}
+            chrome={() => null}
             viewport={{ w: 200, h: 100 }}
             settleMs={200}
             affordances

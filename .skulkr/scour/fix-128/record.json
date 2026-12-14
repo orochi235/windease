@@ -1,0 +1,57 @@
+{
+ "run": 128,
+ "areas": [
+  {
+   "area": "react.dnd",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 1,
+   "batches": [
+    {
+     "n": 1,
+     "on": "85827ff8453272f98342ccfef5d7a5045b62b2d7",
+     "defects": [
+      {
+       "id": "D76",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts",
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D76",
+       "verdict": "fixed",
+       "line": "[D76] (scour): fixed f1620f9e9a (guided)",
+       "sha": "f1620f9e9a"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour128-react.dnd-b1",
+     "verify": {
+      "ok": true,
+      "files": 2,
+      "testFiles": {
+       "failed": 0,
+       "passed": 112,
+       "total": 112
+      },
+      "tip": "2fdc4ae17bb0b6cb72df6b59726eface1bd60219"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 2.18465,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "85827ff8453272f98342ccfef5d7a5045b62b2d7",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T21:29:57.203Z"
+}

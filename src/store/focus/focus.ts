@@ -97,7 +97,7 @@ function raiseIn(c: StoreCore, parentId: NodeId, id: NodeId): void {
   const toIndex = next.indexOf(id);
   replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: next }));
   c.publisher.markDirty(parentId, { bypass: true });
-  emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order);
+  emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order, true);
   trace('store', `raise: ${id} in ${parentId} ${fromIndex} → ${toIndex}`);
   scheduleNotify(c);
 }

@@ -39,7 +39,7 @@ function mount(store = makeStore(), strategy = stripStrategy) {
     <Provider store={store}>
       <StrategyRegistryProvider strategies={{ strip: strategy as never }}>
         <GeometryProvider>
-          <Container parentId={asNodeId('z')} chrome={{}} viewport={{ w: 200, h: 100 }} />
+          <Container parentId={asNodeId('z')} chrome={() => null} viewport={{ w: 200, h: 100 }} />
           <Probe
             onSource={(g) => {
               geometry = g;

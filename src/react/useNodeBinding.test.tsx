@@ -241,3 +241,37 @@ describe('useNodeBinding', () => {
     });
   });
 });
+
+it('rehomes only surviving panes when JSX removes an auto-unsplitting nested Zone', () => {
+  const store = setupStore();
+  const root = asNodeId('root');
+  const nested = asNodeId('nested');
+  const destination = asNodeId('destination');
+  const owned = asNodeId('owned');
+  const foreign = asNodeId('foreign');
+  store.registerNode(
+    createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+  );
+  const tree = (shown: boolean) => (
+    <Provider store={store}>
+      {shown && (
+        <Zone id={nested} parentId={root} strategyId="strip" autoUnsplit rehome={destination}>
+          <Panel id={owned} />
+        </Zone>
+      )}
+    </Provider>
+  );
+  const { rerender } = render(tree(true));
+  store.registerNode(createNode({ id: foreign, parentId: nested }));
+  const arrivals: string[] = [];
+  store.events.on('node.moved', ({ id, toParentId }) => {
+    if (toParentId === destination) arrivals.push(id);
+  });
+
+  rerender(tree(false));
+
+  expect(store.getNodeTruth(owned)).toBeUndefined();
+  expect(store.getNodeTruth(nested)).toBeUndefined();
+  expect(store.getNodeTruth(foreign)?.membership?.parentId).toBe(destination);
+  expect(arrivals).toEqual([foreign]);
+});

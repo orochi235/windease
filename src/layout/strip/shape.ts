@@ -3,11 +3,22 @@ import { turnedExtent } from '../turn.js';
 import type { StripConfig } from './config.js';
 import { collapseOf, drawnBox, sane, turnOf } from './extent.js';
 
+/** A declared upright turn retains its intrinsic shape without drawing metadata. */
+function shapeTurn(item: LayoutItem): number | undefined {
+  const upright = item.hints?.turn;
+  return (
+    turnOf(item) ??
+    (collapseOf(item) === undefined && upright !== undefined && upright % 360 === 0
+      ? upright
+      : undefined)
+  );
+}
+
 /** What a child asks for along `axis` — its preferredSize, grown to the box a
  *  turn needs. A turned child reserves the rotated extent on both axes, which
  *  is why the row makes room for a card as it turns rather than after. */
 export function preferredAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {
-  const deg = turnOf(item);
+  const deg = shapeTurn(item);
   const box = deg === undefined ? undefined : drawnBox(item);
   if (box !== undefined && deg !== undefined) {
     const turned = turnedExtent(box.w, box.h, deg);
@@ -36,14 +47,7 @@ export function crossOf(
   if (align === 'stretch') return fill;
 
   let wanted: number | undefined;
-  // A declared upright turn still has the same intrinsic shape at the end
-  // of an animation. Only drawing metadata requires a nonzero rotation.
-  const upright = item.hints?.turn;
-  const deg =
-    turnOf(item) ??
-    (collapseOf(item) === undefined && upright !== undefined && upright % 360 === 0
-      ? upright
-      : undefined);
+  const deg = shapeTurn(item);
   const box = deg === undefined ? undefined : drawnBox(item);
   if (box !== undefined && deg !== undefined) {
     const turned = turnedExtent(box.w, box.h, deg);
@@ -82,8 +86,11 @@ export function zoomedStripRect(item: LayoutItem, rect: Rect): PlacedRect {
   const deg = turnOf(item);
   if (deg === undefined) return rect;
   if (rect.w === 0 || rect.h === 0) return { ...rect, turn: { deg, w: 0, h: 0 } };
-  if (Math.abs(deg % 180) === 90) return { ...rect, turn: { deg, w: rect.h, h: rect.w } };
-  const box = drawnBox(item) ?? rect;
+  const intrinsic = drawnBox(item);
+  if (!intrinsic && Math.abs(deg % 180) === 90) {
+    return { ...rect, turn: { deg, w: rect.h, h: rect.w } };
+  }
+  const box = intrinsic ?? rect;
   const turned = turnedExtent(box.w, box.h, deg);
   const scale = Math.min(rect.w / turned.w, rect.h / turned.h);
   return { ...rect, turn: { deg, w: box.w * scale, h: box.h * scale } };

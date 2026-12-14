@@ -123,25 +123,33 @@ export interface StoreEvents {
 
 type Reordered = StoreEvents['node.reordered'];
 
-// Keep the prior order available to synchronous internal listeners without
+// Keep the reorder context available to synchronous internal listeners without
 // changing the public event payload or retaining historical orders.
-const reorderOrders = new WeakMap<Reordered, readonly NodeId[]>();
+const reorderContext = new WeakMap<
+  Reordered,
+  { previousOrder: readonly NodeId[]; raised: boolean }
+>();
 
 export function emitReordered(
   events: TypedEmitter<StoreEvents>,
   event: Reordered,
   previousOrder: readonly NodeId[],
+  raised = false,
 ): void {
-  reorderOrders.set(event, previousOrder);
+  reorderContext.set(event, { previousOrder, raised });
   try {
     events.emit('node.reordered', event);
   } finally {
-    reorderOrders.delete(event);
+    reorderContext.delete(event);
   }
 }
 
 export function previousOrderOfReorder(event: Reordered): readonly NodeId[] | undefined {
-  return reorderOrders.get(event);
+  return reorderContext.get(event)?.previousOrder;
+}
+
+export function reorderWasRaise(event: Reordered): boolean {
+  return reorderContext.get(event)?.raised ?? false;
 }
 
 /** Track synchronous observer activity without changing the emitter's public interface. */

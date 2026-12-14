@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import type { LayoutResult, LayoutStrategy } from './layout-types.js';
@@ -38,6 +38,20 @@ function host(): { host: ContainerHost; store: Store } {
 const seen = (h: ContainerHost) => h.layout().placements.get(C1)!;
 
 describe('ContainerHost pointer input', () => {
+  it('removes pointer bindings from a host destroyed before attachment', () => {
+    const { store } = host();
+    const h = new ContainerHost(store, Z, REGISTRY, { detached: true });
+    const el = new EventTarget();
+    const added = vi.spyOn(el, 'addEventListener');
+    const removed = vi.spyOn(el, 'removeEventListener');
+    h.observePointer(el as unknown as Element);
+
+    h.destroy();
+    h.destroy();
+
+    expect(added).toHaveBeenCalledTimes(4);
+    expect(removed.mock.calls).toEqual(added.mock.calls.map(([name, handler]) => [name, handler]));
+  });
   it('is absent until something sets it', () => {
     expect(seen(host().host).x).toBe(-1);
   });

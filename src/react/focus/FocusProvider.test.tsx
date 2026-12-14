@@ -43,8 +43,16 @@ function twoZoneTree(store: Store) {
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
         <GeometryProvider>
           <FocusProvider>
-            <Container parentId={asNodeId('z1')} chrome={{}} viewport={{ w: 200, h: 100 }} />
-            <Container parentId={asNodeId('z2')} chrome={{}} viewport={{ w: 200, h: 100 }} />
+            <Container
+              parentId={asNodeId('z1')}
+              chrome={() => null}
+              viewport={{ w: 200, h: 100 }}
+            />
+            <Container
+              parentId={asNodeId('z2')}
+              chrome={() => null}
+              viewport={{ w: 200, h: 100 }}
+            />
             <hr
               data-affordance-hit="test-gutter"
               aria-orientation="horizontal"
@@ -86,7 +94,7 @@ function tree(store: Store) {
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
         <GeometryProvider>
           <FocusProvider>
-            <Container parentId={asNodeId('z')} chrome={{}} viewport={{ w: 200, h: 100 }} />
+            <Container parentId={asNodeId('z')} chrome={() => null} viewport={{ w: 200, h: 100 }} />
           </FocusProvider>
         </GeometryProvider>
       </StrategyRegistryProvider>

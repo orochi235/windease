@@ -35,7 +35,7 @@ function makeStore(hints?: NodeHints, reorder = false): Store {
   return s;
 }
 
-function tree(store: Store, chrome: Chrome = {}) {
+function tree(store: Store, chrome: Chrome = () => null) {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
@@ -53,6 +53,34 @@ const panes = (root: HTMLElement) =>
   Array.from(root.querySelectorAll('[data-node]')).map((el) => el.getAttribute('data-node'));
 
 describe('<Container> — flow mode', () => {
+  it('keeps the pressed pane’s flow slot when focus raises it', () => {
+    const store = makeStore({ render: 'flow' });
+    store.updateContainerConfig(Z, { raise: 'focus' });
+    const { container } = render(tree(store, () => <button type="button">Press</button>));
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const pressed = container.querySelector<HTMLElement>('[data-node="a"]')!;
+    expect(panes(container)).toEqual([a, b]);
+
+    act(() => {
+      store.focusNode(a);
+      store.flushNow();
+    });
+
+    expect(store.getContainerView(Z)?.childOrder).toEqual([b, a]);
+    expect(panes(container)).toEqual([a, b]);
+    expect(container.querySelector('[data-node="a"]')).toBe(pressed);
+    expect(pressed.style.zIndex).toBe('1');
+
+    act(() => {
+      store.reorderInParent(a, 0);
+      store.reorderInParent(a, 1);
+      store.flushNow();
+    });
+
+    expect(panes(container)).toEqual([b, a]);
+  });
+
   it('renders every visible child', () => {
     const { container } = render(tree(makeStore({ render: 'flow' })));
     expect(panes(container)).toEqual(['a', 'b']);

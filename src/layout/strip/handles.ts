@@ -10,6 +10,7 @@ import type {
 import { placementOf } from '../placement-of.js';
 import { DEFAULT_BURY_THRESHOLD, SEAM_SIZE } from '../seam-bury.js';
 import type { StripConfig } from './config.js';
+import { EPS } from './step.js';
 
 /** How far a seam travels before it arms, under either threshold name. */
 const thresholdOf = (cfg: StripConfig) =>
@@ -50,6 +51,7 @@ export function revealHandles(
   placed: LayoutItem[],
   starts: number[],
   end: number,
+  seams: readonly Affordance[] = [],
 ): Affordance[] {
   if (!hidden || hidden.length === 0) return [];
   if (cfg.overshoot !== 'hide' || cfg.resizeMode !== 'neighbor') return [];
@@ -69,7 +71,31 @@ export function revealHandles(
   };
   const slots = hidden.map(slotOf);
   const edge = Math.max(main - padding, end);
-  const thickness = Math.min(SEAM_SIZE, Math.max(0, edge - padding) / hidden.length);
+  const span = axis === 'x' ? 'w' : 'h';
+  const reserved = seams.map(({ rect }) => [rect[axis], rect[axis] + rect[span]] as const);
+  reserved.sort(([a], [b]) => a - b);
+  const gaps: { from: number; to: number }[] = [];
+  let cursor = padding;
+  for (const [from, to] of reserved) {
+    if (from > cursor) gaps.push({ from: cursor, to: Math.min(from, edge) });
+    cursor = Math.max(cursor, to);
+    if (cursor >= edge) break;
+  }
+  if (cursor < edge) gaps.push({ from: cursor, to: edge });
+  if (gaps.length === 0) return [];
+  let thickness = Math.min(SEAM_SIZE, Math.max(0, edge - padding) / hidden.length);
+  const fits = (size: number) =>
+    gaps.reduce((n, { from, to }) => n + Math.floor((to - from + EPS) / size), 0) >= hidden.length;
+  if (!fits(thickness)) {
+    let low = 0;
+    let high = thickness;
+    for (let i = 0; i < 24; i++) {
+      const mid = (low + high) / 2;
+      if (fits(mid)) low = mid;
+      else high = mid;
+    }
+    thickness = low;
+  }
   const positions = hidden.map((h, i) => {
     const slot = slots[i]!;
     const peers = slots.filter((s) => s === slot).length;
@@ -89,17 +115,22 @@ export function revealHandles(
     return { h, at, direction };
   });
 
-  // Pack in visual order so handles belonging to nearby slots cannot share
-  // the same hit area. Move a trailing cluster left only if it runs out of room.
+  // Pack in visual order between the existing seams. A cluster near the
+  // trailing edge can move left if its preferred positions run out of room.
   const ordered = [...positions].sort((a, b) => a.at - b.at);
   let available = padding;
   for (const position of ordered) {
-    position.at = Math.max(position.at, available);
+    const preferred = Math.max(position.at, available);
+    const gap = gaps.find(({ from, to }) => Math.max(preferred, from) + thickness <= to + EPS);
+    position.at = gap ? Math.max(preferred, gap.from) : preferred;
     available = position.at + thickness;
   }
   available = edge;
+  const reversedGaps = [...gaps].reverse();
   for (const position of ordered.reverse()) {
-    position.at = Math.min(position.at, available - thickness);
+    const latest = Math.min(position.at, available - thickness);
+    const gap = reversedGaps.find(({ from, to }) => Math.min(latest, to - thickness) >= from - EPS);
+    position.at = gap ? Math.min(latest, gap.to - thickness) : latest;
     available = position.at;
   }
 

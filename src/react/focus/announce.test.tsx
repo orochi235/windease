@@ -38,7 +38,9 @@ function tree(store: Store, focus: ReactNode) {
   );
 }
 
-const zone = <Container parentId={asNodeId('z')} chrome={{}} viewport={{ w: 200, h: 100 }} />;
+const zone = (
+  <Container parentId={asNodeId('z')} chrome={() => null} viewport={{ w: 200, h: 100 }} />
+);
 
 function liveRegion(container: HTMLElement): HTMLElement | null {
   return container.querySelector('.windease-live-region');
@@ -83,7 +85,7 @@ describe('FocusProvider announcements', () => {
       tree(
         store,
         <FocusProvider announce={false}>
-          <Container parentId={asNodeId('z')} chrome={{}} viewport={{ w: 200, h: 100 }} />
+          <Container parentId={asNodeId('z')} chrome={() => null} viewport={{ w: 200, h: 100 }} />
         </FocusProvider>,
       ),
     );

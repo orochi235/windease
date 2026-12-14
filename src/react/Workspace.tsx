@@ -23,7 +23,12 @@ import {
   type WorkspaceLayout,
   type WorkspaceSeam,
 } from '../index.js';
-import { contentRectMapper } from '../view-dom.js';
+import {
+  contentRectMapper,
+  elementScale,
+  layoutContentPointIn,
+  layoutOrigin,
+} from '../view-dom.js';
 import { canCommitWorkspaceReveal } from '../workspace.js';
 import { buryArmed } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
@@ -32,12 +37,14 @@ import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
 
 type Register = (id: NodeId, el: HTMLElement | null) => void;
+type ZoomFrame = { id: NodeId; x: number; y: number; w: number; h: number };
 
 const RegisterContext = createContext<Register | null>(null);
 const LayoutContext = createContext<{
   layout: WorkspaceLayout;
   armedId: NodeId | null;
   zoomHeight: number | undefined;
+  zoomFrame: ZoomFrame | undefined;
 } | null>(null);
 
 const NO_SEAMS: readonly WorkspaceSeam[] = [];
@@ -75,6 +82,29 @@ const ZOOM_BOX_STYLES = new Set([
   'maxBlockSize',
   'maxInlineSize',
 ]);
+
+/** Resolve the workspace's padding box in the zoomed root's containing block. */
+function measureZoomFrame(
+  wrapper: HTMLElement,
+  root: HTMLElement,
+  id: NodeId,
+): ZoomFrame | undefined {
+  const containing = root.offsetParent;
+  if (!containing) return undefined;
+  const scale = elementScale(wrapper);
+  const target = elementScale(containing);
+  const origin = layoutOrigin(wrapper.getBoundingClientRect(), scale);
+  const w = wrapper.clientWidth * scale.x;
+  const h = wrapper.clientHeight * scale.y;
+  const offset = layoutContentPointIn(
+    {
+      x: origin.x + wrapper.clientLeft * scale.x + (scale.x * target.x < 0 ? w : 0),
+      y: origin.y + wrapper.clientTop * scale.y + (scale.y * target.y < 0 ? h : 0),
+    },
+    containing,
+  );
+  return { id, ...offset, w: Math.abs(w / target.x), h: Math.abs(h / target.y) };
+}
 
 /** Props for {@link Workspace}. */
 export interface WorkspaceProps {
@@ -180,6 +210,7 @@ export function Workspace({
   const [rects, setRects] = useState<ReadonlyMap<NodeId, Rect>>(() => new Map());
   const [dragging, setDragging] = useState(false);
   const [zoomHeight, setZoomHeight] = useState<number>();
+  const [zoomFrame, setZoomFrame] = useState<ZoomFrame>();
   const [armedId, setArmedId] = useState<NodeId | null>(null);
   const unzoomedSize = useRef<Size | null>(null);
 
@@ -226,7 +257,8 @@ export function Workspace({
     () => arrangeWorkspace(input),
     [store, roots, seams, rects, zoom, seamSize, buryThreshold, key],
   );
-  const zoomed = [...layout.roots.values()].some((root) => root.state === 'zoomed');
+  const zoomId = [...layout.roots].find(([, root]) => root.state === 'zoomed')?.[0];
+  const zoomed = zoomId !== undefined;
   useLayoutEffect(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper || zoomed) return;
@@ -266,11 +298,23 @@ export function Workspace({
     // Match the live padding box. A size-contained auto-height workspace can
     // resolve its intrinsic height after sizing an absolutely positioned root.
     setZoomHeight(zoomed ? wrapper.clientHeight : undefined);
+    const root = zoomId === undefined ? undefined : els.get(zoomId);
+    const frame =
+      root && zoomId !== undefined ? measureZoomFrame(wrapper, root, zoomId) : undefined;
+    setZoomFrame((prev) =>
+      frame?.id === prev?.id &&
+      frame?.x === prev?.x &&
+      frame?.y === prev?.y &&
+      frame?.w === prev?.w &&
+      frame?.h === prev?.h
+        ? prev
+        : frame,
+    );
     setRects((prev) => {
       const next = measure(wrapper, els);
       return sameRects(prev, next) ? prev : next;
     });
-  }, [els, zoomed]);
+  }, [els, zoomId, zoomed]);
 
   // Every commit: a root moved by a sibling's new size reports no resize of
   // its own. The equality check is what stops this from looping.
@@ -287,8 +331,10 @@ export function Workspace({
     const ro = new ResizeObserver(remeasure);
     if (wrapperRef.current) ro.observe(wrapperRef.current);
     for (const el of els.values()) ro.observe(el, { box: 'border-box' });
+    const containing = zoomId === undefined ? undefined : els.get(zoomId)?.offsetParent;
+    if (containing && containing !== wrapperRef.current) ro.observe(containing);
     return () => ro.disconnect();
-  }, [els, remeasure]);
+  }, [els, remeasure, zoomId]);
 
   const dispatch = useCallback(
     (event: LayoutEvent, written?: Set<NodeId>) =>
@@ -303,7 +349,10 @@ export function Workspace({
       held !== undefined && id !== undefined && canCommitWorkspaceReveal(latest.current, held, id)
     );
   }, []);
-  const shared = useMemo(() => ({ layout, armedId, zoomHeight }), [layout, armedId, zoomHeight]);
+  const shared = useMemo(
+    () => ({ layout, armedId, zoomHeight, zoomFrame }),
+    [layout, armedId, zoomHeight, zoomFrame],
+  );
   const held = zoomed ? unzoomedSize.current : null;
   // The absolute zoomed root has no intrinsic footprint. Keep the last one
   // as an intrinsic size so explicit or responsive CSS can still size the box.
@@ -380,6 +429,7 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
   const arranged = shared.layout.roots.get(id);
   const state = arranged?.state ?? (hidden ? 'hidden' : 'placed');
   const size = state === 'placed' ? arranged?.size : undefined;
+  const frame = shared.zoomFrame?.id === id ? shared.zoomFrame : undefined;
   const sized: CSSProperties =
     state === 'zoomed'
       ? {
@@ -390,6 +440,16 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
           ),
           margin: 0,
           height: shared.zoomHeight,
+          ...(frame
+            ? {
+                left: frame.x,
+                top: frame.y,
+                right: 'auto',
+                bottom: 'auto',
+                width: frame.w,
+                height: frame.h,
+              }
+            : {}),
           boxSizing: 'border-box',
         }
       : { ...style };

@@ -138,6 +138,7 @@ export function ZoneShell(props: ZoneShellProps) {
   const imperativeOrder = useRef(new Map<NodeId, number>());
   const renderedImperative = useRef(new Set<NodeId>());
   const mayPlaceImperative = placesChildren && layout.mode === 'placed';
+  const flow = layout.mode === 'flow';
   const imperativeChildren = useMemo(() => {
     const seen = imperativeOrder.current;
     return allChildren
@@ -149,15 +150,17 @@ export function ZoneShell(props: ZoneShellProps) {
   }, [imperativeChildren]);
   useLayoutEffect(() => {
     renderedImperative.current = new Set(
-      mayPlaceImperative && renderImperative
+      (flow || mayPlaceImperative) && renderImperative
         ? imperativeChildren
             .filter(
-              (node) => layout.placements.has(node.id) || renderedImperative.current.has(node.id),
+              (node) =>
+                renderedImperative.current.has(node.id) ||
+                (flow ? node.lifecycle.state === 'visible' : layout.placements.has(node.id)),
             )
             .map((node) => node.id)
         : [],
     );
-  }, [imperativeChildren, layout.placements, mayPlaceImperative, renderImperative]);
+  }, [flow, imperativeChildren, layout.placements, mayPlaceImperative, renderImperative]);
   const placements = useMemo(() => {
     if (renderImperative) return layout.placements;
     const result = new Map(layout.placements);
@@ -169,13 +172,14 @@ export function ZoneShell(props: ZoneShellProps) {
   const focusedId = useFocusedNode()?.id;
   const rovingId = focusBinding?.entryId === undefined ? focusedId : focusBinding.entryId;
   const imperativeRenders = useMemo(() => {
-    if (!renderImperative || !mayPlaceImperative) return null;
+    if (!renderImperative || (!mayPlaceImperative && !flow)) return null;
     const out: ReactNode[] = [];
     for (const node of imperativeChildren) {
       const rect = layout.placements.get(node.id);
       const sizing = node.hints?.sizing;
-      const measureUnplaced = !rect && sizing !== undefined && node.lifecycle.state === 'visible';
-      const hidden = !rect && !measureUnplaced;
+      const visible = node.lifecycle.state === 'visible';
+      const measureUnplaced = !flow && !rect && sizing !== undefined && visible;
+      const hidden = flow ? !visible : !rect && !measureUnplaced;
       if (hidden && !renderedImperative.current.has(node.id)) continue;
       out.push(
         <AbsoluteWrapper
@@ -184,6 +188,7 @@ export function ZoneShell(props: ZoneShellProps) {
           selfId={node.id}
           parentId={props.id}
           nodeId={node.id}
+          flowOrder={flowOrder?.get(node.id)}
           previewSource={layoutInfo.previewSourceId === node.id}
           armed={buryArmedId === node.id}
           hidden={hidden}
@@ -209,6 +214,8 @@ export function ZoneShell(props: ZoneShellProps) {
     return out;
   }, [
     renderImperative,
+    flow,
+    flowOrder,
     mayPlaceImperative,
     imperativeChildren,
     layout.placements,
