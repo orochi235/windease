@@ -3,13 +3,20 @@ import { layoutContentPointIn } from '../view-dom.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, NO_SCROLL } from './state.js';
 
+interface NaturalTarget {
+  key: string;
+  chrome?: Element | undefined;
+  content?: { w: number; h: number };
+  disconnectChrome?: () => void;
+}
+
 /** The DOM adapter's own state: observers and listener teardowns. The core
  *  `HostState` sees only the release it registers per measured child. */
 export interface DomBindings {
   observer: ResizeObserver | null;
   naturalObserver: ResizeObserver | null;
   /** Which child key each observed element measures. */
-  readonly naturalTargets: Map<Element, { key: string; chrome: Element | undefined }>;
+  readonly naturalTargets: Map<Element, NaturalTarget>;
   scrollTeardown: (() => void) | null;
   pointerTeardown: (() => void) | null;
 }
@@ -39,6 +46,32 @@ export function observe(s: HostState, dom: DomBindings, el: Element): () => void
   };
 }
 
+function reportNatural(s: HostState, owner: NaturalTarget): void {
+  if (!owner.content) return;
+  const shell = owner.chrome;
+  const style = shell?.ownerDocument.defaultView?.getComputedStyle(shell);
+  const extent = (...sides: (string | undefined)[]) =>
+    sides.reduce<number>((sum, side) => sum + (Number.parseFloat(side ?? '') || 0), 0);
+  writeNatural(s, owner.key, {
+    w:
+      owner.content.w +
+      extent(
+        style?.borderLeftWidth,
+        style?.borderRightWidth,
+        style?.paddingLeft,
+        style?.paddingRight,
+      ),
+    h:
+      owner.content.h +
+      extent(
+        style?.borderTopWidth,
+        style?.borderBottomWidth,
+        style?.paddingTop,
+        style?.paddingBottom,
+      ),
+  });
+}
+
 export function observeNatural(
   s: HostState,
   dom: DomBindings,
@@ -55,39 +88,34 @@ export function observeNatural(
     for (const entry of entries) {
       const owner = dom.naturalTargets.get(entry.target);
       if (owner === undefined) continue;
-      const r = entry.contentRect;
-      const shell = owner.chrome;
-      const style = shell?.ownerDocument.defaultView?.getComputedStyle(shell);
-      const extent = (...sides: (string | undefined)[]) =>
-        sides.reduce<number>((sum, side) => sum + (Number.parseFloat(side ?? '') || 0), 0);
-      writeNatural(s, owner.key, {
-        w:
-          r.width +
-          extent(
-            style?.borderLeftWidth,
-            style?.borderRightWidth,
-            style?.paddingLeft,
-            style?.paddingRight,
-          ),
-        h:
-          r.height +
-          extent(
-            style?.borderTopWidth,
-            style?.borderBottomWidth,
-            style?.paddingTop,
-            style?.paddingBottom,
-          ),
-      });
+      owner.content = { w: entry.contentRect.width, h: entry.contentRect.height };
+      reportNatural(s, owner);
     }
   });
   const previous = dom.naturalTargets.get(el)?.key;
   if (previous !== undefined && previous !== key) forgetNatural(s, previous);
   if (s.naturalReleases.has(key)) forgetNatural(s, key);
+  const owner: NaturalTarget = { key, chrome };
   const release = () => {
+    owner.disconnectChrome?.();
     dom.naturalTargets.delete(el);
     dom.naturalObserver?.unobserve(el);
   };
-  dom.naturalTargets.set(el, { key, chrome });
+  dom.naturalTargets.set(el, owner);
+  if (chrome && chrome !== el) {
+    const reportChrome = () => {
+      if (dom.naturalTargets.get(el) === owner) reportNatural(s, owner);
+    };
+    const resize = new ResizeObserver(reportChrome);
+    resize.observe(chrome);
+    const win = chrome.ownerDocument.defaultView;
+    const mutation = win?.MutationObserver ? new win.MutationObserver(reportChrome) : undefined;
+    mutation?.observe(chrome, { attributes: true, attributeFilter: ['class', 'style'] });
+    owner.disconnectChrome = () => {
+      resize.disconnect();
+      mutation?.disconnect();
+    };
+  }
   s.naturalReleases.set(key, release);
   dom.naturalObserver.observe(el);
   return () => {
@@ -155,5 +183,6 @@ export function destroyDom(dom: DomBindings): void {
   dom.naturalObserver = null;
   dom.scrollTeardown?.();
   dom.pointerTeardown?.();
+  for (const owner of dom.naturalTargets.values()) owner.disconnectChrome?.();
   dom.naturalTargets.clear();
 }

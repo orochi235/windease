@@ -1,11 +1,4 @@
-import {
-  type RefObject,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-} from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import {
   IDENTITY_VIEW,
   type NodeId,
@@ -20,22 +13,15 @@ import {
 import { elementTransform, transformedBounds } from '../../view-dom.js';
 import { useNode } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
+import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { useGeometryRegistry } from './useGeometrySource.js';
 
-/** Rounding one of `rect` / `scroll` and not the other — zoom, fractional DPR —
- *  moves a document coordinate by up to half a pixel, which is half of
- *  `MIN_NAVIGABLE_PX` and so cannot change what navigation picks. */
-const ORIGIN_EPSILON_PX = 0.5;
 const NO_SUBSCRIPTION = () => () => {};
+const NO_PUBLICATION = () => {};
 
-function sameOrigin(a: Rect, b: Rect): boolean {
-  return (
-    Math.abs(a.x - b.x) <= ORIGIN_EPSILON_PX &&
-    Math.abs(a.y - b.y) <= ORIGIN_EPSILON_PX &&
-    Math.abs(a.w - b.w) <= ORIGIN_EPSILON_PX &&
-    Math.abs(a.h - b.h) <= ORIGIN_EPSILON_PX
-  );
+function sameRect(a: Rect, b: Rect): boolean {
+  return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 }
 
 /** The part of a `useContainerLayout` result this hook reads. */
@@ -68,9 +54,10 @@ export function usePublishGeometry(
 ): void {
   const registry = useGeometryRegistry();
   const node = useNode(nodeId);
+  const store = useStore();
   const { mode: parentMode } = useLayoutContext();
   const getOrigin = () => (enabled ? registry?.rects.get(String(nodeId)) : undefined);
-  const selfRect = useSyncExternalStore(
+  useSyncExternalStore(
     enabled ? (registry?.subscribe ?? NO_SUBSCRIPTION) : NO_SUBSCRIPTION,
     getOrigin,
     getOrigin,
@@ -80,40 +67,7 @@ export function usePublishGeometry(
   // Guarding against the registry instead would let two containers sharing one
   // id answer each other's writes forever.
   const written = useRef<Rect | null>(null);
-  const rootBox = useRef<DOMRect | null>(null);
-
-  const measureRoot = useCallback(() => {
-    if (!enabled || !isRoot || !registry) return;
-    const el = elementRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    rootBox.current = r;
-    const win = el.ownerDocument.defaultView;
-    const next = {
-      x: r.x + (win?.scrollX ?? 0),
-      y: r.y + (win?.scrollY ?? 0),
-      z: 0,
-      w: r.width,
-      h: r.height,
-    };
-    const key = String(nodeId);
-    const prev = written.current;
-    const live = registry.rects.get(key);
-    if (live !== undefined && prev && sameOrigin(prev, next)) return;
-    if (live !== undefined && live !== prev) {
-      trace('zone', `root origin: ${key} (overwriting another container's rect)`);
-    }
-    written.current = next;
-    registry.rects.set(key, next);
-    trace('zone', `root origin: ${key} at ${next.x},${next.y} ${next.w}x${next.h}`);
-    registry.commit();
-  }, [enabled, isRoot, registry, nodeId, elementRef]);
-
-  // Every commit: a class toggle can move a root without resizing anything,
-  // which no observer reports.
-  useEffect(() => {
-    measureRoot();
-  });
+  const publish = useRef(NO_PUBLICATION);
 
   // Capture phase so a scroll in any ancestor scroller re-measures, not just
   // the page. Coalesced to one measurement per frame: a scroll burst would
@@ -126,13 +80,13 @@ export function usePublishGeometry(
       let frame: number | null = null;
       const onViewportChange = () => {
         if (!win.requestAnimationFrame) {
-          measureRoot();
+          publish.current();
           return;
         }
         if (frame !== null) return;
         frame = win.requestAnimationFrame(() => {
           frame = null;
-          measureRoot();
+          publish.current();
         });
       };
       win.addEventListener('resize', onViewportChange, { passive: true });
@@ -146,7 +100,7 @@ export function usePublishGeometry(
         if (frame !== null) win.cancelAnimationFrame(frame);
       };
     };
-  }, [isRoot, measureRoot]);
+  }, [isRoot]);
   useElementBinding(elementRef, observeRoot);
 
   useEffect(() => {
@@ -158,7 +112,6 @@ export function usePublishGeometry(
         registry.commit();
       }
       written.current = null;
-      rootBox.current = null;
     };
   }, [enabled, isRoot, registry, nodeId]);
 
@@ -166,68 +119,107 @@ export function usePublishGeometry(
   useEffect(() => {
     if (!enabled || !registry) return;
     return () => {
+      publish.current = NO_PUBLICATION;
+      let changed = false;
       for (const [key, rect] of childrenWritten.current) {
-        if (registry.rects.get(key) === rect) registry.rects.delete(key);
+        if (registry.rects.get(key) === rect) {
+          registry.rects.delete(key);
+          changed = true;
+        }
       }
       childrenWritten.current.clear();
-      registry.commit();
+      if (changed) registry.commit();
     };
   }, [enabled, registry]);
 
   useEffect(() => {
     if (!enabled || !registry) return;
-    const el = elementRef.current;
-    const win = el?.ownerDocument.defaultView;
-    const view = layout.view ?? IDENTITY_VIEW;
-    const measured = (isRoot ? rootBox.current : undefined) ?? el?.getBoundingClientRect();
-    const project = el ? elementTransform(el, measured) : { a: 1, b: 0, c: 0, d: 1, x: 0, y: 0 };
-    const placedByParent = !isRoot && parentMode === 'placed';
-    const scroller = scrollRef?.current;
-    const measuredScroll = el && scroller && scroller !== el && scroller.contains(el);
-    const addScroll = measuredScroll ? 0 : 1 / view.scale;
-    const style = el && win?.getComputedStyle(el);
-    const left = Number.parseFloat(style?.borderLeftWidth ?? '') || 0;
-    const top = Number.parseFloat(style?.borderTopWidth ?? '') || 0;
-    const slot =
-      placedByParent && el
-        ? el.parentElement?.closest(
-            `[data-placement-box="${CSS.escape(nodeId)}"], [data-node="${CSS.escape(nodeId)}"]`,
-          )
-        : undefined;
-    const placedBox = slot?.getBoundingClientRect();
-    // A measured origin already contains the view and any scroll above the
-    // shell. An origin provided by a placing parent can be ahead of a CSS
-    // transition; keep its slot position and add the shell's actual inset.
-    let originX = (selfRect?.x ?? 0) + (placedByParent ? (view.x * project.a) / view.scale : 0);
-    let originY = (selfRect?.y ?? 0) + (placedByParent ? (view.y * project.d) / view.scale : 0);
-    if (measured && (measured.width > 0 || measured.height > 0)) {
-      const followSlot = selfRect && placedBox && (placedBox.width > 0 || placedBox.height > 0);
-      originX = project.x + (followSlot ? selfRect.x - placedBox.x : (win?.scrollX ?? 0));
-      originY = project.y + (followSlot ? selfRect.y - placedBox.y : (win?.scrollY ?? 0));
-    }
-    const localX = left - layout.scroll.x * addScroll;
-    const localY = top - layout.scroll.y * addScroll;
-    const held = toLayoutScroll(layout.scroll, view);
-    const owned = new Map<string, Rect>();
-    if (!placedByParent || selfRect) {
-      for (const [cid, placed] of layout.placements) {
-        const r = stuckRect(placed, layout.sticky?.get(cid), held, layout.viewport);
-        const p = transformedBounds(project, { ...r, x: r.x + localX, y: r.y + localY });
-        const key = String(cid);
-        const next = { ...p, x: originX + p.x, y: originY + p.y, z: 0 };
-        const previous = childrenWritten.current.get(key);
-        if (previous && registry.rects.has(key) && sameOrigin(previous, next)) {
-          owned.set(key, previous);
-        } else {
-          owned.set(key, next);
+    publish.current = () => {
+      const el = elementRef.current;
+      const win = el?.ownerDocument.defaultView;
+      const view = layout.view ?? IDENTITY_VIEW;
+      const measured = el?.getBoundingClientRect();
+      let changed = false;
+      if (isRoot && measured) {
+        const next = {
+          x: measured.x + (win?.scrollX ?? 0),
+          y: measured.y + (win?.scrollY ?? 0),
+          z: 0,
+          w: measured.width,
+          h: measured.height,
+        };
+        const key = String(nodeId);
+        const previous = written.current;
+        const live = registry.rects.get(key);
+        if (!live || !previous || !sameRect(previous, next)) {
+          if (live && live !== previous) {
+            trace('zone', `root origin: ${key} (overwriting another container's rect)`);
+          }
+          written.current = next;
           registry.rects.set(key, next);
+          trace('zone', `root origin: ${key} at ${next.x},${next.y} ${next.w}x${next.h}`);
+          changed = true;
         }
       }
-    }
-    for (const [key, old] of childrenWritten.current) {
-      if (!owned.has(key) && registry.rects.get(key) === old) registry.rects.delete(key);
-    }
-    childrenWritten.current = owned;
-    registry.commit();
+      const selfRect = getOrigin();
+      const project = el ? elementTransform(el, measured) : { a: 1, b: 0, c: 0, d: 1, x: 0, y: 0 };
+      const placedByParent = !isRoot && parentMode === 'placed';
+      const scroller = scrollRef?.current;
+      const measuredScroll = el && scroller && scroller !== el && scroller.contains(el);
+      const addScroll = measuredScroll ? 0 : 1 / view.scale;
+      const style = el && win?.getComputedStyle(el);
+      const left = Number.parseFloat(style?.borderLeftWidth ?? '') || 0;
+      const top = Number.parseFloat(style?.borderTopWidth ?? '') || 0;
+      const slot =
+        placedByParent && el
+          ? el.parentElement?.closest(
+              `[data-placement-box="${CSS.escape(nodeId)}"], [data-node="${CSS.escape(nodeId)}"]`,
+            )
+          : undefined;
+      const placedBox = slot?.getBoundingClientRect();
+      // A measured origin already contains the view and any scroll above the
+      // shell. An origin provided by a placing parent can be ahead of a CSS
+      // transition; keep its slot position and add the shell's actual inset.
+      let originX = (selfRect?.x ?? 0) + (placedByParent ? (view.x * project.a) / view.scale : 0);
+      let originY = (selfRect?.y ?? 0) + (placedByParent ? (view.y * project.d) / view.scale : 0);
+      if (measured && (measured.width > 0 || measured.height > 0)) {
+        const followSlot = selfRect && placedBox && (placedBox.width > 0 || placedBox.height > 0);
+        originX = project.x + (followSlot ? selfRect.x - placedBox.x : (win?.scrollX ?? 0));
+        originY = project.y + (followSlot ? selfRect.y - placedBox.y : (win?.scrollY ?? 0));
+      }
+      const localX = left - layout.scroll.x * addScroll;
+      const localY = top - layout.scroll.y * addScroll;
+      const held = toLayoutScroll(layout.scroll, view);
+      const owned = new Map<string, Rect>();
+      if (!placedByParent || selfRect) {
+        for (const [cid, placed] of layout.placements) {
+          // A foreign preview never owns the pane's live geometry.
+          if (store.getNodeTruth(cid)?.membership?.parentId !== nodeId) continue;
+          const r = stuckRect(placed, layout.sticky?.get(cid), held, layout.viewport);
+          const p = transformedBounds(project, { ...r, x: r.x + localX, y: r.y + localY });
+          const key = String(cid);
+          const next = { ...p, x: originX + p.x, y: originY + p.y, z: 0 };
+          const previous = childrenWritten.current.get(key);
+          if (previous && registry.rects.has(key) && sameRect(previous, next)) {
+            owned.set(key, previous);
+          } else {
+            owned.set(key, next);
+            registry.rects.set(key, next);
+            changed = true;
+          }
+        }
+      }
+      for (const [key, old] of childrenWritten.current) {
+        if (!owned.has(key) && registry.rects.get(key) === old) {
+          registry.rects.delete(key);
+          changed = true;
+        }
+      }
+      childrenWritten.current = owned;
+      if (changed) registry.commit();
+    };
+    // Recompute the child projection even when the root border box is
+    // unchanged. CSS can change its border inset without moving the box.
+    publish.current();
   });
 }

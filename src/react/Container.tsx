@@ -389,7 +389,12 @@ function StoreContainer({
   const effectiveFit = viewport ? fit : undefined;
   useViewBinding(layout.setView, view, effectiveFit, frameRef, viewport);
 
-  usePublishGeometry(parentId, ref, layout, scrollRef);
+  usePublishGeometry(
+    parentId,
+    ref,
+    chrome === undefined ? { ...layout, placements: new Map() } : layout,
+    scrollRef,
+  );
 
   const isFlow = layout.mode === 'flow';
   const parentLayout = useLayoutContext();
