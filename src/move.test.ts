@@ -129,6 +129,30 @@ describe('resolveMove — across parents', () => {
     expect(order(store, 'z2')).toEqual(['b', 'c', 'd']);
   });
 
+  it('rechecks the same acceptance policy before applying a transfer', () => {
+    const { store, geometry } = twoZones();
+    let capacity = 3;
+    const acceptPolicyFor =
+      (parentId: NodeId) =>
+      ({ items }: { items: unknown[] }) =>
+        parentId === id('z2') && items.length > capacity ? false : undefined;
+    const input = { store, from: id('b'), direction: 'right' as const, geometry, acceptPolicyFor };
+    const plan = resolveMove(input);
+    expect(plan?.kind).toBe('reparent');
+    if (!plan) throw new Error('Expected a valid transfer before the cap changed');
+
+    capacity = 2;
+    expect(resolveMove(input)).toBeNull();
+    applyMove(store, plan, { acceptPolicyFor });
+    expect(order(store, 'z2')).toEqual(['c', 'd']);
+  });
+
+  it('honors declarative target capacity even without a controller', () => {
+    const { store, geometry } = twoZones();
+    store.updateContainerConfig(id('z2'), { accepts: { max: 2 } });
+    expect(resolveMove({ store, from: id('b'), direction: 'right', geometry })).toBeNull();
+  });
+
   it('a reparent is one undo step', () => {
     const { store, geometry } = twoZones();
     const seen: string[] = [];

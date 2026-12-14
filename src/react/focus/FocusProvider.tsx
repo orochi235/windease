@@ -18,6 +18,7 @@ import {
   resolveMove,
   resolveNavigation,
 } from '../../index.js';
+import { DragContext } from '../dnd/DragProvider.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
 import { createDomFocusAdapter, focusWrapper } from './domFocusAdapter.js';
@@ -62,6 +63,7 @@ export interface FocusProviderProps {
  */
 export function FocusProvider({ children, announce = true }: FocusProviderProps) {
   const store = useStore();
+  const drag = useContext(DragContext);
   const applying = useRef(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [entryId, setEntryId] = useState<NodeId | null>(null);
@@ -265,10 +267,16 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       // the same arrow would have moved the caret to, in its own parent or in
       // whichever container that node lives in.
       if (onWrapper && arrow && e.shiftKey) {
-        const plan = resolveMove({ store, from, direction: arrow, geometry, strategies });
+        const acceptance = {
+          strategies,
+          ...(drag
+            ? { acceptPolicyFor: (parentId: NodeId) => drag.acceptPolicyFor(parentId) }
+            : {}),
+        };
+        const plan = resolveMove({ store, from, direction: arrow, geometry, ...acceptance });
         if (!plan) return;
         e.preventDefault();
-        applyMove(store, plan);
+        applyMove(store, plan, acceptance);
         return;
       }
 
@@ -293,7 +301,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     };
     el.addEventListener('keydown', onKeyDown);
     return () => el.removeEventListener('keydown', onKeyDown);
-  }, [store, geometry, strategies]);
+  }, [store, geometry, strategies, drag]);
 
   return (
     <FocusBindingContext.Provider value={binding}>

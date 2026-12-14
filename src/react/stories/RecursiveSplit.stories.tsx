@@ -62,7 +62,17 @@ export const SplitResize: Story = () => {
   // Dev scaffolding for the e2e suite: the snapshot round-trip has to be
   // driven from the page to observe what the DOM does with it.
   useEffect(() => {
-    Object.assign(window, { __store: store, __windease: { serialize, deserialize } });
+    const debug = window as Window & {
+      __store?: Store;
+      __windease?: { serialize: typeof serialize; deserialize: typeof deserialize };
+    };
+    const api = { serialize, deserialize };
+    debug.__store = store;
+    debug.__windease = api;
+    return () => {
+      if (debug.__store === store) delete debug.__store;
+      if (debug.__windease === api) delete debug.__windease;
+    };
   }, [store]);
 
   const chrome: ChromeMap = useMemo(

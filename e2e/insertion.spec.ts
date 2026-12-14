@@ -22,22 +22,25 @@ function orderIn(page: import('@playwright/test').Page, containerId: string) {
 test.describe('drop insertion index', () => {
   test('a drop aimed at index 0 is routed around the pinned head', async ({ page }) => {
     await openStory(page, STORY);
-    expect(await orderIn(page, 'main')).toEqual(['main-controls', 'panel-1', 'panel-2']);
+    await page.getByRole('button', { name: '+ Panel → Main' }).click();
+    const firstPanel = page.locator('[data-node="panel-1"]');
+    await firstPanel.getByTitle('Pin', { exact: true }).click();
+    await expect(firstPanel.getByTitle('Unpin', { exact: true })).toBeVisible();
+    await expect.poll(() => orderIn(page, 'main')).toEqual(['panel-1', 'panel-2', 'panel-3']);
 
     const handle = centerOf(
-      await settledBox(page.locator('[data-windease-drag-handle="panel-2"]')),
+      await settledBox(page.locator('[data-windease-drag-handle="panel-3"]')),
     );
-    const first = await settledBox(page.locator('[data-node="main-controls"]'));
+    const first = await settledBox(firstPanel);
 
     await page.mouse.move(handle.x, handle.y);
     await page.mouse.down();
-    // Above the first cell's midpoint, which the controller resolves to
-    // insertIndex 0 — but `main-controls` is pinned there, so the pin holds
-    // its slot and the incoming node takes the next one.
+    // A drop above the first cell's midpoint asks for index 0. The pinned
+    // panel keeps that slot, so the dragged panel takes the one after it.
     await page.mouse.move(first.x + 8, first.y + 8, { steps: 15 });
     await page.mouse.up();
 
-    await expect.poll(() => orderIn(page, 'main')).toEqual(['main-controls', 'panel-2', 'panel-1']);
+    await expect.poll(() => orderIn(page, 'main')).toEqual(['panel-1', 'panel-3', 'panel-2']);
   });
 
   test('dragging a panel into another zone lands it there', async ({ page }) => {

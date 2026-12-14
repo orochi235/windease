@@ -71,6 +71,8 @@ section below.
   gesture-owned keys, and a partial child sort keeps omitted children in
   store order. Failed pixel-ratio subscriptions release their listeners.
 
+- Keyboard transfers between panes check the destination's drop capacity and
+  acceptance policies before moving a pane.
 
 - Desktop restores zoomed windows under the original grip and respects
   single-axis dragging. Zoom and resize leave controls reachable at small

@@ -2,7 +2,16 @@ export default { title: 'Playground' };
 
 import type { Story } from '@ladle/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { asNodeId, createNode, gridStrategy, Store, stripStrategy } from '../../index.js';
+import {
+  asNodeId,
+  createNode,
+  gridStrategy,
+  type Node,
+  type NodeId,
+  Store,
+  serialize,
+  stripStrategy,
+} from '../../index.js';
 import {
   type ChromeMap,
   Container,
@@ -13,6 +22,7 @@ import {
   GeometryProvider,
   Provider,
   StrategyRegistryProvider,
+  useNodeSelector,
 } from '../index.js';
 import './windease.css';
 import './playground.css';
@@ -60,6 +70,9 @@ function makeStore(): Store {
   s.ensureContainer(DOCK, 'strip', { axis: 'x', gap: 6, padding: 6, fill: true });
   s.setMeta(DOCK, { title: 'Dock' });
 
+  s.setLock(ROOT, { accept: true });
+  s.setLock(MAIN_DOCK_GROUP, { accept: true });
+
   // Seed content.
   const seed = (
     id: string,
@@ -83,51 +96,87 @@ function makeStore(): Store {
     );
     s.showNode(nid);
   };
-  // Locked control widgets — pinned to the head of their zones, render the
-  // ZoneControls UI via chrome, and cannot be dragged out or destroyed.
-  const seedControls = (id: string, parent: ReturnType<typeof asNodeId>, title: string) => {
-    const nid = asNodeId(id);
-    s.registerNode(
-      createNode({
-        kind: 'panel',
-        focus: true,
-        id: nid,
-        parentId: parent,
-        meta: { title, kind: 'controls' },
-      }),
-    );
-    s.setLock(nid, { move: true });
-    s.setPinned(nid, 0);
-    s.showNode(nid);
-  };
-  seedControls('main-controls', MAIN, 'Main controls');
   seed('panel-1', MAIN, 'Panel 1');
   seed('panel-2', MAIN, 'Panel 2');
-  seedControls('sidebar-controls', SIDEBAR, 'Sidebar controls');
-  // Resizable-children demo: pin the sidebar controls to an explicit 180px
-  // height so siblings stay below regardless of available space. The other
-  // sidebar widgets get interactive resize edges from strip.
-  // Already pinned to index 0 and move-locked by seedControls above; this call only fixes the height.
-  s.patchPlacement(asNodeId('sidebar-controls'), { size: { h: 180 } });
   seed('widget-1', SIDEBAR, 'Widget 1', 120);
+  s.patchPlacement(asNodeId('widget-1'), { size: { h: 180 } });
   seed('widget-2', SIDEBAR, 'Widget 2', 80);
   seed('tool-1', DOCK, 'Tool 1', undefined, 100);
   seed('tool-2', DOCK, 'Tool 2', undefined, 120);
   return s;
 }
 
-function ZoneShell({ zoneId, chrome }: { zoneId: ReturnType<typeof asNodeId>; chrome: ChromeMap }) {
+function ZoneShell({ store, zoneId, chrome }: { store: Store; zoneId: NodeId; chrome: ChromeMap }) {
+  const title = zoneId === MAIN ? 'Main' : zoneId === SIDEBAR ? 'Sidebar' : 'Dock';
   return (
     <div className="pg-zone-shell">
-      <Container parentId={zoneId} chrome={chrome} className="pg-zone-inner" />
+      <ZoneControls
+        store={store}
+        zoneId={zoneId}
+        title={title}
+        variant={zoneId === MAIN ? 'grid' : zoneId === SIDEBAR ? 'stack' : 'none'}
+      />
+      <Container parentId={zoneId} chrome={chrome} className="pg-zone-inner" affordances />
     </div>
+  );
+}
+
+function PlaygroundPanel({ node, store }: { node: Node; store: Store }) {
+  const parentId = node.membership?.parentId;
+  const canPin = useNodeSelector(parentId ?? node.id, (parent) => parent.container?.allowsPinning);
+  const pinned = node.membership?.placement?.pinned !== undefined;
+
+  return (
+    <DragHandle nodeId={node.id} className="pg-drag">
+      <div className="windease-panel">
+        <header className="windease-panel__title">
+          <span>{String(node.meta?.title ?? node.id)}</span>
+          <span className="pg-panel-actions">
+            <button
+              type="button"
+              className={`pg-panel-btn pg-panel-btn--pin${pinned ? ' is-active' : ''}`}
+              title={pinned ? 'Unpin' : 'Pin'}
+              disabled={!canPin || parentId === undefined}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                const parent = store.getNodeTruth(node.id)?.membership?.parentId;
+                if (parent === undefined || !store.getNodeTruth(parent)?.container?.allowsPinning) {
+                  return;
+                }
+                if (store.getPinnedIndex(node.id) !== null) store.unpin(node.id);
+                else store.setPinned(node.id);
+              }}
+            >
+              📌
+            </button>
+            <button
+              type="button"
+              className="pg-panel-btn pg-panel-btn--close"
+              title="Close"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                store.unregisterNode(node.id);
+              }}
+            >
+              ✕
+            </button>
+          </span>
+        </header>
+      </div>
+    </DragHandle>
   );
 }
 
 export const Playground: Story = () => {
   const store = useMemo(() => makeStore(), []);
   useEffect(() => {
-    (window as unknown as { __store?: Store }).__store = store;
+    const debug = window as Window & { __store?: Store };
+    debug.__store = store;
+    return () => {
+      if (debug.__store === store) delete debug.__store;
+    };
   }, [store]);
   const [snapText, setSnapText] = useState('');
   const counter = useRef({ panel: 2, widget: 2, tool: 2 });
@@ -160,7 +209,7 @@ export const Playground: Story = () => {
   );
 
   const onSnap = () => {
-    setSnapText(JSON.stringify(serializeSafely(store), null, 2));
+    setSnapText(JSON.stringify(serialize(store), null, 2));
   };
 
   const chrome: ChromeMap = useMemo(
@@ -168,83 +217,22 @@ export const Playground: Story = () => {
       // The group `split` interposes to nest Main above Dock — just a
       // pass-through layout level, no chrome of its own.
       group: ({ node }) => (
-        <Container parentId={node.id} chrome={chrome} style={{ width: '100%', height: '100%' }} />
+        <Container
+          parentId={node.id}
+          chrome={chrome}
+          style={{ width: '100%', height: '100%' }}
+          affordances
+        />
       ),
-      panel: ({ node }) => {
-        // The three top-level zone hosts render as ZoneShell drop targets.
-        if (node.id === MAIN || node.id === SIDEBAR || node.id === DOCK) {
-          return <ZoneShell zoneId={node.id} chrome={chrome} />;
-        }
-        // Locked control widgets render the per-zone behavior toggles.
-        if (node.meta?.kind === 'controls') {
-          const zoneId = node.membership?.parentId;
-          if (!zoneId) return null;
-          return (
-            <ZoneControls
-              store={store}
-              zoneId={zoneId}
-              title={String(node.meta?.title ?? 'Controls')}
-              variant={zoneId === MAIN ? 'grid' : zoneId === SIDEBAR ? 'stack' : 'none'}
-            />
-          );
-        }
-        return (
-          <DragHandle nodeId={node.id} className="pg-drag">
-            <div className="windease-panel">
-              <header className="windease-panel__title">
-                <span>{String(node.meta?.title ?? node.id)}</span>
-                <span className="pg-panel-actions">
-                  <button
-                    type="button"
-                    className={`pg-panel-btn pg-panel-btn--pin${store.getPinnedIndex(node.id) !== null ? ' is-active' : ''}`}
-                    title={store.getPinnedIndex(node.id) !== null ? 'Unpin' : 'Pin'}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (store.getPinnedIndex(node.id) !== null) {
-                        store.unpin(node.id);
-                      } else {
-                        store.setPinned(node.id);
-                      }
-                    }}
-                  >
-                    📌
-                  </button>
-                  <button
-                    type="button"
-                    className="pg-panel-btn pg-panel-btn--close"
-                    title="Close"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      store.unregisterNode(node.id);
-                    }}
-                  >
-                    ✕
-                  </button>
-                </span>
-              </header>
-            </div>
-          </DragHandle>
-        );
-      },
+      panel: ({ node }) =>
+        node.id === MAIN || node.id === SIDEBAR || node.id === DOCK ? (
+          <ZoneShell store={store} zoneId={node.id} chrome={chrome} />
+        ) : (
+          <PlaygroundPanel node={node} store={store} />
+        ),
     }),
     [store],
   );
-
-  // Re-render on relevant store events.
-  const [, force] = useState(0);
-  useEffect(() => {
-    const offs = [
-      store.events.on('node.registered', () => force((n) => n + 1)),
-      store.events.on('node.unregistered', () => force((n) => n + 1)),
-      store.events.on('node.moved', () => force((n) => n + 1)),
-      store.events.on('node.pinnedChanged', () => force((n) => n + 1)),
-    ];
-    return () => {
-      for (const off of offs) off();
-    };
-  }, [store]);
 
   return (
     <Provider store={store}>
@@ -338,9 +326,34 @@ function ZoneControls({
   const onNum =
     (key: 'cols' | 'rows' | 'maxCols' | 'maxRows' | 'maxItems') =>
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      const raw = e.target.value.trim();
-      const next = raw === '' ? undefined : Number(raw);
-      store.updateContainerConfig(zoneId, { [key]: next });
+      const value = e.target.valueAsNumber;
+      const next = Number.isInteger(value) && value > 0 ? value : undefined;
+      const patch: Record<string, number | undefined> = { [key]: next };
+      if (variant === 'grid' && next !== undefined) {
+        switch (key) {
+          case 'cols':
+            patch.rows = undefined;
+            patch.maxCols = undefined;
+            break;
+          case 'rows':
+            patch.cols = undefined;
+            patch.maxRows = undefined;
+            break;
+          case 'maxCols':
+            patch.cols = undefined;
+            patch.maxItems = undefined;
+            break;
+          case 'maxRows':
+            patch.rows = undefined;
+            patch.maxItems = undefined;
+            break;
+          case 'maxItems':
+            patch.maxCols = undefined;
+            patch.maxRows = undefined;
+            break;
+        }
+      }
+      store.updateContainerConfig(zoneId, patch);
     };
 
   return (
@@ -404,19 +417,4 @@ function ZoneControls({
       )}
     </div>
   );
-}
-
-/** Strip the live FSM instances out so the snapshot is JSON-safe and small. */
-function serializeSafely(store: Store): unknown {
-  return {
-    nodes: [...store.nodes.values()].map((n) => ({
-      id: n.id,
-      kind: n.kind,
-      parentId: n.membership?.parentId,
-      lifecycle: n.lifecycle.state,
-      hasContainer: !!n.container,
-      meta: n.meta,
-    })),
-    roots: [...store.rootIds],
-  };
 }

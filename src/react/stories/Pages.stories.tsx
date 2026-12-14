@@ -202,7 +202,7 @@ function addTile(s: Store, n: number): void {
  *  then columns; the built-in resolver reads one axis only. */
 function beforeTileUnder({ rects, point, visibleIndex }: DropIntentContext): DropIntent {
   const seam = rects.filter(
-    ({ rect: r }) => r.y + r.h <= point.y || (r.y <= point.y && r.x + r.w / 2 < point.x),
+    ({ rect: r }) => r.y + r.h <= point.y || (r.y <= point.y && r.x + r.w <= point.x),
   ).length;
   return { kind: 'insert', index: visibleIndex(seam) };
 }
