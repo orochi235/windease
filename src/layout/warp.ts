@@ -190,10 +190,10 @@ function mapResult(
           : at[axis] - oldPane[axis];
         next[axis] = paneInset + offset * frameScale(oldPane[extent], pane[extent]);
       } else {
-        const group = sticky?.groups[axis].findLast(
-          (group) => group.trailing === trailing && group.start <= start,
-        );
-        if (group) next[axis] = group.mappedStart + (start - group.start) * group.scale;
+        for (const group of sticky?.groups[axis] ?? []) {
+          if (group.trailing === trailing && group.start <= start)
+            next[axis] = group.mappedStart + (start - group.start) * group.scale;
+        }
       }
     }
     return { ...affordance, rect: { ...rect, z: affordance.rect.z }, sticky: next };
