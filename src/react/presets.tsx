@@ -552,6 +552,7 @@ export function Zone(props: ZoneProps) {
   // so the reconcile below sees a change only when the prop itself moves.
   const declaredConfig = useRef<unknown>(props.config ?? {});
   const declaredStrategy = useRef(props.strategyId ?? 'flow');
+  const declaredRender = useRef(props.hints?.render);
   const { id } = useNodeBinding({
     ...defined({
       id: props.id,
@@ -581,6 +582,10 @@ export function Zone(props: ZoneProps) {
     reconcile: (store, id) => {
       const base = makeReconciler(props);
       base(store, id);
+      if (declaredRender.current !== undefined && props.hints?.render === undefined) {
+        store.setHints(id, { render: undefined });
+      }
+      declaredRender.current = props.hints?.render;
       declaredStrategy.current = reconcileStrategy(
         store,
         id,

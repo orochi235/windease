@@ -115,7 +115,11 @@ describe('<Container> sticky placements', () => {
 
   it('reports the held position to keyboard navigation', async () => {
     const { getByTestId } = render(<Scrolled store={seeded()} />);
-    scrollTo(getByTestId('scroller'), 120);
+    const scroller = getByTestId('scroller');
+    const box = scroller.querySelector<HTMLElement>(`[data-node-container="${Z}"]`);
+    if (!box) throw new Error('Layout box is missing');
+    box.getBoundingClientRect = () => new DOMRect(-scroller.scrollLeft, 0, 460, 30);
+    scrollTo(scroller, 120);
     await waitFor(() => expect(registry?.rects.get('a')?.x).toBe(50 - 120));
     expect(registry?.rects.get('p')?.x).toBe(6);
   });
