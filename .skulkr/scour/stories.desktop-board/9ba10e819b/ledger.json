@@ -38,6 +38,39 @@
    "at": "2026-12-14T03:54:42.123Z",
    "matcher": "claude-opus-5-5",
    "findings": 15
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.42887340000000007,
+   "minutes": 2.188766666666667,
+   "at": "2026-12-14T20:26:35.225Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3152351,
+   "minutes": 1.5115500000000002,
+   "at": "2026-12-14T20:28:06.141Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.3721539,
+   "minutes": 2.05375,
+   "at": "2026-12-14T20:30:09.566Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -229,13 +262,15 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    6
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     6
     ]
    },
    "fix": [
@@ -305,11 +340,13 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2
+    2,
+    6
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     6
     ]
    }
   },
@@ -449,9 +486,133 @@
      3
     ]
    }
+  },
+  {
+   "id": "D18",
+   "claim": "The split instructions send corner drops to the wrong gesture",
+   "where": "src/react/stories/DropOnEdge.stories.tsx:163 (SplitOnDrop)",
+   "severity": "low",
+   "scenario": "Drag Alpha near the top-left corner of Bravo, about 10% in from both edges. The story says dropping on Bravo's top edge makes a column, but the corner inserts Alpha before Bravo. The same ambiguity applies to left and right split edges within a column.",
+   "fix": [
+    "src/react/stories/DropOnEdge.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "The instructions omit that main-axis insertion takes precedence in corners.",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Untapping a land can remove mana credited by a different land",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:973 (useGameState.spend)",
+   "severity": "medium",
+   "scenario": "Tap a land and spend its mana to play a card. Tap another land of the same type, then untap the first land or drag it out of Your lands. The pool drops from one to zero even though the newly tapped land's mana was never spent.",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "Spending reduces the type total without consuming the corresponding source credit, so debitLand later counts the same credit twice.",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Activating an attached aura's button does nothing",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:706 (AuraTab)",
+   "severity": "low",
+   "scenario": "Attach an aura, tab to its named button, and press Enter or Space to inspect it. The button emits a click but the card details never open because it handles only the context-menu event.",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "The aura button binds zoom to the context menu only.",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "The opponent's hand is fitted from the full-size field viewport",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:803 (Band)",
+   "severity": "low",
+   "scenario": "Open the board with its seven opponent backs. Their row reserves a 78px logical height for 62px cards, but Band fits a 166px-tall field viewport into that row. When height limits the fit, the backs and their spacing are scaled by 78/166 again relative to fitting the opponent hand's own logical viewport into that same rect.",
+   "size": "line",
+   "cause": "field viewport height reused for the shorter opponent hand",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A crowded table band keeps accepting dropped cards even though its fitted frame can hide them",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:804 (Band)",
+   "severity": "medium",
+   "scenario": "Keep drawing and playing zero-cost lands into Your lands. The strip stops compressing at a 34px step and eventually places the trailing cards beyond the 700px logical viewport. The drop still succeeds, but the fitted frame clips the excess and offers no scrolling, so cards can disappear from the playable row. The band should keep accepted cards reachable or refuse drops it cannot show.",
+   "size": "function",
+   "cause": "accepted strip overflow is clipped by a fitted frame",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
- "lines": 1521
+ "lines": 1521,
+ "reviewAt": "1c250f129358eb0b17fd24f06c8ebd672aa6dd18",
+ "fixMoves": [
+  {
+   "run": 25,
+   "after": 3,
+   "from": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "to": "1c250f129358eb0b17fd24f06c8ebd672aa6dd18",
+   "changed": true
+  }
+ ]
 }
