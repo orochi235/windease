@@ -1,7 +1,7 @@
 export default { title: 'Desktop Controls' };
 
 import type { Story } from '@ladle/react';
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   asNodeId,
   createNode,
@@ -16,7 +16,22 @@ import './desktop.css';
 import './desktop-controls.css';
 import './windease.css';
 
-const STRATEGIES = { desktop: desktopStrategy() as never };
+const desktop = desktopStrategy();
+const STRATEGIES = {
+  desktop: {
+    ...desktop,
+    layout(input: Parameters<typeof desktop.layout>[0]) {
+      const result = desktop.layout(input);
+      const { w, h } = input.container;
+      return {
+        ...result,
+        affordances: result.affordances.filter(
+          ({ rect }) => rect.x < w && rect.x + rect.w > 0 && rect.y < h && rect.y + rect.h > 0,
+        ),
+      };
+    },
+  } as never,
+};
 const ZONE = asNodeId('controls-desktop');
 const BAR = 26;
 
@@ -133,30 +148,84 @@ function ControlsDesktop(args: Args) {
   const [hidden, setHidden] = useState<NodeId[]>([]);
   const [gone, setGone] = useState<NodeId[]>([]);
   const [confirming, setConfirming] = useState<NodeId | null>(null);
+  const pending = useRef<NodeId | null>(null);
+  const desktop = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const question = useId();
+  const moveFocus = useRef<{ id: NodeId; target: 'close' | 'reopen' } | null>(null);
   const action = args.onClose;
 
   useEffect(() => {
-    if (action !== 'confirm') setConfirming(null);
+    if (action !== 'confirm' && pending.current !== null) {
+      moveFocus.current = { id: pending.current, target: 'close' };
+      pending.current = null;
+      setConfirming(null);
+    }
     return store.events.on('node.closeRequested', ({ id }) => {
+      if (pending.current !== null) return;
       if (action === 'confirm') {
+        pending.current = id;
         setConfirming(id);
-      } else if (action === 'hide') {
-        store.hideNode(id);
-        setHidden((h) => [...h, id]);
       } else {
-        store.unregisterNode(id);
-        setGone((g) => [...g, id]);
+        const root = desktop.current;
+        const active = root?.ownerDocument.activeElement;
+        if (active?.getAttribute('data-affordance-hit') === `desktop:close:${id}`) {
+          moveFocus.current = { id, target: 'reopen' };
+        }
+        if (action === 'hide') {
+          store.hideNode(id);
+          setHidden((h) => [...h, id]);
+        } else {
+          store.unregisterNode(id);
+          setGone((g) => [...g, id]);
+        }
       }
     });
   }, [store, action]);
 
+  useLayoutEffect(() => {
+    const popup = dialog.current;
+    if (confirming === null || popup === null) return;
+    popup.showModal();
+    cancel.current?.focus();
+    return () => popup.close();
+  }, [confirming]);
+
+  useLayoutEffect(() => {
+    const handoff = moveFocus.current;
+    const root = desktop.current;
+    if (!handoff || !root) return;
+    const selector =
+      handoff.target === 'close'
+        ? `[data-affordance-hit="desktop:close:${handoff.id}"]`
+        : `[data-testid="reopen-${handoff.id}"]`;
+    function focusTarget() {
+      const control = root?.querySelector<HTMLElement>(selector);
+      if (!control) return false;
+      moveFocus.current = null;
+      control.focus({ preventScroll: true });
+      return true;
+    }
+    if (focusTarget()) return;
+    // A restored window's affordance can arrive with its next layout.
+    const view = root.ownerDocument.defaultView;
+    if (view === null) return;
+    const frame = view.requestAnimationFrame(focusTarget);
+    return () => view.cancelAnimationFrame(frame);
+  });
+
   const answer = (id: NodeId, close: boolean) => {
+    pending.current = null;
+    moveFocus.current = { id, target: close ? 'reopen' : 'close' };
     setConfirming(null);
-    if (!close) return;
-    store.hideNode(id);
-    setHidden((h) => [...h, id]);
+    if (close) {
+      store.hideNode(id);
+      setHidden((h) => [...h, id]);
+    }
   };
-  const reopen = (id: NodeId) => {
+  const reopen = (id: NodeId, focused: boolean) => {
+    if (focused && args.close) moveFocus.current = { id, target: 'close' };
     if (gone.includes(id)) {
       const w = WINDOWS.find((x) => x.id === id);
       if (w) addWindow(store, w);
@@ -172,32 +241,55 @@ function ControlsDesktop(args: Args) {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <div className="desktop-scroller desktop-scroller--clip">
-          <Container
-            parentId={ZONE}
-            chrome={map}
-            viewport={{ w: 480, h: 360 }}
-            className="desktop-surface"
-            affordances
-          />
-        </div>
-        {action === 'confirm' && confirming !== null ? (
-          <div className="stoplights-confirm" data-testid={`confirm-${confirming}`}>
-            Close {String(store.getNodeTruth(confirming)?.meta?.title ?? confirming)}?{' '}
-            <button type="button" onClick={() => answer(confirming, true)}>
-              Close
-            </button>{' '}
-            <button type="button" onClick={() => answer(confirming, false)}>
-              Cancel
-            </button>
+        <div ref={desktop}>
+          <div className="desktop-scroller stoplights-viewport">
+            <Container
+              parentId={ZONE}
+              chrome={map}
+              viewport={{ w: 480, h: 360 }}
+              className="desktop-surface"
+              affordances
+            />
           </div>
-        ) : null}
-        <div className="stoplights-closed">
-          {[...hidden, ...gone].map((id) => (
-            <button key={id} type="button" data-testid={`reopen-${id}`} onClick={() => reopen(id)}>
-              Reopen {id}
-            </button>
-          ))}
+          {confirming !== null ? (
+            <dialog
+              ref={dialog}
+              className="stoplights-confirm"
+              data-testid={`confirm-${confirming}`}
+              aria-labelledby={question}
+              onCancel={(event) => {
+                event.preventDefault();
+                answer(confirming, false);
+              }}
+            >
+              <p id={question}>
+                Close {String(store.getNodeTruth(confirming)?.meta?.title ?? confirming)}?
+              </p>
+              <button type="button" onClick={() => answer(confirming, true)}>
+                Close
+              </button>{' '}
+              <button ref={cancel} type="button" onClick={() => answer(confirming, false)}>
+                Cancel
+              </button>
+            </dialog>
+          ) : null}
+          <div className="stoplights-closed">
+            {[...hidden, ...gone].map((id) => (
+              <button
+                key={id}
+                type="button"
+                data-testid={`reopen-${id}`}
+                onClick={(event) =>
+                  reopen(
+                    id,
+                    event.currentTarget.ownerDocument.activeElement === event.currentTarget,
+                  )
+                }
+              >
+                Reopen {id}
+              </button>
+            ))}
+          </div>
         </div>
         <p className="desktop-hint">
           <code>controls</code> lists the boxes each title bar carries and <code>controlsSide</code>{' '}

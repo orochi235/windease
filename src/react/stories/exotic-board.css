@@ -94,6 +94,26 @@
   height: 100%;
 }
 
+.xb-card__inspect {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #ffffff66;
+  border-radius: 50%;
+  background: #101610e8;
+  color: #fff;
+  font:
+    700 16px / 1 system-ui,
+    sans-serif;
+  cursor: zoom-in;
+  touch-action: manipulation;
+}
+
 /* No per-row box: under `fit` a row is drawn at the scale its depth earned,
    so an outline on the full node box would leave a gap below every row. The
    table is one surface behind them all instead. */
@@ -839,7 +859,7 @@
 
 .xb-lightbox-frame {
   position: relative;
-  width: min(42vh, 330px);
+  width: min(42vh, 330px, calc(100vw - 24px));
 }
 
 .xb-card--zoomed {

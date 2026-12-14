@@ -497,12 +497,13 @@ test.describe('duel board', () => {
     await expect(total).toHaveText('1');
   });
 
-  test('two fast clicks on the same land credit mana once', async ({ page }) => {
+  test('two fast clicks toggle a land back before the turn completes', async ({ page }) => {
     await card(page, 'your-land-0').evaluate((button) => {
       (button as HTMLButtonElement).click();
       (button as HTMLButtonElement).click();
     });
-    await expect(page.getByTestId('xb-mana-total')).toHaveText('1');
+    await expect(page.getByTestId('xb-mana-total')).toHaveText('0');
+    await expect(card(page, 'your-land-0')).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('a costed unit cannot leave the hand without mana', async ({ page }) => {
@@ -574,6 +575,47 @@ test.describe('duel board', () => {
     const { id } = await affordableInHand(page, mana);
     await dragOnto(page, id, 'your-field');
     await expect.poll(() => bandUnder(page, id)).toBe('your-field');
+  });
+
+  test('the keyboard can tap and inspect cards through separate controls', async ({ page }) => {
+    const land = card(page, 'your-land-0');
+    await land.focus();
+    await page.keyboard.press('Enter');
+    await expect(land).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Enter');
+    await expect(land).toHaveAttribute('aria-pressed', 'false');
+
+    const hand = card(page, 'your-hand-0');
+    const inspect = hand.locator('..').getByRole('button', { name: /^Inspect / });
+    await inspect.focus();
+    await page.keyboard.press('Space');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(hand).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('the lightbox keeps its card inside a narrow portrait viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 850 });
+    const inspect = card(page, 'your-hand-0')
+      .locator('..')
+      .getByRole('button', { name: /^Inspect / });
+    await inspect.press('Enter');
+    const frame = page.getByTestId('xb-lightbox-card');
+    await expect(frame).toBeVisible();
+    const bounds = await settledBox(frame);
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.w).toBeLessThanOrEqual(320);
+  });
+
+  test('keyboard reorder respects the opponent band lock', async ({ page }) => {
+    const first = card(page, 'opp-land-0');
+    const second = card(page, 'opp-land-1');
+    const separation = (await settledBox(second)).x - (await settledBox(first)).x;
+    expect(separation).toBeGreaterThan(0);
+    await first.locator('xpath=ancestor::*[@data-node][1]').focus();
+    await page.keyboard.press('Shift+ArrowRight');
+    expect((await settledBox(second)).x - (await settledBox(first)).x).toBeGreaterThan(0);
   });
 
   test('right-clicking a card opens it in the lightbox', async ({ page }) => {

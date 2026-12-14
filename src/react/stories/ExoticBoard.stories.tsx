@@ -153,9 +153,8 @@ const TURNING_CARD_WIDTH = Math.hypot(CARD.w, CARD.h);
  */
 const HAND_PEEK = 26;
 
-/** How many cards each band is dealt, far to near, and what it will take. The
- *  rest stay in the deck, which is what the library pile counts. A hand takes
- *  anything. */
+/** The initial deal, far to near. The kinds filter which cards are dealt to
+ *  each band. Cards left over stay in the deck. */
 const DEAL: Array<[NodeId, number, CardKind[] | 'any']> = [
   [OPP_FIELD, 3, ['unit', 'artifact']],
   [OPP_LAND, 4, ['land']],
@@ -258,6 +257,7 @@ function cardNode(id: NodeId, parentId: NodeId, card: PoolCard) {
               gap: 2,
               padding: 2,
               justify: 'start',
+              crossAlign: 'end',
               fill: false,
               resizable: false,
               overflowMode: 'overlap',
@@ -389,6 +389,7 @@ function makeStore(): Store {
         id,
         parentId: TABLEAU,
         container: { strategyId: 'strip', config },
+        ...(YOURS.includes(id) ? {} : { lock: { arrange: true } }),
         meta: { title },
         placement: { size: { h } },
       }),
@@ -760,6 +761,7 @@ function CardFace({ nodeId }: { nodeId: NodeId }) {
           } as CSSProperties
         }
         data-testid={`xb-card-${nodeId}`}
+        aria-pressed={tapped}
         data-tapped={tapped ? 'true' : undefined}
         data-kind={String(meta.cardKind ?? 'unit')}
         data-mana={mana}
@@ -770,6 +772,15 @@ function CardFace({ nodeId }: { nodeId: NodeId }) {
         }}
       >
         <CardPrint meta={meta} mana={mana} />
+      </button>
+      <button
+        type="button"
+        className="xb-card__inspect"
+        aria-label={`Inspect ${String(meta.title ?? 'card')}`}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={() => zoom(nodeId)}
+      >
+        <span aria-hidden="true">⌕</span>
       </button>
       {node.container ? <AuraSlot nodeId={nodeId} /> : null}
     </div>
@@ -926,6 +937,7 @@ function useGameState(store: Store): Game {
   const [pool, setPool] = useState(emptyMana);
   const currentPool = useRef(pool);
   const credited = useRef(new Map<NodeId, Mana>());
+  const requestedTurns = useRef(new Map<NodeId, boolean>());
   const [zoomed, setZoomed] = useState<NodeId | null>(null);
   const [library, setLibrary] = useState(DEALT_HANDS.library.length);
   const drawn = useRef(0);
@@ -950,7 +962,8 @@ function useGameState(store: Store): Game {
     (id: NodeId) => {
       const card = store.getNodeTruth(id);
       if (!card) return;
-      const tapping = !isTapped(card.hints?.turn);
+      const tapping = !(requestedTurns.current.get(id) ?? isTapped(card.hints?.turn));
+      requestedTurns.current.set(id, tapping);
       if (!tapping) debitLand(id);
       else if (
         card.meta?.land === true &&
@@ -971,7 +984,10 @@ function useGameState(store: Store): Game {
     const offMove = store.events.on('node.moved', ({ id, fromParentId, toParentId }) => {
       if (fromParentId === YOUR_LAND && toParentId !== YOUR_LAND) debitLand(id);
     });
-    const offRemove = store.events.on('node.unregistered', ({ id }) => debitLand(id));
+    const offRemove = store.events.on('node.unregistered', ({ id }) => {
+      requestedTurns.current.delete(id);
+      debitLand(id);
+    });
     return () => {
       offMove();
       offRemove();
