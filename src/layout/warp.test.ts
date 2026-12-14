@@ -906,6 +906,71 @@ describe('warp inverts the motion of an affordance', () => {
     }
   });
 
+  it.each(['corner resize', 'title drag'] as const)(
+    'keeps a warped desktop %s at the pointer',
+    (gesture) => {
+      const store = new Store();
+      const parentId = asNodeId('desktop');
+      const id = asNodeId('window');
+      const container = { w: 400, h: 400 };
+      const options = { drag: true, resizable: true };
+      const desktop = desktopStrategy();
+      const resize = gesture === 'corner resize';
+      const strategy = warp(desktop, [resize ? tilt({ tilt: 1 }) : swell({ gain: 2, reach: 100 })]);
+      store.registerNode(
+        createNode({
+          id: parentId,
+          container: { strategyId: 'desktop', config: options },
+        }),
+      );
+      store.registerNode(
+        createNode({
+          id,
+          parentId,
+          placement: { x: 0, y: 100, size: { w: 100, h: 100 } },
+        }),
+      );
+      store.showNode(id);
+      const frame = (pointer?: Point) => {
+        const items = [nodeToLayoutItem(store.getNodeTruth(id)!)];
+        return {
+          items,
+          container,
+          options,
+          state: desktop.initialState(items, options),
+          ...(pointer ? { pointer } : {}),
+        };
+      };
+      const before = strategy.layout(frame(resize ? undefined : { x: 50, y: 110 }));
+      const original = before.placements.get(id)!;
+      const affordanceId = resize ? 'desktop:resize:se:window' : 'desktop:drag:window';
+      const grab = before.affordances.find(({ id }) => id === affordanceId)!.rect;
+      const dx = resize ? 0 : 50;
+      const dy = resize ? 30 : 0;
+      const point = { x: grab.x + grab.w / 2 + dx, y: grab.y + grab.h / 2 + dy };
+      const input = frame(resize ? undefined : point);
+      const affordance = strategy.layout(input).affordances.find(({ id }) => id === affordanceId)!;
+      dispatchStrategyAffordance(strategy, {
+        ...input,
+        store,
+        parentId,
+        affordance,
+        event: {
+          kind: 'drag',
+          affordanceId,
+          payload: { point, dx, dy },
+          ...(resize ? {} : { layoutPointer: point }),
+        },
+      });
+      const moved = strategy.layout(frame(resize ? undefined : point)).placements.get(id)!;
+      if (resize) {
+        expect(Math.abs(moved.y + moved.h - original.y - original.h - dy)).toBeLessThan(1);
+      } else {
+        expect(moved.x + moved.w / 2).toBeCloseTo(point.x);
+      }
+    },
+  );
+
   it('keeps a swelled grid track divider underneath its main-axis cursor', () => {
     const parentId = asNodeId('grid');
     const store = new Store();

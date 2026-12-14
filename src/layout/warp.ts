@@ -344,7 +344,13 @@ const SPLIT_GRID_SEAMS = Symbol('splitGridSeams');
 const FLAT_TRACK_SEAM = Symbol('flatTrackSeam');
 const INVERT_TRANSLATION = Symbol('invertTranslation');
 interface TranslatingPass extends Pass {
-  [INVERT_TRANSLATION](point: Point, previous: Point, pane: Rect, args: PassArgs): Point;
+  [INVERT_TRANSLATION](
+    point: Point,
+    previous: Point,
+    pane: Rect,
+    args: PassArgs,
+    grab: { screen: Point; ratio?: Point | undefined },
+  ): Point;
 }
 interface TiltPass extends TranslatingPass {
   [SPLIT_GRID_SEAMS](args: PassArgs): boolean;
@@ -506,7 +512,9 @@ export function tilt(camera: Camera = {}): Pass {
     },
     invertAffordance(point, original, shown, args, affordance) {
       const affine = invertInFrame(point, original, shown);
-      if (!args || affordance?.kind !== 'resize-y') return affine;
+      if (!args || (affordance?.kind !== 'resize-y' && affordance?.kind !== 'resize-xy')) {
+        return affine;
+      }
       const lens = lensOf(camera, args);
       const projectedCenter = project({ x: original.x, y: original.y + original.h / 2 }, lens).y;
       const y = point.y - (shown.y + shown.h / 2) + projectedCenter;
@@ -605,7 +613,7 @@ function swellMainInverse(u: number, field: Field): number {
  */
 export function swell(options: SwellOptions = {}): Pass {
   const at = (point: Point, field: Field) => (field.axis === 'x' ? point.x : point.y);
-  return {
+  const pass: TranslatingPass = {
     name: 'swell',
     moves: true,
     configSpec: { reach: 'number', gain: 'number', lift: 'number', swellAxis: ['x', 'y'] },
@@ -662,6 +670,54 @@ export function swell(options: SwellOptions = {}): Pass {
       const cross = (field.axis === 'x' ? point.y : point.x) + field.lift * focus;
       return field.axis === 'x' ? { x: main, y: cross } : { x: cross, y: main };
     },
+    [INVERT_TRANSLATION](point, previous, pane, args, grab) {
+      const field = fieldOf(options, args);
+      if (!field) return point;
+      const mainAxis = field.axis;
+      const crossAxis = mainAxis === 'x' ? 'y' : 'x';
+      const mainExtent = mainAxis === 'x' ? pane.w : pane.h;
+      const crossExtent = mainAxis === 'x' ? pane.h : pane.w;
+      if (mainExtent <= 0 || crossExtent <= 0) return point;
+
+      const oldField = fieldOf(options, { ...args, pointer: grab.screen }) ?? field;
+      const oldStart = swellMain(pane[mainAxis], oldField);
+      const oldLength = swellMain(pane[mainAxis] + mainExtent, oldField) - oldStart;
+      const mainRatio = clamp01(
+        grab.ratio?.[mainAxis] ?? (grab.screen[mainAxis] - oldStart) / oldLength,
+      );
+      const oldFocus = focusAt(
+        Math.abs(pane[mainAxis] + mainExtent / 2 - oldField.cursor),
+        oldField,
+      );
+      const oldCrossLength = crossExtent * (1 + oldField.k * oldFocus);
+      const oldCrossCenter = pane[crossAxis] + crossExtent / 2 - oldField.lift * oldFocus;
+      const crossRatio =
+        grab.ratio?.[crossAxis] ?? (grab.screen[crossAxis] - oldCrossCenter) / oldCrossLength + 0.5;
+
+      // The grabbed fraction lies between the two projected edges. The
+      // wanted origin therefore falls within one pane extent of the inverse.
+      let hi = swellMainInverse(point[mainAxis], field);
+      let lo = hi - mainExtent;
+      for (let i = 0; i < 40; i++) {
+        const mid = (lo + hi) / 2;
+        const start = swellMain(mid, field);
+        const end = swellMain(mid + mainExtent, field);
+        if (start + (end - start) * mainRatio < point[mainAxis]) lo = mid;
+        else hi = mid;
+      }
+      const main = (lo + hi) / 2;
+      const focus = focusAt(Math.abs(main + mainExtent / 2 - field.cursor), field);
+      const cross =
+        point[crossAxis] -
+        crossExtent / 2 +
+        field.lift * focus -
+        (crossRatio - 0.5) * crossExtent * (1 + field.k * focus);
+      return {
+        ...previous,
+        [mainAxis]: previous[mainAxis] + main - pane[mainAxis],
+        [crossAxis]: previous[crossAxis] + cross - pane[crossAxis],
+      };
+    },
     invertAffordance(point, original, shown, args, affordance) {
       const affine = invertInFrame(point, original, shown);
       const field = args && fieldOf(options, args);
@@ -673,6 +729,7 @@ export function swell(options: SwellOptions = {}): Pass {
       return { ...affine, [field.axis]: swellMainInverse(at(point, field), field) };
     },
   };
+  return pass;
 }
 
 // ---------------------------------------------------------------------------
@@ -760,7 +817,11 @@ function invertPoint(
   args: PassArgs,
   frames?: Rect[],
   affordance?: Affordance,
-  translation?: { previous: Point; panes: readonly (Rect | undefined)[] },
+  translation?: {
+    previous: Point;
+    panes: readonly (Rect | undefined)[];
+    ratio?: Point | undefined;
+  },
 ): Point {
   const pointers = pointersFor(passes, args.pointer, args);
   let at = point;
@@ -774,12 +835,16 @@ function invertPoint(
       pass?.invertAffordance && original && shown
         ? pass.invertAffordance(p, original, shown, passArgs, affordance)
         : (pass?.invert?.(p, passArgs) ?? p);
+    const previousScreen = previous;
     if (previous) previous = invert(previous);
     const pane = translation?.panes[i];
     const invertTranslation = (pass as Partial<TranslatingPass> | undefined)?.[INVERT_TRANSLATION];
     at =
-      pane && previous && invertTranslation
-        ? invertTranslation(at, previous, pane, passArgs)
+      pane && previous && previousScreen && invertTranslation
+        ? invertTranslation(at, previous, pane, passArgs, {
+            screen: previousScreen,
+            ratio: translation?.ratio,
+          })
         : invert(at);
   }
   return at;
@@ -800,7 +865,7 @@ function invertEvent(
   mapped?: WarpFrames,
   affordance?: Affordance,
 ): LayoutEvent {
-  const { point, rawPoint, dx, dy, grabOffset } = event.payload;
+  const { point, rawPoint, dx, dy, grabOffset, grabRatio } = event.payload;
   const at: PassArgs = { ...args, pointer: args.pointer ?? event.layoutPointer };
   const innerPointer = pointersFor(passes, at.pointer, at)[0];
   const forwarded = innerPointer ? { ...event, layoutPointer: innerPointer } : event;
@@ -817,7 +882,7 @@ function invertEvent(
     at,
     frames,
     affordance,
-    previous && panes ? { previous, panes } : undefined,
+    previous && panes ? { previous, panes, ratio: grabRatio } : undefined,
   );
   const payload: LayoutEvent['payload'] = { ...event.payload, point: to };
   if (grabOffset) {
@@ -958,7 +1023,8 @@ export function warp<TState, TMeta = unknown>(
         {
           original: unsplitIds.has(a.id) ? a : ((a as TrackBand)[FLAT_TRACK_SEAM] ?? a),
           frames: [a.rect],
-          ...(a.childId !== undefined && (a.kind === 'drag-xy' || a.kind === 'drag-y')
+          ...(a.childId !== undefined &&
+          (a.kind === 'drag-xy' || a.kind === 'drag-y' || a.kind === 'drag-x')
             ? { panes: [result.placements.get(a.childId)] }
             : {}),
         },
