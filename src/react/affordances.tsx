@@ -120,6 +120,23 @@ export function AffordanceLayer({
         const rect = stuckRect(placed.rect, placed.sticky, scroll);
         const shown = bands && across ? clipUnderBand(rect, across, bands, placed.sticky) : rect;
         const aff = shown === placed.rect ? placed : { ...placed, rect: shown };
+        // A frozen handle shifts on screen; its strategy still sees the unscrolled track.
+        const offsetX = rect.x - placed.rect.x;
+        const offsetY = rect.y - placed.rect.y;
+        const dispatchAtTrack: ContainerLayout['dispatchAffordance'] =
+          offsetX === 0 && offsetY === 0
+            ? dispatch
+            : (event) => {
+                if (event.kind !== 'drag' || !event.payload.point) {
+                  dispatch(event);
+                  return;
+                }
+                const { x, y } = event.payload.point;
+                dispatch({
+                  ...event,
+                  payload: { ...event.payload, point: { x: x - offsetX, y: y - offsetY } },
+                });
+              };
         return typeof render === 'function' ? (
           <Fragment key={aff.id}>
             {render({ affordance: aff, dispatch, hitPad, onArm: onBuryArmChange })}
@@ -147,7 +164,7 @@ export function AffordanceLayer({
           <AffordanceHandle
             key={aff.id}
             affordance={aff}
-            dispatch={dispatch}
+            dispatch={dispatchAtTrack}
             store={store}
             hitPad={hitPad}
             keyStep={keyStep}

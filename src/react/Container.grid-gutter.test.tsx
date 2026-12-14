@@ -1,6 +1,7 @@
 import { fireEvent, render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, gridStrategy, Store } from '../index.js';
+import { AffordanceLayer } from './affordances.js';
 import { Container } from './Container.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -39,6 +40,46 @@ const gutterX = (c: HTMLElement) =>
   c.querySelector('[data-affordance-hit="resize-x-w1"]') as HTMLElement;
 
 describe('grid gutters in the React layer', () => {
+  it('reports a frozen gutter pointer relative to the unscrolled track', () => {
+    const dispatch = vi.fn();
+    const { getByRole } = render(
+      <AffordanceLayer
+        render
+        affordances={[
+          {
+            id: 'track-x-0',
+            kind: 'resize-x',
+            rect: { x: 98, y: 0, w: 4, h: 30, z: 0 },
+            sticky: { x: 98 },
+            bounds: {
+              orientation: 'horizontal',
+              valueMin: 10,
+              valueNow: 100,
+              valueMax: 200,
+              atMin: false,
+              atMax: false,
+            },
+          },
+        ]}
+        dispatch={dispatch}
+        store={new Store()}
+        hitPad={4}
+        keyStep={8}
+        tabStop
+        onActiveChange={() => {}}
+        scroll={{ x: 120, y: 0 }}
+      />,
+    );
+    const gutter = getByRole('separator');
+    gutter.getBoundingClientRect = () => DOMRect.fromRect({ x: 94, width: 12, height: 30 });
+    fireEvent.pointerDown(gutter, { pointerId: 1, clientX: 100, clientY: 5 });
+    fireEvent.pointerMove(gutter, { pointerId: 1, clientX: 101, clientY: 5 });
+    expect(dispatch).toHaveBeenCalledWith({
+      affordanceId: 'track-x-0',
+      kind: 'drag',
+      payload: { dx: 1, dy: 0, point: { x: 101, y: 5 } },
+    });
+  });
   it('reports the span in cells through ARIA', () => {
     const { container } = render(tree(makeStore()));
     const g = gutterX(container);

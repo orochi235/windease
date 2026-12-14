@@ -192,6 +192,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const el = rootRef.current;
     if (!el) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const from = store.focusedId;
       if (!from) return;
       const target = e.target as Element | null;
@@ -222,6 +223,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       let intent: NavIntent | null = null;
       if (e.key === 'F6') {
         intent = e.shiftKey ? 'cyclePrev' : 'cycleNext';
+      } else if (arrow && target?.matches('[data-affordance-hit][aria-orientation]')) {
+        const orientation = target.getAttribute('aria-orientation');
+        const horizontal = arrow === 'left' || arrow === 'right';
+        if (orientation === (horizontal ? 'vertical' : 'horizontal')) intent = arrow;
       } else if (onWrapper) {
         if (arrow) intent = arrow;
         else if (e.key === 'Home') intent = 'first';
