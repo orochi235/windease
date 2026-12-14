@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createNode } from '../../constructors.js';
-import type { Affordance, LayoutEvent, LayoutItem } from '../../layout-types.js';
-import { asNodeId } from '../../node.js';
-import { Store } from '../../store/index.js';
-import { dispatchStrategyAffordance } from '../../test-utils/dispatch-strategy-affordance.js';
-import { configureTrace } from '../../trace.js';
-import { checkStrategyConfig } from '../config-check.js';
-import { gridStrategy, gridTiling } from './index.js';
+import { createNode } from '../constructors.js';
+import type { Affordance, LayoutEvent, LayoutItem } from '../layout-types.js';
+import { asNodeId } from '../node.js';
+import { Store } from '../store/index.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
+import { configureTrace } from '../trace.js';
+import { checkStrategyConfig } from './config-check.js';
+import { gridStrategy, gridTiling } from './grid/index.js';
 
 const ids = (n: number, prefix = 'i'): LayoutItem[] =>
   Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i}` }));

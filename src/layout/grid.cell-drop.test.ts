@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { LayoutItem } from '../../layout-types.js';
-import { gridStrategy } from './index.js';
+import type { LayoutItem } from '../layout-types.js';
+import { gridStrategy } from './grid/index.js';
 
 /** A grid of 100x50 cells, 3 across, with a 10px gap and no padding. A grid
  *  has the rows its children reach, so `low` holds row 1 open. */

@@ -1,8 +1,8 @@
 // Wall-clock budgets: they measure the machine and its load as much as the code,
 // so they run on demand (`npm run test:exotic`), never in the routine suite.
 import { describe, expect, it } from 'vitest';
-import type { LayoutItem } from '../../layout-types.js';
-import { gridStrategy } from './index.js';
+import type { LayoutItem } from '../layout-types.js';
+import { gridStrategy } from './grid/index.js';
 
 type Cell = { col: number; row: number };
 type Span = { cols?: number; rows?: number };

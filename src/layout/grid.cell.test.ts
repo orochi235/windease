@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createNode } from '../../constructors.js';
-import { ContainerHost } from '../../container-host/index.js';
-import { nodeToLayoutItem } from '../../layout-node-adapter.js';
-import type { LayoutItem } from '../../layout-types.js';
-import { asNodeId } from '../../node.js';
-import { Store } from '../../store/index.js';
-import { dispatchStrategyAffordance } from '../../test-utils/dispatch-strategy-affordance.js';
-import { configureTrace } from '../../trace.js';
-import { gridStrategy, gridTiling } from './index.js';
+import { createNode } from '../constructors.js';
+import { ContainerHost } from '../container-host/index.js';
+import { nodeToLayoutItem } from '../layout-node-adapter.js';
+import type { LayoutItem } from '../layout-types.js';
+import { asNodeId } from '../node.js';
+import { Store } from '../store/index.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
+import { configureTrace } from '../trace.js';
+import { gridStrategy, gridTiling } from './grid/index.js';
 
 describe('grid cell capacity', () => {
   const container = { w: 300, h: 100 };

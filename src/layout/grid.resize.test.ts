@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createNode } from '../../constructors.js';
-import type { LayoutEvent, LayoutItem } from '../../layout-types.js';
-import { asNodeId } from '../../node.js';
-import { Store } from '../../store/index.js';
-import { dispatchStrategyAffordance } from '../../test-utils/dispatch-strategy-affordance.js';
-import { gridStrategy } from './index.js';
+import { createNode } from '../constructors.js';
+import type { LayoutEvent, LayoutItem } from '../layout-types.js';
+import { asNodeId } from '../node.js';
+import { Store } from '../store/index.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
+import { gridStrategy } from './grid/index.js';
 
 const CONTAINER = { w: 400, h: 400 };
 const OPTS = { resizable: true, gap: 0, padding: 0 };

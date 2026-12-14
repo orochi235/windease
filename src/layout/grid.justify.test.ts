@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createNode } from '../../constructors.js';
-import type { LayoutItem } from '../../layout-types.js';
-import { asNodeId } from '../../node.js';
-import { Store } from '../../store/index.js';
-import { dispatchStrategyAffordance } from '../../test-utils/dispatch-strategy-affordance.js';
-import { checkStrategyConfig } from '../config-check.js';
-import { gridStrategy } from './index.js';
+import { createNode } from '../constructors.js';
+import type { LayoutItem } from '../layout-types.js';
+import { asNodeId } from '../node.js';
+import { Store } from '../store/index.js';
+import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
+import { checkStrategyConfig } from './config-check.js';
+import { gridStrategy } from './grid/index.js';
 
 const ids = (n: number): LayoutItem[] => Array.from({ length: n }, (_, i) => ({ id: `i${i}` }));
 
