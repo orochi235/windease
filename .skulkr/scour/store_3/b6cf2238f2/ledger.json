@@ -39,6 +39,28 @@
    "at": "2026-12-14T19:40:28.150Z",
    "matcher": "claude-opus-5-5",
    "findings": 10
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.4050209,
+   "minutes": 2.5438666666666667,
+   "at": "2026-12-14T20:49:41.582Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.45617759999999996,
+   "minutes": 3.0069333333333335,
+   "at": "2026-12-14T20:52:42.392Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
   }
  ],
  "defects": [
@@ -176,18 +198,23 @@
    "confidence": "sure",
    "fix": [
     "src/store.split-into.test.ts",
-    "src/store.stack.test.ts"
+    "src/store.stack.test.ts",
+    "src/store/wrap.ts"
    ],
    "sightings": [
     1,
     2,
-    3
+    3,
+    4,
+    5
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4,
+     5
     ]
    },
    "carried": {
@@ -745,17 +772,22 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4,
+    5
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4,
+     5
     ]
    },
    "fix": [
-    "src/store/store.ts"
+    "src/store/store.ts",
+    "src/store/wrap.ts"
    ]
   },
   {
@@ -866,6 +898,256 @@
      3
     ]
    }
+  },
+  {
+   "id": "D32",
+   "claim": "An easing callback that throws stops every RAF-driven turn, not just its own",
+   "where": "src/store/turn.ts:59 (tick)",
+   "severity": "medium",
+   "scenario": "A host eases a card using a UI-owned timing curve that becomes unavailable on unmount and throws while another card is also turning. The exception leaves both entries pending and exits tick. The shipped driveWithRaf has already cleared its frame handle and only schedules the next frame after a successful tick, so the other card can stay stuck indefinitely.",
+   "fix": [
+    "src/store/turn.ts"
+   ],
+   "size": "function",
+   "cause": "unisolated consumer easing callback",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A custom easing curve can jump on the first frame of a retargeted turn",
+   "where": "src/store/turn.ts:59 (tick)",
+   "severity": "low",
+   "scenario": "Retarget a halfway-turned card toward zero with an exponential easing function such as t => 2 ** (10 * (t - 1)), whose values are within the declared 0…1 range. On the first tick, even though elapsed is zero, the angle changes from the previous frame. A turn documented to start where the card currently is should keep that angle at zero elapsed.",
+   "fix": [
+    "src/store/turn.ts"
+   ],
+   "size": "line",
+   "cause": "zero-progress frame uses the easing output without anchoring the start",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Batch moves accept arrivalPlacement and silently discard it",
+   "where": "src/store/store.ts:250 (Store.moveNodes)",
+   "severity": "medium",
+   "scenario": "Move one card into a grid using moveNodes([card], grid, undefined, { arrivalPlacement: { cell: { col: 2, row: 0 } } }). This typechecks against the same MoveOptions accepted by moveNode, but the batch clears the card's cell on the cross-parent move and never applies the requested destination cell. With the same option, moveNode applies the cell before arrival hooks.",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/options.ts"
+   ],
+   "size": "design",
+   "cause": "batch API exposes a placement option its implementation never consumes",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Wrapper preflight predicts an auto-unsplit for destroy-locked groups even when locks are suspended",
+   "where": "src/store/wrap.ts:315 (stackKeepsDestination), src/store/wrap.ts:342 (wrapKeepsTarget)",
+   "severity": "low",
+   "scenario": "A host suspends locks while reorganizing a saved workspace. An auto-unsplit stack has lock.destroy and one tab, an auto-pruning group whose only child is the pane being moved. Calling stackNodes to promote the pane into that stack is rejected as dissolving the destination. In the actual move, pruning the empty tab would leave the pane as the sole child, but coalesceParent explicitly honors the stack's raw destroy lock even during lock suspension, so the stack would survive. wrapKeepsTarget has the same mismatch for a destroy-locked auto-unsplit target.",
+   "fix": [
+    "src/store/wrap.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "preflight uses a suspension-aware destroy check for an automatic side effect with a raw destroy guard",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Wrapper selection transfer overwrites a selection that a move listener made later",
+   "where": "src/store/wrap.ts:275 (transferWrappedSelection)",
+   "severity": "low",
+   "scenario": "Split the active tab of a stack whose other tab is C. A node.moved listener reacts when the active tab leaves the outer stack by selecting C through setActiveChild. At the end of splitInto the parent still exists and the wrapper is in it, so transferWrappedSelection uses the old parent's activeId and replaces C with the wrapper, undoing the listener's later selection. The same stale comparison affects a strip or stack whose zoom is cleared during the move.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "selection transfer reads the pre-wrap config without accounting for intervening selection writes",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "A subscriber that calls flushNow re-enters its own notification even though there are no changes to publish",
+   "where": "src/store/store.ts:549 (flushNow), src/store/store.ts:84 (Store constructor)",
+   "severity": "medium",
+   "scenario": "A subscriber in an imperative binding calls `flushNow()` before reading the published view so it can process every pending update together. The nested flush calls the same subscriber even when the dirty queue is empty. This recurses to a stack overflow and repeats delivery to other subscribers as the calls unwind.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "synchronous flush redelivers subscribers without a re-entry guard",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Inserting into an existing stack uses a destination that the target has already left",
+   "where": "src/store/wrap.ts:125 (stackNodes)",
+   "severity": "low",
+   "scenario": "A `transaction.begin` listener moves the target tab to a second stack while the original stack remains alive. The in-transaction check only asks if the cached stack would dissolve, so the source gets appended and selected in the original stack. The source and target end in different stacks even though `stackNodes` returns successfully.",
+   "size": "function",
+   "cause": "destination recheck omits target membership",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Restoring an inherited pin reorders a sibling without emitting a reorder event",
+   "where": "src/store/wrap.ts:388 (restoreWrappedSlot)",
+   "severity": "low",
+   "scenario": "Split Source onto Target in sibling order [Source, A, Target, P], with Target pinned at 2 and P at 3. Their departure clamps P to 2 and leaves order [A, Wrapper, P]. Restoring the inherited pin changes the order to [A, P, Wrapper], but the operation emits that reorder only for Wrapper. A consumer tracking P's rank through reorder events misses the final move to index 1.",
+   "size": "function",
+   "cause": "reorder events cover only the replacement node",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Stack preflight rejects a locked stack even when its destroy lock prevents it from dissolving",
+   "where": "src/store/wrap.ts:316 (stackKeepsDestination)",
+   "severity": "low",
+   "scenario": "A nested auto-unsplit stack has a destroy lock and one tab, an auto-pruning group containing Source. Run `stackNodes(Source, group, opts)` inside `withLocksSuspended`. The guard sees the destroy lock as suspended and predicts that the stack will disappear when the group prunes. But auto-unsplit deliberately checks the stack’s raw destroy lock, so the stack would survive with Source as its sole tab. The guard refuses the valid insertion.",
+   "size": "line",
+   "cause": "preflight and automatic unsplit use different destroy-lock reads",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Settling a turn publishes its final angle after a newer angle has already been written",
+   "where": "src/store/turn.ts:77 (commitTurn)",
+   "severity": "low",
+   "scenario": "In a throttled store, publish the preceding animation frame, then let a turn from 0 to 90 finish while a `throttle.pending` listener reacts to publication of that final frame by setting the hint to 45. The listener's 90-to-45 hint event fires from inside the frame write, then the outer commit reports 0-to-90. A listener mirroring hint events ends at 90 while truth is 45.",
+   "size": "function",
+   "cause": "committed hint event follows a frame write that calls observers",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Reentrant ticks count elapsed time twice for another turn in progress",
+   "where": "src/store/turn.ts:49 (tick)",
+   "severity": "low",
+   "scenario": "Start A and B in that order, with A finishing at 100 ms and B still running. In A's completion listener, advance the store to 200 ms. The nested tick advances B to 200, then the outer tick resumes at B with its stale timestamp of 100 and resets B's clock baseline. A subsequent sample of 210 advances B by 110 ms instead of 10 ms.",
+   "size": "function",
+   "cause": "outer tick continues applying timestamps after a nested tick",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Wrap preflight rejects a forced wrap even when the parent's arrange lock prevents it from dissolving",
+   "where": "src/store/wrap.ts:353 (wrapKeepsTarget)",
+   "severity": "low",
+   "scenario": "A group with `autoUnsplit` contains Source and one sibling. Its parent has `lock.arrange`. Call `splitInto(Source, group, { id, axis: 'x', edge: 'start', force: true })`. The check predicts the group would dissolve when Source leaves. Automatic unsplit would actually refuse because the parent’s arrange lock still applies to that separate operation. The split could safely proceed with the group and its remaining child intact.",
+   "size": "line",
+   "cause": "wrap preflight omits the automatic unsplit parent’s arrange guard",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -922,5 +1204,35 @@
   "after": 4,
   "lines": 1509
  },
- "lines": 1085
+ "lines": 1085,
+ "reviewAt": "37f5d7c847ffcf43a44406b402add0a3b3afa625",
+ "fixMoves": [
+  {
+   "run": 71,
+   "after": 3,
+   "from": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+   "to": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D5",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
+   "to": "37f5d7c847ffcf43a44406b402add0a3b3afa625",
+   "changed": true
+  },
+  {
+   "id": "D26",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "37f5d7c847ffcf43a44406b402add0a3b3afa625",
+   "to": "37f5d7c847ffcf43a44406b402add0a3b3afa625",
+   "changed": false
+  }
+ ]
 }

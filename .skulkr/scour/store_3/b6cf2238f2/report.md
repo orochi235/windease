@@ -4,8 +4,8 @@ Repeated blind reviews of the area `store_3` (3 files, 1085 lines) at the frozen
 `b6cf2238f2`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.28, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (15.0%). The next defect should cost about $0.24. `skulkr scour report store_3` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.29, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.11. `skulkr scour report store_3` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -18,6 +18,8 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   1 | codex  |        7 |   4 |        7 |   7 |   0 |          – |      – |        – | $0.52 |    $0.07 |     3.0 |
 |   2 | codex  |        9 |   3 |       11 |   6 |   5 |       12.8 |    1.8 |    14.1% | $0.46 |    $0.09 |     2.3 |
 |   3 | codex  |       10 |   1 |       12 |   4 |   3 |       13.8 |    1.8 |     9.1% | $0.44 |    $0.12 |     2.1 |
+|   4 | codex  |        7 |   5 |       17 |   9 |   3 |       27.1 |   10.1 |    23.0% | $0.41 |    $0.11 |     2.5 |
+|   5 | codex  |       10 |   7 |       24 |  15 |   4 |       46.5 |   22.5 |    31.5% | $0.46 |    $0.10 |     3.0 |
 
 ## Estimates
 
@@ -26,43 +28,54 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |       20 |       25.5 |    5.5 |    15.0% |       – |
-| all sources | Chao2     |         7 |       20 |        3.0 |    5.5 |    15.0% |       – |
+| all sources | Chao2     |         9 |       32 |        5.0 |   26.7 |    28.9% |       – |
 
 ## Defects
 
 Each source's column counts the occasions that found the defect.
 
-| id  | defect                                                                                                 | where                                                                 | first | codex | severity |
-|-----|--------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|------:|------:|----------|
-| D1  | Splitting onto a sibling pinned in the final slot throws after moving both panes                       | src/store.ts:2124 (splitInto)                                         |     – |     0 | high     |
-| D2  | Splitting a pane onto its auto-pruning parent can leave a partial split                                | src/store.ts:2070 (splitInto)                                         |     2 |     2 | high     |
-| D3  | Stacking a pane onto its auto-pruning parent deletes the onto pane                                     | src/store.ts:2018 (stackNodes)                                        |     – |     0 | medium   |
-| D4  | Stacking onto a pinned pane displaces a neighboring pinned pane                                        | src/store.ts:1996 (stackNodes)                                        |     – |     0 | medium   |
-| D5  | Splitting or stacking a celled pane can drop the wrapper's grid cell                                   | src/store.ts:2017 (stackNodes), src/store.ts:2107 (splitInto)         |     1 |     3 | medium   |
-| D6  | Split validation and layout can use different axes                                                     | src/store.ts:2099 (splitInto)                                         |     – |     0 | medium   |
-| D7  | A turn chained from its final angle update is canceled                                                 | src/store.ts:1210 (tick)                                              |     – |     0 | medium   |
-| D8  | The unsplit API comment denies the automatic collapse the store performs                               | src/store.ts:1923 (unsplit)                                           |     – |     0 | low      |
-| D9  | Splitting onto a pinned target can move a different pinned sibling out of its slot                     | src/store.ts:2124 (splitInto)                                         |     – |     0 | medium   |
-| D10 | One subscriber that throws can leave throttled changes unpublished                                     | src/store.ts:204 (Store constructor)                                  |     – |     0 | medium   |
-| D11 | Overlapping turns are recorded as a single undo step                                                   | src/store.ts:1178 (turnTo)                                            |     – |     0 | medium   |
-| D12 | Dropping onto an existing stack silently discards the supplied stack configuration                     | src/store.ts:1966 (stackNodes)                                        |     – |     0 | low      |
-| D13 | A direct hint update can be overwritten by a turn that started earlier                                 | src/store/turn.ts:43 (tick)                                           |     – |     0 | medium   |
-| D14 | Wrapping reverses the order of a neighboring group that dissolves                                      | src/store/wrap.ts:274 (restoreWrappedSlot)                            |     – |     0 | medium   |
-| D15 | Disposing one store subscription removes another registration of the same callback                     | src/store/store.ts:483 (subscribe)                                    |     – |     0 | low      |
-| D16 | Transactions accept async callbacks but end before the awaited mutations run                           | src/store/store.ts:508 (transact)                                     |     – |     0 | medium   |
-| D17 | Stacking into an existing stack can dissolve it before activation and throw after the source has moved | src/store/wrap.ts:108 (stackNodes)                                    |     1 |     3 | medium   |
-| D18 | A pin clamped from a deleted slot can take the wrapper's inherited slot                                | src/store/wrap.ts:275 (restoreWrappedSlot)                            |     – |     0 | medium   |
-| D19 | withLocksSuspended accepts an async callback and restores locks at the first await                     | src/store/store.ts:396 (withLocksSuspended)                           |     – |     0 | medium   |
-| D20 | Wrap validation refuses a safe wrap whenever an inner group could dissolve                             | src/store/wrap.ts:244 (assertWrapKeepsTarget)                         |     1 |     3 | medium   |
-| D21 | An immediate turn skips the history transaction its documentation promises                             | src/store/turn.ts:28 (turnTo)                                         |     – |     0 | medium   |
-| D22 | A batch reorder can split a run of nodes even when consecutive slots are free                          | src/store/store.ts:227 (moveNodes)                                    |     – |     0 | medium   |
-| D23 | StoreEvents describes synchronous truth transitions as published events                                | src/store.ts:44 (StoreEvents)                                         |     – |     0 | low      |
-| D24 | Splitting a zoomed pane can throw after the split has already been applied                             | src/store/wrap.ts:254 (splitInto)                                     |     1 |     1 | high     |
-| D25 | Wrapping a zoomed pane in a stack or split silently exits zoom                                         | src/store/wrap.ts:175 (stackNodes), src/store/wrap.ts:222 (splitInto) |     1 |     3 | medium   |
-| D26 | A registration observer can leave an empty wrapper behind when a stack or split fails                  | src/store/wrap.ts:169 (stackNodes), src/store/wrap.ts:240 (splitInto) |     1 |     3 | medium   |
-| D27 | The first animation frame can resize an upright pane before its angle changes                          | src/store/turn.ts:59 (tick)                                           |     1 |     1 | low      |
-| D28 | reorderInParent accepts a placement option but never applies it                                        | src/store/store.ts:253 (reorderInParent)                              |     2 |     2 | low      |
-| D29 | A callback that resubscribes while being notified can hang publication                                 | src/store/store.ts:85 (Store constructor)                             |     2 |     2 | medium   |
-| D30 | A skipped tick reports that a turn still in progress has finished                                      | src/store/turn.ts:46 (tick)                                           |     2 |     1 | low      |
-| D31 | A backward wall-clock adjustment during a running turn makes tick rewind the turn's progress           | src/store/turn.ts:52 (tick)                                           |     3 |     1 | low      |
+| id  | defect                                                                                                      | where                                                                                  | first | codex | severity |
+|-----|-------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|------:|------:|----------|
+| D1  | Splitting onto a sibling pinned in the final slot throws after moving both panes                            | src/store.ts:2124 (splitInto)                                                          |     – |     0 | high     |
+| D2  | Splitting a pane onto its auto-pruning parent can leave a partial split                                     | src/store.ts:2070 (splitInto)                                                          |     2 |     2 | high     |
+| D3  | Stacking a pane onto its auto-pruning parent deletes the onto pane                                          | src/store.ts:2018 (stackNodes)                                                         |     – |     0 | medium   |
+| D4  | Stacking onto a pinned pane displaces a neighboring pinned pane                                             | src/store.ts:1996 (stackNodes)                                                         |     – |     0 | medium   |
+| D5  | Splitting or stacking a celled pane can drop the wrapper's grid cell                                        | src/store.ts:2017 (stackNodes), src/store.ts:2107 (splitInto)                          |     1 |     5 | medium   |
+| D6  | Split validation and layout can use different axes                                                          | src/store.ts:2099 (splitInto)                                                          |     – |     0 | medium   |
+| D7  | A turn chained from its final angle update is canceled                                                      | src/store.ts:1210 (tick)                                                               |     – |     0 | medium   |
+| D8  | The unsplit API comment denies the automatic collapse the store performs                                    | src/store.ts:1923 (unsplit)                                                            |     – |     0 | low      |
+| D9  | Splitting onto a pinned target can move a different pinned sibling out of its slot                          | src/store.ts:2124 (splitInto)                                                          |     – |     0 | medium   |
+| D10 | One subscriber that throws can leave throttled changes unpublished                                          | src/store.ts:204 (Store constructor)                                                   |     – |     0 | medium   |
+| D11 | Overlapping turns are recorded as a single undo step                                                        | src/store.ts:1178 (turnTo)                                                             |     – |     0 | medium   |
+| D12 | Dropping onto an existing stack silently discards the supplied stack configuration                          | src/store.ts:1966 (stackNodes)                                                         |     – |     0 | low      |
+| D13 | A direct hint update can be overwritten by a turn that started earlier                                      | src/store/turn.ts:43 (tick)                                                            |     – |     0 | medium   |
+| D14 | Wrapping reverses the order of a neighboring group that dissolves                                           | src/store/wrap.ts:274 (restoreWrappedSlot)                                             |     – |     0 | medium   |
+| D15 | Disposing one store subscription removes another registration of the same callback                          | src/store/store.ts:483 (subscribe)                                                     |     – |     0 | low      |
+| D16 | Transactions accept async callbacks but end before the awaited mutations run                                | src/store/store.ts:508 (transact)                                                      |     – |     0 | medium   |
+| D17 | Stacking into an existing stack can dissolve it before activation and throw after the source has moved      | src/store/wrap.ts:108 (stackNodes)                                                     |     1 |     3 | medium   |
+| D18 | A pin clamped from a deleted slot can take the wrapper's inherited slot                                     | src/store/wrap.ts:275 (restoreWrappedSlot)                                             |     – |     0 | medium   |
+| D19 | withLocksSuspended accepts an async callback and restores locks at the first await                          | src/store/store.ts:396 (withLocksSuspended)                                            |     – |     0 | medium   |
+| D20 | Wrap validation refuses a safe wrap whenever an inner group could dissolve                                  | src/store/wrap.ts:244 (assertWrapKeepsTarget)                                          |     1 |     3 | medium   |
+| D21 | An immediate turn skips the history transaction its documentation promises                                  | src/store/turn.ts:28 (turnTo)                                                          |     – |     0 | medium   |
+| D22 | A batch reorder can split a run of nodes even when consecutive slots are free                               | src/store/store.ts:227 (moveNodes)                                                     |     – |     0 | medium   |
+| D23 | StoreEvents describes synchronous truth transitions as published events                                     | src/store.ts:44 (StoreEvents)                                                          |     – |     0 | low      |
+| D24 | Splitting a zoomed pane can throw after the split has already been applied                                  | src/store/wrap.ts:254 (splitInto)                                                      |     1 |     1 | high     |
+| D25 | Wrapping a zoomed pane in a stack or split silently exits zoom                                              | src/store/wrap.ts:175 (stackNodes), src/store/wrap.ts:222 (splitInto)                  |     1 |     3 | medium   |
+| D26 | A registration observer can leave an empty wrapper behind when a stack or split fails                       | src/store/wrap.ts:169 (stackNodes), src/store/wrap.ts:240 (splitInto)                  |     1 |     5 | medium   |
+| D27 | The first animation frame can resize an upright pane before its angle changes                               | src/store/turn.ts:59 (tick)                                                            |     1 |     1 | low      |
+| D28 | reorderInParent accepts a placement option but never applies it                                             | src/store/store.ts:253 (reorderInParent)                                               |     2 |     2 | low      |
+| D29 | A callback that resubscribes while being notified can hang publication                                      | src/store/store.ts:85 (Store constructor)                                              |     2 |     2 | medium   |
+| D30 | A skipped tick reports that a turn still in progress has finished                                           | src/store/turn.ts:46 (tick)                                                            |     2 |     1 | low      |
+| D31 | A backward wall-clock adjustment during a running turn makes tick rewind the turn's progress                | src/store/turn.ts:52 (tick)                                                            |     3 |     1 | low      |
+| D32 | An easing callback that throws stops every RAF-driven turn, not just its own                                | src/store/turn.ts:59 (tick)                                                            |     4 |     1 | medium   |
+| D33 | A custom easing curve can jump on the first frame of a retargeted turn                                      | src/store/turn.ts:59 (tick)                                                            |     4 |     1 | low      |
+| D34 | Batch moves accept arrivalPlacement and silently discard it                                                 | src/store/store.ts:250 (Store.moveNodes)                                               |     4 |     1 | medium   |
+| D35 | Wrapper preflight predicts an auto-unsplit for destroy-locked groups even when locks are suspended          | src/store/wrap.ts:315 (stackKeepsDestination), src/store/wrap.ts:342 (wrapKeepsTarget) |     4 |     1 | low      |
+| D36 | Wrapper selection transfer overwrites a selection that a move listener made later                           | src/store/wrap.ts:275 (transferWrappedSelection)                                       |     4 |     2 | low      |
+| D37 | A subscriber that calls flushNow re-enters its own notification even though there are no changes to publish | src/store/store.ts:549 (flushNow), src/store/store.ts:84 (Store constructor)           |     5 |     1 | medium   |
+| D38 | Inserting into an existing stack uses a destination that the target has already left                        | src/store/wrap.ts:125 (stackNodes)                                                     |     5 |     1 | low      |
+| D39 | Restoring an inherited pin reorders a sibling without emitting a reorder event                              | src/store/wrap.ts:388 (restoreWrappedSlot)                                             |     5 |     1 | low      |
+| D40 | Stack preflight rejects a locked stack even when its destroy lock prevents it from dissolving               | src/store/wrap.ts:316 (stackKeepsDestination)                                          |     5 |     1 | low      |
+| D41 | Settling a turn publishes its final angle after a newer angle has already been written                      | src/store/turn.ts:77 (commitTurn)                                                      |     5 |     1 | low      |
+| D42 | Reentrant ticks count elapsed time twice for another turn in progress                                       | src/store/turn.ts:49 (tick)                                                            |     5 |     1 | low      |
+| D43 | Wrap preflight rejects a forced wrap even when the parent's arrange lock prevents it from dissolving        | src/store/wrap.ts:353 (wrapKeepsTarget)                                                |     5 |     1 | low      |
