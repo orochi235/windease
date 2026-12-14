@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
-import { ContainerHost } from '../container-host.js';
+import { ContainerHost } from '../container-host/index.js';
 import { asNodeId, Store } from '../index.js';
 import type { LayoutItem } from '../layout-types.js';
 import { stuckRect } from './sticky.js';

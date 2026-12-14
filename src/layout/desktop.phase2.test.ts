@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
-import { ContainerHost } from '../container-host.js';
+import { ContainerHost } from '../container-host/index.js';
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { Affordance, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
 import { asNodeId } from '../node.js';

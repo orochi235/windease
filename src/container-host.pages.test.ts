@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
-import { ContainerHost } from './container-host.js';
+import { ContainerHost } from './container-host/index.js';
 import { HistoryController } from './history.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { type PageState, pageStrategy } from './layout/page.js';

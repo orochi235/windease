@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
-import { ContainerHost } from './container-host.js';
+import { ContainerHost } from './container-host/index.js';
 import { CycleError, WindeaseError } from './errors.js';
 import type { LayoutStrategy, Rect, Size } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';

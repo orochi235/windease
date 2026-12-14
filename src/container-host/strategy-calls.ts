@@ -1,0 +1,113 @@
+import type { LayoutEvent, StrategyCommand } from '../layout-types.js';
+import type { NodeId } from '../node.js';
+import { trace } from '../trace.js';
+import { affectsResizeLocked, applyPlacements } from './placement.js';
+import {
+  currentState,
+  type HostState,
+  incomingLayoutItem,
+  runStrategy,
+  visibleItems,
+} from './state.js';
+
+export function cellAt(
+  s: HostState,
+  point: { x: number; y: number },
+  sourceId?: NodeId,
+): { col: number; row: number } | undefined {
+  const container = s.store.getNode(s.parentId)?.container;
+  const viewport = s.viewport;
+  if (!container || !viewport) return undefined;
+  const strategy = s.registry.get(container.strategyId);
+  if (!strategy?.cellAt) return undefined;
+  const incoming = sourceId === undefined ? undefined : incomingLayoutItem(s, sourceId);
+  return strategy.cellAt({
+    items: visibleItems(s),
+    container: viewport,
+    options: (container.config ?? {}) as Record<string, unknown>,
+    point,
+    ...(sourceId !== undefined ? { sourceId } : {}),
+    ...(incoming ? { insertItem: incoming } : {}),
+    state: s.store.getContainerState(s.parentId),
+  });
+}
+
+export function dispatchAffordance(s: HostState, input: LayoutEvent): void {
+  const event = s.pointer ? { ...input, layoutPointer: s.pointer } : input;
+  const container = s.store.getNodeTruth(s.parentId)?.container;
+  const viewport = s.viewport;
+  if (!container || !viewport) return;
+  const strategy = s.registry.get(container.strategyId);
+  if (!strategy) return;
+  if (s.store.isLocked(s.parentId, 'arrange')) {
+    trace('layout', `dispatchAffordance ${s.parentId}: REJECTED (lock.arrange)`);
+    return;
+  }
+  const items = visibleItems(s);
+  const options = (container.config ?? {}) as Record<string, unknown>;
+  const current = currentState(s, strategy, items, options);
+  const currentLayout = runStrategy(s, viewport, strategy, current);
+  const aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
+  if (!aff) return;
+  if (affectsResizeLocked(s.store, aff.affects)) {
+    trace('layout', `dispatchAffordance ${event.affordanceId}: REJECTED (pane lock.resize)`);
+    return;
+  }
+  const proposed = strategy.dispatchAffordance?.({
+    event,
+    affordance: aff,
+    store: s.store,
+    parentId: s.parentId,
+    container: viewport,
+    options,
+    items,
+  });
+  if (proposed?.length) applyPlacements(s, proposed, event.affordanceId);
+  if (!strategy.reduce) return;
+  const next = strategy.reduce(current as never, event, { container: viewport, options, items });
+  if (next === current) return;
+  s.store.setContainerState(s.parentId, next);
+}
+
+export function command(s: HostState, cmd: StrategyCommand): void {
+  const container = s.store.getNode(s.parentId)?.container;
+  const viewport = s.viewport;
+  if (!container || !viewport) return;
+  const strategy = s.registry.get(container.strategyId);
+  if (!strategy?.command) {
+    trace('layout', `command ${cmd.type} on ${s.parentId}: strategy has no command`);
+    return;
+  }
+  if (s.store.isLocked(s.parentId, 'arrange')) {
+    trace('layout', `command ${cmd.type} on ${s.parentId}: REJECTED (lock.arrange)`);
+    return;
+  }
+  const items = visibleItems(s);
+  const options = (container.config ?? {}) as Record<string, unknown>;
+  const current = currentState(s, strategy, items, options);
+  const next = strategy.command(current as never, cmd, { container: viewport, options, items });
+  if (next === current) return;
+  s.store.setContainerState(s.parentId, next);
+}
+
+export function land(s: HostState, id: NodeId, arriving: ReadonlySet<NodeId>): void {
+  if (s.destroyed) return;
+  const container = s.store.getNodeTruth(s.parentId)?.container;
+  if (!container) return;
+  const strategy = s.registry.get(container.strategyId);
+  if (!strategy?.land) return;
+  const items = visibleItems(s).filter((item) => !arriving.has(item.id as NodeId));
+  const options = (container.config ?? {}) as Record<string, unknown>;
+  const current = currentState(s, strategy, items, options);
+  const next = strategy.land({
+    ids: [id],
+    state: current as never,
+    store: s.store,
+    parentId: s.parentId,
+    container: s.viewport,
+    options,
+    items,
+  });
+  if (next === current || s.store.isLocked(s.parentId, 'arrange')) return;
+  s.store.setContainerState(s.parentId, next);
+}

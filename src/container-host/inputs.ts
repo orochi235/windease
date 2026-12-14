@@ -1,0 +1,114 @@
+import { type CollapseDrag, resolveCollapse } from '../collapse.js';
+import type { LayoutPreview } from '../layout-types.js';
+import { trace } from '../trace.js';
+import type { View } from '../view.js';
+import { placementEqual } from './placement.js';
+import { type HostState, invalidate, republish } from './state.js';
+
+export function writeNatural(
+  s: HostState,
+  key: string,
+  size: { w: number; h: number } | null,
+): void {
+  const prev = s.natural.get(key);
+  if (size === null) {
+    if (!prev) return;
+    s.natural.delete(key);
+    invalidate(s);
+    return;
+  }
+  if (prev && Math.abs(prev.w - size.w) < 0.5 && Math.abs(prev.h - size.h) < 0.5) return;
+  s.natural.set(key, size);
+  trace('layout', `natural: ${key} → ${Math.round(size.w)}×${Math.round(size.h)}`);
+  invalidate(s);
+}
+
+export function forgetNatural(s: HostState, key: string): void {
+  const release = s.naturalReleases.get(key);
+  if (release) {
+    s.naturalReleases.delete(key);
+    release();
+  }
+  writeNatural(s, key, null);
+}
+
+export function setViewport(s: HostState, v: { w: number; h: number } | null): void {
+  if (s.viewport?.w === v?.w && s.viewport?.h === v?.h) return;
+  s.viewport = v;
+  invalidate(s);
+}
+
+export function setScroll(s: HostState, next: { x: number; y: number }): void {
+  if (s.scroll.x === next.x && s.scroll.y === next.y) return;
+  s.scroll = next;
+  trace('layout', `scroll: ${s.parentId} → ${Math.round(next.x)},${Math.round(next.y)}`);
+  republish(s);
+}
+
+export function setView(s: HostState, v: View): void {
+  if (!(Number.isFinite(v.scale) && v.scale > 0) || !Number.isFinite(v.x + v.y)) {
+    trace('layout', `view: ${s.parentId} refused ${v.x},${v.y}@${v.scale}`);
+    return;
+  }
+  const cur = s.view;
+  if (cur.x === v.x && cur.y === v.y && cur.scale === v.scale) return;
+  s.view = { x: v.x, y: v.y, scale: v.scale };
+  trace('layout', `view: ${s.parentId} → ${Math.round(v.x)},${Math.round(v.y)}@${v.scale}`);
+  republish(s);
+}
+
+export function setPreview(s: HostState, p: LayoutPreview | null): void {
+  const a = s.preview;
+  const same =
+    (a === null && p === null) ||
+    (a !== null &&
+      p !== null &&
+      a.insertId === p.insertId &&
+      a.insertIndex === p.insertIndex &&
+      a.reorder === p.reorder &&
+      a.cursor.x === p.cursor.x &&
+      a.cursor.y === p.cursor.y &&
+      a.cell?.col === p.cell?.col &&
+      a.cell?.row === p.cell?.row &&
+      a.split?.ontoId === p.split?.ontoId &&
+      a.split?.edge === p.split?.edge &&
+      a.split?.axis === p.split?.axis &&
+      placementEqual(a.split?.config ?? {}, p.split?.config ?? {}));
+  if (same) return;
+  s.preview = p;
+  invalidate(s);
+}
+
+export function setPointer(s: HostState, p: { x: number; y: number } | null): void {
+  const a = s.pointer;
+  if (a === p) return;
+  if (a !== null && p !== null && a.x === p.x && a.y === p.y) return;
+  s.pointer = p;
+  invalidate(s);
+}
+
+export function setDrag(s: HostState, drag: CollapseDrag | null): void {
+  if (s.drag === drag) return;
+  s.drag = drag;
+  recollapse(s);
+}
+
+/** Which children the collapse policy holds, and at what extent. */
+export function collapseKey(s: HostState): string {
+  if (!s.store.collapsePolicy) return '';
+  const drag = s.drag;
+  let key = '';
+  for (const child of s.store.getChildren(s.parentId)) {
+    const input = { store: s.store, id: child.id };
+    const held = resolveCollapse(drag ? { ...input, drag } : input);
+    if (held) key += `${child.id}:${held.extent};`;
+  }
+  return key;
+}
+
+/** Invalidate when the collapse policy's answers have moved since the last
+ *  layout. Cheap to call often: with no policy it does nothing. */
+export function recollapse(s: HostState): void {
+  if (!s.store.collapsePolicy || s.dirty) return;
+  if (collapseKey(s) !== s.collapsed) invalidate(s);
+}

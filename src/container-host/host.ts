@@ -1,0 +1,279 @@
+import type { CollapseDrag } from '../collapse.js';
+import type {
+  LayoutEvent,
+  LayoutPreview,
+  StrategyCommand,
+  StrategyRegistry,
+} from '../layout-types.js';
+import type { NodeId } from '../node.js';
+import type { Store } from '../store/index.js';
+import type { View } from '../view.js';
+import { compute } from './compute.js';
+import {
+  createDomBindings,
+  type DomBindings,
+  destroyDom,
+  observe,
+  observeNatural,
+  observePointer,
+  observeScroll,
+} from './dom.js';
+import {
+  setDrag,
+  setPointer,
+  setPreview,
+  setScroll,
+  setView,
+  setViewport,
+  writeNatural,
+} from './inputs.js';
+import { registerPlacementControl, writePlacement } from './placement.js';
+import { createHostState, type HostState, invalidate } from './state.js';
+import { cellAt, command, dispatchAffordance } from './strategy-calls.js';
+import type { ContainerLayout, PlacementCommit } from './types.js';
+import { wire } from './wire.js';
+
+/**
+ * Owns one container's layout: viewport measurement, strategy resolution, the
+ * layout run, lock-based affordance suppression, and affordance dispatch. No
+ * framework and no rendering — a binding subscribes, reads `layout()`, and
+ * turns rects into pixels.
+ *
+ * One host per container. Nesting is the binding's business: whoever renders a
+ * child container constructs that child's host.
+ */
+export class ContainerHost {
+  readonly #s: HostState;
+  readonly #dom: DomBindings = createDomBindings();
+
+  constructor(
+    store: Store,
+    parentId: NodeId,
+    registry: StrategyRegistry,
+    options?: { detached?: boolean },
+  ) {
+    this.#s = createHostState(store, parentId, registry, options?.detached ?? false);
+    if (!this.#s.destroyed) wire(this.#s);
+  }
+
+  /**
+   * Wire a detached host or re-wire a host that `destroy()` tore down.
+   *
+   * React's StrictMode mounts effects, tears them down and mounts them again
+   * against the same host, so without this the second mount runs on a host
+   * with no subscriptions left — it renders once and then never hears about
+   * another change.
+   */
+  attach(): void {
+    if (!this.#s.destroyed) return;
+    this.#s.destroyed = false;
+    wire(this.#s);
+    invalidate(this.#s);
+  }
+
+  /** Measure `el` and keep measuring it. Returns a teardown.
+   *
+   *  A binding with no fixed viewport (`<Panel container>`) reaches this on
+   *  every mount, so an environment without ResizeObserver has to hold at the
+   *  last known viewport rather than throw — same contract as `observeNatural`. */
+  observe(el: Element): () => void {
+    return observe(this.#s, this.#dom, el);
+  }
+
+  /**
+   * Report a child's measured content extent, or drop it with `null`. The
+   * headless path for content sizing — no DOM required, and the counterpart to
+   * `observeNatural`.
+   *
+   * Reaches only children whose `hints.sizing` asked to be measured; anything
+   * else is stored and ignored. Sub-pixel changes are dropped: a measurement
+   * feeds a layout that resizes the measured element, and float churn across
+   * that cycle would never settle.
+   */
+  setNaturalSize(id: NodeId, size: { w: number; h: number } | null): void {
+    writeNatural(this.#s, String(id), size);
+  }
+
+  /**
+   * Measure `el` as `id`'s content extent and keep measuring it. Returns a
+   * teardown. The DOM convenience over `setNaturalSize`, mirroring
+   * `observe` / `setViewport`.
+   *
+   * `el` must not be the element the layout sizes, or the measurement is of
+   * the extent just written and the two never converge — pass an inner element
+   * whose height is its content's.
+   */
+  observeNatural(id: NodeId, el: Element): () => void {
+    return observeNatural(this.#s, this.#dom, id, el);
+  }
+
+  /** Set the viewport directly, or clear it when no source reports a size. */
+  setViewport(v: { w: number; h: number } | null): void {
+    setViewport(this.#s, v);
+  }
+
+  /**
+   * Report how far this container's content is scrolled. The headless path —
+   * a canvas host panning its own surface has no DOM scroll box to read, and
+   * says so here. `observeScroll` is the DOM convenience over it.
+   *
+   * Does not re-run the strategy. Scroll moves where placements are shown, not
+   * what they are, and a scroll event arrives per frame; the cached result is
+   * republished with the new offset instead.
+   */
+  setScroll(s: { x: number; y: number }): void {
+    setScroll(this.#s, s);
+  }
+
+  /**
+   * Track `el`'s scroll offset and keep tracking it. Returns a teardown.
+   *
+   * `el` is whichever element actually scrolls for this container — usually
+   * the wrapper the consumer put `overflow: auto` on, not the container box
+   * itself, which is sized to `viewport + overflow` precisely so it does not.
+   */
+  observeScroll(el: Element): () => void {
+    return observeScroll(this.#s, this.#dom, el);
+  }
+
+  /**
+   * Set the pan and zoom this container is shown at. The headless path — a
+   * canvas host says what it draws at, and a DOM binding applies it as a CSS
+   * transform on the laid-out box.
+   *
+   * Does not re-run the strategy, for the reason `setScroll` does not. A scale
+   * that is not a positive finite number is refused with a `layout` trace.
+   */
+  setView(v: View): void {
+    setView(this.#s, v);
+  }
+
+  /** The view last set, the identity until then. */
+  view(): View {
+    return this.#s.view;
+  }
+
+  setPreview(p: LayoutPreview | null): void {
+    setPreview(this.#s, p);
+  }
+
+  /**
+   * The drag in flight, or `null` once it ends, for a collapse policy that
+   * opens an empty child to take one. Re-runs the layout only when it changes
+   * what the policy answers.
+   */
+  setDrag(drag: CollapseDrag | null): void {
+    setDrag(this.#s, drag);
+  }
+
+  /**
+   * Where the pointer is over this container, in container-relative px, or
+   * `null` once it leaves. A strategy reads it as the `pointer` input.
+   *
+   * A host only calls this when its strategy reads the input: every change
+   * re-runs the layout, which is the point and also the cost. `observePointer`
+   * is the DOM convenience over it.
+   */
+  setPointer(p: { x: number; y: number } | null): void {
+    setPointer(this.#s, p);
+  }
+
+  /**
+   * Feed {@link setPointer} from `el`'s own pointer events. Returns the
+   * unsubscribe. The pure API is `setPointer`; this is the adapter over it,
+   * the way `observe` is the adapter over `setViewport`.
+   */
+  observePointer(el: Element): () => void {
+    return observePointer(this.#s, this.#dom, el);
+  }
+
+  /**
+   * The current layout. Identity-stable until something invalidates it, which
+   * is what lets React use it as a `useSyncExternalStore` snapshot — returning
+   * a fresh object per call loops the render forever.
+   */
+  layout = (): ContainerLayout => {
+    const s = this.#s;
+    if (s.cache && !s.dirty) return s.cache;
+    s.cache = compute(s);
+    s.dirty = false;
+    return s.cache;
+  };
+
+  /**
+   * Notified when the layout goes stale. Notifications describe a transition
+   * away from a value already read, so a listener that subscribes before the
+   * first `layout()` hears nothing until it has read once — there is no
+   * "changed" to report before then.
+   */
+  subscribe = (fn: () => void): (() => void) => {
+    this.#s.listeners.add(fn);
+    return () => {
+      this.#s.listeners.delete(fn);
+    };
+  };
+
+  /**
+   * Make `id`'s placement controlled: a gesture that would have written it
+   * instead hands the bag to `commit` and the store is left untouched. Returns
+   * a teardown that restores uncontrolled commits.
+   *
+   * Scoped to `placement` only. A strategy that keeps its arrangement in
+   * container state (split's ratio) is unaffected — that state is not the
+   * child's to own.
+   */
+  registerPlacementControl(id: NodeId, commit: PlacementCommit): () => void {
+    return registerPlacementControl(this.#s, id, commit);
+  }
+
+  /**
+   * Write a gesture's placement patch for child `id`: to the store, or, for a
+   * controlled child, to its host as the whole placement it would make.
+   */
+  writePlacement(id: NodeId, patch: Record<string, unknown>, affordanceId: string): void {
+    writePlacement(this.#s, id, patch, affordanceId);
+  }
+
+  /**
+   * The empty cell under `point`, in this container's layout pixels, from the
+   * strategy's `cellAt`. Undefined before the first measurement, for a
+   * strategy without the hook, or where no free cell is.
+   */
+  cellAt(
+    point: { x: number; y: number },
+    sourceId?: NodeId,
+  ): { col: number; row: number } | undefined {
+    return cellAt(this.#s, point, sourceId);
+  }
+
+  /**
+   * Feed a strategy event (e.g. a gutter drag delta) into the container's
+   * `reduce()` and persist the result. No-op when a lock forbids it.
+   */
+  dispatchAffordance(input: LayoutEvent): void {
+    dispatchAffordance(this.#s, input);
+  }
+
+  /**
+   * Send `cmd` to the strategy's `command` and store the state it returns: the
+   * path for a keyboard shortcut or a button the strategy did not draw. A no-op
+   * before a viewport is set, under `lock.arrange`, or when the strategy has no
+   * `command`.
+   */
+  command(cmd: StrategyCommand): void {
+    command(this.#s, cmd);
+  }
+
+  destroy(): void {
+    const s = this.#s;
+    if (s.destroyed) return;
+    s.destroyed = true;
+    destroyDom(this.#dom);
+    s.naturalReleases.clear();
+    s.natural.clear();
+    s.placementControls.clear();
+    for (const un of s.unsubs) un();
+    s.unsubs.length = 0;
+    s.listeners.clear();
+  }
+}

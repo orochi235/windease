@@ -29,7 +29,7 @@ export {
   type ContainerLayout,
   type PlacementChange,
   type PlacementCommit,
-} from './container-host.js';
+} from './container-host/index.js';
 export {
   type ChildOrderChange,
   type ChildOrderCommit,

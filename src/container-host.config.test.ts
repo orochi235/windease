@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
-import { ContainerHost } from './container-host.js';
+import { ContainerHost } from './container-host/index.js';
 import { asNodeId, Store } from './index.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { stripStrategy } from './layout/strip/index.js';

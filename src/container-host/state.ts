@@ -1,0 +1,150 @@
+import type { CollapseDrag } from '../collapse.js';
+import {
+  childToLayoutItem,
+  getPublishedChildren,
+  nodeToLayoutItem,
+  runStrategyForContainer,
+} from '../layout-node-adapter.js';
+import type {
+  LayoutItem,
+  LayoutPreview,
+  LayoutResult,
+  LayoutStrategy,
+  Size,
+  StrategyRegistry,
+} from '../layout-types.js';
+import type { ContainerCap, NodeId } from '../node.js';
+import type { Store } from '../store/index.js';
+import { IDENTITY_VIEW, type View } from '../view.js';
+import type { ContainerLayout, PlacementCommit } from './types.js';
+
+export const NO_SCROLL = { x: 0, y: 0 } as const;
+
+/**
+ * Everything a `ContainerHost` knows, in one object the host's modules share.
+ * Internal: the class holds it privately and never hands it out. Holds no DOM
+ * type — the DOM adapter keeps its observers in `DomBindings`.
+ */
+export interface HostState {
+  readonly store: Store;
+  readonly parentId: NodeId;
+  readonly registry: StrategyRegistry;
+  readonly listeners: Set<() => void>;
+  readonly unsubs: Array<() => void>;
+  readonly placementControls: Map<NodeId, PlacementCommit>;
+  readonly natural: Map<string, { w: number; h: number }>;
+  /** Per measured child key, how the adapter that measures it lets go. */
+  readonly naturalReleases: Map<string, () => void>;
+  viewport: { w: number; h: number } | null;
+  scroll: { x: number; y: number };
+  view: View;
+  checkedConfig: { strategy: LayoutStrategy<unknown>; config: unknown } | undefined;
+  preview: LayoutPreview | null;
+  pointer: { x: number; y: number } | null;
+  drag: CollapseDrag | null;
+  collapsed: string;
+  cache: ContainerLayout | null;
+  cachedChildren: ReadonlySet<NodeId>;
+  dirty: boolean;
+  containerRef: ContainerCap | undefined;
+  destroyed: boolean;
+}
+
+export function createHostState(
+  store: Store,
+  parentId: NodeId,
+  registry: StrategyRegistry,
+  destroyed: boolean,
+): HostState {
+  return {
+    store,
+    parentId,
+    registry,
+    listeners: new Set(),
+    unsubs: [],
+    placementControls: new Map(),
+    natural: new Map(),
+    naturalReleases: new Map(),
+    viewport: null,
+    scroll: NO_SCROLL,
+    view: IDENTITY_VIEW,
+    checkedConfig: undefined,
+    preview: null,
+    pointer: null,
+    drag: null,
+    collapsed: '',
+    cache: null,
+    cachedChildren: new Set(),
+    dirty: false,
+    containerRef: undefined,
+    destroyed,
+  };
+}
+
+// Coalesces: a mutation fires a synchronous `node.*` event and then, later,
+// the catch-all `store.subscribe`. Notifying once per read is enough — a
+// listener already told the layout is stale gains nothing from being told
+// again before it looks.
+export function invalidate(s: HostState): void {
+  if (s.destroyed || s.dirty) return;
+  s.dirty = true;
+  for (const fn of s.listeners) fn();
+}
+
+/** Hand listeners the cached layout with the current scroll and view, without
+ *  re-running the strategy — neither moves a placement. */
+export function republish(s: HostState): void {
+  if (s.destroyed) return;
+  if (s.cache && !s.dirty) {
+    s.cache = { ...s.cache, scroll: s.scroll, view: s.view };
+    for (const fn of s.listeners) fn();
+    return;
+  }
+  invalidate(s);
+}
+
+export function visibleItems(s: HostState): LayoutItem[] {
+  return getPublishedChildren(s.store, s.parentId)
+    .filter((child) => child.lifecycle.state === 'visible')
+    .map((child) => childToLayoutItem(s.store, child, s.drag ?? undefined, s.natural));
+}
+
+export function currentState(
+  s: HostState,
+  strategy: LayoutStrategy<unknown, string, unknown>,
+  items: LayoutItem[],
+  options: Record<string, unknown>,
+): unknown {
+  return (
+    s.store.getContainerState(s.parentId) ??
+    (strategy.initialState ? strategy.initialState(items, options) : undefined)
+  );
+}
+
+export function incomingLayoutItem(s: HostState, id: NodeId): LayoutItem | undefined {
+  const node = s.store.getNodeTruth(id);
+  if (!node || node.membership?.parentId === s.parentId) return undefined;
+  const item = nodeToLayoutItem(node);
+  if (item.placement) delete item.placement.cell;
+  return item;
+}
+
+export function runStrategy(
+  s: HostState,
+  viewport: Size,
+  strategy: LayoutStrategy<unknown>,
+  state: unknown,
+  preview?: LayoutPreview,
+): LayoutResult<NodeId, unknown> {
+  return runStrategyForContainer(
+    s.store,
+    s.parentId,
+    viewport,
+    strategy,
+    state,
+    preview,
+    s.natural,
+    s.pointer ?? undefined,
+    s.drag ?? undefined,
+  );
+}
