@@ -5,7 +5,7 @@ Repeated blind reviews of the area `layout.strip-zoom` (4 files, 2167 lines) at 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.28, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (18.9%). The next defect should cost about $0.13. `skulkr scour report layout.strip-zoom` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.12. `skulkr scour report layout.strip-zoom` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -24,6 +24,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   7 | codex  |        4 |   0 |       45 |  21 |  12 |       60.8 |   15.8 |    20.3% | $0.40 |    $0.07 |     1.5 |
 |   8 | codex  |        5 |   1 |       46 |  22 |  10 |       67.2 |   21.2 |    21.2% | $0.42 |    $0.08 |     1.8 |
 |   9 | codex  |        5 |   1 |       47 |  21 |  12 |       63.3 |   16.3 |    18.9% | $0.45 |    $0.09 |     2.0 |
+|  10 | codex  |        7 |   6 |       53 |  27 |  12 |       80.3 |   27.3 |    23.6% | $0.41 |    $0.08 |     2.3 |
+|  11 | codex  |        6 |   2 |       55 |  26 |  15 |       75.5 |   20.5 |    21.2% | $0.40 |    $0.09 |     2.1 |
+|  12 | codex  |        7 |   4 |       59 |  29 |  15 |       84.7 |   25.7 |    22.7% | $0.43 |    $0.09 |     2.7 |
+|  13 | codex  |        6 |   2 |       61 |  30 |  14 |       90.7 |   29.7 |    22.6% | $0.36 |    $0.09 |     1.8 |
 
 ## Estimates
 
@@ -32,8 +36,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |        9 |       11.8 |    2.8 |    22.3% |       – |
-| all sources | Chao2     |         9 |       47 |        9.0 |   16.3 |    18.9% |       – |
+| codex       | Chao2     |         4 |       15 |       30.2 |   15.2 |    30.1% |       – |
+| all sources | Chao2     |        13 |       61 |       13.0 |   29.7 |    22.6% |       – |
 
 ## Defects
 
@@ -54,7 +58,7 @@ Each source's column counts the occasions that found the defect.
 | D11 | A stepped strip can shrink its last pane below its minimum and create overflow                                           | src/layout/strip.ts:278 (stepped)                                                    |     1 |     2 | medium   |
 | D12 | A small shrink jumps an oversized scrolling pane straight to the viewport width                                          | src/layout/strip.ts:1394 (dispatchAffordance)                                        |     1 |     3 | medium   |
 | D13 | Tilt can turn ordinary vertical scroll overflow into a hundreds-of-millions-pixel placement                              | src/layout/warp.ts:189 (scaleAt)                                                     |     1 |     3 | medium   |
-| D14 | Tearing a tab into a warped desktop places it away from the drop point                                                   | src/layout/warp.ts:634 (warp)                                                        |     1 |     6 | medium   |
+| D14 | Tearing a tab into a warped desktop places it away from the drop point                                                   | src/layout/warp.ts:634 (warp)                                                        |     1 |    10 | medium   |
 | D15 | Swell's resized pane edges and mapped seam can diverge                                                                   | src/layout/warp.ts:376 (swell)                                                       |     1 |     3 | medium   |
 | D16 | A single horizontal nudge can lose the induced vertical part of a warped drag                                            | src/layout/warp.ts:512 (invertEvent)                                                 |     1 |     2 | low      |
 | D17 | Warped sticky seams drift away from their panes when scrolled                                                            | src/layout/warp.ts:138 (mapResult)                                                   |     1 |     7 | medium   |
@@ -88,3 +92,17 @@ Each source's column counts the occasions that found the defect.
 | D45 | Tilt replaces the desktop's always-on-top stacking order                                                                 | src/layout/warp.ts:315 (tilt.apply)                                                  |     6 |     1 | medium   |
 | D46 | Cell hit-testing applies swell even when the rendered grid had no hover pointer, so hits disagree with the drawn cells   | src/layout/warp.ts:848 (warp)                                                        |     8 |     1 | medium   |
 | D47 | Tilt draws a strip's resize seam away from the pane edge it resizes                                                      | src/layout/warp.ts:309 (tilt.apply)                                                  |     9 |     1 | medium   |
+| D48 | Moving the pointer gives a clipped desktop a scroll extent it should not have                                            | src/layout/warp.ts:671 (withDeformedOverflow)                                        |    10 |     3 | medium   |
+| D49 | Swell can move the child under the cursor away from the cursor                                                           | src/layout/warp.ts:476 (swell)                                                       |    10 |     3 | medium   |
+| D50 | A tilted grid draws its column resize handles away from the track edges                                                  | src/layout/warp.ts:169 (mapResult)                                                   |    10 |     3 | medium   |
+| D51 | Tilt makes stacked tab bars overlap each other and disagree with their header band                                       | src/layout/warp.ts:186 (mapResult)                                                   |    10 |     1 | medium   |
+| D52 | With nested warps, a tilt meant only for the viewport changes swell's scroll extent                                      | src/layout/warp.ts:788 (warp)                                                        |    10 |     2 | medium   |
+| D53 | Under swell, a mirrored sticky pane's seam loses its trailing-edge anchor                                                | src/layout/warp.ts:181 (mapResult)                                                   |    10 |     2 | medium   |
+| D54 | Where warped grid cells overlap, hit-testing picks the cell behind the one React draws on top                            | src/layout/warp.ts:861 (pointOnCell)                                                 |    11 |     1 | medium   |
+| D55 | Zooming a strip pane clears the rotation it is drawn with                                                                | src/layout/zoom.ts:19 (zoomLayout)                                                   |    11 |     1 | medium   |
+| D56 | A lifted grid's hit-test accepts a drop in the gap just above a drawn cell                                               | src/layout/warp.ts:863 (warp, pointOnCell)                                           |    12 |     1 | medium   |
+| D57 | Under tilt, a vertical resize seam moves farther than the pointer because invertPoint maps it wrongly                    | src/layout/warp.ts:604 (invertPoint)                                                 |    12 |     1 | medium   |
+| D58 | Swell stops moving reveal handles once the last visible pane is hidden                                                   | src/layout/warp.ts:466 (swell.apply)                                                 |    12 |     1 | low      |
+| D59 | Editing the source pass array after construction bypasses warp's composition checks                                      | src/layout/warp.ts:768 (warp, compose)                                               |    12 |     1 | low      |
+| D60 | A warped sticky grid seam stays at its old inset when the frozen track grows                                             | src/layout/warp.ts:173 (mapResult)                                                   |    13 |     1 | medium   |
+| D61 | After swell, a frozen cell that spans columns pushes the next frozen column too far                                      | src/layout/warp.ts:212 (mappedSticky)                                                |    13 |     1 | medium   |

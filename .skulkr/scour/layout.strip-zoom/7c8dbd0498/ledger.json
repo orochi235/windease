@@ -105,6 +105,50 @@
    "at": "2026-12-14T19:30:03.607Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.41127630000000004,
+   "minutes": 2.347,
+   "at": "2026-12-14T20:04:39.546Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.39521510000000004,
+   "minutes": 2.087466666666667,
+   "at": "2026-12-14T20:06:45.352Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.4322789,
+   "minutes": 2.7169000000000003,
+   "at": "2026-12-14T20:09:28.731Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3550509,
+   "minutes": 1.7546166666666667,
+   "at": "2026-12-14T20:11:14.266Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -460,7 +504,11 @@
     3,
     6,
     7,
-    8
+    8,
+    10,
+    11,
+    12,
+    13
    ],
    "sources": {
     "codex": [
@@ -469,7 +517,11 @@
      3,
      6,
      7,
-     8
+     8,
+     10,
+     11,
+     12,
+     13
     ]
    }
   },
@@ -1250,12 +1302,315 @@
      9
     ]
    }
+  },
+  {
+   "id": "D48",
+   "claim": "Moving the pointer gives a clipped desktop a scroll extent it should not have",
+   "where": "src/layout/warp.ts:671 (withDeformedOverflow)",
+   "severity": "medium",
+   "scenario": "Wrap a desktop configured with `overflowMode: 'clip'` in `swell({ gain: 2 })`. A window extending 50px past the right edge has no reported overflow while the pointer is absent. Move the pointer into the container, with the window outside the swell radius so its width stays the same. The warp reports overflow from the union of all drawn windows, overriding the desktop's explicit clip policy.",
+   "size": "design",
+   "cause": "missing distinction between clipped content and absent overflow",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Swell can move the child under the cursor away from the cursor",
+   "where": "src/layout/warp.ts:476 (swell)",
+   "severity": "medium",
+   "scenario": "In a row of 40px-high cards, put the pointer at the center of a card and apply the README example `swell({ reach: 150, gain: 1.18, lift: 26 })`. The card's center moves 26px up and its half-height grows to 23.6px, putting the entire drawn card above the pointer. The README says the child under the pointer stays under it.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "function",
+   "cause": "documented fixed point applies only along the main axis",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "A tilted grid draws its column resize handles away from the track edges",
+   "where": "src/layout/warp.ts:169 (mapResult)",
+   "severity": "medium",
+   "scenario": "In a 400×400 grid with two 100px-high rows and a tracked column boundary at x=100, apply `tilt({ tilt: 1 })`. The full-height track seam uses the depth at y=200 and centers at about x=133. The first row's pane uses the depth at y=100 and ends at about x=143. The handle misses the first row's divider because only child-associated handles use the pane frame.",
+   "fix": [
+    "src/layout/grid/seams.ts"
+   ],
+   "size": "design",
+   "cause": "one affine frame for a seam across multiple depths",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Tilt makes stacked tab bars overlap each other and disagree with their header band",
+   "where": "src/layout/warp.ts:186 (mapResult)",
+   "severity": "medium",
+   "scenario": "Wrap a stack with two 60px top bars in `tilt({ tilt: 1, horizon: 0.5 })` in a 400×400 viewport. The band and its two bars are each projected using their own bottom edge. The first bar ends near y=124 and the second starts near y=118. A host drawing the advertised geometry gets overlapping hit regions and different horizontal edges for bars that should partition one band.",
+   "fix": [
+    "src/layout/channel-rects.ts",
+    "src/layout/stack.ts"
+   ],
+   "size": "design",
+   "cause": "related channel rectangles projected in independent frames",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "With nested warps, a tilt meant only for the viewport changes swell's scroll extent",
+   "where": "src/layout/warp.ts:788 (warp)",
+   "severity": "medium",
+   "scenario": "In a 300×300 strip, lay out three 100×100 panes at the top and hover at x=280. With `tilt({ tilt: 1 })` followed by `swell({ reach: 40, gain: 2 })`, a single warp measures content with tilt omitted and reports 15px of right overflow. Composing the same passes as `warp(warp(stripStrategy, [camera]), [bulge])` draws the same panes but reports no overflow. The outer warp measures from already projected panes whose right edge reached only x=240 before swell.",
+   "size": "design",
+   "cause": "viewport-only transform metadata lost across a wrapper boundary",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     10,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Under swell, a mirrored sticky pane's seam loses its trailing-edge anchor",
+   "where": "src/layout/warp.ts:181 (mapResult)",
+   "severity": "medium",
+   "scenario": "Use a strip with a 100px sticky first pane as a desktop's icon layer, mirror it with `iconFrom: 'top-right'`, and swell the pane to 150px. The seam is on the pane's left edge, so the sticky seam's inset from the viewport's right edge should grow from roughly 100px to 150px. The warp instead writes an inset near zero, the seam's offset from the pane's left edge. The pane sticks to the right as the rest scrolls while the seam drifts away from its edge.",
+   "size": "function",
+   "cause": "trailing sticky inset rebuilt as a leading inset",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Where warped grid cells overlap, hit-testing picks the cell behind the one React draws on top",
+   "where": "src/layout/warp.ts:861 (pointOnCell)",
+   "severity": "medium",
+   "scenario": "In a 400×400 grid with 100px tracks, put a three-row pane in column 0, followed by a four-row pane in column 1, both starting at row 0. With tilt strength 1, the left pane reaches x=120 and the right pane starts at x=100. In the overlap at (110, 100), React draws the right pane on top because both z values round to 0 and it is later in child order. Warp compares the unrounded depths of 0.25 and 0, hits the left pane, and rejects the right pane's drop back onto its own cell.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/shell/AbsoluteWrapper.tsx"
+   ],
+   "size": "design",
+   "cause": "core hit-testing and rendered stacking use different depth orderings",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Zooming a strip pane clears the rotation it is drawn with",
+   "where": "src/layout/zoom.ts:19 (zoomLayout)",
+   "severity": "medium",
+   "scenario": "Give a strip pane hints.turn of 90 and zoom that pane. The zoom result replaces its rect with a plain rect and the React drawing stops rotating until zoom is cleared. The child's turn is node-intrinsic and can still be drawn inside the full reserved zoom box, using swapped drawing dimensions at 90 degrees.",
+   "fix": [
+    "src/layout/strip/layout.ts",
+    "src/layout/strip/shape.ts"
+   ],
+   "size": "function",
+   "cause": "zoom bypasses the strip's turn geometry",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A lifted grid's hit-test accepts a drop in the gap just above a drawn cell",
+   "where": "src/layout/warp.ts:863 (warp, pointOnCell)",
+   "severity": "medium",
+   "scenario": "Use a one-column grid with 100px cells, and drag its own item from row 1 in a 100×200 container with `swell({ reach: 120, lift: 40 })`. With both the layout pointer and drop point at (1,65), the cell starts at y≈76.33. The drawn-rect search misses, but the fallback adds the full 40px lift at the pointer’s x, yielding y=105. Grid occupancy excludes the dragged item, so the drop reports row 1 even though the cursor is in the gap above it.",
+   "size": "function",
+   "cause": "the fallback point inverse can resolve to a cell that failed the drawn-frame hit test",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "Under tilt, a vertical resize seam moves farther than the pointer because invertPoint maps it wrongly",
+   "where": "src/layout/warp.ts:604 (invertPoint)",
+   "severity": "medium",
+   "scenario": "In a 200px-tall strip with `axis: 'y'`, `resizeMode: 'neighbor'` and two 100px panes with room to resize, wrap the strategy in `tilt({ tilt: 1 })`. A 10px downward pointer move becomes a 15px table-space delta through the original seam frame, whose scale is 2/3. After the upper pane grows to 115px, its projected bottom moves from y≈83.33 to y≈95.61, about 12.28px for a 10px drag. Moving the seam should keep it under the pointer.",
+   "size": "design",
+   "cause": "inversion of movement within a fixed frame is used for movement of the frame itself",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "Swell stops moving reveal handles once the last visible pane is hidden",
+   "where": "src/layout/warp.ts:466 (swell.apply)",
+   "severity": "low",
+   "scenario": "Wrap a neighbor-resizable strip with `overshoot: 'hide'` in `swell({ gain: 2 })`. Hide its panes through `store.hideNode`, leaving the strip’s reveal affordances. With the pointer over a reveal handle, swell returns the entire result unchanged because there are no placements. The same reveal affordance goes through swell’s rectangle map when any pane is visible. The presence of an unrelated visible pane should not decide whether the handle is deformed.",
+   "size": "line",
+   "cause": "identity shortcut ignores affordance-only results",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "Editing the source pass array after construction bypasses warp's composition checks",
+   "where": "src/layout/warp.ts:768 (warp, compose)",
+   "severity": "low",
+   "scenario": "Build a strategy with a mutable `Pass[]` holding `bow(0.4)`, then push a moving custom pass that has no inverse into the same array while assembling a second strategy. The first strategy now draws the new deformation, but gestures skip its missing inverse. Its cached name, config spec and content-pass list still describe the original array. Composition should either keep the first strategy’s pass list fixed or validate the updated list and refresh its derived configuration.",
+   "size": "line",
+   "cause": "composition retains the caller’s array after validating and deriving metadata",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "A warped sticky grid seam stays at its old inset when the frozen track grows",
+   "where": "src/layout/warp.ts:173 (mapResult)",
+   "severity": "medium",
+   "scenario": "Wrap a scrollable grid with a 100px sticky first column and a resizable first track in swell({ gain: 2, reach: 100 }). With the layout pointer centered on that column at x=50, swell gives the cell a 175px width. After horizontal scrolling pins the column, the track handle still pins near x=98, its original inset, inside the frozen column instead of following its resized edge near x=175.",
+   "fix": [
+    "src/layout/grid/sticky.ts"
+   ],
+   "size": "design",
+   "cause": "sticky track seams have no childId and bypass the inset remapping",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "After swell, a frozen cell that spans columns pushes the next frozen column too far",
+   "where": "src/layout/warp.ts:212 (mappedSticky)",
+   "severity": "medium",
+   "scenario": "In a scrolling grid with 100px columns and no gap, make the heading in the first row span the first two columns, and put separate x-sticky cells in those columns in the second row. With horizontal swell at x=100, gain 2 and reach 100, each of the first two columns grows by 50px, and the spanning heading grows by 100px. Once scrolled far enough to pin both columns, the second column sticks at x=200 because warp uses the spanning heading's 100px growth to advance its inset. It should stick at x=150, flush with the first column.",
+   "size": "design",
+   "cause": "maximum cell growth at an inset includes the growth of tracks beyond the next inset",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 2167,
- "reviewAt": "a657e359ec707e18084482dcee39c1f1667ee1ef",
+ "reviewAt": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
  "fixMoves": [
   {
    "run": 9,
@@ -1269,6 +1624,13 @@
    "after": 5,
    "from": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
    "to": "27f2135e5486435d55022e2b815009f1849e7c34",
+   "changed": true
+  },
+  {
+   "run": 72,
+   "after": 9,
+   "from": "a657e359ec707e18084482dcee39c1f1667ee1ef",
+   "to": "088f76e6989076b6db8f9b9e749fa9f8e6fad05e",
    "changed": true
   }
  ],
@@ -1298,6 +1660,15 @@
    "after": 7,
    "from": "f3ca269c58cc15621038c8d5c6a384ca889569a3",
    "to": "a657e359ec707e18084482dcee39c1f1667ee1ef",
+   "changed": false
+  },
+  {
+   "id": "D14",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "088f76e6989076b6db8f9b9e749fa9f8e6fad05e",
+   "to": "ae71dac30b6d2f9566aff25cceaccc6d551deeac",
    "changed": false
   }
  ]
