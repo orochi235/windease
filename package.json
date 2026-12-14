@@ -74,6 +74,7 @@
     "postversion": "git push --follow-tags",
     "test:all": "npm test && npm run test:e2e",
     "test:e2e": "playwright test",
+    "test:exotic": "WINDEASE_EXOTIC=1 vitest run exotic && WINDEASE_EXOTIC=1 playwright test exotic",
     "test:e2e:ui": "playwright test --ui"
   },
   "devDependencies": {

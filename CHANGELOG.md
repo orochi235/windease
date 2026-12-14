@@ -8,13 +8,72 @@ section below.
 
 ## Unreleased
 
-### Changed
+### Layout fixes
 
-- Floating window and drag-band `rect.z` values now increase in window order.
-  Top-layer windows stay above all ordinary windows.
+- Paged layouts preserve child order across flowed pages, keep assigned drop
+  previews on the shown page, and pass page-local coordinates to the wrapped
+  strategy. Batch arrivals use the page displayed before those panes arrived.
+- Packing strategies fall back to usable preferred sizes, and pocket spill
+  honors the selected overflow mode. Wrapped strategies report conflicting
+  configuration keys.
+- Paged layouts keep sticky headings below the top bar, expose hidden panes'
+  reveal handles through wrappers, and place floated panes on the shown page.
+  A nested page switcher uses an `inner:` prefix when its ID would collide.
+
+### Added
+
+- **`Gesture` and `useGesture` are public**, so a seam drawn by a function
+  passed to `affordances` runs the same drag lifecycle as the built-in handle:
+  begin under a lock check, arm a target, then commit as one undo step or
+  cancel. `watchRelease` and `cancelOnEscape`, the window bindings the
+  built-in handles use, are exported beside them, and the renderer's args
+  carry `onArm`, which marks the armed pane `data-bury-armed`. The **Custom seam** story
+  closes a pane with a seam the story draws itself. See the README's
+  "Drawing your own seam".
 
 ### Fixed
 
+- Store unregister now transitions retained lifecycle machines to
+  `destroyed`. Repeated show and hide requests are safe, and synchronous
+  focus forwarding keeps one focused node. Moving a pane clears stale focus
+  memory and keeps memory for descendants that stayed.
+- A throwing Store subscriber no longer interrupts publication. Structural
+  moves and removals publish both parent orders with the changed children,
+  and ContainerHost keeps dwelling children laid out until their visibility
+  change publishes. Multi-pane moves use a consecutive run beyond a pin when
+  one fits.
+- Animated card turns record a transaction at completion and allow a
+  final-angle listener to chain another turn. Use
+  `serialize(store, { settledTurns: true })` for history snapshots so
+  overlapping turns undo one card at a time.
+
+- Drag and drop now checks the destination, current move locks, visible
+  capacity and prospective grid cell before accepting a drop. Split drops
+  ceded by a nested target stay within its ancestors, and pinned insertions
+  keep their slot relative to hidden children.
+- Layered drop targets keep their geometry and hover styling through
+  registration changes. Edge scrolling stops at its limit, and tearing a tab
+  into a scaled view uses layout coordinates. Controlled parents receive
+  both proposed orders as they stood at release.
+- Drag release checks the current pointer position and target. Stack and
+  split drops honor the actual destination's locks and order control, and
+  an armed touch hold leaves other touches free to scroll.
+- Strip drop previews use the positions of raised panes to find the
+  insertion seam.
+- Grids honor pinned capacity slots and resolve contested cells in child order.
+  Grid sizing accounts for collapsed rails, minimum track sizes, and full pane
+  spans at an overflow boundary.
+- Incoming grid previews retain the dragged pane's span. A cell drop checks
+  the pane's whole footprint against neighboring cells.
+- Grid resize handles respect track floors, keep placed panes in view, and
+  follow the pointer in grids with centered or end-aligned tracks. Sticky
+  pane handles stay with their panes during scrolling.
+- Stacks and splits inherit the target's grid cell and preserve neighboring
+  pins. They refuse moves that would dissolve the target. Reordering a pane
+  releases its explicit cell even when the child order stays the same.
+- Removing siblings preserves pins whose slots still exist, and direct
+  reorders announce pin changes. An arrange lock also guards pinning policy.
+- Array-shaped strategy configs are replaced as arrays.
 - Reveal handles keep their initiating pointer, release pointer capture on
   Escape, and support keyboard and assistive button activation.
 - Focus starts on the pane selected in the store and respects an explicit
@@ -27,16 +86,23 @@ section below.
 - Workspace seams stay active while any pointer is still dragging, and
   Workspace can render on the server.
 
-### Added
+### Changed
 
-- **`Gesture` and `useGesture` are public**, so a seam drawn by a function
-  passed to `affordances` runs the same drag lifecycle as the built-in handle:
-  begin under a lock check, arm a target, then commit as one undo step or
-  cancel. `watchRelease` and `cancelOnEscape`, the window bindings the
-  built-in handles use, are exported beside them, and the renderer's args
-  carry `onArm`, which marks the armed pane `data-bury-armed`. The **Custom seam** story
-  closes a pane with a seam the story draws itself. See the README's
-  "Drawing your own seam".
+- Floating window and drag-band `rect.z` values now increase in window order.
+  Top-layer windows stay above all ordinary windows.
+- Sparse grid resize checks skip fully empty rows below the occupied cells.
+- React presets keep their panes mounted across Zone layout mode changes,
+  reconcile strategy changes, and apply deferred pins when a parent unlocks.
+- Preset focus geometry follows moving and scrolling containers and excludes
+  withheld and unrendered panes. React node hooks also support server rendering.
+- Imperative Zone children report their natural sizes and disappear under the
+  drag overlay, just like declarative panes.
+- Presets retain pane content when fit or content sizing is enabled. Panels
+  can become containers on an existing mount, and memoized siblings keep
+  their declared order.
+- Zone titles render with the default preset. Preset panes can raise on click,
+  show their current accessible names, and draw at their declared rotation.
+  Imperative Zone panes participate in keyboard focus.
 
 ## 2.5.0
 

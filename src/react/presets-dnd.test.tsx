@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { asNodeId, gridStrategy, Store } from '../index.js';
 import { DragProvider } from './dnd/DragProvider.js';
 import { Provider } from './Provider.js';
-import { Panel, Zone } from './presets.js';
+import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
 afterEach(cleanup);
@@ -29,14 +29,12 @@ describe('declarative DnD opt-in props', () => {
         </StrategyRegistryProvider>
       </Provider>,
     );
-    // DragHandle renders a <span> with pointer event handlers. The panel
-    // wrapper div (data-testid="p1") should contain a direct child <span>
-    // wrapping our content.
+    // The grip wraps the panel's content and catches its pointer presses.
     const panel = container.querySelector('[data-testid="p1"]');
     expect(panel).toBeTruthy();
-    const span = panel?.querySelector(':scope > div[data-windease-drag-handle]');
-    expect(span).toBeTruthy();
-    expect(span?.querySelector('[data-testid="p1-content"]')).toBeTruthy();
+    const grip = panel?.querySelector('div[data-windease-drag-handle]');
+    expect(grip).toBeTruthy();
+    expect(grip?.querySelector('[data-testid="p1-content"]')).toBeTruthy();
   });
 
   it('Panel without draggable does not introduce a DragHandle span', () => {
@@ -58,7 +56,7 @@ describe('declarative DnD opt-in props', () => {
       </Provider>,
     );
     const panel = container.querySelector('[data-testid="p1"]');
-    expect(panel?.querySelector(':scope > div[data-windease-drag-handle]')).toBeNull();
+    expect(panel?.querySelector('div[data-windease-drag-handle]')).toBeNull();
     expect(panel?.querySelector('[data-testid="p1-content"]')).toBeTruthy();
   });
 

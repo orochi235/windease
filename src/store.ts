@@ -15,7 +15,7 @@ import { chooseSuccessor, isFocusable, isWithin, type SuccessorPolicy } from './
 import { destroyBlockedBy, type LockAxis, type LockSet, resolveLock } from './lock.js';
 import type { ContainerCap, FocusCap, MembershipCap, Node, NodeHints, NodeId } from './node.js';
 import { placeRespectingPins, placeRunRespectingPins } from './pinning.js';
-import { sameConfig } from './same-config.js';
+import { isRecord, sameConfig } from './same-config.js';
 import { assertSplitIntoFits, splitNode, unsplitNode } from './split.js';
 import type { SplitInput, SplitStrict } from './split-types.js';
 import {
@@ -40,10 +40,11 @@ export const STACK_STRATEGY_ID = 'stack';
 export const SPLIT_STRATEGY_ID = 'strip';
 
 /**
- * Every event the store emits, as name → payload. Subscribe with `store.on`.
+ * Every event the store emits, as name → payload. Subscribe with `store.events.on`.
  *
- * These fire on the published timeline, so under a throttle policy a
- * transition is announced when it publishes rather than when it was applied.
+ * Mutation events are synchronous truth notifications. A throttled record
+ * can still show its earlier state through `getNode` when these events fire.
+ * Read `getNodeTruth` for the applied state, or subscribe to publication.
  */
 export interface StoreEvents {
   'node.registered': { id: NodeId };
@@ -201,7 +202,13 @@ export class Store {
       clock: options.clock ?? systemClock,
       readGlobals: () => ({ rootIds: this.rootIdsArr, focusedId: this.focusedIdValue }),
       notify: () => {
-        for (const fn of this.subscribers) fn();
+        for (const fn of this.subscribers) {
+          try {
+            fn();
+          } catch (err) {
+            console.error('[windease] store subscriber threw', err);
+          }
+        }
       },
       onPending: (payload) => this.events.emit('throttle.pending', payload),
       onPublished: (payload) => this.events.emit('throttle.published', payload),
@@ -373,8 +380,9 @@ export class Store {
   }
 
   unregisterNode(id: NodeId, opts?: UnregisterOptions): void {
-    this.assertUnlocked(id, 'destroy', 'unregisterNode', opts);
     const node = this.requireNode(id);
+    if (node.lifecycle.state === 'destroyed') return;
+    this.assertUnlocked(id, 'destroy', 'unregisterNode', opts);
     const rehome = opts?.rehome;
     const kids = rehome === undefined ? [] : [...(node.container?.childOrder ?? [])];
     if (rehome !== undefined) this.#assertRehome(id, rehome, kids, opts);
@@ -435,7 +443,7 @@ export class Store {
     const siblings = parentId ? this.nodesMap.get(parentId)?.container?.childOrder : undefined;
     this.detachAndRemove(id);
     if (parentId) {
-      this.clampPins(parentId);
+      this.clampPins(parentId, true);
       this.#fallback(parentId, id, siblings ?? [], 'unregistered');
     }
     this.events.emit('node.unregistered', { id });
@@ -454,28 +462,30 @@ export class Store {
     }
   }
 
-  /** Remove a node from its parent's childOrder (or rootIds) and from the map.
-   *  Does NOT cascade and does NOT emit. */
+  /** End a node's lifecycle and remove just that record. */
   private detachAndRemove(id: NodeId): void {
     const node = this.nodesMap.get(id);
     if (!node) return;
-    if (node.membership) {
-      const parent = this.nodesMap.get(node.membership.parentId);
+    const from = node.lifecycle.state;
+    if (node.lifecycle.send('destroy')) {
+      this.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to: 'destroyed' });
+    }
+    const membership = this.nodesMap.get(id)?.membership;
+    if (membership) {
+      const parent = this.nodesMap.get(membership.parentId);
       if (parent?.container) {
         this.replaceContainer(parent.id, (c) => ({
           ...c,
           childOrder: c.childOrder.filter((cid) => cid !== id),
         }));
+        this.publisher.markDirty(parent.id, { bypass: true });
       }
     } else {
       const idx = this.rootIdsArr.indexOf(id);
       if (idx >= 0) this.rootIdsArr.splice(idx, 1);
     }
-    this.forgetFocus(node.membership?.parentId, id);
-    if (this.turning.has(id)) {
-      trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
-      this.endTurn(id);
-    }
+    this.forgetFocus(membership?.parentId, id);
+    if (this.turning.delete(id)) trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
     this.nodesMap.delete(id);
     this.publisher.markDirty(id, { bypass: true });
     this.publisher.markGlobalsDirty();
@@ -484,7 +494,7 @@ export class Store {
 
   // ===== Move / reorder =====
 
-  moveNode(id: NodeId, newParentId: NodeId, at?: number, opts?: MutateOptions): void {
+  moveNode(id: NodeId, newParentId: NodeId, at?: number, opts?: MoveOptions): void {
     const node = this.requireNode(id);
     if (!node.membership) {
       throw new InvariantViolationError('move-unparented', `cannot move unparented node ${id}`, {
@@ -546,6 +556,8 @@ export class Store {
 
     // Add to new parent, set new parentId on the membership
     this.replaceMembership(id, (s) => ({ ...s, parentId: newParentId }));
+    this.publisher.markDirty(fromParentId, { bypass: true });
+    this.publisher.markDirty(newParentId, { bypass: true });
     const insertIndex = clampIndex(at, newParent.container.childOrder.length);
     this.replaceContainer(newParentId, (c) => {
       const spliced = [...c.childOrder];
@@ -557,7 +569,9 @@ export class Store {
     });
     const toIndex =
       this.nodesMap.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
-    if (newParentId !== fromParentId || toIndex !== fromIndex) this.releaseCell(id);
+    if (opts?.clearCell || newParentId !== fromParentId || toIndex !== fromIndex) {
+      this.releaseCell(id);
+    }
 
     this.events.emit('node.moved', {
       id,
@@ -670,7 +684,7 @@ export class Store {
    *
    * `placement` carries across the move, exactly as `moveNode` leaves it.
    */
-  moveNodes(ids: readonly NodeId[], toParentId: NodeId, at?: number, opts?: MutateOptions): void {
+  moveNodes(ids: readonly NodeId[], toParentId: NodeId, at?: number, opts?: MoveOptions): void {
     const target = this.requireNode(toParentId);
     if (!target.container) {
       throw new InvariantViolationError(
@@ -755,6 +769,7 @@ export class Store {
           ...c,
           childOrder: c.childOrder.filter((cid) => !moving.has(cid)),
         }));
+        this.publisher.markDirty(p, { bypass: true });
       }
 
       for (const id of crossing) {
@@ -788,7 +803,7 @@ export class Store {
         const from = sourceOf.get(id) as NodeId;
         const fromIndex = fromIndexOf.get(id) ?? -1;
         const toIndex = landed.indexOf(id);
-        if (from !== toParentId || toIndex !== fromIndex) this.releaseCell(id);
+        if (opts?.clearCell || from !== toParentId || toIndex !== fromIndex) this.releaseCell(id);
         if (from === toParentId) {
           this.events.emit('node.reordered', { parentId: toParentId, id, fromIndex, toIndex });
         } else {
@@ -855,15 +870,13 @@ export class Store {
       if (up) clampable.add(up);
     }
 
+    for (const p of sources) this.clearDepartedFocus(p);
     for (const p of sources) this.coalesceParent(p);
-    for (const p of clampable) if (this.nodesMap.has(p)) this.clampPins(p);
+    for (const p of clampable) if (this.nodesMap.has(p)) this.clampPins(p, sources.includes(p));
 
     const focused = this.focusedIdValue;
-    if (focused) {
-      for (const p of sources) this.forgetFocus(p, focused);
-      if (scope.moved.some((id) => id === focused || this.isDescendantOf(focused, id))) {
-        this.rememberFocus(focused);
-      }
+    if (focused && scope.moved.some((id) => id === focused || this.isDescendantOf(focused, id))) {
+      this.rememberFocus(focused);
     }
     this.scheduleNotify();
   }
@@ -926,7 +939,7 @@ export class Store {
     }, 'autoPrune');
   }
 
-  reorderInParent(id: NodeId, at: number, opts?: MutateOptions): void {
+  reorderInParent(id: NodeId, at: number, opts?: MoveOptions): void {
     const node = this.requireNode(id);
     if (!node.membership) {
       throw new InvariantViolationError('reorder-unparented', `node ${id} not parented`, { id });
@@ -951,7 +964,13 @@ export class Store {
       );
     }
     const targetIndex = clampIndex(at, parent.container.childOrder.length - 1);
-    if (targetIndex === fromIndex && this.getPinnedIndex(id) === null) return;
+    if (targetIndex === fromIndex && this.getPinnedIndex(id) === null) {
+      if (opts?.clearCell && 'cell' in (node.membership.placement ?? {})) {
+        this.releaseCell(id);
+        this.scheduleNotify();
+      }
+      return;
+    }
     this.replaceContainer(parentId, (c) => ({
       ...c,
       childOrder: placeRespectingPins(c.childOrder, id, targetIndex, this.pinnedIndexOf),
@@ -959,10 +978,8 @@ export class Store {
     this.publisher.markDirty(parentId, { bypass: true });
     const finalIndex =
       this.nodesMap.get(parentId)?.container?.childOrder.indexOf(id) ?? targetIndex;
-    if (this.getPinnedIndex(id) !== null && finalIndex !== this.getPinnedIndex(id)) {
-      this.writePin(id, finalIndex);
-    }
-    if (finalIndex !== fromIndex) this.releaseCell(id);
+    if (this.getPinnedIndex(id) !== null) this.changePin(id, finalIndex);
+    if (opts?.clearCell || finalIndex !== fromIndex) this.releaseCell(id);
     this.events.emit('node.reordered', { parentId, id, fromIndex, toIndex: finalIndex });
     this.scheduleNotify();
   }
@@ -1020,28 +1037,26 @@ export class Store {
     this.scheduleNotify();
   }
 
-  /** Realign every child's recorded `pinned` index to its actual position in
-   *  `parentId`'s childOrder, after a mutation that may have shifted or
-   *  removed slots out from under it. A parent with `allowsPinning: false`
-   *  holds no pins, so one carried in by a move is dropped. */
-  private clampPins(parentId: NodeId): void {
+  /** After a removal, keep each held slot that still exists. If a caller
+   *  deliberately arranged the whole list, pins follow their children. */
+  private clampPins(parentId: NodeId, preserveSlots = false): void {
     const parent = this.nodesMap.get(parentId);
     if (!parent?.container) return;
-    for (const cid of parent.container.childOrder) {
-      const pin = this.getPinnedIndex(cid);
-      if (pin === null) continue;
-      if (!parent.container.allowsPinning) {
-        trace(
-          'store',
-          `drop pin: ${cid} carried pin ${pin} into ${parentId}, which disallows pinning`,
-        );
-        this.writePin(cid, null);
-        this.events.emit('node.pinnedChanged', { id: cid, from: pin, to: null });
-        continue;
+    const { allowsPinning, childOrder } = parent.container;
+    let order = childOrder;
+    if (
+      allowsPinning &&
+      preserveSlots &&
+      childOrder.some((id) => this.getPinnedIndex(id) !== null)
+    ) {
+      order = placeRunRespectingPins(childOrder, [], 0, this.pinnedIndexOf);
+      if (order.some((id, index) => id !== childOrder[index])) {
+        this.replaceContainer(parentId, (c) => ({ ...c, childOrder: order }));
       }
-      const actual = parent.container.childOrder.indexOf(cid);
-      if (pin !== actual) this.writePin(cid, actual);
     }
+    order.forEach((id, index) => {
+      if (this.getPinnedIndex(id) !== null) this.changePin(id, allowsPinning ? index : null);
+    });
   }
 
   /**
@@ -1157,9 +1172,8 @@ export class Store {
    * it from there; `driveWithRaf(store)` is the DOM convenience over the same
    * call.
    *
-   * Brackets the whole turn in `transaction.begin`/`transaction.end` with the
-   * label `'turn'`, so a history integration records one undo step rather than
-   * one per frame.
+   * Frames update the rendered hint. The completed turn emits the committed
+   * hint change in a single `'turn'` transaction for history.
    *
    * Re-targeting a turn already under way retimes it from where it is now, so
    * a card tapped and untapped mid-turn does not jump.
@@ -1171,13 +1185,13 @@ export class Store {
     const ms = Number.isFinite(opts.ms) && (opts.ms ?? 0) > 0 ? (opts.ms as number) : 0;
     const existing = this.turning.get(id);
     if (ms === 0) {
-      this.setHints(id, { turn: deg });
-      if (existing) this.endTurn(id);
+      if (existing) this.commitTurn(id, existing, deg);
+      else this.setHints(id, { turn: deg });
       return;
     }
-    if (!existing) this.events.emit('transaction.begin', { label: 'turn' });
     this.turning.set(id, {
       from,
+      committed: existing ? existing.committed : node.hints?.turn,
       to: deg,
       ms,
       ease: opts.ease ?? easeInOutCubic,
@@ -1198,29 +1212,48 @@ export class Store {
   tick(now: number): boolean {
     if (this.turning.size === 0 || !Number.isFinite(now)) return false;
     for (const [id, t] of [...this.turning]) {
-      if (!this.nodesMap.has(id)) {
-        this.endTurn(id);
-        continue;
-      }
+      if (this.turning.get(id) !== t) continue;
       // The first tick establishes the epoch, so a turn registered between
       // frames still gets its whole duration.
       if (t.start === undefined) t.start = now;
       const elapsed = now - t.start;
       if (elapsed >= t.ms) {
-        this.setHints(id, { turn: t.to });
-        this.endTurn(id);
+        this.commitTurn(id, t, t.to);
         continue;
       }
       const p = Math.max(0, elapsed / t.ms);
-      this.setHints(id, { turn: t.from + (t.to - t.from) * t.ease(p) });
+      const angle = t.from + (t.to - t.from) * t.ease(p);
+      if (this.turning.get(id) === t) this.writeTurnFrame(id, angle);
     }
     return this.turning.size > 0;
   }
 
-  /** Drops a running turn where it stands, closing its history bracket. */
-  private endTurn(id: NodeId): void {
-    if (!this.turning.delete(id)) return;
-    this.events.emit('transaction.end', { label: 'turn' });
+  private writeTurnFrame(id: NodeId, angle: number): void {
+    if (this.nodesMap.get(id)?.hints?.turn === angle) return;
+    this.replaceNode(id, (node) => ({ ...node, hints: { ...node.hints, turn: angle } }));
+    this.scheduleNotify();
+  }
+
+  private commitTurn(id: NodeId, turn: PendingTurn, angle: number): void {
+    const commit = () => {
+      if (this.turning.get(id) !== turn) return;
+      this.turning.delete(id);
+      this.writeTurnFrame(id, angle);
+      if (turn.committed !== angle) {
+        this.events.emit('node.hintsChanged', {
+          id,
+          changes: { turn: { from: turn.committed, to: angle } },
+        });
+      }
+    };
+    if (turn.committed === angle) commit();
+    else this.transact(commit, 'turn');
+  }
+
+  /** @internal Read the settled hint for a history snapshot. */
+  getCommittedTurn(id: NodeId): number | undefined {
+    const turn = this.turning.get(id);
+    return turn ? turn.committed : this.nodesMap.get(id)?.hints?.turn;
   }
 
   setMeta(id: NodeId, patch: Record<string, unknown>): void {
@@ -1321,9 +1354,9 @@ export class Store {
     // For object-shaped configs, merge-patch with undefined-deletes.
     // For non-object configs, the patch replaces.
     let next: unknown;
-    if (typeof from === 'object' && from !== null && typeof patch === 'object' && patch !== null) {
-      const merged: Record<string, unknown> = { ...(from as Record<string, unknown>) };
-      for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
+    if (isRecord(from) && isRecord(patch)) {
+      const merged = { ...from };
+      for (const [k, v] of Object.entries(patch)) {
         if (v === undefined) delete merged[k];
         else merged[k] = v;
       }
@@ -1331,7 +1364,7 @@ export class Store {
     } else {
       next = patch;
     }
-    if (typeof patch === 'object' && patch !== null && 'activeId' in patch) {
+    if (isRecord(patch) && 'activeId' in patch) {
       this.#populating.delete(id);
     }
     // Value equality, not reference: the merge branch always allocates, so a
@@ -1502,7 +1535,8 @@ export class Store {
     this.scheduleNotify();
   }
 
-  setAllowsPinning(id: NodeId, allows: boolean): void {
+  setAllowsPinning(id: NodeId, allows: boolean, opts?: MutateOptions): void {
+    this.assertUnlocked(id, 'arrange', 'setAllowsPinning', opts);
     const node = this.requireNode(id);
     if (!node.container) {
       throw new CapabilityMissingError(id, 'container', 'setAllowsPinning');
@@ -1512,12 +1546,7 @@ export class Store {
     this.replaceContainer(id, (c) => ({ ...c, allowsPinning: allows }));
     this.events.emit('container.allowsPinningChanged', { id, from, to: allows });
     if (!allows) {
-      for (const cid of node.container.childOrder) {
-        const pinFrom = this.getPinnedIndex(cid);
-        if (pinFrom === null) continue;
-        this.writePin(cid, null);
-        this.events.emit('node.pinnedChanged', { id: cid, from: pinFrom, to: null });
-      }
+      for (const cid of node.container.childOrder) this.changePin(cid, null);
     }
     this.scheduleNotify();
   }
@@ -1552,9 +1581,8 @@ export class Store {
     // reorderInParent may have already landed the node and recorded its
     // actual slot internally; only write here if that didn't happen.
     const actual = this.nodesMap.get(parentId)?.container?.childOrder.indexOf(id) ?? target;
-    if (this.getPinnedIndex(id) !== actual) this.writePin(id, actual);
+    this.changePin(id, actual);
     if (from === actual) return;
-    this.events.emit('node.pinnedChanged', { id, from, to: actual });
     trace('store', `setPinned: ${id} @ ${actual}`);
     this.scheduleNotify();
   }
@@ -1575,6 +1603,13 @@ export class Store {
     return typeof raw === 'number' ? raw : null;
   }
 
+  private changePin(id: NodeId, to: number | null): void {
+    const from = this.getPinnedIndex(id);
+    if (from === to) return;
+    this.writePin(id, to);
+    this.events.emit('node.pinnedChanged', { id, from, to });
+  }
+
   private writePin(id: NodeId, at: number | null): void {
     this.replaceMembership(id, (m) => {
       const placement = { ...m.placement };
@@ -1591,6 +1626,7 @@ export class Store {
   showNode(id: NodeId): void {
     const node = this.requireNode(id);
     const prev = node.lifecycle.state;
+    if (prev === 'visible') return;
     if (!node.lifecycle.send('show')) {
       throw new InvariantViolationError(
         'illegal-transition',
@@ -1610,9 +1646,10 @@ export class Store {
   }
 
   hideNode(id: NodeId, opts?: MutateOptions): void {
-    this.assertUnlocked(id, 'hide', 'hideNode', opts);
     const node = this.requireNode(id);
     const prev = node.lifecycle.state;
+    if (prev === 'hidden') return;
+    this.assertUnlocked(id, 'hide', 'hideNode', opts);
     if (!node.lifecycle.send('hide')) {
       throw new InvariantViolationError(
         'illegal-transition',
@@ -1684,6 +1721,24 @@ export class Store {
     }
   }
 
+  /** A move can invalidate different remembered children at different levels. */
+  private clearDepartedFocus(fromParentId: NodeId): void {
+    let cursor: NodeId | undefined = fromParentId;
+    while (cursor) {
+      const parent = this.nodesMap.get(cursor);
+      if (!parent?.container) break;
+      const remembered = parent.container.lastFocusedId;
+      if (remembered && !this.isDescendantOf(remembered, cursor)) {
+        this.clearFocusMemory(cursor);
+      }
+      cursor = parent.membership?.parentId;
+    }
+  }
+
+  private clearFocusMemory(id: NodeId): void {
+    this.replaceContainer(id, ({ lastFocusedId: _dropped, ...rest }) => rest);
+  }
+
   /** Drop `id` from every ancestor starting at `fromParentId` that remembers it. */
   private forgetFocus(fromParentId: NodeId | undefined, id: NodeId): void {
     let cursor = fromParentId;
@@ -1691,10 +1746,7 @@ export class Store {
       const parent = this.nodesMap.get(cursor);
       if (!parent?.container) break;
       if (parent.container.lastFocusedId === id) {
-        this.replaceContainer(cursor, (c) => {
-          const { lastFocusedId: _dropped, ...rest } = c;
-          return rest;
-        });
+        this.clearFocusMemory(cursor);
       }
       cursor = parent.membership?.parentId;
     }
@@ -1791,19 +1843,13 @@ export class Store {
   #focusInner(id: NodeId, target: Node): void {
     if (!target.focus) return;
     if (this.focusedIdValue && this.focusedIdValue !== id) {
-      const prev = this.nodesMap.get(this.focusedIdValue);
-      if (prev?.focus) {
-        prev.focus.send('blur');
-        this.replaceNode(prev.id);
-        this.publisher.markDirty(prev.id, { machine: 'focus' });
-        this.events.emit('node.transitioned', {
-          id: prev.id,
-          machine: 'focus',
-          from: 'focused',
-          to: 'blurred',
-        });
-      }
+      this.blurAll();
+      // A synchronous blur listener may have moved focus itself.
+      if (this.focusedIdValue || !this.nodesMap.has(id)) return;
     }
+    this.focusedIdValue = id;
+    this.rememberFocus(id);
+    this.publisher.markGlobalsDirty();
     target.focus.send('focus');
     this.replaceNode(id);
     this.publisher.markDirty(id, { machine: 'focus' });
@@ -1813,15 +1859,14 @@ export class Store {
       from: 'blurred',
       to: 'focused',
     });
-    this.focusedIdValue = id;
-    this.rememberFocus(id);
-    this.publisher.markGlobalsDirty();
     this.scheduleNotify();
   }
 
   blurAll(): void {
     if (!this.focusedIdValue) return;
     const node = this.nodesMap.get(this.focusedIdValue);
+    this.focusedIdValue = null;
+    this.publisher.markGlobalsDirty();
     if (node?.focus) {
       node.focus.send('blur');
       this.replaceNode(node.id);
@@ -1833,8 +1878,6 @@ export class Store {
         to: 'blurred',
       });
     }
-    this.focusedIdValue = null;
-    this.publisher.markGlobalsDirty();
     this.scheduleNotify();
   }
 
@@ -1919,9 +1962,9 @@ export class Store {
    * Dissolve a group into its parent: its children move up to the group's
    * index, in order, then the group is unregistered.
    *
-   * Nothing calls this automatically. Removing the second-to-last child of a
-   * split group leaves a one-child strip, which renders full-bleed and is
-   * harmless; collapsing it is the consumer's call.
+   * Groups with `autoUnsplit` dissolve automatically when a removal leaves
+   * exactly one child, if locks permit. Other groups stay until explicitly
+   * dissolved.
    *
    * A sole surviving child inherits the group's placement (size, pin); with
    * several children the group's placement is simply dropped.
@@ -1937,7 +1980,8 @@ export class Store {
    * placement — and both nodes become its children.
    *
    * The new container gets `autoUnsplit`, so removing one of its last two
-   * children dissolves it again.
+   * children dissolves it again. `config` seeds a newly created stack and
+   * is ignored when appending to an existing stack.
    */
   stackNodes(
     sourceId: NodeId,
@@ -1991,9 +2035,13 @@ export class Store {
     this.assertUnlocked(parentId, 'accept', 'stackNodes', opts);
     this.assertUnlocked(parentId, 'dragOut', 'stackNodes', opts);
     this.assertUnlocked(source.membership.parentId, 'dragOut', 'stackNodes', opts);
+    this.#assertWrapKeepsTarget(sourceId, source.membership.parentId, ontoId, 'stackNodes');
 
-    const at = parent.container.childOrder.indexOf(ontoId);
+    const originalOrder = parent.container.childOrder;
+    const at = originalOrder.indexOf(ontoId);
     const placement = { ...onto.membership.placement };
+    delete placement.pinned;
+    const pinned = this.getPinnedIndex(ontoId);
     const force: MutateOptions = { force: opts.force === true };
 
     this.transact(() => {
@@ -2012,9 +2060,11 @@ export class Store {
       );
       this.showNode(opts.id);
       this.setAutoUnsplit(opts.id, true);
-      this.reorderInParent(opts.id, at, force);
       this.moveNode(ontoId, opts.id, undefined, force);
       this.moveNode(sourceId, opts.id, undefined, force);
+      this.unpin(ontoId, force);
+      this.unpin(sourceId, force);
+      this.#restoreWrappedSlot(parentId, opts.id, originalOrder, at, pinned);
     }, 'stackNodes');
     trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${at}`);
   }
@@ -2076,6 +2126,7 @@ export class Store {
     this.assertUnlocked(parentId, 'accept', 'splitInto', opts);
     this.assertUnlocked(parentId, 'dragOut', 'splitInto', opts);
     this.assertUnlocked(source.membership.parentId, 'dragOut', 'splitInto', opts);
+    this.#assertWrapKeepsTarget(sourceId, source.membership.parentId, ontoId, 'splitInto');
     for (const n of [source, onto]) {
       const p = n.membership?.placement ?? {};
       if ('size' in p || 'share' in p) this.assertUnlocked(n.id, 'resize', 'splitInto', opts);
@@ -2084,7 +2135,8 @@ export class Store {
       assertSplitIntoFits(this, sourceId, ontoId, opts.axis, opts.config, opts.strict);
     }
 
-    const at = parent.container.childOrder.indexOf(ontoId);
+    const originalOrder = parent.container.childOrder;
+    const at = originalOrder.indexOf(ontoId);
     const placement = { ...onto.membership.placement };
     delete placement.pinned;
     const pinned = this.getPinnedIndex(ontoId);
@@ -2099,13 +2151,12 @@ export class Store {
           placement,
           container: {
             strategyId: SPLIT_STRATEGY_ID,
-            config: { axis: opts.axis, fill: true, ...opts.config },
+            config: { fill: true, ...opts.config, axis: opts.axis },
           },
         }),
       );
       this.showNode(opts.id);
       this.setAutoUnsplit(opts.id, true);
-      this.reorderInParent(opts.id, at, force);
       const [first, second] = opts.edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
       this.moveNode(first, opts.id, undefined, force);
       this.moveNode(second, opts.id, undefined, force);
@@ -2117,18 +2168,65 @@ export class Store {
       this.patchPlacement(ontoId, cleared, { force: true });
       this.unpin(sourceId, force);
       this.unpin(ontoId, force);
-      // An autoUnsplit parent the source left may have dissolved, lifting the
-      // group into the grandparent, where `pinned` indexes nothing.
-      if (pinned !== null) {
-        if (this.nodesMap.get(opts.id)?.membership?.parentId === parentId) {
-          this.setPinned(opts.id, pinned, force);
-        } else trace('store', `splitInto: ${parentId} dissolved, ${opts.id} not re-pinned`);
-      }
+      this.#restoreWrappedSlot(parentId, opts.id, originalOrder, at, pinned);
     }, 'splitInto');
     trace(
       'store',
       `splitInto: ${sourceId} onto ${ontoId} ${opts.axis}/${opts.edge} as ${opts.id}@${at}`,
     );
+  }
+
+  /** Pulling a pane out of the target subtree must leave its containers
+   *  intact while the two panes are being put in the wrapper. */
+  #assertWrapKeepsTarget(
+    sourceId: NodeId,
+    fromId: NodeId,
+    ontoId: NodeId,
+    operation: string,
+  ): void {
+    if (!this.isDescendantOf(sourceId, ontoId)) return;
+    const from = this.nodesMap.get(fromId);
+    const container = from?.container;
+    if (!container || !from.membership || this.isLocked(fromId, 'destroy')) return;
+    const prunes = container.autoPrune && container.childOrder.length === 1;
+    const dissolves =
+      container.autoUnsplit &&
+      container.childOrder.length === 2 &&
+      !this.isLocked(fromId, 'dragOut') &&
+      (fromId === ontoId || !this.isLocked(from.membership.parentId, 'arrange'));
+    if (prunes || dissolves) {
+      throw new InvariantViolationError(
+        'wrap-coalesces-source-parent',
+        `${operation}: moving ${sourceId} would dissolve ${fromId} inside ${ontoId}`,
+        { sourceId, ontoId, fromParentId: fromId },
+      );
+    }
+  }
+
+  /** Insert the wrapper after both panes have left their old slots. This
+   *  keeps the target's cell and leaves the remaining pins in place. */
+  #restoreWrappedSlot(
+    parentId: NodeId,
+    wrapperId: NodeId,
+    originalOrder: readonly NodeId[],
+    at: number,
+    inheritedPin: number | null,
+  ): void {
+    const parent = this.nodesMap.get(parentId)?.container;
+    if (!parent || this.nodesMap.get(wrapperId)?.membership?.parentId !== parentId) return;
+    const { childOrder, allowsPinning } = parent;
+    const pin = allowsPinning ? inheritedPin : null;
+    const stillThere = new Set(childOrder);
+    const slot = originalOrder.slice(0, at).filter((id) => stillThere.has(id)).length;
+    const order = placeRespectingPins(childOrder, wrapperId, pin ?? slot, this.pinnedIndexOf);
+    const fromIndex = childOrder.indexOf(wrapperId);
+    const toIndex = order.indexOf(wrapperId);
+    if (fromIndex !== toIndex) {
+      this.replaceContainer(parentId, (c) => ({ ...c, childOrder: order }));
+      this.publisher.markDirty(parentId, { bypass: true });
+      this.events.emit('node.reordered', { parentId, id: wrapperId, fromIndex, toIndex });
+    }
+    if (pin !== null) this.changePin(wrapperId, toIndex);
   }
 
   /**
@@ -2192,6 +2290,12 @@ export interface MutateOptions {
   force?: boolean;
 }
 
+/** Options for moving or reordering nodes. */
+export interface MoveOptions extends MutateOptions {
+  /** Release a grid cell even when inserting at the existing child-order index. */
+  clearCell?: boolean;
+}
+
 /** Options for {@link Store.unregisterNode}. */
 export interface UnregisterOptions extends MutateOptions {
   /** Move the node's children here, in the same transaction, instead of
@@ -2212,6 +2316,7 @@ export interface TurnOptions {
 
 interface PendingTurn {
   from: number;
+  committed: number | undefined;
   to: number;
   ms: number;
   ease: Ease;

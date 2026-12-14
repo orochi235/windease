@@ -153,6 +153,7 @@ export function spanReacher(
               cols,
               rowCap,
               rest.map((it) => clampSpan(it, cols, rowCap)),
+              prefix.occupiedRows,
             );
       return room;
     };

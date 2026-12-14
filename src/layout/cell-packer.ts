@@ -17,10 +17,15 @@ const span32 = (lo: number, hi: number): number => ((0xffffffff >>> (31 - hi)) &
 class CellMask {
   private readonly words: number;
   private bits = new Uint32Array(64);
+  private usedWords = 0;
   size = 0;
 
   constructor(cols: number) {
     this.words = Math.max(1, Math.ceil(cols / 32));
+  }
+
+  get occupiedRows(): number {
+    return Math.ceil(this.usedWords / this.words);
   }
 
   /** The rightmost taken column in `[col, col + span)` of `row`, or -1. */
@@ -67,8 +72,10 @@ class CellMask {
         const m = span32(Math.max(block.col, w << 5) & 31, Math.min(hiCol, (w << 5) + 31) & 31);
         const i = base + w;
         this.bits[i] = on ? (this.bits[i] as number) | m : (this.bits[i] as number) & ~m;
+        if (on && i >= this.usedWords) this.usedWords = i + 1;
       }
     }
+    if (!on) while (this.usedWords > 0 && this.bits[this.usedWords - 1] === 0) this.usedWords--;
     this.size += (on ? 1 : -1) * block.cols * block.rows;
   }
 }
@@ -116,6 +123,10 @@ export class CellPacker {
   /** How many cells are taken. */
   get takenCount(): number {
     return this.taken.size;
+  }
+
+  get occupiedRows(): number {
+    return this.taken.occupiedRows;
   }
 
   free(col: number, row: number, cSpan: number, rSpan: number): boolean {

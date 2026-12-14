@@ -14,6 +14,8 @@
       "!**/playwright-report",
       "!**/blob-report",
       "!**/.superpowers",
+      // Worktrees carry their own biome.jsonc, which a scan from here reads as a second root and refuses.
+      "!!.worktrees",
       "!**/.playwright-mcp",
       // skulkr writes its record here (partition, rounds, defects); its next write would undo any reformatting.
       "!.skulkr/**/*.json",

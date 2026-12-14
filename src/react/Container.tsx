@@ -23,7 +23,7 @@ import {
 
 export type { DropIntentContext } from './dnd/useDropIntentTarget.js';
 
-import { buryArmed } from './affordance-hit.js';
+import { buryArmed, clickRaiseHandler } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
 import { DragContext } from './dnd/DragProvider.js';
 import { type DropIntentContext, useDropIntentTarget } from './dnd/useDropIntentTarget.js';
@@ -40,10 +40,10 @@ import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
 import {
   type ContainerLayout,
-  collapsedStyle,
   DEFAULT_SETTLE_MS,
   FITTED_BOX,
   fitFrameStyle,
+  placedPaneStyle,
   scrollExtentStyle,
   settleTransition,
   useContainerLayout,
@@ -244,7 +244,6 @@ export interface ContainerProps {
 }
 
 const CONTAINER_BASE: CSSProperties = { position: 'relative' };
-const CHILD_BASE: CSSProperties = { position: 'absolute' };
 
 /**
  * Renders a container node's visible children at the placements produced by
@@ -324,7 +323,7 @@ function StoreContainer({
   const layout = useContainerLayout(parentId, ref, viewport, dropPreview.preview, pointer);
   useViewBinding(layout.setView, view, fit, frameRef, viewport);
 
-  usePublishGeometry(parentId, ref, layout);
+  usePublishGeometry(parentId, ref, layout, scrollRef);
 
   const isFlow = layout.mode === 'flow';
   const childKey = children.map((c) => String(c.id)).join('|');
@@ -340,14 +339,6 @@ function StoreContainer({
   const containerCfg = (parent?.container?.config ?? {}) as { axis?: 'x' | 'y'; raise?: string };
   const firstSeen = useRef(new Map<NodeId, number>());
   const dropCfg = readDropConfig(containerCfg);
-  // On click, not pointerdown: raising moves the child in the DOM, and a move
-  // mid-press drops the click the press was for.
-  const raiseOnClick =
-    containerCfg.raise === 'click'
-      ? (id: NodeId) => () => {
-          if (!store.isLocked(parentId, 'arrange')) store.raise(id);
-        }
-      : undefined;
   const reorderSource = useReorderSources(parentId);
   useDropIntentTarget(parentId, ref, {
     ...(containerCfg.axis ? { axis: containerCfg.axis } : {}),
@@ -465,7 +456,7 @@ function StoreContainer({
             <div
               key={c.id}
               {...reorderSource(c.id)}
-              onClick={raiseOnClick?.(c.id)}
+              onClick={clickRaiseHandler(store, parentId, c.id)}
               data-node={c.id}
               tabIndex={rovingId === c.id ? 0 : -1}
               role="group"
@@ -518,28 +509,7 @@ function StoreContainer({
         if (!placed) return null;
         const stick = layout.sticky?.get(id);
         const rect = stuckRect(placed, stick, layoutScroll);
-        // A turned child is drawn at its own box, centered in the larger
-        // one the strategy reserved for the rotation. A decorative `angle`
-        // the host applies to its own element inside this one composes by
-        // nesting, so neither layer has to know about the other.
-        const turn = rect.turn;
-        const childStyle: CSSProperties = turn
-          ? {
-              ...CHILD_BASE,
-              left: rect.x + (rect.w - turn.w) / 2,
-              top: rect.y + (rect.h - turn.h) / 2,
-              width: turn.w,
-              height: turn.h,
-              transform: `rotate(${turn.deg}deg)`,
-            }
-          : {
-              ...CHILD_BASE,
-              left: rect.x,
-              top: rect.y,
-              width: rect.w,
-              height: rect.h,
-              ...collapsedStyle(rect),
-            };
+        const childStyle = placedPaneStyle(rect);
         if (rect.z !== 0) childStyle.zIndex = Math.round(rect.z);
         if (effectiveSettleMs > 0) {
           childStyle.transition = settleTransition(effectiveSettleMs, stick !== undefined);
@@ -580,7 +550,7 @@ function StoreContainer({
             key={id}
             {...reorderSource(id)}
             style={{ ...childStyle, ...reorderSource(id).style }}
-            onClick={raiseOnClick?.(id)}
+            onClick={clickRaiseHandler(store, parentId, id)}
             data-node={id}
             {...buryArmed(buryArmedId === id)}
             tabIndex={rovingId === id ? 0 : -1}

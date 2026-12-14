@@ -45,6 +45,9 @@ export function commitControlled(
 
   const change: ChildOrderChange = { movedId, fromParentId, toParentId };
   const pinnedIndexOf = (id: NodeId) => store.getPinnedIndex(id);
+  const sourceOrder = fromCommit
+    ? (store.getNode(fromParentId)?.container?.childOrder ?? []).filter((id) => id !== movedId)
+    : undefined;
 
   if (toCommit) {
     const current = store.getNode(toParentId)?.container?.childOrder ?? [];
@@ -56,13 +59,7 @@ export function commitControlled(
     // one resolve a pinned prefix identically.
     toCommit(placeRespectingPins(spliced, movedId, at, pinnedIndexOf), change);
   }
-  if (fromCommit) {
-    const current = store.getNode(fromParentId)?.container?.childOrder ?? [];
-    fromCommit(
-      current.filter((cid) => cid !== movedId),
-      change,
-    );
-  }
+  if (sourceOrder) fromCommit?.(sourceOrder, change);
   trace(
     'dnd',
     `drop: ${movedId} → ${toParentId}@${insertIndex ?? 'append'} (controlled; store not written)`,

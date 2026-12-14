@@ -1,7 +1,12 @@
 import { type CollapseDrag, resolveCollapse } from './collapse.js';
 import { checkStrategyConfig } from './layout/config-check.js';
 import { splitPreviewPlacements } from './layout/split-preview.js';
-import { childToLayoutItem, runStrategyForContainer } from './layout-node-adapter.js';
+import {
+  childToLayoutItem,
+  getPublishedChildren,
+  nodeToLayoutItem,
+  runStrategyForContainer,
+} from './layout-node-adapter.js';
 import type {
   Affordance,
   LayoutEvent,
@@ -214,14 +219,16 @@ export class ContainerHost {
   #wire(): void {
     const store = this.#store;
     this.#containerRef = store.getNode(this.#parentId)?.container;
+    let publishedChild = false;
 
     // Mirrors what the React hook watched: the parent node's container
     // reference, plus two events whose effects that reference cannot show.
     this.#unsubs.push(
       store.subscribe(() => {
         const next = this.#store.getNode(this.#parentId)?.container;
-        if (next !== this.#containerRef) {
+        if (next !== this.#containerRef || publishedChild) {
           this.#containerRef = next;
+          publishedChild = false;
           this.#invalidate();
         }
         this.#recollapse();
@@ -248,6 +255,13 @@ export class ContainerHost {
       this.#store.getChildren(this.#parentId).some((c) => c.id === e.id);
     // An unregistered child has already left `childOrder` when its event fires.
     const formerChild = (e: { id: NodeId }) => this.#cachedChildren.has(e.id);
+    // A truth event may have invalidated a layout that was read again while
+    // publication was still held. Invalidate when that child actually lands.
+    this.#unsubs.push(
+      store.events.on('throttle.published', (e) => {
+        if (child(e) || formerChild(e)) publishedChild = true;
+      }),
+    );
 
     for (const name of ['container.stateChanged', 'container.configChanged'] as const) {
       this.#unsubs.push(store.events.on(name, (e) => self(e) && this.#invalidate()));
@@ -301,7 +315,8 @@ export class ContainerHost {
     );
     this.#unsubs.push(
       store.events.on('node.transitioned', (e) => {
-        if (e.machine === 'transit' && e.to === 'idle' && arriving.delete(e.id)) this.#land(e.id);
+        if (e.machine === 'transit' && e.to === 'idle' && arriving.delete(e.id))
+          this.#land(e.id, arriving);
       }),
     );
     // A resize lock lands on a *child*, leaving the parent's reference
@@ -657,6 +672,14 @@ export class ContainerHost {
     }
   }
 
+  #incomingLayoutItem(id: NodeId): LayoutItem | undefined {
+    const node = this.#store.getNodeTruth(id);
+    if (!node || node.membership?.parentId === this.#parentId) return undefined;
+    const item = nodeToLayoutItem(node);
+    if (item.placement) delete item.placement.cell;
+    return item;
+  }
+
   /**
    * The empty cell under `point`, in this container's layout pixels, from the
    * strategy's `cellAt`. Undefined before the first measurement, for a
@@ -671,12 +694,14 @@ export class ContainerHost {
     if (!container || !viewport) return undefined;
     const strategy = this.#registry.get(container.strategyId);
     if (!strategy?.cellAt) return undefined;
+    const incoming = sourceId === undefined ? undefined : this.#incomingLayoutItem(sourceId);
     return strategy.cellAt({
       items: this.#visibleItems(),
       container: viewport,
       options: (container.config ?? {}) as Record<string, unknown>,
       point,
       ...(sourceId !== undefined ? { sourceId } : {}),
+      ...(incoming ? { insertItem: incoming } : {}),
       state: this.#store.getContainerState(this.#parentId),
     });
   }
@@ -771,13 +796,13 @@ export class ContainerHost {
     this.#store.setContainerState(this.#parentId, next);
   }
 
-  #land(id: NodeId): void {
+  #land(id: NodeId, arriving: ReadonlySet<NodeId>): void {
     if (this.#destroyed) return;
     const container = this.#store.getNode(this.#parentId)?.container;
     if (!container) return;
     const strategy = this.#registry.get(container.strategyId);
     if (!strategy?.land) return;
-    const items = this.#visibleItems();
+    const items = this.#visibleItems().filter((item) => !arriving.has(item.id as NodeId));
     const options = (container.config ?? {}) as Record<string, unknown>;
     const current = this.#currentState(strategy, items, options);
     const next = strategy.land({
@@ -821,10 +846,11 @@ export class ContainerHost {
   }
 
   #visibleItems() {
-    return this.#store
-      .getChildren(this.#parentId)
-      .filter((c) => c.lifecycle.state === 'visible')
-      .map((c) => childToLayoutItem(this.#store, c, this.#drag ?? undefined, this.#natural));
+    return getPublishedChildren(this.#store, this.#parentId)
+      .filter((child) => child.lifecycle.state === 'visible')
+      .map((child) =>
+        childToLayoutItem(this.#store, child, this.#drag ?? undefined, this.#natural),
+      );
   }
 
   // Coalesces: a mutation fires a synchronous `node.*` event and then, later,
@@ -912,14 +938,18 @@ export class ContainerHost {
     if (!strategy) return { ...EMPTY, viewport, view: this.#view };
     this.#checkConfig(strategy, container.config);
 
-    const preview = this.#preview;
+    const projected = this.#preview;
+    const incoming =
+      projected && !projected.split
+        ? (projected.insertItem ?? this.#incomingLayoutItem(projected.insertId as NodeId))
+        : undefined;
+    const preview = projected && incoming ? { ...projected, insertItem: incoming } : projected;
     const persisted = this.#store.getContainerState(this.#parentId);
     const state =
       persisted ??
       (strategy.initialState
         ? strategy.initialState(
-            this.#store
-              .getChildren(this.#parentId)
+            getPublishedChildren(this.#store, this.#parentId)
               .filter((c) => c.lifecycle.state === 'visible')
               .map((c) => ({ id: c.id })),
             (container.config ?? {}) as Record<string, unknown>,
@@ -934,6 +964,7 @@ export class ContainerHost {
         insertIndex: preview.insertIndex,
         cursor: preview.cursor,
         state,
+        ...(preview.insertItem ? { insertItem: preview.insertItem } : {}),
         ...(preview.cell ? { cell: preview.cell } : {}),
         ...(this.#pointer ? { pointer: this.#pointer } : {}),
       });

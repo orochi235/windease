@@ -45,6 +45,38 @@ describe('container focus memory', () => {
     expect(s.getNode(id('z'))?.container?.lastFocusedId).toBeUndefined();
   });
 
+  it('clears a departed memory even when focus is in another root', () => {
+    const s = treeStore();
+    s.registerNode(
+      createNode({ kind: 'zone', container: { strategyId: 'strip', config: {} }, id: id('z2') }),
+    );
+    s.registerNode(createNode({ kind: 'panel', focus: true, id: id('c'), parentId: id('z2') }));
+    s.focusNode(id('b'));
+    s.focusNode(id('c'));
+    s.moveNode(id('b'), id('z2'));
+    expect(s.getNode(id('z'))?.container?.lastFocusedId).toBeUndefined();
+    expect(s.getNode(id('z2'))?.container?.lastFocusedId).toBe(id('c'));
+  });
+
+  it('preserves shared ancestor memory when an unrelated nested child leaves', () => {
+    const s = treeStore();
+    s.registerNode(
+      createNode({
+        kind: 'group',
+        id: id('g'),
+        parentId: id('z'),
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    s.registerNode(
+      createNode({ kind: 'zone', container: { strategyId: 'strip', config: {} }, id: id('z2') }),
+    );
+    s.moveNode(id('b'), id('g'));
+    s.focusNode(id('a'));
+    s.moveNode(id('b'), id('z2'));
+    expect(s.getNode(id('z'))?.container?.lastFocusedId).toBe(id('a'));
+  });
+
   it('clears when the remembered child moves to another parent', () => {
     const s = treeStore();
     s.registerNode(

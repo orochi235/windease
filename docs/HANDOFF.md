@@ -1,28 +1,108 @@
 # Handoff
 
 For the next session in this repo. Branch: `main`, nothing in flight. Unpushed work:
-`git log --oneline @{u}..HEAD`. Open work is in [`TODO.md`](../TODO.md).
+`git log --oneline @{u}..HEAD`. Open work is in [`TODO.md`](../TODO.md). `skulkr` is not on PATH
+here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
+`--config .skulkr/config.mjs`.
 
-## Last session (2026-11-30)
+## First: make skulkr's `scour carry` follow a split file (2026-12-14)
 
-- **skulkr set up** (`.skulkr/config.mjs`, committed). Reviews and fixes run on this Mac under
-  `~/.claude-msb`; only the gate (`onto test`) goes to the fleet. No round has run yet.
-- **`Gesture` / `useGesture` exported**, with `onArm` on `AffordanceRenderArgs` and the
-  **Custom seam** story. CHANGELOG has it under `## Unreleased`. The full fleet suite passed on
-  the commit.
+Mike, 2026-12-14: "yes, fix skulkr carry first", before any more splits. The entry is the P2 at the
+top of `~/src/skulkr/docs/TODO.md` (`c960a02`): carry moves a defect only to the area holding its
+`where` path today, so the `react.presets-hooks` defects naming the deleted `src/react/presets.tsx`
+stayed put after `4bf2f1c`. It closes when carry resolves a gone path through git's rename and
+split detection to its successors and moves those defects to `react.presets`, with a test. Another
+session has uncommitted work in skulkr: settle who owns what before editing there (a worktree if
+needed). Then run the carry on windease and check `react.presets` holds them.
+
+## Splitting the large source files (2026-12-14)
+
+Mike's ask, 2026-12-14 ~00:00: "ok, each of those needs to be split. let's take them in order."
+"Those" is this list, in this order (non-test, non-story source past ~700 lines):
+
+`src/store.ts`, `src/layout/strip.ts`, `src/layout/grid.ts`, `src/nuts/grid-scenarios.ts`,
+`src/dnd/DragEngine.ts`, `src/nuts/tree-scenarios.ts`, `src/container-host.ts`,
+`src/react/stories/board-cards.ts`, `src/nuts/strip-scenarios.ts`,
+`src/nuts/overlap-scenarios.ts`, `src/nuts/pack-scenarios.ts`, `src/snapshot.ts`,
+`src/layout/desktop.ts`, `src/throttle.ts`.
+
+The number this moves: the largest of them, recomputed with
+`git ls-files 'src/*.ts' 'src/*.tsx' | grep -vE '\.(test|spec)\.tsx?$|\.stories\.tsx$' | xargs wc -l | sort -rn | head`.
+One file per commit, in order; each split leaves no file in its folder past a few hundred lines.
+
+The pattern is `4bf2f1c`, which split `src/react/presets.tsx` (Mike asked to "spread it out
+further. we can do another layer of subdirs if it helps"):
+
+- The file becomes a folder of the same name, subfolders where a part has several pieces
+  (`presets/panel/`, `presets/zone/`, `presets/shell/`), and an `index.ts` re-exporting exactly
+  what the old file exported. Public surface unchanged, so no CHANGELOG entry.
+- Importers name `<folder>/index.js` (the resolution here needs it); rewrite them with sed.
+- Move code mechanically: a script cutting top-level declarations by line, giving each new file
+  the whole old import block, then `npx biome lint --write --unsafe --only=correctness/noUnusedImports`
+  and `npx biome check --write` on the folder. The presets script is the model (gone with its
+  scratchpad; it cut chunks at `^(export )?(function|const|interface|type|class) NAME`, kept the
+  comment lines above each, added `export` to anything another file used).
+- Replace the old path in `.skulkr/partition.json` with the new files.
+- A hook refuses `npm run typecheck` on this machine. Verify on the fleet:
+  `onto do --kind typecheck --task <name> --about "<why>" --expect 3m -- bash -c 'npm run typecheck && npx biome check . && npx vitest run <dirs>'`.
+
+Trap: skulkr batches in `.worktrees/` edit these files. Before splitting one, check
+`git -C .worktrees/<w> diff main...HEAD --stat -- <file>` for each; a batch touching it will have to
+re-apply its hunk in the new file when it merges. `batch/2026-12-14-scour2` edits `rovingId` in what
+is now `presets/shell/PresetShell.tsx`.
+
+## Fleet work left from the same session (onto)
+
+- `onto push --all` once no fleet jobs run and nothing is queued. Nodes are on build `1209.1603`;
+  onto `0e0a64f` (one Playwright slice per node at a time) only takes effect on a node after it.
+  The queue-side fixes (`a66093e`) already run here.
+- Then measure `onto test --spread 0` on windease against unsharded runs (8.8–8.9 min on studio,
+  4.4 min on teitou). Its first try spread vitest over 4 nodes; every Playwright slice died
+  `EADDRINUSE :61000`, which `0e0a64f` fixes.
+
+## Ruling scour defects (2026-12-13)
+
+Mike's ask, twice: "let's process all of the new skulkr questions that came in".
+
+The number this moves: what awaits a ruling, `node $S scour rule --config .skulkr/config.mjs`.
+Delves keep filing while they run, so it is never empty for long; each round rules what is listed
+when it starts.
+
+Method: a background general-purpose agent per one to three areas gets "Read
+`scripts/scour-guided/ruling-brief.md` and follow it exactly. Your areas: …" and returns a table.
+Record each `fix`/`dismiss`/`fixed` line with `node $S scour rule <area> <ids…> <ruling> --why "…"`
+(ids as separate arguments; each call commits `.skulkr/scour/rulings.jsonl` on `main`). Bring
+`question` lines to Mike with AskUserQuestion, recommendation first, and record his call as `fix`
+with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
+fix, say "batch with <area> Dn" in its why.
+
+Three rounds are done: nothing awaited a ruling after the third (the `stories.*` areas).
+Next round: whatever delves have filed since.
 
 ## Decided in conversation, not in the code
 
+- **Mike's rulings break the public API**, so the next release is probably a major: `createNode`
+  refuses `placement` without `parentId` (type and runtime) and `placement.pinned` at creation;
+  `LayoutStrategy.dispatchAffordance` returns proposed placements instead of writing;
+  `ContainerProps` becomes a union for the `children` form. The rulings' whys say what each needs
+  (README/CHANGELOG notes). Additive, from the third round: `ZoneProps` gains `allowsPinning`,
+  `autoPrune`, and `autoUnsplit`; `PanelProps` gains `kind`; keyboard moves honor accept policies.
+  The rest of his calls change visible behavior without breaking types.
+- **Delves review with Codex** in every skulkr project (skulkr's default since `5336fe1`);
+  matchers and fixers still run on Claude. windease's lanes say `codex` too.
+- **windease's scour areas have names** (`.skulkr/scour/names.json`), e.g. `core.store`,
+  `layout.grid`, `stories.helpers`, each prefixed with its partition area so tier rules still cover
+  it.
+- **`scour cut <areas…>` replaces the delve queue** and starts a drain if none runs. To pause, use
+  `scour pause` (added in skulkr `b68ec66`), not killing processes; killing drops the running areas
+  from the queue.
 - windease is registered in `~/.config/skulkr/tenants.json` **read-only**, so the skulkr service
-  never starts a round on its own. Making it live is Mike's call: `skulkr tenants rm windease`,
-  then `skulkr tenants add ~/src/windease/.skulkr/config.mjs` without `--read-only` (the service
-  then starts at its 23:00 default, up to 4 areas, $40 cap).
-- The `stories` areas are on the **low** tier (`skulkr tier stories low`), kept in skulkr's state
-  directory, not the repo.
-- `skulkr` is not on PATH here; run it as `node ~/src/skulkr/bin/skulkr.mjs`.
+  never starts a round on its own; making it live is Mike's call. The `stories` areas are on the
+  **low** tier, kept in skulkr's state directory.
 
 ## Candidates for next
 
-From the session-start survey: retire the stale duel-board entry in `TODO.md` (CI confirmed its
-fix on 2026-11-12), recheck the typedoc and Ladle versions the TS 7 workarounds wait on, or the
-grid reach repacking cost.
+- Fix runs: every `fix` ruling queued its area (`node $S scour queue ls --config .skulkr/config.mjs`).
+  Nothing has fixed them yet.
+- From an earlier survey: retire the stale duel-board entry in `TODO.md`, recheck the typedoc and
+  Ladle versions the TS 7 workarounds wait on, or the grid reach repacking cost.

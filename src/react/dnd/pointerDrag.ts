@@ -54,6 +54,19 @@ export function trackPress(
   let hold: TouchHold | null = null;
   let releaseGuard: (() => void) | null = null;
   let releaseClaim: (() => void) | null = null;
+  let touchId: number | undefined;
+
+  const onTouchStart = (event: TouchEvent) => {
+    // Pointer IDs and Touch identifiers are separate. The touch at the
+    // initiating press coordinates is the one that may claim its moves.
+    const touch = Array.from(event.changedTouches).find(
+      (touch) =>
+        Math.abs(touch.clientX - start.clientX) < 1 && Math.abs(touch.clientY - start.clientY) < 1,
+    );
+    if (!touch) return;
+    touchId = touch.identifier;
+    window.removeEventListener('touchstart', onTouchStart, true);
+  };
 
   const same = (e: PointerEvent) =>
     e.pointerId === undefined || start.pointerId === undefined || e.pointerId === start.pointerId;
@@ -74,6 +87,7 @@ export function trackPress(
   const stop = () => {
     if (!hasWindow) return;
     window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('touchstart', onTouchStart, true);
     unbindRelease?.();
     unbindRelease = null;
     window.removeEventListener('selectstart', preventDefault);
@@ -115,7 +129,7 @@ export function trackPress(
     }
     if (!ours()) return;
     trace('dnd', `pointerUp at (${e.clientX},${e.clientY}) — dispatching drop`);
-    controller.drop();
+    controller.drop({ x: e.clientX, y: e.clientY });
     swallowNextClick();
   };
 
@@ -137,12 +151,13 @@ export function trackPress(
           stop();
           return;
         }
-        releaseClaim = claimTouchMoves();
+        releaseClaim = claimTouchMoves(touchId);
       },
       { ...options.touchHold, label: String(nodeId) },
     );
     if (hasWindow) {
       releaseGuard = retainTouchMoveGuard();
+      window.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
       // A long press is the browser's context menu gesture too.
       window.addEventListener('contextmenu', preventDefault);
     }

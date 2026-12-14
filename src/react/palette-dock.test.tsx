@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, type NodeId, Store, stripStrategy } from '../index.js';
 import { Provider } from './Provider.js';
-import { Panel, Zone } from './presets.js';
+import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
 afterEach(cleanup);
@@ -85,7 +85,7 @@ function Dock({ store, onSize }: { store: Store; onSize?: (id: NodeId, h: number
 
 const paneBox = (id: NodeId) =>
   document.querySelector(`[data-node="${id}"]`)?.parentElement as HTMLElement;
-const zoneBox = () => document.querySelector('.dock-scroll')?.firstElementChild as HTMLElement;
+const zoneBox = () => document.querySelector('.dock-scroll .windease-zone') as HTMLElement;
 const seams = () => [...document.querySelectorAll('[role="separator"]')] as HTMLElement[];
 
 describe('a palette dock, end to end', () => {

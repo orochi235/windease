@@ -1,0 +1,35 @@
+import { useEffect, useRef } from 'react';
+import type { NodeId, PlacementCommit } from '../../index.js';
+import { useNodeSelector } from '../hooks.js';
+import { type LayoutInfo, useLayoutContext } from '../LayoutContext.js';
+import type { PresetShellProps } from './shell/types.js';
+
+/** Registers `commit` as `id`'s placement control on whichever container is
+ *  providing layout above. Absent context (a Panel outside a laid-out parent)
+ *  is a no-op rather than an error — the same component renders both ways. */
+export function usePlacementControl(id: NodeId, commit: PlacementCommit | undefined): void {
+  const { registerPlacementControl } = useLayoutContext();
+  const latest = useRef(commit);
+  latest.current = commit;
+  // Registration turns on the presence of a handler, not its identity: an
+  // inline arrow is a new function every render, and depending on it would
+  // unregister and re-register the control on each one. The ref keeps the
+  // call current without that churn.
+  const enabled = commit !== undefined;
+  useEffect(() => {
+    if (!enabled || !registerPlacementControl) return;
+    return registerPlacementControl(id, (next, change) => latest.current?.(next, change));
+  }, [id, registerPlacementControl, enabled]);
+}
+
+/** The measurement box a node's `hints.sizing` asks for, bound to whichever
+ *  container is providing layout above. Read before this preset provides a
+ *  scope of its own, so a nested container measures against its parent. */
+export function useMeasure(id: NodeId, parent: LayoutInfo): PresetShellProps['measure'] {
+  const sizing = useNodeSelector(id, (node) => node.hints?.sizing);
+  if (!parent.observeNatural && !parent.preserveChildBoxes) return undefined;
+  return {
+    observe: sizing ? parent.observeNatural : undefined,
+    widthByContent: sizing?.w === 'content',
+  };
+}

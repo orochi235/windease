@@ -66,6 +66,22 @@ describe('DragEngine — a drop onto an empty grid cell', () => {
     expect(s.getContainerView(BOARD)?.childOrder).toEqual(['a']);
   });
 
+  it('releases the old cell when dropping back into flow at the same index', () => {
+    const s = build();
+    const a = asNodeId('a');
+    const e = new DragEngine(s, { getStrategy: () => anything });
+    e.addDropTarget(BOARD, {
+      bounds: () => SQUARE,
+      getDropIntent: () => ({ kind: 'insert', index: 0 }),
+    });
+    e.tryBegin(a);
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getContainerView(BOARD)?.childOrder).toEqual([a]);
+    expect(s.getPlacement(a)).not.toHaveProperty('cell');
+  });
+
   it('never starts for a source with lock.move, as any drag does', () => {
     const s = build();
     s.setLock(asNodeId('p'), { move: true });

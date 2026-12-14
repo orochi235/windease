@@ -3,7 +3,7 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, type NodeId, Store, type WorkspaceSeam } from '../index.js';
 import { Provider } from './Provider.js';
-import { Zone } from './presets.js';
+import { Zone } from './presets/index.js';
 import { Workspace, WorkspaceRoot } from './Workspace.js';
 
 const SIDE = asNodeId('side');

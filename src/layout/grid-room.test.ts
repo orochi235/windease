@@ -34,6 +34,26 @@ describe('gridRoom', () => {
     expect(room.admits(1, 1, 3, 1, 3)).toBe(false);
   });
 
+  it('accounts for a free tail without reading those rows', () => {
+    const read: number[] = [];
+    const spans = [{ cols: 2, rows: 2 }];
+    const room = gridRoom(
+      (col, row) => {
+        read.push(row);
+        return col !== 0;
+      },
+      4,
+      10,
+      spans,
+      2,
+    );
+    const dense = gridRoom((col, row) => col !== 0 || row >= 2, 4, 10, spans);
+    for (let need = 0; need <= 40; need++) {
+      expect(room.admits(1, 1, 1, 3, need)).toBe(dense.admits(1, 1, 1, 3, need));
+    }
+    expect(read).toEqual([0, 0, 0, 0, 1, 1, 1, 1]);
+  });
+
   it('takes nothing for an empty block', () => {
     // Each 3-tall column holds 2; the rows hold 6 between them.
     const room = gridRoom(open, 2, 3, [{ cols: 1, rows: 2 }]);

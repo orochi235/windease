@@ -57,13 +57,11 @@ export function useNode(id: NodeId): Node | undefined {
  */
 export function useNodeSelector<T>(id: NodeId, select: (n: Node) => T): T | undefined {
   const store = useStore();
-  return useSyncExternalStore(
-    (cb) => store.subscribe(cb),
-    () => {
-      const n = store.getNode(id);
-      return n ? select(n) : undefined;
-    },
-  );
+  const read = () => {
+    const n = store.getNode(id);
+    return n ? select(n) : undefined;
+  };
+  return useSyncExternalStore((cb) => store.subscribe(cb), read, read);
 }
 
 /**
@@ -84,10 +82,8 @@ export function useChildren(parentId: NodeId): readonly Node[] {
  */
 export function useFocusedNode(): Node | undefined {
   const store = useStore();
-  const focusedId = useSyncExternalStore(
-    (cb) => store.subscribe(cb),
-    () => store.focusedId,
-  );
+  const read = () => store.focusedId;
+  const focusedId = useSyncExternalStore((cb) => store.subscribe(cb), read, read);
   return useNode(focusedId ?? (undefined as unknown as NodeId));
 }
 
@@ -106,9 +102,5 @@ export function useRootNodes(): readonly Node[] {
  * @group Hooks
  */
 export function useActivity(id: NodeId): Record<string, unknown> | undefined {
-  const store = useStore();
-  return useSyncExternalStore(
-    (cb) => store.subscribe(cb),
-    () => store.getNode(id)?.activity,
-  );
+  return useNodeSelector(id, (node) => node.activity);
 }

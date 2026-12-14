@@ -67,6 +67,7 @@ describe('DragProvider overlay', () => {
         parentId: asNodeId('z'),
       }),
     );
+    store.ensureContainer(asNodeId('tgt'), 'stack', {});
     let controller: ReturnType<typeof useDragController> | null = null;
     const { queryByTestId, findByTestId } = render(
       <Provider store={store}>

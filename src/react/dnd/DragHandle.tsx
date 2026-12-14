@@ -14,6 +14,8 @@ export interface DragHandleProps {
    *  `'hold'` drags after a press and hold. Off by default: the handle sets
    *  `touch-action: none` so a finger drags. */
   touchScroll?: boolean | TouchScrollMode;
+  /** @internal Mark a preset's whole-pane grip as part of its container. */
+  ownsChildren?: boolean;
 }
 
 /**
@@ -28,6 +30,7 @@ export function DragHandle({
   className,
   style,
   touchScroll = false,
+  ownsChildren = false,
 }: DragHandleProps) {
   const handlers = useDragHandle(nodeId, { touchScroll });
   return (
@@ -36,6 +39,7 @@ export function DragHandle({
       className={className}
       style={touchScroll ? style : { touchAction: 'none', ...style }}
       data-windease-drag-handle={nodeId}
+      data-node-container={ownsChildren ? nodeId : undefined}
       data-windease-touch-scroll={touchScroll === 'hold' ? 'hold' : undefined}
       onPointerDown={handlers.onPointerDown}
       draggable={false}

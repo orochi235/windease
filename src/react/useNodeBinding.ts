@@ -216,6 +216,10 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   // children in their current JSX order.
   const registry = useChildRegistryFromContext();
   registry.report({ id, order: opts.order });
+  useLayoutEffect(() => {
+    registry.report({ id, order: opts.order });
+    return () => registry.forget(id);
+  }, [registry, id, opts.order]);
 
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   useLayoutEffect(() => {
