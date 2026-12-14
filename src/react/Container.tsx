@@ -425,6 +425,7 @@ function StoreContainer({
     ...(edgeScroll ? { edgeScroll } : {}),
   });
 
+  const leadingOverflow = !viewport && !scrollRef ? scrollExtentStyle(layout, fit) : undefined;
   const {
     settleMs: effectiveSettleMs,
     resizing,
@@ -433,27 +434,23 @@ function StoreContainer({
   } = useSettle(settleMs, layout.viewport);
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
 
-  const overflowStyle = scrollExtentStyle(layout, fit);
   const containerStyle: CSSProperties = viewport
     ? {
         ...CONTAINER_BASE,
         ...(fit ? FITTED_BOX : null),
         width: viewport.w,
         height: viewport.h,
-        ...overflowStyle,
+        ...scrollExtentStyle(layout, fit),
         ...viewStyle(layout.view),
         ...style,
       }
     : {
+        marginLeft: leadingOverflow?.marginLeft,
+        marginTop: leadingOverflow?.marginTop,
         ...CONTAINER_BASE,
         width: '100%',
         height: '100%',
-        ...(scrollRef
-          ? overflowStyle
-          : {
-              marginLeft: overflowStyle?.marginLeft,
-              marginTop: overflowStyle?.marginTop,
-            }),
+        ...(scrollRef ? scrollExtentStyle(layout, fit) : undefined),
         ...viewStyle(layout.view),
         ...style,
       };
