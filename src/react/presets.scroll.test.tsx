@@ -111,6 +111,10 @@ function stub(el: Element, r: Rect): void {
 
 function stubAll(container: HTMLElement, scroller: HTMLElement): void {
   stub(scroller, { x: 0, y: 0, z: 0, w: 200, h: 100 });
+  Object.defineProperties(scroller, {
+    clientWidth: { configurable: true, value: 200 },
+    clientHeight: { configurable: true, value: 100 },
+  });
   const rects: Record<string, Rect> = {
     z: { x: 0, y: 0, z: 0, w: 200, h: 100 },
     a: { x: 0, y: 0, z: 0, w: 200, h: 50 },

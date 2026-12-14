@@ -319,6 +319,10 @@ describe('<Container> sticky placements', () => {
     if (!box) throw new Error('Expected a strip layout');
     box.getBoundingClientRect = () => new DOMRect(-scroller.scrollLeft, 0, 460, 30);
     scroller.getBoundingClientRect = () => new DOMRect(0, 0, 300, 30);
+    Object.defineProperties(scroller, {
+      clientWidth: { configurable: true, value: 300 },
+      clientHeight: { configurable: true, value: 30 },
+    });
     scrollTo(scroller, 120);
     await act(async () => {
       expect(controller.tryBegin(asNodeId('b'))).toBe(true);

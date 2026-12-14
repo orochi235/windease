@@ -247,6 +247,10 @@ function mountScrolling(edgeScroll?: EdgeScrollOptions) {
   const scroller = getByTestId('scroller');
   stubRects(container);
   stubBox(scroller, { x: 0, y: 0, z: 0, w: 200, h: 100 });
+  Object.defineProperties(scroller, {
+    clientWidth: { configurable: true, value: 200 },
+    clientHeight: { configurable: true, value: 100 },
+  });
   return { container, controller: () => controller, read: recordScrollLeft(scroller) };
 }
 
