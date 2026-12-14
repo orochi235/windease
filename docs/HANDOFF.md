@@ -45,11 +45,13 @@ drivable single area; `scour drive <small area>` widens to its family's small un
 big areas and every other `drive` subform are unchanged; the open output names the pooled areas; weasel's
 `hybrid.mjs` calls the core picker; `docs/scour.md` "Guided groups" says hybrid is the default.
 
-A background agent was building it in `~/src/skulkr/.worktrees/hybrid-default` on branch `hybrid-drive-default`,
-told to commit there and not merge. Check `git -C ~/src/skulkr log main..hybrid-drive-default`: if there is no
-commit, finish it from the worktree's state. Landing waits for the Codex session's uncommitted skulkr edits
+**Built: `skulkr@57b0aaf` on branch `hybrid-drive-default`**, worktree `~/src/skulkr/.worktrees/hybrid-default`, not
+merged. 68 tests across 8 files and the typecheck passed on the fleet. Choices the builder made, for Mike to confirm:
+`--experiment` keeps a drive to one area; bare `drive` widens a small top area too; a hybrid group goes before a big
+area. weasel's `hybrid.mjs` now imports the core picker but was not run against weasel's real queue. Landing waits for the Codex session's uncommitted skulkr edits
 (`saturate.mjs` usage line, `docs/scour.md`, `scourGuide*.mjs`, its `drive commit` subcommand) to be committed;
-then rebase, resolve the usage-line conflict, fast-forward `main`, remove the worktree.
+then rebase and resolve the expected conflicts (`saturate.mjs`: the `SATURATE_USAGE` line, the `SATURATE_FLAGS`
+lines, and `saturateArgsOf`'s return, keeping both `message` and `solo`; `scourGuide.mjs`: `GUIDE_USAGE`), fast-forward `main`, remove the worktree.
 
 Also owed in skulkr `docs/scour.md` once that file is free: one sentence under Carry's "A receiver with no ledger"
 saying a file a donor lists that a live ledger carrying its defects or passes also lists is that ledger's
