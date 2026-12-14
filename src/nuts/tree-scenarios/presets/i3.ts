@@ -1,0 +1,182 @@
+import type { Size } from '../../../layout-types.js';
+import { type Preset, type PresetNode, styled, withReorder } from '../../preset.js';
+import { idMint, type PresetNodeData } from './ids.js';
+
+/**
+ * One node of i3's `append_layout` JSON (the shape `i3-save-tree` emits), as
+ * documented at https://i3wm.org/docs/layout-saving.html. Containers carry
+ * `layout` and `nodes`; leaves carry `swallows` and usually `name`.
+ */
+export interface I3Node {
+  type?: 'con' | 'floating_con' | 'workspace';
+  layout?: 'splith' | 'splitv' | 'tabbed' | 'stacked';
+  /** Share of the parent's split axis, 0–1. Absent means an equal share. */
+  percent?: number;
+  name?: string;
+  swallows?: { class?: string; instance?: string; title?: string }[];
+  nodes?: I3Node[];
+}
+
+/** i3's title bar at its default 10px font, which a tabbed or stacked container reserves per row. */
+export const I3_TITLE_BAR = 20;
+
+/**
+ * Translates an i3 layout into a preset. `percent` becomes `placement.share`
+ * on the parent split's axis, a fraction i3 keeps when the output resizes. A
+ * moved window carries it into its new parent; in a split on the other axis it
+ * reads as no share, as i3 resets it.
+ */
+export function fromI3Layout(
+  root: I3Node,
+  meta: { id: string; source: string; stress: string; description: string; viewport: Size },
+): Preset {
+  const mint = idMint();
+  const nodes: PresetNodeData = {};
+  const walk = (node: I3Node, parent: I3Node | undefined, path: string): PresetNode => {
+    const out: PresetNode = { id: '' };
+    if (parent?.layout === 'splith' || parent?.layout === 'splitv') {
+      if (typeof node.percent === 'number' && node.percent > 0) {
+        out.placement = {
+          share: parent.layout === 'splith' ? { w: node.percent } : { h: node.percent },
+        };
+      }
+    }
+    if (!node.nodes || node.nodes.length === 0) {
+      const title = node.name ?? node.swallows?.[0]?.class?.replace(/[\^$\\]/g, '') ?? path;
+      out.id = mint(title);
+      out.kind = 'panel';
+      nodes[out.id] = { meta: { title } };
+      return out;
+    }
+    const layout = node.layout ?? 'splith';
+    out.id = mint(`${layout}-${path}`);
+    out.kind = parent ? 'group' : 'zone';
+    nodes[out.id] = { meta: { title: `${layout} ${path}`, i3Layout: layout } };
+    if (layout === 'splith' || layout === 'splitv') {
+      out.strategy = 'strip';
+      out.config = { axis: layout === 'splith' ? 'x' : 'y', fill: true };
+    } else {
+      // i3 focuses a window moved into a tabbed or stacked container. What it
+      // shows after the focused one closes is its focus history, which no
+      // `fallback` rule names.
+      out.strategy = 'stack';
+      // A stacked container draws one title bar per window, so its band grows
+      // with every window moved in.
+      out.config =
+        layout === 'tabbed'
+          ? { headerSize: I3_TITLE_BAR, show: 'dropped' }
+          : { tabs: 'stacked', tabSize: I3_TITLE_BAR, show: 'dropped' };
+    }
+    out.children = node.nodes.map((child, i) => walk(child, node, `${path}.${i}`));
+    return out;
+  };
+  const mechanics = walk(root, undefined, '0');
+  return { ...meta, mechanics, data: { nodes } };
+}
+
+/**
+ * A sway/i3 workspace nested seven containers deep: monitoring on the left,
+ * an editor column whose top half tabs a browser against a devtools split,
+ * chat tabbed on the right. Adapted from the tree `i3-save-tree` writes for a
+ * typical developer workspace.
+ */
+export const I3_DEV_WORKSPACE: I3Node = {
+  type: 'con',
+  layout: 'splith',
+  nodes: [
+    {
+      layout: 'splitv',
+      percent: 0.25,
+      nodes: [
+        { name: 'htop', percent: 0.4, swallows: [{ class: '^Alacritty$', title: '^htop' }] },
+        {
+          layout: 'stacked',
+          percent: 0.6,
+          nodes: [
+            { name: 'irssi', swallows: [{ class: '^Alacritty$' }] },
+            { name: 'weechat', swallows: [{ class: '^Alacritty$' }] },
+            { name: 'neomutt', swallows: [{ class: '^Alacritty$' }] },
+          ],
+        },
+      ],
+    },
+    {
+      layout: 'splitv',
+      percent: 0.5,
+      nodes: [
+        {
+          layout: 'splith',
+          percent: 0.7,
+          nodes: [
+            {
+              layout: 'tabbed',
+              percent: 0.6,
+              nodes: [
+                { name: 'Firefox', swallows: [{ class: '^firefox$' }] },
+                {
+                  layout: 'splitv',
+                  nodes: [
+                    { name: 'DevTools', percent: 0.5 },
+                    {
+                      layout: 'splith',
+                      percent: 0.5,
+                      nodes: [
+                        { name: 'Console', percent: 0.3 },
+                        { name: 'Network', percent: 0.7 },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            { name: 'nvim', percent: 0.4, swallows: [{ class: '^Alacritty$', title: 'nvim' }] },
+          ],
+        },
+        { name: 'shell', percent: 0.3, swallows: [{ class: '^Alacritty$' }] },
+      ],
+    },
+    {
+      layout: 'tabbed',
+      percent: 0.25,
+      nodes: [
+        { name: 'Slack', swallows: [{ class: '^Slack$' }] },
+        { name: 'Spotify', swallows: [{ class: '^Spotify$' }] },
+      ],
+    },
+  ],
+};
+
+const I3_CSS = `
+& { background: #000; }
+.xt-zone, .xt-split, .xt-stack { border: 0; background: #000; }
+.xt-tabs { background: #222; border-bottom: 0; }
+.xt-tabs:not(.xt-tabs--stacked) .xt-tab { flex: 1 1 0; }
+.xt-tab {
+  border: 1px solid #333;
+  background: #222;
+  color: #888;
+  font: 11px/18px 'DejaVu Sans Mono', monospace;
+  text-align: center;
+}
+.xt-tab[aria-selected='true'] { background: #5f676a; color: #fff; }
+.xt-pane { border: 1px solid #333; background: #000; color: #ccc; }
+.xt-pane__title { padding: 2px 6px; border-bottom: 0; background: #222; color: #888; font: 11px 'DejaVu Sans Mono', monospace; }
+.xt-pane.i3-focused { border-color: #4c7899; }
+.i3-focused .xt-pane__title { background: #285577; color: #fff; }
+`;
+
+export const I3_PRESET = withReorder(
+  styled(
+    fromI3Layout(I3_DEV_WORKSPACE, {
+      id: 'i3-dev-workspace',
+      source: 'i3 4.x / sway append_layout JSON (i3-save-tree), 1920x1080 workspace',
+      stress: 'seven levels of splith/splitv/tabbed/stacked with percent shares as placement.share',
+      description:
+        'i3 and its Wayland counterpart sway are tiling window managers: windows never overlap but divide the screen between them, split side by side or one above the other, and any split can instead hold its windows as tabs or as a stack of title bars. This workspace has monitoring terminals on the left, an editor column with a browser tabbed against a devtools split, and chat apps tabbed on the right. Users resize a split by dragging its border or from the keyboard, and i3-save-tree saves the arrangement as JSON to restore later.',
+      viewport: { w: 1920, h: 1080 },
+    }),
+    I3_CSS,
+    { nvim: 'i3-focused' },
+  ),
+  'handle',
+);

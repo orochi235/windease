@@ -18,7 +18,7 @@ import { PRESETS as OVERLAP_PRESETS } from './overlap-scenarios.js';
 import { PRESETS as PACK_PRESETS } from './pack-scenarios.js';
 import type { Preset } from './preset.js';
 import { PRESETS as STRIP_PRESETS } from './strip-scenarios.js';
-import { PRESETS as TREE_PRESETS } from './tree-scenarios.js';
+import { PRESETS as TREE_PRESETS } from './tree-scenarios/index.js';
 
 export { gridContainerIds, presetGridScenarios } from './grid-scenarios/index.js';
 export {
@@ -54,7 +54,7 @@ export {
   titles,
   withReorder,
 } from './preset.js';
-export { type ContainerPass, LAPTOP, layoutTree, TREE_STRATEGIES } from './tree-scenarios.js';
+export { type ContainerPass, LAPTOP, layoutTree, TREE_STRATEGIES } from './tree-scenarios/index.js';
 /** The five preset corpora, by the shape of layout each one stresses. */
 export { GRID_PRESETS, OVERLAP_PRESETS, PACK_PRESETS, STRIP_PRESETS, TREE_PRESETS };
 
@@ -96,4 +96,4 @@ export {
   type GoldenConfig,
   type GoldenItem,
   type I3Node,
-} from './tree-scenarios.js';
+} from './tree-scenarios/index.js';
