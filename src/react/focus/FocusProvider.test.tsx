@@ -117,6 +117,46 @@ describe('FocusProvider — the caret across a remount', () => {
 });
 
 describe('FocusProvider', () => {
+  it('retries focus when an explicitly selected pane mounts later', async () => {
+    const store = twoZoneStore();
+    const id = asNodeId('b');
+    store.hideNode(id);
+    const { container, getByTestId } = render(twoZoneTree(store));
+    getByTestId('outside').focus();
+    await act(async () => {
+      store.showNode(id);
+      store.focusNode(id);
+    });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(container.querySelector('[data-node="b"]')),
+    );
+  });
+
+  it('does not focus a replacement store from a previous store presentation', async () => {
+    const store = twoZoneStore();
+    const id = asNodeId('a');
+    store.focusNode(id);
+    const { rerender, getByTestId } = render(twoZoneTree(store));
+    await act(async () => store.setMeta(id, { title: 'Renamed' }));
+    const outside = getByTestId('outside');
+    outside.focus();
+    const replacement = twoZoneStore();
+    replacement.focusNode(id);
+    rerender(twoZoneTree(replacement));
+    expect(document.activeElement).toBe(outside);
+  });
+
+  it('releases DOM focus when model focus is cleared', async () => {
+    const store = makeStore();
+    const id = asNodeId('b');
+    store.focusNode(id);
+    const { container } = render(tree(store));
+    const pane = container.querySelector<HTMLElement>('[data-node="b"]')!;
+    await waitFor(() => expect(document.activeElement).toBe(pane));
+    await act(async () => store.blurAll());
+    expect(document.activeElement).not.toBe(pane);
+  });
+
   it('presents model focus on mount and leaves a subsequent explicit blur alone', async () => {
     const store = makeStore();
     const id = asNodeId('b');

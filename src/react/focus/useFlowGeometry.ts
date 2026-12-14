@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
 import { childRectsForContainer } from '../../dnd/insertionIndex.js';
-import type { NodeId, Rect, View } from '../../index.js';
+import { elementScale, type NodeId, type Rect, type View } from '../../index.js';
+import { useNode } from '../hooks.js';
 import { useGeometryRegistry } from './useGeometrySource.js';
 
 /**
@@ -24,10 +25,13 @@ export function useFlowGeometry(
   view?: View,
 ): void {
   const registry = useGeometryRegistry();
+  const node = useNode(nodeId);
+  const isRoot = node !== undefined && node.membership === undefined;
   const published = useRef(new Map<string, Rect>());
   const composedAgainst = useRef<Rect | null>(null);
   const viewX = view?.x ?? 0;
   const viewY = view?.y ?? 0;
+  const viewScale = view?.scale ?? 1;
 
   const measure = useCallback(() => {
     const el = elementRef.current;
@@ -35,8 +39,12 @@ export function useFlowGeometry(
     const self = el.getBoundingClientRect();
     const selfOrigin = registry.rects.get(String(nodeId));
     composedAgainst.current = selfOrigin ?? null;
-    const originX = (selfOrigin?.x ?? 0) + viewX - self.x;
-    const originY = (selfOrigin?.y ?? 0) + viewY - self.y;
+    const ownScale = elementScale(el);
+    const shiftX = (viewX * ownScale.x) / viewScale;
+    const shiftY = (viewY * ownScale.y) / viewScale;
+    const window = el.ownerDocument.defaultView;
+    const originX = isRoot || !selfOrigin ? (window?.scrollX ?? 0) : selfOrigin.x + shiftX - self.x;
+    const originY = isRoot || !selfOrigin ? (window?.scrollY ?? 0) : selfOrigin.y + shiftY - self.y;
     const current = new Map<string, Rect>();
     for (const child of childRectsForContainer(el)) {
       const rect = {
@@ -54,7 +62,7 @@ export function useFlowGeometry(
     }
     published.current = current;
     registry.commit();
-  }, [elementRef, registry, nodeId, viewX, viewY]);
+  }, [elementRef, registry, nodeId, isRoot, viewX, viewY, viewScale]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: childKey re-observes when the child set changes; it is never read.
   useEffect(() => {

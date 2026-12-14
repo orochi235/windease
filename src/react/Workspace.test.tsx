@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, type NodeId, Store, type WorkspaceSeam } from '../index.js';
 import { Provider } from './Provider.js';
@@ -90,6 +91,19 @@ const rootEl = (c: HTMLElement, id: string) =>
 afterEach(() => vi.restoreAllMocks());
 
 describe('<Workspace>', () => {
+  it('renders server markup without DOM measurement', () => {
+    const markup = renderToString(
+      <Provider store={build()}>
+        <Workspace seams={SEAMS}>
+          <WorkspaceRoot id={SIDE}>side</WorkspaceRoot>
+          <WorkspaceRoot id={MAIN}>main</WorkspaceRoot>
+        </Workspace>
+      </Provider>,
+    );
+    expect(markup).toContain('data-workspace-root="side"');
+    expect(markup).toContain('data-workspace-root="main"');
+  });
+
   it('draws the seam between two measured roots, in its own coordinates', () => {
     const { container } = mount(build());
     const seam = container.querySelector<HTMLElement>('[role="separator"]')!;

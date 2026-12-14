@@ -20,7 +20,7 @@ import {
 } from '../../index.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
-import { createDomFocusAdapter } from './domFocusAdapter.js';
+import { createDomFocusAdapter, focusWrapper } from './domFocusAdapter.js';
 import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
 
 interface FocusBinding {
@@ -28,9 +28,8 @@ interface FocusBinding {
    *  `focusin` this causes must be ignored or the two directions oscillate. */
   applying: { current: boolean };
   /**
-   * Who carries `tabIndex 0` while nothing is model-focused. Without it every
-   * wrapper is -1 and the layout has no tab stop at all, so a keyboard user
-   * who has not clicked cannot enter it.
+   * Who carries `tabIndex 0` when model focus is absent or outside the
+   * visible subtree.
    */
   entryId: NodeId | null;
 }
@@ -58,8 +57,8 @@ export interface FocusProviderProps {
 
 /**
  * Reflects store focus onto the DOM and handles keyboard navigation for its
- * subtree. Without one, focus is still tracked in the store but nothing moves
- * the caret and no arrow key navigates.
+ * subtree. Enclose every rendered root of a store in one FocusProvider so
+ * it can present the focus selection shared by those roots.
  */
 export function FocusProvider({ children, announce = true }: FocusProviderProps) {
   const store = useStore();
@@ -104,7 +103,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const lastFocused = useRef<NodeId | null>(null);
   const caretOurs = useRef(false);
   const pendingBlur = useRef<Node | null>(null);
-  const [presentSeq, setPresentSeq] = useState(0);
+  const initialized = useRef(false);
+  const [presentation, setPresentation] = useState<{ store: typeof store; id: NodeId } | null>(
+    null,
+  );
 
   // Whether the caret belongs to this layout, tracked across the gesture
   // rather than sampled when the store notifies. A drag tears the wrapper out
@@ -163,8 +165,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   useEffect(() => {
     // Present an existing selection as soon as its DOM wrapper is mounted.
     lastFocused.current = store.focusedId;
-    adapter.present(lastFocused.current);
-    if (lastFocused.current !== null) setPresentSeq((n) => n + 1);
+    if (!initialized.current && lastFocused.current !== null) {
+      adapter.present(lastFocused.current);
+      setPresentation({ store, id: lastFocused.current });
+    }
+    initialized.current = true;
     return store.subscribe(() => {
       const id = store.focusedId;
       const changed = id !== lastFocused.current;
@@ -175,7 +180,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if (!changed && (!caretOurs.current || rootRef.current?.contains(pendingBlur.current)))
         return;
       adapter.present(id);
-      if (caretOurs.current) setPresentSeq((n) => n + 1);
+      if (id !== null) setPresentation({ store, id });
     });
   }, [store, adapter]);
 
@@ -184,9 +189,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   // yet. Presenting again post-commit is what restores the caret; `present`
   // no-ops when it is already in the right place.
   useEffect(() => {
-    if (presentSeq === 0) return;
-    adapter.present(store.focusedId);
-  }, [presentSeq, store, adapter]);
+    if (presentation?.store !== store || store.focusedId !== presentation.id) return;
+    adapter.present(presentation.id);
+  }, [presentation, store, adapter]);
 
   useEffect(() => {
     if (!announce) return;
@@ -199,7 +204,15 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
 
   useEffect(() => {
     const recompute = () => {
-      setEntryId(store.focusedId ? null : (navigableLeaves(store, geometry)[0] ?? null));
+      const root = rootRef.current;
+      if (!root) return;
+      const visible = navigableLeaves(store, geometry);
+      const current = store.focusedId;
+      setEntryId(
+        current !== null && visible.includes(current) && focusWrapper(root, current)
+          ? null
+          : (visible.find((id) => focusWrapper(root, id)) ?? null),
+      );
     };
     recompute();
     const offStore = store.subscribe(recompute);
@@ -214,10 +227,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const el = rootRef.current;
     if (!el) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const from = store.focusedId;
       if (!from) return;
       const target = e.target as Element | null;
-      const onWrapper = target instanceof HTMLElement && target.hasAttribute('data-node');
+      const onWrapper = target?.hasAttribute('data-node');
 
       const arrow: NavDirection | null =
         e.key === 'ArrowLeft'

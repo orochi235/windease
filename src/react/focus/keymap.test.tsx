@@ -98,4 +98,17 @@ describe('keymap', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'F6', bubbles: true }));
     await waitFor(() => expect(store.focusedId).toBe(asNodeId('b')));
   });
+
+  it('leaves F6 to content which consumes it', () => {
+    const store = makeStore();
+    store.focusNode(asNodeId('a'));
+    const { container } = render(tree(store));
+    const wrapper = container.querySelector('[data-node="a"]')!;
+    const input = wrapper.appendChild(document.createElement('input'));
+    input.addEventListener('keydown', (event) => event.preventDefault());
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'F6', bubbles: true, cancelable: true }),
+    );
+    expect(store.focusedId).toBe(asNodeId('a'));
+  });
 });

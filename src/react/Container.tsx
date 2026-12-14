@@ -314,7 +314,8 @@ function StoreContainer({
   const parent = useNode(parentId);
   const children = useChildren(parentId);
   const focusBinding = useFocusBinding();
-  const rovingId = useFocusedNode()?.id ?? focusBinding?.entryId ?? null;
+  const focusedId = useFocusedNode()?.id ?? null;
+  const rovingId = focusBinding?.entryId ?? focusedId;
   const dragController = useContext(DragContext);
   // Only when this container is the hover target AND the hover is accepted;
   // otherwise the container lays out what the store says.

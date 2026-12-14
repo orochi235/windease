@@ -8,6 +8,13 @@ export interface DomFocusAdapterOptions {
   speak: (text: string) => void;
 }
 
+/** Find the DOM wrapper for a node inside the bound subtree. */
+export function focusWrapper(root: HTMLElement, id: NodeId): HTMLElement | null {
+  const wrapper = root.querySelector(`[data-node="${CSS.escape(String(id))}"]`);
+  const HTMLElementHere = root.ownerDocument.defaultView?.HTMLElement;
+  return HTMLElementHere && wrapper instanceof HTMLElementHere ? wrapper : null;
+}
+
 /**
  * The DOM implementation of `FocusAdapter`: moves the caret onto the wrapper
  * carrying `data-node`, and hands announcements to a live region the caller
@@ -22,12 +29,22 @@ export function createDomFocusAdapter({
   return {
     present(id: NodeId | null) {
       const el = root.current;
-      if (!el || !id) return;
-      const wrapper = el.querySelector(`[data-node="${CSS.escape(String(id))}"]`);
+      if (!el) return;
       const HTMLElementHere = el.ownerDocument.defaultView?.HTMLElement;
-      if (!HTMLElementHere || !(wrapper instanceof HTMLElementHere)) return;
       const active = el.ownerDocument.activeElement;
-      if (wrapper === active || wrapper.contains(active)) return;
+      if (id === null) {
+        if (
+          HTMLElementHere &&
+          active instanceof HTMLElementHere &&
+          el.contains(active) &&
+          active.closest('[data-node]')
+        ) {
+          active.blur();
+        }
+        return;
+      }
+      const wrapper = focusWrapper(el, id);
+      if (!wrapper || active?.closest('[data-node]') === wrapper) return;
       applying.current = true;
       try {
         wrapper.focus();

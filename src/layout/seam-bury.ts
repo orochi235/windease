@@ -210,7 +210,7 @@ export function commitBury(
  */
 export function commitReveal(store: Store, affordance: Affordance): void {
   const id = affordance.reveal?.id as NodeId | undefined;
-  if (id === undefined) return;
+  if (id === undefined || store.getNodeTruth(id)?.lifecycle.state !== 'hidden') return;
   store.transact(() => {
     trace('store', `reveal: ${affordance.id} shows ${id}`);
     store.showNode(id);

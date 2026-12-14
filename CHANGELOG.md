@@ -21,6 +21,11 @@ section below.
   blur. Flow navigation tracks pan and scrolling and drops stale pane bounds.
 - Covered restore buttons no longer intercept clicks meant for the window
   above them.
+- Workspace zoom keeps hidden roots out of keyboard navigation and leaves
+  a tab stop in the visible root. Inline positioning and size styles resume
+  when the root exits zoom.
+- Workspace seams stay active while any pointer is still dragging, and
+  Workspace can render on the server.
 
 ### Added
 
