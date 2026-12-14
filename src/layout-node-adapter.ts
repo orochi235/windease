@@ -146,8 +146,19 @@ export function runStrategyForContainer<TState>(
     const from = items.findIndex((it) => it.id === preview.insertId);
     if (from !== -1) items.splice(from, 1);
   }
-  // Strategies that do read `preview` use the cursor for sub-index positioning.
-  else if (preview) items = withPreviewItem(items, preview);
+  // An incoming child supplies its own hints and placement, minus a cell
+  // reserved in another parent's grid. Explicit preview data takes priority.
+  else if (preview) {
+    if (!preview.insertItem && !items.some((item) => item.id === preview.insertId)) {
+      const source = store.getNodeTruth(preview.insertId as NodeId);
+      if (source && source.membership?.parentId !== parentId) {
+        const insertItem = nodeToLayoutItem(source);
+        if (insertItem.placement) delete insertItem.placement.cell;
+        preview = { ...preview, insertItem };
+      }
+    }
+    items = withPreviewItem(items, preview);
+  }
   const input: {
     items: LayoutItem[];
     container: Size;

@@ -2,16 +2,19 @@ import { WindeaseError } from './errors.js';
 import { trace } from './trace.js';
 
 /** Options for {@link HistoryController}. */
-export interface HistoryControllerOptions {
+export interface HistoryControllerOptions<TSnapshot = unknown> {
   /** Entries kept before the oldest is evicted, at least 1; `Infinity` keeps everything. Default 100. */
   capacity?: number;
+  /** Optional comparison against the current snapshot, before changing redo history. */
+  equals?: (current: TSnapshot, next: TSnapshot) => boolean;
 }
 
 const DEFAULT_CAPACITY = 100;
 
 /**
  * Undo/redo over whole snapshots, generic in what a snapshot is — pair it with
- * `serialize`/`deserialize` to get history over a `Store`.
+ * `serialize`/`deserialize` to get history over a `Store`. Pass a synchronous
+ * restore function to `undo` and `redo` to suppress pushes from that restore.
  *
  * Keeps a cursor into a bounded stack: pushing after an undo discards the
  * redo tail, and the oldest entry is evicted past `capacity`. Pushes between
@@ -26,17 +29,21 @@ export class HistoryController<TSnapshot> {
   private stack: TSnapshot[] = [];
   private cursor = -1;
   private readonly capacity: number;
+  private readonly equals: HistoryControllerOptions<TSnapshot>['equals'];
   private txnDepth = 0;
+  private applying = false;
 
-  constructor(opts: HistoryControllerOptions = {}) {
+  constructor(opts: HistoryControllerOptions<TSnapshot> = {}) {
     const capacity = opts.capacity ?? DEFAULT_CAPACITY;
     if (Number.isNaN(capacity)) {
       throw new WindeaseError('invalid-history-capacity', 'HistoryController: capacity is NaN');
     }
     this.capacity = Math.max(1, Math.floor(capacity));
+    this.equals = opts.equals;
   }
 
   push(snapshot: TSnapshot): void {
+    if (this.applying) return;
     if (this.txnDepth > 0) {
       trace('history', `push deferred (txnDepth=${this.txnDepth})`);
       return;
@@ -44,24 +51,41 @@ export class HistoryController<TSnapshot> {
     this.commit(snapshot);
   }
 
-  undo(): TSnapshot | undefined {
-    if (this.cursor <= 0) {
+  undo(restore?: (snapshot: TSnapshot) => void): TSnapshot | undefined {
+    if (this.applying || this.cursor <= 0) {
       trace('history', 'undo: nothing to undo');
       return undefined;
     }
-    this.cursor -= 1;
+    const snapshot = this.visit(this.cursor - 1, restore);
     trace('history', `undo → cursor ${this.cursor}/${this.stack.length - 1}`);
-    return this.stack[this.cursor];
+    return snapshot;
   }
 
-  redo(): TSnapshot | undefined {
-    if (this.cursor >= this.stack.length - 1) {
+  redo(restore?: (snapshot: TSnapshot) => void): TSnapshot | undefined {
+    if (this.applying || this.cursor >= this.stack.length - 1) {
       trace('history', 'redo: nothing to redo');
       return undefined;
     }
-    this.cursor += 1;
+    const snapshot = this.visit(this.cursor + 1, restore);
     trace('history', `redo → cursor ${this.cursor}/${this.stack.length - 1}`);
-    return this.stack[this.cursor];
+    return snapshot;
+  }
+
+  private visit(index: number, restore?: (snapshot: TSnapshot) => void): TSnapshot {
+    const previous = this.cursor;
+    const snapshot = this.stack[index] as TSnapshot;
+    this.cursor = index;
+    if (!restore) return snapshot;
+    this.applying = true;
+    try {
+      restore(snapshot);
+    } catch (error) {
+      this.cursor = previous;
+      throw error;
+    } finally {
+      this.applying = false;
+    }
+    return snapshot;
   }
 
   canUndo(): boolean {
@@ -73,11 +97,13 @@ export class HistoryController<TSnapshot> {
   }
 
   beginTransaction(): void {
+    if (this.applying) return;
     this.txnDepth += 1;
     trace('history', `beginTransaction (depth now ${this.txnDepth})`);
   }
 
   endTransaction(snapshot: TSnapshot): void {
+    if (this.applying) return;
     if (this.txnDepth === 0) {
       trace('history', 'endTransaction: no active transaction');
       return;
@@ -100,6 +126,10 @@ export class HistoryController<TSnapshot> {
   }
 
   private commit(snapshot: TSnapshot): void {
+    if (this.cursor >= 0 && this.equals?.(this.stack[this.cursor] as TSnapshot, snapshot)) {
+      trace('history', 'commit skipped (unchanged snapshot)');
+      return;
+    }
     const truncated = this.cursor < this.stack.length - 1;
     if (truncated) {
       this.stack.length = this.cursor + 1;

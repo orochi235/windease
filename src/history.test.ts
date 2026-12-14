@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { createNode } from './constructors.js';
 import { HistoryController } from './history.js';
+import { asNodeId } from './node.js';
+import { deserialize, type SerializedStore, serialize } from './snapshot.js';
+import { Store } from './store.js';
 
 describe('HistoryController', () => {
   it('push then undo returns the prior snapshot; canRedo becomes true', () => {
@@ -38,6 +42,47 @@ describe('HistoryController', () => {
     expect(h.canRedo()).toBe(false);
     expect(h.current()).toBe(99);
     expect(h.undo()).toBe(2);
+  });
+
+  it('preserves redo when a transaction snapshot equals the current entry', () => {
+    const history = new HistoryController<{ value: number }>({
+      equals: (a, b) => a.value === b.value,
+    });
+    history.push({ value: 1 });
+    history.push({ value: 2 });
+    history.undo();
+    history.beginTransaction();
+    history.endTransaction({ value: 1 });
+    expect(history.canUndo()).toBe(false);
+    expect(history.redo()).toEqual({ value: 2 });
+  });
+
+  it('does not record subscriptions or transactions triggered by a store restore', () => {
+    const store = new Store();
+    const pane = asNodeId('pane');
+    store.registerNode(createNode({ id: pane, meta: { title: 'a' } }));
+    store.flushNow();
+    const history = new HistoryController<SerializedStore>();
+    history.push(serialize(store));
+    store.subscribe(() => history.push(serialize(store)));
+    store.events.on('transaction.begin', () => history.beginTransaction());
+    store.events.on('transaction.end', () => history.endTransaction(serialize(store)));
+    const restore = (snap: SerializedStore) => deserialize(store, snap);
+
+    for (const title of ['b', 'c']) {
+      store.setMeta(pane, { title });
+      store.flushNow();
+    }
+    history.undo(restore);
+    expect(store.getNode(pane)?.meta?.title).toBe('b');
+    history.undo(restore);
+    expect(store.getNode(pane)?.meta?.title).toBe('a');
+    expect(history.canUndo()).toBe(false);
+    history.redo(restore);
+    expect(store.getNode(pane)?.meta?.title).toBe('b');
+    history.redo(restore);
+    expect(store.getNode(pane)?.meta?.title).toBe('c');
+    expect(history.canRedo()).toBe(false);
   });
 
   it('capacity caps the stack and evicts oldest', () => {

@@ -132,6 +132,11 @@ section below.
 - State machines check declared transitions only. Throwing state
   subscribers no longer interrupt store operations.
 
+- History can suppress pushes during an undo or redo restore callback and
+  preserve redo across equal snapshots with a custom comparison.
+- Headless previews of panes arriving from another parent retain the pane's
+  sizing hints.
+
 ### Changed
 
 - Floating window and drag-band `rect.z` values now increase in window order.
