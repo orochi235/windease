@@ -14,7 +14,7 @@ import {
   type StoreCore,
 } from '../core.js';
 import { FILL_NEW_WRAPPER, type WrapperMoveOptions } from '../options.js';
-import { assertPlacementPatch, patchPlacement, releaseCell } from '../patches.js';
+import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { reorderInParent } from './reorder.js';
 import { fallback, settle, showArrival } from './settle.js';
 
@@ -69,7 +69,7 @@ function moveOne(
       { id, fromParentId },
     );
   }
-  const arrival = opts?.arrivalPlacement;
+  const arrival = opts?.arrivalPlacement && { ...opts.arrivalPlacement };
   if (arrival) assertPlacementPatch(c, id, arrival, opts);
   if (fromParentId === newParentId) {
     // Same-parent moves keep their existing move permissions.
@@ -125,7 +125,7 @@ function moveOne(
   c.publisher.joinStructuralChanges([id, fromParentId, newParentId]);
   const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
   if (!(arrival && 'cell' in arrival)) releaseCell(c, id);
-  if (arrival) patchPlacement(c, id, arrival, opts);
+  if (arrival) applyPlacementPatch(c, id, arrival);
 
   events.emit('node.moved', { id, fromParentId, toParentId: newParentId, fromIndex, toIndex });
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);

@@ -20,6 +20,8 @@ section below.
 
 ### Fixed
 
+- Sending focus or hide events directly to a registered node's machines now keeps the Store's focused pane and active tab in sync.
+
 - Keyboard navigation uses the layout's collapsed state. Full-sized empty
   panes stay reachable when a grid keeps their shared tracks open. Custom
   hosts can supply the optional `GeometrySource.isCollapsed` method.
