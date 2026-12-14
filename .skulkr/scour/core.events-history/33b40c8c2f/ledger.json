@@ -69,6 +69,28 @@
    "at": "2026-12-14T01:39:33.501Z",
    "matcher": "claude-opus-5-5",
    "findings": 15
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.6199148,
+   "minutes": 2.976633333333333,
+   "at": "2026-12-14T14:32:55.192Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 14
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4588564,
+   "minutes": 1.99345,
+   "at": "2026-12-14T14:34:55.532Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
   }
  ],
  "defects": [
@@ -277,13 +299,17 @@
    "sightings": [
     2,
     3,
-    4
+    4,
+    6,
+    7
    ],
    "sources": {
     "codex": [
      2,
      3,
-     4
+     4,
+     6,
+     7
     ]
    },
    "fix": [
@@ -326,13 +352,15 @@
    "sightings": [
     2,
     4,
-    5
+    5,
+    6
    ],
    "sources": {
     "codex": [
      2,
      4,
-     5
+     5,
+     6
     ]
    },
    "fix": [
@@ -606,10 +634,378 @@
      5
     ]
    }
+  },
+  {
+   "id": "D22",
+   "claim": "The advertised catch for WindeaseError misses a grid configuration error",
+   "where": "src/errors.ts:43 (WindeaseError)",
+   "severity": "low",
+   "scenario": "A host catches WindeaseError around grid layout and supplies maxItems together with maxCols. The grid throws a plain Error, so the advertised base-class catch misses an ordinary library configuration error.",
+   "fix": [
+    "src/layout/grid/dims.ts"
+   ],
+   "size": "line",
+   "cause": "grid config validation constructs Error directly",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Calling an old machine unsubscribe removes a later registration of the same callback",
+   "where": "src/fsm.ts:64 (Machine.subscribe)",
+   "severity": "low",
+   "scenario": "Subscribe a stable callback, tear it down, subscribe it again, then run the old teardown a second time from the original owner. The next transition silently misses the new subscription because both teardown closures delete the same function key.",
+   "size": "function",
+   "cause": "registrations share callback identity",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "An arm subscriber can cancel the gesture and still leave its target marked",
+   "where": "src/gesture.ts:111 (Gesture.offer)",
+   "severity": "medium",
+   "scenario": "A host subscribes to the gesture and cancels when the offered pane is removed, then uses onArm to mark the target. During offer, the subscriber cancels, which clears the marker through onArm(null). The outer offer then calls onArm with the removed target and returns true while the gesture is idle. A canceled offer should leave the target unmarked and report false.",
+   "size": "function",
+   "cause": "offer publishes arm effects after a reentrant state change",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "A transaction-begin listener can cancel a release, and the release still commits",
+   "where": "src/gesture.ts:133 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A custom seam uses store.transact as its undo wrapper and a transaction.begin listener cancels the active gesture when the host switches interaction mode. The cancellation runs onEnd, then the transaction body still commits the armed operation and release reports success. Canceling before commit should prevent that commit.",
+   "size": "function",
+   "cause": "release checks its generation before opening the transaction only",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "A failed restore can leave an empty history that still reports undo as available",
+   "where": "src/history.ts:83 (HistoryController.visit)",
+   "severity": "low",
+   "scenario": "With three entries, undo runs a restore that clears history as part of switching documents and then fails. The catch restores the old cursor into the now-empty stack. canUndo remains true and further undo calls can invoke restore with undefined despite a concrete snapshot type.",
+   "size": "function",
+   "cause": "cursor rollback after a reentrant clear",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Nested machine transitions can notify subscribers in reverse order",
+   "where": "src/fsm.ts:48 (Machine.send)",
+   "severity": "medium",
+   "scenario": "Two consumers subscribe to a machine. The first sends a follow-up transition from visible to hidden after the initial transition from mounted to visible. The second gets hidden first and then visible, leaving any view it maintains from the delivered next states out of sync with the machine's final hidden state. The same reversal occurs when an onEnter hook sends the follow-up event.",
+   "size": "design",
+   "cause": "transition notifications are dispatched recursively",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "A permission check that cancels the gesture can reactivate it",
+   "where": "src/gesture.ts:104 (Gesture.offer)",
+   "severity": "medium",
+   "scenario": "A custom drag's permits callback delegates to a host check that tears down the drag source but still reports that the target accepts the pane. Teardown cancels the gesture while the check runs. On return, offer creates an active armed state again, and a subsequent release can commit the canceled drag.",
+   "size": "function",
+   "cause": "offer does not validate the gesture generation after calling host code",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Layout sees the new parent config together with the old published children",
+   "where": "src/layout-node-adapter.ts:129 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "With a notify throttle, update a strip's axis from horizontal to vertical and hide a pane before the next publication. Calling the layout helper during that interval gives it the truth config and the still-visible published pane. The layout jumps to the new axis before the store publishes it and can render a combination the host never committed.",
+   "fix": [
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "layout combines truth config and published children",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "A held hide can collapse a container around a child that still renders",
+   "where": "src/layout-node-adapter.ts:60 (childToLayoutItem)",
+   "severity": "medium",
+   "scenario": "Put one visible pane inside a nested container, enable collapse to zero, and hide the pane with a lifecycle dwell. The pane still reaches the nested container's layout from published records while the outer layout already sees the container as empty via truth. The pane loses its visible space before the configured hide dwell finishes.",
+   "fix": [
+    "src/collapse.ts"
+   ],
+   "size": "design",
+   "cause": "layout collapse consults truth even when visibility comes from published records",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Previews of an incoming pane ignore the content measurements supplied for the dragged pane",
+   "where": "src/layout-node-adapter.ts:156 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A headless host measures a pane with hints.sizing.w set to content at 140 pixels, then supplies that measurement to runStrategyForContainer while previewing the pane in another strip. The synthesized insertItem has the sizing hints but no natural measurement, so the strip uses its fallback size. After landing, the same measurement map yields 140 pixels through childToLayoutItem.",
+   "size": "line",
+   "cause": "preview projection skips the measurement-aware child adapter",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A split preview keeps the target pane's size hints on the outer slot",
+   "where": "src/layout-node-adapter.ts:147 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Preview an incoming split onto a pane with minSize.w of 400 in a 600-pixel fill strip with one flexible sibling. The preview lays out the original pane in the outer strip and keeps its 400-pixel floor there. The committed split replaces that pane with a group which inherits placement but has no size hints. The outer strip can now give the group and sibling 300 pixels each, so the split and the sibling jump on release.",
+   "fix": [
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "split preview uses the original pane as the prospective wrapper",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "The first-tree demo hides a sizing requirement from the chapter's copyable example",
+   "where": "src/guide/demos.tsx:17 (FirstTree)",
+   "severity": "medium",
+   "scenario": "Copy the chapter 1.2 example into an app with an ordinary auto-height parent. The example omits the demo's explicit viewport. The zone's two absolutely positioned panes provide no in-flow height, so the zone has no height to measure and clip-visible pane area. The demo displays both panes because it fixes the viewport at 420 by 160.",
+   "fix": [
+    "src/guide/01-02-first-tree.stories.mdx"
+   ],
+   "size": "line",
+   "cause": "demo supplies geometry absent from the example",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "canUndo and canRedo report true while a restore is running, even though undo and redo are blocked then",
+   "where": "src/history.ts:91 (HistoryController.canUndo and canRedo)",
+   "severity": "low",
+   "scenario": "The documented in-place deserialize restore synchronously notifies store subscribers. A subscriber checking whether it can undo again while stepping from the third entry to the second gets true, but an immediate undo call returns undefined because applying is true. The same disagreement occurs with redo.",
+   "size": "line",
+   "cause": "availability checks omit the restore guard used by undo and redo",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "DuplicateNodeError's documentation calls in-place hydration an ID collision",
+   "where": "src/errors.ts:71 (DuplicateNodeError)",
+   "severity": "low",
+   "scenario": "A host restores a valid earlier snapshot with deserialize(store, snap) into a populated store containing the same node IDs. The error documentation describes this as the usual collision, but hydrate discards the old tree first. A duplicate inside the snapshot or a colliding graft can raise this error instead.",
+   "size": "line",
+   "cause": "error documentation describes replacement hydration as additive registration",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A gesture subscriber that throws inside set can leave the gesture stuck before its host binds the release handlers",
+   "where": "src/gesture.ts:197 (Gesture.set)",
+   "severity": "medium",
+   "scenario": "A custom pointer host calls begin and then binds watchRelease as in the README. A subscriber throws while drawing the active state. begin exits before the host can install the release watcher, later subscribers miss the start, and the next press is refused because the gesture is already active.",
+   "size": "function",
+   "cause": "subscriber exceptions escape after the state has changed",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "A headless split preview can remove the dragged pane without showing the split",
+   "where": "src/layout-node-adapter.ts:144 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A headless caller passes a same-parent split preview to stripStrategy. The helper removes the source from items, then strip lays out the remaining panes and marks the result as a preview without splitting the target or placing the source. ContainerHost applies the extra split geometry after running this helper, so callers of the public helper alone receive an incomplete preview.",
+   "fix": [
+    "src/container-host/compute.ts"
+   ],
+   "size": "design",
+   "cause": "the helper projects the source removal but leaves split geometry to its host caller",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1359,
- "firstArea": "core_2"
+ "firstArea": "core_2",
+ "reviewAt": "c3840dfb6e6e7dba633eac36309716c1ab2c7899",
+ "fixMoves": [
+  {
+   "run": 19,
+   "after": 5,
+   "from": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+   "to": "77edb81fc61138432414a376b43f93d82123aabf",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D2",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "77edb81fc61138432414a376b43f93d82123aabf",
+   "to": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+   "changed": false
+  },
+  {
+   "id": "D8",
+   "run": null,
+   "verdict": "fixed",
+   "after": 7,
+   "from": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+   "to": "c3840dfb6e6e7dba633eac36309716c1ab2c7899",
+   "changed": false
+  }
+ ]
 }
