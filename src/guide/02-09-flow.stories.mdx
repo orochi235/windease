@@ -40,6 +40,12 @@ rects reach the resolver by measurement and compose into the same coordinate
 space as every placed container. Focus, announcements, snapshot and undo are
 untouched.
 
+When a Zone enables `config.reorder` or `config.raise`, windease sets each
+pane's CSS `order` from the store's child order. Flex and grid layouts move
+the panes visually while their DOM nodes stay mounted in the same order. CSS
+block flow ignores `order`. For block flow, use `useChildren(zoneId)` to
+render panes in store order.
+
 ## What you give up
 
 All of it downstream of the strategy pass.

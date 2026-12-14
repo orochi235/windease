@@ -26,6 +26,9 @@ section below.
 - Restoring a zoomed desktop window returns it to the cascade and gives its
   siblings their original cascade slots.
 
+- CSS-flow Zones with reordering or raising enabled display panes in store
+  order in flex and grid layouts while preserving pane DOM identity.
+
 ## 2.6.0
 
 - Workspace seams that size the same root share their resize limits and locks.

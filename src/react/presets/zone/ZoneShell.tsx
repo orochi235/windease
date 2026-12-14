@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { readRaiseConfig, readReorderConfig } from '../../../container-config.js';
 import type { NodeId } from '../../../index.js';
 import { accessibleName, IDENTITY_VIEW, toLayoutScroll } from '../../../index.js';
 import { clickRaiseHandler } from '../../affordance-hit.js';
@@ -13,7 +14,7 @@ import { AffordanceLayer } from '../../affordances.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
 import { useFocusBinding } from '../../focus/FocusProvider.js';
 import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
-import { useChildren, useFocusedNode } from '../../hooks.js';
+import { useChildren, useFocusedNode, useNodeSelector } from '../../hooks.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
 import { MeasuredContent, ScrollExtent } from '../../measure.js';
 import { useStore } from '../../Provider.js';
@@ -126,6 +127,14 @@ export function ZoneShell(props: ZoneShellProps) {
   // is needed for sibling-order reconciliation); the duplicate subscription
   // is cheap and keeps both responsibilities co-located with their use.
   const allChildren = useChildren(props.id);
+  const config = useNodeSelector(props.id, (node) => node.container?.config);
+  const managesFlowOrder =
+    layout.mode === 'flow' && (readReorderConfig(config) || readRaiseConfig(config)) !== undefined;
+  const flowOrder = useMemo(
+    () => (managesFlowOrder ? new Map(allChildren.map(({ id }, index) => [id, index])) : undefined),
+    [allChildren, managesFlowOrder],
+  );
+  if (flowOrder) layoutInfo.flowOrder = flowOrder;
   const renderImperative = props.renderImperative;
   // Raising changes paint depth. Keep the DOM order the panes last committed
   // so focus during a pointer press cannot move the pressed pane's element.
