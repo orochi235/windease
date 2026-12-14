@@ -131,6 +131,47 @@ describe('pageStrategy — flowed', () => {
 });
 
 describe('pageStrategy — bar', () => {
+  it('keeps trailing sticky panes and seams attached to the body edge', () => {
+    const inner: LayoutStrategy = {
+      name: 'bottom-sticky',
+      layout({ container }) {
+        const rect = { x: 0, y: container.h - 20, z: 0, w: 40, h: 20 };
+        const sticky = { y: 0, trailingY: true };
+        return {
+          placements: new Map([['a', rect]]),
+          sticky: new Map([['a', sticky]]),
+          affordances: [{ id: 'seam', kind: 'resize-y', rect, sticky }],
+        };
+      },
+    };
+    const top = run(inner, [win('a')], { bar: 20, barSide: 'top' });
+    expect(top.placements.get('a')?.y).toBe(80);
+    expect(top.sticky?.get('a')).toEqual({ y: 0, trailingY: true });
+    expect(top.affordances.find(({ id }) => id === 'seam')?.sticky).toEqual({
+      y: 0,
+      trailingY: true,
+    });
+    const bottom = run(inner, [win('a')], { bar: 20, barSide: 'bottom' });
+    expect(bottom.placements.get('a')?.y).toBe(60);
+    expect(bottom.sticky?.get('a')).toEqual({ y: 20, trailingY: true });
+  });
+
+  it('puts switchers above a window overlapping the bar', () => {
+    const window = { id: 'a', natural: { w: 60, h: 40 }, placement: { x: 0, y: 70 } };
+    const r = run(desktopStrategy(), [window], { bar: 20, pages: 2 });
+    expect(r.placements.get('a')?.y).toBe(70);
+    expect(r.affordances.find(({ id }) => id === 'page:0')!.rect.z).toBeGreaterThan(
+      r.placements.get('a')!.z,
+    );
+  });
+
+  it('clears leading overflow that a top bar absorbs', () => {
+    const window = { id: 'a', natural: { w: 60, h: 40 }, placement: { x: 0, y: -10 } };
+    const r = run(desktopStrategy(), [window], { bar: 20, barSide: 'top' });
+    expect(r.placements.get('a')?.y).toBe(10);
+    expect(r.overflow).toBeUndefined();
+  });
+
   it('lays inner out in the area the bar leaves, below a top bar', () => {
     const r = run(gridStrategy, [win('a')], { bar: 20, barSide: 'top' });
     expect(r.placements.get('a')).toMatchObject({ x: 0, y: 20, w: 100, h: 80 });
@@ -283,6 +324,63 @@ describe('pageStrategy — drops under assigned', () => {
 });
 
 describe('page layout and preview use matching geometry', () => {
+  it('uses the inner fast preview for a draft that fits the shown flowed page', () => {
+    const rect = { x: 0, y: 0, z: 0, w: 40, h: 40 };
+    const inner: LayoutStrategy = {
+      name: 'highlight',
+      layout: ({ items }) => ({
+        placements: new Map(items.map(({ id }) => [id, rect])),
+        affordances: [],
+      }),
+      getDropPreview: ({ insertId, cursor }) => ({
+        accepted: true,
+        placements: new Map([[insertId, rect]]),
+        channels: new Map([[insertId, { highlight: cursor.x }]]),
+      }),
+    };
+    const strategy = pageStrategy(inner);
+    const preview = strategy.getDropPreview?.({
+      items: [],
+      container,
+      options: { mode: 'flowed' },
+      insertId: 'new',
+      insertIndex: 0,
+      insertItem: win('new'),
+      cursor: { x: 20, y: 10 },
+    });
+    expect(preview?.accepted).toBe(true);
+    expect(preview?.channels?.get('new')).toEqual({ page: 0, highlight: 20 });
+  });
+
+  it('rejects an unplaced arrival through both assigned preview paths', () => {
+    const strategy = pageStrategy(gridStrategy);
+    const options = { inner: { cols: 1, maxItems: 1 } };
+    const items = [win('incumbent')];
+    const state = strategy.initialState(items, options);
+    const cursor = { x: 50, y: 50 };
+    const fast = strategy.getDropPreview?.({
+      items,
+      container,
+      state,
+      options,
+      cursor,
+      insertId: 'new',
+      insertIndex: 1,
+      insertItem: win('new'),
+    });
+    const slow = strategy.layout({
+      items: [...items, win('new')],
+      container,
+      state,
+      options,
+      preview: { insertId: 'new', insertIndex: 1, cursor, reorder: false },
+    });
+    expect(fast?.accepted).toBe(false);
+    expect(slow.isPreview).toBe(false);
+    expect(slow.placements).toEqual(fast?.placements);
+    expect(slow.channels?.has('new')).toBe(false);
+  });
+
   it('keeps an incoming page number from changing the incumbent page selection', () => {
     const strategy = pageStrategy(gridStrategy);
     const items = [win('first', 0), win('shown', 1)];

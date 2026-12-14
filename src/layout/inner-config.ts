@@ -63,12 +63,22 @@ export function compositeSpec(
   if (!inner) return { configSpec: own, configConflicts: [] };
   const innerSpec = inner.configSpec ?? {};
   const flatOnly = Object.keys(innerSpec).filter((k) => !(k in own));
+  const conflicts = [
+    ...flatOnly.map((key) => ({ kind: 'ignored' as const, key, when: ['inner'] })),
+    ...(inner.configConflicts ?? []),
+    ...nestedConfigConflicts(inner.configConflicts),
+  ];
+  const unique = new Map<string, ConfigConflict>();
+  for (const conflict of conflicts) {
+    const key = JSON.stringify(
+      conflict.kind === 'exclusive'
+        ? [conflict.kind, ...conflict.keys]
+        : [conflict.kind, conflict.key, ...conflict.when],
+    );
+    if (!unique.has(key)) unique.set(key, conflict);
+  }
   return {
     configSpec: { ...innerSpec, ...own, inner: inner.configSpec ?? 'object' },
-    configConflicts: [
-      ...flatOnly.map((key) => ({ kind: 'ignored' as const, key, when: ['inner'] })),
-      ...(inner.configConflicts ?? []),
-      ...nestedConfigConflicts(inner.configConflicts),
-    ],
+    configConflicts: [...unique.values()],
   };
 }

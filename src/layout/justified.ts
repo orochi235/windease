@@ -29,6 +29,46 @@ function aspectOf(item: LayoutItem): number | null {
   return size ? size.w / size.h : null;
 }
 
+/** Fit the longest ordered prefix when the preferred row breaks run past the
+ * bin. Track the shortest height to each break, using the last-row rule only
+ * when a prefix actually ends there. */
+function fittingRows(
+  count: number,
+  capacity: number,
+  gap: number,
+  heightOf: (start: number, end: number, last: boolean) => number,
+): number[] {
+  const heights = new Array<number>(count + 1).fill(Number.POSITIVE_INFINITY);
+  const previous = new Array<number>(count + 1).fill(0);
+  heights[0] = 0;
+  let end = 0;
+  let start = 0;
+  let minimum = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < count; i++) {
+    if (!Number.isFinite(heights[i])) continue;
+    const top = heights[i]! + (i === 0 ? 0 : gap);
+    for (let j = i + 1; j <= count; j++) {
+      const height = heightOf(i, j, false);
+      if (!(height > 0)) break;
+      const bottom = top + height;
+      if (fitsWithin(bottom, capacity) && bottom < heights[j]!) {
+        heights[j] = bottom;
+        previous[j] = i;
+      }
+      const lastBottom = top + heightOf(i, j, true);
+      if (fitsWithin(lastBottom, capacity) && (j > end || (j === end && lastBottom < minimum))) {
+        end = j;
+        start = i;
+        minimum = lastBottom;
+      }
+    }
+  }
+  if (end === 0) return [];
+  const breaks = [end];
+  for (let i = start; i > 0; i = previous[i]!) breaks.push(i);
+  return breaks.reverse();
+}
+
 /**
  * Justified rows, the Flickr and Google Photos layout: each item keeps its
  * aspect, and each row is scaled so it fills the container's width exactly.
@@ -50,7 +90,7 @@ function aspectOf(item: LayoutItem): number | null {
  * The last row stays at `rowHeight`, ragged, unless `justifyLast` is set or it
  * is too wide to fit at that height. Rows grow down past `container.h`, and
  * the excess is reported as `overflow`. With `overflowMode: 'unplaced'`,
- * complete rows beyond that boundary are unplaced.
+ * the layout can choose tighter row breaks to fit more of the ordered prefix.
  *
  * Aspect is `hints.aspect`, else `natural` or `hints.preferredSize`; an item
  * with none goes to `unplaced`. Config takes `rowHeight` (default 200), `gap`,
@@ -110,7 +150,14 @@ export const justifiedStrategy: LayoutStrategy<void, string> = {
     /** Height that makes items `i..j-1` fill the width; `<= 0` when the gaps alone overfill it. */
     const fillHeight = (i: number, j: number) =>
       (width - gap * (j - i - 1)) / (prefix[j]! - prefix[i]!);
-    const lastFits = (i: number) => target * (prefix[n]! - prefix[i]!) + gap * (n - i - 1) <= width;
+    const targetFits = (i: number, j: number) =>
+      target * (prefix[j]! - prefix[i]!) + gap * (j - i - 1) <= width;
+    const keepsTarget = (i: number, j: number, last: boolean, fill: number) =>
+      (last && !justifyLast && targetFits(i, j)) || fill > maxRowHeight;
+    const heightOf = (i: number, j: number, last: boolean) => {
+      const fill = fillHeight(i, j);
+      return keepsTarget(i, j, last, fill) ? target : fill;
+    };
 
     /** How far `h` strays outside the band, squared; 0 inside it. */
     const strayOf = (h: number) =>
@@ -127,7 +174,7 @@ export const justifiedStrategy: LayoutStrategy<void, string> = {
       for (let j = i + 1; j <= n; j++) {
         const h = fillHeight(i, j);
         if (j > i + 1 && h <= 0) break;
-        const ragged = j === n && !justifyLast && lastFits(i);
+        const ragged = j === n && !justifyLast && targetFits(i, j);
         const rowStray = ragged ? 0 : strayOf(h);
         const rowCost = ragged ? 0 : (h - target) ** 2;
         const totalStray = rowStray + stray[j]!;
@@ -144,18 +191,33 @@ export const justifiedStrategy: LayoutStrategy<void, string> = {
       }
     }
 
-    const placements = new Map<string, Rect>();
-    let y = 0;
-    let rows = 0;
-    let ragged = 0;
-    let underFloor = 0;
+    let breaks: number[] = [];
+    let bottom = 0;
+    let last = n;
     for (let i = 0; i < n; i = next[i]!) {
       const j = next[i]!;
+      bottom += heightOf(i, j, j === n);
+      if (bounded && !fitsWithin(bottom, container.h)) break;
+      breaks.push(j);
+      bottom += gap;
+    }
+    if (bounded && (breaks.at(-1) ?? 0) < n) {
+      const fitting = fittingRows(n, container.h, gap, heightOf);
+      if ((fitting.at(-1) ?? 0) > (breaks.at(-1) ?? 0)) {
+        breaks = fitting;
+        last = fitting.at(-1)!;
+      }
+    }
+
+    const placements = new Map<string, Rect>();
+    let y = 0;
+    let i = 0;
+    let ragged = 0;
+    let underFloor = 0;
+    for (const j of breaks) {
       const fill = fillHeight(i, j);
-      const lastRow = j === n;
-      const keepTarget = (lastRow && !justifyLast && lastFits(i)) || fill > maxRowHeight;
+      const keepTarget = keepsTarget(i, j, j === last, fill);
       const h = keepTarget ? target : fill;
-      if (bounded && !fitsWithin(y + h, container.h)) break;
       if (keepTarget) ragged++;
       else if (h < minRowHeight) underFloor++;
       let x = 0;
@@ -165,13 +227,13 @@ export const justifiedStrategy: LayoutStrategy<void, string> = {
         x += w + gap;
       }
       y += h + gap;
-      rows++;
+      i = j;
     }
 
     const result = packResult(items, placements, container);
     trace(
       'layout',
-      `justified: ${n} of ${items.length} in ${rows} rows (${ragged} ragged, ${underFloor} under the ${minRowHeight} floor) at w=${width}, target ${target}, gap ${gap}`,
+      `justified: ${n} of ${items.length} in ${breaks.length} rows (${ragged} ragged, ${underFloor} under the ${minRowHeight} floor) at w=${width}, target ${target}, gap ${gap}`,
       { unplaced, overflow: result.overflow },
     );
     return result;

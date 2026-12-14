@@ -140,7 +140,7 @@ const CASES: Case[] = [
     children: tiles(7),
     state: { page: 1 },
     movable: ['t2', 't5'],
-    reachesInner: false,
+    reachesInner: true,
   },
   {
     name: 'page(desktop(grid))',

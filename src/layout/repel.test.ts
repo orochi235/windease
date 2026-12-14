@@ -52,6 +52,12 @@ describe('repelStrategy', () => {
     });
   });
 
+  it('allows a fractional move at the drift limit despite subtraction rounding', () => {
+    const items = [at('a', 0, 0, 10.4), at('b', 10.1, 0)];
+    expect(run(items, { gap: 0, drift: 0.3 }).placements.get('b')?.x).toBe(10.4);
+    expect(run(items, { gap: 0, drift: 0.299 }).placements.get('b')?.x).toBe(10.1);
+  });
+
   it.each([0, 1])('avoids scanning unreachable candidates under a %ipx drift', (drift) => {
     const labels = Array.from({ length: 80 }, (_, i) => at(String(i), 0, 0, 20 + i, 40 + i));
     const distances = vi.spyOn(Math, 'hypot');
@@ -76,6 +82,11 @@ describe('repelStrategy', () => {
   it('sizes an item from hints.preferredSize when it has no natural size', () => {
     const r = run([{ id: 'a', hints: { preferredSize: { w: 30, h: 20 } }, meta: { x: 5, y: 6 } }]);
     expect(r.placements.get('a')).toEqual({ x: 5, y: 6, z: 1, w: 30, h: 20 });
+  });
+
+  it('falls back to the preferred extent on an unusable measured axis', () => {
+    const item = { ...at('a', 0, 0, 240, 0), hints: { preferredSize: { w: 200, h: 160 } } };
+    expect(run([item]).placements.get('a')).toMatchObject({ w: 240, h: 160 });
   });
 
   it('sizes an item from placement.size ahead of its natural size', () => {

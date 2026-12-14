@@ -92,17 +92,17 @@ export const repelStrategy: LayoutStrategy<void, string> = {
       const xs = unique([
         want.x,
         ...placed.flatMap((o) => [o.x - gap - size.w, o.x + o.w + gap]),
-      ]).filter((x) => Math.abs(x - want.x) <= drift);
+      ]).filter((x) => Math.abs(x - want.x) <= drift + EPSILON);
       const ys = unique([
         want.y,
         ...placed.flatMap((o) => [o.y - gap - size.h, o.y + o.h + gap]),
-      ]).filter((y) => Math.abs(y - want.y) <= drift);
+      ]).filter((y) => Math.abs(y - want.y) <= drift + EPSILON);
       let best: Point | null = null;
       let reach = Number.POSITIVE_INFINITY;
       for (const y of ys) {
         for (const x of xs) {
           const d = Math.hypot(x - want.x, y - want.y);
-          if (d > drift || d >= reach) continue;
+          if (d > drift + EPSILON || d >= reach) continue;
           const r = { x, y, z: 0, ...size };
           if (!placed.every((o) => clear(r, o, gap))) continue;
           best = { x, y };
