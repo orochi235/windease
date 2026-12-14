@@ -214,14 +214,21 @@ describe('desktop zoom box', () => {
     expect(affordance(s, 'desktop:zoom:a').label).toBe('zoom');
   });
 
-  it('gives back a stored size, and saves where a cascaded window showed', () => {
+  it('returns a zoomed window and its sibling to their cascade slots', () => {
     const s = desktop({ controls: ['zoom'], cascade: 24 }, [
-      { id: 'a', placement: { x: 0, y: 0 } },
-      { id: 'b', placement: { size: { w: 150, h: 90 } } },
+      { id: 'a', placement: { size: { w: 150, h: 90 } } },
+      { id: 'b' },
     ]);
-    send(s, 'desktop:zoom:b', 'click');
-    send(s, 'desktop:zoom:b', 'click');
-    expect(placementOf(s, 'b')).toEqual({ x: 0, y: 0, size: { w: 150, h: 90 } });
+    expect(layoutOf(s).placements.get('b')).toMatchObject({ x: 24, y: 24 });
+    send(s, 'desktop:zoom:a', 'click');
+    expect(placementOf(s, 'a').zoomRecord).toMatchObject({
+      prior: { x: 0, y: 0, size: { w: 150, h: 90 }, cascaded: true },
+    });
+    expect(layoutOf(s).placements.get('b')).toMatchObject({ x: 0, y: 0 });
+    send(s, 'desktop:zoom:a', 'click');
+    expect(placementOf(s, 'a')).toEqual({ size: { w: 150, h: 90 } });
+    expect(layoutOf(s).placements.get('a')).toMatchObject({ x: 0, y: 0, w: 150, h: 90 });
+    expect(layoutOf(s).placements.get('b')).toMatchObject({ x: 24, y: 24 });
   });
 
   it("stops at the window's maxSize", () => {

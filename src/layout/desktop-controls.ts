@@ -34,14 +34,20 @@ export const ZOOM_RECORD_KEY = 'zoomRecord';
 
 /**
  * What `zoom` wrote and what it replaced, as `sizeRecord` keeps for a float.
- * The window counts as zoomed only while its placement still holds `wrote`:
- * once anything else moves or resizes it, the record is stale and the next
- * zoom starts over.
+ * A window counts as zoomed whenever its placement exactly matches `wrote`,
+ * including when a host later returns it to that rectangle. A host can clear
+ * the record by patching `ZOOM_RECORD_KEY` to `undefined` with its geometry update.
  */
 export interface ZoomRecord {
   wrote: { x: number; y: number; size: Size };
-  /** The prior stored position, or the displayed cascade position for an unpositioned window. */
-  prior: { x: number; y: number; size: { w?: number; h?: number } | null };
+  /** The prior stored position, or the displayed position of a cascaded window. */
+  prior: {
+    x: number;
+    y: number;
+    size: { w?: number; h?: number } | null;
+    /** Restore this window's place in the cascade by clearing its coordinates. */
+    cascaded?: true;
+  };
 }
 
 /** The `container.config` keys for window controls. */
@@ -202,11 +208,11 @@ export function dispatchControl(
   }
   const zoomed = zoomOf(placement);
   if (zoomed) {
-    const { x, y, size } = zoomed.prior;
-    trace('layout', `desktop: ${id} unzoomed to ${x},${y}`);
+    const { x, y, size, cascaded } = zoomed.prior;
+    trace('layout', `desktop: ${id} unzoomed to ${cascaded ? 'the cascade' : `${x},${y}`}`);
     const patch: Record<string, unknown> = {
-      x,
-      y,
+      x: cascaded ? undefined : x,
+      y: cascaded ? undefined : y,
       size: size ?? undefined,
       [ZOOM_RECORD_KEY]: undefined,
     };
@@ -223,13 +229,13 @@ export function dispatchControl(
   if (!Number.isFinite(size.w) || !Number.isFinite(size.h) || size.w <= 0 || size.h <= 0) return;
   const prior = (placement.size as ZoomRecord['prior']['size'] | undefined) ?? null;
   const { x, y } = placement;
-  const stored =
-    typeof x === 'number' && Number.isFinite(x) && typeof y === 'number' && Number.isFinite(y)
-      ? { x, y }
-      : { x: rect.x, y: rect.y };
+  const positioned =
+    typeof x === 'number' && Number.isFinite(x) && typeof y === 'number' && Number.isFinite(y);
   const record: ZoomRecord = {
     wrote: { x: 0, y: 0, size },
-    prior: { ...stored, size: prior },
+    prior: positioned
+      ? { x, y, size: prior }
+      : { x: rect.x, y: rect.y, size: prior, cascaded: true },
   };
   const patch: Record<string, unknown> = { x: 0, y: 0, size, [ZOOM_RECORD_KEY]: record };
   if (placement.minimized === true) patch.minimized = undefined;
