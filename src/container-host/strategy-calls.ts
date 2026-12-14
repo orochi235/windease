@@ -1,3 +1,4 @@
+import { childToLayoutItem } from '../layout-node-adapter.js';
 import type { LayoutEvent, StrategyCommand } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
@@ -15,9 +16,10 @@ export function cellAt(
   point: { x: number; y: number },
   sourceId?: NodeId,
 ): { col: number; row: number } | undefined {
-  const container = s.store.getNode(s.parentId)?.container;
+  const node = s.store.getNodeTruth(s.parentId);
+  const container = node?.container;
   const viewport = s.viewport;
-  if (!container || !viewport) return undefined;
+  if (!container || !viewport || node.hints?.render === 'flow') return undefined;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.cellAt) return undefined;
   const incoming = sourceId === undefined ? undefined : incomingLayoutItem(s, sourceId);
@@ -34,9 +36,10 @@ export function cellAt(
 
 export function dispatchAffordance(s: HostState, input: LayoutEvent, written?: Set<NodeId>): void {
   const event = s.pointer ? { ...input, layoutPointer: s.pointer } : input;
-  const container = s.store.getNodeTruth(s.parentId)?.container;
+  const node = s.store.getNodeTruth(s.parentId);
+  const container = node?.container;
   const viewport = s.viewport;
-  if (!container || !viewport) return;
+  if (!container || !viewport || node.hints?.render === 'flow') return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy) return;
   if (s.store.isLocked(s.parentId, 'arrange')) {
@@ -63,15 +66,15 @@ export function dispatchAffordance(s: HostState, input: LayoutEvent, written?: S
     items,
     state: current,
   });
-  if (proposed?.length) applyPlacements(s, proposed, event.affordanceId, written);
-  if (!strategy.reduce) return;
-  const next = strategy.reduce(current as never, event, { container: viewport, options, items });
-  if (next === current) return;
-  s.store.setContainerState(s.parentId, next);
+  applyPlacements(s, proposed ?? [], event.affordanceId, written, () => {
+    if (!strategy.reduce || s.store.isLocked(s.parentId, 'arrange')) return;
+    const next = strategy.reduce(current as never, event, { container: viewport, options, items });
+    if (next !== current) s.store.setContainerState(s.parentId, next);
+  });
 }
 
 export function command(s: HostState, cmd: StrategyCommand): void {
-  const container = s.store.getNode(s.parentId)?.container;
+  const container = s.store.getNodeTruth(s.parentId)?.container;
   const viewport = s.viewport;
   if (!container || !viewport) return;
   const strategy = s.registry.get(container.strategyId);
@@ -97,7 +100,10 @@ export function land(s: HostState, id: NodeId, arriving: ReadonlySet<NodeId>): v
   if (!container) return;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.land) return;
-  const items = visibleItems(s).filter((item) => !arriving.has(item.id as NodeId));
+  const items = s.store
+    .getChildren(s.parentId)
+    .filter((child) => child.lifecycle.state === 'visible' && !arriving.has(child.id))
+    .map((child) => childToLayoutItem(s.store, child, s.drag ?? undefined, s.natural));
   const options = (container.config ?? {}) as Record<string, unknown>;
   const current = currentState(s, strategy, items, options);
   const next = strategy.land({

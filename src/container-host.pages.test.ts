@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { HistoryController } from './history.js';
+import { desktopStrategy } from './layout/desktop/index.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { type PageState, pageStrategy } from './layout/page.js';
 import type { StrategyRegistry } from './layout-types.js';
@@ -91,6 +92,24 @@ describe('ContainerHost land', () => {
     store.moveNode(asNodeId('stray'), DESK);
     expect(store.getNode(asNodeId('stray'))?.membership?.placement.page).toBe(1);
     expect(shown(h)).toEqual(['b', 'stray']);
+    h.destroy();
+  });
+
+  it('lands a throttled desktop icon on the page shown by the inner strategy', () => {
+    const clock = new FakeClock();
+    const store = build(new Store({ throttle: { notifyMs: 100 }, clock }));
+    store.setStrategy(DESK, 'desktop');
+    store.updateContainerConfig(DESK, { pages: 3, mode: 'assigned' });
+    for (const id of ['a', 'b', 'stray']) store.patchPlacement(asNodeId(id), { icon: true });
+    store.flushNow();
+    const strategy = desktopStrategy(pageStrategy(gridStrategy));
+    const h = new ContainerHost(store, DESK, new Map([['desktop', strategy as never]]));
+    h.setViewport({ w: 200, h: 200 });
+    h.command({ type: 'page', to: 1 });
+
+    store.moveNode(asNodeId('stray'), DESK);
+
+    expect(store.getNodeTruth(asNodeId('stray'))?.membership?.placement.page).toBe(1);
     h.destroy();
   });
 

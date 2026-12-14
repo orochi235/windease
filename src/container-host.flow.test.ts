@@ -58,10 +58,18 @@ describe('ContainerHost — flow mode', () => {
     store.registerNode(createNode({ kind: 'panel', focus: true, id: p, parentId: Z }));
     store.showNode(p);
     const layout = vi.fn(() => ({ placements: new Map(), affordances: [] }));
-    const host = new ContainerHost(store, Z, new Map([['spy', { name: 'spy', layout } as never]]));
+    const cellAt = vi.fn(() => ({ col: 1, row: 1 }));
+    const host = new ContainerHost(
+      store,
+      Z,
+      new Map([['spy', { name: 'spy', layout, cellAt } as never]]),
+    );
     host.setViewport({ w: 200, h: 100 });
     host.layout();
+    expect(host.cellAt({ x: 0, y: 0 })).toBeUndefined();
+    host.dispatchAffordance({ kind: 'click', affordanceId: 'hidden', payload: {} });
     expect(layout).not.toHaveBeenCalled();
+    expect(cellAt).not.toHaveBeenCalled();
   });
 
   it('is ready before any viewport is measured', () => {

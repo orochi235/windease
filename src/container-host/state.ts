@@ -32,7 +32,7 @@ export interface HostState {
   readonly registry: StrategyRegistry;
   readonly listeners: Set<() => void>;
   readonly unsubs: Array<() => void>;
-  readonly placementControls: Map<NodeId, PlacementCommit>;
+  readonly placementControls: Map<NodeId, { commit: PlacementCommit }>;
   readonly natural: Map<string, { w: number; h: number }>;
   /** Per measured child key, how the adapter that measures it lets go. */
   readonly naturalReleases: Map<string, () => void>;
@@ -87,18 +87,18 @@ export function createHostState(
 // listener already told the layout is stale gains nothing from being told
 // again before it looks.
 export function invalidate(s: HostState): void {
-  if (s.destroyed || s.dirty) return;
+  if (s.dirty || !s.cache) return;
   s.dirty = true;
+  if (s.destroyed) return;
   for (const fn of s.listeners) fn();
 }
 
 /** Hand listeners the cached layout with the current scroll and view, without
  *  re-running the strategy — neither moves a placement. */
 export function republish(s: HostState): void {
-  if (s.destroyed) return;
   if (s.cache && !s.dirty) {
     s.cache = { ...s.cache, scroll: s.scroll, view: s.view };
-    for (const fn of s.listeners) fn();
+    if (!s.destroyed) for (const fn of s.listeners) fn();
     return;
   }
   invalidate(s);

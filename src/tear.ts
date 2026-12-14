@@ -20,7 +20,7 @@ export function containerStateFor(
   seed?: { items: LayoutItem[]; options: Record<string, unknown> },
 ): unknown {
   const persisted = store.getContainerState(parentId);
-  if (persisted != null || !strategy.initialState) return persisted ?? undefined;
+  if (persisted !== undefined || !strategy.initialState) return persisted;
   const items =
     seed?.items ??
     store

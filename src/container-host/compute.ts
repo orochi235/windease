@@ -1,6 +1,6 @@
 import { checkStrategyConfig } from '../layout/config-check.js';
 import { splitPreviewPlacements } from '../layout/split-preview.js';
-import { nodeToLayoutItem } from '../layout-node-adapter.js';
+import { childToLayoutItem } from '../layout-node-adapter.js';
 import type {
   Affordance,
   LayoutPreview,
@@ -24,7 +24,7 @@ import {
 } from './state.js';
 import type { ContainerLayout } from './types.js';
 
-const EMPTY: ContainerLayout = {
+const emptyLayout = (): ContainerLayout => ({
   placements: new Map(),
   affordances: [],
   unplaced: [],
@@ -33,7 +33,7 @@ const EMPTY: ContainerLayout = {
   mode: 'placed',
   scroll: NO_SCROLL,
   view: IDENTITY_VIEW,
-};
+});
 
 /** Report config problems once per distinct config, not once per layout —
  *  `compute` runs on every viewport change and every store notification. */
@@ -79,7 +79,7 @@ function applySplitPreview(
   }
   const children = [sourceId, split.ontoId].flatMap((id) => {
     const node = s.store.getNodeTruth(id as NodeId);
-    return node ? [nodeToLayoutItem(node)] : [];
+    return node ? [childToLayoutItem(s.store, node, s.drag ?? undefined, s.natural)] : [];
   });
   const halves = splitPreviewPlacements(
     slot,
@@ -117,7 +117,7 @@ export function compute(s: HostState): ContainerLayout {
     container && viewport && !isFlow ? s.registry.get(container.strategyId) : undefined;
   if (!container || !viewport || !strategy) {
     return {
-      ...EMPTY,
+      ...emptyLayout(),
       viewport,
       mode: container && isFlow ? 'flow' : 'placed',
       scroll: s.scroll,
@@ -147,6 +147,7 @@ export function compute(s: HostState): ContainerLayout {
       insertIndex,
       cursor: preview.cursor,
       state,
+      ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
       ...(preview.insertItem ? { insertItem: preview.insertItem } : {}),
       ...(preview.cell ? { cell: preview.cell } : {}),
       ...(s.pointer ? { pointer: s.pointer } : {}),
@@ -179,7 +180,7 @@ export function compute(s: HostState): ContainerLayout {
     affordances: permitted(s, result.affordances),
     unplaced: result.unplaced ?? [],
     viewport,
-    isPreview: split ? (result.isPreview ?? false) : false,
+    isPreview: preview?.split ? split : (result.isPreview ?? false),
     mode: 'placed',
     scroll: s.scroll,
     view: s.view,

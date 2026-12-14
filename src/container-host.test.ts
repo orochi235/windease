@@ -40,6 +40,59 @@ function host(store: Store): ContainerHost {
 }
 
 describe('ContainerHost', () => {
+  it('passes a persisted null to the strategy that owns it', () => {
+    const s = build();
+    let received: unknown;
+    const strategy = {
+      ...stripStrategy,
+      initialState: () => 'default',
+      layout: ({ state }: { state: unknown }) => {
+        received = state;
+        return { placements: new Map(), affordances: [] };
+      },
+    };
+    const h = new ContainerHost(s, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    s.setContainerState(Z, null);
+
+    h.layout();
+
+    expect(received).toBeNull();
+    h.destroy();
+  });
+
+  it('updates detached layout inputs without notifying', () => {
+    const h = new ContainerHost(build(), Z, REGISTRY, { detached: true });
+    const another = new ContainerHost(build(), Z, REGISTRY, { detached: true });
+    let changes = 0;
+    h.subscribe(() => {
+      changes += 1;
+    });
+    const empty = h.layout();
+    empty.placements.set(asNodeId('fallback'), { x: 0, y: 0, z: 0, w: 1, h: 1 });
+    expect(another.layout().placements.size).toBe(0);
+
+    h.setViewport({ w: 200, h: 400 });
+    h.setScroll({ x: 0, y: 10 });
+    expect(h.layout().viewport).toEqual({ w: 200, h: 400 });
+    expect(h.layout().scroll).toEqual({ x: 0, y: 10 });
+    expect(changes).toBe(0);
+  });
+
+  it('only notifies after a layout snapshot has been read', () => {
+    const h = new ContainerHost(build(), Z, REGISTRY);
+    let changes = 0;
+    h.subscribe(() => {
+      changes += 1;
+    });
+    h.setViewport({ w: 200, h: 400 });
+    expect(changes).toBe(0);
+    expect(h.layout().placements.size).toBe(2);
+    h.setViewport({ w: 300, h: 400 });
+    expect(changes).toBe(1);
+    h.destroy();
+  });
+
   it('lays out with no DOM — setViewport is the whole requirement', () => {
     const h = host(build());
     expect([...h.layout().placements.keys()]).toEqual(['p1', 'p2']);

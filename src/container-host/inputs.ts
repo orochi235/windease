@@ -66,6 +66,7 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
       a.insertId === p.insertId &&
       a.insertIndex === p.insertIndex &&
       a.reorder === p.reorder &&
+      placementEqual({ ...a.insertItem }, { ...p.insertItem }) &&
       a.cursor.x === p.cursor.x &&
       a.cursor.y === p.cursor.y &&
       a.cell?.col === p.cell?.col &&
@@ -88,7 +89,6 @@ export function setPointer(s: HostState, p: { x: number; y: number } | null): vo
 }
 
 export function setDrag(s: HostState, drag: CollapseDrag | null): void {
-  if (s.drag === drag) return;
   s.drag = drag;
   recollapse(s);
 }

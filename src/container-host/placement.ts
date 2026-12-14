@@ -48,10 +48,11 @@ export function registerPlacementControl(
   id: NodeId,
   commit: PlacementCommit,
 ): () => void {
-  s.placementControls.set(id, commit);
+  const registration = { commit };
+  s.placementControls.set(id, registration);
   trace('layout', `registerPlacementControl: ${id} (total: ${s.placementControls.size})`);
   return () => {
-    if (s.placementControls.get(id) === commit) s.placementControls.delete(id);
+    if (s.placementControls.get(id) === registration) s.placementControls.delete(id);
   };
 }
 
@@ -61,12 +62,13 @@ export function writePlacement(
   patch: Record<string, unknown>,
   affordanceId: string,
 ): void {
-  const commit = s.placementControls.get(id);
+  const commit = s.placementControls.get(id)?.commit;
   if (!commit) {
     s.store.patchPlacement(id, patch);
     return;
   }
-  const next = patchedPlacement(s.store.getNodeTruth(id)?.membership?.placement ?? {}, patch);
+  const { placement } = s.store.assertPlacementPatch(id, patch);
+  const next = patchedPlacement(placement, patch);
   trace('layout', `placement write diverted to host: ${id} (${affordanceId})`);
   commit(next, { affordanceId, parentId: s.parentId });
 }
@@ -77,6 +79,7 @@ export function applyPlacements(
   proposals: readonly PlacementProposal[],
   affordanceId: string,
   written?: Set<NodeId>,
+  beforeNotify?: () => void,
 ): void {
   const patches = new Map<NodeId, Record<string, unknown>>();
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
@@ -90,8 +93,6 @@ export function applyPlacements(
   for (const [id, patch] of patches) {
     const membership = s.store.getNodeTruth(id)?.membership;
     if (membership?.parentId !== s.parentId) continue;
-    const next = patchedPlacement(membership.placement, patch);
-    if (placementEqual(membership.placement, next)) continue;
     if (
       ('size' in patch || 'span' in patch || 'share' in patch) &&
       s.store.isLocked(id, 'resize')
@@ -99,7 +100,10 @@ export function applyPlacements(
       trace('layout', `affordance ${affordanceId}: resize proposal refused for locked child ${id}`);
       return;
     }
-    const commit = s.placementControls.get(id);
+    s.store.assertPlacementPatch(id, patch);
+    const next = patchedPlacement(membership.placement, patch);
+    if (placementEqual(membership.placement, next)) continue;
+    const commit = s.placementControls.get(id)?.commit;
     if (commit) notices.push({ id, commit, next, resized: 'size' in patch || 'share' in patch });
     else uncontrolled.push({ id, patch });
   }
@@ -111,6 +115,7 @@ export function applyPlacements(
   };
   if (uncontrolled.length > 1) s.store.transact(write, affordanceId);
   else write();
+  beforeNotify?.();
   for (const { id, commit, next, resized } of notices) {
     commit(next, { affordanceId, parentId: s.parentId });
     if (resized) written?.add(id);

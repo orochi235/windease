@@ -346,7 +346,7 @@ export function pageStrategy<TInner>(
     const staying = items.filter((i) => !arriving.has(i.id));
     const { shown } = paginate(inner, staying, size, state, options);
     for (const id of ids) {
-      if (store.getNode(id)?.membership?.placement.page === shown) continue;
+      if (store.getNodeTruth(id)?.membership?.placement.page === shown) continue;
       trace('layout', `page: ${id} landed on page ${shown}`);
       store.patchPlacement(id as NodeId, { page: shown });
     }
