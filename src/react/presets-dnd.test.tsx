@@ -9,7 +9,7 @@ import { StrategyRegistryProvider } from './strategies.js';
 afterEach(cleanup);
 
 describe('declarative DnD opt-in props', () => {
-  it('Panel with draggable wraps its children in a DragHandle span', () => {
+  it('Panel with draggable exposes a grip around its children', () => {
     const store = new Store();
     const { container } = render(
       <Provider store={store}>
@@ -37,7 +37,7 @@ describe('declarative DnD opt-in props', () => {
     expect(grip?.querySelector('[data-testid="p1-content"]')).toBeTruthy();
   });
 
-  it('Panel without draggable does not introduce a DragHandle span', () => {
+  it('Panel without draggable exposes no grip', () => {
     const store = new Store();
     const { container } = render(
       <Provider store={store}>
@@ -58,6 +58,33 @@ describe('declarative DnD opt-in props', () => {
     const panel = container.querySelector('[data-testid="p1"]');
     expect(panel?.querySelector('div[data-windease-drag-handle]')).toBeNull();
     expect(panel?.querySelector('[data-testid="p1-content"]')).toBeTruthy();
+  });
+
+  it('keeps the editor element when draggable is toggled', () => {
+    const store = new Store();
+    const tree = (draggable: boolean) => (
+      <Provider store={store}>
+        <DragProvider>
+          <Zone hints={{ render: 'flow' }}>
+            <Panel id={asNodeId('editor-pane')} draggable={draggable}>
+              <input data-testid="editor" defaultValue="initial" />
+            </Panel>
+          </Zone>
+        </DragProvider>
+      </Provider>
+    );
+    const { rerender, getByTestId } = render(tree(false));
+    const editor = getByTestId('editor') as HTMLInputElement;
+    editor.value = 'edited';
+    editor.focus();
+    rerender(tree(true));
+    expect(getByTestId('editor')).toBe(editor);
+    expect(editor.value).toBe('edited');
+    expect(document.activeElement).toBe(editor);
+    expect(editor.closest('[data-windease-drag-handle]')).toBeTruthy();
+    rerender(tree(false));
+    expect(getByTestId('editor')).toBe(editor);
+    expect(editor.closest('[data-windease-drag-handle]')).toBeNull();
   });
 
   it('Zone with acceptsDrops renders without throwing when DragProvider is present', () => {

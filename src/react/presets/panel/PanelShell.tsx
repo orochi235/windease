@@ -93,13 +93,13 @@ export function PanelShell(props: PanelShellProps) {
         buryArmedId={buryArmedId}
         preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
       >
-        {props.draggable ? (
-          <DragHandle nodeId={props.id} ownsChildren={props.container !== undefined}>
-            {props.children}
-          </DragHandle>
-        ) : (
-          props.children
-        )}
+        <DragHandle
+          nodeId={props.id}
+          ownsChildren={props.container !== undefined}
+          enabled={props.draggable === true}
+        >
+          {props.children}
+        </DragHandle>
         <SplitPreview placements={layout.placements} state={dropPreview} />
         <AffordanceLayer
           render={props.hostsLayout ? (props.affordances ?? false) : false}

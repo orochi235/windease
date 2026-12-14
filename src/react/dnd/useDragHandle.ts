@@ -12,7 +12,7 @@ import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
-import { DragThresholdContext, DragTouchHoldContext, useDragController } from './DragProvider.js';
+import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
 import { preventNativeDrag } from './nativeDrag.js';
 import { trackPress } from './pointerDrag.js';
 
@@ -32,6 +32,8 @@ export interface DragHandleHandlers {
 
 /** Options for {@link useDragHandle}. */
 export interface DragHandleOptions {
+  /** Leave the grip inert while preserving the element and its children. */
+  enabled?: boolean;
   /** `'hold'` makes a touch press hold still before it drags, so a swipe on
    *  the element scrolls. The hook sets no `touch-action`; leave the element's
    *  default so the swipe can scroll. `true` leaves touch presses to scrolling. */
@@ -55,12 +57,16 @@ const NOOP_HANDLERS: DragHandleHandlers = {
  * @group Hooks
  */
 export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): DragHandleHandlers {
-  const controller = useDragController();
+  const enabled = options?.enabled !== false;
+  const controller = useContext(DragContext);
+  if (enabled && !controller) {
+    throw new Error('useDragController must be used inside <DragProvider>');
+  }
   const threshold = useContext(DragThresholdContext);
   const touchHold = useContext(DragTouchHoldContext);
   const node = useNode(nodeId);
   const store = useStore();
-  const holds = options?.touchScroll === 'hold';
+  const holds = enabled && options?.touchScroll === 'hold';
   const leavesTouch = options?.touchScroll === true;
   const dispose = useRef<(() => void) | null>(null);
 
@@ -71,12 +77,18 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
       dispose.current?.();
       dispose.current = null;
     },
-    [controller, nodeId],
+    [controller, nodeId, enabled],
   );
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<Element>) => {
-      if (e.button > 0 || (leavesTouch && e.pointerType === 'touch') || controller.state()) return;
+      if (
+        !controller ||
+        e.button > 0 ||
+        (leavesTouch && e.pointerType === 'touch') ||
+        controller.state()
+      )
+        return;
       const grip =
         e.target instanceof Element ? e.target.closest('[data-windease-drag-handle]') : null;
       if (grip && grip !== e.currentTarget && e.currentTarget.contains(grip)) return;
@@ -96,6 +108,7 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
   const locked =
     store.isLocked(nodeId, 'move') ||
     (node?.membership && store.isLocked(node.membership.parentId, 'dragOut'));
+  if (!enabled) return NOOP_HANDLERS;
   return {
     ...NOOP_HANDLERS,
     onPointerDown: locked ? noop : onPointerDown,

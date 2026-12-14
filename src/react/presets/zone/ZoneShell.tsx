@@ -86,6 +86,7 @@ export function ZoneShell(props: ZoneShellProps) {
         position: 'relative',
         ...(props.fit ? FITTED_BOX : null),
         ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
+        ...(props.fit && props.unclipped ? { overflow: 'visible' } : null),
         ...scrollExtentStyle(layout, props.fit),
         ...viewStyle(layout.view),
         ...props.style,

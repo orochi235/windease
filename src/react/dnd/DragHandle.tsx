@@ -15,6 +15,8 @@ export interface DragHandleProps {
   touchScroll?: boolean | TouchScrollMode;
   /** @internal Mark a preset's whole-pane grip as part of its container. */
   ownsChildren?: boolean;
+  /** @internal Keep a preset's content mounted while its grip is disabled. */
+  enabled?: boolean;
 }
 
 /**
@@ -30,14 +32,16 @@ export function DragHandle({
   style,
   touchScroll = false,
   ownsChildren = false,
+  enabled = true,
 }: DragHandleProps) {
-  const handlers = useDragHandle(nodeId, { touchScroll });
+  const handlers = useDragHandle(nodeId, { touchScroll, enabled });
+  const gripStyle = enabled && !touchScroll ? { touchAction: 'none', ...style } : style;
   return (
     <div
       className={className}
-      style={touchScroll ? style : { touchAction: 'none', ...style }}
+      style={enabled ? gripStyle : { display: 'contents', ...style }}
       data-node-container={ownsChildren ? nodeId : undefined}
-      data-windease-touch-scroll={touchScroll === 'hold' ? 'hold' : undefined}
+      data-windease-touch-scroll={enabled && touchScroll === 'hold' ? 'hold' : undefined}
       {...handlers}
     >
       {children}

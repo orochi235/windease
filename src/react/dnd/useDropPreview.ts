@@ -6,7 +6,9 @@ import {
   useSyncExternalStore,
 } from 'react';
 import type { LayoutPreview, NodeId, Rect } from '../../index.js';
+import { stuckRect } from '../../index.js';
 import { layoutPointIn } from '../../view-dom.js';
+import type { LayoutInfo } from '../LayoutContext.js';
 import { DragContext } from './DragProvider.js';
 
 /** What a prospective split draws. See `<Container splitPreview>`. */
@@ -112,6 +114,7 @@ const CHILD_BASE: CSSProperties = { position: 'absolute' };
 export function splitPreviewStyle(
   placements: ReadonlyMap<NodeId, Rect>,
   state: DropPreviewState,
+  layout?: Pick<LayoutInfo, 'sticky' | 'scroll' | 'viewport'>,
 ): CSSProperties | null {
   const { drawSplit, sourceId, laidOut } = state;
   if (!drawSplit) return null;
@@ -119,8 +122,12 @@ export function splitPreviewStyle(
   if (half) {
     return { ...CHILD_BASE, left: half.x, top: half.y, width: half.w, height: half.h };
   }
-  const onto = placements.get(drawSplit.ontoId as NodeId);
-  if (!onto) return null;
+  const ontoId = drawSplit.ontoId as NodeId;
+  const placed = placements.get(ontoId);
+  if (!placed) return null;
+  const onto = layout?.scroll
+    ? stuckRect(placed, layout.sticky?.get(ontoId), layout.scroll, layout.viewport)
+    : placed;
   return drawSplit.axis === 'y'
     ? {
         ...CHILD_BASE,
