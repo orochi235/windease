@@ -58,7 +58,13 @@ export function columnsShortfall(
     w: Math.max(0, ...col.map((f) => f.w)) + pad,
     h: col.reduce((sum, f) => sum + f.h, 0) + spacing.gap * Math.max(0, col.length - 1) + pad,
   }));
-  return rowShortfall(size, 'x', floors, spacing);
+  const widest = Math.max(0, ...floors.map((col) => col.w));
+  return rowShortfall(
+    size,
+    'x',
+    floors.map((col) => ({ ...col, w: widest })),
+    spacing,
+  );
 }
 
 /** Equal cells in `cols` columns, as a grid divides its container: the largest
@@ -68,14 +74,19 @@ export function gridShortfall(
   cols: number,
   floors: readonly Size[],
   spacing: SplitSpacing,
+  geometry?: { rows: number; cell?: Partial<Size> },
 ): SplitShortfall | null {
-  const rows = Math.ceil(floors.length / cols);
+  const rows = geometry?.rows ?? Math.ceil(floors.length / cols);
   for (const [axis, count] of [
     ['x', cols],
     ['y', rows],
   ] as const) {
     const largest = Math.max(0, ...floors.map((f) => extent(f, axis)));
-    const needed = largest * count + spacing.gap * (count - 1) + 2 * spacing.padding;
+    const fixed = axis === 'x' ? geometry?.cell?.w : geometry?.cell?.h;
+    if (fixed !== undefined && largest > fixed + EPSILON) {
+      return { axis, needed: largest, available: fixed };
+    }
+    const needed = (fixed ?? largest) * count + spacing.gap * (count - 1) + 2 * spacing.padding;
     if (needed > extent(size, axis) + EPSILON) {
       return { axis, needed, available: extent(size, axis) };
     }

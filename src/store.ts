@@ -39,6 +39,9 @@ export const STACK_STRATEGY_ID = 'stack';
  */
 export const SPLIT_STRATEGY_ID = 'strip';
 
+/** Internal slot handoff shared with the structural split operations. */
+export const RESTORE_REPLACEMENT_SLOT = Symbol('restoreReplacementSlot');
+
 /**
  * Every event the store emits, as name → payload. Subscribe with `store.events.on`.
  *
@@ -2064,7 +2067,7 @@ export class Store {
       this.moveNode(sourceId, opts.id, undefined, force);
       this.unpin(ontoId, force);
       this.unpin(sourceId, force);
-      this.#restoreWrappedSlot(parentId, opts.id, originalOrder, at, pinned);
+      this[RESTORE_REPLACEMENT_SLOT](parentId, opts.id, originalOrder, at, pinned);
     }, 'stackNodes');
     trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${at}`);
   }
@@ -2168,7 +2171,7 @@ export class Store {
       this.patchPlacement(ontoId, cleared, { force: true });
       this.unpin(sourceId, force);
       this.unpin(ontoId, force);
-      this.#restoreWrappedSlot(parentId, opts.id, originalOrder, at, pinned);
+      this[RESTORE_REPLACEMENT_SLOT](parentId, opts.id, originalOrder, at, pinned);
     }, 'splitInto');
     trace(
       'store',
@@ -2205,7 +2208,7 @@ export class Store {
 
   /** Insert the wrapper after both panes have left their old slots. This
    *  keeps the target's cell and leaves the remaining pins in place. */
-  #restoreWrappedSlot(
+  [RESTORE_REPLACEMENT_SLOT](
     parentId: NodeId,
     wrapperId: NodeId,
     originalOrder: readonly NodeId[],

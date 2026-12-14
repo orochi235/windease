@@ -101,6 +101,14 @@ section below.
   show their current accessible names, and draw at their declared rotation.
   Imperative Zone panes participate in keyboard focus.
 
+### Split fixes
+
+- Strict splits check retained spacing, existing panes, the configured strip
+  axis and grid cells. New panes keep the requested minimum size.
+- Split wrappers inherit the original pane's grid placement and selected tab
+  slot. Flattened panes keep their supplied order around pins, and unsplitting
+  restores the survivor's outer slot without carrying over inner resize state.
+
 ## 2.5.0
 
 ### Added
