@@ -14,27 +14,61 @@ export interface GridRoom {
   admits(col: number, row: number, w: number, h: number, need: number): boolean;
 }
 
+type FillLength = (length: number) => number;
+
+/** Share the exact prefix for each set of lengths across one reach calculation. */
+export function createGridFillCache() {
+  const prefixes = new Map<string, number[]>();
+  return (sizes: ReadonlySet<number>, limit: number): FillLength => {
+    const ascending = [...sizes].sort((a, b) => a - b);
+    if (ascending.length === 0) return () => 0;
+    if (ascending[0] === 1) return (length) => length;
+    const key = ascending.join(',');
+    let values = prefixes.get(key);
+    if (!values) {
+      values = [0];
+      prefixes.set(key, values);
+    }
+    const fill = values;
+    for (let length = fill.length; length <= limit; length++) {
+      let best = fill[length - 1] ?? 0;
+      for (const size of ascending) {
+        if (size > length || best === length) break;
+        best = Math.max(best, size + (fill[length - size] ?? 0));
+      }
+      fill.push(best);
+    }
+    // A run's whole length is a conservative bound beyond the exact prefix.
+    return (length) => (length > limit ? length : (fill[length] ?? 0));
+  };
+}
+
 export function gridRoom(
   free: (col: number, row: number) => boolean,
   cols: number,
   rows: number,
   spans: Iterable<{ cols: number; rows: number }>,
   occupiedRows = rows,
+  fillFor = createGridFillCache(),
 ): GridRoom {
   const widths = new Set<number>();
   const heights = new Set<number>();
+  let tallest = 0;
   for (const span of spans) {
     widths.add(span.cols);
     heights.add(span.rows);
+    tallest = Math.max(tallest, span.rows);
   }
-  const fillW = fills(widths, cols);
-  const fillH = fills(heights, rows);
+  const fillW = fillFor(widths, cols);
+  // This prefix covers every occupied row plus the tallest candidate. Runs
+  // extending far into the empty tail need only retain a safe upper bound.
+  const fillH = fillFor(heights, Math.min(rows, occupiedRows + tallest));
 
   // Each line's free runs as flat [start, end) pairs.
   const rowRuns: number[][] = [];
   const colRuns: number[][] = Array.from({ length: cols }, () => []);
   const colStart = new Array<number>(cols).fill(0);
-  let rowTotal = (rows - occupiedRows) * (fillW[cols] as number);
+  let rowTotal = (rows - occupiedRows) * fillW(cols);
   let colTotal = 0;
   for (let r = 0; r < occupiedRows; r++) {
     const runs: number[] = [];
@@ -46,19 +80,19 @@ export function gridRoom(
       }
       if (start >= 0) {
         runs.push(start, c);
-        rowTotal += fillW[c - start] as number;
+        rowTotal += fillW(c - start);
         start = -1;
       }
       const top = colStart[c] as number;
       if (top < r) {
         (colRuns[c] as number[]).push(top, r);
-        colTotal += fillH[r - top] as number;
+        colTotal += fillH(r - top);
       }
       colStart[c] = r + 1;
     }
     if (start >= 0) {
       runs.push(start, cols);
-      rowTotal += fillW[cols - start] as number;
+      rowTotal += fillW(cols - start);
     }
     rowRuns.push(runs);
   }
@@ -66,7 +100,7 @@ export function gridRoom(
     const top = colStart[c] as number;
     if (top < rows) {
       (colRuns[c] as number[]).push(top, rows);
-      colTotal += fillH[rows - top] as number;
+      colTotal += fillH(rows - top);
     }
   }
 
@@ -75,8 +109,13 @@ export function gridRoom(
   return {
     admits(col, row, w, h, need) {
       let byRows = rowTotal;
-      for (let r = row; r < row + h; r++)
+      const end = row + h;
+      const occupiedEnd = Math.min(occupiedRows, end);
+      for (let r = row; r < occupiedEnd; r++) {
         byRows -= loss(rowRuns[r] ?? emptyRow, col, col + w, fillW);
+      }
+      const emptyCount = end - Math.max(row, occupiedEnd);
+      if (emptyCount > 0) byRows -= emptyCount * loss(emptyRow, col, col + w, fillW);
       if (byRows < need) return false;
       let byCols = colTotal;
       for (let c = col; c < col + w; c++)
@@ -88,27 +127,14 @@ export function gridRoom(
 
 /** What a run loses when `[a, b)` inside it is taken. An empty block, which
  *  an off-grid cell's clamped span can be, takes nothing. */
-function loss(runs: number[], a: number, b: number, fill: Int32Array): number {
+function loss(runs: number[], a: number, b: number, fill: FillLength): number {
   if (b <= a) return 0;
   for (let i = 0; i < runs.length; i += 2) {
     const s = runs[i] as number;
     const e = runs[i + 1] as number;
     if (s <= a && b <= e) {
-      return (fill[e - s] as number) - (fill[a - s] as number) - (fill[e - b] as number);
+      return fill(e - s) - fill(a - s) - fill(e - b);
     }
   }
   return 0;
-}
-
-/** For each length up to `max`, the largest sum of `sizes`, repeats allowed, that fits it. */
-function fills(sizes: Set<number>, max: number): Int32Array {
-  const fill = new Int32Array(max + 1);
-  for (let n = 1; n <= max; n++) {
-    let best = fill[n - 1] as number;
-    for (const size of sizes) {
-      if (size <= n) best = Math.max(best, size + (fill[n - size] as number));
-    }
-    fill[n] = best;
-  }
-  return fill;
 }
