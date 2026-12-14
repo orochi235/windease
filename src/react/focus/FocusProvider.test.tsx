@@ -1,10 +1,12 @@
 import { act, render, waitFor } from '@testing-library/react';
+import { type ReactNode, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
 import { Container } from '../Container.js';
 import { Context, Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { FocusProvider } from './FocusProvider.js';
+import { useFlowGeometry } from './useFlowGeometry.js';
 import { GeometryProvider } from './useGeometrySource.js';
 
 beforeEach(() => {
@@ -96,12 +98,14 @@ it('adopts React autofocus in an unfocused layout on mount', async () => {
   const store = makeStore();
   const { getByRole } = render(
     <Provider store={store}>
-      <FocusProvider>
-        <div data-node="b">
-          {/* biome-ignore lint/a11y/noAutofocus: the host autofocus is what the test exercises. */}
-          <input autoFocus />
-        </div>
-      </FocusProvider>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <FocusProvider>
+          <div data-node="b">
+            {/* biome-ignore lint/a11y/noAutofocus: the host autofocus is what the test exercises. */}
+            <input autoFocus />
+          </div>
+        </FocusProvider>
+      </StrategyRegistryProvider>
     </Provider>,
   );
   expect(document.activeElement).toBe(getByRole('textbox'));
@@ -117,11 +121,13 @@ it('keeps and clears the focused input inside the layout’s shadow root', async
   shadow.append(container);
   const { unmount } = render(
     <Provider store={store}>
-      <FocusProvider>
-        <div data-node="b" tabIndex={-1}>
-          <input />
-        </div>
-      </FocusProvider>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <FocusProvider>
+          <div data-node="b" tabIndex={-1}>
+            <input />
+          </div>
+        </FocusProvider>
+      </StrategyRegistryProvider>
     </Provider>,
     { container },
   );
@@ -135,6 +141,45 @@ it('keeps and clears the focused input inside the layout’s shadow root', async
   } finally {
     unmount();
     host.remove();
+  }
+});
+
+function FlowGeometryFixture({ children }: { children?: ReactNode }) {
+  const element = useRef<HTMLDivElement>(null);
+  useFlowGeometry(asNodeId('z'), element, true);
+  return <div ref={element}>{children}</div>;
+}
+
+it('observes a flow pane mounted later without changing Store membership', async () => {
+  const store = makeStore();
+  const observe = vi.fn();
+  const unobserve = vi.fn();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = observe;
+      unobserve = unobserve;
+      disconnect() {}
+    },
+  );
+  const flow = (show: boolean) => (
+    <Provider store={store}>
+      <GeometryProvider>
+        <FlowGeometryFixture>
+          {show && <div data-node="b" data-testid="flow-pane" />}
+        </FlowGeometryFixture>
+      </GeometryProvider>
+    </Provider>
+  );
+  try {
+    const { getByTestId, rerender } = render(flow(false));
+    rerender(flow(true));
+    const pane = getByTestId('flow-pane');
+    await waitFor(() => expect(observe).toHaveBeenCalledWith(pane));
+    rerender(flow(false));
+    await waitFor(() => expect(unobserve).toHaveBeenCalledWith(pane));
+  } finally {
+    vi.unstubAllGlobals();
   }
 });
 
