@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
+import { orderIndexOfSeam } from './dnd/seamIndex.js';
+import { shelfStrategy } from './layout/shelf.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { runStrategyForContainer } from './layout-node-adapter.js';
 import type { LayoutPreview } from './layout-types.js';
@@ -7,6 +10,112 @@ import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 
 describe('runStrategyForContainer — preview', () => {
+  it('preserves the insertion anchor after the source group prunes', () => {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const group = asNodeId('group');
+    const source = asNodeId('source');
+    const b = asNodeId('b');
+    const c = asNodeId('c');
+    const config = { axis: 'x', fill: true };
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config } }));
+    store.registerNode(
+      createNode({
+        id: group,
+        parentId: parent,
+        container: { strategyId: 'strip', config, autoPrune: true },
+      }),
+    );
+    store.showNode(group);
+    for (const [id, parentId] of [
+      [source, group],
+      [b, parent],
+      [c, parent],
+    ] as const) {
+      store.registerNode(createNode({ id, parentId }));
+      store.showNode(id);
+    }
+
+    const viewport = { w: 300, h: 100 };
+    const preview = { insertId: source, insertIndex: 1, cursor: { x: 100, y: 10 } };
+    const projected = runStrategyForContainer(
+      store,
+      parent,
+      viewport,
+      stripStrategy,
+      undefined,
+      preview,
+    );
+    store.moveNode(source, parent, orderIndexOfSeam(store, parent, source, 1));
+    const landed = runStrategyForContainer(store, parent, viewport, stripStrategy, undefined);
+
+    expect([...projected.placements.keys()]).toEqual([source, b, c]);
+    expect(projected.placements).toEqual(landed.placements);
+  });
+
+  it('leaves a trailing hidden pane after an insertion at the last visible seam', () => {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const sourceParent = asNodeId('source-parent');
+    const source = asNodeId('source');
+    const a = asNodeId('a');
+    const hidden = asNodeId('hidden');
+    const config = { axis: 'x', fill: true, resizeMode: 'neighbor', overshoot: 'hide' };
+    for (const id of [parent, sourceParent]) {
+      store.registerNode(createNode({ id, container: { strategyId: 'strip', config } }));
+    }
+    for (const [id, parentId] of [
+      [a, parent],
+      [hidden, parent],
+      [source, sourceParent],
+    ] as const) {
+      store.registerNode(createNode({ id, parentId }));
+      store.showNode(id);
+    }
+    store.hideNode(hidden);
+    const viewport = { w: 300, h: 100 };
+    const preview = { insertId: source, insertIndex: 1, cursor: { x: 290, y: 10 } };
+    const projected = runStrategyForContainer(
+      store,
+      parent,
+      viewport,
+      stripStrategy,
+      undefined,
+      preview,
+    );
+    store.moveNode(source, parent, orderIndexOfSeam(store, parent, source, 1));
+    const landed = runStrategyForContainer(store, parent, viewport, stripStrategy, undefined);
+
+    const handle = projected.affordances.find((affordance) => affordance.reveal?.id === hidden);
+    expect(handle?.reveal?.direction).toBe(-1);
+    expect(handle).toEqual(
+      landed.affordances.find((affordance) => affordance.reveal?.id === hidden),
+    );
+  });
+
+  it('marks a same-parent shelf reorder as an active host preview', () => {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'shelf', config: {} } }));
+    for (const id of [a, b]) {
+      store.registerNode(
+        createNode({ id, parentId: parent, hints: { preferredSize: { w: 50, h: 50 } } }),
+      );
+      store.showNode(id);
+    }
+    const host = new ContainerHost(store, parent, new Map([['shelf', shelfStrategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+
+    host.setPreview({ insertId: b, insertIndex: 0, cursor: { x: 0, y: 10 } });
+
+    expect(host.layout().placements.get(b)?.x).toBe(0);
+    expect(host.layout().placements.get(a)?.x).toBeGreaterThan(0);
+    expect(host.layout().isPreview).toBe(true);
+    host.destroy();
+  });
+
   it('uses the current group ID for the slot of a projected unsplit survivor', () => {
     const store = new Store();
     const parent = asNodeId('parent');
