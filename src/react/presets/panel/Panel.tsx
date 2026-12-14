@@ -136,7 +136,7 @@ export function Panel(props: PanelProps) {
 
   const registry = useOptionalStrategyRegistry();
   const strategyId = store.getNodeTruth(id)?.container?.strategyId;
-  const hostsLayout = !!props.container && !!strategyId && !!registry && registry.has(strategyId);
+  const hostsLayout = !!container && !!strategyId && !!registry && registry.has(strategyId);
   const initialStrategy = node ? undefined : container?.strategyId;
   const preparesLayout = initialStrategy !== undefined && registry?.has(initialStrategy) === true;
   return (
