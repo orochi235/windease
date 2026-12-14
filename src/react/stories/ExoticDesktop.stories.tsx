@@ -1,14 +1,7 @@
 export default { title: 'Exotic / Desktop' };
 
 import type { Story } from '@ladle/react';
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, useMemo, useRef } from 'react';
 import { asNodeId, type Node, type NodeId, type Store } from '../../index.js';
 import { OVERLAP_STRATEGIES, PRESETS } from '../../nuts/overlap-scenarios.js';
 import { type Preset, presetToStore } from '../../nuts/preset.js';
@@ -27,6 +20,8 @@ import {
 } from '../index.js';
 import '../styles.css';
 import './exotic-desktop.css';
+
+import * as React from 'react';
 import { PresetInfo } from './PresetInfo.js';
 import { PresetPicker, usePresetPick } from './PresetPicker.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
@@ -74,7 +69,7 @@ function Tab({
   title: string;
   active: boolean;
   onPick: () => void;
-  onNavigate: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  onNavigate: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
   tearable: boolean;
 }) {
   const drag = useDragHandle(id);
@@ -102,10 +97,11 @@ function TabStrip({ node }: { node: Node }) {
   const { tabs, activeId, activate } = useStack(node.id);
   const config = node.container?.config as { headerSize?: number; tear?: string } | undefined;
   const header = config?.headerSize ?? 0;
-  const navigate = (index: number, event: KeyboardEvent<HTMLButtonElement>) => {
+  const navigate = (id: NodeId, event: React.KeyboardEvent<HTMLButtonElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const { key } = event;
     const n = tabs.length;
+    const index = tabs.findIndex((tab) => tab.id === id);
     let nextIndex: number;
     if (key === 'ArrowLeft') nextIndex = (index + n - 1) % n;
     else if (key === 'ArrowRight') nextIndex = (index + 1) % n;
@@ -121,14 +117,14 @@ function TabStrip({ node }: { node: Node }) {
   };
   return (
     <div className={`xd-tabs ${header >= 30 ? 'xd-tabs--tall' : 'xd-tabs--short'}`} role="tablist">
-      {tabs.map((tab, index) => (
+      {tabs.map((tab) => (
         <div key={tab.id} className="xd-tab" role="presentation">
           <Tab
             id={tab.id}
             title={tab.title}
             active={tab.id === activeId}
             onPick={() => activate(tab.id)}
-            onNavigate={(event) => navigate(index, event)}
+            onNavigate={(event) => navigate(tab.id, event)}
             tearable={Boolean(config?.tear)}
           />
           {config?.tear ? null : (
@@ -232,7 +228,7 @@ function ReportTopWindow({
     top = id;
     depth = rect.z;
   }
-  useLayoutEffect(() => report(top), [report, top]);
+  React.useLayoutEffect(() => report(top), [report, top]);
   return null;
 }
 
@@ -261,7 +257,7 @@ function fitOf(preset: Preset): 'width' | undefined {
 
 function PresetView({ preset }: { preset: Preset }) {
   const store = useMemo(() => presetToStore(preset), [preset]);
-  const [top, setTop] = useState<NodeId | null>(null);
+  const [top, setTop] = React.useState<NodeId | null>(null);
   const rootId = asNodeId(preset.mechanics.id);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const fit = fitOf(preset);

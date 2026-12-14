@@ -290,16 +290,6 @@ test.describe('Figma canvas', () => {
 });
 
 test.describe('Chrome with 150 tabs', () => {
-  test('moves keyboard focus and selection together', async ({ page }) => {
-    await pick(page, 'chrome-150-tabs', 'chrome-window');
-    await page.getByTestId('tab-chrome-tab-150').press('ArrowLeft');
-    const previous = page.getByTestId('tab-chrome-tab-149');
-    await expect(previous).toBeFocused();
-    await expect(previous).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByTestId('page-chrome-tab-149')).toBeVisible();
-    await previous.press('Home');
-    await expect(page.getByTestId('tab-chrome-tab-1')).toBeFocused();
-  });
   test('closing the active last tab falls back to the first tab', async ({ page }) => {
     await pick(page, 'chrome-150-tabs', 'chrome-window');
     await expect(page.getByTestId('tab-chrome-tab-150')).toHaveAttribute('aria-selected', 'true');
@@ -311,6 +301,17 @@ test.describe('Chrome with 150 tabs', () => {
     await expect(page.getByTestId('tab-chrome-tab-1')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('page-chrome-tab-1')).toBeVisible();
     await expect(page.locator('[data-testid^="page-"]')).toHaveCount(1);
+  });
+
+  test('moves keyboard focus and selection together', async ({ page }) => {
+    await pick(page, 'chrome-150-tabs', 'chrome-window');
+    await page.getByTestId('tab-chrome-tab-150').press('ArrowLeft');
+    const previous = page.getByTestId('tab-chrome-tab-149');
+    await expect(previous).toBeFocused();
+    await expect(previous).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('page-chrome-tab-149')).toBeVisible();
+    await previous.press('Home');
+    await expect(page.getByTestId('tab-chrome-tab-1')).toBeFocused();
   });
 });
 
