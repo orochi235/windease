@@ -1,0 +1,936 @@
+{
+ "area": "store_1",
+ "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+ "files": [
+  "src/store/container.ts",
+  "src/store/core.ts",
+  "src/store/events.ts",
+  "src/store/focus/focus.ts",
+  "src/store/focus/succession.ts",
+  "src/store/index.ts",
+  "src/store/lifecycle.ts",
+  "src/store/move/move-node.ts",
+  "src/store/move/move-nodes.ts",
+  "src/store/move/reorder.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.5418092,
+   "minutes": 3.128366666666667,
+   "at": "2026-12-14T13:52:32.448Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.6485496,
+   "minutes": 3.005916666666667,
+   "at": "2026-12-14T13:55:32.948Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.5290564,
+   "minutes": 2.50215,
+   "at": "2026-12-14T13:58:03.199Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.45640679999999995,
+   "minutes": 1.99275,
+   "at": "2026-12-14T14:00:02.883Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Unregistering a node never transitions its lifecycle to destroyed",
+   "where": "src/store.ts:479 (detachAndRemove)",
+   "severity": "medium",
+   "scenario": "Keep the Node returned by createNode or subscribe to its lifecycle, show it, then unregister it or cascade-destroy its parent. The record disappears from the store, but its lifecycle stays visible and observers never receive destroy. The lifecycle guide promises the terminal state on unregister.",
+   "size": "function",
+   "cause": "removal deletes the record without sending the lifecycle transition",
+   "confidence": "sure",
+   "fix": [
+    "src/store.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.store",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D8",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Repeating a lifecycle request throws despite the documented no-op behavior",
+   "where": "src/store.ts:1594 (showNode), src/store.ts:1616 (hideNode)",
+   "severity": "medium",
+   "scenario": "Two host controls both request that an already-visible pane be shown, or that an already-hidden pane be hidden. The second call throws illegal-transition. The showing and hiding guide explicitly tells host code these calls are safe without checking current state.",
+   "fix": [
+    "src/guide/03-01-showing-and-hiding.stories.mdx",
+    "src/guide/08-01-lifecycle.stories.mdx"
+   ],
+   "size": "line",
+   "cause": "the store converts a refused machine send into an exception",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.store",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D9",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Focus transition listeners can leave two nodes focused",
+   "where": "src/store.ts:1810 (#focusInner)",
+   "severity": "high",
+   "scenario": "A host listens for focus entering a group and forwards it to its first editor with focusNode. When the group's focused event fires, focusedIdTruth still names the previous node or is null. The nested call focuses the editor without blurring the group, and the outer call then writes the group's id as the global focus. Both machines stay focused and a serialized snapshot can fail multi-focus validation.",
+   "size": "function",
+   "cause": "emits the focus event before committing the global focus holder",
+   "confidence": "sure",
+   "fix": [
+    "src/store.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.store",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D10",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "A grid drop at the same child-order index leaves the old cell in place",
+   "where": "src/store.ts:560 (moveNode), src/store.ts:791 (moveNodes), src/store.ts:954 (reorderInParent)",
+   "severity": "medium",
+   "scenario": "A one-child grid has its pane explicitly celled at column 2. Drop it into the grid's ordinary insertion flow at index 0. Its child-order index remains 0, so no cell is cleared and the pane remains at column 2 instead of flowing from the first cell as documented.",
+   "size": "function",
+   "cause": "equates an unchanged order index with an unchanged grid placement",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.store",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D11",
+    "sightings": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "A batch can straddle a pin even when a contiguous run fits after it",
+   "where": "src/store.ts:782 (moveNodes)",
+   "severity": "medium",
+   "scenario": "The destination has [a, b, pin, c], with pin held at index 2. Move two panes in from another parent at index 1. The helper takes free indices 1 and 3, so the pin splits the batch, even though consecutive slots 3 and 4 are available at or after the requested index. moveNodes promises a consecutive run.",
+   "fix": [
+    "src/pinning.ts"
+   ],
+   "size": "function",
+   "cause": "slices the list of free slots without checking adjacency",
+   "confidence": "sure",
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   },
+   "carried": {
+    "area": "core.store",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D12",
+    "sightings": [
+     1
+    ]
+   },
+   "firstOccasion": 2
+  },
+  {
+   "id": "D6",
+   "claim": "Updating an array-shaped strategy config turns it into a plain object",
+   "where": "src/store.ts:1324 (updateContainerConfig)",
+   "severity": "medium",
+   "scenario": "A custom strategy takes a JSON-safe array of track widths as its config. Start it at [100, 150, 200] and update with [120, 180]. The call passes a plain object with numeric keys to the strategy and retains the old third entry, so array operations fail or the strategy sees an obsolete track.",
+   "size": "function",
+   "cause": "the merge predicate treats arrays as record patches",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.store",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D13",
+    "sightings": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Disabling pinning clears pins through an arrange lock",
+   "where": "src/store.ts:1505 (setAllowsPinning)",
+   "severity": "medium",
+   "scenario": "A host locks a container's arrangement while its toolbar pane holds a slot. unpin(toolbar) correctly throws, but setAllowsPinning(parent, false) clears that same pin and emits node.pinnedChanged while the parent stays locked. A later insert can displace the toolbar even though the arrange lock guards unpinning.",
+   "size": "function",
+   "cause": "the bulk pin-removal path omits the parent's arrange guard",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.store",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D14",
+    "sightings": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Registration can introduce a pin in a container that disallows pinning",
+   "where": "src/store.ts:356 (registerNode)",
+   "severity": "medium",
+   "scenario": "Register a child created with placement { pinned: 0 } under a container created with allowsPinning: false. getPinnedIndex returns 0 and raise treats the pane as immovable, although setPinned refuses that container and moveNode would clear the same carried pin at entry. Even in a pin-enabled container, registering after another child can record a pin whose index differs from the appended position.",
+   "size": "function",
+   "cause": "registration appends raw placement pins without applying the container policy",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.store",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D15",
+    "sightings": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "StoreEvents describes synchronous truth transitions as published events",
+   "where": "src/store.ts:44 (StoreEvents)",
+   "severity": "low",
+   "scenario": "With lifecycle dwell configured, subscribe to node.transitioned to read the newly published node on a visibility change as the interface documentation suggests. The event fires during showNode or hideNode and getNode can still return the old lifecycle. The throttling design and story rely on the events being synchronous truth notifications.",
+   "size": "line",
+   "cause": "the event interface documents the wrong timeline",
+   "confidence": "sure",
+   "fix": [
+    "src/guide/09-03-hydrating-in-place.stories.mdx"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.store",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D17",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Structural moves publish a child's new membership before a dwelling parent publishes its updated order",
+   "where": "src/store.ts:550 (moveNode)",
+   "severity": "medium",
+   "scenario": "With lifecycle dwell enabled, start showing a hidden destination and move A into it before the dwell expires. A's new membership bypasses dwell, but the destination's new childOrder inherits its pending lifecycle dwell and can remain stale. The published tree temporarily names the destination as A's parent without listing A as its child. The same issue affects moveNodes, and removal from a dwelling parent can leave a stale child id there.",
+   "fix": [
+    "src/throttle.test.ts"
+   ],
+   "size": "function",
+   "cause": "structural bypass applies to the moved or removed record but omits affected parent records",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.store",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D22",
+    "sightings": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Reordering a pinned child changes its pin without emitting the pin event",
+   "where": "src/store.ts:962 (reorderInParent)",
+   "severity": "medium",
+   "scenario": "Pin A at index 0 in [A, B], then call reorderInParent(A, 1). The pin becomes 1, but a host listening to node.pinnedChanged to track held indices gets no event for A. Moving the same pin with setPinned emits that event.",
+   "size": "function",
+   "cause": "writePin updates the pin without announcing it, and the direct reorder path never reports it",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.store",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D25",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "A focus listener that reparents the target makes focus throw after the move",
+   "where": "src/store/focus/focus.ts:32 (focusNode)",
+   "severity": "medium",
+   "scenario": "In a desktop with raise enabled, focus a pane that has another unpinned pane above it. A synchronous focus listener moves the newly focused pane to a different container. The outer call still runs its cached raise against the old parent's order, where the pane is no longer a member, and throws after committing focus and the move. The original raise must be discarded once its parent-child relationship is gone.",
+   "size": "function",
+   "cause": "cached ancestor-child pairs survive focus callbacks",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "A focus listener can make the outer raise bury the final focus target",
+   "where": "src/store/focus/focus.ts:32 (focusNode)",
+   "severity": "medium",
+   "scenario": "In a desktop ordered [A, B], a listener redirects focus from A to B. B is already at the top when the nested focus call runs. The outer call then raises A to the top, leaving B focused underneath A. Focus forwarding should leave B raised.",
+   "size": "function",
+   "cause": "deferred raise runs after focus was redirected",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "A node that replaces focus during blur can leave the focused ID pointing at a blurred node",
+   "where": "src/store/focus/focus.ts:98 (focusInner)",
+   "severity": "medium",
+   "scenario": "While switching from A to B, a synchronous listener on A's blur unregisters B and registers a fresh pane under B's ID, as a host can do when remounting a pane. The existence check passes, but the stale B's focus machine receives the event. The currently registered B remains blurred despite focusedId naming it.",
+   "size": "function",
+   "cause": "ID existence check does not refresh the target record",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Focus succession reports a choice that a blur listener can remove before it is applied",
+   "where": "src/store/focus/succession.ts:41 (succeedFocus)",
+   "severity": "medium",
+   "scenario": "Hide focused A while visible sibling B is the only successor. A synchronous blur listener closes B by unregistering it. Succession calls focusNode(B) after the listener returns and throws, leaving A hidden without completing hide's notification sequence. It should revalidate the choice and complete succession with no target.",
+   "size": "function",
+   "cause": "successor is resolved before a synchronous blur callback",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "An unregister cascade can leave a child registered under a deleted parent",
+   "where": "src/store/lifecycle.ts:185 (unregisterNodeInner)",
+   "severity": "high",
+   "scenario": "Destroy a container with a child A. In response to A's synchronous node.unregistered event, a host registers a replacement child B under the still-registered container. B was absent from the cascade's captured list. The container is then removed and B remains registered with a missing parent. A cascade must prevent registration into a subtree being removed or include the new child in teardown.",
+   "size": "design",
+   "cause": "cascade snapshots descendants without reserving the closing subtree",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Hiding the active tab can move focus to a different tab that is not rendered",
+   "where": "src/store/lifecycle.ts:147 (hideNode)",
+   "severity": "medium",
+   "scenario": "A stack contains visible tabs A, B, C in that order. B is shown and focused, and the stack sets fallback to prev. Hiding B selects A for the stack body, then the independent focus successor picks C as the next sibling. The stack withholds C, leaving keyboard focus on a tab whose pane is off screen. The default successor should follow the tab selected by fallback in that stack.",
+   "fix": [
+    "src/store/focus/succession.ts",
+    "src/focus/successor.ts"
+   ],
+   "size": "function",
+   "cause": "stack fallback and focus succession make independent sibling choices",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "A succession policy can send focus into an unrelated hidden subtree",
+   "where": "src/store/focus/succession.ts:36 (succeedFocus)",
+   "severity": "medium",
+   "scenario": "Hide a focused pane while a visible fallback is available. The successor policy returns a formerly used pane whose own lifecycle is still visible but whose group was hidden earlier. Validation accepts it because it checks the leaf in isolation, although the group takes that whole subtree off screen. An unusable policy answer should defer to the built-in.",
+   "fix": [
+    "src/focus/successor.ts",
+    "src/store/focus/succession.ts"
+   ],
+   "size": "function",
+   "cause": "successor visibility check omits ancestors",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Unregister skips cleanup once the public lifecycle machine has already reached destroyed",
+   "where": "src/store/lifecycle.ts:80 (unregisterNode)",
+   "severity": "medium",
+   "scenario": "Send destroy to a registered container's live lifecycle machine, as src/snapshot.subtree.test.ts does, then call unregisterNode to remove the container. The early return leaves the destroyed node, descendants, and parent link or root ID in the store. Unregister should still remove the registered records and skip only the already-completed lifecycle transition.",
+   "size": "function",
+   "cause": "destroyed lifecycle state is treated as proof of removal",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Tabs registered by a stack's registration listener bypass the initial population rule",
+   "where": "src/store/lifecycle.ts:73 (registerSnapshotNode)",
+   "severity": "medium",
+   "scenario": "A host registers a stack with show set to dropped and activeId set to A. Its synchronous node.registered listener seeds A then B before registerNode returns. The stack has not been marked as populating when those nested registrations run, so B overrides the declared initial tab. Registering the same children immediately after the parent call returns preserves A, although both sequences build the stack in one synchronous task.",
+   "size": "line",
+   "cause": "population marker is written after emitting registration",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "An async callback typechecks as a transaction but commits its later changes outside it",
+   "where": "src/store/core.ts:127 (transact)",
+   "severity": "medium",
+   "scenario": "A caller groups two pane edits in an async callback with an awaited confirmation or data load between them. The public callback type accepts it, but transaction.end fires at the first await and a history listener records the second edit separately. The synchronous API should reject async callbacks at the type boundary or support an explicit async contract.",
+   "fix": [
+    "src/store/store.ts"
+   ],
+   "size": "design",
+   "cause": "void-returning callback type admits promises that transact ignores",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "A transit listener can invalidate a move's cycle check",
+   "where": "src/store/move/move-node.ts:61 (moveNode)",
+   "severity": "medium",
+   "scenario": "Containers A and B are siblings. While A is releasing on its way into B, a synchronous transit listener moves B into A. That nested move passes validation because A still belongs to its original parent. The outer move then puts A into B using its earlier validation, creating a cycle that can hang ancestor walks. The batch path has the same unprotected interval before it assigns new parents.",
+   "fix": [
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "design",
+   "cause": "synchronous transit callbacks run between cycle validation and structural commit",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "A batch move that leaves the pane in its original slot announces that it moved",
+   "where": "src/store/move/move-nodes.ts:148 (moveNodes)",
+   "severity": "low",
+   "scenario": "A host sends a focused pane that is already first in the dock to index zero again using the documented multi-pane command. The pane has no explicit grid cell and neither its parent nor position changes, yet node.reordered fires with equal indexes and bindAnnouncer says it moved. The single-node move and the pinned or pin-routed paths through reorderInParent can emit the same false notification.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/reorder.ts"
+   ],
+   "size": "function",
+   "cause": "move notifications are emitted without checking the resulting position",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Replacing the full child order skips the focused pane's reorder announcement",
+   "where": "src/store/move/reorder.ts:114 (setChildOrder)",
+   "severity": "low",
+   "scenario": "A host using FocusProvider sorts two visible panes by calling setChildOrder, swapping the currently focused pane with its sibling. With no pins there is no order-specific event from this call, so the announcer stays silent even though the focused pane changed position. Changing the same order with reorderInParent triggers the announcement described in the README.",
+   "size": "function",
+   "cause": "full-order replacement emits no reorder event",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "A synchronous move observer that moves the node again lets the outer move finish against a stale parent, leaving the node in two containers",
+   "where": "src/store/move/move-node.ts:61 (moveNode)",
+   "severity": "high",
+   "scenario": "Move a panel from A to B. A listener for the panel's releasing transition redirects it to C with moveNode. The nested move puts it in C and changes its membership, but the original move resumes with its saved source A and inserts it into B as well. Both child orders retain the panel while membership points only to B. The in-flight move must prevent or safely serialize a second move of that panel.",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/move/move-node.ts"
+   ],
+   "size": "design",
+   "cause": "synchronous transit observers can reenter an in-flight move",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "A batch move can insert a tab that was deleted mid-batch into the destination's child order",
+   "where": "src/store/move/move-nodes.ts:100 (moveNodes)",
+   "severity": "high",
+   "scenario": "Move two tabs from A to B and let a releasing listener close one tab through unregisterNode. moveNodes still splices its saved ordered array into B after unregisterNode deletes the record. B then contains an ID absent from the store. The batch must reject or account for structural changes to its participants before publishing the target order.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "batch continues with saved participants after synchronous mutation",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "A panel with an empty-string ID stays focused when another panel is focused",
+   "where": "src/store/focus/focus.ts:95 (focusInner)",
+   "severity": "low",
+   "scenario": "Register a focusable panel with asNodeId(''), which is the supported ID form exercised in src/move.test.ts, and focus it, then focus panel B. The empty focusedId skips the blur guard, leaving both focus machines focused. blurAll also skips the empty ID, so hiding that panel can leave focus on it. Treat null as the absence of focus.",
+   "size": "function",
+   "cause": "truthiness checks conflate a valid ID with no focus",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Ancestors with empty-string IDs skip the stack fallback and automatic cleanup when a node is hidden",
+   "where": "src/store/lifecycle.ts:145 (hideNode)",
+   "severity": "low",
+   "scenario": "Use asNodeId('') for a stack with visible tabs A, B and C, activeId B, and fallback: 'next'. Hide B. The fallback branch is skipped, leaving activeId B and displaying A instead of C. Unregistering under the same parent ID also skips pin repair and coalescing, so a pin can refer to an index outside childOrder after a sibling leaves.",
+   "size": "function",
+   "cause": "parent ID checked by truthiness",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A direct child-order replacement leaves a warmed layout stale until the change is published",
+   "where": "src/store/move/reorder.ts:114 (setChildOrder)",
+   "severity": "medium",
+   "scenario": "Read a ContainerHost layout for an unpinned strip containing A then B, call setChildOrder with B then A, and immediately read the host again. The order setter emits no synchronous event, so the host's invalidation path only sees it on a later store subscription tick and returns the old positions in the meantime. reorderInParent synchronously invalidates the same host through node.reordered.",
+   "fix": [
+    "src/store/events.ts",
+    "src/container-host/wire.ts"
+   ],
+   "size": "function",
+   "cause": "bulk reorder omits a synchronous change event",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Disabling pinning can unpin a child that has already left the container",
+   "where": "src/store/container.ts:175 (setAllowsPinning)",
+   "severity": "medium",
+   "scenario": "Disable pinning in A. A container.allowsPinningChanged listener moves pinned tab P from A to a pin-enabled B while adapting the layout. The move carries P's pin and adjusts it to the destination slot, then the original operation clears it using A's old child order. The policy change should finish clearing A's pins before observers act on it.",
+   "size": "function",
+   "cause": "policy event fires before pin cleanup",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Disabling pinning announces completion while children still hold pins",
+   "where": "src/store/container.ts:175 (setAllowsPinning)",
+   "severity": "medium",
+   "scenario": "A container has a pinned child, and a container.allowsPinningChanged listener saves the store on policy changes. When pinning is disabled the listener observes allowsPinning false alongside the child's old pin. A synchronous truth listener should see the completed opt-out.",
+   "size": "function",
+   "cause": "policy event emitted before pin cleanup",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Unregistering the active tab can move focus to a different tab from the one shown",
+   "where": "src/store/lifecycle.ts:179 (unregisterNodeInner)",
+   "severity": "medium",
+   "scenario": "A stack has three visible focus-capable tabs A, B, C, with B active and focused and fallback set to 'prev'. Hiding or closing B sets activeId to A while built-in focus succession selects the next sibling C. The stack renders A while the store gives keyboard focus to its unplaced sibling.",
+   "fix": [
+    "src/store/focus/succession.ts",
+    "src/focus/successor.ts"
+   ],
+   "size": "function",
+   "cause": "tab fallback and focus succession choose independently",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Removing the destination during a move's release leaves moved children parented to a missing node",
+   "where": "src/store/move/move-node.ts:62 (moveNode), src/store/move/move-nodes.ts:100 (moveNodes)",
+   "severity": "medium",
+   "scenario": "While moving panels into a temporary dock, a transit-release listener closes that dock. The outer move continues from preflight, removes the panels from their source order, writes the deleted dock's ID into their memberships, and emits node.moved. Destination insertion silently skips the missing container, so the panels become unreachable from the tree.",
+   "fix": [
+    "src/store/core.ts"
+   ],
+   "size": "design",
+   "cause": "mutable tree exposed to callbacks between validation and commit",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Ensuring an already-existing container throws under an arrange lock",
+   "where": "src/store/container.ts:116 (ensureContainer)",
+   "severity": "low",
+   "scenario": "A host idempotently calls ensureContainer on the same node after arranging or restoring it. If it already has a container and lock.arrange, the lock check throws before the promised no-op. The call should succeed without touching the existing container.",
+   "size": "line",
+   "cause": "mutation guard precedes no-op check",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Registering a node again under an ID that was unregistered leaves a lifecycle record stuck in destroyed in the store",
+   "where": "src/store/lifecycle.ts:36 (registerSnapshotNode)",
+   "severity": "medium",
+   "scenario": "A host retains the Node it made with createNode, unregisters it on closing a view, then passes the same Node back to registerNode when reopening the view. Unregistration destroyed that Node's identity-stable lifecycle machine. Registration accepts it into the tree, showNode throws, and unregisterNode returns early without removing it. Registration should reject the terminal record before inserting it or deliberately rebuild its lifecycle.",
+   "size": "function",
+   "cause": "registration accepts a terminal lifecycle while removal assumes it means teardown is already underway",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Hiding a panel still moves focus away even after a listener has reopened it synchronously",
+   "where": "src/store/lifecycle.ts:144 (hideNode)",
+   "severity": "low",
+   "scenario": "A host handles the hidden lifecycle notification for active, focused tab A by calling showNode(A), for example after a synchronous dismissal veto. The outer hideNode resumes and runs tab fallback and focus succession even though A is visible again, selecting a different active tab and moving focus away. Those departures should depend on A still being hidden.",
+   "size": "function",
+   "cause": "hide side effects use pre-notification state",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "A transaction-begin listener can invalidate a batch move's source, leaving a child listed twice",
+   "where": "src/store/move/move-nodes.ts:93 (moveNodes)",
+   "severity": "medium",
+   "scenario": "A host's transaction.begin listener flushes a pending store update that moves P from A to C. The pending moveNodes([P], B) already captured A as P's source, so after the listener returns it removes P from A and B, changes P's parent to B and inserts it there, leaving C still listing P. The batch should validate its sources after begin callbacks or prevent conflicting writes while its plan is outstanding.",
+   "size": "design",
+   "cause": "batch topology captured before synchronous transaction.begin",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "store",
+ "carried": {
+  "area": "core.store",
+  "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.4768624,
+    "minutes": 3.1765333333333334,
+    "at": "2026-12-14T01:48:39.640Z",
+    "findings": 19
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.49853919999999996,
+    "minutes": 2.5071166666666667,
+    "at": "2026-12-14T01:51:10.208Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 15
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.535026,
+    "minutes": 2.5717166666666667,
+    "at": "2026-12-14T01:53:44.606Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 16
+   }
+  ],
+  "after": 3,
+  "lines": 2244
+ },
+ "lines": 1383
+}
