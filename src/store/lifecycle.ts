@@ -77,6 +77,18 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
     c.rootIds.push(node.id);
   }
   if (node.container) markPopulating(c, node.id);
+  const { id, lifecycle } = node;
+  c.lifecycleSubscriptions.set(
+    id,
+    lifecycle.subscribeFirst((to, from) => {
+      // Destroy is reported by the enclosing unregister cascade.
+      if (to === 'destroyed' || c.nodes.get(id)?.lifecycle !== lifecycle) return;
+      replaceNode(c, id);
+      c.publisher.markDirty(id, { machine: 'lifecycle' });
+      c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to });
+      scheduleNotify(c);
+    }),
+  );
   c.publisher.markRegistration(node.id, node.membership?.parentId);
   if (c.nodes.get(node.id)?.lifecycle !== node.lifecycle) return;
   c.store.events.emit('node.registered', { id: node.id });
@@ -124,17 +136,6 @@ export function showNode(c: StoreCore, id: NodeId): void {
       from: prev,
     });
   }
-  const visible = c.nodes.get(id)?.lifecycle;
-  if (visible?.state !== 'visible' || visible !== node.lifecycle) return;
-  replaceNode(c, id);
-  c.publisher.markDirty(id, { machine: 'lifecycle' });
-  c.store.events.emit('node.transitioned', {
-    id,
-    machine: 'lifecycle',
-    from: prev,
-    to: 'visible',
-  });
-  scheduleNotify(c);
 }
 
 export function hideNode(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
@@ -148,16 +149,6 @@ export function hideNode(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
       from: prev,
     });
   }
-  const hidden = c.nodes.get(id)?.lifecycle;
-  if (hidden?.state !== 'hidden' || hidden !== node.lifecycle) return;
-  replaceNode(c, id);
-  c.publisher.markDirty(id, { machine: 'lifecycle' });
-  c.store.events.emit('node.transitioned', {
-    id,
-    machine: 'lifecycle',
-    from: prev,
-    to: 'hidden',
-  });
   const current = c.nodes.get(id);
   if (current?.lifecycle === node.lifecycle && current.lifecycle.state === 'hidden') {
     const parentId = current.membership?.parentId;
@@ -257,6 +248,8 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
   }
   forgetFocus(c, membership?.parentId, id);
   if (c.turning.delete(id)) trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
+  c.lifecycleSubscriptions.get(id)?.();
+  c.lifecycleSubscriptions.delete(id);
   c.nodes.delete(id);
   if (c.focusedId === id) c.focusedId = null;
   if (node.focus?.state === 'focused') {

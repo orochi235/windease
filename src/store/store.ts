@@ -99,6 +99,7 @@ export class Store {
       structuralCallbackDepth: null,
       turning: new Map(),
       populating: new Set(),
+      lifecycleSubscriptions: new Map(),
       successorPolicy: options.successorPolicy ?? options.chooseSuccessor,
       pinnedIndexOf: (id) => this.getPinnedIndex(id),
     };

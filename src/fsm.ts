@@ -94,6 +94,15 @@ export class Machine<S extends string, E extends string = string> {
     return row && Object.hasOwn(row, event) ? row[event] : undefined;
   }
 
+  /** @internal Observe a transition before consumers, even if they subscribed first. */
+  subscribeFirst(fn: MachineSubscriber<S, E>): () => void {
+    const existing = [...this.subs];
+    this.subs.clear();
+    const cancel = this.subscribe(fn);
+    for (const subscriber of existing) this.subs.add(subscriber);
+    return cancel;
+  }
+
   subscribe(fn: MachineSubscriber<S, E>): () => void {
     const subscriber: MachineSubscriber<S, E> = (next, prev, event) => fn(next, prev, event);
     this.subs.add(subscriber);
@@ -123,6 +132,10 @@ class MachineView<S extends string, E extends string> extends Machine<S, E> {
 
   override send(event: E): boolean {
     return this.#live.send(event);
+  }
+
+  override subscribeFirst(fn: MachineSubscriber<S, E>): () => void {
+    return this.#live.subscribeFirst(fn);
   }
 
   override subscribe(fn: MachineSubscriber<S, E>): () => void {
