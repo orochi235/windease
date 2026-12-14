@@ -1,0 +1,82 @@
+{
+ "run": 140,
+ "areas": [
+  {
+   "area": "container-host",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 3,
+   "batches": [
+    {
+     "n": 1,
+     "on": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+     "defects": [
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/store/patches.ts"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/layout-hooks.ts"
+       ]
+      },
+      {
+       "id": "D64",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] (scour): fixed d664934cda (guided)",
+       "sha": "d664934cda"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] (scour): fixed d664934cda (guided)",
+       "sha": "d664934cda"
+      },
+      {
+       "id": "D64",
+       "verdict": "fixed",
+       "line": "[D64] (scour): fixed d664934cda (guided)",
+       "sha": "d664934cda"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour140-container-host-b1",
+     "verify": {
+      "ok": true,
+      "files": 7,
+      "testFiles": {
+       "failed": 0,
+       "passed": 131,
+       "total": 131
+      },
+      "tip": "d664934cdab7b23fd1132ae62cdcc56962269756"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 3.24065,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T21:54:46.866Z"
+}
