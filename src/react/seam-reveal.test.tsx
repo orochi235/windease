@@ -97,6 +97,35 @@ describe('reveal handle — pointer', () => {
     expect(stateOf(store, SIDE)).toBe('visible');
   });
 
+  it.each(['release', 'Enter'])(
+    'rejects a stale handle after a hidden pane moves (%s)',
+    (action) => {
+      const destination = asNodeId('destination');
+      store.registerNode(
+        createNode({
+          id: destination,
+          kind: 'zone',
+          container: { strategyId: 'strip', config: { axis: 'x' } },
+        }),
+      );
+      store.showNode(destination);
+      const { handle } = mount(store, 'side');
+      if (action === 'release') {
+        down(handle);
+        moveTo(handle, 30);
+        expect(armed(handle)).toBe('true');
+      }
+      act(() => {
+        store.moveNode(SIDE, destination);
+        expect(handle.isConnected).toBe(true);
+        if (action === 'release') up(handle, 30);
+        else fireEvent.keyDown(handle, { key: 'Enter' });
+      });
+      expect(store.getNodeTruth(SIDE)?.membership?.parentId).toBe(destination);
+      expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
+    },
+  );
+
   it('leaves the pane hidden when released inside the threshold', () => {
     const { handle } = mount(store, 'side');
     down(handle);

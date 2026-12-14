@@ -143,6 +143,16 @@ describe('desktopStrategy icons', () => {
     expect(r.affordances.length).toBeGreaterThan(0);
   });
 
+  it('places a window above the hit layer reserved for icon resize handles', () => {
+    const icon: LayoutItem = { id: 'icon', placement: { icon: true } };
+    const r = run([icon, win('w', { x: 0, y: 0 })], { cols: 2, resizable: true }, gridStrategy);
+    expect(r.affordances).toContainEqual(
+      expect.objectContaining({ kind: 'resize-x', rect: expect.objectContaining({ z: 0 }) }),
+    );
+    expect(r.placements.get('icon')?.z).toBe(0);
+    expect(r.placements.get('w')?.z).toBe(2);
+  });
+
   it("combines the inner strategy's overflow with the windows' by maximum", () => {
     const tall: LayoutItem = {
       id: 'i',
