@@ -98,6 +98,7 @@ describe('gridStrategy.cellAt', () => {
       container: { w: 300, h: 100 },
       options: opts,
       insertId: 'a',
+      insertIndex: 2,
       cursor: { x: 250, y: 30 },
       cell: { col: 2, row: 0 },
     });
