@@ -59,6 +59,16 @@ describe('ContainerHost content sizing', () => {
     expect(h.layout().placements.get(P1)?.h).toBe(200);
   });
 
+  it('clears measured placements from the snapshot on destruction', () => {
+    const h = host(build());
+    h.setNaturalSize(P1, { w: 200, h: 120 });
+    expect(h.layout().placements.get(P1)?.h).toBe(120);
+
+    h.destroy();
+
+    expect(h.layout().placements.get(P1)?.h).toBe(200);
+  });
+
   it('keeps a measurement when a pane returns before its element unmounts', async () => {
     const store = build();
     const other = asNodeId('other');
