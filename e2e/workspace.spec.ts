@@ -208,13 +208,19 @@ test.describe('workspace: a sized root whose neighbor is hidden', () => {
 });
 
 test.describe('Workspace: which root a node is in', () => {
-  test('reads the focused root, and one moveNode sends the panel to main', async ({ page }) => {
+  test('sends the latest focused panel even when focus stayed in the same root', async ({
+    page,
+  }) => {
     await openStory(page, STORY);
     const files = page.locator('[data-node="ws-files"]');
+    const outline = page.locator('[data-node="ws-outline"]');
     await files.click();
     await expect(page.getByTestId('ws-focused-root')).toHaveText('Sidebar');
+    await outline.click();
+    await expect.poll(() => focusedNode(page)).toBe('ws-outline');
     await page.getByTestId('ws-send-to-main').click();
-    await expect(root(page, 'main').locator('[data-node="ws-files"]')).toHaveCount(1);
+    await expect(root(page, 'main').locator('[data-node="ws-outline"]')).toHaveCount(1);
+    await expect(root(page, 'side').locator('[data-node="ws-files"]')).toHaveCount(1);
     await expect(page.getByTestId('ws-focused-root')).toHaveText('Main');
     await expect(page.getByTestId('ws-send-to-main')).toBeDisabled();
   });

@@ -1,7 +1,7 @@
 export default { title: 'Tear out' };
 
 import type { Story } from '@ladle/react';
-import { useCallback, useMemo, useRef } from 'react';
+import { type KeyboardEvent, useCallback, useMemo, useRef } from 'react';
 import {
   asNodeId,
   createNode,
@@ -131,6 +131,34 @@ function PanelStack({ node, chrome }: { node: Node; chrome: ChromeMap }) {
   const { tabs, activeId, activate } = useStack(node.id);
   const stripRef = useRef<HTMLDivElement | null>(null);
 
+  const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const source = (event.target as HTMLElement).closest<HTMLElement>('[data-tab]');
+    const at = tabs.findIndex((tab) => tab.id === source?.dataset.tab);
+    if (at < 0) return;
+    let index: number;
+    switch (event.key) {
+      case 'ArrowLeft':
+        index = (at + tabs.length - 1) % tabs.length;
+        break;
+      case 'ArrowRight':
+        index = (at + 1) % tabs.length;
+        break;
+      case 'Home':
+        index = 0;
+        break;
+      case 'End':
+        index = tabs.length - 1;
+        break;
+      default:
+        return;
+    }
+    const next = tabs[index];
+    if (!next) return;
+    event.preventDefault();
+    activate(next.id);
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-tab]')[index]?.focus();
+  };
+
   // Only the active tab has a body to measure, so drop between the tab labels instead.
   const dropIntent = useCallback(({ point, sourceId }: DropIntentContext): DropIntent => {
     const labels = [...(stripRef.current?.querySelectorAll<HTMLElement>('[data-tab]') ?? [])];
@@ -144,7 +172,7 @@ function PanelStack({ node, chrome }: { node: Node; chrome: ChromeMap }) {
 
   return (
     <div className="to-stack" data-testid="stack">
-      <div className="to-tabs" role="tablist" ref={stripRef}>
+      <div className="to-tabs" role="tablist" ref={stripRef} onKeyDown={onTabKeyDown}>
         {tabs.map((tab) => (
           <Tab
             key={tab.id}
@@ -219,7 +247,7 @@ export const TearOut: Story<{ size: Size }> = ({ size }) => {
   }, []);
 
   return (
-    <Provider store={store}>
+    <Provider key={size} store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
           <div className="to-frame">
@@ -235,7 +263,8 @@ export const TearOut: Story<{ size: Size }> = ({ size }) => {
           <Readout />
           <div className="to-prose">
             <p>
-              Drag a tab out of the stack onto the canvas and it floats where you let go,{' '}
+              Drag a tab out of the stack onto the canvas. It floats near the drop point, clamped to
+              fit in the studio,{' '}
               {size === 'body'
                 ? 'at the size of the tab body'
                 : 'at the stack’s configured tearSize of 240×200'}
