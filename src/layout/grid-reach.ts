@@ -1,8 +1,14 @@
-import type { LayoutItem } from '../../layout-types.js';
-import { CellPacker, type ReservedCell } from '../cell-packer.js';
-import { withPlacement } from '../placement-of.js';
-import { cellsNeeded, clampSpan, explicitCell, reserveCells, reserveExplicit } from './cells.js';
-import { createGridFillCache, type GridRoom, gridRoom } from './room.js';
+import type { LayoutItem } from '../layout-types.js';
+import { CellPacker, type ReservedCell } from './cell-packer.js';
+import {
+  cellsNeeded,
+  clampSpan,
+  explicitCell,
+  reserveCells,
+  reserveExplicit,
+} from './grid-cells.js';
+import { createGridFillCache, type GridRoom, gridRoom } from './grid-room.js';
+import { withPlacement } from './placement-of.js';
 
 type Reach = { cols: number; rows: number };
 

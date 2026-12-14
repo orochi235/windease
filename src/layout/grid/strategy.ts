@@ -1,10 +1,10 @@
 import type { LayoutResult, LayoutStrategy } from '../../layout-types.js';
+import { clampSpan } from '../grid-cells.js';
+import { projectGridDrop } from '../grid-drop.js';
 import { withPreviewItem } from '../preview-items.js';
 import { trackAt } from './axis.js';
-import { clampSpan } from './cells.js';
 import type { GridConfig } from './config.js';
 import { fitsCapacity } from './dims.js';
-import { projectGridDrop } from './drop.js';
 import { gridGeometry } from './geometry.js';
 import { layoutGrid } from './layout.js';
 import { dispatchGrid } from './resize.js';

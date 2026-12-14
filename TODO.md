@@ -407,7 +407,7 @@ Open, grouped by what they touch:
   priority. Resize reach for flowed items under a row cap scans down from the
   span that starves the rest, and skips without repacking every span at which
   the free runs of each row and column, filled only as the rest's widths and
-  heights can fill them, hold too little (`grid/room.ts`). That catches waste
+  heights can fill them, hold too little (`grid-room.ts`). That catches waste
   from sizes that don't tile the grid, not waste from first-fit order: 100
   panels alternating 10 and 8 wide in 24 columns still repack once per span
   between reach and bound. `CellPacker` (`cell-packer.ts`) keeps a bitmask per

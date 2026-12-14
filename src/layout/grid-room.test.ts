@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGridFillCache, gridRoom } from './room.js';
+import { createGridFillCache, gridRoom } from './grid-room.js';
 
 const open = () => true;
 
