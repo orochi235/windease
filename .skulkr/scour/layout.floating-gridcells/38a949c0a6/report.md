@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.floating-gridcells` (6 files, 1298 li
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.35, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (13.3%). The next defect should cost about $0.21. `skulkr scour report layout.floating-gridcells` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.28, or 40 occasions have run.
+Stopped: the next occasion's chance of a new finding is under 20% (17.8%). The next defect should cost about $0.18. `skulkr scour report layout.floating-gridcells` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -18,6 +18,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   1 | codex  |       14 |  14 |       14 |  14 |   0 |          – |      – |        – | $0.26 |    $0.02 |     2.2 |
 |   2 | codex  |       13 |   3 |       17 |   7 |  10 |       18.2 |    1.2 |     6.7% | $0.44 |    $0.04 |     2.2 |
 |   3 | codex  |       14 |   2 |       19 |   7 |   2 |       27.2 |    8.2 |    13.3% | $0.46 |    $0.06 |     2.2 |
+|   4 | codex  |       11 |  11 |       30 |  18 |   2 |       90.8 |   60.8 |    32.2% | $0.82 |    $0.07 |     3.3 |
+|   5 | codex  |       12 |   5 |       35 |  16 |   9 |       46.4 |   11.4 |    19.5% | $0.75 |    $0.08 |     4.2 |
+|   6 | codex  |        9 |   4 |       39 |  19 |   6 |       64.1 |   25.1 |    23.1% | $0.58 |    $0.08 |     2.8 |
+|   7 | codex  |        8 |   1 |       40 |  17 |   9 |       53.8 |   13.8 |    17.8% | $0.53 |    $0.10 |     2.4 |
 
 ## Estimates
 
@@ -26,31 +30,52 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |       19 |       27.2 |    8.2 |    13.3% |       – |
-| all sources | Chao2     |         3 |       19 |        3.0 |    8.2 |    13.3% |       – |
+| codex       | Chao2     |         4 |       21 |       26.4 |    5.4 |    17.0% |       – |
+| all sources | Chao2     |         7 |       40 |        7.0 |   13.8 |    17.8% |       – |
 
 ## Defects
 
 Each source's column counts the occasions that found the defect.
 
-| id  | defect                                                                                       | where                                                | first | codex | severity |
-|-----|----------------------------------------------------------------------------------------------|------------------------------------------------------|------:|------:|----------|
-| D1  | Largest-empty-rectangle search takes cubic time on staggered obstacles                       | src/layout/empty-rect.ts:52 (largestEmptyRect)       |     1 |     3 | medium   |
-| D2  | Floating wrapper drops the hover point before laying out its inner strategy                  | src/layout/floating.ts:301 (compose)                 |     1 |     3 | medium   |
-| D3  | A float dragged over an empty inner grid cell is also projected into the grid                | src/layout/floating.ts:317 (compose)                 |     1 |     1 | medium   |
-| D4  | Corner mode can keep a float filling its previous zone                                       | src/layout/floating.ts:323 (compose)                 |     1 |     3 | medium   |
-| D5  | Floating strategy documentation puts the floating flag in the wrong bag                      | src/layout/floating.ts:272 (floatingStrategy)        |     1 |     1 | low      |
-| D6  | Forwarded dispatch reads the outermost state at every nesting level                          | src/layout/forward.ts:120 (forwardInner)             |     1 |     1 | medium   |
-| D7  | Compact grids can leave available capacity empty after a collision                           | src/layout/grid-cells.ts:124 (compactCells)          |     1 |     3 | medium   |
-| D8  | Same-grid cell preview changes the compacting tie-break order                                | src/layout/grid-drop.ts:16 (projectGridDrop)         |     1 |     3 | medium   |
-| D9  | A later celled sibling can block growth it loses to in the actual grid                       | src/layout/grid-reach.ts:112 (spanReacher)           |     1 |     2 | medium   |
-| D10 | A flowed item's resize ceiling can make the item disappear                                   | src/layout/grid-reach.ts:228 (spanReacher)           |     1 |     3 | medium   |
-| D11 | Uncapped flowed items can have a resize maximum below their current span                     | src/layout/grid-reach.ts:52 (spanReacher)            |     1 |     3 | medium   |
-| D12 | A span resize can replace a visible sibling with a previously withheld sibling               | src/layout/grid-reach.ts:134 (probeReach)            |     1 |     3 | medium   |
-| D13 | Ordinary removal retains floating coordinates indefinitely                                   | src/layout/floating.ts:455 (float.release)           |     1 |     3 | medium   |
-| D14 | Inner placements can draw above the floating layer                                           | src/layout/floating.ts:183 (rectOf)                  |     1 |     3 | medium   |
-| D15 | A filled floating item loses its original grab point during a drag                           | src/layout/floating.ts:213 (dragFill)                |     2 |     1 | medium   |
-| D16 | The grid resize calculation can withhold a seam from the pinned item that wins the collision | src/layout/grid-reach.ts:63 (spanReacher)            |     2 |     1 | medium   |
-| D17 | A rejected wrapped grid preview can replace the incumbent with the dragged item              | src/layout/forward.ts:230 (forwardPreview)           |     2 |     2 | medium   |
-| D18 | Fill snapping picks a pane that is hidden underneath another pane                            | src/layout/floating.ts:189 (paneAt)                  |     3 |     1 | medium   |
-| D19 | When floating strategies are nested, the inner strategy's drag handle stops working          | src/layout/floating.ts:382 (floatingStrategy.reduce) |     3 |     1 | low      |
+| id  | defect                                                                                                                         | where                                                        | first | codex | severity |
+|-----|--------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------|------:|------:|----------|
+| D1  | Largest-empty-rectangle search takes cubic time on staggered obstacles                                                         | src/layout/empty-rect.ts:52 (largestEmptyRect)               |     1 |     3 | medium   |
+| D2  | Floating wrapper drops the hover point before laying out its inner strategy                                                    | src/layout/floating.ts:301 (compose)                         |     1 |     3 | medium   |
+| D3  | A float dragged over an empty inner grid cell is also projected into the grid                                                  | src/layout/floating.ts:317 (compose)                         |     1 |     1 | medium   |
+| D4  | Corner mode can keep a float filling its previous zone                                                                         | src/layout/floating.ts:323 (compose)                         |     1 |     3 | medium   |
+| D5  | Floating strategy documentation puts the floating flag in the wrong bag                                                        | src/layout/floating.ts:272 (floatingStrategy)                |     1 |     1 | low      |
+| D6  | Forwarded dispatch reads the outermost state at every nesting level                                                            | src/layout/forward.ts:120 (forwardInner)                     |     1 |     1 | medium   |
+| D7  | Compact grids can leave available capacity empty after a collision                                                             | src/layout/grid-cells.ts:124 (compactCells)                  |     1 |     3 | medium   |
+| D8  | Same-grid cell preview changes the compacting tie-break order                                                                  | src/layout/grid-drop.ts:16 (projectGridDrop)                 |     1 |     3 | medium   |
+| D9  | A later celled sibling can block growth it loses to in the actual grid                                                         | src/layout/grid-reach.ts:112 (spanReacher)                   |     1 |     2 | medium   |
+| D10 | A flowed item's resize ceiling can make the item disappear                                                                     | src/layout/grid-reach.ts:228 (spanReacher)                   |     1 |     3 | medium   |
+| D11 | Uncapped flowed items can have a resize maximum below their current span                                                       | src/layout/grid-reach.ts:52 (spanReacher)                    |     1 |     3 | medium   |
+| D12 | A span resize can replace a visible sibling with a previously withheld sibling                                                 | src/layout/grid-reach.ts:134 (probeReach)                    |     1 |     3 | medium   |
+| D13 | Ordinary removal retains floating coordinates indefinitely                                                                     | src/layout/floating.ts:455 (float.release)                   |     1 |     3 | medium   |
+| D14 | Inner placements can draw above the floating layer                                                                             | src/layout/floating.ts:183 (rectOf)                          |     1 |     3 | medium   |
+| D15 | A filled floating item loses its original grab point during a drag                                                             | src/layout/floating.ts:213 (dragFill)                        |     2 |     1 | medium   |
+| D16 | The grid resize calculation can withhold a seam from the pinned item that wins the collision                                   | src/layout/grid-reach.ts:63 (spanReacher)                    |     2 |     1 | medium   |
+| D17 | A rejected wrapped grid preview can replace the incumbent with the dragged item                                                | src/layout/forward.ts:230 (forwardPreview)                   |     2 |     2 | medium   |
+| D18 | Fill snapping picks a pane that is hidden underneath another pane                                                              | src/layout/floating.ts:189 (paneAt)                          |     3 |     1 | medium   |
+| D19 | When floating strategies are nested, the inner strategy's drag handle stops working                                            | src/layout/floating.ts:382 (floatingStrategy.reduce)         |     3 |     1 | low      |
+| D20 | In a compact grid, an unpinned explicit cell can take the last slot before a pinned item gets it                               | src/layout/grid-cells.ts:84 (reserveCells)                   |     4 |     4 | medium   |
+| D21 | A flow pin whose span cannot fit leaves a capacity slot empty                                                                  | src/layout/grid-cells.ts:95 (reserveCells)                   |     4 |     2 | medium   |
+| D22 | Shrinking a span by one cell can evict a sibling even though the resize handle says the span fits                              | src/layout/grid-reach.ts:202 (spanReacher, reachOn)          |     4 |     4 | medium   |
+| D23 | A rejected drop through an assigned page wrapper leaves a page that holds only the ghost                                       | src/layout/forward.ts:324 (forwardPreview)                   |     4 |     2 | medium   |
+| D24 | Nested config writes within one forwarded dispatch overwrite earlier writes from the same dispatch                             | src/layout/forward.ts:183 (forwardInner, dispatchAffordance) |     4 |     2 | medium   |
+| D25 | Forwarded landing hooks receive IDs of children the wrapper keeps out of the inner layout                                      | src/layout/forward.ts:225 (forwardInner, land)               |     4 |     1 | medium   |
+| D26 | The pointer passed to the forwarded layout is not translated out of the outer coordinate system                                | src/layout/forward.ts:121 (forwardInner, event)              |     4 |     4 | medium   |
+| D27 | A sized floating arrival is drawn in a preview that reports it was never placed                                                | src/layout/floating.ts:351 (floatingStrategy, compose)       |     4 |     4 | medium   |
+| D28 | A keyboard nudge can move a filled panel into the pane opposite the nudge direction                                            | src/layout/floating.ts:238 (dragFill)                        |     4 |     1 | medium   |
+| D29 | A new floating panel whose ID collides with an Object prototype key (e.g. toString) gets invalid coordinates on its first drag | src/layout/floating.ts:457 (floatingStrategy, reduce)        |     4 |     2 | low      |
+| D30 | Floating layout does not report overflow when a panel is larger than the container                                             | src/layout/floating.ts:402 (floatingStrategy, compose)       |     4 |     2 | medium   |
+| D31 | Explicit cells can leave a pinned span with no room even though the pin fits when placed alone                                 | src/layout/grid-cells.ts:102 (reserveCells)                  |     5 |     1 | medium   |
+| D32 | A floating drop can be refused because of tiles whose capacity the floating drop never uses                                    | src/layout/floating.ts:429 (floatingStrategy)                |     5 |     2 | medium   |
+| D33 | The ranks floating layout assigns do not match the documented z values                                                         | src/layout/floating.ts:387 (floatingStrategy.compose)        |     5 |     1 | low      |
+| D34 | Under a perspective warp, forwarded reducers lose the geometry they need to invert their handles                               | src/layout/forward.ts:145 (forwardInner.reduce)              |     5 |     1 | medium   |
+| D35 | A direct cell preview can drop the arriving child's span                                                                       | src/layout/grid-drop.ts:19 (projectGridDrop)                 |     5 |     1 | low      |
+| D36 | A floating child whose ID is an inherited Object key skips its default anchor in compose                                       | src/layout/floating.ts:381 (compose)                         |     6 |     2 | low      |
+| D37 | A filled floating panel drifts away from its sticky pane when the container scrolls                                            | src/layout/floating.ts:381 (compose)                         |     6 |     1 | medium   |
+| D38 | Grid resize reach ignores columns the grid could add, so the reported maximum span is too low                                  | src/layout/grid-reach.ts:238 (spanReacher)                   |     6 |     1 | medium   |
+| D39 | Grid packing drops legacy span values from layout items that callers build themselves                                          | src/layout/grid-cells.ts:39 (clampSpan)                      |     6 |     1 | low      |
+| D40 | A float's first drag can fail to move it out of its seeded top-left corner                                                     | src/layout/floating.ts:499 (floatingStrategy reduce)         |     7 |     1 | medium   |

@@ -41,6 +41,50 @@
    "at": "2026-12-14T02:59:40.849Z",
    "matcher": "claude-opus-5-5",
    "findings": 14
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.8160286000000001,
+   "minutes": 3.30715,
+   "at": "2026-12-14T18:31:02.677Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.7490094,
+   "minutes": 4.20345,
+   "at": "2026-12-14T18:35:15.137Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.5812836,
+   "minutes": 2.8434833333333334,
+   "at": "2026-12-14T18:38:06.045Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.526756,
+   "minutes": 2.4072833333333334,
+   "at": "2026-12-14T18:40:31.086Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -213,6 +257,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_1",
+    "id": "D21"
    }
   },
   {
@@ -242,6 +290,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_1",
+    "id": "D22"
    }
   },
   {
@@ -266,6 +318,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D28"
    }
   },
   {
@@ -292,6 +348,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D29"
    }
   },
   {
@@ -318,6 +378,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D30"
    }
   },
   {
@@ -344,6 +408,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D31"
    }
   },
   {
@@ -444,6 +512,10 @@
     "codex": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D32"
    }
   },
   {
@@ -510,9 +582,510 @@
      3
     ]
    }
+  },
+  {
+   "id": "D20",
+   "claim": "In a compact grid, an unpinned explicit cell can take the last slot before a pinned item gets it",
+   "where": "src/layout/grid-cells.ts:84 (reserveCells)",
+   "severity": "medium",
+   "scenario": "Set cols: 2, maxItems: 1 and compact: 'up'. Put a pinned pane at cell (1,1) and an unpinned pane at (0,0). The compact pass sorts by cell coordinates and fills the sole slot with the unpinned pane. The pinned pane should win the capacity decision, then compact into row zero.",
+   "size": "function",
+   "cause": "gravity order doubles as admission priority",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7
+    ]
+   },
+   "movedTo": {
+    "area": "layout.grid_1",
+    "id": "D23"
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "A flow pin whose span cannot fit leaves a capacity slot empty",
+   "where": "src/layout/grid-cells.ts:95 (reserveCells)",
+   "severity": "medium",
+   "scenario": "Use rows: 2, maxItems: 2 and cell: { w: 100 } in a 200px-wide viewport. Add two explicit one-cell panes at (0,0) and (1,1), then a pinned flowing pane spanning 2×2. The first explicit pane is reserved and the second skipped to leave a slot for the pin. The pin cannot fit around the first pane, and the skipped explicit pane is never reconsidered, leaving only one pane on a grid that can show both explicit panes.",
+   "size": "function",
+   "cause": "capacity reserved for an unsuccessful pin is never reclaimed",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     7
+    ]
+   },
+   "movedTo": {
+    "area": "layout.grid_1",
+    "id": "D24"
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Shrinking a span by one cell can evict a sibling even though the resize handle says the span fits",
+   "where": "src/layout/grid-reach.ts:202 (spanReacher, reachOn)",
+   "severity": "medium",
+   "scenario": "In a resizable grid with cols: 4 and maxRows: 2, reserve (1,0) and a two-column block at (2,1). The first flowing pane spans two columns and lands at (2,0). The next spans two rows and lands at (0,0). Shrink the first flowing pane to one column with the resize handle. It moves to (0,0), and the two-row pane becomes unplaced. The fast reach reports a ceiling and dispatch permits any value below it, although reaching a smaller span can move the pane into a different slot.",
+   "fix": [
+    "src/layout/grid/resize.ts"
+   ],
+   "size": "design",
+   "cause": "a nonmonotone set of legal spans is represented as a continuous range",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7
+    ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D33"
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "A rejected drop through an assigned page wrapper leaves a page that holds only the ghost",
+   "where": "src/layout/forward.ts:324 (forwardPreview)",
+   "severity": "medium",
+   "scenario": "Use pageStrategy(gridStrategy) in assigned mode on page zero, with bar: 20, one incumbent and inner maxItems: 1. Preview a newcomer carrying placement.page: 3 from another container. The wrapper splices it into the draft, so pagination creates four pages and moves the newcomer onto page zero. Grid's fast path rejects it and removes it from grid placements, but the wrapper still returns the extra page controls and the newcomer's page channel. A rejected preview should show the incumbent page result.",
+   "size": "function",
+   "cause": "rejection only restores the inner input after the wrapper has projected its own output",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Nested config writes within one forwarded dispatch overwrite earlier writes from the same dispatch",
+   "where": "src/layout/forward.ts:183 (forwardInner, dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "An inner strategy with one handle that updates two independent config keys in two updateContainerConfig calls works by itself. Wrap it in floatingStrategy with config.inner. Both writes merge into the same old inner config passed into the event, so the second write reinstates the old value of the first key. Both updates should survive.",
+   "size": "function",
+   "cause": "nested merge patches use the dispatch-time config snapshot",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Forwarded landing hooks receive IDs of children the wrapper keeps out of the inner layout",
+   "where": "src/layout/forward.ts:225 (forwardInner, land)",
+   "severity": "medium",
+   "scenario": "Wrap an assigned pageStrategy in floatingStrategy and move an item marked floating into it. The floating wrapper never hands it to the page layout, but pageStrategy.land still writes the currently shown page into the item's placement, replacing any page it carried. The landing hook should only receive arrivals that enter the strategy it serves.",
+   "fix": [
+    "src/layout/floating.ts"
+   ],
+   "size": "function",
+   "cause": "item filtering leaves the separate arrivals list untouched",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "The pointer passed to the forwarded layout is not translated out of the outer coordinate system",
+   "where": "src/layout/forward.ts:121 (forwardInner, event)",
+   "severity": "medium",
+   "scenario": "Wrap floatingStrategy around a pointer-sensitive inner layout, then wrap floating in pageStrategy with a 40px top bar. Layout sends a pointer at y=90 to floating as y=50. When the floating item is dragged, forwarding adjusts payload.point but leaves layoutPointer at y=90. Floating uses that value to recompute the pane geometry and can snap to a pane different from the one it just rendered.",
+   "size": "function",
+   "cause": "event translation omits the separate pointer used for layout",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "A sized floating arrival is drawn in a preview that reports it was never placed",
+   "where": "src/layout/floating.ts:351 (floatingStrategy, compose)",
+   "severity": "medium",
+   "scenario": "Preview a cross-container drop of a panel with floating: true and a preferred size onto floatingStrategy(gridStrategy). The panel is spliced into the floating layer and gets its rect and affordance. The wrapper strips preview from the tiled layout and never sets isPreview for its own placement, so the host sees accepted: false and omits the arriving panel's preview slot.",
+   "size": "function",
+   "cause": "only the tiled strategy can acknowledge the preview",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6,
+     7
+    ]
+   },
+   "fix": [
+    "src/layout/forward.ts"
+   ]
+  },
+  {
+   "id": "D28",
+   "claim": "A keyboard nudge can move a filled panel into the pane opposite the nudge direction",
+   "where": "src/layout/floating.ts:238 (dragFill)",
+   "severity": "medium",
+   "scenario": "In a 400px container with two 200px tiled panes, drag a 100px floating panel into the right pane with the pointer at x=201 and grabRatio.x=0.9. Its saved free center is x=161 but its shown center is x=300. A small Right arrow nudge hit-tests starting at the saved center and fills the left pane. Keyboard movement should resolve the destination from the panel's displayed position.",
+   "size": "function",
+   "cause": "keyboard pane lookup uses the hidden free rect",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A new floating panel whose ID collides with an Object prototype key (e.g. toString) gets invalid coordinates on its first drag",
+   "where": "src/layout/floating.ts:457 (floatingStrategy, reduce)",
+   "severity": "low",
+   "scenario": "Move any floating panel to persist the container state, then add a sized panel with the valid ID asNodeId('toString'). There is no own state entry for it, but reading the record returns Object.prototype.toString, bypassing the seed. A first drag adds the delta to missing x/y and writes NaN, leaving the panel without usable coordinates. New arrivals should start from the configured default anchor.",
+   "size": "function",
+   "cause": "string-keyed state lookup accepts inherited properties",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Floating layout does not report overflow when a panel is larger than the container",
+   "where": "src/layout/floating.ts:402 (floatingStrategy, compose)",
+   "severity": "medium",
+   "scenario": "Lay out a standalone floating panel with preferred size 600×200 in a 400×300 viewport. It starts at x=0 and extends 200px past the right edge, but the result has no overflow. A caller consuming LayoutResult.overflow should receive the extent of the placed content.",
+   "size": "function",
+   "cause": "the wrapper returns only the tiled layer's overflow",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Explicit cells can leave a pinned span with no room even though the pin fits when placed alone",
+   "where": "src/layout/grid-cells.ts:102 (reserveCells)",
+   "severity": "medium",
+   "scenario": "In a grid capped at two columns and one row, put an unpinned explicit 1×1 item at (0,0) and add a pinned flowing child spanning both columns. The explicit cell is reserved first despite pin priority, leaving the pinned child unplaced. Reserving capacity for the pin must account for the actual cells its span needs.",
+   "size": "design",
+   "cause": "pin priority reserves item count without reserving space for spans",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "layout.grid_1",
+    "id": "D25"
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A floating drop can be refused because of tiles whose capacity the floating drop never uses",
+   "where": "src/layout/floating.ts:429 (floatingStrategy)",
+   "severity": "medium",
+   "scenario": "Mount `floatingStrategy(gridStrategy)` with `inner.maxItems: 1` and two tiled children declared by the host, so one is already unplaced. Drag a sized child marked `floating: true` from elsewhere. The forwarded acceptance check removes the floating source, then rejects because the two incumbent tiles exceed the cap. The incoming floater consumes no grid slot and should be accepted by the floating strategy.",
+   "size": "function",
+   "cause": "floating sources still go through the inner capacity decision",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    7
+   ],
+   "sources": {
+    "codex": [
+     5,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "The ranks floating layout assigns do not match the documented z values",
+   "where": "src/layout/floating.ts:387 (floatingStrategy.compose)",
+   "severity": "low",
+   "scenario": "Lay out two normal floating children over a grid. Both have the documented normal layer, but the second reports `z: 2`, which the README describes as the start of the top layer. A custom host drawing the documented layers by numeric z will classify that normal child as top-layer. The concepts guide also gives normal floating children a different fixed z from the README.",
+   "fix": [
+    "README.md",
+    "docs/concepts.md"
+   ],
+   "size": "line",
+   "cause": "documentation still describes fixed ranks after ranks became per-child",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Under a perspective warp, forwarded reducers lose the geometry they need to invert their handles",
+   "where": "src/layout/forward.ts:145 (forwardInner.reduce)",
+   "severity": "medium",
+   "scenario": "Use a perspective `tilt` pass over a floating strategy with fill snapping. The drag handle is projected using the affine transform of its displayed rectangle. Unlike dispatch forwarding, reducer forwarding never supplies the drawn affordance to the event transform. The inverse therefore uses the general perspective transform, so a pointer on the projected handle can resolve to the wrong local position and select the wrong fill target near a boundary.",
+   "fix": [
+    "src/container-host/strategy-calls.ts",
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "reduce forwarding omits the affordance and its projection frames",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A direct cell preview can drop the arriving child's span",
+   "where": "src/layout/grid-drop.ts:19 (projectGridDrop)",
+   "severity": "low",
+   "scenario": "Call the public grid layout with an empty incumbent list and a `preview` for cell (0,0) whose `insertItem` spans two columns, in a three-column grid. The no-ghost branch constructs a 1×1 placeholder and discards the provided span. The direct layout preview should place the same two-column item as the fast preview path.",
+   "fix": [
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "the missing-ghost fallback ignores the preview's incoming layout data",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "layout.grid_1",
+    "id": "D26"
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A floating child whose ID is an inherited Object key skips its default anchor in compose",
+   "where": "src/layout/floating.ts:381 (compose)",
+   "severity": "low",
+   "scenario": "After dragging one panel so the host has saved floating state, register and show a new floating panel with asNodeId('constructor') and a preferred size. State lookup returns the inherited Object constructor, bypassing seed. Its undefined anchor resolves as bottom-right instead of the default bottom-left. On the first corner drag, the stale-position checks compare against undefined coordinates, so the new position becomes NaN.",
+   "size": "function",
+   "cause": "unchecked prototype lookup for child IDs",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "A filled floating panel drifts away from its sticky pane when the container scrolls",
+   "where": "src/layout/floating.ts:381 (compose)",
+   "severity": "medium",
+   "scenario": "Wrap a scrollable grid with a sticky heading row and drag a floating panel onto a heading with snap: 'fill'. Scroll the container. The heading stays at the top, but the floating panel and its drag handle scroll away because neither inherits the pane's sticky inset. The panel should continue to fill the bound pane.",
+   "size": "function",
+   "cause": "pane binding copies the layout rectangle but drops its sticky inset",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Grid resize reach ignores columns the grid could add, so the reported maximum span is too low",
+   "where": "src/layout/grid-reach.ts:238 (spanReacher)",
+   "severity": "medium",
+   "scenario": "Use rows: 1, maxCols: 4 and resizable: true with two one-cell children. The grid starts at two columns and reach reports a width ceiling of 1 for each child, suppressing both horizontal handles. Setting either span to 2 through placement produces three columns with both children still placed, and span 3 fits in four columns.",
+   "fix": [
+    "src/layout/grid/resize.ts"
+   ],
+   "size": "design",
+   "cause": "reach probes freeze the current width of an auto-growing grid",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   },
+   "movedTo": {
+    "area": "layout.grid_2",
+    "id": "D34"
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Grid packing drops legacy span values from layout items that callers build themselves",
+   "where": "src/layout/grid-cells.ts:39 (clampSpan)",
+   "severity": "low",
+   "scenario": "A headless caller that still builds items using deprecated LayoutItem.meta passes { id: 'wide', meta: { span: { cols: 2 } } } to a three-column grid. Grid places a one-column pane, even though the shared placementOf convention reads this legacy bag and grid's resize writer uses that convention. Moving the same bag to placement restores the second column.",
+   "fix": [
+    "src/layout/grid/dims.ts"
+   ],
+   "size": "function",
+   "cause": "direct placement reads skip the legacy alias",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   },
+   "movedTo": {
+    "area": "layout.grid_1",
+    "id": "D27"
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "A float's first drag can fail to move it out of its seeded top-left corner",
+   "where": "src/layout/floating.ts:499 (floatingStrategy reduce)",
+   "severity": "medium",
+   "scenario": "Float a sized panel with `defaultAnchor: 'top-left'` and the default 12px inset and snap threshold. Its first horizontal drag event moves 13px right → the saved seed (0,0) is considered close enough to the displayed origin (12,12), so the candidate is (13,0) and snaps back to (12,12). Applying the drag to the displayed origin gives (25,12), outside the snap threshold.",
+   "size": "function",
+   "cause": "distance heuristic conflates seeded anchors with accumulated drag positions",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
- "lines": 1298
+ "lines": 1298,
+ "reviewAt": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+ "fixMoves": [
+  {
+   "run": 21,
+   "after": 3,
+   "from": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "to": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+   "changed": true
+  }
+ ]
 }
