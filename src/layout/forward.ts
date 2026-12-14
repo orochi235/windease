@@ -131,12 +131,16 @@ export function forwardInner<TState, TInner>(
     view.point?.(p, ctx) ?? p;
   const event = (e: LayoutEvent, ctx: ViewContext<TState> & { container: Size }) => {
     if (view.event) return view.event(e, ctx);
-    const at = e.payload.point;
+    const { point: at, rawPoint } = e.payload;
     const pointer = e.layoutPointer;
-    if (!view.point || (!at && !pointer)) return e;
+    if (!view.point || (!at && !rawPoint && !pointer)) return e;
     return {
       ...e,
-      ...(at ? { payload: { ...e.payload, point: point(at, ctx) } } : {}),
+      payload: {
+        ...e.payload,
+        ...(at ? { point: point(at, ctx) } : {}),
+        ...(rawPoint ? { rawPoint: point(rawPoint, ctx) } : {}),
+      },
       ...(pointer ? { layoutPointer: point(pointer, ctx) } : {}),
     };
   };
@@ -332,33 +336,6 @@ export function forwardPreview<TState, TInner>(
 ): Partial<Pick<LayoutStrategy<TState, string, unknown>, 'getDropPreview'>> {
   const fast = inner?.getDropPreview;
   if (!inner || !fast) return {};
-  const run: RunInner<TInner> = (input) => {
-    const { preview } = input;
-    const at = preview ? input.items.findIndex((i) => i.id === preview.insertId) : -1;
-    // A wrapper has already spliced an incoming child into its draft.
-    // The inner fast path expects the incumbent children and the candidate
-    // separately, so a rejection can lay out the incumbent grid.
-    const incoming = at >= 0 && preview?.reorder === false ? input.items[at] : undefined;
-    const answer =
-      preview && at >= 0
-        ? fast.call(inner, {
-            items: incoming ? input.items.filter((_, index) => index !== at) : input.items,
-            container: input.container,
-            options: input.options,
-            state: input.state,
-            insertId: preview.insertId,
-            insertIndex: at,
-            cursor: preview.cursor,
-            ...(incoming ? { insertItem: incoming } : {}),
-            ...(preview.cell ? { cell: preview.cell } : {}),
-            ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
-            ...(input.pointer ? { pointer: input.pointer } : {}),
-          })
-        : null;
-    if (!answer) return inner.layout(input);
-    const { accepted, affordances = [], ...rest } = answer;
-    return { ...rest, affordances, isPreview: accepted };
-  };
   return {
     getDropPreview(input) {
       const preview: LayoutPreview = {
@@ -375,6 +352,39 @@ export function forwardPreview<TState, TInner>(
         state: input.state ?? seed(input.items, input.options),
         options: input.options,
         ...(input.pointer ? { pointer: input.pointer } : {}),
+      };
+      const order = new Map(current.items.map((item, index) => [item.id, index]));
+      const run: RunInner<TInner> = (input) => {
+        const { preview } = input;
+        const at = preview ? input.items.findIndex((i) => i.id === preview.insertId) : -1;
+        // A wrapper has already spliced an incoming child into its draft.
+        // The inner fast path expects the incumbent children and the candidate
+        // separately, so a rejection can lay out the incumbent grid. An
+        // incumbent keeps its current order even though its preview slot moved.
+        const incoming = at >= 0 && preview?.reorder === false ? input.items[at] : undefined;
+        const answer =
+          preview && at >= 0
+            ? fast.call(inner, {
+                items: incoming
+                  ? input.items.filter((_, index) => index !== at)
+                  : [...input.items].sort(
+                      (a, b) => (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size),
+                    ),
+                container: input.container,
+                options: input.options,
+                state: input.state,
+                insertId: preview.insertId,
+                insertIndex: at,
+                cursor: preview.cursor,
+                ...(incoming ? { insertItem: incoming } : {}),
+                ...(preview.cell ? { cell: preview.cell } : {}),
+                ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
+                ...(input.pointer ? { pointer: input.pointer } : {}),
+              })
+            : null;
+        if (!answer) return inner.layout(input);
+        const { accepted, affordances = [], ...rest } = answer;
+        return { ...rest, affordances, isPreview: accepted };
       };
       const draft = compose(
         { ...current, items: withPreviewItem(current.items, preview), preview },

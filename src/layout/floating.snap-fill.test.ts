@@ -49,6 +49,34 @@ const layout = (
 ) => s.layout({ items, container: c, state: st, options });
 
 describe("floating snap: 'fill'", () => {
+  it('targets the displayed row when dragging off a scrolled sticky pane', () => {
+    const floating = floatingStrategy({
+      name: 'sticky-rows',
+      layout: () => ({
+        placements: new Map([
+          ['sticky', { x: 0, y: 0, w: 200, h: 50, z: 2 }],
+          ['offscreen', { x: 0, y: 50, w: 200, h: 50, z: 0 }],
+          ['behind', { x: 0, y: 100, w: 200, h: 50, z: 0 }],
+          ['next', { x: 0, y: 150, w: 200, h: 50, z: 0 }],
+        ]),
+        sticky: new Map([['sticky', { y: 0 }]]),
+        affordances: [],
+      }),
+    });
+    const st = state({ x: 0, y: 0, anchor: null, fill: 'sticky' });
+    const move = (y: number) => ({
+      ...drag(0, 10, { x: 50, y: y - 100 }),
+      payload: { dy: 10, point: { x: 50, y: y - 100 }, rawPoint: { x: 50, y } },
+    });
+    const reduceAt = (st: FloatingState<undefined>, y: number) =>
+      floating.reduce?.(st, move(y), { items, container, options: fill });
+
+    const stillSticky = reduceAt(st, 140);
+    expect(stillSticky?.at.win?.fill).toBe('sticky');
+    const filledNext = reduceAt(stillSticky!, 160);
+    expect(filledNext?.at.win?.fill).toBe('next');
+  });
+
   it('uses free coordinates after switching from a saved corner', () => {
     const st = state({ x: 23, y: 37, anchor: 'bottom-right' });
     const larger = { w: 600, h: 500 };

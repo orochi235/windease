@@ -11,6 +11,34 @@ import { pageStrategy } from './page.js';
 import { stripStrategy } from './strip/index.js';
 import { swell, tilt, warp } from './warp.js';
 
+it('gives an index-aware fast preview the incumbent order after warp composition', () => {
+  const inner: LayoutStrategy<void, string> = {
+    name: 'index-aware',
+    layout: () => ({ placements: new Map(), affordances: [] }),
+    getDropPreview({ items, insertId, insertIndex }) {
+      expect(items.map((item) => item.id)).toEqual(['a', 'b', 'c']);
+      expect(insertIndex).toBe(2);
+      return {
+        placements: new Map(),
+        accepted: items.findIndex((item) => item.id === insertId) !== insertIndex,
+      };
+    },
+  };
+  const strategy = warp(inner, [tilt()]);
+  const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const preview = strategy.getDropPreview?.({
+    items,
+    container: { w: 300, h: 100 },
+    options: {},
+    cursor: { x: 250, y: 30 },
+    insertId: 'a',
+    insertIndex: 2,
+  });
+
+  expect(preview?.accepted).toBe(true);
+  expect(items.map((item) => item.id)).toEqual(['a', 'b', 'c']);
+});
+
 it('keeps the incumbent when a wrapped grid rejects an inserted preview', () => {
   const strategy = floatingStrategy(gridStrategy);
   const rejected = strategy.getDropPreview?.({

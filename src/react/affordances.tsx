@@ -219,11 +219,16 @@ export function AffordanceLayer({
                   dispatch(event, ...rest);
                   return;
                 }
-                const { x, y } = event.payload.point;
+                const point = event.payload.point;
+                const { x, y } = point;
                 dispatch(
                   {
                     ...event,
-                    payload: { ...event.payload, point: { x: x - offsetX, y: y - offsetY } },
+                    payload: {
+                      ...event.payload,
+                      rawPoint: event.payload.rawPoint ?? point,
+                      point: { x: x - offsetX, y: y - offsetY },
+                    },
                   },
                   ...rest,
                 );

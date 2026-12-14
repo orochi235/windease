@@ -727,13 +727,17 @@ function invertEvent(
   frames?: Rect[],
   affordance?: Affordance,
 ): LayoutEvent {
-  const { point, dx, dy, grabOffset } = event.payload;
+  const { point, rawPoint, dx, dy, grabOffset } = event.payload;
   const at: PassArgs = { ...args, pointer: args.pointer ?? event.layoutPointer };
   const innerPointer = pointersFor(passes, at.pointer, at)[0];
   const forwarded = innerPointer ? { ...event, layoutPointer: innerPointer } : event;
   if (!point) return forwarded;
   const to = invertPoint(passes, point, at, frames, affordance);
-  const payload: LayoutEvent['payload'] = { ...event.payload, point: to };
+  const payload: LayoutEvent['payload'] = {
+    ...event.payload,
+    point: to,
+    ...(rawPoint ? { rawPoint: invertPoint(passes, rawPoint, at) } : {}),
+  };
   if (grabOffset) {
     const center = invertPoint(
       passes,
