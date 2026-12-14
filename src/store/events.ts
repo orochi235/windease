@@ -121,11 +121,14 @@ export interface StoreEvents {
 
 /** Track synchronous observer activity without changing the emitter's public interface. */
 export class StoreEmitter extends TypedEmitter<StoreEvents> {
-  constructor(private readonly core: StoreCore) {
+  readonly #core: StoreCore;
+
+  constructor(core: StoreCore) {
     super();
+    this.#core = core;
   }
 
   override emit<K extends keyof StoreEvents>(event: K, payload: StoreEvents[K]): void {
-    runStoreCallback(this.core, () => super.emit(event, payload));
+    runStoreCallback(this.#core, () => super.emit(event, payload));
   }
 }
