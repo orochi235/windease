@@ -1,0 +1,122 @@
+{
+ "run": 105,
+ "areas": [
+  {
+   "area": "core.split-snapshot",
+   "ledgerCommit": "47810625ac05fef20515efa92473d53c0495aa56",
+   "size": 6,
+   "batches": [
+    {
+     "n": 1,
+     "on": "969181d067caa69cb6b713f20f014d8d5827cd22",
+     "defects": [
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/split.ts",
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/store/store.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] (scour): fixed f7044c5082 (guided)",
+       "sha": "f7044c5082"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] (scour): fixed f7044c5082 (guided)",
+       "sha": "f7044c5082"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] (scour): fixed f7044c5082 (guided)",
+       "sha": "f7044c5082"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] (scour): fixed f7044c5082 (guided)",
+       "sha": "f7044c5082"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] (scour): fixed f7044c5082 (guided)",
+       "sha": "f7044c5082"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] (scour): fixed f7044c5082 (guided)",
+       "sha": "f7044c5082"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour105-core.split-snapshot-b1",
+     "verify": {
+      "ok": true,
+      "files": 5,
+      "testFiles": {
+       "failed": 0,
+       "passed": 169,
+       "total": 169
+      },
+      "tip": "f7044c5082b01d0f9625bae31effd82403af22b8"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 3.290966666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "969181d067caa69cb6b713f20f014d8d5827cd22",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:44:11.496Z"
+}

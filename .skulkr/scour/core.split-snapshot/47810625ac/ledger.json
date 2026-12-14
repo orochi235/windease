@@ -72,6 +72,28 @@
    "at": "2026-12-14T18:59:38.349Z",
    "matcher": "claude-opus-5-5",
    "findings": 15
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4336772,
+   "minutes": 2.5159166666666666,
+   "at": "2026-12-14T20:41:17.120Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.47119710000000004,
+   "minutes": 2.5677833333333333,
+   "at": "2026-12-14T20:43:52.182Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
   }
  ],
  "defects": [
@@ -139,14 +161,16 @@
     1,
     2,
     3,
-    6
+    6,
+    8
    ],
    "sources": {
     "codex": [
      1,
      2,
      3,
-     6
+     6,
+     8
     ]
    },
    "fix": [
@@ -264,7 +288,8 @@
     2,
     3,
     5,
-    6
+    6,
+    7
    ],
    "sources": {
     "codex": [
@@ -272,7 +297,8 @@
      2,
      3,
      5,
-     6
+     6,
+     7
     ]
    }
   },
@@ -446,7 +472,9 @@
     3,
     4,
     5,
-    6
+    6,
+    7,
+    8
    ],
    "sources": {
     "codex": [
@@ -454,7 +482,9 @@
      3,
      4,
      5,
-     6
+     6,
+     7,
+     8
     ]
    }
   },
@@ -664,7 +694,8 @@
    "scenario": "Split into three grid panes with config { cols: 2, maxItems: 2 }, 100×100 available, and a 20×20 minimum. Tiling reports two columns and one row, and gridShortfall passes, even though the third pane has no cell. The strict operation should refuse before registering panes.",
    "fix": [
     "src/layout/grid/tiling.ts",
-    "src/split.ts"
+    "src/split.ts",
+    "src/layout/grid/geometry.ts"
    ],
    "size": "function",
    "cause": "fit checks dimensions but ignores failed cell reservations",
@@ -673,13 +704,17 @@
    "sightings": [
     4,
     5,
-    6
+    6,
+    7,
+    8
    ],
    "sources": {
     "codex": [
      4,
      5,
-     6
+     6,
+     7,
+     8
     ]
    }
   },
@@ -794,12 +829,14 @@
    "firstOccasion": 5,
    "sightings": [
     5,
-    6
+    6,
+    7
    ],
    "sources": {
     "codex": [
      5,
-     6
+     6,
+     7
     ]
    },
    "fix": [
@@ -952,11 +989,153 @@
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6
+    6,
+    7,
+    8
    ],
    "sources": {
     "codex": [
-     6
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "A strict split can set the original pane's minimum above its existing maximum, leaving contradictory size hints",
+   "where": "src/split.ts:507 (splitNode)",
+   "severity": "medium",
+   "scenario": "Strict-wrap a pane whose maxSize.w is 120 with strict.minSize.w 200 and a 500px-wide x slot. The split accepts and persists a 200px minimum, but strip's sizing still caps that original pane at 120px. The operation should refuse if the required floor cannot be honored.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "admission raises the minimum without checking the existing ceiling",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Flattening a strict split into a zoomed strip creates a new pane that never gets placed",
+   "where": "src/split.ts:450 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "Split the zoomed visible child of an x strip along x, with room for both floors. The same-axis branch accepts and adds a sibling, but leaves the original child zoomed. Strip layout bypasses the row and puts the new pane in unplaced even though its strict floor is positive.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "strict admission assumes a row despite the active zoom override",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Splitting can automatically dissolve a group out of a grandparent whose arrange lock should prevent it",
+   "where": "src/split.ts:506 (splitNode)",
+   "severity": "medium",
+   "scenario": "An arrange-locked root contains an autoUnsplit group with one child. Split the child across the group's strip axis to wrap it. The child moves out of the group, leaving its replacement as the sole child. Automatic unsplit then removes the group and lifts the wrapper directly into the locked root because split has suspended all locks, including the arrange guard that would reject automatic unsplit.",
+   "fix": [
+    "src/split.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "global lock suspension extends to automatic restructuring of an ancestor",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Strict two-axis splits with fill disabled can build zero-width columns and still pass the check",
+   "where": "src/split.ts:391 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "Wrap a pane with direction 'both', into [2, 2], config.fill false and strict.minSize 40×40 in a 300×200 slot. Admission checks that both columns have room for 40px, but buildColumns gives the column groups no hints. With fill false and no defaultItemSize the outer strip gives both columns zero width, so every pane renders below its width floor.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "nested fit assumes column widths the outer strip is configured not to allocate",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A both-direction split accepts an empty outer group ID during validation and then throws while wrapping",
+   "where": "src/split.ts:113 (validateSplit), src/split.ts:558 (applyWrap)",
+   "severity": "low",
+   "scenario": "An app uses a text field for the outer group ID and brands its initially empty value with `asNodeId('')`. Supply it as the first of three otherwise unique group IDs for a 2×2 wrap with a strict minimum. Validation accepts it and the transaction raises the target's minimum hints, then throws on the empty ID. The tightened hints survive the failed split.",
+   "size": "line",
+   "cause": "both-direction validation checks group count but wrap also checks outer ID truthiness",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A split rejected from a move listener has already changed the target's size hints",
+   "where": "src/split.ts:507 (splitNode)",
+   "severity": "medium",
+   "scenario": "A synchronous `node.moved` listener tries to split a different visible pane with strict minimum hints, and catches the store's structural reentrancy error to defer it. The original pane's hints have already changed by the time registration throws, so the enclosing move can publish or record changes from the rejected split.",
+   "fix": [
+    "src/store/store.ts"
+   ],
+   "size": "line",
+   "cause": "structural callback guard runs at registration after the hints write",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
     ]
    }
   }
@@ -964,13 +1143,20 @@
  "target": 1600,
  "parent": "core",
  "lines": 1531,
- "reviewAt": "beeccba3bbd0202985adae715c593299ed34b6c7",
+ "reviewAt": "969181d067caa69cb6b713f20f014d8d5827cd22",
  "fixMoves": [
   {
    "run": 13,
    "after": 3,
    "from": "47810625ac05fef20515efa92473d53c0495aa56",
    "to": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+   "changed": true
+  },
+  {
+   "run": 64,
+   "after": 6,
+   "from": "beeccba3bbd0202985adae715c593299ed34b6c7",
+   "to": "ae5146bb5d230424aa5087cf32a5926a2023b637",
    "changed": true
   }
  ],
@@ -991,6 +1177,24 @@
    "after": 6,
    "from": "beeccba3bbd0202985adae715c593299ed34b6c7",
    "to": "beeccba3bbd0202985adae715c593299ed34b6c7",
+   "changed": false
+  },
+  {
+   "id": "D3",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "ae5146bb5d230424aa5087cf32a5926a2023b637",
+   "to": "969181d067caa69cb6b713f20f014d8d5827cd22",
+   "changed": false
+  },
+  {
+   "id": "D25",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "969181d067caa69cb6b713f20f014d8d5827cd22",
+   "to": "969181d067caa69cb6b713f20f014d8d5827cd22",
    "changed": false
   }
  ]
