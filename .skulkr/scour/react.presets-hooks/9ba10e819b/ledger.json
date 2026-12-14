@@ -95,6 +95,39 @@
    "at": "2026-12-14T19:24:10.898Z",
    "matcher": "claude-opus-5-5",
    "findings": 14
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.3414177,
+   "minutes": 1.4997333333333334,
+   "at": "2026-12-14T20:20:29.878Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.37998659999999995,
+   "minutes": 2.0052666666666665,
+   "at": "2026-12-14T20:22:30.518Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3270668,
+   "minutes": 1.64235,
+   "at": "2026-12-14T20:24:09.819Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -1700,12 +1733,191 @@
     "area": "react.presets",
     "id": "D93"
    }
+  },
+  {
+   "id": "D65",
+   "claim": "Cancelling a cross-container drag preview can erase the dragged pane's published focus geometry",
+   "where": "src/react/focus/usePublishGeometry.ts:219 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Drag a pane from one store-driven Container over another Container that previews its insertion, then cancel. The target publishes a rect for the same ID and overwrites the source rect. If the source's effect runs first on cancel, it sees the ID in the registry and reuses its cached rect without writing it back. The target then removes its preview rect. The pane is back at its original location but is missing from keyboard navigation until its source publishes again.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/panel/PanelShell.tsx"
+   ],
+   "size": "function",
+   "cause": "prospective placement shares the live pane's registry key",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Geometry deduplication by sameOrigin can skip a republish, leaving a pane on the wrong side of the keyboard navigation cutoff",
+   "where": "src/react/focus/usePublishGeometry.ts:35 (sameOrigin)",
+   "severity": "low",
+   "scenario": "Drag a split or strip seam so a pane shrinks from 1.2 screen pixels wide to 0.8 while the other dimensions and origin stay fixed. The 0.5-pixel equality tolerance keeps the old rect even though the new width crosses the 1-pixel cutoff in hasNavigableRect. Tab navigation still includes the pane. Reversing the resize can leave the expanded pane out of the tab ring.",
+   "size": "line",
+   "cause": "approximate geometry equality ignores the navigability cutoff",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "A root moved by another component without being resized can keep stale published coordinates indefinitely",
+   "where": "src/react/focus/usePublishGeometry.ts:114 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Put two fixed-size workspace roots side by side and open an in-flow sidebar whose own component holds its open state. The sidebar moves one root while leaving its width and height unchanged. The root and its children can retain their old coordinates because the root component does not commit, the resize observer has no size change, and no scroll or window resize occurs. Directional focus still scores the children at their old positions.",
+   "fix": [
+    "src/react/focus/useGeometrySource.ts",
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "design",
+   "cause": "root position refresh depends on its own React commit or a size or viewport event",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "A content-sized panel is not re-measured and keeps its old height when only the shell padding changes",
+   "where": "src/react/measure.tsx:32 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "Render a Panel in a vertical strip with hints.sizing.h set to 'content' and a fixed-height child. Toggle the Panel's vertical padding from 2px to 12px without changing the child or its width. The adapter adds the shell padding when the inner measurement box reports a resize, but that box keeps the same dimensions and the effect stays bound to the same observer. The strip keeps reserving the old height until something resizes the inner box.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "natural size includes shell metrics but observes only the inner box",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "Placed descendants keep stale published focus coordinates when a nested scroll container (not the window) scrolls and moves their container, because the root only re-measures on its own viewport and resize events",
+   "where": "src/react/focus/usePublishGeometry.ts:121 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Mount a placed Zone inside a host-owned overflow div within another Zone, with no `scrollRef` on either Zone. Scroll the inner div. The outer Zone's border box stays still, and the inner Zone has no scroll observer because it is a member. No store update is needed to scroll, so the inner Zone's published child rectangles can stay at their previous document positions. Keyboard navigation refreshes flow geometry only and can score these children at the stale positions.",
+   "fix": [
+    "src/react/focus/useGeometrySource.ts",
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "design",
+   "cause": "viewport invalidation is limited to root border-box changes",
+   "confidence": "likely",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Rounding published geometry can change which pane an arrow key selects",
+   "where": "src/react/focus/usePublishGeometry.ts:219 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "Two rightward candidates lie 100px from the focused pane and are vertically aligned with it. The first candidate in store order moves 0.4px farther right when a fractional layout recalculates, while the second stays put. The publisher retains the first candidate's old rect because the movement is within its 0.5px tolerance. ArrowRight still picks the first candidate on the stale tie even though the second is now closer. The minimum navigable size does not apply to the resolver's distance comparisons.",
+   "size": "line",
+   "cause": "coordinate tolerance applied before exact distance comparisons",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "A responsive border change on a root does not trigger re-measurement, leaving its children's published coordinates stale",
+   "where": "src/react/focus/usePublishGeometry.ts:102 (measureRoot)",
+   "severity": "low",
+   "scenario": "Give a fixed-size root Zone a 16px right border at one viewport breakpoint and a 16px left border at another. Keep the Zone's page position and dimensions fixed. Resizing the window across the breakpoint moves every absolute child 16px right, but the resize listener sees the same root border box and returns before invalidating the child projection. With no React update, the published child coordinates stay at the old border inset.",
+   "size": "function",
+   "cause": "child projection invalidation depends on border-box changes",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "Layout-only containers publish focus geometry for panes that are not mounted, so keyboard navigation can target panes with no rendered element",
+   "where": "src/react/focus/usePublishGeometry.ts:213 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "A caller renders a store-driven Container with a strategy and an overlay but no chrome, for example to show its gutters without rendering its pane content. The render path emits no pane wrappers, but the hook publishes every placement. FocusProvider sees the visible focusable store nodes as keyboard candidates and can move store focus to a pane with no corresponding DOM element. Flow containers derive their candidates from rendered elements.",
+   "fix": [
+    "src/react/Container.tsx"
+   ],
+   "size": "function",
+   "cause": "publication uses strategy placements without checking the rendered children",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1571,
- "reviewAt": "5c6930f8d593fad9550cf87f077a9ed009999dd9",
+ "reviewAt": "5ebc0de705c87c1f1f44820d0cfa43becf1ef44b",
  "fixMoves": [
   {
    "run": 4,
@@ -1713,6 +1925,24 @@
    "from": "9ba10e819bfc88410eae84015b293a2875d5e898",
    "to": "5c6930f8d593fad9550cf87f077a9ed009999dd9",
    "changed": true
+  },
+  {
+   "run": 68,
+   "after": 8,
+   "from": "5c6930f8d593fad9550cf87f077a9ed009999dd9",
+   "to": "088f76e6989076b6db8f9b9e749fa9f8e6fad05e",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D31",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "088f76e6989076b6db8f9b9e749fa9f8e6fad05e",
+   "to": "5ebc0de705c87c1f1f44820d0cfa43becf1ef44b",
+   "changed": false
   }
  ]
 }

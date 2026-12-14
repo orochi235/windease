@@ -1,0 +1,123 @@
+{
+ "run": 91,
+ "areas": [
+  {
+   "area": "react.presets-hooks",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 6,
+   "batches": [
+    {
+     "n": 1,
+     "on": "86631209591ef5a297017946592932ac9779a25f",
+     "defects": [
+      {
+       "id": "D66",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D71",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D70",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D72",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx"
+       ]
+      },
+      {
+       "id": "D65",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx",
+        "src/react/presets/zone/ZoneShell.tsx",
+        "src/react/presets/panel/PanelShell.tsx"
+       ]
+      },
+      {
+       "id": "D68",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D66",
+       "verdict": "fixed",
+       "line": "[D66] (scour): fixed 1db959aba7 (guided)",
+       "sha": "1db959aba7"
+      },
+      {
+       "id": "D71",
+       "verdict": "fixed",
+       "line": "[D71] (scour): fixed 1db959aba7 (guided)",
+       "sha": "1db959aba7"
+      },
+      {
+       "id": "D70",
+       "verdict": "fixed",
+       "line": "[D70] (scour): fixed 1db959aba7 (guided)",
+       "sha": "1db959aba7"
+      },
+      {
+       "id": "D72",
+       "verdict": "fixed",
+       "line": "[D72] (scour): fixed 1db959aba7 (guided)",
+       "sha": "1db959aba7"
+      },
+      {
+       "id": "D65",
+       "verdict": "fixed",
+       "line": "[D65] (scour): fixed 1db959aba7 (guided)",
+       "sha": "1db959aba7"
+      },
+      {
+       "id": "D68",
+       "verdict": "fixed",
+       "line": "[D68] (scour): fixed 1db959aba7 (guided)",
+       "sha": "1db959aba7"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour91-react.presets-hooks-b1",
+     "verify": {
+      "ok": true,
+      "files": 5,
+      "testFiles": {
+       "failed": 0,
+       "passed": 129,
+       "total": 129
+      },
+      "tip": "62b1a687b06f633495dbe392b3d3d78b5e6919b0"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 3.8097166666666666,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "86631209591ef5a297017946592932ac9779a25f",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:24:44.372Z"
+}
