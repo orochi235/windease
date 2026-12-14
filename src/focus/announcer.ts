@@ -1,10 +1,10 @@
 import type { NodeId } from '../node.js';
 import type { Store } from '../store.js';
 import { trace } from '../trace.js';
-import { accessibleName } from './name.js';
-import { isOnScreen } from './navigable.js';
+import { announcementName } from './name.js';
+import { hasNavigableRect } from './navigable.js';
 import { isWithin } from './successor.js';
-import type { FocusAdapter } from './types.js';
+import type { FocusAdapter, GeometrySource } from './types.js';
 
 const DEPARTURE: Record<'destroyed' | 'hidden' | 'moved', string> = {
   destroyed: 'closed',
@@ -13,16 +13,18 @@ const DEPARTURE: Record<'destroyed' | 'hidden' | 'moved', string> = {
 };
 
 function isFocusInside(store: Store, id: NodeId): boolean {
-  const focused = store.focusedId;
+  const focused = store.focusedIdTruth;
   return focused !== null && isWithin(store, focused, id);
 }
 
-/** Counted among the siblings navigation reaches, so hidden and never-shown ones don't inflate it. */
-function positionIn(store: Store, parentId: NodeId, id: NodeId): string {
-  const order = (store.getNode(parentId)?.container?.childOrder ?? []).filter((cid) => {
-    const n = store.getNode(cid);
-    return cid === id || (n !== undefined && isOnScreen(store, n));
-  });
+/** Count the committed order, filtering out panes withheld by the binding. */
+function positionIn(store: Store, parentId: NodeId, id: NodeId, geometry?: GeometrySource): string {
+  const order = (store.getNodeTruth(parentId)?.container?.childOrder ?? []).filter(
+    (cid) =>
+      cid === id ||
+      (store.getNodeTruth(cid)?.lifecycle.state === 'visible' &&
+        (!geometry || hasNavigableRect(geometry, cid))),
+  );
   return `position ${order.indexOf(id) + 1} of ${order.length}`;
 }
 
@@ -37,7 +39,11 @@ function positionIn(store: Store, parentId: NodeId, id: NodeId): string {
  *
  * Returns an unsubscribe.
  */
-export function bindAnnouncer(store: Store, adapter: FocusAdapter): () => void {
+export function bindAnnouncer(
+  store: Store,
+  adapter: FocusAdapter,
+  geometry?: GeometrySource,
+): () => void {
   const say = (text: string) => {
     trace('store', `announce: ${text}`);
     adapter.announce(text);
@@ -45,25 +51,34 @@ export function bindAnnouncer(store: Store, adapter: FocusAdapter): () => void {
 
   // The departing node is still registered when `focus.successor` fires, so its
   // name must be read synchronously here — a deferred listener sees nothing.
-  const offSuccessor = store.events.on('focus.successor', ({ from, to, reason }) => {
-    const what = `${accessibleName(store, from)} ${DEPARTURE[reason]}`;
-    say(to ? what : `${what}. Nothing left to focus`);
+  const offSuccessor = store.events.on('focus.successor', ({ from, to, reason, refused }) => {
+    const what = `${announcementName(store, from)} ${DEPARTURE[reason]}`;
+    say(to || refused ? what : `${what}. Nothing left to focus`);
   });
 
   const offMoved = store.events.on('node.moved', ({ id, toParentId }) => {
     if (!isFocusInside(store, id)) return;
-    const where = `${accessibleName(store, toParentId)}, ${positionIn(store, toParentId, id)}`;
-    say(`${accessibleName(store, id)} moved to ${where}`);
+    const where = `${announcementName(store, toParentId)}, ${positionIn(store, toParentId, id, geometry)}`;
+    say(`${announcementName(store, id)} moved to ${where}`);
   });
 
-  const offReordered = store.events.on('node.reordered', ({ id, parentId }) => {
-    if (!isFocusInside(store, id)) return;
-    say(`${accessibleName(store, id)} moved to ${positionIn(store, parentId, id)}`);
+  let raising = false;
+  const offBegin = store.events.on('transaction.begin', ({ label }) => {
+    raising = label === 'raise';
+  });
+  const offEnd = store.events.on('transaction.end', () => {
+    raising = false;
+  });
+  const offReordered = store.events.on('node.reordered', ({ id, parentId, fromIndex, toIndex }) => {
+    if (raising || fromIndex === toIndex || !isFocusInside(store, id)) return;
+    say(`${announcementName(store, id)} moved to ${positionIn(store, parentId, id, geometry)}`);
   });
 
   return () => {
     offSuccessor();
     offMoved();
+    offBegin();
+    offEnd();
     offReordered();
   };
 }

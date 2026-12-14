@@ -3,6 +3,7 @@ import { createNode } from '../constructors.js';
 import type { Rect } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { resolveNavigation } from './resolve.js';
 import type { GeometrySource } from './types.js';
 
@@ -11,8 +12,7 @@ function id(s: string): NodeId {
 }
 
 /** a b across the top, c bottom-left. */
-function grid(): { store: Store; geometry: GeometrySource } {
-  const store = new Store();
+function grid(store = new Store()): { store: Store; geometry: GeometrySource } {
   store.registerNode(
     createNode({ kind: 'zone', container: { strategyId: 'grid', config: {} }, id: id('z') }),
   );
@@ -55,6 +55,20 @@ describe('resolveNavigation — ordinal and cycle', () => {
   it('next moves to the following sibling', () => {
     const { store, geometry } = grid();
     expect(resolveNavigation({ store, from: id('a'), intent: 'next', geometry })).toBe(id('b'));
+  });
+
+  it('walks the order still presented during a throttled reorder', () => {
+    const { store, geometry } = grid(
+      new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() }),
+    );
+    store.flushNow();
+    store.reorderInParent(id('b'), 2);
+    expect(resolveNavigation({ store, from: id('a'), intent: 'cycleNext', geometry })).toBe(
+      id('b'),
+    );
+    expect(resolveNavigation({ store, from: id('a'), intent: 'next', geometry })).toBe(id('b'));
+    store.flushNow();
+    expect(resolveNavigation({ store, from: id('a'), intent: 'next', geometry })).toBe(id('c'));
   });
 
   it('next returns null at the end of the row', () => {

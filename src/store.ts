@@ -111,11 +111,12 @@ export interface StoreEvents {
   'container.added': { id: NodeId; strategyId: string };
   /**
    * The store chose focus for you because the focused node went away. Never
-   * emitted for an explicit `focusNode`. `to` is null when nothing remained.
+   * emitted for an explicit `focusNode`. `refused` marks a policy's deliberate refusal.
    */
   'focus.successor': {
     from: NodeId;
     to: NodeId | null;
+    refused?: true;
     reason: 'destroyed' | 'hidden' | 'moved';
   };
   /**
@@ -1002,6 +1003,7 @@ export class Store {
         { parentId, orderedIds: [...orderedIds], current: [...current] },
       );
     }
+    const previousIndices = new Map(current.map((id, index) => [id, index] as const));
     const seen = new Set<NodeId>();
     for (const id of orderedIds) {
       if (seen.has(id)) {
@@ -1012,7 +1014,7 @@ export class Store {
         );
       }
       seen.add(id);
-      if (!current.includes(id)) {
+      if (!previousIndices.has(id)) {
         throw new InvariantViolationError(
           'reorder-not-permutation',
           `setChildOrder requires a permutation; id ${id} is not a child of ${parentId}`,
@@ -1033,6 +1035,12 @@ export class Store {
     this.replaceContainer(parentId, (c) => ({ ...c, childOrder: [...orderedIds] }));
     this.publisher.markDirty(parentId, { bypass: true });
     this.clampPins(parentId);
+    orderedIds.forEach((id, toIndex) => {
+      const fromIndex = previousIndices.get(id);
+      if (fromIndex !== undefined && fromIndex !== toIndex) {
+        this.events.emit('node.reordered', { parentId, id, fromIndex, toIndex });
+      }
+    });
     trace('store', `setChildOrder: ${parentId} → [${orderedIds.join(', ')}]`);
     this.scheduleNotify();
   }
@@ -1707,7 +1715,12 @@ export class Store {
     const to = chosen === undefined ? chooseSuccessor(this, scope) : chosen;
     this.blurAll();
     if (to) this.focusNode(to);
-    this.events.emit('focus.successor', { from, to, reason });
+    this.events.emit('focus.successor', {
+      from,
+      to,
+      reason,
+      ...(chosen === null ? { refused: true } : {}),
+    });
     trace('store', `focus successor: ${from} → ${to ?? 'none'} (${reason})`);
   }
 

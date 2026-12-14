@@ -7,13 +7,27 @@ import type { Store } from '../store.js';
  * that its id.
  */
 export function accessibleName(store: Store, id: NodeId): string {
-  const node = store.getNode(id);
+  return nameIn(store, id, false);
+}
+
+/** Structural events announce synchronously, including while publication is pending. */
+export function announcementName(store: Store, id: NodeId): string {
+  return nameIn(store, id, true);
+}
+
+function nameIn(store: Store, id: NodeId, truth: boolean): string {
+  const read = (id: NodeId) => (truth ? store.getNodeTruth(id) : store.getNode(id));
+  const node = read(id);
   if (!node) return String(id);
   const title = node.meta?.title;
-  if (typeof title === 'string' && title.length > 0) return title;
+  if (typeof title === 'string' && title.trim().length > 0) return title;
   if (!node.kind) return String(id);
   const parentId = node.membership?.parentId;
-  const order = parentId ? (store.getNode(parentId)?.container?.childOrder ?? []) : store.rootIds;
+  const order = parentId
+    ? (read(parentId)?.container?.childOrder ?? [])
+    : truth
+      ? store.rootIdsTruth
+      : store.rootIds;
   const at = order.indexOf(id);
   return at >= 0 ? `${node.kind} ${at + 1}` : String(node.kind);
 }

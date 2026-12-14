@@ -1,3 +1,4 @@
+import type { CollapseDrag } from '../collapse.js';
 import type { Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 
@@ -5,6 +6,8 @@ import type { NodeId } from '../node.js';
  *  resolver never measures — a host supplies this. */
 export interface GeometrySource {
   rectOf(id: NodeId): Rect | null;
+  /** The active layout drag, when it can open an empty container. */
+  activeDrag?(): CollapseDrag | null;
 }
 
 /**

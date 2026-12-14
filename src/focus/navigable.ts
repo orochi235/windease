@@ -1,4 +1,5 @@
 import { resolveCollapse } from '../collapse.js';
+import { getPublishedChildren } from '../layout-node-adapter.js';
 import type { Node, NodeId } from '../node.js';
 import type { Store } from '../store.js';
 import type { GeometrySource } from './types.js';
@@ -17,11 +18,17 @@ export function rendersSubtree(node: Node): boolean {
   return node.lifecycle.state !== 'hidden' && node.lifecycle.state !== 'destroyed';
 }
 
-/** Whether navigation considers `node` at all: a container that renders its
- *  subtree and has children, or a `visible` leaf. */
-export function isOnScreen(store: Store, node: Node): boolean {
-  if (!rendersSubtree(node)) return false;
-  return store.getChildren(node.id).length > 0 || node.lifecycle.state === 'visible';
+function isOnScreen(node: Node): boolean {
+  return (
+    rendersSubtree(node) &&
+    (node.lifecycle.state === 'visible' || Boolean(node.container?.childOrder.length))
+  );
+}
+
+/** Whether the host can measure a pane large enough for navigation. */
+export function hasNavigableRect(geometry: GeometrySource, id: NodeId): boolean {
+  const rect = geometry.rectOf(id);
+  return rect !== null && rect.w >= MIN_NAVIGABLE_PX && rect.h >= MIN_NAVIGABLE_PX;
 }
 
 /**
@@ -31,24 +38,26 @@ export function isOnScreen(store: Store, node: Node): boolean {
  */
 export function navigableLeaves(store: Store, geometry: GeometrySource): NodeId[] {
   const out: NodeId[] = [];
+  const drag = geometry.activeDrag?.();
   const walk = (ids: readonly NodeId[]): void => {
     for (const nid of ids) {
       const node = store.getNode(nid);
-      if (!node || !isOnScreen(store, node)) continue;
-      const children = store.getChildren(nid).map((c) => c.id);
+      if (!node || !isOnScreen(node)) continue;
+      const children = getPublishedChildren(store, nid)
+        .filter(isOnScreen)
+        .map((c) => c.id);
       if (children.length > 0) {
         const bounds = geometry.rectOf(nid);
         if (bounds && (bounds.w < MIN_NAVIGABLE_PX || bounds.h < MIN_NAVIGABLE_PX)) continue;
         walk(children);
         continue;
       }
-      if (!node.focus) continue;
+      if (!node.focus || node.lifecycle.state !== 'visible') continue;
       // Asked before the rect, which a host may still be reporting from the
       // layout before the container shut.
-      const held = resolveCollapse({ store, id: nid });
+      const held = resolveCollapse({ store, id: nid, ...(drag ? { drag } : {}) });
       if (held && held.extent < MIN_NAVIGABLE_PX) continue;
-      const r = geometry.rectOf(nid);
-      if (!r || r.w < MIN_NAVIGABLE_PX || r.h < MIN_NAVIGABLE_PX) continue;
+      if (!hasNavigableRect(geometry, nid)) continue;
       out.push(nid);
     }
   };

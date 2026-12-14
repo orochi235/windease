@@ -120,6 +120,14 @@ section below.
 - Workspace seams stay active while any pointer is still dragging, and
   Workspace can render on the server.
 
+- Focus announcements use committed positions and measured sibling panes.
+  They ignore unchanged reorders and focus raises, and distinguish an
+  explicit successor refusal from an empty workspace.
+- `setChildOrder` emits `node.reordered` for each pane whose index changed.
+- Focus navigation follows the published sibling order and includes a
+  focusable rail when its children are hidden or a drag opens it.
+- Blank pane titles fall back to a kind and position or an ID.
+
 ### Changed
 
 - Floating window and drag-band `rect.z` values now increase in window order.

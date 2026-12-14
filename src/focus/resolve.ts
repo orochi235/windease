@@ -1,4 +1,4 @@
-import { nodeToLayoutItem } from '../layout-node-adapter.js';
+import { getPublishedChildren, nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store.js';
@@ -71,8 +71,7 @@ function siblingsOf(store: Store, from: NodeId, geometry: GeometrySource): NodeI
   const parentId = store.getNode(from)?.membership?.parentId;
   if (!parentId) return [];
   const navigable = new Set(navigableLeaves(store, geometry));
-  return store
-    .getChildren(parentId)
+  return getPublishedChildren(store, parentId)
     .map((c) => c.id)
     .filter((cid) => navigable.has(cid));
 }
