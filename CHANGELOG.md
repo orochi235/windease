@@ -35,6 +35,7 @@ section below.
   rows beyond the available height as unplaced.
 - Desktop title bands can include a `depth` control that sends the front
   window in its layer to the back or brings another window to the front.
+- Desktop `resizable` accepts a list of the resize edges and corners to show.
 - `ownStrategy` reports an error when a preset does not name a packing strategy.
 
 - Paged layouts preserve child order across flowed pages, keep assigned drop

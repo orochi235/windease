@@ -280,7 +280,7 @@ function unsplashGrid(): Preset {
       'Unsplash, a free stock-photo site, shows search results in three columns of photos, each photo keeping its own shape (landscape, portrait or square), so the columns end at different heights. More results load as the user scrolls, and narrower windows get fewer columns.',
     viewport: { w: 1296, h: 1200 },
     strategy: 'column',
-    config: { cols: 3, gap: 24 },
+    config: { columnWidth: 416, gap: 24 },
     boxes,
   });
 }

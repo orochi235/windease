@@ -211,6 +211,14 @@ describe('desktop presets: behavior as config', () => {
 });
 
 describe('Mac OS 9 WindowShade', () => {
+  it('offers only the bottom-right grow box for window resizing', () => {
+    const result = runPreset(MACOS9_WINDOWSHADE);
+    expect(
+      result.affordances
+        .filter((entry) => entry.id.startsWith('desktop:resize:') && entry.childId === 'mac-finder')
+        .map((entry) => entry.id),
+    ).toEqual(['desktop:resize:se:mac-finder']);
+  });
   const r = runPreset(MACOS9_WINDOWSHADE);
 
   it('moves the Finder window by its title bar', () => {
@@ -331,6 +339,9 @@ describe('twm icon manager', () => {
 
   it('turns 484×316 xterms into 160×20 icon-manager rows', () => {
     expect(r.placements.get('twm-xterm-2')).toMatchObject({ w: 160, h: 20, z: 0 });
+    const icons = [...r.placements.values()].filter((rect) => rect.z === 0);
+    expect(icons.every((rect) => rect.x === 0)).toBe(true);
+    expect(new Set(icons.map((rect) => rect.y)).size).toBe(icons.length);
   });
 
   it('keeps the unminimized xterms stacked by child order after xclock and xload', () => {

@@ -13,7 +13,7 @@ import type {
 import { asNodeId } from '../node.js';
 import { RAISE_MODES } from '../policies.js';
 import { trace } from '../trace.js';
-import { listOf } from './config-check.js';
+import { booleanOrList, listOf } from './config-check.js';
 import {
   controlAffordances,
   DESKTOP_CONTROLS,
@@ -77,9 +77,9 @@ export interface DesktopConfig extends DesktopControlsConfig {
   overflowMode?: (typeof DESKTOP_OVERFLOW)[number];
   /** @deprecated Renamed `overflowMode`; removed in 3.0. `overflowMode` outranks it. */
   overflow?: (typeof DESKTOP_OVERFLOW)[number];
-  /** Resize windows from their edges and corners. A window's own
-   *  `placement.resizable` overrides it. */
-  resizable?: boolean;
+  /** Resize windows from all edges and corners, or from the listed edges.
+   *  A window's own `placement.resizable` overrides it. */
+  resizable?: boolean | readonly Edge[];
   /** @deprecated Renamed `resizable`, in config and in placement; removed in 3.0. */
   resize?: boolean;
   /** Thickness of the edges `resizable` grabs; corners are twice it. */
@@ -158,8 +158,8 @@ function isOwnAffordance(id: string): boolean {
   );
 }
 
-type Edge = 'n' | 's' | 'w' | 'e' | 'nw' | 'ne' | 'sw' | 'se';
-const EDGES: readonly Edge[] = ['n', 's', 'w', 'e', 'nw', 'ne', 'sw', 'se'];
+const EDGES = ['n', 's', 'w', 'e', 'nw', 'ne', 'sw', 'se'] as const;
+type Edge = (typeof EDGES)[number];
 const EDGE_CURSOR: Record<Edge, string> = {
   n: 'ns-resize',
   s: 'ns-resize',
@@ -171,9 +171,11 @@ const EDGE_CURSOR: Record<Edge, string> = {
   sw: 'nesw-resize',
 };
 
-function resizable(item: LayoutItem, cfg: DesktopConfig): boolean {
+function resizeEdges(item: LayoutItem, cfg: DesktopConfig): readonly Edge[] {
   const own = placementOf(item).resizable ?? placementOf(item).resize;
-  return (own === undefined ? (cfg.resizable ?? cfg.resize) : own) === true;
+  const value = own === undefined ? (cfg.resizable ?? cfg.resize) : own;
+  if (value === true) return EDGES;
+  return Array.isArray(value) ? EDGES.filter((edge) => value.includes(edge)) : [];
 }
 
 /** Which side an edge moves on each axis, or null where it moves none. */
@@ -252,9 +254,10 @@ function resizeAffordances(
   rect: Rect,
   container: Size,
   edgeSize: number,
+  edges: readonly Edge[],
 ): Affordance[] {
   const out: Affordance[] = [];
-  for (const edge of EDGES) {
+  for (const edge of edges) {
     const at = edgeRect(edge, rect, edgeSize);
     if (!at) continue;
     const { x: xSide, y: ySide } = sidesOf(edge);
@@ -507,7 +510,7 @@ function resizeWindow(ctx: DispatchContext, windows: readonly LayoutItem[]) {
   }
   const cfg = ctx.options as DesktopConfig;
   const shown = placeWindows(windows, cfg, container).windows.find((p) => p.item.id === id);
-  if (!shown || shown.minimized) return;
+  if (!shown || shown.minimized || !resizeEdges(shown.item, cfg).includes(edge)) return;
   const { item, rect } = shown;
   const edgeSize = cfg.edgeSize ?? DEFAULT_EDGE_SIZE;
   const moveLocked = store.isLocked(id, 'move');
@@ -696,8 +699,10 @@ export function desktopStrategy<TInner>(
           travel: { x: axes !== 'y', y: axes !== 'x' },
         });
       }
-      if (!minimized && resizable(item, cfg)) {
-        affordances.push(...resizeAffordances(item, rect, container, edgeSize));
+      if (!minimized) {
+        affordances.push(
+          ...resizeAffordances(item, rect, container, edgeSize, resizeEdges(item, cfg)),
+        );
       }
       const controls = controlAffordances(item, rect, minimized, cfg, handleSize);
       // With no icon slot the window stays shaded, so its configured restore
@@ -753,7 +758,7 @@ export function desktopStrategy<TInner>(
           minimizable: 'boolean',
           controls: listOf(DESKTOP_CONTROLS),
           controlsSide: DESKTOP_CONTROLS_SIDE,
-          resizable: 'boolean',
+          resizable: booleanOrList(EDGES),
           resize: 'boolean',
           edgeSize: 'number',
           iconFrom: DESKTOP_ICON_FROM,
