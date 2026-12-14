@@ -95,7 +95,7 @@ describe('a child a strategy withheld', () => {
             id={root}
             strategyId="strip"
             config={{ fill: true, reorder: true }}
-            hints={flow ? { render: 'flow' } : undefined}
+            hints={flow ? { render: 'flow' } : {}}
             style={{ display: 'grid' }}
             viewport={{ w: 200, h: 150 }}
             renderImperative={(node) => <input data-testid={node.id} />}
