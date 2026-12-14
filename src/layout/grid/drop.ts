@@ -1,4 +1,4 @@
-import type { LayoutItem, LayoutPreview } from '../layout-types.js';
+import type { LayoutItem, LayoutPreview } from '../../layout-types.js';
 
 /**
  * Applies a grid drop's cell rules to items already spliced for the preview:

@@ -1,7 +1,7 @@
 import type { Affordance, LayoutItem, LayoutResult, PlacedRect, Size } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import type { ReservedCell } from '../cell-packer.js';
-import { explicitCell } from '../grid-cells.js';
+import { explicitCell } from './cells.js';
 import type { GridConfig } from './config.js';
 import { gridGeometry } from './geometry.js';
 import { spanLimits } from './resize.js';

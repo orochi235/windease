@@ -2,11 +2,11 @@ import type { LayoutItem, LayoutStrategy, Size } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import { isPinned } from '../capacity.js';
 import type { ReservedCell } from '../cell-packer.js';
-import { explicitCell } from '../grid-cells.js';
-import { spanReacher } from '../grid-reach.js';
 import { placementOf, withPlacement } from '../placement-of.js';
+import { explicitCell } from './cells.js';
 import type { GridConfig } from './config.js';
 import { type GridGeometry, gridGeometry } from './geometry.js';
+import { spanReacher } from './reach.js';
 import { draggedTracks, parseTrackSeam } from './seams.js';
 
 /** Reach needs the real survivor identities once pixels or priority can

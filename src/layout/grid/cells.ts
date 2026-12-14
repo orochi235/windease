@@ -1,7 +1,7 @@
-import type { LayoutItem } from '../layout-types.js';
-import { trace } from '../trace.js';
-import { isPinned } from './capacity.js';
-import { CellPacker, type ReservedCell } from './cell-packer.js';
+import type { LayoutItem } from '../../layout-types.js';
+import { trace } from '../../trace.js';
+import { isPinned } from '../capacity.js';
+import { CellPacker, type ReservedCell } from '../cell-packer.js';
 
 /** An item's `placement.cell`, floored — or undefined when it has none, or
  *  one that isn't two finite, non-negative numbers. */
