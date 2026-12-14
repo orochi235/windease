@@ -120,7 +120,7 @@ test.describe('affordanceTabStops', () => {
 
     // A screen reader still finds it: the stop is gone, the slider is not.
     await expect(seam(page, 'left')).toHaveAttribute('role', 'separator');
-    await expect(seam(page, 'left')).toHaveAttribute('aria-orientation', 'horizontal');
+    await expect(seam(page, 'left')).toHaveAttribute('aria-orientation', 'vertical');
     expect(await valueNow(page, 'left')).toBeGreaterThan(0);
   });
 });

@@ -1,9 +1,11 @@
 import {
   type CSSProperties,
+  createElement,
   type ReactNode,
   type RefObject,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -11,11 +13,14 @@ import { readDropConfig } from '../container-config.js';
 import type { AcceptPolicy } from '../dnd/DragEngine/index.js';
 import type { DropIntent } from '../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../dnd/edgeScroll.js';
+import { childRectsForContainer } from '../dnd/insertionIndex.js';
 import {
   accessibleName,
   type ChildOrderCommit,
+  elementScale,
   type FitMode,
   type NodeId,
+  type Rect,
   stuckRect,
   toLayoutScroll,
   type View,
@@ -27,7 +32,7 @@ import { buryArmed, clickRaiseHandler } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
 import { DragContext } from './dnd/DragProvider.js';
 import { type DropIntentContext, useDropIntentTarget } from './dnd/useDropIntentTarget.js';
-import { splitPreviewStyle, useDropPreview } from './dnd/useDropPreview.js';
+import { type DropPreviewState, splitPreviewStyle, useDropPreview } from './dnd/useDropPreview.js';
 import { useReorderSources } from './dnd/useReorderSources.js';
 import { useFocusBinding } from './focus/FocusProvider.js';
 import { useFlowGeometry } from './focus/useFlowGeometry.js';
@@ -136,7 +141,8 @@ interface StoreContainerProps extends ContainerBoxProps {
    * node's rect fills the other, both placed by the strategy the group will be
    * created with. `'element'` leaves the onto-pane full-size and only draws
    * over it. Both position a `div.windease-split-preview` on the half the
-   * dragged node would take; restyle it through that class.
+   * dragged node would take; restyle it through that class. In CSS flow,
+   * `'layout'` uses the same element overlay as `'element'`.
    *
    * `'none'` draws nothing, for consumers drawing their own through
    * `<DragProvider dragOverlay>`, whose context already carries the intent.
@@ -273,6 +279,13 @@ export function Container(props: ContainerProps) {
   return <StoreContainer {...props} />;
 }
 
+const DECLARATIVE_LAYOUT: LayoutInfo = {
+  placements: new Map(),
+  unplaced: [],
+  settleMs: 0,
+  mode: 'flow',
+};
+
 function DeclarativeContainer({
   parentId,
   children: childrenProp,
@@ -285,9 +298,52 @@ function DeclarativeContainer({
     : { ...CONTAINER_BASE, width: '100%', height: '100%', ...style };
   return (
     <div className={className} style={containerStyle} data-node-container={parentId}>
-      <ParentScope parentId={parentId}>{childrenProp}</ParentScope>
+      <LayoutScope value={DECLARATIVE_LAYOUT}>
+        <ParentScope parentId={parentId}>{childrenProp}</ParentScope>
+      </LayoutScope>
     </div>
   );
+}
+
+function FlowSplitPreview({
+  container,
+  split,
+}: {
+  container: RefObject<HTMLDivElement | null>;
+  split: NonNullable<DropPreviewState['drawSplit']>;
+}) {
+  const [rect, setRect] = useState<Rect | null>(null);
+  useLayoutEffect(() => {
+    const box = container.current;
+    if (!box) return;
+    const child = childRectsForContainer(box).find(({ id }) => id === split.ontoId);
+    if (!child) {
+      setRect(null);
+      return;
+    }
+    const own = box.getBoundingClientRect();
+    const scale = elementScale(box);
+    const next = {
+      x: (child.rect.x - own.x) / scale.x - box.clientLeft + box.scrollLeft,
+      y: (child.rect.y - own.y) / scale.y - box.clientTop + box.scrollTop,
+      z: 0,
+      w: child.rect.width / scale.x,
+      h: child.rect.height / scale.y,
+    };
+    setRect((old) =>
+      old && old.x === next.x && old.y === next.y && old.w === next.w && old.h === next.h
+        ? old
+        : next,
+    );
+  });
+  if (!rect) return null;
+  const style = splitPreviewStyle(new Map([[split.ontoId as NodeId, rect]]), {
+    preview: undefined,
+    sourceId: undefined,
+    drawSplit: split,
+    laidOut: false,
+  });
+  return style ? <div className="windease-split-preview" style={style} aria-hidden="true" /> : null;
 }
 
 function StoreContainer({
@@ -368,6 +424,7 @@ function StoreContainer({
     ...(edgeScroll ? { edgeScroll } : {}),
   });
 
+  const leadingOverflow = !viewport && !scrollRef ? scrollExtentStyle(layout, fit) : undefined;
   const {
     settleMs: effectiveSettleMs,
     resizing,
@@ -388,6 +445,8 @@ function StoreContainer({
         ...style,
       }
     : {
+        marginLeft: leadingOverflow?.marginLeft,
+        marginTop: leadingOverflow?.marginTop,
         ...CONTAINER_BASE,
         width: '100%',
         height: '100%',
@@ -422,6 +481,8 @@ function StoreContainer({
     observeNatural: layout.observeNatural,
     mode: layout.mode,
   };
+  const previewSourceId = layout.isPreview ? dropPreview.sourceId : undefined;
+  if (previewSourceId !== undefined) layoutInfo.previewSourceId = previewSourceId;
   if (layout.channels) layoutInfo.channels = layout.channels;
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
@@ -452,11 +513,11 @@ function StoreContainer({
       </LayoutScope>,
     );
 
-  if (!parent?.container || !chrome) return box(null);
+  if (!parent?.container) return box(null);
 
   const renderedOverlay =
     typeof overlay === 'function'
-      ? (overlay as OverlayRenderer)({ ...layout, draggingAffordanceId })
+      ? createElement(overlay, { ...layout, draggingAffordanceId })
       : overlay;
 
   // Flow: no placements to read, so every visible child renders in order and
@@ -465,23 +526,27 @@ function StoreContainer({
   if (isFlow) {
     return box(
       <>
-        {children
-          .filter((c) => c.lifecycle.state === 'visible')
-          .map((c) => (
-            // biome-ignore lint/a11y/useSemanticElements: <fieldset> carries form semantics and UA styling; this is a layout pane.
-            // biome-ignore lint/a11y/useKeyWithClickEvents: a click-raise is the pointer path; the keyboard path raises on focus.
-            <div
-              key={c.id}
-              {...reorderSource(c.id)}
-              onClick={clickRaiseHandler(store, parentId, c.id)}
-              data-node={c.id}
-              tabIndex={rovingId === c.id ? 0 : -1}
-              role="group"
-              aria-label={accessibleName(store, c.id)}
-            >
-              <NodeRenderer id={c.id} chrome={chrome} />
-            </div>
-          ))}
+        {chrome &&
+          children
+            .filter((c) => c.lifecycle.state === 'visible')
+            .map((c) => (
+              // biome-ignore lint/a11y/useSemanticElements: <fieldset> carries form semantics and UA styling; this is a layout pane.
+              // biome-ignore lint/a11y/useKeyWithClickEvents: a click-raise is the pointer path; the keyboard path raises on focus.
+              <div
+                key={c.id}
+                {...reorderSource(c.id)}
+                onClick={clickRaiseHandler(store, parentId, c.id)}
+                data-node={c.id}
+                tabIndex={rovingId === c.id ? 0 : -1}
+                role="group"
+                aria-label={accessibleName(store, c.id)}
+              >
+                <NodeRenderer id={c.id} chrome={chrome} />
+              </div>
+            ))}
+        {dropPreview.drawSplit ? (
+          <FlowSplitPreview container={ref} split={dropPreview.drawSplit} />
+        ) : null}
         {renderedOverlay}
       </>,
     );
@@ -491,15 +556,13 @@ function StoreContainer({
   // ghost). For same-parent previews, the source is in `children`; for
   // cross-parent previews, it's not — but its rect is in `layout.placements`
   // (we skip rendering chrome for it either way because the ghost handles it).
-  const previewSourceId = layout.isPreview ? dropPreview.sourceId : undefined;
-
   // Build the render list = real children ∪ ghost (if cross-parent). For
   // same-parent the ghost id is already a child; for cross-parent we synthesize
   // a placeholder entry so we render the preview rect (but with no chrome —
   // the DragProvider portal-ghost is what the user sees).
   const renderEntries = new Map<NodeId, { isReal: boolean }>();
   for (const c of children) {
-    if (c.lifecycle.state !== 'visible') continue;
+    if (!chrome || c.lifecycle.state !== 'visible') continue;
     renderEntries.set(c.id, { isReal: true });
   }
   if (previewSourceId && !renderEntries.has(previewSourceId)) {
@@ -528,18 +591,19 @@ function StoreContainer({
     <>
       {ordered.map(([id, { isReal }]) => {
         const placement = layout.placements.get(id);
-        const sizing = isReal ? store.getNode(id)?.hints?.sizing : undefined;
-        const chromeContent = sizing ? (
-          <MeasuredContent
-            id={id}
-            widthByContent={sizing.w === 'content'}
-            observe={layout.observeNatural}
-          >
+        const sizing = isReal && chrome ? store.getNode(id)?.hints?.sizing : undefined;
+        const chromeContent =
+          sizing && chrome ? (
+            <MeasuredContent
+              id={id}
+              widthByContent={sizing.w === 'content'}
+              observe={layout.observeNatural}
+            >
+              <NodeRenderer id={id} chrome={chrome} />
+            </MeasuredContent>
+          ) : isReal && chrome ? (
             <NodeRenderer id={id} chrome={chrome} />
-          </MeasuredContent>
-        ) : isReal ? (
-          <NodeRenderer id={id} chrome={chrome} />
-        ) : null;
+          ) : null;
         if (!placement && !sizing) return null;
         const placed = placement ?? { x: -100000, y: 0, w: 0, h: 0, z: 0 };
         const stick = layout.sticky?.get(id);
@@ -557,7 +621,8 @@ function StoreContainer({
               style={{ ...childStyle, ...reorderSource(id).style, opacity: 0 }}
               data-node={id}
               data-preview-source="true"
-              tabIndex={rovingId === id ? 0 : -1}
+              aria-hidden="true"
+              inert
             >
               {chromeContent}
             </div>

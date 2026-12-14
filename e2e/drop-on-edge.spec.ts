@@ -95,6 +95,23 @@ test.describe('drop on edge', () => {
     await page.mouse.up();
   });
 
+  test('uses the measured slot for a split preview in CSS flow', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.getByRole('checkbox', { name: 'CSS flow' }).check();
+    const target = await settledBox(pane(page, 'b'));
+    await dragOver(page, 'a', 'b', 0.5, 0.08);
+
+    const preview = await settledBox(page.locator('.windease-split-preview'));
+    expect(preview.x).toBeCloseTo(target.x, 0);
+    expect(preview.y).toBeCloseTo(target.y, 0);
+    expect(preview.w).toBeCloseTo(target.w, 0);
+    expect(preview.h).toBeCloseTo(target.h / 2, 0);
+    const hovered = await settledBox(pane(page, 'b'));
+    expect(hovered.h).toBeCloseTo(target.h, 0);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+  });
+
   test('no preview is drawn for a main-axis insert', async ({ page }) => {
     await openStory(page, STORY);
     await dragOver(page, 'c', 'a', 0.06, 0.5);

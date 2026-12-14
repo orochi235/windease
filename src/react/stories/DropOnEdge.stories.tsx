@@ -89,6 +89,7 @@ type PreviewMode = (typeof PREVIEW_MODES)[number];
 export const SplitOnDrop: Story = () => {
   const store = useMemo(() => makeStore(), []);
   const [mode, setMode] = useState<PreviewMode>('layout');
+  const [flow, setFlow] = useState(false);
   const modeGroup = useId();
 
   const chrome: ChromeMap = useMemo(
@@ -138,9 +139,21 @@ export const SplitOnDrop: Story = () => {
               splitOnDrop
               splitPreview={mode}
               affordances
-              className="windease-zone doe-zone"
+              className={flow ? 'windease-zone doe-zone doe-zone--flow' : 'windease-zone doe-zone'}
             />
           </div>
+          <label className="doe-modes__option">
+            <input
+              type="checkbox"
+              checked={flow}
+              onChange={(event) => {
+                const checked = event.currentTarget.checked;
+                store.setHints(ROOT, { render: checked ? 'flow' : undefined });
+                setFlow(checked);
+              }}
+            />
+            CSS flow
+          </label>
           <fieldset className="doe-modes">
             <legend>splitPreview</legend>
             {PREVIEW_MODES.map((m) => (

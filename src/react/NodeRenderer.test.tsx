@@ -23,6 +23,21 @@ const chrome: ChromeMap = {
 };
 
 describe('Root', () => {
+  it('renders a replacement document store on rerender', () => {
+    const first = new Store();
+    const second = new Store();
+    first.registerNode(createNode({ id: asNodeId('first') }));
+    second.registerNode(createNode({ id: asNodeId('second') }));
+    const chrome: ChromeMap = { default: ({ node }) => <span>{node.id}</span> };
+    const { queryByText, rerender } = render(<Root store={first} chrome={chrome} />);
+    expect(queryByText('first')).not.toBeNull();
+
+    rerender(<Root store={second} chrome={chrome} />);
+
+    expect(queryByText('first')).toBeNull();
+    expect(queryByText('second')).not.toBeNull();
+  });
+
   it('renders a zone with two panels via chrome dispatch', () => {
     const store = new Store();
     store.registerNode(

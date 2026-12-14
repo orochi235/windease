@@ -10,6 +10,14 @@
   border-radius: 6px;
 }
 
+.doe-zone--flow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  box-sizing: border-box;
+}
+
 .doe-panel {
   display: flex;
   flex-direction: column;

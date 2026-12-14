@@ -57,7 +57,7 @@ describe('gutter keyboard resize', () => {
     const { container } = render(tree(makeStore()));
     const g = gutter(container);
     expect(g).not.toBeNull();
-    expect(g.getAttribute('aria-orientation')).toBe('vertical');
+    expect(g.getAttribute('aria-orientation')).toBe('horizontal');
     expect(g.getAttribute('aria-valuenow')).toBe('100');
     expect(g.getAttribute('tabindex')).toBe('0');
   });
@@ -123,7 +123,7 @@ describe('gutter keyboard resize', () => {
   it('keeps the ARIA but drops the tab stop when asked', () => {
     const { container } = render(tree(makeStore(), { affordanceTabStops: false }));
     const g = gutter(container);
-    expect(g.getAttribute('aria-orientation')).toBe('vertical');
+    expect(g.getAttribute('aria-orientation')).toBe('horizontal');
     expect(g.getAttribute('tabindex')).toBeNull();
   });
 
