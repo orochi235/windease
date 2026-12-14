@@ -183,7 +183,8 @@ What this means when you design against it:
 - **Moving source files between directories can change skulkr's scour area ids.** Areas are cut
   from `.skulkr/partition.json` at `main`'s directory layout, and `.skulkr/scour/names.json` names
   them by computed id (`layout_3` is `layout.grid`). A move that changes the cut strands a name, and
-  every `scour` command refuses until `skulkr scour rename --apply`, which waits for live delves and
-  guided fixes. Run `node ~/src/skulkr/bin/skulkr.mjs scour rename --config .skulkr/config.mjs` after such a move.
+  every `scour` command (`halt` included) refuses until `skulkr scour rename --apply`, which refuses
+  while any delve holds an area. A paused delve keeps its hold, so `scour halt` the running delves
+  *before* the move, then `scour rename --apply`, `scour split`, and `scour carry` after it.
 - **A story that demonstrates a workaround outlives the defect**, and then
   asserts the bug. Drop the workaround when the defect is fixed.
