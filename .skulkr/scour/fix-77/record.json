@@ -1,0 +1,69 @@
+{
+ "run": 77,
+ "areas": [
+  {
+   "area": "layout.desktop",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 2,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4b4d2d7b22654949602b94e74815c57c59225842",
+     "defects": [
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] (scour): fixed 8ac4a2c920 (guided)",
+       "sha": "8ac4a2c920"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] (scour): fixed 8ac4a2c920 (guided)",
+       "sha": "8ac4a2c920"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour77-layout.desktop-b1",
+     "verify": {
+      "ok": true,
+      "files": 2,
+      "testFiles": {
+       "failed": 0,
+       "passed": 125,
+       "total": 125
+      },
+      "tip": "8ac4a2c9207b6d37f429787799baa5f3bdf87f86"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 1.6866166666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "4b4d2d7b22654949602b94e74815c57c59225842",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:05:27.367Z"
+}

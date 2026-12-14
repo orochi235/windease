@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.desktop` (8 files, 952 lines) at the 
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (18.9%). The next defect should cost about $0.20. `skulkr scour report layout.desktop` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.28, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.20. `skulkr scour report layout.desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -26,7 +26,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |       29 |       38.1 |    9.1 |    18.9% |       – |
 | all sources | Chao2     |         7 |       29 |        3.0 |    9.1 |    18.9% |       – |
 
 ## Defects
@@ -64,3 +63,9 @@ Each source's column counts the occasions that found the defect.
 | D27 | Resizing a window that has lock.move can still move the window                                                  | src/layout/desktop/dispatch.ts:80 (resizeWindow)                                                       |     2 |     1 | medium   |
 | D28 | A cell drop on the minimized-icon layer shows the target cell in the preview but loses it once the drop commits | src/layout/desktop/place.ts:66 (layers)                                                                |     2 |     2 | medium   |
 | D29 | Resizing from the north edge moves the opposite (south) edge when the title band clamps the window              | src/layout/desktop/resize.ts:62 (edgeRange)                                                            |     3 |     1 | medium   |
+| D30 | Mirrored icon seams lose the pointer's grab offset                                                              | src/layout/desktop.ts:375 (flipEvent)                                                                  |     – |     0 | medium   |
+| D31 | Mirrored icon strategies get different layout pointer coordinates during dispatch                               | src/layout/desktop.ts:375 (flipEvent)                                                                  |     – |     0 | medium   |
+| D32 | Mirroring a stack icon layer leaves its advertised tab rectangles unmirrored                                    | src/layout/desktop.ts:354 (flipResult)                                                                 |     – |     0 | medium   |
+| D33 | An iconified window left in shade fallback loses its configured zoom control                                    | src/layout/desktop.ts:702 (compose)                                                                    |     – |     0 | medium   |
+| D34 | Dragging a projected icon changes where the restored window opens                                               | src/layout/desktop.ts:647 (compose)                                                                    |     – |     0 | medium   |
+| D35 | A resize can overwrite a move-locked window's saved position                                                    | src/layout/desktop.ts:548 (resizeWindow)                                                               |     – |     0 | medium   |
