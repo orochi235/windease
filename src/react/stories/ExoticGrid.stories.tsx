@@ -3,7 +3,7 @@ export default { title: 'Exotic / Grid' };
 import type { Story } from '@ladle/react';
 import { type ReactNode, useMemo, useRef } from 'react';
 import { asNodeId, gridStrategy, type Node, type NodeId, nodeToLayoutItem } from '../../index.js';
-import { GRID_STRATEGIES, PRESETS } from '../../nuts/grid-scenarios.js';
+import { GRID_STRATEGIES, PRESETS } from '../../nuts/grid-scenarios/index.js';
 import { type Preset, presetNodes, presetToStore } from '../../nuts/preset.js';
 import {
   type ChromeHandler,
@@ -195,7 +195,7 @@ function PresetView({ preset }: { preset: Preset }) {
 }
 
 /**
- * Every grid preset from `grid-scenarios.ts`, rendered through the real React
+ * Every grid preset from `nuts/grid-scenarios/`, rendered through the real React
  * layer. Drag a tile by its body into another group; drag a tile's right or
  * bottom edge where the group is resizable. A frame turns green or red with
  * the drop verdict before you release.

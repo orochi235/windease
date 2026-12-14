@@ -13,14 +13,14 @@
  * Nothing here reads the DOM.
  */
 
-import { PRESETS as GRID_PRESETS } from './grid-scenarios.js';
+import { PRESETS as GRID_PRESETS } from './grid-scenarios/index.js';
 import { PRESETS as OVERLAP_PRESETS } from './overlap-scenarios.js';
 import { PRESETS as PACK_PRESETS } from './pack-scenarios.js';
 import type { Preset } from './preset.js';
 import { PRESETS as STRIP_PRESETS } from './strip-scenarios.js';
 import { PRESETS as TREE_PRESETS } from './tree-scenarios.js';
 
-export { gridContainerIds, presetGridScenarios } from './grid-scenarios.js';
+export { gridContainerIds, presetGridScenarios } from './grid-scenarios/index.js';
 export {
   dropped,
   EPS,
@@ -71,7 +71,7 @@ export {
   GRID_STRATEGIES,
   PATHOLOGICAL as GRID_PATHOLOGY,
   TEN_THOUSAND,
-} from './grid-scenarios.js';
+} from './grid-scenarios/index.js';
 export {
   DESKTOP_PATHOLOGY,
   FLOATING_PATHOLOGY,
