@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { LayoutItem } from '../layout-types.js';
-import { asNodeId } from '../node.js';
-import { PRESETS } from '../nuts/grid-scenarios/index.js';
-import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
-import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
-import { checkStrategyConfig } from './config-check.js';
-import { gridStrategy, gridTiling } from './grid/index.js';
+import type { LayoutItem } from '../../layout-types.js';
+import { asNodeId } from '../../node.js';
+import { PRESETS } from '../../nuts/grid-scenarios/index.js';
+import { type Preset, presetScenario, presetToStore } from '../../nuts/preset.js';
+import { dispatchStrategyAffordance } from '../../test-utils/dispatch-strategy-affordance.js';
+import { checkStrategyConfig } from '../config-check.js';
+import { gridStrategy, gridTiling } from './index.js';
 
 type Cell = { col: number; row: number };
 type Span = { cols?: number; rows?: number };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { LayoutItem } from '../layout-types.js';
-import { gridStrategy } from './grid/index.js';
-import { clipUnderBand, frozenBands, stuckRect } from './sticky.js';
+import type { LayoutItem } from '../../layout-types.js';
+import { clipUnderBand, frozenBands, stuckRect } from '../sticky.js';
+import { gridStrategy } from './index.js';
 
 /** A 4x4 sheet of 50px cells with a 1px gap and 2px padding: row 0 holds the
  *  column headings, column 0 the row numbers, and cell 0 the corner. */

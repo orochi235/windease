@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gridStrategy, gridTiling } from './grid/index.js';
+import { gridStrategy, gridTiling } from './index.js';
 
 const mkItem = (id: string) => ({ id: id });
 
