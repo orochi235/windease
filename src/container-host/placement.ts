@@ -131,8 +131,8 @@ export function applyPlacements(
   const write = () => {
     for (const { id, patch, hold } of uncontrolled) {
       s.store.patchPlacement(id, patch, hold ? { force: true } : undefined);
+      if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
       if (hold) held?.add(id);
-      else if ('size' in patch || 'share' in patch) written?.add(id);
     }
     commitState?.();
   };
