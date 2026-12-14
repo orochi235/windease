@@ -5,7 +5,9 @@ import { nodeToLayoutItem } from '../layout-node-adapter.js';
 import type { Affordance, LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
+import { captureTrace } from '../test-utils/capture-trace.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
+import type { DesktopConfig } from './desktop/config.js';
 import { desktopStrategy } from './desktop/index.js';
 import { flipAffordance, flipEvent, mirrorOf } from './desktop/mirror.js';
 import { gridStrategy } from './grid/index.js';
@@ -91,6 +93,7 @@ const placementOf = (s: Store, id: string) => s.getNode(asNodeId(id))?.membershi
 
 describe('desktop window depth', () => {
   it('puts a visibly shaded window behind its placed peers even when its position is locked', () => {
+    const trace = captureTrace('layout');
     const { click, layoutOf } = harness(gridStrategy as Inner);
     const s = desktop({ controls: ['depth'], minimize: 'icon', inner: { maxItems: 1, cols: 1 } }, [
       { id: 'icon', placement: { icon: true } },
@@ -100,9 +103,25 @@ describe('desktop window depth', () => {
     ]);
     s.setLock(asNodeId('shade'), { move: true });
     expect(layoutOf(s).placements.get('shade')?.h).toBe(28);
+    expect(trace.matching(/shade minimized to an icon rejected by the icon layer/)).not.toEqual([]);
+    expect(trace.matching(/shade minimized to an icon with no icon layer/)).toEqual([]);
     expect(layoutOf(s).placements.has('unplaced')).toBe(false);
     click(s, 'desktop:depth:shade');
     expect(s.getNode(Z)?.container?.childOrder).toEqual(['icon', 'shade', 'back', 'unplaced']);
+  });
+
+  it('keeps the saved icon cell when toggling window depth', () => {
+    const { click } = harness(gridStrategy as Inner);
+    const cell = { col: 2, row: 0 };
+    const s = desktop({ controls: ['depth', 'minimize'], minimize: 'icon', inner: { cols: 3 } }, [
+      { id: 'back' },
+      { id: 'front', placement: { minimized: true, cell } },
+    ]);
+    click(s, 'desktop:minimize:front');
+    click(s, 'desktop:depth:front');
+    expect(s.getNode(Z)?.container?.childOrder).toEqual(['front', 'back']);
+    click(s, 'desktop:minimize:front');
+    expect(placementOf(s, 'front')).toMatchObject({ minimized: true, cell });
   });
 
   it('sends a front window behind a pinned peer while preserving the held slot', () => {
@@ -345,6 +364,12 @@ describe('desktop resize', () => {
     expect(placementOf(s, 'a')).toEqual({ x: 10, y: 20 });
   });
 
+  it('leaves the title control room when a resize lock suppresses both top corners', () => {
+    const s = desktop({ resizable: true, controls: ['minimize'] }, [{ id: 'a', w: 24, h: 40 }]);
+    s.setLock(asNodeId('a'), { resize: true });
+    expect(affordance(s, 'desktop:minimize:a').rect.w).toBeGreaterThan(0);
+  });
+
   it('moves no edge that would move a window whose lock forbids moving', () => {
     const s = desktop({ resizable: true }, [{ id: 'a', placement: { x: 10, y: 20 } }]);
     s.setLock(asNodeId('a'), { move: true });
@@ -517,6 +542,24 @@ describe('projected desktop icons', () => {
     expect(preview.isPreview).toBeUndefined();
     expect(preview.placements.has('window')).toBe(true);
     expect(preview.unplaced).toBeUndefined();
+    const drop = strategy.getDropPreview?.({
+      items: [icon],
+      insertId: window.id,
+      insertIndex: 1,
+      insertItem: window,
+      cursor: { x: 270, y: 20 },
+      options,
+      state,
+      container: CONTAINER,
+    });
+    expect(drop?.accepted).toBe(true);
+    expect(drop?.placements.get(window.id)).toEqual(preview.placements.get(window.id));
+  });
+
+  it('accepts a typed raise option alongside title dragging', () => {
+    const config: DesktopConfig = { raise: 'click', drag: true };
+    const s = desktop({ ...config }, [{ id: 'window' }]);
+    expect(harness().affordance(s, 'desktop:drag:window').kind).toBe('drag-xy');
   });
 
   it('remaps the desktop insertion index to the displayed icon subset', () => {
@@ -1192,6 +1235,25 @@ describe('desktop resize and icon frame regressions', () => {
       layoutPointer: { x: 367, y: 244 },
       payload: { dx: -2, dy: -3, point: { x: 204, y: 228 }, grabOffset: { x: -5, y: 2 } },
     });
+  });
+
+  it('mirrors the legacy join victims with the horizontal seam', () => {
+    const seam: Affordance = {
+      id: 'seam',
+      kind: 'resize-x',
+      rect: { x: 30, y: 0, z: 0, w: 6, h: 100 },
+      bounds: {
+        valueMin: 10,
+        valueNow: 30,
+        valueMax: 90,
+        orientation: 'horizontal',
+        atMin: false,
+        atMax: false,
+      },
+      join: { atMin: 'left', atMax: 'right', threshold: 8 },
+    };
+    const mirrored = flipAffordance(seam, mirrorOf({ iconFrom: 'top-right' }), CONTAINER);
+    expect(mirrored.join).toEqual({ atMin: 'right', atMax: 'left', threshold: 8 });
   });
 
   it('mirrors both shared and withheld stack tab geometry', () => {

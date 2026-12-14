@@ -473,10 +473,10 @@ Built-ins:
   Floating items are stacked by child order above the highest tiled depth.
   Items with `placement.layer: 'top'` are stacked above the other floating items.
 - **`desktopStrategy(inner?)`** — windows at placement `x` / `y`, overlapping,
-  stacked by item order with `z` counting up from 1, placement `layer: 'top'`
-  windows after the rest. Placement `minimized` shades
+  stacked by item order with `z` counting up above the icons and their handles.
+  Windows with `placement.layer: 'top'` come after the rest. Placement `minimized` shades
   a window, or with `minimize: 'icon'` hands it to `inner` beside the items
-  marked `icon`, which sit at `z` 0. Config: `minimize`, `shadeHeight`,
+  marked `icon`, which retain the depths assigned by `inner`. Config: `minimize`, `shadeHeight`,
   `iconWidth`, `iconHeight`, `cascade`, `drag`, `handleSize`, `clamp`, `overflow`, `minimizable`,
   `controls`, `controlsSide`, `resize`, `edgeSize`, `iconFrom`, `wrap`, and the icon layer's config under
   `inner` (or flat, as with floating). Keeps no state of its own; with `drag` set it emits a

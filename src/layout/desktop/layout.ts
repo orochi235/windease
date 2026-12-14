@@ -78,7 +78,19 @@ export function desktopGeometry<TInner>(
     windowItems = items.filter((item) => shaded.has(item.id) || open.has(item));
   }
   const placed = placeWindows(windowItems, cfg, container);
-  return { icons, result, projected, shaded, placed };
+  for (const { item, minimized } of placed.windows) {
+    if (minimized && cfg.minimize === 'icon') {
+      const reason = hasInner ? 'rejected by the icon layer' : 'with no icon layer';
+      trace('layout', `desktop: ${item.id} minimized to an icon ${reason}, shaded`);
+    }
+  }
+  const windowPreview =
+    preview !== undefined &&
+    !preview.split &&
+    !preview.cell &&
+    !projected.has(preview.insertId) &&
+    placed.windows.some(({ item }) => item.id === preview.insertId);
+  return { icons, result, projected, shaded, placed, windowPreview };
 }
 
 /** `desktopStrategy`'s layout: the icon layer from `inner`, mirrored into its
@@ -91,7 +103,11 @@ export function composeDesktop<TInner>(
   const { container, options } = input;
   const cfg = options as DesktopConfig;
   const handleSize = cfg.handleSize ?? DEFAULT_HANDLE_SIZE;
-  const { icons, result, projected, shaded, placed } = desktopGeometry(inner, input, run);
+  const { icons, result, projected, shaded, placed, windowPreview } = desktopGeometry(
+    inner,
+    input,
+    run,
+  );
   // Keep the inner stack's relative order below every window, including
   // sticky icons that the inner strategy placed at a positive depth.
   let topIcon = 0;
@@ -146,7 +162,10 @@ export function composeDesktop<TInner>(
       : resizeAffordances(item, rect, container, cfg, resizeEdges(item, cfg));
     affordances.push(...resize);
     const cornerWidth = (edge: 'nw' | 'ne') =>
-      resize.find(({ id }) => id === `${DESKTOP_RESIZE_PREFIX}${edge}:${item.id}`)?.rect.w ?? 0;
+      item.lock?.resize
+        ? 0
+        : (resize.find(({ id }) => id === `${DESKTOP_RESIZE_PREFIX}${edge}:${item.id}`)?.rect.w ??
+          0);
     const controls = controlAffordances(
       item,
       rect,
@@ -169,6 +188,7 @@ export function composeDesktop<TInner>(
     `desktop: ${rank} windows over ${icons.length} icons in ${inner?.name ?? 'nothing'}`,
   );
   const out: LayoutResult<string> = { ...result, placements, affordances };
+  if (windowPreview) out.isPreview = true;
   delete out.unplaced;
   delete out.overflow;
   if (unplaced.length > 0) out.unplaced = unplaced;

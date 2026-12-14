@@ -1,3 +1,4 @@
+import type { RaiseMode } from '../../policies.js';
 import { type DesktopControlsConfig, parseControl } from '../desktop-controls.js';
 import type { Edge } from './resize.js';
 
@@ -28,6 +29,8 @@ export interface DesktopConfig extends DesktopControlsConfig {
   iconHeight?: number;
   /** Offset between successive windows that carry no position. */
   cascade?: number;
+  /** Raise a window when it receives focus, or also on click. */
+  raise?: RaiseMode;
   /** Move windows by their title band: `true` on both axes, `'x'` or `'y'` on
    *  one. A window's own `placement.drag` overrides it. */
   drag?: (typeof DESKTOP_DRAG)[number];

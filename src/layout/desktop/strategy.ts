@@ -36,8 +36,9 @@ import { EDGES } from './resize.js';
  * counting up above the icon layer — and shaded or iconified when
  * `minimized`. Items marked `icon` are tiled underneath by `inner`.
  *
- * Nothing is dragged and nothing is kept: every position is the host's to
- * write, and raising a window is moving it to the end of `childOrder`.
+ * With `drag` enabled, the strategy emits title-band handles whose dispatch
+ * proposes the new placement `x` and `y`. Raising a window moves it to the
+ * end of `childOrder`.
  * @group Strategies
  */
 export function desktopStrategy<TInner>(

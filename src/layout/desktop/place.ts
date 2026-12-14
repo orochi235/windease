@@ -99,9 +99,6 @@ export function placeWindows(
       continue;
     }
     const minimized = placementOf(item).minimized === true;
-    if (minimized && cfg.minimize === 'icon') {
-      trace('layout', `desktop: ${item.id} minimized to an icon with no icon layer, shaded`);
-    }
     const h = minimized ? shadeHeight : size.h;
     const wanted = itemWant(item);
     let at: Point;
