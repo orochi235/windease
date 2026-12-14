@@ -2,12 +2,21 @@ import type { LayoutItem, Size } from '../layout-types.js';
 import { trace } from '../trace.js';
 import { placementOf } from './placement-of.js';
 
-/** The size an item shows at: its stored `placement.size`, else its natural size, else its
- *  preferred one. Null when either side is missing or not a positive finite number. */
+/** The explicit tear size for an item whose preferred hint still matches it. */
+export function tearSizeOf(item: LayoutItem): Size | undefined {
+  const preferred = item.hints?.preferredSize;
+  const record = placementOf(item).sizeRecord as { wrote?: Size } | undefined;
+  const wrote = record?.wrote;
+  return wrote && preferred?.w === wrote.w && preferred.h === wrote.h ? preferred : undefined;
+}
+
+/** A stored size leads, then the explicit tear size, then measured or preferred size.
+ *  Null when either side is missing or not a positive finite number. */
 export function itemSize(item: LayoutItem): Size | null {
   const { size } = placementOf(item);
-  const w = size?.w ?? item.natural?.w ?? item.hints?.preferredSize?.w;
-  const h = size?.h ?? item.natural?.h ?? item.hints?.preferredSize?.h;
+  const wanted = tearSizeOf(item) ?? item.natural ?? item.hints?.preferredSize;
+  const w = size?.w ?? wanted?.w ?? item.hints?.preferredSize?.w;
+  const h = size?.h ?? wanted?.h ?? item.hints?.preferredSize?.h;
   const usable = (n: number | undefined): n is number =>
     typeof n === 'number' && Number.isFinite(n) && n > 0;
   return usable(w) && usable(h) ? { w, h } : null;

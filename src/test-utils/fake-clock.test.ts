@@ -81,6 +81,33 @@ describe('FakeClock', () => {
     expect(fired).toEqual(['a']);
   });
 
+  it('does not rewind a nested advance when the outer window ends earlier', () => {
+    const c = new FakeClock();
+    const moments: number[] = [];
+    c.setTimeout(() => {
+      moments.push(c.now());
+      c.advance(20);
+      moments.push(c.now());
+    }, 10);
+    c.setTimeout(() => moments.push(c.now()), 20);
+    c.advance(15);
+    moments.push(c.now());
+    expect(moments).toEqual([10, 20, 30, 30]);
+  });
+
+  it('allows more than ten thousand callbacks when they advance time', () => {
+    const c = new FakeClock();
+    let count = 0;
+    const loop = () => {
+      count++;
+      c.setTimeout(loop, 1);
+    };
+    c.setTimeout(loop, 1);
+    c.advance(10_020);
+    expect(count).toBe(10_020);
+    expect(c.now()).toBe(10_020);
+  });
+
   it('throws instead of hanging when a timer reschedules itself with a non-advancing delay', () => {
     const c = new FakeClock();
     let fireCount = 0;

@@ -12,47 +12,64 @@ export interface TraceCapture {
   stop(): void;
 }
 
-/**
- * Capture `trace()` output for the given categories.
- *
- * Some behavior is only observable through a trace — `throttle.published`'s
- * `removed` flag reaches no payload and no return value — so without this
- * there is no way to assert on it at all.
- *
- * Traces land on `console.log`, so capturing means replacing it. The
- * replacement swallows only `[windease:*]` lines and forwards everything
- * else, and is torn down by `onTestFinished` whether or not `stop()` is
- * called.
- */
-export function captureTrace(...categories: TraceCategory[]): TraceCapture {
-  const previous = TRACE_CATEGORIES.filter(isTraceEnabled);
-  const originalLog = console.log;
-  const lines: string[] = [];
-  let active = true;
+interface ActiveCapture {
+  categories: TraceCategory[];
+  lines: string[];
+}
 
-  console.log = (...args: unknown[]): void => {
-    const [tag, message, data] = args;
-    if (typeof tag === 'string' && tag.startsWith('[windease:')) {
-      lines.push(
-        data === undefined ? `${tag} ${message}` : `${tag} ${message} ${JSON.stringify(data)}`,
-      );
-      return;
-    }
-    originalLog(...args);
-  };
-  configureTrace(categories);
+const captures: ActiveCapture[] = [];
+let saved: { log: typeof console.log; categories: TraceCategory[] } | undefined;
+
+function captureLog(...args: unknown[]): void {
+  const [tag, message, data] = args;
+  const capture = captures.at(-1);
+  if (capture && typeof tag === 'string' && tag.startsWith('[windease:')) {
+    capture.lines.push(
+      data === undefined ? `${tag} ${message}` : `${tag} ${message} ${JSON.stringify(data)}`,
+    );
+  } else {
+    saved?.log(...args);
+  }
+}
+
+/** The latest active capture owns the trace filter and collector. */
+function refreshCapture(): void {
+  const active = captures.at(-1);
+  if (active) {
+    console.log = captureLog;
+    configureTrace(active.categories);
+  } else if (saved) {
+    console.log = saved.log;
+    configureTrace(saved.categories);
+    saved = undefined;
+  }
+}
+
+/** Capture trace logs until the test finishes or the capture is stopped. */
+export function captureTrace(...categories: TraceCategory[]): TraceCapture {
+  const lines: string[] = [];
+  const capture = { categories, lines };
+  saved ??= { log: console.log, categories: TRACE_CATEGORIES.filter(isTraceEnabled) };
+  captures.push(capture);
+  refreshCapture();
 
   const stop = (): void => {
-    if (!active) return;
-    active = false;
-    console.log = originalLog;
-    configureTrace(previous);
+    const index = captures.indexOf(capture);
+    if (index < 0) return;
+    captures.splice(index, 1);
+    refreshCapture();
   };
   onTestFinished(stop);
 
   return {
     lines,
-    matching: (pattern: RegExp) => lines.filter((l) => pattern.test(l)),
+    matching(pattern) {
+      const probe = new RegExp(pattern.source, pattern.flags);
+      return lines.filter((line) => {
+        probe.lastIndex = 0;
+        return probe.test(line);
+      });
+    },
     stop,
   };
 }

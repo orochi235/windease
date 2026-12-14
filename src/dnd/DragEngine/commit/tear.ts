@@ -4,7 +4,7 @@ import type { NodeId } from '../../../node.js';
 import { containerStateFor, floatNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { toLayoutDelta, toLocalPoint } from '../../../view.js';
-import { tearStrategyFor } from '../tree.js';
+import { sourceFloatStrategy, tearStrategyFor } from '../tree.js';
 import type { DropWorld, Point } from '../types.js';
 
 /** Float the source in `targetId` with its top-left corner at the cursor. */
@@ -28,10 +28,12 @@ export function dropTear(
   const size = tornSize(world, draggingId);
   try {
     const extent = scale ? toLayoutDelta(box.w, box.h, scale) : { dx: box.w, dy: box.h };
+    const from = sourceFloatStrategy(world, draggingId, targetId);
     floatNode(world.store, strategy, draggingId, targetId, {
       at,
       container: { w: extent.dx, h: extent.dy },
       ...(size ? { size } : {}),
+      ...(from ? { from } : {}),
     });
     trace('dnd', `drop: tear ${draggingId} → ${targetId} at (${at.x}, ${at.y})`);
   } catch (err) {

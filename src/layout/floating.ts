@@ -18,7 +18,7 @@ import {
   scopedAffordance,
 } from './forward.js';
 import { compositeSpec, innerConfig, innerConfigPatch } from './inner-config.js';
-import { dragDelta } from './item-place.js';
+import { dragDelta, tearSizeOf } from './item-place.js';
 import { onTopLayer } from './layer.js';
 import { placementOf } from './placement-of.js';
 
@@ -141,7 +141,7 @@ export function eligibleCorners(item: LayoutItem): readonly Corner[] {
 }
 
 export function sizeOf(item: LayoutItem): Size {
-  return item.natural ?? item.hints?.preferredSize ?? { w: 0, h: 0 };
+  return tearSizeOf(item) ?? item.natural ?? item.hints?.preferredSize ?? { w: 0, h: 0 };
 }
 
 function usableSize(size: Size): boolean {

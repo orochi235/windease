@@ -89,6 +89,13 @@ section below.
 - Keyboard transfers between panes check the destination's drop capacity and
   acceptance policies before moving a pane.
 
+- Floating transfers release the previous parent's saved position. Repeated
+  floats keep the original tab size for docking. Tear and dock validate
+  placement and run strategy hooks before writing, so a rejected gesture
+  leaves the child where it was. An explicit tear size takes precedence
+  over content measurements while floating and restores the prior docked
+  size on return.
+
 - Desktop restores zoomed windows under the original grip and respects
   single-axis dragging. Zoom and resize leave controls reachable at small
   sizes. Minimized icons retain hide locks and nested controls dispatch to

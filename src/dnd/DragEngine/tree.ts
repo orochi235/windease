@@ -46,13 +46,22 @@ export function dockingFromFor(
   draggingId: NodeId,
   targetId: NodeId,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
+  const config = world.store.getNode(targetId)?.container?.config as { tear?: unknown } | undefined;
+  return config?.tear === 'float' ? sourceFloatStrategy(world, draggingId, targetId) : undefined;
+}
+
+/** The strategy of `draggingId`'s current parent when it floats children and
+ *  is not `targetId`, so a transfer can release the parent's old state. */
+export function sourceFloatStrategy(
+  world: Pick<DropWorld, 'store' | 'getStrategy'>,
+  draggingId: NodeId,
+  targetId: NodeId,
+): LayoutStrategy<unknown, string, unknown> | undefined {
   const { store, getStrategy } = world;
-  const config = store.getNode(targetId)?.container?.config as { tear?: unknown } | undefined;
-  if (config?.tear !== 'float' || !getStrategy) return undefined;
-  const parentId = store.getNode(draggingId)?.membership?.parentId;
+  const parentId = store.getNodeTruth(draggingId)?.membership?.parentId;
   if (parentId === undefined || parentId === targetId) return undefined;
-  const strategyId = store.getNode(parentId)?.container?.strategyId;
-  const strategy = strategyId ? getStrategy(strategyId) : undefined;
+  const strategyId = store.getNodeTruth(parentId)?.container?.strategyId;
+  const strategy = strategyId ? getStrategy?.(strategyId) : undefined;
   return strategy?.float ? strategy : undefined;
 }
 

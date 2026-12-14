@@ -122,7 +122,9 @@ export function describePackContract(
       // Six sixths of 100 sum to 100.00000000000001.
       const items = Array.from({ length: 6 }, (_, i) => sized(`t${i}`, 100 / 6, 10));
       const result = runPack(strategy, items, { w: 100, h: 10 });
+      expect([...result.placements.keys()]).toEqual(items.map((item) => item.id));
       expect(new Set([...result.placements.values()].map((r) => r.y))).toEqual(new Set([0]));
+      expect(result.unplaced).toBeUndefined();
       expect(result.overflow).toBeUndefined();
     });
 
@@ -177,9 +179,10 @@ export function describePackContract(
     });
 
     it('lays out in the order given under sort none, the default', () => {
-      expect(runPack(strategy, boxes, container, { gap: 4, sort: 'none' })).toEqual(
-        runPack(strategy, boxes, container, { gap: 4 }),
-      );
+      const items = [sized('short', 60, 10), sized('tall', 60, 80), sized('mid', 60, 35)];
+      const result = runPack(strategy, items, container);
+      expect(result.placements.get('short')).toMatchObject({ x: 0, y: 0 });
+      if (rearranges) expect(runPack(strategy, items, container, { sort: 'none' })).toEqual(result);
     });
 
     const rearranging = rearranges ? describe : describe.skip;
@@ -193,6 +196,8 @@ export function describePackContract(
         expect(result.placements.size).toBeGreaterThan(0);
         expect(result.unplaced?.length ?? 0).toBeGreaterThan(0);
         for (const rect of result.placements.values()) {
+          expect(rect.x).toBeGreaterThanOrEqual(0);
+          expect(rect.y).toBeGreaterThanOrEqual(0);
           expect(rect.x + rect.w).toBeLessThanOrEqual(bin.w);
           expect(rect.y + rect.h).toBeLessThanOrEqual(bin.h);
         }
@@ -241,9 +246,10 @@ export function describePackContract(
     });
 
     rearranging('rotate', () => {
-      const result = runPack(strategy, boxes, container, { gap: 8, rotate: true });
+      const rotated = () => runPack(strategy, boxes, container, { gap: 8, rotate: true });
 
       it('places each box at its own size or turned a quarter, and says which in channels', () => {
+        const result = rotated();
         expect(result.placements.size).toBe(boxes.length);
         for (const box of boxes) {
           const { w, h } = box.hints!.preferredSize!;
@@ -259,6 +265,7 @@ export function describePackContract(
       });
 
       it('keeps every pair gap apart and every box inside the width', () => {
+        const result = rotated();
         expect(crowded(result.placements, 8)).toEqual([]);
         for (const rect of result.placements.values()) {
           expect(rect.x + rect.w).toBeLessThanOrEqual(container.w);
@@ -266,13 +273,18 @@ export function describePackContract(
       });
 
       it('turns some of an assorted set, and never a square', () => {
+        const result = rotated();
         const turned = [...(result.channels?.values() ?? [])].filter((c) => c.rotation === 90);
         expect(turned.length).toBeGreaterThan(0);
         const squares = Array.from({ length: 12 }, (_, i) =>
           sized(`q${i}`, 40 + i * 5, 40 + i * 5),
         );
         const packed = runPack(strategy, squares, container, { gap: 8, rotate: true });
-        expect([...packed.channels!.values()].every((c) => c.rotation === 0)).toBe(true);
+        expect(packed.placements.size).toBe(squares.length);
+        for (const square of squares) {
+          expect(packed.placements.has(square.id)).toBe(true);
+          expect(packed.channels?.get(square.id)?.rotation).toBe(0);
+        }
       });
 
       it('turns an item wider than the container when turned it fits', () => {
@@ -306,21 +318,23 @@ export function describePackContract(
       });
 
       it('returns the same layout on every call', () => {
-        expect(runPack(strategy, boxes, container, { gap: 8, rotate: true })).toEqual(result);
+        expect(rotated()).toEqual(rotated());
       });
     });
 
     for (const [sort, key] of SORT_CASES) {
       rearranging(`sort '${sort}'`, () => {
         const items = [{ id: 'bare' }, ...boxes];
-        const result = runPack(strategy, items, container, { gap: 8, sort });
+        const sorted = () => runPack(strategy, items, container, { gap: 8, sort });
 
         it('never changes the set of placed ids, and keys the result in input order', () => {
+          const result = sorted();
           expect([...result.placements.keys()]).toEqual(boxes.map((b) => b.id));
           expect(result.unplaced).toEqual(['bare']);
         });
 
         it('keeps every box at its own size and every pair gap apart', () => {
+          const result = sorted();
           for (const box of boxes) {
             const rect = result.placements.get(box.id)!;
             expect({ w: rect.w, h: rect.h }).toEqual(box.hints?.preferredSize);
@@ -332,7 +346,7 @@ export function describePackContract(
           const first = [...boxes].sort(
             (a, b) => key(b.hints!.preferredSize!) - key(a.hints!.preferredSize!),
           )[0]!;
-          expect(result.placements.get(first.id)).toMatchObject({ x: 0, y: 0 });
+          expect(sorted().placements.get(first.id)).toMatchObject({ x: 0, y: 0 });
         });
 
         it('keeps input order among equal keys', () => {
@@ -343,7 +357,7 @@ export function describePackContract(
         });
 
         it('returns the same layout on every call', () => {
-          expect(runPack(strategy, items, container, { gap: 8, sort })).toEqual(result);
+          expect(sorted()).toEqual(sorted());
         });
       });
     }
