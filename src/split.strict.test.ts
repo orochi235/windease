@@ -45,6 +45,113 @@ const catchIt = (fn: () => void): unknown => {
 };
 
 describe('strict split', () => {
+  it.each([
+    { width: 180, fixed: 200, maximum: 100, shown: 100 },
+    { width: 200, fixed: 180, maximum: undefined, shown: 120 },
+  ])(
+    'admits a retained fixed pane that can fit at $shown pixels',
+    ({ width, fixed, maximum, shown }) => {
+      const s = seeded({ axis: 'x', gap: 0 });
+      s.unregisterNode(id('b'));
+      s.patchPlacement(id('a'), { size: { w: fixed } });
+      s.setHints(id('a'), {
+        minSize: { w: 50, h: 0 },
+        ...(maximum === undefined ? {} : { maxSize: { w: maximum, h: 100 } }),
+      });
+      const size = { w: width, h: 100 };
+      s.split(id('z'), {
+        direction: 'x',
+        newIds: [id('n')],
+        strict: { size, minSize: { w: 80, h: 0 } },
+      });
+      const layout = runStrategyForContainer(s, id('z'), size, stripStrategy, undefined);
+      expect(layout.placements.get(id('a'))?.w).toBe(shown);
+      expect(layout.placements.get(id('n'))?.w).toBe(80);
+    },
+  );
+
+  it.each(['wrap', 'flatten', 'splitInto'])(
+    'refuses a strict %s that would withhold a pane',
+    (mode) => {
+      const s = seeded({ axis: mode === 'flatten' ? 'x' : 'y', gap: 0, overflowMode: 'unplaced' });
+      if (mode !== 'splitInto') s.unregisterNode(id('a'));
+      else s.setHints(id('a'), { minSize: { w: 0, h: 0 } });
+      s.setHints(id('b'), { preferredSize: { w: 120, h: 20 } });
+      const strict = { size: { w: 150, h: 100 }, minSize: { w: 50, h: 0 } };
+      const config = { overflowMode: 'unplaced' };
+      const error = catchIt(() => {
+        if (mode === 'splitInto') {
+          s.splitInto(id('a'), id('b'), { id: id('g'), axis: 'x', edge: 'end', strict, config });
+        } else {
+          s.split(id('b'), { direction: 'x', groupId: id('g'), newIds: [id('n')], strict, config });
+        }
+      });
+      expect(error).toMatchObject({ code: 'no-space', needed: 2, available: 1, unit: 'panes' });
+      expect(s.getNodeTruth(id('g'))).toBeUndefined();
+      expect(s.getNodeTruth(id('n'))).toBeUndefined();
+      expect(s.getNodeTruth(id('b'))?.hints?.minSize).toBeUndefined();
+    },
+  );
+
+  it('refuses a shaped strip pane that would draw beneath the cross-axis floor', () => {
+    const s = seeded({ axis: 'y' });
+    s.setHints(id('b'), { aspect: 4 });
+    const error = catchIt(() =>
+      s.split(id('b'), {
+        direction: 'x',
+        groupId: id('g'),
+        newIds: [id('n')],
+        config: { crossAlign: 'center' },
+        strict: { size: { w: 200, h: 100 }, minSize: { w: 80, h: 60 } },
+      }),
+    );
+    expect(error).toMatchObject({ code: 'no-space', axis: 'y', needed: 60, available: 25 });
+    expect(s.getNodeTruth(id('g'))).toBeUndefined();
+  });
+
+  it.each([
+    { cols: 1, h: 150 },
+    { cols: 2, h: 120 },
+  ])(
+    'refuses a strict $cols-column grid when the pixel cap drops reserved panes',
+    ({ cols, h }) => {
+      const s = seeded({ axis: 'x', gap: 0 });
+      s.unregisterNode(id('b'));
+      s.setHints(id('a'), { minSize: { w: 0, h: 100 } });
+      s.patchPlacement(id('a'), { span: { rows: 2 } });
+      const error = catchIt(() =>
+        s.split(id('z'), {
+          direction: 'grid',
+          cols,
+          into: 2,
+          newIds: [id('n')],
+          config: { overflowMode: 'unplaced' },
+          strict: { size: { w: 200, h } },
+        }),
+      );
+      expect(error).toMatchObject({ code: 'no-space', axis: 'y', needed: 2, unit: 'panes' });
+      expect(s.getNodeTruth(id('z'))?.container?.strategyId).toBe('strip');
+      expect(order(s, id('z'))).toEqual([id('a')]);
+    },
+  );
+
+  it('keeps a listener from removing the wrapper during split registration', () => {
+    const s = seeded();
+    let rejected: unknown;
+    s.events.on('node.registered', ({ id: registered }) => {
+      if (registered === id('g')) rejected = catchIt(() => s.unregisterNode(registered));
+    });
+    s.split(id('b'), {
+      direction: 'y',
+      groupId: id('g'),
+      newIds: [id('n')],
+      strict: { size: { w: 100, h: 100 }, minSize: { w: 40, h: 30 } },
+    });
+    expect(rejected).toMatchObject({ code: 'structural-reentrancy' });
+    expect(order(s, id('g'))).toEqual([id('b'), id('n')]);
+    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toEqual({ w: 40, h: 30 });
+  });
+
   it('refuses a split whose panes cannot all reach their floors, and changes nothing', () => {
     const s = seeded();
     const before = JSON.stringify([...s.nodes.values()]);

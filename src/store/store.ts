@@ -16,7 +16,6 @@ import {
 } from '../throttle/index.js';
 import * as container from './container.js';
 import {
-  assertStructuralChange,
   runStoreCallback,
   runStructuralChange,
   type StoreCore,
@@ -594,8 +593,7 @@ export class Store {
    * `transaction.begin` / `transaction.end` records one undo step.
    */
   split(id: NodeId, input: SplitInput): void {
-    assertStructuralChange(this.#c, 'split');
-    splitNode(this, id, input);
+    runStructuralChange(this.#c, 'split', () => splitNode(this, id, input));
   }
 
   /**

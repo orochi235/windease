@@ -219,7 +219,7 @@ export function splitInto(
     if ('size' in p || 'share' in p) assertUnlocked(c, n.id, 'resize', 'splitInto', opts);
   }
   if (opts.strict) {
-    assertSplitIntoFits(store, sourceId, ontoId, opts.axis, opts.config, opts.strict);
+    assertSplitIntoFits(store, sourceId, ontoId, opts.axis, opts.edge, opts.config, opts.strict);
   }
 
   const at = originalOrder.indexOf(ontoId);

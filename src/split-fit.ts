@@ -1,4 +1,4 @@
-import type { Size } from './layout-types.js';
+import type { LayoutItem, Rect, Size } from './layout-types.js';
 
 /** Which axis a split runs out of room on, how much its panes' floors need
  *  there, and how much there is. */
@@ -18,7 +18,29 @@ export interface SplitSpacing {
 const EPSILON = 1e-6;
 
 const extent = (s: Size, axis: 'x' | 'y') => (axis === 'x' ? s.w : s.h);
-const other = (axis: 'x' | 'y') => (axis === 'x' ? 'y' : 'x');
+const other = (axis: 'x' | 'y'): 'x' | 'y' => (axis === 'x' ? 'y' : 'x');
+
+/** Check actual placement after the nominal floors fit. Capacity and shape
+ *  rules can still withhold panes or draw them smaller than their floors. */
+export function placementShortfall(
+  items: readonly LayoutItem[],
+  placements: ReadonlyMap<string, Rect>,
+  axis: 'x' | 'y',
+): SplitShortfall | null {
+  if (placements.size < items.length) {
+    return { axis, needed: items.length, available: placements.size, unit: 'panes' };
+  }
+  for (const item of items) {
+    const rect = placements.get(item.id);
+    if (!rect) continue;
+    for (const a of [axis, other(axis)]) {
+      const key = a === 'x' ? 'w' : 'h';
+      const needed = item.hints?.minSize?.[key] ?? 0;
+      if (needed > rect[key] + EPSILON) return { axis: a, needed, available: rect[key] };
+    }
+  }
+  return null;
+}
 
 /**
  * Whether panes with these floors fit in a row along `axis` of `size`, the way
