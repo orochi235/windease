@@ -10,6 +10,7 @@ import {
   replaceMembership,
   replaceNode,
   requireNode,
+  runStoreCallback,
   type StoreCore,
 } from '../core.js';
 import type { MoveOptions, MutateOptions } from '../options.js';
@@ -56,7 +57,7 @@ export function moveNode(
   // Transit: idle → releasing
   const transit = node.membership.transit;
   const transitPrev = transit.state;
-  transit.send('beginRelease');
+  runStoreCallback(c, () => transit.send('beginRelease'));
   replaceNode(c, id);
   events.emit('node.transitioned', {
     id,
@@ -72,8 +73,8 @@ export function moveNode(
   }));
 
   // Transit: releasing → claiming
-  transit.send('settle');
-  transit.send('beginClaim');
+  runStoreCallback(c, () => transit.send('settle'));
+  runStoreCallback(c, () => transit.send('beginClaim'));
   replaceNode(c, id);
   events.emit('node.transitioned', {
     id,
@@ -101,17 +102,13 @@ export function moveNode(
     releaseCell(c, id);
   }
 
-  events.emit('node.moved', {
-    id,
-    fromParentId,
-    toParentId: newParentId,
-    fromIndex,
-    toIndex,
-  });
+  if (fromParentId !== newParentId || fromIndex !== toIndex) {
+    events.emit('node.moved', { id, fromParentId, toParentId: newParentId, fromIndex, toIndex });
+  }
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
 
   // Transit: claiming → idle
-  transit.send('settle');
+  runStoreCallback(c, () => transit.send('settle'));
   replaceNode(c, id);
   c.publisher.markDirty(id, { machine: 'transit', bypass: true });
   events.emit('node.transitioned', {

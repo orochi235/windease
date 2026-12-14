@@ -1,5 +1,5 @@
 import type { CollapsePolicy } from '../collapse.js';
-import { TypedEmitter } from '../events.js';
+import type { TypedEmitter } from '../events.js';
 import type { NavigationPolicy } from '../focus/resolve.js';
 import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
 import type { LockAxis, LockSet } from '../lock.js';
@@ -14,8 +14,8 @@ import {
   systemClock,
 } from '../throttle/index.js';
 import * as container from './container.js';
-import { type StoreCore, transact } from './core.js';
-import type { StoreEvents } from './events.js';
+import { runStoreCallback, runStructuralChange, type StoreCore, transact } from './core.js';
+import { StoreEmitter, type StoreEvents } from './events.js';
 import * as focus from './focus/focus.js';
 import * as lifecycle from './lifecycle.js';
 import { moveNode } from './move/move-node.js';
@@ -39,7 +39,7 @@ import { restoreWrappedSlot, splitInto, stackNodes } from './wrap.js';
  * @group Store
  */
 export class Store {
-  readonly events = new TypedEmitter<StoreEvents>();
+  readonly events: TypedEmitter<StoreEvents>;
   /** Everything else the store holds, shared with the modules beside this one. */
   readonly #c: StoreCore;
   /**
@@ -77,7 +77,7 @@ export class Store {
         notify: () => {
           for (const fn of subscribers) {
             try {
-              fn();
+              runStoreCallback(c, fn);
             } catch (err) {
               console.error('[windease] store subscriber threw', err);
             }
@@ -88,12 +88,15 @@ export class Store {
       }),
       locksSuspended: 0,
       txnDepth: 0,
+      callbackDepth: 0,
+      structuralCallbackDepth: null,
       turning: new Map(),
       populating: new Set(),
       successorPolicy: options.successorPolicy ?? options.chooseSuccessor,
       pinnedIndexOf: (id) => this.getPinnedIndex(id),
     };
     this.#c = c;
+    this.events = new StoreEmitter(c);
   }
 
   // ===== Read =====
@@ -208,13 +211,15 @@ export class Store {
   }
 
   unregisterNode(id: NodeId, opts?: UnregisterOptions): void {
-    lifecycle.unregisterNode(this.#c, id, opts);
+    runStructuralChange(this.#c, 'unregisterNode', () =>
+      lifecycle.unregisterNode(this.#c, id, opts),
+    );
   }
 
   // ===== Move / reorder =====
 
   moveNode(id: NodeId, newParentId: NodeId, at?: number, opts?: MoveOptions): void {
-    moveNode(this.#c, id, newParentId, at, opts);
+    runStructuralChange(this.#c, 'moveNode', () => moveNode(this.#c, id, newParentId, at, opts));
   }
 
   /**
@@ -235,7 +240,7 @@ export class Store {
    * `placement` carries across the move, exactly as `moveNode` leaves it.
    */
   moveNodes(ids: readonly NodeId[], toParentId: NodeId, at?: number, opts?: MoveOptions): void {
-    moveNodes(this.#c, ids, toParentId, at, opts);
+    runStructuralChange(this.#c, 'moveNodes', () => moveNodes(this.#c, ids, toParentId, at, opts));
   }
 
   reorderInParent(id: NodeId, at: number, opts?: MoveOptions): void {

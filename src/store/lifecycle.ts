@@ -9,11 +9,13 @@ import { destroyBlockedBy } from '../lock.js';
 import type { Node, NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import {
+  assertStructuralChange,
   assertUnlocked,
   isDescendantOf,
   replaceContainer,
   replaceNode,
   requireNode,
+  runStoreCallback,
   type StoreCore,
   scheduleNotify,
 } from './core.js';
@@ -34,9 +36,19 @@ export function registerNode(c: StoreCore, node: Node): void {
 
 /** `registerNode` for a snapshot's hydrate, which may carry `pinned`: kept when the parent allows pinning. */
 export function registerSnapshotNode(c: StoreCore, input: Node): void {
+  assertStructuralChange(c, 'registerNode');
   let node = input;
   if (c.nodes.has(node.id)) {
     throw new DuplicateNodeError(node.id);
+  }
+  if (node.lifecycle.state === 'destroyed') {
+    throw new InvariantViolationError(
+      'register-destroyed',
+      `cannot register destroyed node ${node.id}`,
+      {
+        id: node.id,
+      },
+    );
   }
   if (node.membership) {
     const parent = c.nodes.get(node.membership.parentId);
@@ -68,16 +80,15 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
     c.rootIds.push(node.id);
     c.publisher.markGlobalsDirty();
   }
+  if (node.container) markPopulating(c, node.id);
   c.store.events.emit('node.registered', { id: node.id });
   trace('store', `register: ${node.id} (kind=${node.kind})`);
-  if (node.container) markPopulating(c, node.id);
   if (node.membership) showArrival(c, node.membership.parentId, node.id, 'registered');
   scheduleNotify(c);
 }
 
 export function unregisterNode(c: StoreCore, id: NodeId, opts?: UnregisterOptions): void {
   const node = requireNode(c, id);
-  if (node.lifecycle.state === 'destroyed') return;
   assertUnlocked(c, id, 'destroy', 'unregisterNode', opts);
   const rehome = opts?.rehome;
   const kids = rehome === undefined ? [] : [...(node.container?.childOrder ?? [])];
@@ -97,7 +108,7 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: UnregisterOption
     const live = c.nodes.get(id);
     if (live) unregisterNodeInner(c, id, live);
     else trace('store', `unregister: ${id} already pruned after rehome`);
-    if (wasIn) coalesceParent(c, wasIn);
+    if (wasIn !== undefined) coalesceParent(c, wasIn);
   }, 'unregisterNode');
 }
 
@@ -105,7 +116,7 @@ export function showNode(c: StoreCore, id: NodeId): void {
   const node = requireNode(c, id);
   const prev = node.lifecycle.state;
   if (prev === 'visible') return;
-  if (!node.lifecycle.send('show')) {
+  if (!runStoreCallback(c, () => node.lifecycle.send('show'))) {
     throw new InvariantViolationError('illegal-transition', `cannot show node ${id} from ${prev}`, {
       id,
       from: prev,
@@ -127,7 +138,7 @@ export function hideNode(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
   const prev = node.lifecycle.state;
   if (prev === 'hidden') return;
   assertUnlocked(c, id, 'hide', 'hideNode', opts);
-  if (!node.lifecycle.send('hide')) {
+  if (!runStoreCallback(c, () => node.lifecycle.send('hide'))) {
     throw new InvariantViolationError('illegal-transition', `cannot hide node ${id} from ${prev}`, {
       id,
       from: prev,
@@ -141,12 +152,15 @@ export function hideNode(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
     from: prev,
     to: node.lifecycle.state,
   });
-  const parentId = node.membership?.parentId;
-  if (parentId) {
-    const siblings = c.nodes.get(parentId)?.container?.childOrder ?? [];
-    fallback(c, parentId, id, siblings, 'hidden');
+  const current = c.nodes.get(id);
+  if (current?.lifecycle === node.lifecycle && current.lifecycle.state === 'hidden') {
+    const parentId = current.membership?.parentId;
+    if (parentId !== undefined) {
+      const siblings = c.nodes.get(parentId)?.container?.childOrder ?? [];
+      fallback(c, parentId, id, siblings, 'hidden');
+    }
+    succeedFocusLeaving(c, id, 'hidden');
   }
-  succeedFocusLeaving(c, id, 'hidden');
   scheduleNotify(c);
 }
 
@@ -176,7 +190,7 @@ function assertRehome(
 
 function unregisterNodeInner(c: StoreCore, id: NodeId, node: Node): void {
   const parentId = node.membership?.parentId;
-  if (parentId) {
+  if (parentId !== undefined) {
     const siblings = c.nodes.get(parentId)?.container?.childOrder ?? [];
     fallback(c, parentId, id, siblings, 'unregistered');
   }
@@ -196,7 +210,7 @@ function unregisterNodeInner(c: StoreCore, id: NodeId, node: Node): void {
   }
 
   detachAndRemove(c, id);
-  if (parentId) clampPins(c, parentId, true);
+  if (parentId !== undefined) clampPins(c, parentId, true);
   c.store.events.emit('node.unregistered', { id });
   trace('store', `unregister: ${id}`);
   scheduleNotify(c);
@@ -218,7 +232,7 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
   const node = c.nodes.get(id);
   if (!node) return;
   const from = node.lifecycle.state;
-  if (node.lifecycle.send('destroy')) {
+  if (from !== 'destroyed' && runStoreCallback(c, () => node.lifecycle.send('destroy'))) {
     c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to: 'destroyed' });
   }
   const membership = c.nodes.get(id)?.membership;

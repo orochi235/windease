@@ -1,3 +1,4 @@
+import { TypedEmitter } from '../events.js';
 import type { LockSet } from '../lock.js';
 import type { NodeId } from '../node.js';
 import type {
@@ -5,6 +6,7 @@ import type {
   ThrottlePendingPayload,
   ThrottlePublishedPayload,
 } from '../throttle/index.js';
+import { runStoreCallback, type StoreCore } from './core.js';
 
 /**
  * Every event the store emits, as name → payload. Subscribe with `store.events.on`.
@@ -115,4 +117,15 @@ export interface StoreEvents {
    * `throttle.pending` for the same id.
    */
   'throttle.published': ThrottlePublishedPayload;
+}
+
+/** Track synchronous observer activity without changing the emitter's public interface. */
+export class StoreEmitter extends TypedEmitter<StoreEvents> {
+  constructor(private readonly core: StoreCore) {
+    super();
+  }
+
+  override emit<K extends keyof StoreEvents>(event: K, payload: StoreEvents[K]): void {
+    runStoreCallback(this.core, () => super.emit(event, payload));
+  }
 }

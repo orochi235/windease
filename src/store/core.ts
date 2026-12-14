@@ -1,4 +1,4 @@
-import { LockedError, NodeNotFoundError } from '../errors.js';
+import { InvariantViolationError, LockedError, NodeNotFoundError } from '../errors.js';
 import type { SuccessorPolicy } from '../focus/successor.js';
 import type { LockAxis } from '../lock.js';
 import type { ContainerCap, MembershipCap, Node, NodeId } from '../node.js';
@@ -24,6 +24,8 @@ export interface StoreCore {
   readonly publisher: Publisher;
   locksSuspended: number;
   txnDepth: number;
+  callbackDepth: number;
+  structuralCallbackDepth: number | null;
   /** Turns `turnTo` registered and `tick` has not finished. Transient: never
    *  snapshotted, because a half-finished turn is not state worth restoring. */
   readonly turning: Map<NodeId, PendingTurn>;
@@ -34,6 +36,38 @@ export interface StoreCore {
   readonly successorPolicy: SuccessorPolicy | undefined;
   /** `getPinnedIndex` bound once, for the pin-routing helpers in `pinning.ts`. */
   readonly pinnedIndexOf: (id: NodeId) => number | null;
+}
+
+/** Track observer calls so internal structural work can still settle a move or cascade. */
+export function runStoreCallback<T>(c: StoreCore, callback: () => T): T {
+  c.callbackDepth += 1;
+  try {
+    return callback();
+  } finally {
+    c.callbackDepth -= 1;
+  }
+}
+
+export function assertStructuralChange(c: StoreCore, operation: string): void {
+  const depth = c.structuralCallbackDepth;
+  if (depth !== null && c.callbackDepth > depth) {
+    throw new InvariantViolationError(
+      'structural-reentrancy',
+      `${operation} cannot run from a synchronous listener during a move or unregister; defer it to a microtask`,
+      { operation },
+    );
+  }
+}
+
+export function runStructuralChange(c: StoreCore, operation: string, change: () => void): void {
+  assertStructuralChange(c, operation);
+  const previous = c.structuralCallbackDepth;
+  c.structuralCallbackDepth = c.callbackDepth;
+  try {
+    change();
+  } finally {
+    c.structuralCallbackDepth = previous;
+  }
 }
 
 export function requireNode(c: StoreCore, id: NodeId): Node {

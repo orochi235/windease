@@ -82,6 +82,14 @@ section below.
 
 ### Fixed
 
+- Moves and removal cascades reject structural mutations from synchronous
+  listeners. Defer those edits to a microtask. Unregistering an already
+  destroyed node clears its subtree, and registering a destroyed node
+  reports an error.
+- Focus follows synchronous listener redirects, preserves a pane reopened
+  during a hide, and handles empty node IDs. Reorders only announce a pane
+  when its position changes.
+
 - The desktop stories preserve window state when changing minimization and
   consume wheel gestures inside pan mode. Custom grips track one primary
   press, and declarative drop stories keep nested panels and keyboard tabs

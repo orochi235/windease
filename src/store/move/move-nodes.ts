@@ -11,6 +11,7 @@ import {
   replaceMembership,
   replaceNode,
   requireNode,
+  runStoreCallback,
   type StoreCore,
 } from '../core.js';
 import type { MoveOptions } from '../options.js';
@@ -95,7 +96,7 @@ export function moveNodes(
       const transit = c.nodes.get(id)?.membership?.transit;
       if (!transit) continue;
       const prev = transit.state;
-      transit.send('beginRelease');
+      runStoreCallback(c, () => transit.send('beginRelease'));
       replaceNode(c, id);
       events.emit('node.transitioned', {
         id,
@@ -116,8 +117,8 @@ export function moveNodes(
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;
       if (transit) {
-        transit.send('settle');
-        transit.send('beginClaim');
+        runStoreCallback(c, () => transit.send('settle'));
+        runStoreCallback(c, () => transit.send('beginClaim'));
         replaceNode(c, id);
         events.emit('node.transitioned', {
           id,
@@ -147,7 +148,9 @@ export function moveNodes(
       const toIndex = landed.indexOf(id);
       if (opts?.clearCell || from !== toParentId || toIndex !== fromIndex) releaseCell(c, id);
       if (from === toParentId) {
-        events.emit('node.reordered', { parentId: toParentId, id, fromIndex, toIndex });
+        if (fromIndex !== toIndex) {
+          events.emit('node.reordered', { parentId: toParentId, id, fromIndex, toIndex });
+        }
       } else {
         events.emit('node.moved', {
           id,
@@ -162,7 +165,7 @@ export function moveNodes(
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;
       if (!transit) continue;
-      transit.send('settle');
+      runStoreCallback(c, () => transit.send('settle'));
       replaceNode(c, id);
       c.publisher.markDirty(id, { machine: 'transit', bypass: true });
       events.emit('node.transitioned', {
