@@ -56,12 +56,14 @@ export function layoutTree(
   const visit = (id: string, box: Rect) => {
     const node = store.getNode(asNodeId(id));
     const container = node?.container;
-    if (!container) return;
-    const strategy = strategies[container.strategyId];
+    if (!container || node.lifecycle.state !== 'visible') return;
+    const strategy = Object.hasOwn(strategies, container.strategyId)
+      ? strategies[container.strategyId]
+      : undefined;
     if (!strategy) throw new Error(`layoutTree: no strategy registered as ${container.strategyId}`);
     const items = container.childOrder
       .map((cid) => store.getNode(cid))
-      .filter((n) => n && n.lifecycle.state !== 'hidden')
+      .filter((n) => n?.lifecycle.state === 'visible')
       .map((n) => ({ id: n!.id }));
     const state =
       container.state ??
@@ -77,7 +79,16 @@ export function layoutTree(
     for (const [cid, r] of result.placements) {
       const abs = { x: box.x + r.x, y: box.y + r.y, z: r.z, w: r.w, h: r.h };
       rects.set(cid, abs);
-      visit(cid, abs);
+      const drawn = r.turn
+        ? {
+            ...abs,
+            x: abs.x + (abs.w - r.turn.w) / 2,
+            y: abs.y + (abs.h - r.turn.h) / 2,
+            w: r.turn.w,
+            h: r.turn.h,
+          }
+        : abs;
+      visit(cid, drawn);
     }
   };
   visit(rootId, { x: 0, y: 0, z: 0, w: viewport.w, h: viewport.h });

@@ -3,7 +3,9 @@ import { type Preset, styled, titles, withReorder } from '../../preset.js';
 
 /** The desk's strip extents at 3840x2160, less the padding and gaps, which its pixel sizes were fractions of. */
 const DESK = { row: 3840 - 2 * 4 - 2 * 4, quotes: 2160 - 2 * 4 - 2 * 4, center: 2160 - 2 * 4 - 4 };
-const LADDER_ROW = 3840 - 2 * 4 - 2 * 4 - 960 - 1400 - 3 * 4;
+const CENTER_COL = DESK.row - 960 - 1400;
+const LADDER_ROW = CENTER_COL - 3 * 4;
+const ORDER_BOOK_WIDTH = LADDER_ROW - 3 * 420;
 
 const TRADING_CSS = `
 .xt-zone, .xt-split { border: 0; background: #050505; }
@@ -55,14 +57,22 @@ export const TRADING_DESK_PRESET: Preset = withReorder(
             config: { axis: 'y', gap: 4, fill: true },
             placement: { share: { w: 960 / DESK.row } },
             children: [
-              { id: 'quote-board', kind: 'panel' },
+              {
+                id: 'quote-board',
+                kind: 'panel',
+                placement: { share: { h: (DESK.quotes - 1200) / (2 * DESK.quotes) } },
+              },
               {
                 id: 'time-sales',
                 kind: 'panel',
                 placement: { share: { h: 1200 / DESK.quotes } },
                 hints: { minSize: { w: 200, h: 120 } },
               },
-              { id: 'news', kind: 'panel' },
+              {
+                id: 'news',
+                kind: 'panel',
+                placement: { share: { h: (DESK.quotes - 1200) / (2 * DESK.quotes) } },
+              },
             ],
           },
           {
@@ -70,6 +80,7 @@ export const TRADING_DESK_PRESET: Preset = withReorder(
             kind: 'group',
             strategy: 'strip',
             config: { axis: 'y', gap: 4, fill: true },
+            placement: { share: { w: CENTER_COL / DESK.row } },
             children: [
               {
                 id: 'charts',
@@ -92,6 +103,7 @@ export const TRADING_DESK_PRESET: Preset = withReorder(
                 kind: 'group',
                 strategy: 'strip',
                 config: { axis: 'x', gap: 4, fill: true },
+                placement: { share: { h: (DESK.center - 1440) / DESK.center } },
                 children: [
                   ...['es', 'nq', 'cl'].map((sym) => ({
                     id: `ladder-${sym}`,
@@ -102,7 +114,8 @@ export const TRADING_DESK_PRESET: Preset = withReorder(
                   {
                     id: 'order-book',
                     kind: 'panel',
-                    hints: { minSize: { w: 240, h: 200 } },
+                    placement: { share: { w: ORDER_BOOK_WIDTH / LADDER_ROW } },
+                    hints: { minSize: { w: ORDER_BOOK_WIDTH, h: 200 } },
                   },
                 ],
               },

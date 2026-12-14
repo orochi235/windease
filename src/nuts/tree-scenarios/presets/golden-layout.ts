@@ -5,7 +5,7 @@ import { idMint, type PresetNodeData } from './ids.js';
 /** A Golden Layout v2 `LayoutConfig` item. v1's numeric `width`/`height` percentages are read too. */
 export interface GoldenItem {
   type: 'row' | 'column' | 'stack' | 'component';
-  /** v2: `'40%'`, or `'1fr'`-style flex, which reads as an equal share. */
+  /** v2: `'40%'` of the parent, or `'1fr'`-style weighted flex. */
   size?: string;
   /** v1 legacy: percentage of the parent row's width. */
   width?: number;
@@ -24,20 +24,36 @@ export interface GoldenConfig {
   dimensions?: { headerHeight?: number; minItemWidth?: number; minItemHeight?: number };
 }
 
-function goldenShare(item: GoldenItem, axis: 'x' | 'y'): number | undefined {
-  if (typeof item.size === 'string' && item.size.endsWith('%')) {
-    const v = Number.parseFloat(item.size);
-    return Number.isFinite(v) ? v / 100 : undefined;
-  }
-  const legacy = axis === 'x' ? item.width : item.height;
-  return typeof legacy === 'number' ? legacy / 100 : undefined;
+function goldenShares(items: readonly GoldenItem[], axis: 'x' | 'y'): number[] {
+  const specs = items.map((item) => {
+    const size = item.size?.trim();
+    const value = Number.parseFloat(size ?? '');
+    if (Number.isFinite(value) && value > 0) {
+      if (size?.endsWith('%')) return { share: value / 100, flex: 0 };
+      if (size?.endsWith('fr')) return { share: 0, flex: value };
+    }
+    const legacy = axis === 'x' ? item.width : item.height;
+    return typeof legacy === 'number' && Number.isFinite(legacy) && legacy > 0
+      ? { share: legacy / 100, flex: 0 }
+      : { share: 0, flex: 1 };
+  });
+  const percent = specs.reduce((total, spec) => total + spec.share, 0);
+  const flex = specs.reduce((total, spec) => total + spec.flex, 0);
+  const remainder = percent < 1 ? 1 - percent : 1;
+  return specs.map((spec) => spec.share || (spec.flex / flex) * remainder);
+}
+
+function goldenMinimum(item: GoldenItem): number {
+  const raw = item.minSize?.trim();
+  const value = Number.parseFloat(raw ?? '');
+  return raw?.endsWith('px') && Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 /**
  * Translates a Golden Layout config into a preset. A bare component under a
  * row or column is wrapped in a one-tab stack, as Golden Layout itself does
- * on load; `minItemWidth`/`minItemHeight` become `hints.minSize` on every tab,
- * and percentages become `placement.share`. A stack shows a dropped tab, and
+ * on load. Default and item minima constrain the split slots. Percentages
+ * and flex weights become `placement.share` on the parent split's axis. A stack shows a dropped tab, and
  * after the active tab closes shows the one before it, as Golden Layout does.
  * A stack whose last tab leaves is removed, a nested row or column left with
  * one child collapses into its parent, and no container takes pins, which Golden Layout has no notion of.
@@ -60,45 +76,66 @@ export function fromGoldenLayout(
   };
 
   const stack = { headerSize: header, show: 'dropped', fallback: 'prev' };
-  const walk = (item: GoldenItem, parentAxis: 'x' | 'y' | undefined): PresetNode => {
-    const share = parentAxis ? goldenShare(item, parentAxis) : undefined;
+  const walk = (
+    item: GoldenItem,
+    parentAxis: 'x' | 'y' | undefined,
+    share?: number,
+  ): PresetNode => {
     const placement =
       share !== undefined && share > 0
         ? { share: parentAxis === 'x' ? { w: share } : { h: share } }
         : undefined;
-    const withPlacement = (n: PresetNode): PresetNode => (placement ? { ...n, placement } : n);
+    const slot = (node: PresetNode, hasHeader = false): PresetNode => {
+      const min = goldenMinimum(item);
+      return {
+        ...node,
+        hints: {
+          minSize: {
+            w: Math.max(minW, parentAxis === 'x' ? min : 0),
+            h: Math.max(minH + (hasHeader ? header : 0), parentAxis === 'y' ? min : 0),
+          },
+        },
+        ...(placement ? { placement } : {}),
+      };
+    };
 
     if (item.type === 'component') {
-      if (!parentAxis) return leaf(item);
       const panel = leaf(item);
-      return withPlacement({
-        id: mint(`stack-${panel.id}`),
-        kind: 'group',
-        strategy: 'stack',
-        allowsPinning: false,
-        autoPrune: true,
-        config: { ...stack, activeId: panel.id },
-        children: [panel],
-      });
+      return slot(
+        {
+          id: mint(`stack-${panel.id}`),
+          kind: parentAxis ? 'group' : 'zone',
+          strategy: 'stack',
+          allowsPinning: false,
+          autoPrune: true,
+          config: { ...stack, activeId: panel.id },
+          children: [panel],
+        },
+        true,
+      );
     }
 
     const children = item.content ?? [];
     if (item.type === 'stack') {
       const tabs = children.map(leaf);
       const active = tabs[item.activeItemIndex ?? 0] ?? tabs[0];
-      return withPlacement({
-        id: mint(item.id ?? `stack-${tabs[0]?.id ?? 'empty'}`),
-        kind: 'group',
-        strategy: 'stack',
-        allowsPinning: false,
-        autoPrune: true,
-        config: active ? { ...stack, activeId: active.id } : stack,
-        children: tabs,
-      });
+      return slot(
+        {
+          id: mint(item.id ?? `stack-${tabs[0]?.id ?? 'empty'}`),
+          kind: 'group',
+          strategy: 'stack',
+          allowsPinning: false,
+          autoPrune: true,
+          config: active ? { ...stack, activeId: active.id } : stack,
+          children: tabs,
+        },
+        true,
+      );
     }
 
     const axis = item.type === 'row' ? 'x' : 'y';
-    return withPlacement({
+    const shares = goldenShares(children, axis);
+    return slot({
       id: mint(item.id ?? `${item.type}`),
       kind: parentAxis ? 'group' : 'zone',
       strategy: 'strip',
@@ -116,7 +153,7 @@ export function fromGoldenLayout(
       // Golden Layout replaces a row or column left with one child by that child.
       ...(parentAxis ? { autoUnsplit: true } : {}),
       allowsPinning: false,
-      children: children.map((c) => walk(c, axis)),
+      children: children.map((c, index) => walk(c, axis, shares[index])),
     });
   };
 

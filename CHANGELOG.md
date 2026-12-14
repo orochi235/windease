@@ -89,6 +89,14 @@ section below.
 - Keyboard transfers between panes check the destination's drop capacity and
   acceptance policies before moving a pane.
 
+- Tree layout uses visible children and the drawing size of turned
+  containers. Imported i3 splits honor default-axis proportions and
+  keep duplicate titles distinct. Golden Layout restores flex weights and
+  split minima, and imported Dockview layouts focus the saved active tab.
+  Edge-drop stacks inherit their preset's reorder gesture. Dockview and Emacs
+  release an emptied side slot. Emacs preserves side fractions and ordered
+  pins, and the trading desk restores its saved docked sizes.
+
 - Desktop restores zoomed windows under the original grip and respects
   single-axis dragging. Zoom and resize leave controls reachable at small
   sizes. Minimized icons retain hide locks and nested controls dispatch to

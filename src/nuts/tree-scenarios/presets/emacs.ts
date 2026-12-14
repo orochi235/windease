@@ -1,6 +1,6 @@
 import type { Size } from '../../../layout-types.js';
 import { type Preset, type PresetNode, styled, titles, withReorder } from '../../preset.js';
-import { type PresetNodeData, slug } from './ids.js';
+import { idMint, type PresetNodeData } from './ids.js';
 
 /** One side window, as `display-buffer-in-side-window` takes it in `display-buffer-alist`. */
 export interface EmacsSideWindow {
@@ -35,43 +35,69 @@ export function emacsFrame(input: {
 }): Preset {
   const { viewport } = input;
   const nodes: PresetNodeData = titles(input.mainTitles ?? {});
+  const mainIds = new Set<string>();
+  const collectMain = (node: PresetNode): void => {
+    mainIds.add(node.id);
+    node.children?.forEach(collectMain);
+  };
+  collectMain(input.main);
+  const mint = idMint(mainIds);
+  const rootId = mint('frame');
+  const middleId = mint('frame-middle');
   const side = (
     name: string,
     windows: EmacsSideWindow[] | undefined,
     axis: 'x' | 'y',
-  ): PresetNode | undefined => {
+  ): { node: PresetNode; fraction: number } | undefined => {
     if (!windows || windows.length === 0) return undefined;
     const sorted = [...windows].sort((a, b) => a.slot - b.slot);
-    const fraction = sorted[0]?.fraction ?? 0.2;
-    nodes[`side-${name}`] = { meta: { title: `${name} side`, windowSide: name } };
-    for (const w of sorted)
-      nodes[slug(w.buffer)] = { meta: { title: w.buffer, windowSlot: w.slot } };
+    const fraction = sorted.find((w) => w.fraction !== undefined)?.fraction ?? 0.2;
+    const id = mint(`side-${name}`);
+    nodes[id] = { meta: { title: `${name} side`, windowSide: name } };
+    const children = sorted.map((w, i) => {
+      const id = mint(w.buffer);
+      nodes[id] = { meta: { title: w.buffer, windowSlot: w.slot } };
+      return { id, kind: 'panel', placement: { pinned: i } };
+    });
     return {
-      id: `side-${name}`,
-      kind: 'group',
-      strategy: 'strip',
-      config: { axis, fill: true },
-      // A left or right side sits in the middle row, a top or bottom side in the frame's column.
-      placement: { share: axis === 'y' ? { w: fraction } : { h: fraction } },
-      children: sorted.map((w, i) => ({
-        id: slug(w.buffer),
-        kind: 'panel',
-        placement: { pinned: i },
-      })),
+      node: {
+        id,
+        kind: 'group',
+        strategy: 'strip',
+        config: { axis, fill: true },
+        autoPrune: true,
+        // The horizontal sides occupy the middle row. The vertical sides
+        // occupy the full frame column.
+        placement: { share: axis === 'y' ? { w: fraction } : { h: fraction } },
+        children,
+      },
+      fraction,
     };
   };
   const left = side('left', input.left, 'y');
   const right = side('right', input.right, 'y');
   const top = side('top', input.top, 'x');
   const bottom = side('bottom', input.bottom, 'x');
+  const leftRight = (left?.fraction ?? 0) + (right?.fraction ?? 0);
+  const topBottom = (top?.fraction ?? 0) + (bottom?.fraction ?? 0);
+  const mainShare = { w: Math.max(Number.EPSILON, 1 - leftRight) };
+  const inherited = input.main.placement?.share;
+  const main: PresetNode = {
+    ...input.main,
+    placement: {
+      ...input.main.placement,
+      share: { ...(inherited && typeof inherited === 'object' ? inherited : {}), ...mainShare },
+    },
+  };
   const middle: PresetNode = {
-    id: 'frame-middle',
+    id: middleId,
     kind: 'group',
     strategy: 'strip',
     config: { axis: 'x', fill: true },
-    children: [left, input.main, right].filter((n): n is PresetNode => n !== undefined),
+    placement: { share: { h: Math.max(Number.EPSILON, 1 - topBottom) } },
+    children: [left?.node, main, right?.node].filter((n): n is PresetNode => n !== undefined),
   };
-  const sides = [top, middle, bottom].filter((n): n is PresetNode => n !== undefined);
+  const sides = [top?.node, middle, bottom?.node].filter((n): n is PresetNode => n !== undefined);
   return {
     id: input.id,
     source: 'GNU Emacs 29 display-buffer-in-side-window with window-sides-vertical nil',
@@ -79,7 +105,7 @@ export function emacsFrame(input: {
     description: input.description ?? EMACS_SIDE_WINDOWS,
     viewport,
     mechanics: {
-      id: 'frame',
+      id: rootId,
       kind: 'zone',
       strategy: 'strip',
       config: { axis: 'y', fill: true },

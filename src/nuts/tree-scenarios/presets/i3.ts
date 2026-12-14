@@ -34,12 +34,15 @@ export function fromI3Layout(
   const nodes: PresetNodeData = {};
   const walk = (node: I3Node, parent: I3Node | undefined, path: string): PresetNode => {
     const out: PresetNode = { id: '' };
-    if (parent?.layout === 'splith' || parent?.layout === 'splitv') {
-      if (typeof node.percent === 'number' && node.percent > 0) {
-        out.placement = {
-          share: parent.layout === 'splith' ? { w: node.percent } : { h: node.percent },
-        };
-      }
+    const parentLayout = parent && (parent.layout ?? 'splith');
+    if (
+      (parentLayout === 'splith' || parentLayout === 'splitv') &&
+      typeof node.percent === 'number' &&
+      node.percent > 0
+    ) {
+      out.placement = {
+        share: parentLayout === 'splith' ? { w: node.percent } : { h: node.percent },
+      };
     }
     if (!node.nodes || node.nodes.length === 0) {
       const title = node.name ?? node.swallows?.[0]?.class?.replace(/[\^$\\]/g, '') ?? path;

@@ -1,5 +1,5 @@
 import { type Preset, type PresetNode, styled, withReorder } from '../../preset.js';
-import type { PresetNodeData } from './ids.js';
+import { idMint, type PresetNodeData } from './ids.js';
 
 /** Dockview's `SerializedGridObject`: a branch holds children, a leaf holds one tab group. */
 export type DockviewGridNode =
@@ -39,7 +39,17 @@ export function fromDockview(
   meta: { id: string; source: string; stress: string; description: string },
 ): Preset {
   const flip = (o: 'HORIZONTAL' | 'VERTICAL') => (o === 'HORIZONTAL' ? 'VERTICAL' : 'HORIZONTAL');
-  const nodes: PresetNodeData = {};
+  const nodes: PresetNodeData = Object.create(null);
+  // Dockview gives panels and groups distinct namespaces. Only generated
+  // container ids need suffixes, so saved panel references stay intact.
+  const viewIds = new Set<string>();
+  const collectViews = (node: DockviewGridNode): void => {
+    if (node.type === 'leaf') for (const id of node.data.views) viewIds.add(id);
+    else node.data.forEach(collectViews);
+  };
+  collectViews(layout.grid.root);
+  const mint = idMint(viewIds, (id) => id);
+  let initialFocus: string | undefined;
   const walk = (
     node: DockviewGridNode,
     orientation: 'HORIZONTAL' | 'VERTICAL',
@@ -57,13 +67,18 @@ export function fromDockview(
         : { share: orientation === 'VERTICAL' ? { w: fraction } : { h: fraction } };
     if (node.type === 'leaf') {
       const views = node.data.views.map((v) => {
-        nodes[v] = { meta: { title: layout.panels[v]?.title ?? v } };
+        const source = Object.hasOwn(layout.panels, v) ? layout.panels[v] : undefined;
+        nodes[v] = { meta: { title: source?.title ?? v } };
         return { id: v, kind: 'panel' };
       });
+      if (node.data.id === layout.activeGroup) {
+        initialFocus = views.find((view) => view.id === node.data.activeView)?.id ?? views[0]?.id;
+      }
       const out: PresetNode = {
-        id: `group-${node.data.id}`,
-        kind: 'group',
+        id: mint(`group-${node.data.id}`),
+        kind: siblingsTotal === undefined ? 'zone' : 'group',
         strategy: 'stack',
+        autoPrune: true,
         config: {
           headerSize: DOCKVIEW_TAB_HEIGHT,
           show: 'dropped',
@@ -75,9 +90,10 @@ export function fromDockview(
     }
     const total = node.data.reduce((s, c) => s + (c.size ?? 0), 0);
     const out: PresetNode = {
-      id: `branch-${path}`,
+      id: mint(`branch-${path}`),
       kind: siblingsTotal === undefined ? 'zone' : 'group',
       strategy: 'strip',
+      ...(siblingsTotal !== undefined ? { autoPrune: true } : {}),
       // A tab dropped on a group's edge splits it into a group of its own, as in Golden Layout.
       config: {
         axis: orientation === 'HORIZONTAL' ? 'x' : 'y',
@@ -87,6 +103,7 @@ export function fromDockview(
           wrap: {
             strategyId: 'stack',
             config: { headerSize: DOCKVIEW_TAB_HEIGHT, show: 'dropped' },
+            autoPrune: true,
           },
         },
       },
@@ -99,7 +116,7 @@ export function fromDockview(
     ...meta,
     viewport: { w: layout.grid.width, h: layout.grid.height },
     mechanics,
-    data: { nodes },
+    data: { nodes, ...(initialFocus !== undefined ? { initialFocus } : {}) },
   };
 }
 
