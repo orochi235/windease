@@ -1,5 +1,5 @@
 import { createContext, createElement, type ReactNode, useContext, useMemo, useRef } from 'react';
-import type { GeometrySource, NodeId, Rect } from '../../index.js';
+import type { GeometrySource, NodeId, PlacedRect, Rect } from '../../index.js';
 
 /**
  * The rect table plus a change signal. Layout arrives from a ResizeObserver,
@@ -7,7 +7,7 @@ import type { GeometrySource, NodeId, Rect } from '../../index.js';
  * would sample this while it was still empty and never look again.
  */
 export interface GeometryRegistry {
-  rects: Map<string, Rect>;
+  rects: Map<string, PlacedRect>;
   /** Publish accumulated writes. No-op when nothing actually moved. */
   commit(): void;
   subscribe(fn: () => void): () => void;
@@ -40,7 +40,7 @@ function measurementDepth(measure: () => void): number {
 }
 
 function createRegistry(): GeometryRegistry {
-  const rects = new Map<string, Rect>();
+  const rects = new Map<string, PlacedRect>();
   const subscribers = new Set<() => void>();
   const flowMeasurements = new Set<() => void>();
   let published = '';
@@ -102,6 +102,10 @@ export function useGeometrySource(): GeometrySource {
     () => ({
       rectOf(id: NodeId): Rect | null {
         return registry?.rects.get(String(id)) ?? null;
+      },
+      isCollapsed(id: NodeId): boolean | undefined {
+        const rect = registry?.rects.get(String(id));
+        return rect ? rect.collapsed === true : undefined;
       },
     }),
     [registry],

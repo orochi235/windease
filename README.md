@@ -2534,6 +2534,18 @@ Arrows only act when the wrapper itself is the event target, so pressing Left
 in a text input moves the caret rather than navigating away mid-word. F6 is
 the escape hatch out of content that swallows the arrows.
 
+A custom `GeometrySource` can report `isCollapsed(id)` from the actual
+placement. Return `true` for a held pane, `false` for an open pane, or
+`undefined` when the placement's collapse state is unknown. When no report
+is available, navigation uses the store's collapse policy.
+
+When a focused pane leaves, focus succession checks which siblings the
+parent's strategy actually shows. Assigned pages keep focus on the current
+page, and stacks keep it on the shown tab. Custom strategies attached through
+`ContainerHost` can implement the optional, pure `shownChildren` query to
+report eligible children. Return `undefined` when the strategy needs to run
+layout to determine visibility.
+
 ### Moving a pane without a pointer
 
 `Shift` plus an arrow rearranges rather than navigates. The pane takes the

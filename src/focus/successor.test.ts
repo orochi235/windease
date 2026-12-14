@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
+import { ContainerHost } from '../container-host/index.js';
+import { pageStrategy } from '../layout/page.js';
+import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { recordEvents } from '../test-utils/record-events.js';
@@ -9,8 +12,8 @@ function id(s: string): NodeId {
   return asNodeId(s);
 }
 
-function row(children: string[]): Store {
-  const s = new Store();
+function row(children: string[], options?: ConstructorParameters<typeof Store>[0]): Store {
+  const s = new Store(options);
   s.registerNode(
     createNode({ kind: 'zone', container: { strategyId: 'strip', config: {} }, id: id('z') }),
   );
@@ -22,6 +25,60 @@ function row(children: string[]): Store {
 }
 
 describe('focus successor', () => {
+  function assignedPage(options?: ConstructorParameters<typeof Store>[0]) {
+    const s = row(['editor', 'archive', 'preview'], options);
+    s.setStrategy(id('z'), 'page');
+    s.updateContainerConfig(id('z'), { mode: 'assigned', inner: { fill: true } });
+    s.patchPlacement(id('archive'), { page: 1 });
+    const host = new ContainerHost(
+      s,
+      id('z'),
+      new Map([['page', pageStrategy(stripStrategy) as never]]),
+    );
+    host.setViewport({ w: 300, h: 200 });
+    return { s, host };
+  }
+
+  it.each(['hide', 'close'] as const)(
+    'keeps successor focus on the assigned page after %s',
+    (operation) => {
+      const { s, host } = assignedPage();
+      try {
+        expect(host.layout().placements.has(id('archive'))).toBe(false);
+        const editor = id('editor');
+        s.focusNode(editor);
+        expect(chooseSuccessor(s, editor)).toBe(id('preview'));
+        if (operation === 'hide') s.hideNode(editor);
+        else s.unregisterNode(editor);
+        expect(s.focusedIdTruth).toBe(id('preview'));
+      } finally {
+        host.destroy();
+      }
+    },
+  );
+
+  it('rejects an off-page policy answer while the strategy is active', () => {
+    const { s, host } = assignedPage({ successorPolicy: () => id('archive') });
+    try {
+      s.focusNode(id('editor'));
+      s.hideNode(id('editor'));
+      expect(s.focusedIdTruth).toBe(id('preview'));
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it('uses flow siblings without applying the assigned page filter', () => {
+    const { s, host } = assignedPage();
+    try {
+      s.setHints(id('z'), { render: 'flow' });
+      s.focusNode(id('editor'));
+      s.hideNode(id('editor'));
+      expect(s.focusedIdTruth).toBe(id('archive'));
+    } finally {
+      host.destroy();
+    }
+  });
   it('moves focus to the next sibling when the focused node is destroyed', () => {
     const s = row(['a', 'b', 'c']);
     s.focusNode(id('b'));

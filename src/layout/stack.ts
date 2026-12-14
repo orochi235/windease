@@ -97,6 +97,10 @@ export function stackBands(
   return { band, body, bars };
 }
 
+function activeItem(items: LayoutItem[], cfg: StackConfig): LayoutItem | undefined {
+  return items.find((item) => item.id === cfg.activeId) ?? items[0];
+}
+
 /**
  * One child visible, the rest withheld. The tabs are the consumer's to draw;
  * the strategy reserves a band for them on `side` and reports it to every
@@ -120,6 +124,11 @@ export const stackStrategy: LayoutStrategy<void, string> = {
     tearSize: 'object',
     zoom: 'string',
   },
+  shownChildren({ items, options }) {
+    const cfg = options as StackConfig;
+    const active = zoomedOf(items, cfg.zoom) ?? activeItem(items, cfg);
+    return active ? [active.id] : [];
+  },
   layout({
     items,
     container,
@@ -138,7 +147,7 @@ export const stackStrategy: LayoutStrategy<void, string> = {
     if (zoomed) return zoomLayout(items, zoomed, container, num(cfg.padding));
 
     const { band, body, bars } = stackBands(options, container, items.length);
-    const active = items.find((i) => i.id === cfg.activeId) ?? items[0]!;
+    const active = activeItem(items, cfg)!;
     placements.set(active.id, body);
 
     const unplaced = items.filter((i) => i.id !== active.id).map((i) => i.id);

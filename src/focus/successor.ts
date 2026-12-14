@@ -1,7 +1,6 @@
 import type { Node, NodeId } from '../node.js';
-import { isRecord } from '../same-config.js';
 import type { Store } from '../store/index.js';
-import { STACK_STRATEGY_ID } from '../store/options.js';
+import { shownChildren } from './strategy-visibility.js';
 
 /** A mounted container can still render a subtree when hosted as a root. */
 export function rendersSubtree(node: Node): boolean {
@@ -33,18 +32,17 @@ export function isWithin(store: Store, id: NodeId, root: NodeId): boolean {
   return false;
 }
 
-/** The stack's only displayed child after the departing pane is excluded. */
-function shownStackChild(store: Store, parent: Node, departing: NodeId): NodeId | undefined {
-  const config = parent.container?.config;
-  const children = (parent.container?.childOrder ?? []).filter(
-    (id) => id !== departing && store.getNodeTruth(id)?.lifecycle.state === 'visible',
-  );
-  if (isRecord(config)) {
-    const chosen =
-      children.find((id) => id === config.zoom) ?? children.find((id) => id === config.activeId);
-    if (chosen !== undefined) return chosen;
+export function isShownSuccessor(store: Store, id: NodeId, departing: NodeId): boolean {
+  if (!isFocusable(store, id)) return false;
+  let child = store.getNodeTruth(id);
+  while (child?.membership) {
+    const parent = store.getNodeTruth(child.membership.parentId);
+    if (!parent) return false;
+    const shown = shownChildren(store, parent, departing);
+    if (shown && !shown.has(child.id)) return false;
+    child = parent;
   }
-  return children[0];
+  return true;
 }
 
 function firstLeafDepthFirst(store: Store, roots: readonly NodeId[], skip: NodeId): NodeId | null {
@@ -52,24 +50,17 @@ function firstLeafDepthFirst(store: Store, roots: readonly NodeId[], skip: NodeI
     if (rid === skip) continue;
     const node = store.getNodeTruth(rid);
     if (!node || !rendersSubtree(node)) continue;
-    const shown =
-      node.container?.strategyId === STACK_STRATEGY_ID
-        ? shownStackChild(store, node, skip)
-        : undefined;
-    const children =
-      node.container?.strategyId === STACK_STRATEGY_ID
-        ? shown === undefined
-          ? []
-          : [shown]
-        : store
-            .getChildren(rid)
-            .filter(
-              (c) =>
-                c.id !== skip &&
-                rendersSubtree(c) &&
-                (c.lifecycle.state === 'visible' || Boolean(c.container?.childOrder.length)),
-            )
-            .map((c) => c.id);
+    const shown = shownChildren(store, node, skip);
+    const children = store
+      .getChildren(rid)
+      .filter(
+        (c) =>
+          c.id !== skip &&
+          (!shown || shown.has(c.id)) &&
+          rendersSubtree(c) &&
+          (c.lifecycle.state === 'visible' || Boolean(c.container?.childOrder.length)),
+      )
+      .map((c) => c.id);
     if (children.length === 0 && isFocusable(store, rid)) return rid;
     const nested = firstLeafDepthFirst(store, children, skip);
     if (nested !== null) return nested;
@@ -78,10 +69,10 @@ function firstLeafDepthFirst(store: Store, roots: readonly NodeId[], skip: NodeI
 }
 
 /**
- * Who takes focus when `departing` loses it. A stack prefers its shown
- * pane. Otherwise, check next and previous visible siblings, then the
- * parent's remembered child, the parent itself, or the first visible leaf
- * anywhere. Null when the tree has nobody left.
+ * Who takes focus when `departing` loses it. Check next and previous shown
+ * siblings, their shown descendants, the parent's remembered child, the
+ * parent itself, and finally the first visible leaf elsewhere. Null when
+ * the tree has nobody left.
  *
  * `departing` may be a container whose subtree holds focus; nothing under it
  * is chosen.
@@ -92,30 +83,30 @@ export function chooseSuccessor(store: Store, departing: NodeId): NodeId | null 
 
   if (parentId !== undefined) {
     const parent = store.getNodeTruth(parentId);
-    if (parent?.container?.strategyId === STACK_STRATEGY_ID) {
-      const shown = shownStackChild(store, parent, departing);
-      if (shown !== undefined) {
-        if (isFocusable(store, shown)) return shown;
-        const nested = firstLeafDepthFirst(store, [shown], departing);
-        if (nested !== null) return nested;
-      }
-    } else {
-      const order = parent?.container?.childOrder ?? [];
+    if (parent?.container) {
+      const shown = shownChildren(store, parent, departing);
+      const eligible = (id: NodeId) => (!shown || shown.has(id)) && isFocusable(store, id);
+      const order = parent.container.childOrder;
       const at = order.indexOf(departing);
-      const after = order.slice(at + 1).find((sid) => isFocusable(store, sid));
+      const after = order.slice(at + 1).find(eligible);
       if (after !== undefined) return after;
-      const before = order
-        .slice(0, Math.max(0, at))
-        .reverse()
-        .find((sid) => isFocusable(store, sid));
+      const before = order.slice(0, Math.max(0, at)).reverse().find(eligible);
       if (before !== undefined) return before;
 
-      const remembered = parent?.container?.lastFocusedId;
+      if (shown) {
+        const nested = firstLeafDepthFirst(
+          store,
+          order.filter((id) => shown.has(id)),
+          departing,
+        );
+        if (nested !== null) return nested;
+      }
+      const remembered = parent.container.lastFocusedId;
       if (
         remembered !== undefined &&
         isWithin(store, remembered, parentId) &&
         !isWithin(store, remembered, departing) &&
-        isFocusable(store, remembered)
+        isShownSuccessor(store, remembered, departing)
       ) {
         return remembered;
       }
