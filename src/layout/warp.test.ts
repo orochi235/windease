@@ -8,6 +8,8 @@ import type {
   Rect,
   Size,
 } from '../layout-types.js';
+import { gridStrategy } from './grid/index.js';
+import { stripStrategy } from './strip/index.js';
 import { bow, mergeChannels, type Pass, type Point, swell, tilt, warp } from './warp.js';
 
 const CONTAINER: Size = { w: 400, h: 200 };
@@ -104,6 +106,20 @@ describe('tilt', () => {
     const keystone = out.channels?.get('a')?.keystone ?? 0;
     expect(keystone).toBeGreaterThan(0);
     expect(keystone).toBeLessThan(1);
+  });
+
+  it('scales the turned drawing with its warped slot', () => {
+    const composed = warp(stripStrategy, [tilt({ tilt: 1 })]);
+    const out = composed.layout({
+      items: [{ id: 'card', hints: { preferredSize: { w: 100, h: 60 }, turn: 90 } }],
+      container: CONTAINER,
+      state: undefined,
+      options: { crossAlign: 'start' },
+    });
+    const card = out.placements.get('card');
+    expect(card?.turn?.w).toBeCloseTo(card!.h);
+    expect(card?.turn?.h).toBeCloseTo(card!.w);
+    expect(card?.turn?.deg).toBe(90);
   });
 
   it('projects affordance rects like any other rect', () => {
@@ -340,6 +356,49 @@ describe('warp', () => {
     expect(swelled.overflow?.left).toBeGreaterThan(0);
   });
 
+  it('uses the flat content scroll extent when tilt changes viewport geometry', () => {
+    const input = {
+      items: ['a', 'b', 'c'].map((id) => ({
+        id,
+        hints: { preferredSize: { w: 110, h: 50 }, aspect: 2.2 },
+      })),
+      container: { w: 300, h: 200 },
+      state: undefined,
+      options: { overflowMode: 'scroll', crossAlign: 'start' },
+    };
+    const composed = warp(stripStrategy, [tilt({ tilt: 1 })]);
+    const flat = stripStrategy.layout(input);
+    const warped = composed.layout(input);
+    expect(warped.placements.get('c')!.x + warped.placements.get('c')!.w).toBeLessThan(300);
+    expect(warped.overflow).toEqual(flat.overflow);
+    expect(warped.overflow?.w).toBe(30);
+  });
+
+  it('includes overflow from swell when the same warp also tilts', () => {
+    const base = fixedStrategy({ a: rect(0, 0, 400, 50) });
+    const swelling = swell({ reach: 240, gain: 2 });
+    const input = { ...args(), state: undefined, pointer: { x: 200, y: 60 } };
+    const swellOnly = warp(base, [swelling]).layout(input);
+    const combined = warp(base, [tilt({ tilt: 1 }), swelling]).layout(input);
+    expect(swellOnly.overflow?.w).toBeGreaterThan(0);
+    expect(combined.overflow).toEqual(swellOnly.overflow);
+  });
+
+  it('hits a visible grid cell through its drawn rect', () => {
+    const composed = warp(gridStrategy, [tilt({ tilt: 1 })]);
+    const items = [item('a'), item('b')];
+    const input = {
+      items,
+      container: { w: 200, h: 200 },
+      options: { cols: 1 },
+      sourceId: 'a',
+      point: { x: 100, y: 20 },
+    };
+    expect(composed.cellAt?.(input)).toEqual({ col: 0, row: 0 });
+    expect(composed.cellAt?.({ ...input, sourceId: 'b' })).toBeUndefined();
+    expect(composed.cellAt?.({ ...input, point: { x: 100, y: 10 } })).toBeUndefined();
+  });
+
   it('keeps the overflow the base reported when no pass adds to it', () => {
     const base = fixedStrategy({ a: rect(0, 0, 100, 40) });
     const withOverflow: LayoutStrategy<void, string> = {
@@ -416,6 +475,24 @@ describe('warp', () => {
     const event: LayoutEvent = { affordanceId: 's', kind: 'drag', payload: { dx: 12 } };
     composed.reduce?.(undefined, event, { container: CONTAINER, options: {}, items: [] });
     expect(base.seen[0]).toBe(event);
+  });
+
+  it('forwards the hover pointer in the inner warp frame during a drag', () => {
+    const base = fixedStrategy({});
+    const slant = tilt({ tilt: 1 });
+    const bulge = swell({ reach: 200, gain: 2 });
+    const composed = warp(warp(base, [bulge]), [slant]);
+    const layoutPointer = forward(slant, { x: 120, y: 70 });
+    const table = { x: 180, y: 90 };
+    const shown = forward(slant, forward(bulge, table, args({ pointer: { x: 120, y: 70 } })));
+    composed.reduce?.(
+      undefined,
+      { affordanceId: 's', kind: 'drag', layoutPointer, payload: { point: shown, dx: 2 } },
+      args(),
+    );
+    expect(base.seen[0]?.layoutPointer?.x).toBeCloseTo(120);
+    expect(base.seen[0]?.payload.point?.x).toBeCloseTo(table.x);
+    expect(base.seen[0]?.payload.point?.y).toBeCloseTo(table.y);
   });
 
   it('carries the pointer back into each pass’s own space', () => {

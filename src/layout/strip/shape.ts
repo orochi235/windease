@@ -36,7 +36,14 @@ export function crossOf(
   if (align === 'stretch') return fill;
 
   let wanted: number | undefined;
-  const deg = turnOf(item);
+  // A declared upright turn still has the same intrinsic shape at the end
+  // of an animation. Only drawing metadata requires a nonzero rotation.
+  const upright = item.hints?.turn;
+  const deg =
+    turnOf(item) ??
+    (collapseOf(item) === undefined && upright !== undefined && upright % 360 === 0
+      ? upright
+      : undefined);
   const box = deg === undefined ? undefined : drawnBox(item);
   if (box !== undefined && deg !== undefined) {
     const turned = turnedExtent(box.w, box.h, deg);

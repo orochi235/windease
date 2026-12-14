@@ -164,7 +164,7 @@ export function AffordanceLayer({
               };
         return typeof render === 'function' ? (
           <Fragment key={aff.id}>
-            {render({ affordance: aff, dispatch, hitPad, onArm: onBuryArmChange })}
+            {render({ affordance: aff, dispatch: dispatchAtTrack, hitPad, onArm: onBuryArmChange })}
           </Fragment>
         ) : aff.kind === 'click' ? (
           <ClickAffordance

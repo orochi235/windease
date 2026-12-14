@@ -15,6 +15,7 @@ const RAD = Math.PI / 180;
  */
 export function turnedExtent(w: number, h: number, deg: number): Size {
   if (!Number.isFinite(deg) || deg % 180 === 0) return { w, h };
+  if (deg % 90 === 0) return { w: h, h: w };
   const r = deg * RAD;
   const cos = Math.abs(Math.cos(r));
   const sin = Math.abs(Math.sin(r));

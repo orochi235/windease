@@ -1,6 +1,6 @@
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { useRef } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { asNodeId, Store, stripStrategy, type View } from '../index.js';
 import { AffordanceLayer } from './affordances.js';
@@ -126,6 +126,53 @@ it('leaves the exposed seam between two frozen cells', () => {
   expect(container.firstElementChild?.getAttribute('data-shown')).toBe(
     JSON.stringify({ x: 100, y: 50, w: 4, h: 100, z: 0 }),
   );
+});
+
+it('forwards a custom sticky seam drag in unscrolled coordinates', () => {
+  const dispatch = vi.fn();
+  const { getByRole } = render(
+    <AffordanceLayer
+      render={({ affordance, dispatch }) => (
+        <button
+          type="button"
+          onClick={() => {
+            dispatch({
+              affordanceId: affordance.id,
+              kind: 'drag',
+              payload: {
+                dx: 2,
+                point: { x: affordance.rect.x + affordance.rect.w / 2 + 2, y: 20 },
+                grabOffset: { x: 0, y: 0 },
+              },
+            });
+          }}
+        >
+          Move seam
+        </button>
+      )}
+      store={new Store()}
+      dispatch={dispatch}
+      hitPad={0}
+      keyStep={10}
+      tabStop={false}
+      onActiveChange={() => {}}
+      affordances={[
+        {
+          id: 'resize-x-sticky',
+          kind: 'resize-x',
+          rect: { x: 98, y: 0, w: 4, h: 200, z: 2 },
+          sticky: { x: 98 },
+        },
+      ]}
+      scroll={{ x: 75, y: 0 }}
+    />,
+  );
+  fireEvent.click(getByRole('button', { name: 'Move seam' }));
+  expect(dispatch).toHaveBeenCalledWith({
+    affordanceId: 'resize-x-sticky',
+    kind: 'drag',
+    payload: { dx: 2, point: { x: 102, y: 20 }, grabOffset: { x: 0, y: 0 } },
+  });
 });
 
 describe('<Container> sticky placements', () => {

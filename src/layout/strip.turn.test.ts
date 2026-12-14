@@ -26,6 +26,35 @@ const run = (items: LayoutItem[], options: Record<string, unknown> = {}) =>
 const rect = (items: LayoutItem[], options: Record<string, unknown>, id: string) =>
   run(items, options).placements.get(id)!;
 
+it('keeps the upright cross extent at the end of a turn', () => {
+  const items: LayoutItem[] = [
+    { id: 'card', hints: { preferredSize: { w: 120, h: 80 }, turn: 0 } },
+  ];
+  const result = stripStrategy.layout({
+    items,
+    container: { w: 300, h: 300 },
+    state: undefined,
+    options: { crossAlign: 'center' },
+  });
+  expect(result.placements.get('card')).toMatchObject({ w: 120, h: 80, y: 110 });
+  expect(result.placements.get('card')?.turn).toBeUndefined();
+});
+
+it('admits a quarter-turned pane whose exact footprint fits', () => {
+  const items: LayoutItem[] = [
+    { id: 'first', hints: { preferredSize: { w: 10, h: 20 } } },
+    { id: 'card', hints: { preferredSize: { w: 200, h: 80 }, turn: 90 } },
+  ];
+  const result = stripStrategy.layout({
+    items,
+    container: { w: 90, h: 300 },
+    state: undefined,
+    options: { overflowMode: 'unplaced' },
+  });
+  expect(result.unplaced).toBeUndefined();
+  expect(result.placements.get('card')).toMatchObject({ x: 10, w: 80 });
+});
+
 describe('strip: cross axis', () => {
   it('stretches every child by default, shape or no shape', () => {
     const r = rect([card('a'), card('b', 90)], {}, 'a');
