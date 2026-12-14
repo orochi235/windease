@@ -144,16 +144,11 @@ export function forwardInner<TState, TInner>(
       const ctx = { ...context, state };
       return rewrap(
         state,
-        reduce.call(
-          inner,
-          unwrap(state),
-          event(originalEvent(e), ctx),
-          {
-            container: container(context.container, context.options),
-            options: options(context.options),
-            items: items(ctx),
-          },
-        ),
+        reduce.call(inner, unwrap(state), event(originalEvent(e), ctx), {
+          container: container(context.container, context.options),
+          options: options(context.options),
+          items: items(ctx),
+        }),
       );
     };
   }
