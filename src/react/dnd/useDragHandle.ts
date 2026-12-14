@@ -77,11 +77,8 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<Element>) => {
       if (e.button > 0 || (leavesTouch && e.pointerType === 'touch') || controller.state()) return;
-      if (
-        !(e.target instanceof Element) ||
-        e.target.closest('[data-windease-drag-handle]') !== e.currentTarget
-      )
-        return;
+      const grip = e.target instanceof Element ? e.target.closest('[data-windease-drag-handle]') : null;
+      if (grip && grip !== e.currentTarget && e.currentTarget.contains(grip)) return;
       trace('dnd', `pointerDown on handle for ${nodeId} at (${e.clientX},${e.clientY})`);
       dispose.current?.();
       dispose.current = trackPress(
