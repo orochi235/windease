@@ -240,9 +240,11 @@ describe('FocusProvider — the caret across a remount', () => {
       expect(shadow.activeElement).toBe(pane);
       await act(async () => {
         fireEvent.pointerDown(pane, { composed: true, pointerId: 1 });
+        // A drag preview marks the old wrapper while its focus is leaving.
+        pane.setAttribute('data-preview-source', 'true');
         fireEvent.focusOut(pane, { relatedTarget: null });
-        store.moveNode(id, asNodeId('z2'));
       });
+      await act(async () => store.moveNode(id, asNodeId('z2')));
       const moved = container.querySelector('[data-node-container="z2"] [data-node="a"]');
       expect(moved).not.toBeNull();
       expect(shadow.activeElement).toBe(moved);
