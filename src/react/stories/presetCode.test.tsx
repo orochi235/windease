@@ -73,8 +73,9 @@ describe('listings', () => {
   });
 
   it('brands quoted IDs and preserves raw entity text and full prop arrays', () => {
+    const { data: _data, ...base } = STRIP[0]!;
     const preset: Preset = {
-      ...STRIP[0]!,
+      ...base,
       mechanics: {
         id: 'report"&amp;',
         kind: 'stack"&amp;',
