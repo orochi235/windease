@@ -101,12 +101,14 @@ export const SplitOnDrop: Story = () => {
             : (store.getNode(parentId)?.container?.config as { axis?: 'x' | 'y' } | undefined);
         const edges = cfg?.axis === 'y' ? 'left or right' : 'top or bottom';
         return (
-          <DragHandle nodeId={node.id} className="doe-panel">
-            <header className="doe-panel__title" data-testid={`pane-${node.id}`}>
-              {String(node.meta?.title ?? node.id)}
-            </header>
+          <div className="doe-panel">
+            <DragHandle nodeId={node.id}>
+              <header className="doe-panel__title" data-testid={`pane-${node.id}`}>
+                {String(node.meta?.title ?? node.id)}
+              </header>
+            </DragHandle>
             <div className="doe-panel__body">Drop on the {edges} edge to split.</div>
-          </DragHandle>
+          </div>
         );
       },
       group: ({ node }) => (
