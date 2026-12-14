@@ -118,6 +118,28 @@
    "at": "2026-12-14T19:34:42.171Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3538153,
+   "minutes": 1.88585,
+   "at": "2026-12-14T20:27:26.024Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.4404781,
+   "minutes": 2.0923,
+   "at": "2026-12-14T20:29:31.870Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -215,14 +237,16 @@
     1,
     2,
     4,
-    6
+    6,
+    12
    ],
    "sources": {
     "codex": [
      1,
      2,
      4,
-     6
+     6,
+     12
     ]
    },
    "fix": [
@@ -1034,13 +1058,15 @@
    "sightings": [
     6,
     9,
-    10
+    10,
+    12
    ],
    "sources": {
     "codex": [
      6,
      9,
-     10
+     10,
+     12
     ]
    }
   },
@@ -1191,12 +1217,16 @@
    "firstOccasion": 8,
    "sightings": [
     8,
-    10
+    10,
+    11,
+    12
    ],
    "sources": {
     "codex": [
      8,
-     10
+     10,
+     11,
+     12
     ]
    }
   },
@@ -1262,12 +1292,120 @@
      10
     ]
    }
+  },
+  {
+   "id": "D47",
+   "claim": "Config validation reports an active grid row cap as ignored",
+   "where": "src/layout/config-check.ts:307 (checkKeys)",
+   "severity": "medium",
+   "scenario": "Check grid options `{ cols: 3, rows: 2, maxRows: 4 }`. The checker correctly reports that `cols` shadows `rows`, then also reports that `rows` shadows `maxRows`. With `cols` present, grid uses `maxRows: 4` as its live row cap. Removing it based on the diagnostic makes the grid uncapped.",
+   "fix": [
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "an ignored key still acts as a blocker for another ignored-key rule",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Zoom and restore throw away a window's individually stored coordinate",
+   "where": "src/layout/desktop-controls.ts:236 (dispatchControl)",
+   "severity": "low",
+   "scenario": "Give a window a preferred size and placement `{ x: 120 }`, then zoom and restore it before the host patches `{ y: 40 }`. The first layout uses the cascade until both coordinates are available. Zoom treats that cascade as evidence that neither coordinate was stored and restore deletes both. The final patch therefore leaves the window cascading instead of placing it at `(120, 40)`.",
+   "size": "function",
+   "cause": "the zoom record conflates cascade geometry with absent stored coordinates",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Config validation skips conflict checks when the options bag is class-backed",
+   "where": "src/layout/config-check.ts:156 (hasValidValue)",
+   "severity": "low",
+   "scenario": "Call the exported checker with column's spec and a class instance with enumerable `cols = 3` and `columnWidth = 100` fields. The checker reads and validates both fields in its main loop, then skips their exclusivity check because the bag has a class prototype. Column reads the same properties when laying out and silently ignores `columnWidth`. The checker should flag the conflict just as it does for the same fields in an object literal.",
+   "size": "function",
+   "cause": "top-level field validation and conflict checks use different object predicates",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Column width validation accepts a width of zero, and the layout then silently switches to auto sizing",
+   "where": "src/layout/column.ts:76 (columnStrategy)",
+   "severity": "low",
+   "scenario": "A masonry host uses a measured reference element for columnWidth and gets 0 while that element is hidden. The config checker accepts 0 and layout silently switches to the narrowest item, so the masonry rearranges under an option that cannot actually set a column width. The checker should flag the unusable width while accepting positive fractional widths.",
+   "fix": [
+    "src/layout/config-check.ts"
+   ],
+   "size": "function",
+   "cause": "numeric spec disagrees with the layout's positive-width predicate",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "A desktop title button can cover a whole resize corner, so that corner can no longer be used to resize",
+   "where": "src/layout/desktop-controls.ts:168 (controlAffordances)",
+   "severity": "medium",
+   "scenario": "Enable resizable: true and controls: ['close'] on a 200 × 100 window, with the default end-side controls and a host using affordanceHitPad={0}. The 22 × 22 close button covers the entire 12 × 12 northeast resize corner at the same depth. React paints the click target after the resize handle, so a pointer press on that corner reaches Close instead of starting a northeast resize.",
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "function",
+   "cause": "title buttons and resize corners reserve the same hit area",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1642,
- "reviewAt": "72c3d02aeea957167edae8d324108e20a010489f",
+ "reviewAt": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
  "fixMoves": [
   {
    "run": 10,
@@ -1281,6 +1419,13 @@
    "after": 10,
    "from": "99c2b28b5031bd1592b0b5ce78e022255cd7de3f",
    "to": "1df1bcef9130b72a23304f3dcecf2796245ad1e2",
+   "changed": true
+  },
+  {
+   "run": 79,
+   "after": 10,
+   "from": "72c3d02aeea957167edae8d324108e20a010489f",
+   "to": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
    "changed": true
   }
  ],
@@ -1301,6 +1446,15 @@
    "after": 10,
    "from": "1df1bcef9130b72a23304f3dcecf2796245ad1e2",
    "to": "72c3d02aeea957167edae8d324108e20a010489f",
+   "changed": false
+  },
+  {
+   "id": "D4",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 12,
+   "from": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
+   "to": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
    "changed": false
   }
  ]
