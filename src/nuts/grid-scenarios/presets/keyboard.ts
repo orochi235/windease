@@ -61,10 +61,13 @@ const keyboard = (id: string, cols: number, quartersPerCell: number, title: stri
     })),
   },
   data: {
-    nodes: titles({
-      [id]: title,
-      ...Object.fromEntries(ANSI_60_ROWS.flat().map(([k, , legend]) => [`key-${k}`, legend])),
-    }),
+    nodes: {
+      ...titles({
+        [id]: title,
+        ...Object.fromEntries(ANSI_60_ROWS.flat().map(([k, , legend]) => [`key-${k}`, legend])),
+      }),
+      'key-space': { meta: { title: 'Space', legend: '' } },
+    },
   },
 });
 

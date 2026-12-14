@@ -65,10 +65,11 @@ function GroupFrame({ node }: { node: Node }) {
  *  its title is the handle. */
 function Tile({ node }: { node: Node }) {
   const span = spanLabel(node);
+  const legend = node.meta?.legend;
   return (
     <div className={withMetaClass('xg-tile', node)}>
       <span className="xg-tile__title" data-windease-handle>
-        {titleOf(node)}
+        {typeof legend === 'string' ? legend : titleOf(node)}
       </span>
       {span ? <span className="xg-tile__span">{span}</span> : null}
     </div>

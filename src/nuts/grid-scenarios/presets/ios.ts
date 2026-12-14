@@ -23,8 +23,8 @@ const IOS_CSS = `
   border-radius: 14px;
   background: linear-gradient(#fdfdfd, #d9dde3);
 }
-[data-node]:nth-child(3n + 2) .xg-tile::before { background: linear-gradient(#5fe07a, #1fb141); }
-[data-node]:nth-child(3n) .xg-tile::before { background: linear-gradient(#5ac8fa, #0a7aff); }
+[data-node]:nth-child(3n + 2) > .xg-tile::before { background: linear-gradient(#5fe07a, #1fb141); }
+[data-node]:nth-child(3n) > .xg-tile::before { background: linear-gradient(#5ac8fa, #0a7aff); }
 .ios-dockbar { border-radius: 30px; background: rgb(255 255 255 / 30%); backdrop-filter: blur(20px); }
 .ios-dockbar .xg-tile__title { display: none; }
 `;

@@ -10,7 +10,7 @@ import { layoutGrid } from './layout.js';
 import { dispatchGrid } from './resize.js';
 
 /**
- * Lays children out in a uniform grid, filling rows left to right. Config
+ * Lays children out in a grid, filling rows left to right by default. Config
  * takes `cols` / `rows`, `gap` and `padding`; capping either dimension makes
  * the overflow `unplaced` rather than shrinking cells.
  *
@@ -31,6 +31,7 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     maxItems: 'number',
     fill: 'boolean',
     orientation: ['wide', 'tall', 'fit'],
+    flow: ['row', 'column'],
     gap: 'number',
     padding: 'number',
     resizable: 'boolean',

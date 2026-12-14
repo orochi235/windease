@@ -60,7 +60,15 @@ function pixelHome(page: PresetNode[], weather = { cols: 4, rows: 2 }): Halves {
           id: 'page',
           kind: 'group',
           strategy: 'grid',
-          config: { cols: 4, maxRows: 5, fill: false, gap: 8, reorder: true },
+          config: {
+            cols: 4,
+            maxRows: 5,
+            fill: false,
+            gap: 8,
+            reorder: true,
+            drop: { cell: true },
+            resizable: true,
+          },
           item: APP,
         },
         {

@@ -22,6 +22,7 @@ export function spanLimits(
   const compact = cfg.compact === 'up';
   const exact =
     cfg.overflowMode === 'unplaced' ||
+    cfg.flow === 'column' ||
     compact ||
     cells.size !== items.length ||
     items.some(isPinned);

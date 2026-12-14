@@ -98,7 +98,7 @@ export const WINDOWS_START_PRESETS: Preset[] = [
       id: 'win10-start-6',
       source: 'Windows 10 Start menu, two live-tile groups at the default 6-small-tile width',
       stress:
-        'mixed 1×1/2×2/4×2/4×4 spans; three wide tiles in a 6-wide group leave 2-column holes nothing can fill',
+        'mixed 1×1/2×2/4×2/4×4 spans; Groove fits beside Edge, leaving gaps beside the three wide Explore tiles',
       description:
         'The Windows 10 Start menu shows app tiles in named groups beside the list of installed apps. Each tile comes in one of four sizes, small, medium, wide or large, picked from its right-click menu, and users drag tiles to rearrange them or to start a new group. By default each group is three medium tiles wide.',
       viewport: { w: 760, h: 560 },
@@ -110,7 +110,8 @@ export const WINDOWS_START_PRESETS: Preset[] = [
     {
       id: 'win10-start-8',
       source: 'Windows 10 Start menu with "Show more tiles" on (8-small-tile groups)',
-      stress: 'the same tiles reflowed to 8 columns: wide tiles now pair up and the holes close',
+      stress:
+        'Edge and Photos share two full rows; Movies and Groove leave three and four open cells in the next two rows',
       description:
         'The same Windows 10 Start menu with the "Show more tiles" setting on, which widens each group from three medium tiles to four. The same small, medium, wide and large tiles reflow into the wider groups.',
       viewport: { w: 960, h: 560 },
@@ -123,8 +124,7 @@ export const WINDOWS_START_PRESETS: Preset[] = [
       id: 'win8-start-screen',
       source:
         'Windows 8.1 Start screen: tiles flow in columns under a fixed row count and scroll sideways',
-      stress:
-        'fixed `rows` with no column cap, so wide and large tiles must grow the grid sideways',
+      stress: 'column-major flow with four fixed rows and no column cap grows the grid sideways',
       description:
         "The Windows 8.1 Start screen fills the whole display with app tiles arranged in columns that run left to right, and the user scrolls sideways to see more. Tiles come in small, medium, wide and large sizes; users drag them to rearrange and resize them from a menu. The number of tile rows is set by the screen's height, so more tiles make the screen longer, never taller.",
       viewport: { w: 1366, h: 768 },
@@ -134,6 +134,7 @@ export const WINDOWS_START_PRESETS: Preset[] = [
         strategy: 'grid',
         config: {
           rows: 4,
+          flow: 'column',
           fill: false,
           gap: 8,
           padding: 40,

@@ -94,6 +94,9 @@ section below.
 
 ### Added
 
+- Grid layouts accept `flow: 'column'` to fill down each column before moving
+  right. The Windows 8 Start screen story uses it with four fixed rows.
+
 - `<Zone>` accepts `allowsPinning`, `autoPrune`, and `autoUnsplit`.
   `<Panel kind>` sets the registered kind used by drop policies and chrome.
 

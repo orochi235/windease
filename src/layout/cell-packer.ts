@@ -81,13 +81,14 @@ class CellMask {
 }
 
 /**
- * Row-major first-fit over a `cols`-wide lattice. Every cell before `cursor`
+ * First-fit over a `cols`-wide lattice. Every cell before `cursor`
  * is taken, so no block can start there and each search begins at it.
  */
 export class CellPacker {
   readonly cols: number;
   readonly rowCap: number | undefined;
   private readonly taken: CellMask;
+  private readonly columnMajor: boolean;
   private cursor = 0;
   private journal: ReservedCell[] | undefined;
   /**
@@ -97,9 +98,10 @@ export class CellPacker {
    */
   private starts = new Map<number, number>();
 
-  constructor(cols: number, rowCap: number | undefined) {
+  constructor(cols: number, rowCap: number | undefined, columnMajor = false) {
     this.cols = cols;
     this.rowCap = rowCap;
+    this.columnMajor = columnMajor;
     this.taken = new CellMask(cols);
   }
 
@@ -135,9 +137,9 @@ export class CellPacker {
 
   /** Runs `probe` with a block this packer holds freed, then takes it back. */
   without<T>(block: ReservedCell, probe: (packer: CellPacker) => T): T {
-    const { cols, taken, cursor, starts } = this;
+    const { taken, cursor, starts } = this;
     taken.write(block, false);
-    this.cursor = Math.min(cursor, block.row * cols + block.col);
+    this.cursor = Math.min(cursor, this.index(block.col, block.row));
     this.starts = new Map();
     try {
       return this.trial(probe);
@@ -154,8 +156,21 @@ export class CellPacker {
     this.advanceCursor();
   }
 
+  private index(col: number, row: number): number {
+    return this.columnMajor ? col * (this.rowCap ?? 0) + row : row * this.cols + col;
+  }
+
   private advanceCursor(): void {
-    const { cols } = this;
+    const { cols, rowCap } = this;
+    if (this.columnMajor) {
+      while (rowCap === undefined || this.cursor < rowCap * cols) {
+        const col = rowCap === undefined ? 0 : Math.floor(this.cursor / rowCap);
+        const row = rowCap === undefined ? this.cursor : this.cursor % rowCap;
+        if (this.free(col, row, 1, 1)) break;
+        this.cursor++;
+      }
+      return;
+    }
     let row = Math.floor(this.cursor / cols);
     let col = this.taken.firstFreeIn(row, this.cursor % cols, cols);
     while (col >= cols) {
@@ -168,16 +183,18 @@ export class CellPacker {
   /** Reserves the first block a `cSpan × rSpan` item fits, if any. */
   place(cSpan: number, rSpan: number): { col: number; row: number } | undefined {
     const { cols, rowCap, starts } = this;
-    const size = cSpan <= cols && rSpan >= 1 ? cSpan + rSpan * (cols + 1) : -1;
-    const from = Math.max(this.cursor, (size >= 0 && starts.get(size)) || 0);
+    if (cSpan > cols || rSpan < 1) return undefined;
+    const size = cSpan + rSpan * (cols + 1);
+    const from = Math.max(this.cursor, starts.get(size) ?? 0);
     if (from === Number.POSITIVE_INFINITY) return undefined;
+    if (this.columnMajor) return this.placeDown(cSpan, rSpan, from, size);
     let col = from % cols;
     for (let row = Math.floor(from / cols); rowCap === undefined || row + rSpan <= rowCap; row++) {
       while (col + cSpan <= cols) {
         const blocked = this.blockedAt(col, row, cSpan, rSpan);
         if (blocked < 0) {
           this.take({ col, row, cols: cSpan, rows: rSpan });
-          if (size >= 0) starts.set(size, row * cols + col);
+          starts.set(size, row * cols + col);
           return { col, row };
         }
         // Every start from `col` through `blocked` covers the taken cell.
@@ -185,7 +202,30 @@ export class CellPacker {
       }
       col = 0;
     }
-    if (size >= 0) starts.set(size, Number.POSITIVE_INFINITY);
+    starts.set(size, Number.POSITIVE_INFINITY);
+    return undefined;
+  }
+
+  private placeDown(
+    cSpan: number,
+    rSpan: number,
+    from: number,
+    size: number,
+  ): { col: number; row: number } | undefined {
+    const { cols, rowCap, starts } = this;
+    const firstCol = rowCap === undefined ? 0 : Math.floor(from / rowCap);
+    const lastCol = rowCap === undefined ? 0 : cols - cSpan;
+    let row = rowCap === undefined ? from : from % rowCap;
+    for (let col = firstCol; col <= lastCol; col++) {
+      for (; rowCap === undefined || row + rSpan <= rowCap; row++) {
+        if (!this.free(col, row, cSpan, rSpan)) continue;
+        this.take({ col, row, cols: cSpan, rows: rSpan });
+        starts.set(size, this.index(col, row));
+        return { col, row };
+      }
+      row = 0;
+    }
+    starts.set(size, Number.POSITIVE_INFINITY);
     return undefined;
   }
 
