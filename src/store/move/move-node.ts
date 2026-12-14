@@ -23,6 +23,22 @@ export function moveNode(
   at?: number,
   opts?: MoveOptions,
 ): void {
+  const from = c.nodes.get(id)?.membership?.parentId;
+  const source = from === undefined ? undefined : c.nodes.get(from)?.container;
+  if (from !== newParentId && (source?.autoPrune || source?.autoUnsplit)) {
+    c.store.transact(() => moveOne(c, id, newParentId, at, opts), 'moveNode');
+    return;
+  }
+  moveOne(c, id, newParentId, at, opts);
+}
+
+function moveOne(
+  c: StoreCore,
+  id: NodeId,
+  newParentId: NodeId,
+  at: number | undefined,
+  opts: MoveOptions | undefined,
+): void {
   const node = requireNode(c, id);
   if (!node.membership) {
     throw new InvariantViolationError('move-unparented', `cannot move unparented node ${id}`, {

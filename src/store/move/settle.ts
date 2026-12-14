@@ -39,6 +39,11 @@ export function settle(
   }
 
   for (const p of sources) clearDepartedFocus(c, p);
+  // A group that dissolves must inherit a slot valid after the batch removals.
+  for (const p of sources) {
+    const up = c.nodes.get(p)?.membership?.parentId;
+    if (up !== undefined && sources.includes(up)) clampPins(c, up, true);
+  }
   for (const p of sources) coalesceParent(c, p);
   for (const p of clampable) if (c.nodes.has(p)) clampPins(c, p, sources.includes(p));
 
@@ -138,6 +143,15 @@ export function clampPins(c: StoreCore, parentId: NodeId, preserveSlots = false)
   order.forEach((id, index) => {
     if (getPinnedIndex(c, id) !== null) changePin(c, id, allowsPinning ? index : null);
   });
+  if (order !== childOrder) {
+    const oldIndices = new Map(childOrder.map((id, index) => [id, index]));
+    order.forEach((id, toIndex) => {
+      const fromIndex = oldIndices.get(id);
+      if (fromIndex !== undefined && fromIndex !== toIndex) {
+        c.store.events.emit('node.reordered', { parentId, id, fromIndex, toIndex });
+      }
+    });
+  }
 }
 
 /**

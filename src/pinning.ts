@@ -29,9 +29,8 @@ export function placeRespectingPins(
 
 /**
  * The `placeRespectingPins` rule for a whole run: `movingIds` land on
- * consecutive free slots starting at or after `desired`, in the order given,
- * so a batch inserted next to a pin moves as a run rather than being
- * interleaved with it. Every id must already be a member of `order`.
+ * consecutive free slots starting at or after `desired` when possible. An
+ * earlier consecutive run wins over splitting the moving nodes around a pin. Every id must already be a member of `order`.
  */
 export function placeRunRespectingPins(
   order: readonly NodeId[],
@@ -71,6 +70,14 @@ export function placeRunRespectingPins(
     const end = free[index + run.length - 1];
     return slot >= target && end !== undefined && end === slot + run.length - 1;
   });
+  if (start < 0 && run.length > 1) {
+    for (let index = lastStart; index >= 0; index -= 1) {
+      if (free[index + run.length - 1] === free[index]! + run.length - 1) {
+        start = index;
+        break;
+      }
+    }
+  }
   if (start < 0) {
     start = free.findIndex((slot) => slot >= target);
     start = start < 0 ? lastStart : Math.min(start, lastStart);

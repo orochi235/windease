@@ -31,6 +31,32 @@ describe('turnTo', () => {
     expect(turnOf(store)).toBe(90);
   });
 
+  it('ends a history transaction for an immediate turn', () => {
+    const end = vi.fn();
+    store.events.on('transaction.end', end);
+    store.turnTo(ID, 90);
+
+    expect(end).toHaveBeenCalledExactlyOnceWith({ label: 'turn' });
+  });
+
+  it('lets an explicit angle supersede a running turn', () => {
+    store.setHints(ID, { turn: 10 });
+    const changed = vi.fn();
+    store.events.on('node.hintsChanged', changed);
+    store.turnTo(ID, 100, { ms: 100 });
+    store.tick(0);
+    store.tick(50);
+
+    store.setHints(ID, { turn: 30 });
+
+    expect(store.tick(100)).toBe(false);
+    expect(turnOf(store)).toBe(30);
+    expect(changed).toHaveBeenCalledExactlyOnceWith({
+      id: ID,
+      changes: { turn: { from: 10, to: 30 } },
+    });
+  });
+
   it('moves nothing until something ticks', () => {
     store.turnTo(ID, 90, { ms: 180 });
     expect(turnOf(store)).toBeUndefined();
