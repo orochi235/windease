@@ -100,6 +100,60 @@ describe('DOM view measurements', () => {
     }
   });
 
+  it('includes a shadow host reflection in the layout scale and projection', () => {
+    vi.stubGlobal('DOMMatrixReadOnly', Matrix);
+    try {
+      const host = document.createElement('div');
+      const shell = document.createElement('div');
+      host.style.transform = 'matrix(-1, 0, 0, 1, 0, 0)';
+      host.attachShadow({ mode: 'open' }).append(shell);
+      vi.spyOn(shell, 'offsetWidth', 'get').mockReturnValue(80);
+      vi.spyOn(shell, 'offsetHeight', 'get').mockReturnValue(40);
+      vi.spyOn(shell, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 80, 40));
+      expect(elementScale(shell)).toEqual({ x: -1, y: 1 });
+      expect(elementTransform(shell)).toEqual({ a: -1, b: 0, c: 0, d: 1, x: 90, y: 20 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('recovers CSS zoom from a rotated layout box', () => {
+    vi.stubGlobal('DOMMatrixReadOnly', Matrix);
+    try {
+      const wrapper = document.createElement('div');
+      wrapper.style.setProperty('zoom', '2');
+      const shell = document.createElement('div');
+      wrapper.append(shell);
+      shell.style.transform = 'matrix(0, 1, -1, 0, 0, 0)';
+      vi.spyOn(shell, 'offsetWidth', 'get').mockReturnValue(80);
+      vi.spyOn(shell, 'offsetHeight', 'get').mockReturnValue(30);
+      vi.spyOn(shell, 'getBoundingClientRect').mockReturnValue(new DOMRect(15, 20, 60, 160));
+      const transform = elementTransform(shell);
+      expect(transform).toEqual({ a: 0, b: 2, c: -2, d: 0, x: 75, y: 20 });
+      expect(transformedBounds(transform, { x: 0, y: 0, w: 40, h: 20 })).toMatchObject({
+        w: 40,
+        h: 80,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('anchors a reflected box at its exact fractional border-box width', () => {
+    vi.stubGlobal('DOMMatrixReadOnly', Matrix);
+    try {
+      const shell = document.createElement('div');
+      shell.style.cssText = 'width: 90.5px; height: 40px; padding: 0 4px; border: 1px solid;';
+      shell.style.transform = 'matrix(-2, 0, 0, 1, 0, 0)';
+      vi.spyOn(shell, 'offsetWidth', 'get').mockReturnValue(101);
+      vi.spyOn(shell, 'offsetHeight', 'get').mockReturnValue(42);
+      vi.spyOn(shell, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 201, 42));
+      expect(elementTransform(shell)).toEqual({ a: -2, b: 0, c: 0, d: 1, x: 211, y: 20 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('fits to the content box before the observer delivers its first value', () => {
     const frame = document.createElement('div');
     frame.style.cssText = 'padding: 20px;';

@@ -4,41 +4,54 @@ function pixels(value: string): number {
   return value.endsWith('px') ? Number.parseFloat(value) : Number.NaN;
 }
 
+/** The next element in the composed tree, including slots and shadow hosts. */
+function composedParent(el: Element): Element | null {
+  if (el.assignedSlot) return el.assignedSlot;
+  if (el.parentElement) return el.parentElement;
+  const root = el.getRootNode();
+  return 'host' in root ? (root as ShadowRoot).host : null;
+}
+
+/** The untransformed border box at CSS precision where the DOM exposes it. */
+function borderBoxSize(box: HTMLElement): { w: number; h: number } {
+  const { offsetWidth, offsetHeight } = box;
+  const style = box.ownerDocument?.defaultView?.getComputedStyle(box);
+  if (!style) return { w: offsetWidth || 0, h: offsetHeight || 0 };
+  const length = (measure: string, fallback: number, sides: string[]): number => {
+    const cssSize = pixels(measure);
+    if (!Number.isFinite(cssSize)) return fallback;
+    const decoration = sides.reduce((sum, side) => sum + (pixels(side) || 0), 0);
+    return style.boxSizing === 'border-box' ? cssSize : cssSize + decoration;
+  };
+  return {
+    w: length(style.width, offsetWidth, [
+      style.paddingLeft,
+      style.paddingRight,
+      style.borderLeftWidth,
+      style.borderRightWidth,
+    ]),
+    h: length(style.height, offsetHeight, [
+      style.paddingTop,
+      style.paddingBottom,
+      style.borderTopWidth,
+      style.borderBottomWidth,
+    ]),
+  };
+}
+
 /** Measure each axis against its untransformed layout box. */
 function measuredScale(el: Element, matrix?: LinearTransform): AxisScale {
   const view = el.ownerDocument?.defaultView;
   let target = el;
   while (view && !(target instanceof view.HTMLElement)) {
-    if (!target.parentElement) return { x: 1, y: 1 };
-    target = target.parentElement;
+    const parent = composedParent(target);
+    if (!parent) return { x: 1, y: 1 };
+    target = parent;
   }
   // A headless binding may supply box metrics without a document view.
   const box = target as HTMLElement;
-  const { offsetWidth, offsetHeight } = box;
-  if (!(offsetWidth > 0) && !(offsetHeight > 0)) return { x: 1, y: 1 };
-  const style = view?.getComputedStyle(box);
-  const length = (measure: string, fallback: number, sides: string[]): number => {
-    const cssSize = pixels(measure);
-    if (!Number.isFinite(cssSize)) return fallback;
-    const decoration = sides.reduce((sum, side) => sum + (pixels(side) || 0), 0);
-    return style?.boxSizing === 'border-box' ? cssSize : cssSize + decoration;
-  };
-  const ow = style
-    ? length(style.width, offsetWidth, [
-        style.paddingLeft,
-        style.paddingRight,
-        style.borderLeftWidth,
-        style.borderRightWidth,
-      ])
-    : offsetWidth;
-  const oh = style
-    ? length(style.height, offsetHeight, [
-        style.paddingTop,
-        style.paddingBottom,
-        style.borderTopWidth,
-        style.borderBottomWidth,
-      ])
-    : offsetHeight;
+  if (!(box.offsetWidth > 0) && !(box.offsetHeight > 0)) return { x: 1, y: 1 };
+  const { w: ow, h: oh } = borderBoxSize(box);
   if (!(ow > 0) && !(oh > 0)) return { x: 1, y: 1 };
   const r = box.getBoundingClientRect();
   const transform = matrix ?? linearTransform(box);
@@ -86,7 +99,7 @@ function linearTransform(el: Element): LinearTransform {
   const win = el.ownerDocument?.defaultView;
   let matrix = IDENTITY_MATRIX;
   if (win?.DOMMatrixReadOnly) {
-    for (let node: Element | null = el; node !== null; node = node.parentElement) {
+    for (let node: Element | null = el; node !== null; node = composedParent(node)) {
       const css = win.getComputedStyle(node).transform;
       if (!css || css === 'none') continue;
       const outer = new win.DOMMatrixReadOnly(css);
@@ -115,11 +128,20 @@ export function elementTransform(
     const scale = measuredScale(el, matrix);
     return { a: scale.x, b: 0, c: 0, d: scale.y, x: rect.x, y: rect.y };
   }
-  const box = el as HTMLElement;
-  const w = box.offsetWidth || 0;
-  const h = box.offsetHeight || 0;
+  const { w, h } = borderBoxSize(el as HTMLElement);
   const bounds = transformedBounds(matrix, { x: 0, y: 0, w, h });
-  return { ...matrix, x: rect.x - bounds.x, y: rect.y - bounds.y };
+  // The computed transform omits CSS zoom. The box's actual projected
+  // dimensions recover that scale even when its layout axes have turned.
+  const zoomX = bounds.w > 0 && rect.width > 0 ? rect.width / bounds.w : 1;
+  const zoomY = bounds.h > 0 && rect.height > 0 ? rect.height / bounds.h : 1;
+  return {
+    a: matrix.a * zoomX,
+    b: matrix.b * zoomY,
+    c: matrix.c * zoomX,
+    d: matrix.d * zoomY,
+    x: rect.x - bounds.x * zoomX,
+    y: rect.y - bounds.y * zoomY,
+  };
 }
 
 /** The screen corner that maps to the top-left of the layout box. */
