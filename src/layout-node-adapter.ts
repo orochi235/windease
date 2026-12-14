@@ -147,7 +147,7 @@ export function runStrategyForContainer<TState>(
   natural?: ReadonlyMap<string, Size>,
   pointer?: { x: number; y: number },
   drag?: CollapseDrag,
-  splitStrategy?: LayoutStrategy<never, string, unknown>,
+  splitStrategy?: LayoutStrategy<unknown, string, unknown>,
 ): LayoutResult<NodeId, unknown> {
   const parent = store.getNode(parentId);
   const config = (parent?.container?.config ?? {}) as Record<string, unknown>;
@@ -205,7 +205,14 @@ export function runStrategyForContainer<TState>(
     return node ? [childToLayoutItem(store, node, drag, natural)] : [];
   });
   const halves =
-    slot && splitPreviewPlacements(slot, preview.insertId, preview.split, splitStrategy, children);
+    slot &&
+    splitPreviewPlacements(
+      slot,
+      preview.insertId,
+      preview.split,
+      splitStrategy as LayoutStrategy<never, string, unknown>,
+      children,
+    );
   if (!halves) {
     return runStrategyForContainer(
       store,
