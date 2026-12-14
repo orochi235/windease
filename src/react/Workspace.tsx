@@ -315,6 +315,7 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
       : { ...style };
   if (size?.w !== undefined) sized.width = size.w;
   if (size?.h !== undefined) sized.height = size.h;
+  if (state === 'hidden' || state === 'withheld') sized.display = 'none';
   const fill = state === 'placed' ? arranged?.fill : undefined;
   const fills = [fill?.w && 'w', fill?.h && 'h'].filter(Boolean).join(' ');
 

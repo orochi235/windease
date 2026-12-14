@@ -31,7 +31,7 @@
  * Cosmetics (colors, borders, transitions, drop-state styling) are left to
  * consumers — style off [data-drop-target], [data-drop-rejected], etc.
  *
- * Import:  import '@windease/react/styles.css';
+ * Import:  import 'windease/styles.css';
  */
 
 .windease-zone {
@@ -129,8 +129,14 @@
   pointer-events: none;
 }
 
-[data-windease-reorder="handle"]:not([data-windease-touch-scroll]) [data-windease-handle] {
-  touch-action: none;
+/* Handle markers belong to their nearest reorder source. A nested source
+ * starts its own touch policy. */
+@scope ([data-windease-reorder="handle"]:not([data-windease-touch-scroll])) to (
+  [data-windease-reorder]
+) {
+  [data-windease-handle] {
+    touch-action: none;
+  }
 }
 
 [data-windease-reorder="true"][data-windease-touch-scroll="hold"],

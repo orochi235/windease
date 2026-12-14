@@ -206,6 +206,28 @@ describe('<Workspace>', () => {
     expect(container.querySelector('[role="separator"]')).toBeNull();
   });
 
+  it('takes a root with an inline display style out of layout while withheld or hidden', () => {
+    const store = build();
+    const tree = (zoom: NodeId | null) => (
+      <Provider store={store}>
+        <Workspace zoom={zoom}>
+          <WorkspaceRoot id={SIDE} style={{ display: 'flex' }} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>
+    );
+    const { container, rerender } = render(tree(MAIN));
+    const side = rootEl(container, 'side');
+    expect(side.style.display).toBe('none');
+    rerender(tree(null));
+    expect(side.style.display).toBe('flex');
+    act(() => {
+      store.hideNode(SIDE);
+      store.flushNow();
+    });
+    expect(side.style.display).toBe('none');
+  });
+
   it('draws nothing with affordances off', () => {
     stubRects();
     const { container } = render(
