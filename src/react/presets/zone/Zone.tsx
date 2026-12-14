@@ -101,7 +101,7 @@ export function Zone(props: ZoneProps) {
     factory: (id, parentId) => {
       validateStrategy(id);
       assertPlacementProp(id, props.placement);
-      return createNode({
+      const input = {
         id,
         kind: props.kind ?? 'zone',
         container: {
@@ -109,11 +109,13 @@ export function Zone(props: ZoneProps) {
           config: props.config ?? {},
           ...defined(policies),
         },
-        ...(parentId === null ? {} : { parentId, placement: props.placement }),
         meta: props.meta,
         hints: props.hints,
         order: props.order,
-      });
+      };
+      return parentId === null
+        ? createNode(input)
+        : createNode({ ...input, parentId, placement: props.placement });
     },
     reconcile: (store, id) => {
       validateStrategy(id);
