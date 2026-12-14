@@ -83,6 +83,31 @@ describe('content sizing in the declarative path', () => {
     expect(getByTestId('a').querySelector('.windease-measure')).not.toBeNull();
   });
 
+  it('includes the Panel shell’s border and padding in its natural height', () => {
+    installRO({ a: 60 });
+    const { getByTestId } = render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Zone
+            id={Z}
+            strategyId="strip"
+            config={{ axis: 'y', fill: true }}
+            viewport={{ w: 200, h: 400 }}
+          >
+            <Panel
+              id={A}
+              hints={{ sizing: { h: 'content' } }}
+              style={{ border: '1px solid', padding: '2px' }}
+              data-testid="decorated"
+            />
+            <Panel id={B} />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    expect(getByTestId('decorated').parentElement?.style.height).toBe('66px');
+  });
+
   it('leaves a panel that asked for nothing unmeasured', () => {
     const store = new Store();
     const { getByTestId } = render(tree(store));

@@ -60,7 +60,7 @@ export interface ContainerLayout extends HostLayout {
    * teardown. Pass an element the layout does not size — see
    * `ContainerHost.observeNatural`.
    */
-  observeNatural: (id: NodeId, el: Element) => () => void;
+  observeNatural: (id: NodeId, el: Element, chrome?: Element) => () => void;
   /**
    * Make `id`'s placement controlled: a gesture hands the bag to `commit`
    * instead of writing the store. See `ContainerHost.registerPlacementControl`.
@@ -238,7 +238,8 @@ export function useContainerLayout(
   );
 
   const observeNatural = useCallback(
-    (id: NodeId, el: Element) => host?.observeNatural(id, el) ?? noBinding(),
+    (id: NodeId, el: Element, chrome?: Element) =>
+      host?.observeNatural(id, el, chrome) ?? noBinding(),
     [host],
   );
 

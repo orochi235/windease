@@ -50,9 +50,9 @@ export function useNode(id: NodeId): Node | undefined {
 
 /**
  * Subscribe to a derived slice of one node. `select` runs on every store
- * notification, so it must be cheap and must return a stable value for
- * unchanged input — returning a fresh object or array each call re-renders on
- * every mutation anywhere in the tree.
+ * snapshot read, including reads without a Store mutation. Return a stable
+ * value for unchanged input. Allocating an object or array on every read can
+ * cause React to render repeatedly and exceed its update depth.
  * @group Hooks
  */
 export function useNodeSelector<T>(id: NodeId, select: (n: Node) => T): T | undefined {

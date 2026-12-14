@@ -9,7 +9,7 @@ export interface DomBindings {
   observer: ResizeObserver | null;
   naturalObserver: ResizeObserver | null;
   /** Which child key each observed element measures. */
-  readonly naturalTargets: Map<Element, string>;
+  readonly naturalTargets: Map<Element, { key: string; chrome: Element | undefined }>;
   scrollTeardown: (() => void) | null;
   pointerTeardown: (() => void) | null;
 }
@@ -44,6 +44,7 @@ export function observeNatural(
   dom: DomBindings,
   id: NodeId,
   el: Element,
+  chrome?: Element,
 ): () => void {
   const key = String(id);
   // A content-sized pane reaches this on every mount, unlike `observe`,
@@ -55,17 +56,38 @@ export function observeNatural(
       const owner = dom.naturalTargets.get(entry.target);
       if (owner === undefined) continue;
       const r = entry.contentRect;
-      writeNatural(s, owner, { w: r.width, h: r.height });
+      const shell = owner.chrome;
+      const style = shell?.ownerDocument.defaultView?.getComputedStyle(shell);
+      const extent = (...sides: (string | undefined)[]) =>
+        sides.reduce<number>((sum, side) => sum + (Number.parseFloat(side ?? '') || 0), 0);
+      writeNatural(s, owner.key, {
+        w:
+          r.width +
+          extent(
+            style?.borderLeftWidth,
+            style?.borderRightWidth,
+            style?.paddingLeft,
+            style?.paddingRight,
+          ),
+        h:
+          r.height +
+          extent(
+            style?.borderTopWidth,
+            style?.borderBottomWidth,
+            style?.paddingTop,
+            style?.paddingBottom,
+          ),
+      });
     }
   });
-  const previous = dom.naturalTargets.get(el);
+  const previous = dom.naturalTargets.get(el)?.key;
   if (previous !== undefined && previous !== key) forgetNatural(s, previous);
   if (s.naturalReleases.has(key)) forgetNatural(s, key);
   const release = () => {
     dom.naturalTargets.delete(el);
     dom.naturalObserver?.unobserve(el);
   };
-  dom.naturalTargets.set(el, key);
+  dom.naturalTargets.set(el, { key, chrome });
   s.naturalReleases.set(key, release);
   dom.naturalObserver.observe(el);
   return () => {

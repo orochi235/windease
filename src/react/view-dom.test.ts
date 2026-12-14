@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { elementScale, observeFit } from '../view-dom.js';
+import { elementScale, elementTransform, observeFit, transformedBounds } from '../view-dom.js';
 
 describe('DOM view measurements', () => {
   it('keeps fractional widths when comparing rendered and CSS dimensions', () => {
@@ -31,6 +31,41 @@ describe('DOM view measurements', () => {
       getBoundingClientRect: () => new DOMRect(30, 20, 100, 50),
     };
     expect(elementScale(handle as unknown as Element)).toEqual({ x: 0.5, y: 0.5 });
+  });
+
+  it('composes a parent turn with a child scale and maps an offset pane', () => {
+    class Matrix {
+      readonly a: number;
+      readonly b: number;
+      readonly c: number;
+      readonly d: number;
+      constructor(css: string) {
+        [this.a = 1, this.b = 0, this.c = 0, this.d = 1] = (css.match(/-?[0-9.]+/g) ?? []).map(
+          Number,
+        );
+      }
+    }
+    vi.stubGlobal('DOMMatrixReadOnly', Matrix);
+    try {
+      const parent = document.createElement('div');
+      const shell = document.createElement('div');
+      parent.style.transform = 'matrix(0, 1, -1, 0, 0, 0)';
+      shell.style.transform = 'matrix(2, 0, 0, 2, 0, 0)';
+      parent.append(shell);
+      vi.spyOn(shell, 'offsetWidth', 'get').mockReturnValue(80);
+      vi.spyOn(shell, 'offsetHeight', 'get').mockReturnValue(30);
+      vi.spyOn(shell, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 60, 160));
+      const transform = elementTransform(shell);
+      expect(transform).toEqual({ a: 0, b: 2, c: -2, d: 0, x: 70, y: 20 });
+      expect(transformedBounds(transform, { x: 40, y: 0, w: 40, h: 30 })).toEqual({
+        x: -60,
+        y: 80,
+        w: 60,
+        h: 80,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('fits to the content box before the observer delivers its first value', () => {

@@ -103,8 +103,8 @@ export class ContainerHost {
    * the extent just written and the two never converge — pass an inner element
    * whose height is its content's.
    */
-  observeNatural(id: NodeId, el: Element): () => void {
-    return observeNatural(this.#s, this.#dom, id, el);
+  observeNatural(id: NodeId, el: Element, chrome?: Element): () => void {
+    return observeNatural(this.#s, this.#dom, id, el, chrome);
   }
 
   /** Set the viewport directly, or clear it when no source reports a size. */

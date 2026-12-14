@@ -53,6 +53,65 @@ export function elementScale(el: Element): AxisScale {
   return { x, y };
 }
 
+interface LinearTransform {
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+}
+
+const IDENTITY_MATRIX: LinearTransform = { a: 1, b: 0, c: 0, d: 1 };
+
+/** Project a layout rectangle through a linear transform into screen bounds. */
+export function transformedBounds(
+  matrix: LinearTransform,
+  rect: { x: number; y: number; w: number; h: number },
+): { x: number; y: number; w: number; h: number } {
+  const { a, b, c, d } = matrix;
+  const { x, y, w, h } = rect;
+  return {
+    x: a * x + c * y + Math.min(0, a * w) + Math.min(0, c * h),
+    y: b * x + d * y + Math.min(0, b * w) + Math.min(0, d * h),
+    w: Math.abs(a * w) + Math.abs(c * h),
+    h: Math.abs(b * w) + Math.abs(d * h),
+  };
+}
+
+/** A box's CSS transforms composed into viewport space. The rect supplies
+ * its translation, including transform origins, scroll, and margins. */
+export function elementTransform(
+  el: Element,
+  rect = el.getBoundingClientRect(),
+): LinearTransform & { x: number; y: number } {
+  const win = el.ownerDocument.defaultView;
+  let matrix = IDENTITY_MATRIX;
+  if (win?.DOMMatrixReadOnly) {
+    for (let node: Element | null = el; node !== null; node = node.parentElement) {
+      const css = win.getComputedStyle(node).transform;
+      if (!css || css === 'none') continue;
+      const outer = new win.DOMMatrixReadOnly(css);
+      const { a, b, c, d } = matrix;
+      matrix = {
+        a: outer.a * a + outer.c * b,
+        b: outer.b * a + outer.d * b,
+        c: outer.a * c + outer.c * d,
+        d: outer.b * c + outer.d * d,
+      };
+    }
+  }
+  if (matrix.b === 0 && matrix.c === 0 && matrix.a >= 0 && matrix.d >= 0) {
+    // The axis-aligned path also accounts for CSS zoom and headless DOMs
+    // whose computed style does not expose transform matrices.
+    const scale = elementScale(el);
+    return { a: scale.x, b: 0, c: 0, d: scale.y, x: rect.x, y: rect.y };
+  }
+  const box = el as HTMLElement;
+  const w = box.offsetWidth || 0;
+  const h = box.offsetHeight || 0;
+  const bounds = transformedBounds(matrix, { x: 0, y: 0, w, h });
+  return { ...matrix, x: rect.x - bounds.x, y: rect.y - bounds.y };
+}
+
 /**
  * A screen point in `el`'s own layout pixels, measured from the inside of its
  * border. Uses the axis-aligned mapping of `elementScale`, as expected by

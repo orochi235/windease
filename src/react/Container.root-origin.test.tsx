@@ -100,7 +100,7 @@ function Probe({ onSource }: { onSource: (g: GeometrySource) => void }) {
 interface Mounted {
   geometry: GeometrySource;
   /** Re-render with a fresh element; React bails out of an identical one. */
-  rerender: () => void;
+  rerender: (limit?: number) => void;
   unmount: () => void;
 }
 
@@ -113,12 +113,12 @@ function mountStore(
   // Ids can repeat — one root rendered twice is a case under test — so a key
   // needs the occurrence too.
   const entries = containerIds.map((cid, i) => ({ key: `${cid}#${i}`, id: cid }));
-  const tree = () => {
+  const tree = (limit = entries.length) => {
     const inner = (
       <Provider store={store}>
         <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
           <GeometryProvider>
-            {entries.map((entry) => (
+            {entries.slice(0, limit).map((entry) => (
               <Container
                 key={entry.key}
                 parentId={asNodeId(entry.id)}
@@ -141,7 +141,7 @@ function mountStore(
   if (!geometry) throw new Error('Probe never rendered');
   return {
     geometry: geometry as GeometrySource,
-    rerender: () => view.rerender(tree()),
+    rerender: (limit) => view.rerender(tree(limit)),
     unmount: view.unmount,
   };
 }
@@ -394,6 +394,20 @@ describe('root container origins', () => {
     });
 
     expect(geometry.rectOf(asNodeId('left'))).toEqual({ x: 40, y: 10, z: 0, w: 100, h: 200 });
+  });
+
+  it('restores a surviving root renderer when the most recent publisher unmounts', () => {
+    stubRects({
+      left: [
+        { x: 40, y: 10, w: 100, h: 200 },
+        { x: 400, y: 10, w: 100, h: 200 },
+      ],
+    });
+    const { geometry, rerender } = mountStore(makeStore(['left']), ['left', 'left']);
+    expect(geometry.rectOf(asNodeId('left'))?.x).toBe(400);
+    rerender(1);
+    expect(geometry.rectOf(asNodeId('left'))?.x).toBe(40);
+    expect(geometry.rectOf(asNodeId('left-a'))?.x).toBe(40);
   });
 
   it('settles when two containers render the same root id', () => {

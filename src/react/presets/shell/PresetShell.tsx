@@ -93,7 +93,14 @@ export function PresetShell({
   registry.reset();
 
   // The plain path lets the browser place its children.
-  useFlowGeometry(id, wrapperRef, ownContainer !== undefined && !drop?.hostsLayout, flowView);
+  const parentLayout = useLayoutContext();
+  useFlowGeometry(
+    id,
+    wrapperRef,
+    ownContainer !== undefined && !drop?.hostsLayout,
+    flowView,
+    parentLayout.mode === 'placed',
+  );
 
   // Same roving tab stop `<Container>` gives the children it renders: without
   // it a preset pane cannot take the caret, so nothing can navigate away from
@@ -126,7 +133,6 @@ export function PresetShell({
   }, [id, lifecycle, store]);
   const removed = wasRegistered.current && lifecycle === undefined && !store.getNodeTruth(id);
   const hidden = removed || lifecycle === 'hidden';
-  const parentLayout = useLayoutContext();
   const isPreviewSource = parentLayout.previewSourceId === id;
   const armedByParent = useContext(BuryArmContext);
   const publishedParentId = useNodeSelector(id, (node) => node.membership?.parentId ?? null);
@@ -230,6 +236,7 @@ export function PresetShell({
               id={id}
               widthByContent={measure.widthByContent}
               observe={measure.observe}
+              includeChrome
             >
               {content}
             </MeasuredContent>

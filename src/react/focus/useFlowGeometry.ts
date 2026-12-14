@@ -23,6 +23,7 @@ export function useFlowGeometry(
   elementRef: RefObject<Element | null>,
   enabled: boolean,
   view?: View,
+  parentPlacesShell = false,
 ): void {
   const registry = useGeometryRegistry();
   const node = useNode(nodeId);
@@ -37,7 +38,7 @@ export function useFlowGeometry(
     const el = elementRef.current;
     if (!el || !registry) return;
     const self = el.getBoundingClientRect();
-    const selfOrigin = registry.rects.get(String(nodeId));
+    const selfOrigin = parentPlacesShell ? registry.rects.get(String(nodeId)) : undefined;
     composedAgainst.current = selfOrigin ?? null;
     const ownScale = elementScale(el);
     const shiftX = (viewX * ownScale.x) / viewScale;
@@ -66,7 +67,7 @@ export function useFlowGeometry(
     }
     published.current = current;
     registry.commit();
-  }, [elementRef, registry, nodeId, isRoot, viewX, viewY, viewScale]);
+  }, [elementRef, registry, nodeId, isRoot, parentPlacesShell, viewX, viewY, viewScale]);
 
   const observeFlow = useMemo(() => {
     if (!enabled || !registry) return null;
@@ -125,14 +126,14 @@ export function useFlowGeometry(
   // there yet, and nothing re-renders us when it arrives. Re-measure when it
   // moves. Safe against a loop: our own commit leaves this origin untouched.
   useEffect(() => {
-    if (!enabled || !registry) return;
+    if (!enabled || !registry || !parentPlacesShell) return;
     return registry.subscribe(() => {
       const now = registry.rects.get(String(nodeId));
       const was = composedAgainst.current;
       if (now?.x === was?.x && now?.y === was?.y) return;
       measure();
     });
-  }, [enabled, registry, nodeId, measure]);
+  }, [enabled, registry, nodeId, parentPlacesShell, measure]);
 
   // A class toggle can move a pane without resizing anything, which no
   // observer reports. Re-measuring per commit covers every such change that
