@@ -160,6 +160,7 @@ describe('container element bindings', () => {
 
   it('reobserves the frame when its ref stays the same across a replacement', () => {
     const setView = vi.fn();
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(60);
     const width = vi
       .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
       .mockImplementation(function (this: HTMLElement) {

@@ -46,6 +46,9 @@ function mountWithDraggedIn(rehome?: NodeId) {
 describe('<Zone rehome>', () => {
   it('restores imperative children in order after Strict Mode replays the mounted zone', () => {
     const store = new Store();
+    store.registerNode(
+      createNode({ kind: 'zone', id: MAIN, container: { strategyId: 'strip', config: {} } }),
+    );
     const second = asNodeId('second');
     function RegisterChildren() {
       useEffect(() => {
@@ -61,7 +64,6 @@ describe('<Zone rehome>', () => {
       <StrictMode>
         <Provider store={store}>
           <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
-            <Zone id={MAIN} strategyId="strip" />
             <Zone id={WT} strategyId="strip" rehome={MAIN}>
               <RegisterChildren />
             </Zone>
@@ -74,9 +76,7 @@ describe('<Zone rehome>', () => {
     rerender(
       <StrictMode>
         <Provider store={store}>
-          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
-            <Zone id={MAIN} strategyId="strip" />
-          </StrategyRegistryProvider>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }} />
         </Provider>
       </StrictMode>,
     );
