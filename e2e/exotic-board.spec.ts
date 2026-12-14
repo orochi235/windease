@@ -283,18 +283,17 @@ test.describe('duel board', () => {
   test('the card keeps its own size and is rotated to lie down', async ({ page }) => {
     await card(page, 'your-field-0').click();
     await expect(card(page, 'your-field-0')).toHaveAttribute('data-tapped', 'true');
-    const drawn = await page.evaluate(() => {
-      const wrapper = document.querySelector<HTMLElement>('[data-node="your-field-0"]')!;
-      return {
-        transform: getComputedStyle(wrapper).transform,
-        width: wrapper.style.width,
-        height: wrapper.style.height,
-      };
-    });
-    // Drawn at its portrait box and rotated — the library reserved the wider
-    // box for it, so nothing here had to resize the card to fake the turn.
-    expect(drawn.transform).not.toBe('none');
-    expect(Number.parseFloat(drawn.width)).toBeLessThan(Number.parseFloat(drawn.height));
+    // The positioned pane retains its portrait size and rotates within the
+    // wider footprint that its band reserved.
+    const wrapper = card(page, 'your-field-0').locator(
+      'xpath=ancestor::*[@data-node="your-field-0"][1]',
+    );
+    await expect(wrapper).toHaveCSS('transform', /^matrix\(/);
+    const { width, height } = await wrapper.evaluate((el) => ({
+      width: el.offsetWidth,
+      height: el.offsetHeight,
+    }));
+    expect(width).toBeLessThan(height);
   });
 
   test('the band reflows around a turn as it happens', async ({ page }) => {

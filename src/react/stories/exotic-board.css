@@ -998,22 +998,14 @@
  * a card could not be put back. The cards overflow it upward and stay visible,
  * because the surface is what clips, not this.
  */
-.xb-hand-dock,
-.xb-hand-target {
+.xb-hand-dock {
   position: absolute;
   /* Held off the floor by the depth `bow` dips the outer cards to. Sitting on
      it, the ends of the fan hang below the surface and are clipped by the one
      edge a scroller cannot spill past. */
   inset: auto 0 var(--xb-hand-dip, 22px) 0;
   height: var(--xb-hand-dock-h, 216px);
-}
-
-.xb-hand-dock {
   pointer-events: auto;
-}
-
-.xb-hand-target {
-  pointer-events: none;
 }
 
 .xb-hand-surface .xb-card-drag,

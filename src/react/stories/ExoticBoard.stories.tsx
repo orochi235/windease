@@ -35,7 +35,6 @@ import {
   StrategyRegistryProvider,
   useChannelsForSelf,
   useDragState,
-  useDropTarget,
   useStore,
 } from '../index.js';
 import { motifFor } from './board-art.js';
@@ -830,15 +829,11 @@ function Band({ id }: { id: NodeId }) {
 function YourHand() {
   const store = useStore();
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const targetRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState<number | null>(null);
   const accepts = useCallback(
     ({ sourceId }: { sourceId: NodeId }) => ownedCard(store, sourceId),
     [store],
   );
-  // The fixed dock supplies bounds independent of the growing scroll content.
-  // The inner container still resolves seams and supplies edge scrolling.
-  useDropTarget(YOUR_HAND, targetRef, { enabled: width !== null, acceptPolicy: accepts });
 
   // The surface's own width is what the board gave it, and does not move with
   // its content — unlike the Container's box, which grows to
@@ -855,34 +850,31 @@ function YourHand() {
   }, []);
 
   return (
-    <>
-      <div className="xb-hand-target" ref={targetRef} aria-hidden="true" />
-      <div className="xb-hand-surface" ref={scrollRef} data-testid="xb-hand-surface">
-        <div className="xb-hand-dock" data-testid="xb-hand-dock">
-          {width !== null && (
-            <Container
-              parentId={YOUR_HAND}
-              chrome={CHROME}
-              viewport={{ w: width, h: HAND_BAND_H }}
-              pointer
-              scrollRef={scrollRef}
-              // Only the fan's width is something to scroll. `warp` reports what
-              // its passes deformed past the container, and the cross-axis half
-              // of that is the magnified card rising — which the box would
-              // otherwise answer with a top margin that shoves the whole hand
-              // down and a height that hangs it below the surface's one clipping
-              // edge. Height and top margin are pinned; the width still grows.
-              style={{ height: '100%', marginTop: 0 }}
-              // The hand re-lays out on every pointermove. A settle transition
-              // animates toward each new position and never arrives, which reads
-              // as jitter; the swell is already continuous, so it needs no easing.
-              settleMs={0}
-              acceptPolicy={accepts}
-            />
-          )}
-        </div>
+    <div className="xb-hand-surface" ref={scrollRef} data-testid="xb-hand-surface">
+      <div className="xb-hand-dock" data-testid="xb-hand-dock">
+        {width !== null && (
+          <Container
+            parentId={YOUR_HAND}
+            chrome={CHROME}
+            viewport={{ w: width, h: HAND_BAND_H }}
+            pointer
+            scrollRef={scrollRef}
+            // Only the fan's width is something to scroll. `warp` reports what
+            // its passes deformed past the container, and the cross-axis half
+            // of that is the magnified card rising — which the box would
+            // otherwise answer with a top margin that shoves the whole hand
+            // down and a height that hangs it below the surface's one clipping
+            // edge. Height and top margin are pinned; the width still grows.
+            style={{ height: '100%', marginTop: 0 }}
+            // The hand re-lays out on every pointermove. A settle transition
+            // animates toward each new position and never arrives, which reads
+            // as jitter; the swell is already continuous, so it needs no easing.
+            settleMs={0}
+            acceptPolicy={accepts}
+          />
+        )}
       </div>
-    </>
+    </div>
   );
 }
 
