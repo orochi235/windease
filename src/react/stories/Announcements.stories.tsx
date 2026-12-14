@@ -21,6 +21,10 @@ const STRATEGIES = { strip: stripStrategy as never };
 
 const DOCK_A = asNodeId('dock-a');
 const DOCK_B = asNodeId('dock-b');
+const DOCKS = [
+  [DOCK_A, 'Dock A'],
+  [DOCK_B, 'Dock B'],
+] as const;
 const DOCK_VIEWPORT = { w: 240, h: 260 };
 
 const PANES: Array<[NodeId, NodeId, string]> = [
@@ -31,11 +35,12 @@ const PANES: Array<[NodeId, NodeId, string]> = [
 
 function makeStore(): Store {
   const s = new Store();
-  for (const dock of [DOCK_A, DOCK_B]) {
+  for (const [dock, title] of DOCKS) {
     s.registerNode(
       createNode({
         kind: 'zone',
         id: dock,
+        meta: { title },
         container: { strategyId: 'strip', config: { axis: 'y', gap: 6, padding: 6, fill: true } },
       }),
     );
@@ -121,26 +126,25 @@ export const LiveRegion: Story = () => {
           <div className="cap-live">
             <FocusProvider announce={announce}>
               <div className="cap-row">
-                <Container
-                  parentId={DOCK_A}
-                  chrome={chrome}
-                  viewport={DOCK_VIEWPORT}
-                  className="windease-zone"
-                />
-                <Container
-                  parentId={DOCK_B}
-                  chrome={chrome}
-                  viewport={DOCK_VIEWPORT}
-                  className="windease-zone"
-                />
+                {DOCKS.map(([id, title]) => (
+                  <section key={id} aria-label={title}>
+                    <h2>{title}</h2>
+                    <Container
+                      parentId={id}
+                      chrome={chrome}
+                      viewport={DOCK_VIEWPORT}
+                      className="windease-zone"
+                    />
+                  </section>
+                ))}
               </div>
             </FocusProvider>
           </div>
           <p className="cap-hint">
-            Click Console to send it to the front, or move a focused pane to the other dock. Both
-            keep focus on that pane. Closing a focused pane can transfer focus to a neighbor. The
-            live region reports each change. Turn off <code>announce</code> if the host supplies its
-            own live region.
+            Select Console and choose “send to front,” or choose “move to the other dock” with a
+            pane selected. Both keep focus on that pane. Closing a focused pane can transfer focus
+            to a neighbor. The live region reports each change. Turn off <code>announce</code> if
+            the host supplies its own live region.
           </p>
         </GeometryProvider>
       </StrategyRegistryProvider>
