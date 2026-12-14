@@ -1,0 +1,171 @@
+import type { LayoutItem, LayoutResult, LayoutStrategy } from '../../layout-types.js';
+import { trace } from '../../trace.js';
+import {
+  controlAffordances,
+  iconRestore,
+  parseControl,
+  windowControls,
+} from '../desktop-controls.js';
+import { innerHidden, type LayoutInput, type RunInner, scopedAffordance } from '../forward.js';
+import { innerConfig } from '../inner-config.js';
+import { placementOf } from '../placement-of.js';
+import {
+  DEFAULT_EDGE_SIZE,
+  DEFAULT_HANDLE_SIZE,
+  DESKTOP_DRAG_PREFIX,
+  type DesktopConfig,
+  type DesktopState,
+  isOwnAffordance,
+} from './config.js';
+import { flipPoint, flipResult, mirrorOf } from './mirror.js';
+import { isIcon, layers, placeWindows } from './place.js';
+import { resizable, resizeAffordances } from './resize.js';
+
+const DRAG_KIND = { xy: 'drag-xy', x: 'drag-x', y: 'drag-y' } as const;
+
+function dragAxes(item: LayoutItem, cfg: DesktopConfig): keyof typeof DRAG_KIND | null {
+  const own = placementOf(item).drag;
+  const drag = own === undefined ? cfg.drag : own;
+  if (drag === true) return 'xy';
+  return drag === 'x' || drag === 'y' ? drag : null;
+}
+
+/** `desktopStrategy`'s layout: the icon layer from `inner`, mirrored into its
+ *  corner, with the windows placed over it. `run` lays the icons out. */
+export function composeDesktop<TInner>(
+  inner: LayoutStrategy<TInner, string, unknown> | undefined,
+  {
+    items,
+    container,
+    state,
+    options,
+    preview,
+    hidden,
+    pointer,
+  }: LayoutInput<DesktopState<TInner | undefined>>,
+  run: RunInner<TInner>,
+): LayoutResult<string> {
+  const hasInner = inner !== undefined;
+  const cfg = options as DesktopConfig;
+  const handleSize = cfg.handleSize ?? DEFAULT_HANDLE_SIZE;
+  const { icons, windows } = layers(items, options, hasInner);
+
+  const mirror = mirrorOf(cfg);
+  const localHidden =
+    hidden && innerHidden(hidden, items, icons, (item) => isIcon(item.placement, cfg));
+  const innerInput = {
+    items: icons,
+    container,
+    state: state.inner as TInner,
+    options: innerConfig(options, true),
+    ...(localHidden?.length ? { hidden: localHidden } : {}),
+    ...(pointer ? { pointer: flipPoint(pointer, mirror, container) } : {}),
+  };
+  const innerPreview =
+    preview && icons.some((icon) => icon.id === preview.insertId)
+      ? { ...preview, cursor: flipPoint(preview.cursor, mirror, container) }
+      : undefined;
+  const result: LayoutResult<string> = inner
+    ? flipResult(
+        run(innerPreview ? { ...innerInput, preview: innerPreview } : innerInput),
+        mirror,
+        container,
+      )
+    : { placements: new Map(), affordances: [] };
+
+  // Keep the inner stack's relative order below every window, including
+  // sticky icons that the inner strategy placed at a positive depth.
+  let topIcon = 0;
+  for (const rect of result.placements.values()) topIcon = Math.max(topIcon, rect.z);
+  for (const affordance of result.affordances) topIcon = Math.max(topIcon, affordance.rect.z);
+  const windowLayer = Math.ceil(topIcon);
+  const placements = new Map(result.placements);
+  const projected = new Set(
+    icons.filter((icon) => placementOf(icon).icon !== true).map((icon) => icon.id),
+  );
+  const affordances = result.affordances
+    .filter(
+      (a) =>
+        !a.kind.startsWith('resize-') ||
+        ![...(a.affects ?? []), ...(a.childId ? [a.childId] : [])].some((id) => projected.has(id)),
+    )
+    .map((a) => scopedAffordance(a, isOwnAffordance));
+  const shaded = new Set([...projected].filter((id) => !placements.has(id)));
+  const unplaced = (result.unplaced ?? []).filter((id) => !shaded.has(id));
+  if (!inner) for (const icon of icons) unplaced.push(icon.id);
+  for (const icon of icons) {
+    const flags = placementOf(icon);
+    if (flags.icon === true || flags.minimized !== true) continue;
+    const rect = placements.get(icon.id);
+    if (rect && windowControls(icon, cfg).includes('minimize')) {
+      const restore = iconRestore(icon, rect);
+      const sticky = result.sticky?.get(icon.id);
+      if (sticky) restore.sticky = sticky;
+      affordances.push(restore);
+    }
+  }
+
+  const edgeSize = cfg.edgeSize ?? DEFAULT_EDGE_SIZE;
+  const placed = placeWindows(
+    shaded.size === 0
+      ? windows
+      : items.filter((item) => shaded.has(item.id) || windows.includes(item)),
+    cfg,
+    container,
+  );
+  unplaced.push(...placed.unplaced);
+  let overW = result.overflow?.w ?? 0;
+  let overH = result.overflow?.h ?? 0;
+  let overLeft = result.overflow?.left ?? 0;
+  let overTop = result.overflow?.top ?? 0;
+  for (const { item, rect: geometry, minimized } of placed.windows) {
+    const rect = windowLayer === 0 ? geometry : { ...geometry, z: geometry.z + windowLayer };
+    placements.set(item.id, rect);
+    const axes = dragAxes(item, cfg);
+    if (axes) {
+      affordances.push({
+        id: `${DESKTOP_DRAG_PREFIX}${item.id}`,
+        kind: DRAG_KIND[axes],
+        rect: { ...rect, h: Math.min(handleSize, rect.h) },
+        cursor: 'grab',
+        label: 'move',
+        childId: item.id,
+        travel: { x: axes !== 'y', y: axes !== 'x' },
+      });
+    }
+    if (!minimized && resizable(item, cfg)) {
+      affordances.push(...resizeAffordances(item, rect, container, edgeSize));
+    }
+    const controls = controlAffordances(item, rect, minimized, cfg, handleSize);
+    // With no icon slot the window stays shaded, so its configured restore
+    // control is still available. It belongs to the outer desktop.
+    affordances.push(
+      ...(shaded.has(item.id)
+        ? controls.filter((control) => parseControl(control.id)?.control !== 'zoom')
+        : controls),
+    );
+    overW = Math.max(overW, rect.x + rect.w - container.w);
+    overH = Math.max(overH, rect.y + rect.h - container.h);
+    overLeft = Math.max(overLeft, -rect.x);
+    overTop = Math.max(overTop, -rect.y);
+  }
+  const rank = placed.windows.length;
+
+  trace(
+    'layout',
+    `desktop: ${rank} windows over ${icons.length} icons in ${inner?.name ?? 'nothing'}`,
+  );
+  const out: LayoutResult<string> = { ...result, placements, affordances };
+  delete out.unplaced;
+  delete out.overflow;
+  if (unplaced.length > 0) out.unplaced = unplaced;
+  const over =
+    (cfg.overflowMode ?? cfg.overflow) !== 'clip' &&
+    (overW > 0 || overH > 0 || overLeft > 0 || overTop > 0);
+  if (over) {
+    out.overflow = { w: Math.max(0, overW), h: Math.max(0, overH) };
+    if (overLeft > 0) out.overflow.left = overLeft;
+    if (overTop > 0) out.overflow.top = overTop;
+  }
+  return out;
+}

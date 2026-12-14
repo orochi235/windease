@@ -142,7 +142,7 @@ export {
   desktopStrategy,
   ZOOM_RECORD_KEY,
   type ZoomRecord,
-} from './layout/desktop.js';
+} from './layout/desktop/index.js';
 export {
   ANCHORS,
   type Anchor,

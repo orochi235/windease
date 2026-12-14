@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
-import { desktopStrategy } from './desktop.js';
+import { desktopStrategy } from './desktop/index.js';
 import { gridStrategy } from './grid/index.js';
 import { shelfStrategy } from './shelf.js';
 

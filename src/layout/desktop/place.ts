@@ -1,0 +1,140 @@
+import type { LayoutItem, LayoutPlacement, Rect, Size } from '../../layout-types.js';
+import { trace } from '../../trace.js';
+import { itemSize, itemWant } from '../item-place.js';
+import { onTopLayer } from '../layer.js';
+import { placementOf } from '../placement-of.js';
+import {
+  DEFAULT_CASCADE,
+  DEFAULT_HANDLE_SIZE,
+  DEFAULT_ICON_SIZE,
+  DEFAULT_SHADE_HEIGHT,
+  type DesktopConfig,
+} from './config.js';
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** Top-left edge first on an axis the window cannot fit. */
+export function clampWindow(
+  at: Point,
+  size: Size,
+  container: Size,
+  mode: DesktopConfig['clamp'],
+  band: number,
+): Point {
+  const h = mode === 'all' ? size.h : Math.min(band, size.h);
+  return {
+    x: Math.max(0, Math.min(at.x, container.w - size.w)),
+    y: Math.max(0, Math.min(at.y, container.h - h)),
+  };
+}
+
+interface Layers {
+  icons: LayoutItem[];
+  windows: LayoutItem[];
+}
+
+export function isIcon(placement: LayoutPlacement | undefined, config: DesktopConfig): boolean {
+  return placement?.icon === true || (config.minimize === 'icon' && placement?.minimized === true);
+}
+
+export function layers(
+  items: readonly LayoutItem[],
+  options: Record<string, unknown> | undefined,
+  hasInner: boolean,
+): Layers {
+  const cfg = (options ?? {}) as DesktopConfig;
+  const iconify = cfg.minimize === 'icon' && hasInner;
+  const icon: Size = {
+    w: cfg.iconWidth ?? DEFAULT_ICON_SIZE,
+    h: cfg.iconHeight ?? DEFAULT_ICON_SIZE,
+  };
+  const out: Layers = { icons: [], windows: [] };
+  for (const item of items) {
+    if (placementOf(item).icon === true) out.icons.push(item);
+    else if (iconify && placementOf(item).minimized === true) {
+      // Its own size is the window's; only the icon size applies down there.
+      const asIcon: LayoutItem = { id: item.id, natural: icon };
+      if (item.lock) asIcon.lock = item.lock;
+      if (item.placement || item.meta) {
+        const {
+          size: _size,
+          span: _span,
+          share: _share,
+          cell: _cell,
+          ...flags
+        } = placementOf(item);
+        asIcon.placement = flags;
+      }
+      out.icons.push(asIcon);
+    } else out.windows.push(item);
+  }
+  return out;
+}
+
+interface PlacedWindow {
+  item: LayoutItem;
+  rect: Rect;
+  minimized: boolean;
+}
+
+/** Where each window shows, and the ones with no size to show at. Shared by
+ *  `layout` and the resize dispatch, which works from where a window shows. */
+export function placeWindows(
+  windows: readonly LayoutItem[],
+  cfg: DesktopConfig,
+  container: Size,
+): { windows: PlacedWindow[]; unplaced: string[] } {
+  const shadeHeight = cfg.shadeHeight ?? DEFAULT_SHADE_HEIGHT;
+  const cascade = cfg.cascade ?? DEFAULT_CASCADE;
+  const handleSize = cfg.handleSize ?? DEFAULT_HANDLE_SIZE;
+  const out: PlacedWindow[] = [];
+  const unplaced: string[] = [];
+  let slot = 0;
+  for (const item of windows) {
+    const size = itemSize(item);
+    if (!size) {
+      trace('layout', `desktop: ${item.id} has no size, unplaced`);
+      unplaced.push(item.id);
+      continue;
+    }
+    const minimized = placementOf(item).minimized === true;
+    if (minimized && cfg.minimize === 'icon') {
+      trace('layout', `desktop: ${item.id} minimized to an icon with no icon layer, shaded`);
+    }
+    const h = minimized ? shadeHeight : size.h;
+    const wanted = itemWant(item);
+    let at: Point;
+    if (wanted) at = wanted;
+    else {
+      const { x, y } = placementOf(item);
+      const bad = (n: unknown) => typeof n === 'number' && !Number.isFinite(n);
+      if (bad(x) || bad(y)) {
+        trace('layout', `desktop: ${item.id} at non-finite (${x}, ${y}), cascaded`);
+      }
+      at = { x: slot * cascade, y: slot * cascade };
+      slot++;
+      const leaves = at.x + size.w > container.w || at.y + h > container.h;
+      if (cfg.wrap && slot > 1 && leaves) {
+        trace('layout', `desktop: cascade wrapped at ${item.id}`);
+        at = { x: 0, y: 0 };
+        slot = 1;
+      }
+    }
+    if (cfg.clamp) {
+      const kept = clampWindow(at, { w: size.w, h }, container, cfg.clamp, handleSize);
+      if (kept.x !== at.x || kept.y !== at.y) {
+        trace('layout', `desktop: ${item.id} clamped (${at.x}, ${at.y}) → (${kept.x}, ${kept.y})`);
+        at = kept;
+      }
+    }
+    out.push({ item, rect: { x: at.x, y: at.y, z: 0, w: size.w, h }, minimized });
+  }
+  let z = 0;
+  for (const top of [false, true]) {
+    for (const p of out) if (onTopLayer(p.item) === top) p.rect.z = ++z;
+  }
+  return { windows: out, unplaced };
+}

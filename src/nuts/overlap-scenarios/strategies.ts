@@ -1,4 +1,4 @@
-import { desktopStrategy } from '../../layout/desktop.js';
+import { desktopStrategy } from '../../layout/desktop/index.js';
 import { floatingStrategy } from '../../layout/floating.js';
 import { gridStrategy } from '../../layout/grid/index.js';
 import { shelfStrategy } from '../../layout/shelf.js';

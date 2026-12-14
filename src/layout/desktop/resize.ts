@@ -1,0 +1,132 @@
+import type { Affordance, LayoutItem, Rect, Size } from '../../layout-types.js';
+import { placementOf } from '../placement-of.js';
+import { DESKTOP_RESIZE_PREFIX, type DesktopConfig } from './config.js';
+
+export type Edge = 'n' | 's' | 'w' | 'e' | 'nw' | 'ne' | 'sw' | 'se';
+export const EDGES: readonly Edge[] = ['n', 's', 'w', 'e', 'nw', 'ne', 'sw', 'se'];
+const EDGE_CURSOR: Record<Edge, string> = {
+  n: 'ns-resize',
+  s: 'ns-resize',
+  w: 'ew-resize',
+  e: 'ew-resize',
+  nw: 'nwse-resize',
+  se: 'nwse-resize',
+  ne: 'nesw-resize',
+  sw: 'nesw-resize',
+};
+
+export function resizable(item: LayoutItem, cfg: DesktopConfig): boolean {
+  const own = placementOf(item).resizable ?? placementOf(item).resize;
+  return (own === undefined ? (cfg.resizable ?? cfg.resize) : own) === true;
+}
+
+/** Which side an edge moves on each axis, or null where it moves none. */
+export function sidesOf(edge: Edge): { x: 'w' | 'e' | null; y: 'n' | 's' | null } {
+  const x = edge.includes('w') ? 'w' : edge.includes('e') ? 'e' : null;
+  const y = edge.startsWith('n') ? 'n' : edge.startsWith('s') ? 's' : null;
+  return { x, y };
+}
+
+interface EdgeRange {
+  now: number;
+  min: number;
+  max: number;
+}
+
+/**
+ * Where one side of a window may go, as a position on its axis: far enough to
+ * leave the window its floor, near enough to keep it under `maxSize`, and no
+ * further out than the container unless it is already past it. Always contains
+ * where the side is now.
+ */
+export function edgeRange(
+  side: 'w' | 'e' | 'n' | 's',
+  rect: Rect,
+  item: LayoutItem,
+  container: Size,
+  edgeSize: number,
+): EdgeRange {
+  const horizontal = side === 'w' || side === 'e';
+  const start = horizontal ? rect.x : rect.y;
+  const extent = horizontal ? rect.w : rect.h;
+  const end = start + extent;
+  const limit = horizontal ? container.w : container.h;
+  const floor = horizontal ? item.hints?.minSize?.w : item.hints?.minSize?.h;
+  const cap = horizontal ? item.hints?.maxSize?.w : item.hints?.maxSize?.h;
+  const lo = Math.max(1, floor ?? 2 * edgeSize);
+  const hi = cap ?? Number.POSITIVE_INFINITY;
+  if (side === 'e' || side === 's') {
+    const max = Math.min(start + hi, Math.max(limit, end));
+    return { now: end, min: Math.min(start + lo, end), max: Math.max(max, end) };
+  }
+  const min = Math.max(end - hi, Math.min(0, start));
+  return { now: start, min: Math.min(min, start), max: Math.max(end - lo, start) };
+}
+
+function edgeRect(edge: Edge, rect: Rect, edgeSize: number): Rect | null {
+  const e = Math.min(edgeSize, rect.w / 2, rect.h / 2);
+  const c = Math.min(2 * edgeSize, rect.w / 2, rect.h / 2);
+  if (e <= 0) return null;
+  const { x, y, z, w, h } = rect;
+  const along = (len: number) => (len - 2 * c > 0 ? len - 2 * c : null);
+  switch (edge) {
+    case 'n':
+    case 's': {
+      const len = along(w);
+      return len === null ? null : { x: x + c, y: edge === 'n' ? y : y + h - e, z, w: len, h: e };
+    }
+    case 'w':
+    case 'e': {
+      const len = along(h);
+      return len === null ? null : { x: edge === 'w' ? x : x + w - e, y: y + c, z, w: e, h: len };
+    }
+    default:
+      return {
+        x: edge.endsWith('w') ? x : x + w - c,
+        y: edge.startsWith('n') ? y : y + h - c,
+        z,
+        w: c,
+        h: c,
+      };
+  }
+}
+
+export function resizeAffordances(
+  item: LayoutItem,
+  rect: Rect,
+  container: Size,
+  edgeSize: number,
+): Affordance[] {
+  const out: Affordance[] = [];
+  for (const edge of EDGES) {
+    const at = edgeRect(edge, rect, edgeSize);
+    if (!at) continue;
+    const { x: xSide, y: ySide } = sidesOf(edge);
+    const x = item.lock?.move && xSide === 'w' ? null : xSide;
+    const y = item.lock?.move && ySide === 'n' ? null : ySide;
+    if (!x && !y) continue;
+    const aff: Affordance = {
+      id: `${DESKTOP_RESIZE_PREFIX}${edge}:${item.id}`,
+      kind: x && y ? 'resize-xy' : x ? 'resize-x' : 'resize-y',
+      rect: at,
+      cursor: EDGE_CURSOR[x && y ? edge : (x ?? y)!],
+      label: 'resize',
+      childId: item.id,
+      affects: [item.id],
+    };
+    const side = x ?? y;
+    if (side && !(x && y)) {
+      const r = edgeRange(side, rect, item, container, edgeSize);
+      aff.bounds = {
+        orientation: x ? 'horizontal' : 'vertical',
+        valueNow: r.now,
+        valueMin: r.min,
+        valueMax: r.max,
+        atMin: r.now <= r.min,
+        atMax: r.now >= r.max,
+      };
+    }
+    out.push(aff);
+  }
+  return out;
+}

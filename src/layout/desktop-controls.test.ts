@@ -6,7 +6,7 @@ import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { checkStrategyConfig } from './config-check.js';
-import { desktopStrategy } from './desktop.js';
+import { desktopStrategy } from './desktop/index.js';
 import { dispatchControl } from './desktop-controls.js';
 import { shelfStrategy } from './shelf.js';
 

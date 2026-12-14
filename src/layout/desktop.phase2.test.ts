@@ -6,7 +6,7 @@ import type { Affordance, LayoutItem, LayoutStrategy, Size } from '../layout-typ
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
-import { desktopStrategy } from './desktop.js';
+import { desktopStrategy } from './desktop/index.js';
 import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { shelfStrategy } from './shelf.js';

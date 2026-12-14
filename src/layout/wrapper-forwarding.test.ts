@@ -4,7 +4,7 @@ import { ContainerHost } from '../container-host/index.js';
 import type { LayoutItem, LayoutStrategy, StrategyRegistry } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
-import { desktopStrategy } from './desktop.js';
+import { desktopStrategy } from './desktop/index.js';
 import { floatingStrategy } from './floating.js';
 import { FORWARDED_HOOKS, type ForwardedHook } from './forward.js';
 import { gridStrategy } from './grid/index.js';

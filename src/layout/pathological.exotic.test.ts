@@ -3,7 +3,7 @@ import { WindeaseError } from '../errors.js';
 import type { LayoutItem, LayoutResult, LayoutStrategy, Size } from '../layout-types.js';
 import { dropped, malformedRects } from '../nuts/invariants.js';
 import { columnStrategy } from './column.js';
-import { desktopStrategy } from './desktop.js';
+import { desktopStrategy } from './desktop/index.js';
 import { floatingStrategy } from './floating.js';
 import { gridStrategy } from './grid/index.js';
 import { shelfStrategy } from './shelf.js';

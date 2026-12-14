@@ -7,7 +7,7 @@ import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
-import { desktopStrategy } from './desktop.js';
+import { desktopStrategy } from './desktop/index.js';
 import { shelfStrategy } from './shelf.js';
 
 const Z = asNodeId('z');

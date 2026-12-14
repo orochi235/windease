@@ -1,0 +1,109 @@
+import type {
+  Affordance,
+  LayoutEvent,
+  LayoutResult,
+  Rect,
+  Size,
+  StickyInset,
+} from '../../layout-types.js';
+import type { DesktopConfig } from './config.js';
+import type { Point } from './place.js';
+
+/** Which axes `iconFrom` flips the icon layer on; null when it flips none. */
+interface Mirror {
+  x: boolean;
+  y: boolean;
+}
+
+export function mirrorOf(cfg: DesktopConfig): Mirror | null {
+  const x = cfg.iconFrom === 'top-right' || cfg.iconFrom === 'bottom-right';
+  const y = cfg.iconFrom === 'bottom-left' || cfg.iconFrom === 'bottom-right';
+  return x || y ? { x, y } : null;
+}
+
+export const OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' } as const;
+
+function flipRect(r: Rect, m: Mirror | null, c: Size): Rect {
+  if (!m) return r;
+  return { ...r, x: m.x ? c.w - r.x - r.w : r.x, y: m.y ? c.h - r.y - r.h : r.y };
+}
+
+export function flipPoint(p: Point, m: Mirror | null, c: Size): Point {
+  if (!m) return p;
+  return { x: m.x ? c.w - p.x : p.x, y: m.y ? c.h - p.y : p.y };
+}
+
+function flipSticky(inset: StickyInset, mirror: Mirror): StickyInset {
+  return {
+    ...inset,
+    ...(mirror.x && inset.x !== undefined ? { trailingX: !inset.trailingX } : {}),
+    ...(mirror.y && inset.y !== undefined ? { trailingY: !inset.trailingY } : {}),
+  };
+}
+
+/** An affordance in the other frame. On a flipped axis a seam's value is
+ *  reflected within its range, so it grows the way the seam moves on screen and
+ *  Home / End reach the ends they name. Its own inverse, like the rect's flip. */
+export function flipAffordance(a: Affordance, m: Mirror | null, c: Size): Affordance {
+  if (!m) return a;
+  const out = { ...a, rect: flipRect(a.rect, m, c) };
+  if (a.sticky) out.sticky = flipSticky(a.sticky, m);
+  if (a.reveal && (a.kind === 'resize-x' ? m.x : m.y)) {
+    out.reveal = { ...a.reveal, direction: a.reveal.direction === 1 ? -1 : 1 };
+  }
+  const b = a.bounds;
+  if (b && (b.orientation === 'horizontal' ? m.x : m.y)) {
+    out.bounds = {
+      ...b,
+      valueNow: b.valueMin + b.valueMax - b.valueNow,
+      atMin: b.atMax,
+      atMax: b.atMin,
+    };
+    if (a.bury) {
+      const { atMin, atMax, ...bury } = a.bury;
+      out.bury = {
+        ...bury,
+        ...(atMax !== undefined ? { atMin: atMax } : {}),
+        ...(atMin !== undefined ? { atMax: atMin } : {}),
+      };
+    }
+  }
+  return out;
+}
+
+/** A mirror is its own inverse, so this maps the inner strategy's frame to the
+ *  desktop's and back. */
+export function flipResult(
+  r: LayoutResult<string>,
+  m: Mirror | null,
+  c: Size,
+): LayoutResult<string> {
+  if (!m) return r;
+  const out: LayoutResult<string> = {
+    ...r,
+    placements: new Map([...r.placements].map(([id, rect]) => [id, flipRect(rect, m, c)])),
+    affordances: r.affordances.map((a) => flipAffordance(a, m, c)),
+  };
+  if (r.sticky) {
+    out.sticky = new Map([...r.sticky].map(([id, inset]) => [id, flipSticky(inset, m)]));
+  }
+  if (r.overflow) {
+    const { w, h, left = 0, top = 0 } = r.overflow;
+    const over = { w: m.x ? left : w, h: m.y ? top : h };
+    const near = { left: m.x ? w : left, top: m.y ? h : top };
+    out.overflow = over;
+    if (near.left > 0) out.overflow.left = near.left;
+    if (near.top > 0) out.overflow.top = near.top;
+  }
+  return out;
+}
+
+export function flipEvent(e: LayoutEvent, m: Mirror | null, c: Size): LayoutEvent {
+  if (!m) return e;
+  const { dx, dy, point } = e.payload;
+  const payload: LayoutEvent['payload'] = {};
+  if (dx !== undefined) payload.dx = m.x ? -dx : dx;
+  if (dy !== undefined) payload.dy = m.y ? -dy : dy;
+  if (point) payload.point = flipPoint(point, m, c);
+  return { ...e, payload };
+}

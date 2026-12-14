@@ -1,0 +1,149 @@
+import type {
+  LayoutItem,
+  LayoutResult,
+  LayoutStrategy,
+  StatefulLayoutStrategy,
+} from '../../layout-types.js';
+import { RAISE_MODES } from '../../policies.js';
+import { listOf } from '../config-check.js';
+import {
+  DESKTOP_CONTROLS,
+  DESKTOP_CONTROLS_SIDE,
+  withControlConflicts,
+} from '../desktop-controls.js';
+import { forwardInner, forwardPreview, type LayoutInput, type RunInner } from '../forward.js';
+import { compositeSpec, innerConfig, innerConfigPatch } from '../inner-config.js';
+import { placementOf } from '../placement-of.js';
+import {
+  DESKTOP_CLAMP,
+  DESKTOP_DRAG,
+  DESKTOP_ICON_FROM,
+  DESKTOP_MINIMIZE,
+  DESKTOP_OVERFLOW,
+  type DesktopConfig,
+  type DesktopState,
+  isOwnAffordance,
+} from './config.js';
+import { dispatchDesktop } from './dispatch.js';
+import { composeDesktop } from './layout.js';
+import { flipAffordance, flipEvent, flipPoint, mirrorOf, OPPOSITE } from './mirror.js';
+import { isIcon, layers } from './place.js';
+
+/**
+ * Lays windows out the way a desktop does: each at the `x` / `y` its placement
+ * carries, overlapping freely, stacked in item order — later is nearer, `z`
+ * counting up above the icon layer — and shaded or iconified when
+ * `minimized`. Items marked `icon` are tiled underneath by `inner`.
+ *
+ * Nothing is dragged and nothing is kept: every position is the host's to
+ * write, and raising a window is moving it to the end of `childOrder`.
+ * @group Strategies
+ */
+export function desktopStrategy<TInner>(
+  inner?: LayoutStrategy<TInner, string, unknown>,
+): StatefulLayoutStrategy<DesktopState<TInner | undefined>, string> {
+  const hasInner = inner !== undefined;
+  const fwd = forwardInner<DesktopState<TInner | undefined>, TInner>(inner, {
+    items: ({ items, options }) => layers(items, options, hasInner).icons,
+    options: (o) => innerConfig(o, true),
+    writeOptions: (patch, options) => innerConfigPatch(patch, options, true),
+    owns: isOwnAffordance,
+    scopedAffordances: true,
+    point: (p, { options, container }) => flipPoint(p, mirrorOf(options), container),
+    event: (e, { options, container }) => flipEvent(e, mirrorOf(options), container),
+    affordance: (a, { options, container }) => flipAffordance(a, mirrorOf(options), container),
+    direction: (d, o) => {
+      const mirror = mirrorOf(o);
+      const across = d === 'left' || d === 'right' ? mirror?.x : mirror?.y;
+      return across ? OPPOSITE[d] : d;
+    },
+    state: { inner: (s) => s.inner as TInner, wrap: (s, next) => ({ ...s, inner: next }) },
+  });
+  const initialState = (
+    items: LayoutItem[],
+    options?: Record<string, unknown>,
+  ): DesktopState<TInner | undefined> => {
+    const icons = layers(items, options, hasInner).icons;
+    return { inner: inner?.initialState?.(icons, innerConfig(options, true)) };
+  };
+
+  const compose = (
+    input: LayoutInput<DesktopState<TInner | undefined>>,
+    run: RunInner<TInner>,
+  ): LayoutResult<string> => composeDesktop(inner, input, run);
+
+  const strategy: StatefulLayoutStrategy<DesktopState<TInner | undefined>, string> = {
+    name: inner ? `desktop(${inner.name})` : 'desktop',
+
+    ...withControlConflicts(
+      compositeSpec(
+        {
+          minimize: DESKTOP_MINIMIZE,
+          shadeHeight: 'number',
+          iconWidth: 'number',
+          iconHeight: 'number',
+          cascade: 'number',
+          raise: RAISE_MODES,
+          drag: DESKTOP_DRAG,
+          handleSize: 'number',
+          clamp: DESKTOP_CLAMP,
+          overflowMode: DESKTOP_OVERFLOW,
+          overflow: DESKTOP_OVERFLOW,
+          minimizable: 'boolean',
+          controls: listOf(DESKTOP_CONTROLS),
+          controlsSide: DESKTOP_CONTROLS_SIDE,
+          resizable: 'boolean',
+          resize: 'boolean',
+          edgeSize: 'number',
+          iconFrom: DESKTOP_ICON_FROM,
+          wrap: 'boolean',
+        },
+        inner,
+      ),
+    ),
+
+    initialState,
+
+    layout: (input) => compose(input, (i) => inner!.layout(i)),
+
+    ...forwardPreview(inner, compose, initialState),
+
+    ...fwd,
+
+    dispatchAffordance(ctx) {
+      if (!isOwnAffordance(ctx.event.affordanceId)) {
+        return fwd.dispatchAffordance?.(ctx);
+      }
+      return dispatchDesktop(ctx, hasInner);
+    },
+
+    float: {
+      keys: ['x', 'y'],
+      place: ({ at }) => ({ placement: { x: at.x, y: at.y } }),
+    },
+  };
+
+  const { land, canAccept, cellAt } = fwd;
+  if (land) {
+    strategy.land = (ctx) => {
+      const icons = new Set(layers(ctx.items, ctx.options, hasInner).icons.map((item) => item.id));
+      const ids = ctx.ids.filter((id) => icons.has(id));
+      return ids.length > 0 ? land({ ...ctx, ids }) : ctx.state;
+    };
+  }
+  if (canAccept) {
+    strategy.canAccept = (items, options, context) => {
+      const source = items.find((item) => item.id === context?.sourceId);
+      if (source && !isIcon(placementOf(source), options as DesktopConfig)) return true;
+      return canAccept(items, options, context);
+    };
+  }
+  if (cellAt) {
+    strategy.cellAt = (input) => {
+      const source = input.insertItem ?? input.items.find((item) => item.id === input.sourceId);
+      if (source && !isIcon(placementOf(source), input.options as DesktopConfig)) return undefined;
+      return cellAt(input);
+    };
+  }
+  return strategy;
+}
