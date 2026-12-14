@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Gesture, type GestureOptions } from './gesture.js';
+import { captureTrace } from './test-utils/capture-trace.js';
 
 function make<T = string>(over: Partial<GestureOptions<T>> = {}) {
   const commit = vi.fn<(target: T) => void>();
@@ -31,6 +32,27 @@ describe('Gesture — begin', () => {
 });
 
 describe('Gesture — arming', () => {
+  it('observes rejected arm, disarm, and end notifications without disrupting release', async () => {
+    const traces = captureTrace('dnd');
+    const onArm = vi.fn(async () => {
+      throw new Error('announcement unavailable');
+    });
+    const onEnd = vi.fn(async () => {
+      throw new Error('preference unavailable');
+    });
+    const { g, commit } = make({ onArm, onEnd });
+
+    g.begin();
+    expect(g.offer('target')).toBe(true);
+    expect(g.release()).toBe(true);
+    await Promise.resolve();
+
+    expect(commit).toHaveBeenCalledExactlyOnceWith('target');
+    expect(onArm.mock.calls).toEqual([['target'], [null]]);
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith('commit');
+    expect(traces.matching(/onArm rejected/)).toHaveLength(2);
+    expect(traces.matching(/onEnd rejected/)).toHaveLength(1);
+  });
   it('leaves a canceled permission check idle', () => {
     const { g, commit } = make({
       permits: () => {

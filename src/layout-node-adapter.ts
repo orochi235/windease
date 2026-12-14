@@ -13,8 +13,8 @@ import type {
 } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import { placeRespectingPins, preservePinsAfterRemoval } from './pinning.js';
+import { stackFallback } from './store/fallback.js';
 import type { Store } from './store/index.js';
-import { STACK_STRATEGY_ID } from './store/options.js';
 
 /**
  * Convert a Node into the LayoutItem shape strategies consume. The node's
@@ -282,20 +282,15 @@ export function runStrategyForContainer<TState>(
     const { insertId } = resolvedPreview;
     const before = items.findIndex((item) => item.id === insertId);
     const source = store.getNodeTruth(insertId as NodeId);
-    incoming = Boolean(source?.membership && source.membership.parentId !== parentId);
-    if (source?.membership?.parentId !== parentId) {
-      if (source && before === -1 && !resolvedPreview.insertItem) {
-        const insertItem = childToLayoutItem(store, source, drag, natural);
-        if (insertItem.placement) delete insertItem.placement.cell;
-        resolvedPreview = { ...resolvedPreview, insertItem };
-      }
-      if (
-        source?.membership &&
-        parent?.container?.strategyId === STACK_STRATEGY_ID &&
-        config.show === 'dropped'
-      ) {
-        config = { ...config, activeId: insertId };
-      }
+    if (
+      source &&
+      source.membership?.parentId !== parentId &&
+      before === -1 &&
+      !resolvedPreview.insertItem
+    ) {
+      const insertItem = childToLayoutItem(store, source, drag, natural);
+      if (insertItem.placement) delete insertItem.placement.cell;
+      resolvedPreview = { ...resolvedPreview, insertItem };
     }
     if (resolvedPreview.reorder === undefined) {
       resolvedPreview = {
@@ -307,16 +302,17 @@ export function runStrategyForContainer<TState>(
     // group that will prune. Keep the full order until the hidden gaps are set.
     const sourceId = insertId as NodeId;
     const { children, order } = drop;
+    const incumbents = children.filter((child) => child.id !== sourceId);
+    const original = incumbents.map((child) => child.id);
     const projected = order.filter((id) => id !== sourceId);
     const position = new Map(projected.map((id, index) => [id, index]));
     let slot = projected.length;
+    let originalSlot = original.length;
     if (!resolvedPreview.cell && resolvedPreview.insertIndex !== undefined) {
-      const incumbents = children.filter((child) => child.id !== sourceId);
-      const original = incumbents.map((child) => child.id);
       const visible = incumbents
         .filter((child) => child.lifecycle.state === 'visible')
         .map((child) => child.id);
-      const originalSlot = orderIndexOfVisibleSeam(visible, original, resolvedPreview.insertIndex);
+      originalSlot = orderIndexOfVisibleSeam(visible, original, resolvedPreview.insertIndex);
       const following = original.slice(originalSlot).find((id) => position.has(id));
       if (following !== undefined) slot = position.get(following) ?? slot;
       const beforeSlot = new Set(projected.slice(0, slot));
@@ -325,6 +321,19 @@ export function runStrategyForContainer<TState>(
     }
     items = withPreviewItem(items, resolvedPreview);
     const after = items.findIndex((item) => item.id === insertId);
+    incoming = source?.membership?.parentId !== parentId && before === -1 && after !== -1;
+    if (incoming && config.show === 'dropped') {
+      config = { ...config, activeId: insertId };
+    } else if (typeof config.activeId === 'string' && drop.removed.has(config.activeId as NodeId)) {
+      const visible = new Set(items.map(({ id }) => id as NodeId));
+      if (incoming) original.splice(originalSlot, 0, sourceId);
+      const selection = stackFallback(config, config.activeId as NodeId, original, visible);
+      if (selection) {
+        config = { ...config };
+        if (selection.activeId === undefined) delete config.activeId;
+        else config.activeId = selection.activeId;
+      }
+    }
     reordered = before !== -1 && before !== after;
     if (after !== -1 && (!resolvedPreview.cell || before === -1)) {
       hidden = hidden.map((item) => {
@@ -352,7 +361,7 @@ export function runStrategyForContainer<TState>(
       if (incoming) return { ...result, isPreview: placed };
       if (reordered && placed && drop) {
         // Some strategies ignore the tentative order. Only report an inferred
-        // same-parent preview once a rendered pane changes position or extent.
+        // same-parent preview once a rendered pane changes position, extent, or depth.
         const { preview: _preview, hidden: _hidden, ...ordinaryInput } = input;
         const baseline = strategy.layout({
           ...ordinaryInput,
@@ -367,6 +376,7 @@ export function runStrategyForContainer<TState>(
               !prior ||
               rect.x !== prior.x ||
               rect.y !== prior.y ||
+              rect.z !== prior.z ||
               rect.w !== prior.w ||
               rect.h !== prior.h ||
               rect.turn?.deg !== prior.turn?.deg ||

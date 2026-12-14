@@ -29,6 +29,23 @@ describe('HistoryController', () => {
     expect(history.current()).toBeUndefined();
   });
 
+  it('preserves a reentrant commit at the same cursor when capacity is one', () => {
+    const history = new HistoryController<number>({
+      capacity: 1,
+      equals: (_, next) => {
+        if (next === 2) history.push(3);
+        return false;
+      },
+    });
+    history.push(1);
+    history.beginTransaction();
+
+    history.endTransaction(2);
+
+    expect(history.current()).toBe(3);
+    expect(history.canUndo()).toBe(false);
+  });
+
   it('keeps the current entry when a restore returns a promise', () => {
     const history = new HistoryController<number>();
     history.push(1);

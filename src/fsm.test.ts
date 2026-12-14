@@ -3,6 +3,7 @@ import { createNode } from './constructors.js';
 import { Machine } from './fsm.js';
 import { Store } from './index.js';
 import { asNodeId } from './node.js';
+import { captureTrace } from './test-utils/capture-trace.js';
 
 describe('Machine', () => {
   type S = 'a' | 'b' | 'c';
@@ -79,6 +80,25 @@ describe('Machine', () => {
     const m = new Machine<S, E>(def);
     expect(m.send('go')).toBe(true);
     expect(m.state).toBe('b');
+  });
+
+  it('keeps an accepted transition when its synchronous entry hook throws', () => {
+    const traces = captureTrace('store');
+    const subscriber = vi.fn();
+    const m = new Machine<S, E>({
+      ...def,
+      onEnter: {
+        b: () => {
+          throw new Error('entry unavailable');
+        },
+      },
+    });
+    m.subscribe(subscriber);
+
+    expect(m.send('go')).toBe(true);
+    expect(m.state).toBe('b');
+    expect(subscriber).toHaveBeenCalledExactlyOnceWith('b', 'a', 'go');
+    expect(traces.matching(/machine entry callback threw/)).toHaveLength(1);
   });
 
   it('returns false on illegal event and does not change state', () => {
