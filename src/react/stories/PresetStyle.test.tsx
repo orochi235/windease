@@ -6,7 +6,7 @@ import { PRESETS as OVERLAP } from '../../nuts/overlap-scenarios.js';
 import { STORY_PRESETS as PACK } from '../../nuts/pack-scenarios.js';
 import type { Preset } from '../../nuts/preset.js';
 import { PRESETS as STRIP } from '../../nuts/strip-scenarios.js';
-import { PRESETS as TREES } from '../../nuts/tree-scenarios.js';
+import { PRESETS as TREES } from '../../nuts/tree-scenarios/index.js';
 import { PresetStyle, presetClass, withMetaClass } from './PresetStyle.js';
 
 afterEach(cleanup);

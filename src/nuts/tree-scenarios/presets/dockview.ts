@@ -1,0 +1,180 @@
+import { type Preset, type PresetNode, styled, withReorder } from '../../preset.js';
+import type { PresetNodeData } from './ids.js';
+
+/** Dockview's `SerializedGridObject`: a branch holds children, a leaf holds one tab group. */
+export type DockviewGridNode =
+  | { type: 'branch'; data: DockviewGridNode[]; size?: number }
+  | {
+      type: 'leaf';
+      data: { views: string[]; activeView?: string; id: string };
+      size?: number;
+    };
+
+/** Dockview's `SerializedDockview` (`api.toJSON()`), trimmed to what layout reads. */
+export interface DockviewLayout {
+  grid: {
+    root: DockviewGridNode;
+    width: number;
+    height: number;
+    orientation: 'HORIZONTAL' | 'VERTICAL';
+  };
+  panels: Record<string, { id: string; contentComponent: string; title?: string }>;
+  activeGroup?: string;
+}
+
+/** Dockview's default tab strip height. */
+export const DOCKVIEW_TAB_HEIGHT = 35;
+
+/**
+ * Translates `api.toJSON()` output into a preset. Branch orientation alternates
+ * by depth from `grid.orientation`. A child's `size` is pixels on its parent's
+ * axis at the saved `width`/`height`, but Dockview lays its grid out
+ * proportionally, rescaling every saved size to the element it restores into,
+ * so each becomes `placement.share`: its size over its siblings' total. A
+ * group shows a dropped tab; after the active tab closes it shows the most
+ * recently used one, which no `fallback` rule names.
+ */
+export function fromDockview(
+  layout: DockviewLayout,
+  meta: { id: string; source: string; stress: string; description: string },
+): Preset {
+  const flip = (o: 'HORIZONTAL' | 'VERTICAL') => (o === 'HORIZONTAL' ? 'VERTICAL' : 'HORIZONTAL');
+  const nodes: PresetNodeData = {};
+  const walk = (
+    node: DockviewGridNode,
+    orientation: 'HORIZONTAL' | 'VERTICAL',
+    siblingsTotal: number | undefined,
+    path: string,
+  ): PresetNode => {
+    // A child's orientation is its parent's flipped, so a VERTICAL child sits in a row.
+    const fraction =
+      siblingsTotal !== undefined && siblingsTotal > 0 && typeof node.size === 'number'
+        ? node.size / siblingsTotal
+        : undefined;
+    const placement =
+      fraction === undefined
+        ? undefined
+        : { share: orientation === 'VERTICAL' ? { w: fraction } : { h: fraction } };
+    if (node.type === 'leaf') {
+      const views = node.data.views.map((v) => {
+        nodes[v] = { meta: { title: layout.panels[v]?.title ?? v } };
+        return { id: v, kind: 'panel' };
+      });
+      const out: PresetNode = {
+        id: `group-${node.data.id}`,
+        kind: 'group',
+        strategy: 'stack',
+        config: {
+          headerSize: DOCKVIEW_TAB_HEIGHT,
+          show: 'dropped',
+          ...(node.data.activeView ? { activeId: node.data.activeView } : {}),
+        },
+        children: views,
+      };
+      return placement ? { ...out, placement } : out;
+    }
+    const total = node.data.reduce((s, c) => s + (c.size ?? 0), 0);
+    const out: PresetNode = {
+      id: `branch-${path}`,
+      kind: siblingsTotal === undefined ? 'zone' : 'group',
+      strategy: 'strip',
+      // A tab dropped on a group's edge splits it into a group of its own, as in Golden Layout.
+      config: {
+        axis: orientation === 'HORIZONTAL' ? 'x' : 'y',
+        fill: true,
+        drop: {
+          split: true,
+          wrap: {
+            strategyId: 'stack',
+            config: { headerSize: DOCKVIEW_TAB_HEIGHT, show: 'dropped' },
+          },
+        },
+      },
+      children: node.data.map((c, i) => walk(c, flip(orientation), total, `${path}.${i}`)),
+    };
+    return placement ? { ...out, placement } : out;
+  };
+  const mechanics = walk(layout.grid.root, layout.grid.orientation, undefined, '0');
+  return {
+    ...meta,
+    viewport: { w: layout.grid.width, h: layout.grid.height },
+    mechanics,
+    data: { nodes },
+  };
+}
+
+export const DOCKVIEW_LAYOUT: DockviewLayout = {
+  grid: {
+    orientation: 'HORIZONTAL',
+    width: 1600,
+    height: 1000,
+    root: {
+      type: 'branch',
+      data: [
+        { type: 'leaf', size: 280, data: { id: '1', views: ['explorer'], activeView: 'explorer' } },
+        {
+          type: 'branch',
+          size: 1000,
+          data: [
+            {
+              type: 'leaf',
+              size: 700,
+              data: { id: '2', views: ['main.tsx', 'util.ts'], activeView: 'util.ts' },
+            },
+            {
+              type: 'branch',
+              size: 300,
+              data: [
+                { type: 'leaf', size: 600, data: { id: '3', views: ['terminal'] } },
+                { type: 'leaf', size: 400, data: { id: '4', views: ['debug', 'ports'] } },
+              ],
+            },
+          ],
+        },
+        { type: 'leaf', size: 320, data: { id: '5', views: ['outline', 'timeline'] } },
+      ],
+    },
+  },
+  panels: {
+    explorer: { id: 'explorer', contentComponent: 'explorer', title: 'Explorer' },
+    'main.tsx': { id: 'main.tsx', contentComponent: 'editor', title: 'main.tsx' },
+    'util.ts': { id: 'util.ts', contentComponent: 'editor', title: 'util.ts' },
+    terminal: { id: 'terminal', contentComponent: 'terminal', title: 'Terminal' },
+    debug: { id: 'debug', contentComponent: 'debug', title: 'Debug Console' },
+    ports: { id: 'ports', contentComponent: 'ports', title: 'Ports' },
+    outline: { id: 'outline', contentComponent: 'outline', title: 'Outline' },
+    timeline: { id: 'timeline', contentComponent: 'timeline', title: 'Timeline' },
+  },
+  activeGroup: '2',
+};
+
+const DOCKVIEW_CSS = `
+.xt-zone, .xt-split { border: 0; background: #444; }
+.xt-stack { border: 0; background: #1e1e1e; }
+.xt-tabs { height: 35px; background: #252526; border-bottom: 0; }
+.xt-tab {
+  height: 35px;
+  padding: 0 12px;
+  background: #2d2d2d;
+  color: #969696;
+  font: 13px/35px 'Segoe UI', system-ui, sans-serif;
+}
+.xt-tab[aria-selected='true'] { background: #1e1e1e; color: #fff; }
+.xt-pane { border: 0; background: #1e1e1e; color: #ccc; }
+.xt-pane__title { border-bottom: 1px solid #2d2d2d; font-weight: normal; }
+`;
+
+export const DOCKVIEW_PRESET = withReorder(
+  styled(
+    fromDockview(DOCKVIEW_LAYOUT, {
+      id: 'dockview-vscode',
+      source: 'Dockview 4.x api.toJSON() of a VS Code-shaped workbench, 1600x1000',
+      stress:
+        'alternating branch orientation with pixel sizes rescaled as shares of the parent axis',
+      description:
+        "Dockview is a JavaScript docking library for web apps; this layout imitates VS Code, with an Explorer on the left, editor tabs in the middle above a terminal and a debug console, and outline and timeline tabs on the right. Each area is a group of tabs: users drag tabs between groups, or to a group's edge to split it, and drag the borders between groups to resize them. The library saves the whole layout, with each area's size in pixels, and scales those sizes in proportion when it restores them into a different-sized window.",
+    }),
+    DOCKVIEW_CSS,
+  ),
+  'handle',
+);

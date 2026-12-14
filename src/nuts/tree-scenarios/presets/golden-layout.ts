@@ -1,0 +1,248 @@
+import type { Size } from '../../../layout-types.js';
+import { type Preset, type PresetNode, styled, withReorder } from '../../preset.js';
+import { idMint, type PresetNodeData } from './ids.js';
+
+/** A Golden Layout v2 `LayoutConfig` item. v1's numeric `width`/`height` percentages are read too. */
+export interface GoldenItem {
+  type: 'row' | 'column' | 'stack' | 'component';
+  /** v2: `'40%'`, or `'1fr'`-style flex, which reads as an equal share. */
+  size?: string;
+  /** v1 legacy: percentage of the parent row's width. */
+  width?: number;
+  /** v1 legacy: percentage of the parent column's height. */
+  height?: number;
+  id?: string;
+  title?: string;
+  componentType?: string;
+  activeItemIndex?: number;
+  minSize?: string;
+  content?: GoldenItem[];
+}
+
+export interface GoldenConfig {
+  root: GoldenItem;
+  dimensions?: { headerHeight?: number; minItemWidth?: number; minItemHeight?: number };
+}
+
+function goldenShare(item: GoldenItem, axis: 'x' | 'y'): number | undefined {
+  if (typeof item.size === 'string' && item.size.endsWith('%')) {
+    const v = Number.parseFloat(item.size);
+    return Number.isFinite(v) ? v / 100 : undefined;
+  }
+  const legacy = axis === 'x' ? item.width : item.height;
+  return typeof legacy === 'number' ? legacy / 100 : undefined;
+}
+
+/**
+ * Translates a Golden Layout config into a preset. A bare component under a
+ * row or column is wrapped in a one-tab stack, as Golden Layout itself does
+ * on load; `minItemWidth`/`minItemHeight` become `hints.minSize` on every tab,
+ * and percentages become `placement.share`. A stack shows a dropped tab, and
+ * after the active tab closes shows the one before it, as Golden Layout does.
+ * A stack whose last tab leaves is removed, a nested row or column left with
+ * one child collapses into its parent, and no container takes pins, which Golden Layout has no notion of.
+ */
+export function fromGoldenLayout(
+  config: GoldenConfig,
+  meta: { id: string; source: string; stress: string; description: string; viewport: Size },
+): Preset {
+  const mint = idMint();
+  const header = config.dimensions?.headerHeight ?? 20;
+  const minW = config.dimensions?.minItemWidth ?? 10;
+  const minH = config.dimensions?.minItemHeight ?? 10;
+  const nodes: PresetNodeData = {};
+
+  const leaf = (item: GoldenItem): PresetNode => {
+    const title = item.title ?? item.componentType ?? 'component';
+    const id = mint(item.id ?? title);
+    nodes[id] = { meta: { title, componentType: item.componentType ?? 'component' } };
+    return { id, kind: 'panel', hints: { minSize: { w: minW, h: minH } } };
+  };
+
+  const stack = { headerSize: header, show: 'dropped', fallback: 'prev' };
+  const walk = (item: GoldenItem, parentAxis: 'x' | 'y' | undefined): PresetNode => {
+    const share = parentAxis ? goldenShare(item, parentAxis) : undefined;
+    const placement =
+      share !== undefined && share > 0
+        ? { share: parentAxis === 'x' ? { w: share } : { h: share } }
+        : undefined;
+    const withPlacement = (n: PresetNode): PresetNode => (placement ? { ...n, placement } : n);
+
+    if (item.type === 'component') {
+      if (!parentAxis) return leaf(item);
+      const panel = leaf(item);
+      return withPlacement({
+        id: mint(`stack-${panel.id}`),
+        kind: 'group',
+        strategy: 'stack',
+        allowsPinning: false,
+        autoPrune: true,
+        config: { ...stack, activeId: panel.id },
+        children: [panel],
+      });
+    }
+
+    const children = item.content ?? [];
+    if (item.type === 'stack') {
+      const tabs = children.map(leaf);
+      const active = tabs[item.activeItemIndex ?? 0] ?? tabs[0];
+      return withPlacement({
+        id: mint(item.id ?? `stack-${tabs[0]?.id ?? 'empty'}`),
+        kind: 'group',
+        strategy: 'stack',
+        allowsPinning: false,
+        autoPrune: true,
+        config: active ? { ...stack, activeId: active.id } : stack,
+        children: tabs,
+      });
+    }
+
+    const axis = item.type === 'row' ? 'x' : 'y';
+    return withPlacement({
+      id: mint(item.id ?? `${item.type}`),
+      kind: parentAxis ? 'group' : 'zone',
+      strategy: 'strip',
+      // A tab dropped on a stack's top or bottom edge, in a row, splits that
+      // stack's slot; in a column, its left or right edge does. The tab lands
+      // in a one-tab stack of its own.
+      config: {
+        axis,
+        fill: true,
+        drop: {
+          split: true,
+          wrap: { strategyId: 'stack', config: stack, autoPrune: true, allowsPinning: false },
+        },
+      },
+      // Golden Layout replaces a row or column left with one child by that child.
+      ...(parentAxis ? { autoUnsplit: true } : {}),
+      allowsPinning: false,
+      children: children.map((c) => walk(c, axis)),
+    });
+  };
+
+  const mechanics = walk(config.root, undefined);
+  return { ...meta, mechanics, data: { nodes } };
+}
+
+/** An IDE-shaped Golden Layout v2 config, the shape its "saveLayout" round-trips. */
+export const GOLDEN_IDE_CONFIG: GoldenConfig = {
+  dimensions: { headerHeight: 24, minItemWidth: 80, minItemHeight: 60 },
+  root: {
+    type: 'row',
+    content: [
+      {
+        type: 'column',
+        size: '22%',
+        content: [
+          {
+            type: 'stack',
+            size: '60%',
+            activeItemIndex: 1,
+            content: [
+              { type: 'component', componentType: 'fileTree', title: 'Files' },
+              { type: 'component', componentType: 'outline', title: 'Outline' },
+            ],
+          },
+          { type: 'component', componentType: 'search', title: 'Search', size: '40%' },
+        ],
+      },
+      {
+        type: 'column',
+        size: '56%',
+        content: [
+          {
+            type: 'stack',
+            size: '70%',
+            content: [
+              { type: 'component', componentType: 'editor', title: 'main.ts' },
+              { type: 'component', componentType: 'editor', title: 'store.ts' },
+              { type: 'component', componentType: 'editor', title: 'main.ts' },
+            ],
+          },
+          {
+            type: 'row',
+            size: '30%',
+            content: [
+              { type: 'component', componentType: 'terminal', title: 'Terminal', size: '50%' },
+              {
+                type: 'stack',
+                size: '50%',
+                content: [
+                  { type: 'component', componentType: 'problems', title: 'Problems' },
+                  { type: 'component', componentType: 'output', title: 'Output' },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        type: 'stack',
+        size: '22%',
+        content: [
+          { type: 'component', componentType: 'chat', title: 'Chat' },
+          { type: 'component', componentType: 'preview', title: 'Preview' },
+        ],
+      },
+    ],
+  },
+};
+
+const GOLDEN_CSS = `
+.xt-zone, .xt-split { border: 0; background: #000; }
+.xt-stack { border: 0; background: #222; }
+.xt-tabs { gap: 2px; background: #000; border-bottom: 0; }
+.xt-tab { background: #111; color: #999; font: 12px/20px Arial, sans-serif; }
+.xt-tab[aria-selected='true'] { background: #222; color: #ddd; }
+.xt-tab[aria-selected='true']::after { content: ' ×'; color: #999; }
+.xt-pane { border: 0; background: #222; color: #ddd; }
+.xt-pane__title { border-bottom: 1px solid #333; font: 12px Arial, sans-serif; }
+`;
+
+export const GOLDEN_PRESET = withReorder(
+  styled(
+    fromGoldenLayout(GOLDEN_IDE_CONFIG, {
+      id: 'golden-layout-ide',
+      source: 'Golden Layout 2.x LayoutConfig (row/column/stack, size percentages), 1600x900',
+      stress: 'percent sizes as shares at every level, bare components wrapped in one-tab stacks',
+      description:
+        'Golden Layout is a JavaScript library that gives web apps IDE-style docking: panels arranged in rows and columns and grouped into tabbed stacks. This app has file and outline tabs above a search panel on the left, editor tabs above a terminal and a problems/output stack in the middle, and chat and preview tabs on the right. Users drag a tab into another stack, or to the edge of one to split it, and drag the dividers to resize; the app saves the arrangement to restore later.',
+      viewport: { w: 1600, h: 900 },
+    }),
+    GOLDEN_CSS,
+  ),
+  'handle',
+);
+
+/** The same IDE saved by Golden Layout 1.x, which spelled shares `width`/`height`. */
+export const GOLDEN_V1_CONFIG: GoldenConfig = {
+  root: {
+    type: 'row',
+    content: [
+      { type: 'component', componentType: 'tree', title: 'Tree', width: 30 },
+      {
+        type: 'column',
+        width: 70,
+        content: [
+          { type: 'component', componentType: 'editor', title: 'Editor', height: 75 },
+          { type: 'component', componentType: 'console', title: 'Console', height: 25 },
+        ],
+      },
+    ],
+  },
+};
+
+export const GOLDEN_V1_PRESET = withReorder(
+  styled(
+    fromGoldenLayout(GOLDEN_V1_CONFIG, {
+      id: 'golden-layout-v1',
+      source: 'Golden Layout 1.5 config (numeric width/height percentages), 1280x720',
+      stress: 'legacy percentage keys and a column nested in a row',
+      description:
+        "A simpler app built on Golden Layout 1.x: a file tree on the left, and an editor above a console on the right. Golden Layout 1.x saved each panel's share of its row or column as a width or height percentage, and apps built on it still have saved layouts in that older format.",
+      viewport: { w: 1280, h: 720 },
+    }),
+    GOLDEN_CSS,
+  ),
+  'handle',
+);

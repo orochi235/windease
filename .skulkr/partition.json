@@ -189,7 +189,15 @@
    "src/nuts/pack-scenarios.ts",
    "src/nuts/preset.ts",
    "src/nuts/strip-scenarios.ts",
-   "src/nuts/tree-scenarios.ts"
+   "src/nuts/tree-scenarios/index.ts",
+   "src/nuts/tree-scenarios/layout-tree.ts",
+   "src/nuts/tree-scenarios/presets/dockview.ts",
+   "src/nuts/tree-scenarios/presets/emacs.ts",
+   "src/nuts/tree-scenarios/presets/golden-layout.ts",
+   "src/nuts/tree-scenarios/presets/i3.ts",
+   "src/nuts/tree-scenarios/presets/ids.ts",
+   "src/nuts/tree-scenarios/presets/index.ts",
+   "src/nuts/tree-scenarios/presets/trading-desk.ts"
   ]
  },
  {

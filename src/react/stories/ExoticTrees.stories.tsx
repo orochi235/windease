@@ -4,7 +4,12 @@ import type { Story } from '@ladle/react';
 import { useMemo } from 'react';
 import { asNodeId, type NodeId } from '../../index.js';
 import { type Preset, presetToStore } from '../../nuts/preset.js';
-import { GOLDEN_PRESET, I3_PRESET, PRESETS, TREE_STRATEGIES } from '../../nuts/tree-scenarios.js';
+import {
+  GOLDEN_PRESET,
+  I3_PRESET,
+  PRESETS,
+  TREE_STRATEGIES,
+} from '../../nuts/tree-scenarios/index.js';
 import {
   type ChromeMap,
   Container,
@@ -114,7 +119,7 @@ function Tree({ preset }: { preset: Preset }) {
   );
 }
 
-/** The i3 workspace from `tree-scenarios.ts`: six nested levels of splith, splitv, tabbed and stacked. */
+/** The i3 workspace from `tree-scenarios/presets/i3.ts`: six nested levels of splith, splitv, tabbed and stacked. */
 export const SwayWorkspace: Story = () => <Tree preset={I3_PRESET} />;
 
 /** The Golden Layout IDE config, rows and columns of stacks with percentage sizes. */

@@ -25,7 +25,7 @@ import {
   PRESETS,
   TRADING_DESK_PRESET,
   TREE_STRATEGIES,
-} from './nuts/tree-scenarios.js';
+} from './nuts/tree-scenarios/index.js';
 import { deserialize, serialize } from './snapshot.js';
 import type { Store } from './store/index.js';
 
@@ -614,7 +614,7 @@ const FIXTURE_FILES = [
   'grid-scenarios/index',
   'pack-scenarios',
   'overlap-scenarios',
-  'tree-scenarios',
+  'tree-scenarios/index',
 ];
 
 /** Every exported `PRESETS` across the exotic fixture files, plus any strategy registry they export. */
