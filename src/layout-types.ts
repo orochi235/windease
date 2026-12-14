@@ -326,6 +326,8 @@ export interface LayoutPreview {
   insertIndex?: number;
   /** Layout data for an incoming child, without its old parent's grid cell. */
   insertItem?: LayoutItem;
+  /** Whether the child already belonged to this container before splicing. */
+  reorder?: boolean;
   cursor: { x: number; y: number };
   /** Present when the drop places the child in this cell (`drop.cell`). */
   cell?: { col: number; row: number };
@@ -628,6 +630,7 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     insertId: TId;
     insertIndex: number | undefined;
     insertItem?: LayoutItem;
+    reorder?: boolean;
     cursor: { x: number; y: number };
     cell?: { col: number; row: number };
     state?: TState | undefined;

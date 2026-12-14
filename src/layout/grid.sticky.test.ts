@@ -61,6 +61,20 @@ describe('gridStrategy placement.sticky', () => {
     expect(at.x).toBe(heading.x);
   });
 
+  it('stacks every row of a sticky span and moves its pane handle with it', () => {
+    const out = gridStrategy.layout({
+      items: [
+        { id: 'wide', placement: { cell: { col: 0, row: 0 }, span: { rows: 2 }, sticky: 'y' } },
+        { id: 'next', placement: { cell: { col: 0, row: 2 }, sticky: 'y' } },
+      ],
+      container: { w: 50, h: 120 },
+      state: undefined,
+      options: { cols: 1, cell: { h: 40 }, resizable: true, maxRows: 4 },
+    });
+    expect(out.sticky?.get('next')).toEqual({ y: 80 });
+    expect(out.affordances.find((a) => a.id === 'resize-y-wide')?.sticky).toEqual({ y: 78 });
+  });
+
   it('moves the seam of a sticky track with it', () => {
     const r = sheet({ tracks: { cols: [50, 50, 50, 50] }, resizable: true });
     const seam = r.affordances.find((a) => a.id === 'track-x-0');
