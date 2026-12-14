@@ -49,7 +49,10 @@ export function spanReacher(
   // fits: the ceiling is the grid's width, and — since nothing can usefully
   // span more rows than there are items — the item count. Cells break this:
   // they don't move out of the way.
-  if (rowCap === undefined && !celled) return () => ({ cols, rows: items.length });
+  if (rowCap === undefined && !celled) {
+    const rows = new Map(items.map((item) => [item.id, clampSpan(item, cols, rowCap).rows]));
+    return (id) => ({ cols, rows: Math.max(items.length, rows.get(id) ?? 1) });
+  }
 
   const baseline = reserveCells(items, cols, rowCap, itemCap).size;
   const cellPacker = new CellPacker(cols, rowCap);
@@ -231,7 +234,10 @@ export function spanReacher(
       if (restFits() && !places(cap)) return cap;
       return largestFit(starved - 1);
     };
-    return { cols: reachOn('cols', cols), rows: reachOn('rows', rowCap ?? items.length) };
+    return {
+      cols: reachOn('cols', cols),
+      rows: reachOn('rows', rowCap ?? Math.max(items.length, own.rows)),
+    };
   }
 }
 

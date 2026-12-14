@@ -61,6 +61,7 @@ export function dispatchAffordance(s: HostState, input: LayoutEvent, written?: S
     container: viewport,
     options,
     items,
+    state: current,
   });
   if (proposed?.length) applyPlacements(s, proposed, event.affordanceId, written);
   if (!strategy.reduce) return;
@@ -110,4 +111,14 @@ export function land(s: HostState, id: NodeId, arriving: ReadonlySet<NodeId>): v
   });
   if (next === current || s.store.isLocked(s.parentId, 'arrange')) return;
   s.store.setContainerState(s.parentId, next);
+}
+
+/** Hand the strategy a structural departure so it drops that child's state. */
+export function depart(s: HostState, id: NodeId): void {
+  const container = s.store.getNodeTruth(s.parentId)?.container;
+  if (container?.state === undefined) return;
+  const strategy = s.registry.get(container.strategyId);
+  if (!strategy?.depart) return;
+  const next = strategy.depart(id, container.state);
+  if (next !== container.state) s.store.setContainerState(s.parentId, next, { force: true });
 }

@@ -21,7 +21,7 @@ import { clampWindow, layers, placeWindows } from './place.js';
 import { EDGES, type Edge, edgeRange, sidesOf } from './resize.js';
 
 type Dispatch = NonNullable<LayoutStrategy['dispatchAffordance']>;
-type DispatchContext = Parameters<Dispatch>[0];
+type DispatchContext = Omit<Parameters<Dispatch>[0], 'state'>;
 type DispatchResult = ReturnType<Dispatch>;
 
 /** Moves one or two sides of a window within {@link edgeRange}, writing

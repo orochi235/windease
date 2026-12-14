@@ -31,6 +31,8 @@ section below.
 
 ### Layout fixes
 
+- Floating panes keep their position when hidden and release it when removed
+  or moved to another container.
 - Paged layouts preserve child order across flowed pages, keep assigned drop
   previews on the shown page, and pass page-local coordinates to the wrapped
   strategy. Batch arrivals use the page displayed before those panes arrived.

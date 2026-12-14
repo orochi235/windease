@@ -1,7 +1,7 @@
 import type { NodeId } from '../node.js';
 import { forgetNatural, recollapse } from './inputs.js';
 import { type HostState, invalidate } from './state.js';
-import { land } from './strategy-calls.js';
+import { depart, land } from './strategy-calls.js';
 
 /** Subscribe the host to every store change that can move its layout. Each
  *  unsubscribe goes on `s.unsubs` for `destroy` to run. */
@@ -76,7 +76,10 @@ export function wire(s: HostState): void {
   // Lifecycle decides which children are visible, so it changes the item set.
   s.unsubs.push(
     store.events.on('node.transitioned', (e) => {
-      if (e.machine === 'lifecycle' && (self(e) || child(e))) invalidate(s);
+      if (e.machine !== 'lifecycle') return;
+      if (e.to === 'destroyed' && store.getNodeTruth(e.id)?.membership?.parentId === s.parentId)
+        depart(s, e.id);
+      if (self(e) || child(e)) invalidate(s);
     }),
   );
   s.unsubs.push(
@@ -86,7 +89,10 @@ export function wire(s: HostState): void {
   );
   s.unsubs.push(
     store.events.on('node.moved', (e) => {
-      if (e.fromParentId === s.parentId && e.toParentId !== s.parentId) forgetNatural(s, e.id);
+      if (e.fromParentId === s.parentId && e.toParentId !== s.parentId) {
+        forgetNatural(s, e.id);
+        depart(s, e.id);
+      }
       if (e.fromParentId === s.parentId || e.toParentId === s.parentId) {
         invalidate(s);
       }

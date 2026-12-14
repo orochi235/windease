@@ -11,6 +11,20 @@ import { pageStrategy } from './page.js';
 import { stripStrategy } from './strip/index.js';
 import { swell, tilt, warp } from './warp.js';
 
+it('keeps the incumbent when a wrapped grid rejects an inserted preview', () => {
+  const strategy = floatingStrategy(gridStrategy);
+  const rejected = strategy.getDropPreview?.({
+    items: [{ id: 'incumbent' }],
+    container: { w: 200, h: 100 },
+    options: { inner: { cols: 1, maxItems: 1 } },
+    insertId: 'newcomer',
+    insertIndex: 0,
+    cursor: { x: 20, y: 30 },
+  });
+  expect(rejected?.accepted).toBe(false);
+  expect([...(rejected?.placements.keys() ?? [])]).toEqual(['incumbent']);
+});
+
 /** `gridStrategy`, counting how often its fast path answers. */
 function countingGrid() {
   const counter = { calls: 0 };
@@ -191,6 +205,43 @@ function host(c: Case, strategy: LayoutStrategy<never, string, unknown>): Contai
   if (c.pointer) h.setPointer(c.pointer);
   return h;
 }
+
+it('previews a same-grid cell drop in the committed compacting order', () => {
+  const strategy = gridStrategy as LayoutStrategy<never, string, unknown>;
+  const config = { cols: 2, rows: 2, compact: 'up' };
+  const cell = { col: 0, row: 1 };
+  const c: Case = {
+    name: 'compact same-grid drop',
+    config,
+    children: [
+      { id: 'source', placement: { cell: { col: 1, row: 0 } } },
+      { id: 'other', placement: { cell } },
+    ],
+    make: () => strategy,
+    movable: ['source'],
+    reachesInner: true,
+  };
+  const view = host(c, strategy);
+  view.setPreview({
+    insertId: 'source',
+    insertIndex: 1,
+    cursor: { x: 20, y: 75 },
+    cell,
+  });
+  const preview = view.layout();
+  expect(preview.isPreview).toBe(true);
+  const committed = host(
+    {
+      ...c,
+      children: [{ id: 'source', placement: { cell } }, c.children[1]!],
+    },
+    strategy,
+  );
+  expect(preview.placements).toEqual(committed.layout().placements);
+  expect(preview.placements.get(asNodeId('source'))?.y).toBe(0);
+  view.destroy();
+  committed.destroy();
+});
 
 /** Everything a layout carries that a drag shows. */
 const comparable = (l: ContainerLayout) => ({

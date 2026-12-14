@@ -53,4 +53,27 @@ test.describe("floating snap: 'fill'", () => {
     await expect.poll(async () => Math.round((await freed()).w)).toBe(Math.round(own.w));
     await expect.poll(async () => Math.round((await freed()).h)).toBe(Math.round(own.h));
   });
+
+  test('moving within the filled pane keeps the original grab point when leaving it', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    const legend = page.locator(LEGEND);
+    const own = await settledBox(legend);
+    await dropOnPane(page, 1);
+    const left = await settledBox(pane(page, 1));
+    const right = await settledBox(pane(page, 2));
+    await expect.poll(async () => sameBox(await boxOf(legend), left)).toBe(true);
+
+    const y = left.y + 10;
+    const gap = (left.x + left.w + right.x) / 2;
+    await page.mouse.move(left.x + left.w / 4, y);
+    await page.mouse.down();
+    await page.mouse.move(left.x + (left.w * 2) / 3, y, { steps: 6 });
+    await expect.poll(async () => sameBox(await boxOf(legend), left)).toBe(true);
+    await page.mouse.move(gap, y, { steps: 6 });
+    await page.mouse.up();
+
+    await expect.poll(async () => near((await boxOf(legend)).x, gap - own.w / 4)).toBe(true);
+  });
 });

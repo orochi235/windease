@@ -131,7 +131,10 @@ function oracleReach(
   itemCap: number,
 ): { cols: number; rows: number } {
   const celled = items.some((it) => explicitCell(it) !== undefined);
-  if (rowCap === undefined && !celled) return { cols, rows: items.length };
+  if (rowCap === undefined && !celled) {
+    const item = items.find((it) => it.id === id);
+    return { cols, rows: Math.max(items.length, item ? clampSpan(item, cols, rowCap).rows : 1) };
+  }
 
   const at = items.findIndex((it) => it.id === id);
   if (at < 0) return { cols: 1, rows: 1 };
@@ -193,7 +196,10 @@ function oracleReach(
     for (let v = 1; v <= cap; v++) if (fits(axis, v)) best = v;
     return best;
   };
-  return { cols: reachOn('cols', cols), rows: reachOn('rows', rowCap ?? items.length) };
+  return {
+    cols: reachOn('cols', cols),
+    rows: reachOn('rows', rowCap ?? Math.max(items.length, own.rows)),
+  };
 }
 
 interface Layout {
@@ -233,6 +239,13 @@ function randomLayout(seed: number, celledPct: number): Layout {
 }
 
 describe('grid spanReach', () => {
+  it('never offers a vertical maximum below a flowed span in an uncapped grid', () => {
+    const tall = { id: 'tall', placement: { span: { rows: 5 } } };
+    expect(spanReach([tall], 'tall', 2, undefined, Number.POSITIVE_INFINITY)).toEqual({
+      cols: 2,
+      rows: 5,
+    });
+  });
   it('reaches the same spans as the cloning oracle over 3000 random grids', () => {
     let probes = 0;
     for (let seed = 1; seed <= 3000; seed++) {

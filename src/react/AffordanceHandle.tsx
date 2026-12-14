@@ -16,6 +16,7 @@ import {
   destroyBlockedBy,
   elementScale,
   type NodeId,
+  type Rect,
   type SeamCapture,
   toLayoutDelta,
   toLocalPoint,
@@ -48,6 +49,7 @@ export interface AffordanceHandleProps {
   onActiveChange: (active: boolean) => void;
   onBuryArmChange: (victimId: NodeId | null) => void;
   writePlacement: WritePlacement | undefined;
+  childRect?: Rect | undefined;
 }
 
 export function AffordanceHandle({
@@ -61,12 +63,14 @@ export function AffordanceHandle({
   onActiveChange,
   onBuryArmChange,
   writePlacement,
+  childRect,
 }: AffordanceHandleProps) {
   const last = useRef<{ x: number; y: number } | null>(null);
   const grabOffset = useRef({ x: 0, y: 0 });
   // Screen pixels per layout pixel, read once per gesture: a view that zooms
   // mid-drag is not something a pointer delta can be reconciled against.
   const scale = useRef<AxisScale>({ x: 1, y: 1 });
+  const grabRatio = useRef<{ x: number; y: number } | null>(null);
   const overshoot = useRef<number | null>(null);
   const pointer = useRef<{ id: number; target: HTMLDivElement } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -156,6 +160,26 @@ export function AffordanceHandle({
         { x: box.left + box.width / 2, y: box.top + box.height / 2 },
         scale.current,
       );
+      const rect = affordance.rect;
+      grabRatio.current =
+        childRect && childRect.w > 0 && childRect.h > 0
+          ? {
+              x:
+                (rect.x -
+                  padXRef.current +
+                  box.width / (2 * scale.current.x) +
+                  grabOffset.current.x -
+                  childRect.x) /
+                childRect.w,
+              y:
+                (rect.y -
+                  padYRef.current +
+                  box.height / (2 * scale.current.y) +
+                  grabOffset.current.y -
+                  childRect.y) /
+                childRect.h,
+            }
+          : null;
       raiseOnPress(store, affordance);
       gesture.cancel('pressed again');
       gesture.begin();
@@ -168,7 +192,7 @@ export function AffordanceHandle({
       }
       onActiveChange(true);
     },
-    [onActiveChange, store, affordance, capture, gesture],
+    [onActiveChange, store, affordance, childRect, capture, gesture],
   );
   const onPointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -202,6 +226,7 @@ export function AffordanceHandle({
           dy,
           point,
           ...(affordance.bounds?.step !== undefined ? { grabOffset: grabOffset.current } : {}),
+          ...(grabRatio.current ? { grabRatio: grabRatio.current } : {}),
         },
       });
       advanceBury(affordance.bounds?.orientation === 'vertical' ? dy : dx);
