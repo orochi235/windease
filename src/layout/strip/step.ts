@@ -18,18 +18,32 @@ export const stepDown = (v: number, step: number) => Math.floor(v / step + EPS) 
 
 export const stepUp = (v: number, step: number) => Math.ceil(v / step - EPS) * step;
 
+/** Round inside both limits at once. An off-step current extent remains
+ *  where it is when the permitted interval holds no whole step. */
+export function resizeTarget(
+  want: number,
+  base: number,
+  min: number,
+  max: number,
+  step: number | undefined,
+): number {
+  const lo = step === undefined ? min : stepUp(min, step);
+  const hi = step === undefined ? max : stepDown(max, step);
+  if (hi < lo) return base;
+  const target = step === undefined ? want : Math.round(want / step) * step;
+  return Math.min(hi, Math.max(lo, target));
+}
+
 /** `v` at the nearest whole step inside the item's limits. A pane stored
  *  under its floor stays under it, as it does unstepped. */
 function snapAxis(v: number, item: LayoutItem, axis: 'x' | 'y', step: number): number {
-  let out = Math.round(v / step) * step;
   const min = effectiveMinAxis(item, axis);
-  const max = effectiveMaxAxis(item, axis);
-  if (v >= min - EPS && out < min) out = stepUp(min, step);
-  if (max !== undefined && out > max) {
-    out = stepDown(max, step);
-    if (out < min) out = Math.min(v, max);
+  if (v < min - EPS) {
+    const rounded = Math.round(v / step) * step;
+    return rounded < min ? rounded : v;
   }
-  return out;
+  const max = effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY;
+  return resizeTarget(v, v, min, max, step);
 }
 
 /** `sizes` snapped to `step`, the rounding remainder given to one pane so the
@@ -44,7 +58,11 @@ export function stepped(
   let drift = sizes.reduce((s, v) => s + v, 0) - out.reduce((s, v) => s + v, 0);
   if (Math.abs(drift) <= EPS) return out;
   const adjustable = items
-    .flatMap((item, index) => (collapseOf(item) === undefined ? [index] : []))
+    .flatMap((item, index) =>
+      collapseOf(item) === undefined && sizes[index]! >= effectiveMinAxis(item, axis) - EPS
+        ? [index]
+        : [],
+    )
     .reverse();
   const automatic = adjustable.filter((index) => requestedAxis(items[index]!, axis) === undefined);
   const explicit = adjustable.filter((index) => requestedAxis(items[index]!, axis) !== undefined);

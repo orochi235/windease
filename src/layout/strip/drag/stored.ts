@@ -28,7 +28,7 @@ export function placementWrites(
   axis: 'x' | 'y',
   usableMain: number,
 ) {
-  const stored = toStored(items, writes, cfg, axis, usableMain);
+  const stored = toStored(items, writes, cfg, axis, usableMain, true);
   return items.flatMap((item) => {
     const value = stored.get(item.id);
     if (!value || collapseOf(item) !== undefined) return [];
@@ -49,10 +49,12 @@ function toStored(
   cfg: StripConfig,
   axis: 'x' | 'y',
   usableMain: number,
+  repairShares: boolean,
 ): Map<string, Stored> {
   const out = new Map<string, Stored>();
   const proportional = items.some((it) => shareAxis(it, axis) !== undefined);
-  const byPixels = (it: LayoutItem) => !proportional || requestedAxis(it, axis) !== undefined;
+  const byPixels = (it: LayoutItem) =>
+    !proportional || it.lock?.resize === true || requestedAxis(it, axis) !== undefined;
   const pixelWrites = new Map<string, number>();
   for (const it of items) {
     const v = writes.get(it.id);
@@ -70,6 +72,37 @@ function toStored(
     if (shareSpace <= 0 || v <= 0) out.set(it.id, { size: Math.max(0, v) });
     else out.set(it.id, { share: v / shareSpace });
   }
+  if (!repairShares) return out;
+
+  // All-share rows normalize weights, and capped panes can pass extra space
+  // to their peers. Check what these weights actually render before committing.
+  const mismatchedShares = (resolved: LayoutItem[]) => {
+    const after = mainSizes(resolved, cfg, axis, usableMain);
+    return resolved.filter((it, i) => {
+      const target = writes.get(it.id);
+      const record = out.get(it.id);
+      return (
+        record && 'share' in record && target !== undefined && Math.abs(after[i]! - target) > 1e-6
+      );
+    });
+  };
+  const first = applyStored(items, out, axis);
+  const total = first.reduce((sum, it) => sum + (shareAxis(it, axis) ?? 0), 0);
+  for (const it of mismatchedShares(first)) {
+    const target = writes.get(it.id)!;
+    const otherShares = total - (shareAxis(it, axis) ?? 0);
+    if (otherShares > 0 && target < shareSpace) {
+      const share = (target * otherShares) / (shareSpace - target);
+      if (Number.isFinite(share) && share > 0) out.set(it.id, { share });
+    }
+  }
+  // A pixel fallback can change the available share budget. Keep checking
+  // remaining writes until all of them render as planned or store pixels.
+  for (let pass = 0; pass < items.length; pass++) {
+    const missed = mismatchedShares(applyStored(items, out, axis));
+    if (missed.length === 0) break;
+    for (const it of missed) out.set(it.id, { size: writes.get(it.id)! });
+  }
   return out;
 }
 
@@ -81,24 +114,20 @@ function applyStored(
 ): LayoutItem[] {
   return items.map((it) => {
     const v = stored.get(it.id);
-    if (v === undefined) return it;
-    if ('share' in v) {
-      return withPlacement(it, { share: withShare(it.placement?.share, axis, v.share) });
-    }
-    const size = { ...it.placement?.size, [axis === 'x' ? 'w' : 'h']: v.size };
-    return withPlacement(it, { size });
+    return v === undefined ? it : withPlacement(it, storedPatch(it, axis, v));
   });
 }
 
-/** `items` as they will read once `writes`, in main-axis pixels, are stored. */
-export function withWrites(
+/** Simulate the initial fractions to decide whether an edit needs to
+ *  redistribute other panes before choosing their final stored sizes. */
+export function withNominalWrites(
   items: LayoutItem[],
   writes: ReadonlyMap<string, number>,
   cfg: StripConfig,
   axis: 'x' | 'y',
   usableMain: number,
 ): LayoutItem[] {
-  return applyStored(items, toStored(items, writes, cfg, axis, usableMain), axis);
+  return applyStored(items, toStored(items, writes, cfg, axis, usableMain, false), axis);
 }
 
 /** `writes`, plus every other pane that would move once they land, held where
@@ -114,7 +143,7 @@ export function pinRest(
 ): void {
   for (let pass = 0; pass < items.length; pass++) {
     const after = mainSizes(
-      withWrites(items, writes, cfg, axis, usableMain),
+      applyStored(items, toStored(items, writes, cfg, axis, usableMain, true), axis),
       cfg,
       axis,
       usableMain,

@@ -1,25 +1,7 @@
-import type { LayoutItem, PlacedRect, Rect, Size } from '../../layout-types.js';
-import { turnedExtent, turns } from '../turn.js';
+import type { LayoutItem, PlacedRect, Rect } from '../../layout-types.js';
+import { turnedExtent } from '../turn.js';
 import type { StripConfig } from './config.js';
-import { collapseOf, sane } from './extent.js';
-
-/** The angle this child declares, or undefined when it does not turn. */
-function turnOf(item: LayoutItem): number | undefined {
-  if (collapseOf(item) !== undefined) return undefined;
-  const deg = item.hints?.turn;
-  return turns(deg) ? deg : undefined;
-}
-
-/** The box a child is drawn at, before any turn — its preferredSize, else what
- *  the adapter measured. Undefined when it states neither, which is what makes
- *  a turn inert on a child whose size the row decides. */
-function drawnBox(item: LayoutItem): Size | undefined {
-  const p = item.hints?.preferredSize;
-  const w = sane(p?.w, item, 'preferredSize') ?? item.natural?.w;
-  const h = sane(p?.h, item, 'preferredSize') ?? item.natural?.h;
-  if (w === undefined || h === undefined || w <= 0 || h <= 0) return undefined;
-  return { w, h };
-}
+import { collapseOf, drawnBox, sane, turnOf } from './extent.js';
 
 /** What a child asks for along `axis` — its preferredSize, grown to the box a
  *  turn needs. A turned child reserves the rotated extent on both axes, which

@@ -66,7 +66,7 @@ export function dispatchAffordance(s: HostState, input: LayoutEvent, written?: S
     items,
     state: current,
   });
-  applyPlacements(s, proposed ?? [], event.affordanceId, written, () => {
+  applyPlacements(s, proposed ?? [], event.affordanceId, currentLayout.placements, written, () => {
     if (!strategy.reduce || s.store.isLocked(s.parentId, 'arrange')) return;
     const next = strategy.reduce(current as never, event, { container: viewport, options, items });
     if (next !== current) s.store.setContainerState(s.parentId, next);

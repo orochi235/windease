@@ -10,6 +10,7 @@ import { stepOf } from '../step.js';
  * the seam follows the pointer and the panes before it stay put; those reach
  * in only for what the rest cannot give. Each pane moves in proportion to its
  * rendered `sizes`, none past its own floor or cap, or past where it already was.
+ * Empty recipients split the remainder evenly when no nonzero weight can take it.
  */
 export function shareOut(
   items: LayoutItem[],
@@ -27,7 +28,7 @@ export function shareOut(
     let remaining = amount;
     for (let pass = 0; pass < items.length && Math.abs(remaining) > 1e-9 && open.length; pass++) {
       const total = open.reduce((s, i) => s + (out.get(items[i]!.id) ?? 0), 0);
-      if (total <= 0) break;
+      if (total <= 0 && remaining > 0) break;
       const still: number[] = [];
       let moved = 0;
       for (const i of open) {
@@ -35,10 +36,9 @@ export function shareOut(
         const now = out.get(it.id) ?? 0;
         const floor = Math.min(effectiveMinAxis(it, axis), now);
         const cap = Math.max(effectiveMaxAxis(it, axis) ?? Number.POSITIVE_INFINITY, now);
-        let want = now - (remaining * now) / total;
-        if (want < floor) want = floor;
-        else if (want > cap) want = cap;
-        else still.push(i);
+        const weight = total > 0 ? now / total : 1 / open.length;
+        const want = Math.min(cap, Math.max(floor, now - remaining * weight));
+        if (remaining > 0 ? want > floor : want < cap) still.push(i);
         moved += now - want;
         out.set(it.id, want);
       }

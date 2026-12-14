@@ -19,24 +19,19 @@ const thresholdOf = (cfg: StripConfig) =>
  *  container has not opted in. */
 export function buryFor(
   cfg: StripConfig,
-  item: LayoutItem,
+  item: LayoutItem | undefined,
   next: LayoutItem | undefined,
 ): AffordanceBury | undefined {
-  if (!next) return undefined;
-  if (cfg.resizeMode !== 'neighbor') return undefined;
   const mode = cfg.overshoot ?? (cfg.joinOnOvershoot ? 'destroy' : undefined);
-  if (mode === 'destroy' || mode === 'join') {
-    return { atMin: item.id, atMax: next.id, threshold: thresholdOf(cfg) };
-  }
-  if (mode !== 'hide') return undefined;
-  const minHides = item.lock?.hide !== true;
-  const maxHides = next.lock?.hide !== true;
-  if (!minHides && !maxHides) return undefined;
+  if (mode !== 'destroy' && mode !== 'join' && mode !== 'hide') return undefined;
+  const min = mode === 'hide' && item?.lock?.hide ? undefined : item?.id;
+  const max = mode === 'hide' && next?.lock?.hide ? undefined : next?.id;
+  if (min === undefined && max === undefined) return undefined;
   return {
-    ...(minHides ? { atMin: item.id } : {}),
-    ...(maxHides ? { atMax: next.id } : {}),
+    ...(min === undefined ? {} : { atMin: min }),
+    ...(max === undefined ? {} : { atMax: max }),
     threshold: thresholdOf(cfg),
-    action: 'hide',
+    ...(mode === 'hide' ? { action: 'hide' } : {}),
   };
 }
 

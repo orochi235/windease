@@ -97,8 +97,8 @@ export interface StripConfig {
    * Under `overflowMode: 'overlap'`, how much of each covered pane stays
    * visible, in px. Defaults to 24. The analogue of `squeeze`'s `minSize`
    * floor and for the same reason: below it a pane stops being separately
-   * clickable. Read as absent when it is not a positive finite number, or
-   * when it exceeds the pane it would floor.
+   * clickable. A pane narrower than `peek` stays fully visible. Nonpositive
+   * and nonfinite values use the default.
    */
   peek?: number;
   /**

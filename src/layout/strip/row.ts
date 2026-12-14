@@ -140,10 +140,10 @@ export function justified(
 }
 
 /** Whether a seam resizes the pane after it. An `end` row with room to spare
- *  is anchored at its trailing edge, so a pane's own size cannot move the seam
+ *  or filled exactly is anchored at its trailing edge, so a pane's own size cannot move the seam
  *  on that edge: only the panes after it can. */
 export function resizesTrailing(cfg: StripConfig, free: number): boolean {
-  return cfg.justify === 'end' && cfg.resizeMode !== 'neighbor' && free > PACK_EPSILON;
+  return cfg.justify === 'end' && cfg.resizeMode !== 'neighbor' && free >= -PACK_EPSILON;
 }
 
 /** The fraction of the row's free space `justify` places before the seam after
@@ -176,34 +176,35 @@ export function freeOf(
 const DEFAULT_PEEK = 24;
 
 /**
- * The step `overflowMode: 'overlap'` puts between panes so `sizes` fit `main`,
+ * The gaps `overflowMode: 'overlap'` puts between panes so `sizes` fit `main`,
  * or undefined when the row already fits and nothing needs to slide.
  *
- * The floor is per pane rather than per row — a pane must keep `peek` of
- * itself showing, and the tightest pane is the one that binds.
+ * A narrow pane can use all its own width for the peek. Wider panes can
+ * still slide over their own trailing edges to make the row fit.
  */
 export function overlapSpacing(
   cfg: StripConfig,
   sizes: number[],
   usableMain: number,
-): number | undefined {
+): number[] | undefined {
   if (cfg.overflowMode !== 'overlap' || sizes.length < 2) return undefined;
   const total = sizes.reduce((sum, v) => sum + v, 0);
   if (total <= usableMain + PACK_EPSILON) return undefined;
   // The last pane is never covered, so only the first n-1 steps can shrink.
-  const fit = (cfg.gap ?? 0) + (usableMain - total) / (sizes.length - 1);
-  const smallest = Math.min(...sizes.slice(0, -1));
+  let remaining = (cfg.gap ?? 0) * (sizes.length - 1) + usableMain - total;
+  const widths = sizes.slice(0, -1);
   const asked = cfg.peek;
   const peek =
-    typeof asked === 'number' && Number.isFinite(asked) && asked > 0 && asked <= smallest
-      ? asked
-      : DEFAULT_PEEK;
-  const floor = Math.min(peek, smallest) - smallest;
-  trace(
-    'layout',
-    `strip: overlap ${sizes.length} panes, step ${Math.max(fit, floor).toFixed(1)}, peek ${peek}${fit < floor ? ' (floored)' : ''}`,
-  );
-  return Math.max(fit, floor);
+    typeof asked === 'number' && Number.isFinite(asked) && asked > 0 ? asked : DEFAULT_PEEK;
+  const floors = widths.map((width) => Math.min(peek, width) - width);
+  const descending = [...floors].sort((a, b) => b - a);
+  let spacing = remaining / floors.length;
+  for (let i = 0; i < descending.length - 1 && spacing < descending[i]!; i++) {
+    remaining -= descending[i]!;
+    spacing = remaining / (floors.length - i - 1);
+  }
+  trace('layout', `strip: overlap ${sizes.length} panes, peek ${peek}`);
+  return floors.map((floor) => Math.max(spacing, floor));
 }
 
 /** Where pane `index` starts along the row, inside the padding, once panes of
@@ -219,8 +220,8 @@ export function paneStart(
   const { lead, spacing } =
     overlapped === undefined
       ? justified(cfg, free, cfg.gap ?? 0, sizes.length)
-      : { lead: 0, spacing: overlapped };
+      : { lead: 0, spacing: 0 };
   let start = lead;
-  for (let i = 0; i < index; i++) start += (sizes[i] ?? 0) + spacing;
+  for (let i = 0; i < index; i++) start += (sizes[i] ?? 0) + (overlapped?.[i] ?? spacing);
   return start;
 }

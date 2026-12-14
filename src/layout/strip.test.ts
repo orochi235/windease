@@ -171,10 +171,10 @@ describe('stripStrategy — placement.size', () => {
     expect(fakeStore.patchPlacement).toHaveBeenCalledWith('a', { size: { w: 120 } });
   });
 
-  it("never writes a size below the dragged child's own min when siblings crowd it", () => {
+  it('leaves a pane at its existing floor when siblings leave no room to grow', () => {
     // usableMain 200; b and c reserve 90 each, so the sibling ceiling is 20 --
-    // below a's own min of 60. The ceiling must not win: a floors at 60 and the
-    // row overflows instead of writing a size a itself forbids.
+    // below a's own min of 60. The row is already overflowing with a at its
+    // floor, so the drag cannot move the seam.
     const fakeStore = {
       patchPlacement: vi.fn(),
       getNode: vi.fn(() => ({ membership: { placement: { size: { w: 100 } } } })),
@@ -197,8 +197,7 @@ describe('stripStrategy — placement.size', () => {
         { id: 'c', hints: { minSize: { w: 90, h: 0 } } } as never,
       ],
     });
-    const written = fakeStore.patchPlacement.mock.calls[0]?.[1] as { size: { w: number } };
-    expect(written.size.w).toBeGreaterThanOrEqual(60);
+    expect(fakeStore.patchPlacement).not.toHaveBeenCalled();
   });
 });
 

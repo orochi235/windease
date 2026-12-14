@@ -578,9 +578,9 @@ dock: a card at 60% is unreadable, where a tab at 60% is merely narrow.
 
 `peek` is how much of each covered pane stays showing, defaulting to 24px. It
 is the analogue of `squeeze`'s `minSize` floor and it is there for the same
-reason: below it a pane stops being separately clickable. What the floor will
-not absorb is reported as `overflow`, exactly as `squeeze` reports what its
-floors would not. The last pane in the row is never covered, and panes overlap
+reason: below it a pane stops being separately clickable. A pane narrower than
+`peek` stays fully visible. Space beyond the available overlap is reported as
+`overflow`. The last pane in the row is never covered, and panes overlap
 in child order, so paint in that order and the last-painted takes the pointer.
 
 Reach for `overlap` rather than a negative `gap` whenever the count changes. A

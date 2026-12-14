@@ -33,7 +33,10 @@ section below.
 
 - Stepped strips distribute rounding within pane limits and keep a seam's
   grab offset. Overlap mode spends the configured gaps before overlapping
-  panes and reports the full protruding extent.
+  panes and reports the full protruding extent. A narrow pane keeps its full
+  width visible without changing the peek of wider panes.
+- A neighbor seam can hold a resize-locked pane at its current rendered
+  extent while resizing the unlocked panes on either side of the seam.
 - Strip layouts keep turned panes within their slots and leave reveal
   handles reachable in narrow, empty rows.
 - Warp layouts keep sticky seams with their panes, preserve turn and
