@@ -19,6 +19,7 @@ import type {
   LayoutResult,
   LayoutStrategy,
   Overflow,
+  PlacedRect,
   Rect,
   Size,
   StickyInset,
@@ -64,7 +65,9 @@ export interface Pass {
   /** Config keys this pass reads, merged into the composed strategy's spec. */
   configSpec?: ConfigSpec;
   moves: boolean;
-  /** Invert a gesture on a flat rendered affordance using its two frames. */
+  /** A viewport-only transform leaves the scrollable content extent alone. */
+  affectsOverflow?: false;
+  /** Invert a point on a drawn rect using the rect's input and output frames. */
   invertAffordance?(point: Point, original: Rect, shown: Rect): Point;
   apply(result: LayoutResult<string>, args: PassArgs): LayoutResult<string>;
   invert?(point: Point, args: PassArgs): Point;
@@ -124,9 +127,9 @@ export function mergeChannels(
  */
 function mapResult(
   result: LayoutResult<string>,
-  map: (rect: Rect, id: string) => { rect: Rect; channels?: Record<string, number> },
+  map: (rect: PlacedRect, id: string) => { rect: PlacedRect; channels?: Record<string, number> },
 ): LayoutResult<string> {
-  const placements = new Map<string, Rect>();
+  const placements = new Map<string, PlacedRect>();
   const emitted = new Map<string, Record<string, number>>();
   for (const [id, rect] of result.placements) {
     const next = map(rect, id);
@@ -291,6 +294,7 @@ export function tilt(camera: Camera = {}): Pass {
   return {
     name: 'tilt',
     moves: true,
+    affectsOverflow: false,
     configSpec: { tilt: 'number', horizon: 'number', vanishX: 'number' },
     apply(result, args) {
       const lens = lensOf(camera, args);
@@ -304,7 +308,17 @@ export function tilt(camera: Camera = {}): Pass {
         const w = rect.w * near.s;
         const h = rect.h * near.s;
         return {
-          rect: { ...rect, x: near.x, y: near.y - h, z: clamp01(near.d), w, h },
+          rect: {
+            ...rect,
+            x: near.x,
+            y: near.y - h,
+            z: clamp01(near.d),
+            w,
+            h,
+            ...(rect.turn
+              ? { turn: { ...rect.turn, w: rect.turn.w * near.s, h: rect.turn.h * near.s } }
+              : {}),
+          },
           channels: { scale: near.s, keystone: near.s > 0 ? far / near.s : 1 },
         };
       });
@@ -570,10 +584,12 @@ function invertEvent(
   frames?: Rect[],
 ): LayoutEvent {
   const { point, dx, dy, grabOffset } = event.payload;
-  if (!point) return event;
   const at: PassArgs = { ...args, pointer: args.pointer ?? event.layoutPointer };
+  const innerPointer = pointersFor(passes, at.pointer, at)[0];
+  const forwarded = innerPointer ? { ...event, layoutPointer: innerPointer } : event;
+  if (!point) return forwarded;
   const to = invertPoint(passes, point, at, frames);
-  const payload: LayoutEvent['payload'] = { point: to };
+  const payload: LayoutEvent['payload'] = { ...event.payload, point: to };
   if (grabOffset) {
     const center = invertPoint(
       passes,
@@ -593,7 +609,7 @@ function invertEvent(
     if (dx !== undefined || Math.abs(to.x - from.x) > 1e-9) payload.dx = to.x - from.x;
     if (dy !== undefined || Math.abs(to.y - from.y) > 1e-9) payload.dy = to.y - from.y;
   }
-  return { ...event, payload };
+  return { ...forwarded, payload };
 }
 
 const WARPED_AFFORDANCE = Symbol('warpedAffordance');
@@ -678,10 +694,16 @@ export function warp<TState, TMeta = unknown>(
   for (const pass of passes) Object.assign(configSpec, pass.configSpec);
 
   const movesRects = passes.some((pass) => pass.moves === true);
+  const contentPasses = passes.filter((pass) => pass.affectsOverflow !== false);
+  const movesContent = contentPasses.some((pass) => pass.moves);
   const name = `warp(${[strategy.name, ...passes.map((p) => p.name)].join(', ')})`;
   trace('layout', `${name}: composed over ${passes.length} pass(es)`);
 
-  const compose = (input: LayoutInput<TState>, run: RunInner<TState>): LayoutResult<string> => {
+  const compose = (
+    input: LayoutInput<TState>,
+    run: RunInner<TState>,
+    seeFrame?: (placements: ReadonlyMap<string, PlacedRect>) => void,
+  ): LayoutResult<string> => {
     const args: PassArgs = {
       items: input.items,
       container: input.container,
@@ -699,11 +721,14 @@ export function warp<TState, TMeta = unknown>(
         ? { preview: { ...preview, cursor: invertPoint(passes, preview.cursor, args) } }
         : {}),
     });
+    const base = result;
+    seeFrame?.(base.placements);
     const frames = new Map(
       result.affordances.map((a) => [a.id, { original: a, frames: [a.rect] }]),
     );
     passes.forEach((pass, i) => {
       result = pass.apply(result, { ...args, pointer: pointers[i] });
+      seeFrame?.(result.placements);
       for (const affordance of result.affordances)
         frames.get(affordance.id)?.frames.push(affordance.rect);
     });
@@ -718,7 +743,21 @@ export function warp<TState, TMeta = unknown>(
         }),
       };
     }
-    return movesRects ? withDeformedOverflow(result, input.container) : result;
+    if (!movesRects) return result;
+    if (passes.length === contentPasses.length)
+      return withDeformedOverflow(result, input.container);
+    const contentPointers = movesContent ? pointersFor(contentPasses, input.pointer, args) : [];
+    const scrollLayout = movesContent
+      ? withDeformedOverflow(
+          contentPasses.reduce(
+            (layout, pass, i) => pass.apply(layout, { ...args, pointer: contentPointers[i] }),
+            base,
+          ),
+          input.container,
+        )
+      : base;
+    const { overflow: _viewportOverflow, ...viewport } = result;
+    return scrollLayout.overflow ? { ...viewport, overflow: scrollLayout.overflow } : viewport;
   };
 
   const composed: LayoutStrategy<TState, string, TMeta> = {
@@ -755,6 +794,41 @@ export function warp<TState, TMeta = unknown>(
         return float.place({ ...input, at: invertPoint(passes, input.at, args) });
       },
     };
+  const pointOnCell = (point: Point, args: PassArgs): Point => {
+    if (!passes.some((pass) => pass.invertAffordance)) return invertPoint(passes, point, args);
+    const frames: ReadonlyMap<string, PlacedRect>[] = [];
+    const state = (args.state ?? strategy.initialState?.(args.items, args.options)) as TState;
+    const result = compose(
+      {
+        items: args.items,
+        container: args.container,
+        state,
+        options: args.options,
+        pointer: point,
+      },
+      (input) => strategy.layout(input) as LayoutResult<string>,
+      (placements) => frames.push(placements),
+    );
+    let hit: { id: string; z: number } | undefined;
+    for (const [id, rect] of result.placements) {
+      if (
+        point.x >= rect.x &&
+        point.x < rect.x + rect.w &&
+        point.y >= rect.y &&
+        point.y < rect.y + rect.h &&
+        (!hit || rect.z >= hit.z)
+      )
+        hit = { id, z: rect.z };
+    }
+    const hitFrames = hit && frames.map((frame) => frame.get(hit.id));
+    return invertPoint(
+      passes,
+      point,
+      args,
+      hitFrames?.every((rect) => rect !== undefined) ? hitFrames : undefined,
+    );
+  };
+
   Object.assign(
     composed,
     forwardInner<TState, TState>(strategy, {
@@ -768,7 +842,7 @@ export function warp<TState, TMeta = unknown>(
       affordance: (affordance: WarpedAffordance) =>
         affordance[WARPED_AFFORDANCE]?.original ?? affordance,
       point: (p, { items, container, state, options }) =>
-        invertPoint(passes, p, { items, container, state, options, pointer: p }),
+        pointOnCell(p, { items, container, state, options, pointer: p }),
     }),
   );
 
