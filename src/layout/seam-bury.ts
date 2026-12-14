@@ -66,8 +66,8 @@ export function trackBury(input: TrackBuryInput): BuryState {
   const { overshoot, delta } = input;
   // Pinned at both ends is the container being too small for its panes' floors,
   // not a push against one, so no move in either direction is overshoot.
-  const pinned =
-    delta > 0 ? input.atMax && !input.atMin : delta < 0 ? input.atMin && !input.atMax : false;
+  if (input.atMin && input.atMax) return { armed: false, overshoot: 0 };
+  const pinned = delta > 0 ? input.atMax : delta < 0 ? input.atMin : false;
   let next: number;
   if (pinned) {
     next = overshoot + delta;
@@ -138,20 +138,20 @@ const SIZE_KEYS = ['size', 'share'] as const;
 export function captureSeam(store: Store, affordance: Affordance): SeamCapture {
   const out = new Map<NodeId, { size?: unknown; share?: unknown }>();
   const first = affordance.affects?.[0] ?? affordance.childId;
-  const parentId = first ? store.getParent(first as NodeId)?.id : undefined;
+  const parentId = first ? store.getNodeTruth(first as NodeId)?.membership?.parentId : undefined;
   if (!parentId) {
     for (const id of affordance.affects ?? []) {
-      const node = store.getNode(id as NodeId);
+      const node = store.getNodeTruth(id as NodeId);
       if (!node || node.membership) continue;
       out.set(node.id, node.hints?.size === undefined ? {} : { size: node.hints.size });
     }
     return out;
   }
-  for (const child of store.getChildren(parentId)) {
-    const placement = child.membership?.placement ?? {};
+  for (const id of store.getNodeTruth(parentId)?.container?.childOrder ?? []) {
+    const placement = store.getNodeTruth(id)?.membership?.placement ?? {};
     const kept: { size?: unknown; share?: unknown } = {};
     for (const k of SIZE_KEYS) if (k in placement) kept[k] = placement[k];
-    out.set(child.id, kept);
+    out.set(id, kept);
   }
   return out;
 }
@@ -162,8 +162,9 @@ export function captureSeam(store: Store, affordance: Affordance): SeamCapture {
  * victim; `showNode` later returns it at the size it had when the gesture
  * began. Otherwise the victim is unregistered, as `destroyBlockedBy` allowed.
  *
- * Only sizes the gesture changed are written, so a resize-locked pane it never
- * touched is left alone. `write` makes them; a host whose children's placement
+ * With `written`, restore exactly the panes the host resized or handed to a
+ * controller. Older callers without a write set compare against store truth.
+ * `write` makes the placement changes; a host whose children's placement
  * is controlled passes one that hands them over (`ContainerHost.writePlacement`).
  *
  * @group Layout
@@ -175,27 +176,39 @@ export function commitBury(
   before?: SeamCapture,
   write: (id: NodeId, patch: Record<string, unknown>) => void = (id, patch) =>
     store.patchPlacement(id, patch),
+  written?: ReadonlySet<NodeId>,
 ): void {
   if (buryOf(affordance)?.action !== 'hide') {
     trace('store', `bury: ${affordance.id} destroys ${victimId}`);
     store.unregisterNode(victimId);
     return;
   }
-  store.transact(() => {
-    for (const [id, was] of before ?? []) {
-      const node = store.getNode(id);
-      if (node && !node.membership) {
-        store.setHints(id, { size: was.size });
-        continue;
-      }
-      const now = node?.membership?.placement;
-      if (!now) continue;
-      const patch: Record<string, unknown> = {};
-      for (const k of SIZE_KEYS) {
-        if (JSON.stringify(now[k]) !== JSON.stringify(was[k])) patch[k] = was[k];
-      }
-      if (Object.keys(patch).length > 0) write(id, patch);
+  const victim = store.getNodeTruth(victimId);
+  if (victim?.lifecycle.state !== 'visible' || store.isLocked(victimId, 'hide')) return;
+  const hints = new Map<NodeId, unknown>();
+  const placements = new Map<NodeId, Record<string, unknown>>();
+  for (const [id, was] of before ?? []) {
+    if (written && !written.has(id)) continue;
+    const node = store.getNodeTruth(id);
+    if (!node || node.membership?.parentId !== victim.membership?.parentId) continue;
+    if (!node.membership) {
+      if (JSON.stringify(node.hints?.size) !== JSON.stringify(was.size)) hints.set(id, was.size);
+      continue;
     }
+    const patch: Record<string, unknown> = {};
+    for (const k of SIZE_KEYS) {
+      if (written || JSON.stringify(node.membership.placement[k]) !== JSON.stringify(was[k])) {
+        patch[k] = was[k];
+      }
+    }
+    if (Object.keys(patch).length > 0) placements.set(id, patch);
+  }
+  for (const id of [...hints.keys(), ...placements.keys()]) {
+    if (store.isLocked(id, 'resize')) return;
+  }
+  store.transact(() => {
+    for (const [id, size] of hints) store.setHints(id, { size });
+    for (const [id, patch] of placements) write(id, patch);
     trace('store', `bury: ${affordance.id} hides ${victimId}`);
     store.hideNode(victimId);
   }, 'seam-hide');

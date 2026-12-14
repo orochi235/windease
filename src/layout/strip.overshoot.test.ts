@@ -98,8 +98,7 @@ describe('strip overshoot declaration', () => {
 const ROOT = asNodeId('root');
 
 /** Three panes in a 600px neighbor strip: a sidebar at 200, the rest filling. */
-function seed(overshoot: 'destroy' | 'hide') {
-  const store = new Store();
+function seed(overshoot: 'destroy' | 'hide', store = new Store()) {
   store.registerNode(
     createNode({
       id: ROOT,
@@ -181,6 +180,53 @@ describe('commitBury', () => {
     commitBury(store, aff, asNodeId('side'));
     store.showNode(asNodeId('side'));
     expect(widths(store).side).toBe(80);
+  });
+
+  it('restores live sizes when publication is delayed', () => {
+    const store = seed('hide', new Store({ throttle: { notifyMs: 32 } }));
+    const side = asNodeId('side');
+    store.flushNow();
+    const aff = seamAfter(store, 'side');
+    const before = captureSeam(store, aff);
+
+    store.patchPlacement(side, { size: { w: 80 } });
+    expect(store.getNode(side)?.membership?.placement.size).toEqual({ w: 200 });
+    expect(store.getNodeTruth(side)?.membership?.placement.size).toEqual({ w: 80 });
+
+    commitBury(store, aff, side, before);
+    expect(store.getNodeTruth(side)?.membership?.placement.size).toEqual({ w: 200 });
+    expect(store.getNodeTruth(side)?.lifecycle.state).toBe('hidden');
+  });
+
+  it('leaves every pane alone when a later restoration is locked', () => {
+    const store = seed('hide');
+    const side = asNodeId('side');
+    const panel = asNodeId('panel');
+    const aff = seamAfter(store, 'side');
+    const before = captureSeam(store, aff);
+    store.patchPlacement(side, { size: { w: 80 } });
+    store.patchPlacement(panel, { size: { w: 280 } });
+    store.setLock(panel, { resize: true });
+
+    commitBury(store, aff, side, before);
+    expect(store.getPlacement(side)?.size).toEqual({ w: 80 });
+    expect(store.getPlacement(panel)?.size).toEqual({ w: 280 });
+    expect(store.getNode(side)?.lifecycle.state).toBe('visible');
+  });
+
+  it('leaves an independently edited hidden sibling alone', () => {
+    const store = seed('hide');
+    const side = asNodeId('side');
+    const panel = asNodeId('panel');
+    store.hideNode(panel);
+    const aff = seamAfter(store, 'side');
+    const before = captureSeam(store, aff);
+    store.patchPlacement(side, { size: { w: 80 } });
+    store.patchPlacement(panel, { size: { w: 400 } });
+
+    commitBury(store, aff, side, before, undefined, new Set([side]));
+    expect(store.getPlacement(side)?.size).toEqual({ w: 200 });
+    expect(store.getPlacement(panel)?.size).toEqual({ w: 400 });
   });
 
   it('is one transaction', () => {
