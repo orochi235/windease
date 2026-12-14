@@ -24,7 +24,7 @@ export function createIdMaker(store: Store, prefix: string): () => NodeId {
     do {
       seq += 1;
       candidate = `${prefix}-${seq}` as NodeId;
-    } while (store.getNode(candidate) !== undefined);
+    } while (store.getNodeTruth(candidate) !== undefined);
     return candidate;
   };
 }
@@ -84,12 +84,11 @@ export function commitDrop(
     const { cell } = hover.intent;
     const targetId = hover.targetId;
     try {
-      // The move releases any cell the child held, and the patch names the
-      // new one.
-      if (store.getNode(draggingId)?.membership?.parentId !== targetId) {
-        store.moveNode(draggingId, targetId);
+      if (store.getNodeTruth(draggingId)?.membership?.parentId === targetId) {
+        store.patchPlacement(draggingId, { cell });
+      } else {
+        store.moveNode(draggingId, targetId, undefined, { arrivalPlacement: { cell } });
       }
-      store.patchPlacement(draggingId, { cell });
       trace('dnd', `drop: ${draggingId} → ${targetId} cell ${cell.col},${cell.row}`);
     } catch (err) {
       trace('dnd', `drop failed: ${(err as Error).message}`);

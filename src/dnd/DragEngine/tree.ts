@@ -10,10 +10,10 @@ import type { DropWorld } from './types.js';
 
 /** Whether `id` sits anywhere under `ancestor`. */
 export function isWithin(world: DropWorld, id: NodeId, ancestor: NodeId): boolean {
-  let cursor = world.store.getNode(id)?.membership?.parentId;
+  let cursor = world.store.getNodeTruth(id)?.membership?.parentId;
   while (cursor !== undefined) {
     if (cursor === ancestor) return true;
-    cursor = world.store.getNode(cursor)?.membership?.parentId;
+    cursor = world.store.getNodeTruth(cursor)?.membership?.parentId;
   }
   return false;
 }
@@ -30,23 +30,25 @@ export function tearStrategyFor(
 ): LayoutStrategy<unknown, string, unknown> | undefined {
   const { store, getStrategy } = world;
   if (draggingId === undefined || !getStrategy) return undefined;
-  const stackId = store.getNode(draggingId)?.membership?.parentId;
+  const stackId = store.getNodeTruth(draggingId)?.membership?.parentId;
   if (stackId === undefined || stackId === targetId) return undefined;
-  const config = store.getNode(stackId)?.container?.config as { tear?: unknown } | undefined;
+  const config = store.getNodeTruth(stackId)?.container?.config as { tear?: unknown } | undefined;
   if (config?.tear !== 'float') return undefined;
   if (floatAncestor(store, getStrategy, stackId) !== targetId) return undefined;
-  const strategyId = store.getNode(targetId)?.container?.strategyId;
+  const strategyId = store.getNodeTruth(targetId)?.container?.strategyId;
   return strategyId ? getStrategy(strategyId) : undefined;
 }
 
 /** The strategy of the source's floating parent, when this drop docks it
  *  into a stack whose config sets `tear`. */
 export function dockingFromFor(
-  world: DropWorld,
+  world: Pick<DropWorld, 'store' | 'getStrategy'>,
   draggingId: NodeId,
   targetId: NodeId,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
-  const config = world.store.getNode(targetId)?.container?.config as { tear?: unknown } | undefined;
+  const config = world.store.getNodeTruth(targetId)?.container?.config as
+    | { tear?: unknown }
+    | undefined;
   return config?.tear === 'float' ? sourceFloatStrategy(world, draggingId, targetId) : undefined;
 }
 
@@ -72,9 +74,9 @@ export function wraps(world: Pick<DropWorld, 'store'>, intent: DropIntent): bool
   if (intent.kind === 'insert' || intent.kind === 'cell') return false;
   if (intent.kind === 'split') return true;
   const { store } = world;
-  const parentId = store.getNode(intent.ontoId as NodeId)?.membership?.parentId;
+  const parentId = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
   const strategyId =
-    parentId === undefined ? undefined : store.getNode(parentId)?.container?.strategyId;
+    parentId === undefined ? undefined : store.getNodeTruth(parentId)?.container?.strategyId;
   return strategyId !== STACK_STRATEGY_ID;
 }
 
@@ -92,7 +94,7 @@ export function landingIndexFor(
   seam: number,
 ): number {
   const { store } = world;
-  const order = store.getNode(targetId)?.container?.childOrder;
+  const order = store.getNodeTruth(targetId)?.container?.childOrder;
   if (dragging === undefined || !order) return seam;
   const pinnedIndexOf = (id: NodeId) => store.getPinnedIndex(id);
   if (!order.some((id) => id !== dragging && pinnedIndexOf(id) !== null)) return seam;
@@ -111,7 +113,7 @@ export function landingIndexFor(
 /** Where in `targetId`'s `childOrder` a drop at `seam` inserts. The one
  *  translation every insert commit goes through. */
 export function orderIndexFor(
-  world: DropWorld,
+  world: Pick<DropWorld, 'store'>,
   dragging: NodeId | undefined,
   targetId: NodeId,
   seam: number | undefined,

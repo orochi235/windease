@@ -21,6 +21,7 @@ import { assertMoveUnlocked } from './move/move-node.js';
 import { type MutateOptions, SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from './options.js';
 import { changePin } from './pins.js';
 import { getPinnedIndex } from './reads.js';
+import type { Store } from './store.js';
 
 /** What `stackNodes` and `splitInto` both check and read before they wrap
  *  `ontoId`: the two nodes, their memberships, and the parent the wrapper joins. */
@@ -237,23 +238,35 @@ function assertWrapKeepsTarget(
   ontoId: NodeId,
   operation: string,
 ): void {
-  if (!isDescendantOf(c, sourceId, ontoId)) return;
-  const from = c.nodes.get(fromId);
-  const container = from?.container;
-  if (!container || !from.membership || c.store.isLocked(fromId, 'destroy')) return;
-  const prunes = container.autoPrune && container.childOrder.length === 1;
-  const dissolves =
-    container.autoUnsplit &&
-    container.childOrder.length === 2 &&
-    !c.store.isLocked(fromId, 'dragOut') &&
-    (fromId === ontoId || !c.store.isLocked(from.membership.parentId, 'arrange'));
-  if (prunes || dissolves) {
+  if (!wrapKeepsTarget(c.store, sourceId, ontoId)) {
     throw new InvariantViolationError(
       'wrap-coalesces-source-parent',
       `${operation}: moving ${sourceId} would dissolve ${fromId} inside ${ontoId}`,
       { sourceId, ontoId, fromParentId: fromId },
     );
   }
+}
+
+/** Whether wrapping onto an ancestor keeps the source container intact. */
+export function wrapKeepsTarget(store: Store, sourceId: NodeId, ontoId: NodeId): boolean {
+  const fromId = store.getNodeTruth(sourceId)?.membership?.parentId;
+  if (fromId === undefined) return true;
+  let cursor: NodeId | undefined = fromId;
+  while (cursor !== undefined && cursor !== ontoId) {
+    cursor = store.getNodeTruth(cursor)?.membership?.parentId;
+  }
+  if (cursor === undefined) return true;
+
+  const from = store.getNodeTruth(fromId);
+  const container = from?.container;
+  if (!container || !from.membership || store.isLocked(fromId, 'destroy')) return true;
+  const prunes = container.autoPrune && container.childOrder.length === 1;
+  const dissolves =
+    container.autoUnsplit &&
+    container.childOrder.length === 2 &&
+    !store.isLocked(fromId, 'dragOut') &&
+    (fromId === ontoId || !store.isLocked(from.membership.parentId, 'arrange'));
+  return !prunes && !dissolves;
 }
 
 /** Insert the wrapper after both panes have left their old slots. This

@@ -177,12 +177,13 @@ export class DragController {
     this.elements.set(id, layers);
     const off = this.engine.addDropTarget(id, {
       bounds: () => targetBounds(el, options?.scrollEl),
+      frame: () => rectOf(el),
       scale: () => elementScale(el),
       depth: () => ancestorDepth(el),
       ...(options?.acceptPolicy ? { acceptPolicy: options.acceptPolicy } : {}),
       ...(options?.getInsertionIndex ? { getInsertionIndex: options.getInsertionIndex } : {}),
       ...(options?.getDropIntent ? { getDropIntent: options.getDropIntent } : {}),
-      ...(options?.splits ? { splits: true } : {}),
+      ...(options?.splits !== undefined ? { splits: options.splits } : {}),
       ...(options?.cedes ? { cedes: options.cedes } : {}),
       ...(options?.scrollEl
         ? {

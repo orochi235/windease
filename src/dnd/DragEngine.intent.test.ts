@@ -6,8 +6,7 @@ import type { DropIntent } from './dropIntent.js';
 const SQUARE: Rect = { x: 0, y: 0, z: 0, w: 100, h: 100 };
 
 /** strip zone `z` holding panels `a`, `b`, plus a loose panel `p` in `other`. */
-function buildStore(): Store {
-  const s = new Store();
+function buildStore(s = new Store()): Store {
   for (const z of ['z', 'other']) {
     s.registerNode(
       createNode({ kind: 'zone', container: { strategyId: 'strip', config: {} }, id: asNodeId(z) }),
@@ -96,6 +95,45 @@ describe('DragEngine — drop intent', () => {
     expect(order(s, 'z')).toEqual([asNodeId('a'), asNodeId('s1')]);
     expect(order(s, 's1')).toEqual([asNodeId('b'), asNodeId('p')]);
   });
+
+  it('skips a generated group ID held by an unpublished registration', () => {
+    const s = buildStore(new Store({ throttle: { notifyMs: 1000 } }));
+    s.flushNow();
+    s.registerNode(createNode({ id: asNodeId('stack-1') }));
+    expect(s.getNode(asNodeId('stack-1'))).toBeUndefined();
+    const e = new DragEngine(s);
+    e.addDropTarget(asNodeId('z'), target({ kind: 'stack', ontoId: 'b' }));
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    e.drop();
+    expect(s.getNodeTruth(asNodeId('p'))?.membership?.parentId).toBe('stack-2');
+  });
+
+  it.each(['stack', 'split'] as const)(
+    'refuses a %s whose source ancestor would coalesce',
+    (kind) => {
+      const s = buildStore();
+      const parent = asNodeId('prunable');
+      s.registerNode(
+        createNode({
+          id: parent,
+          parentId: asNodeId('z'),
+          container: { strategyId: 'stack', config: {}, autoPrune: true },
+        }),
+      );
+      s.showNode(parent);
+      s.moveNode(asNodeId('a'), parent);
+      const intent: DropIntent =
+        kind === 'stack'
+          ? { kind, ontoId: parent }
+          : { kind, ontoId: parent, axis: 'x', edge: 'end' };
+      const e = engineWith(s);
+      e.addDropTarget(asNodeId('z'), target(intent));
+      e.tryBegin(asNodeId('a'));
+      e.updateHoverByPoint(50, 50);
+      expect(e.state()?.hover?.accepted).toBe(false);
+    },
+  );
 
   it('refuses to stack a node onto itself', () => {
     const s = buildStore();

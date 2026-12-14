@@ -1,61 +1,70 @@
 import { placementOf } from '../../../layout/placement-of.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
+import type { Size } from '../../../layout-types.js';
 import type { NodeId } from '../../../node.js';
-import { containerStateFor } from '../../../tear.js';
-import type { DropIntent } from '../../dropIntent.js';
-import { tearStrategyFor, wraps } from '../tree.js';
-import type { AcceptItem, DropWorld } from '../types.js';
+import { placeRespectingPins } from '../../../pinning.js';
+import { orderIndexFor, wraps } from '../tree.js';
+import type { AcceptItem, DropCandidate, DropWorld } from '../types.js';
 
-/** The children `targetId` would hold after the drop, as layout sees them:
- *  spans and placement carried, the source appended if it is new here. A
- *  torn-out source carries the placement its float would write, so a
- *  strategy that tiles some children does not count it among them. A drop
- *  that wraps the onto-child leaves the source out: it lands in the new
- *  group, which takes the onto-child's slot and placement. */
+export interface PlacementProjection {
+  patch: Record<string, unknown>;
+  preferredSize?: Size | null;
+}
+
+/** The visible children in the order and placement the committed drop would use. */
 export function prospectiveItems(
-  world: Pick<DropWorld, 'store' | 'getStrategy'>,
+  world: Pick<DropWorld, 'store'>,
   targetId: NodeId,
   draggingId: NodeId,
-  tear = false,
-  intent?: DropIntent,
+  drop?: DropCandidate,
+  projection?: PlacementProjection,
 ): AcceptItem[] {
   const { store } = world;
-  const items: AcceptItem[] = [];
+  const order = store.getChildren(targetId).map((child) => child.id);
+  const intent = drop?.intent;
   const wrap = intent !== undefined && wraps(world, intent);
-  let alreadyChild = wrap;
-  for (const child of store.getChildren(targetId)) {
-    if (child.id === draggingId) {
-      if (wrap) continue;
-      alreadyChild = true;
+  const currentIndex = order.indexOf(draggingId);
+  if (currentIndex !== -1) order.splice(currentIndex, 1);
+  let projected = order;
+  if (!wrap) {
+    const requested =
+      intent?.kind === 'cell' && currentIndex !== -1
+        ? currentIndex
+        : orderIndexFor(world, draggingId, targetId, drop?.asked);
+    const at = Math.min(Math.max(requested ?? order.length, 0), order.length);
+    order.splice(at, 0, draggingId);
+    if (intent?.kind !== 'cell' || currentIndex === -1) {
+      projected = placeRespectingPins(order, draggingId, at, (id) => store.getPinnedIndex(id));
     }
-    if (child.lifecycle.state !== 'visible') continue;
-    const item = nodeToLayoutItem(child) as AcceptItem;
-    if (child.id === draggingId && intent?.kind === 'cell') {
-      item.placement = { ...placementOf(item), cell: intent.cell };
-      item.meta = item.placement;
-    }
-    items.push(item);
   }
-  if (!alreadyChild) {
-    const source = store.getNode(draggingId);
-    const item = (source ? nodeToLayoutItem(source) : { id: draggingId }) as AcceptItem;
-    if (intent?.kind === 'cell') {
-      item.placement = { ...placementOf(item), cell: intent.cell };
-      item.meta = item.placement;
-    } else if (item.placement?.cell !== undefined) {
-      delete item.placement.cell;
-    }
-    const strategy = tear ? tearStrategyFor(world, draggingId, targetId) : undefined;
-    if (strategy?.float) {
-      const options = (store.getNode(targetId)?.container?.config ?? {}) as Record<string, unknown>;
-      const { placement } = strategy.float.place({
-        id: draggingId,
-        at: { x: 0, y: 0 },
-        state: containerStateFor(store, targetId, strategy),
-        options,
-      });
-      item.placement = { ...placementOf(item), ...placement };
-      item.meta = item.placement;
+
+  const items: AcceptItem[] = [];
+  for (const id of projected) {
+    const child = store.getNodeTruth(id);
+    if (child?.lifecycle.state !== 'visible') continue;
+    const item = nodeToLayoutItem(child) as AcceptItem;
+    if (id === draggingId) {
+      const placement = { ...placementOf(item) };
+      // Ordinary flow moves release the old grid cell, even in the same parent.
+      delete placement.cell;
+      if (intent?.kind === 'cell') placement.cell = intent.cell;
+      for (const [key, value] of Object.entries(projection?.patch ?? {})) {
+        if (value === undefined) delete placement[key];
+        else placement[key] = value;
+      }
+      if (Object.keys(placement).length > 0) {
+        item.placement = placement;
+        item.meta = placement;
+      } else {
+        delete item.placement;
+        delete item.meta;
+      }
+      if (projection?.preferredSize === null) {
+        delete item.hints?.preferredSize;
+        if (item.hints && Object.keys(item.hints).length === 0) delete item.hints;
+      } else if (projection?.preferredSize) {
+        item.hints = { ...item.hints, preferredSize: projection.preferredSize };
+      }
     }
     items.push(item);
   }

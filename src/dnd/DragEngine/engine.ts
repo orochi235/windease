@@ -5,7 +5,6 @@ import type { NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
 import { trace } from '../../trace.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
-import type { DropIntent } from '../dropIntent.js';
 import { checkAccept } from './accept/check.js';
 import { commitDrop, createIdMaker, type GroupMakers } from './commit/drop.js';
 import { sameCandidate, traceHover, withHover } from './hover.js';
@@ -172,7 +171,7 @@ export class DragEngine {
             : this.store.isLocked(parentId, 'dragOut')
               ? 'parent lock.dragOut'
               : null,
-      permits: (c) => this.checkAccept(c.targetId, c.intent, c.tear === true),
+      permits: (c) => this.checkAccept(c),
       commit: (c) => this.commitDrop(c),
       undo: {
         transact: (fn, label) => this.store.transact(fn, label),
@@ -190,7 +189,10 @@ export class DragEngine {
     this.inFlight = {
       ids: [sourceId],
       accepts: (targetId) =>
-        this.checkAccept(targetId, undefined, this.tearStrategy(targetId) !== undefined),
+        this.checkAccept({
+          targetId,
+          ...(this.tearStrategy(targetId) ? { tear: true } : {}),
+        }),
     };
     trace(
       'dnd',
@@ -260,8 +262,8 @@ export class DragEngine {
     return tearStrategyFor(this.world, this.active?.draggingId, targetId);
   }
 
-  private checkAccept(targetId: NodeId, intent?: DropIntent, tear = false): boolean {
-    return checkAccept(this.world, this.active?.draggingId, targetId, intent, tear);
+  private checkAccept(drop: DropCandidate): boolean {
+    return checkAccept(this.world, this.active?.draggingId, drop);
   }
 
   private setHover(hover: NonNullable<DragState['hover']> | null, cursor: Point): void {

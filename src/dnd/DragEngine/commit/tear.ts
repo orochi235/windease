@@ -1,11 +1,11 @@
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { Size } from '../../../layout-types.js';
 import type { NodeId } from '../../../node.js';
-import { containerStateFor, floatNode } from '../../../tear.js';
+import { containerStateFor, type FloatInput, floatNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { toLayoutDelta, toLocalPoint } from '../../../view.js';
 import { sourceFloatStrategy, tearStrategyFor } from '../tree.js';
-import type { DropWorld, Point } from '../types.js';
+import type { DropTarget, DropWorld, Point } from '../types.js';
 
 /** Float the source in `targetId` with its top-left corner at the cursor. */
 export function dropTear(
@@ -15,30 +15,45 @@ export function dropTear(
   cursor: Point,
 ): void {
   const strategy = tearStrategyFor(world, draggingId, targetId);
-  const target = world.dropTargets.get(targetId);
-  const box = target?.bounds();
-  if (!strategy || !box) {
+  const input = tearInputAt(world, draggingId, targetId, cursor);
+  if (!strategy || !input) {
     trace('dnd', `drop failed: tear into ${targetId} lost its strategy or bounds`);
     return;
   }
-  const scale = target?.scale?.();
-  const at = scale
-    ? toLocalPoint(cursor, box, scale)
-    : { x: cursor.x - box.x, y: cursor.y - box.y };
-  const size = tornSize(world, draggingId);
+  const { at } = input;
   try {
-    const extent = scale ? toLayoutDelta(box.w, box.h, scale) : { dx: box.w, dy: box.h };
-    const from = sourceFloatStrategy(world, draggingId, targetId);
-    floatNode(world.store, strategy, draggingId, targetId, {
-      at,
-      container: { w: extent.dx, h: extent.dy },
-      ...(size ? { size } : {}),
-      ...(from ? { from } : {}),
-    });
+    floatNode(world.store, strategy, draggingId, targetId, input);
     trace('dnd', `drop: tear ${draggingId} → ${targetId} at (${at.x}, ${at.y})`);
   } catch (err) {
     trace('dnd', `drop failed: ${(err as Error).message}`);
   }
+}
+
+/** Geometry and sizing shared by the hover projection and the committed tear. */
+export function tearInputAt(
+  world: DropWorld,
+  draggingId: NodeId,
+  targetId: NodeId,
+  cursor?: Point,
+): FloatInput | undefined {
+  if (!cursor) return { at: { x: 0, y: 0 } };
+  const frame = layoutFrame(world.dropTargets.get(targetId));
+  if (!frame) return undefined;
+  const { box, scale, container } = frame;
+  const at = scale
+    ? toLocalPoint(cursor, box, scale)
+    : { x: cursor.x - box.x, y: cursor.y - box.y };
+  const size = tornSize(world, draggingId);
+  const from = sourceFloatStrategy(world, draggingId, targetId);
+  return { at, container, ...(size ? { size } : {}), ...(from ? { from } : {}) };
+}
+
+function layoutFrame(target: DropTarget | undefined) {
+  const box = target?.frame?.() ?? target?.bounds();
+  if (!box) return undefined;
+  const scale = target?.scale?.();
+  const extent = scale ? toLayoutDelta(box.w, box.h, scale) : { dx: box.w, dy: box.h };
+  return { box, scale, container: { w: extent.dx, h: extent.dy } };
 }
 
 /**
@@ -48,27 +63,24 @@ export function dropTear(
  */
 function tornSize(world: DropWorld, draggingId: NodeId): Size | undefined {
   const { store } = world;
-  const stackId = store.getNode(draggingId)?.membership?.parentId;
-  const container = stackId === undefined ? undefined : store.getNode(stackId)?.container;
+  const stackId = store.getNodeTruth(draggingId)?.membership?.parentId;
+  const container = stackId === undefined ? undefined : store.getNodeTruth(stackId)?.container;
   if (stackId === undefined || !container) return undefined;
   const config = (container.config ?? {}) as Record<string, unknown>;
   const fixed = config.tearSize as Partial<Size> | undefined;
   if (typeof fixed?.w === 'number' && typeof fixed.h === 'number' && fixed.w > 0 && fixed.h > 0) {
     return { w: fixed.w, h: fixed.h };
   }
-  const target = world.dropTargets.get(stackId);
-  const box = target?.bounds();
+  const frame = layoutFrame(world.dropTargets.get(stackId));
   const strategy = world.getStrategy?.(container.strategyId);
-  if (!box || !strategy) return undefined;
-  const scale = target?.scale?.();
-  const extent = scale ? toLayoutDelta(box.w, box.h, scale) : { dx: box.w, dy: box.h };
+  if (!frame || !strategy) return undefined;
   const items = store
     .getChildren(stackId)
     .filter((c) => c.lifecycle.state === 'visible')
     .map(nodeToLayoutItem);
   const { placements } = strategy.layout({
     items,
-    container: { w: extent.dx, h: extent.dy },
+    container: frame.container,
     state: containerStateFor(store, stackId, strategy),
     options: config,
   });

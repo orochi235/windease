@@ -22,6 +22,7 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
     }
     const keys = [
       'bounds',
+      'frame',
       'scale',
       'depth',
       'acceptPolicy',
@@ -99,7 +100,8 @@ export function candidateFor(
   target: DropTarget | undefined,
   point: Point,
 ): DropCandidate {
-  if (tearStrategyFor(world, draggingId, hit.id)) return { targetId: hit.id, tear: true };
+  if (tearStrategyFor(world, draggingId, hit.id))
+    return { targetId: hit.id, tear: true, cursor: point };
   const intent = hit.ceded ?? target?.getDropIntent?.(point);
   // An intent that names a seam is the authority on the index too, so the
   // two answers cannot disagree about where the drop lands.
