@@ -30,6 +30,52 @@ function seeded(): { s: Store; z: NodeId; a: NodeId; b: NodeId; c: NodeId } {
 const order = (s: Store, parent: NodeId) => s.getContainerView(parent)?.childOrder ?? [];
 
 describe('Store.stackNodes', () => {
+  it('refuses to stack into the previous parent when the target tab moves during begin', () => {
+    const { s, z, a, b, c } = seeded();
+    const first = id('first');
+    const next = id('next');
+    s.stackNodes(a, b, { id: first });
+    s.registerNode(
+      createNode({ id: next, parentId: z, container: { strategyId: 'stack', config: {} } }),
+    );
+    s.setLock(first, { destroy: true });
+    s.events.on('transaction.begin', ({ label }) => {
+      if (label === 'stackNodes') s.moveNode(b, next);
+    });
+
+    expect(() => s.stackNodes(c, b, { id: id('unused') })).toThrow(InvariantViolationError);
+    expect(order(s, first)).toEqual([a]);
+    expect(order(s, next)).toEqual([b]);
+    expect(s.getNodeTruth(c)?.membership?.parentId).toBe(z);
+  });
+
+  it('promotes a pane into its destroy-locked stack under lock suspension', () => {
+    const { s, z, a } = seeded();
+    const stack = id('stack');
+    const group = id('group');
+    s.registerNode(
+      createNode({
+        id: stack,
+        parentId: z,
+        lock: { destroy: true },
+        container: { strategyId: 'stack', config: {}, autoUnsplit: true },
+      }),
+    );
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: stack,
+        container: { strategyId: 'strip', config: {}, autoPrune: true },
+      }),
+    );
+    s.moveNode(a, group);
+
+    s.withLocksSuspended(() => s.stackNodes(a, group, { id: id('unused') }));
+
+    expect(order(s, stack)).toEqual([a]);
+    expect(s.getNodeTruth(group)).toBeUndefined();
+  });
+
   it('keeps the zoomed slot when a strip child is wrapped into a stack', () => {
     const { s, z, a, b } = seeded();
     const wrapper = id('stack');

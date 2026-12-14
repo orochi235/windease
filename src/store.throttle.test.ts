@@ -57,6 +57,26 @@ describe('Store construction', () => {
 });
 
 describe('Store published projection', () => {
+  it.each([false, true])(
+    'does not notify again for a subscriber flush (throttle: %s)',
+    (throttle) => {
+      const store = new Store(
+        throttle ? { throttle: { notifyMs: 32 }, clock: new FakeClock() } : {},
+      );
+      const seen: string[] = [];
+      store.subscribe(() => {
+        seen.push('reader');
+        if (seen.length === 1) store.flushNow();
+      });
+      store.subscribe(() => seen.push('peer'));
+
+      store.registerNode(zone('z'));
+      store.flushNow();
+
+      expect(seen).toEqual(['reader', 'peer']);
+    },
+  );
+
   it('withholds a registration until the notify window elapses', () => {
     const clock = new FakeClock();
     const store = new Store({ throttle: { notifyMs: 32 }, clock });

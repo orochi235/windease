@@ -1,6 +1,6 @@
 import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
-import { replaceNode, requireNode, type StoreCore, scheduleNotify } from './core.js';
+import { requireNode, type StoreCore, scheduleNotify } from './core.js';
 import type { Ease, TurnOptions } from './options.js';
 
 export interface PendingTurn {
@@ -44,7 +44,9 @@ export function turnTo(c: StoreCore, id: NodeId, deg: number, opts: TurnOptions 
 
 export function tick(c: StoreCore, now: number): boolean {
   if (!Number.isFinite(now)) return c.turning.size > 0;
+  const generation = ++c.turnTickGeneration;
   for (const [id, t] of [...c.turning]) {
+    if (generation !== c.turnTickGeneration) break;
     if (c.turning.get(id) !== t) continue;
     // The first tick establishes the epoch, so a turn registered between
     // frames still gets its whole duration.
@@ -55,32 +57,50 @@ export function tick(c: StoreCore, now: number): boolean {
       commitTurn(c, id, t, t.to);
       continue;
     }
-    const p = Math.max(0, elapsed / t.ms);
-    const angle = t.from + (t.to - t.from) * t.ease(p);
-    if (c.turning.get(id) !== t || t.elapsed !== elapsed) continue;
+    if (elapsed === 0) continue;
+    let angle: number;
+    try {
+      angle = t.from + (t.to - t.from) * t.ease(elapsed / t.ms);
+    } catch (error) {
+      trace('store', `turn: ${id} stopped because its easing callback threw`, error);
+      if (generation === c.turnTickGeneration && c.turning.get(id) === t) {
+        commitTurn(c, id, t, c.nodes.get(id)?.hints?.turn);
+      }
+      continue;
+    }
+    if (generation !== c.turnTickGeneration || c.turning.get(id) !== t) continue;
     if (angle === 0 && t.from === 0 && c.nodes.get(id)?.hints?.turn === undefined) continue;
-    writeTurnFrame(c, id, angle);
+    if (setTurnAngle(c, id, angle)) publishTurnFrame(c, id);
   }
   return c.turning.size > 0;
 }
 
-function writeTurnFrame(c: StoreCore, id: NodeId, angle: number): void {
-  if (c.nodes.get(id)?.hints?.turn === angle) return;
-  replaceNode(c, id, (node) => ({ ...node, hints: { ...node.hints, turn: angle } }));
+function setTurnAngle(c: StoreCore, id: NodeId, angle: number): boolean {
+  const node = c.nodes.get(id);
+  if (!node || node.hints?.turn === angle) return false;
+  c.nodes.set(id, { ...node, hints: { ...node.hints, turn: angle } });
+  return true;
+}
+
+function publishTurnFrame(c: StoreCore, id: NodeId): void {
+  c.publisher.markDirty(id);
   scheduleNotify(c);
 }
 
-function commitTurn(c: StoreCore, id: NodeId, turn: PendingTurn, angle: number): void {
+function commitTurn(c: StoreCore, id: NodeId, turn: PendingTurn, angle: number | undefined): void {
   const commit = () => {
     if (c.turning.get(id) !== turn) return;
     c.turning.delete(id);
-    writeTurnFrame(c, id, angle);
+    const changed = angle !== undefined && setTurnAngle(c, id, angle);
     if (turn.committed !== angle) {
       c.store.events.emit('node.hintsChanged', {
         id,
         changes: { turn: { from: turn.committed, to: angle } },
       });
     }
+    // A pending listener may write a newer hint. Publish after observers have
+    // seen this commit so its event always precedes any such update.
+    if (changed) publishTurnFrame(c, id);
   };
   if (turn.committed === angle) commit();
   else c.store.transact(commit, 'turn');

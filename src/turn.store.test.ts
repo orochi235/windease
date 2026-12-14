@@ -9,6 +9,7 @@ import {
   Store,
   serialize,
 } from './index.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 const ID = asNodeId('card');
 
@@ -85,6 +86,79 @@ describe('turnTo', () => {
   it('moves nothing until something ticks', () => {
     store.turnTo(ID, 90, { ms: 180 });
     expect(turnOf(store)).toBeUndefined();
+  });
+
+  it('keeps a retargeted angle on the first frame of an unanchored easing curve', () => {
+    store.turnTo(ID, 90, { ms: 100, ease: (t) => t });
+    store.tick(0);
+    store.tick(50);
+
+    store.turnTo(ID, 0, { ms: 100, ease: (t) => 2 ** (10 * (t - 1)) });
+    store.tick(60);
+    expect(turnOf(store)).toBe(45);
+    store.tick(110);
+    expect(turnOf(store)).toBeLessThan(45);
+  });
+
+  it('settles a throwing turn at its last angle and keeps the other turns running', () => {
+    const other = asNodeId('other');
+    store.registerNode(createNode({ id: other, kind: 'card' }));
+    store.turnTo(ID, 90, {
+      ms: 100,
+      ease(t) {
+        if (t > 0.4) throw new Error('easing unavailable');
+        return t;
+      },
+    });
+    store.turnTo(other, 100, { ms: 100, ease: (t) => t });
+    store.tick(0);
+    store.tick(25);
+
+    expect(store.tick(50)).toBe(true);
+    expect(turnOf(store)).toBe(22.5);
+    expect(store.getNode(other)?.hints?.turn).toBe(50);
+    expect(store.tick(100)).toBe(false);
+    expect(turnOf(store)).toBe(22.5);
+    expect(store.getNode(other)?.hints?.turn).toBe(100);
+  });
+
+  it('keeps the latest tick baseline after a completion listener advances a turn', () => {
+    const other = asNodeId('other');
+    store.registerNode(createNode({ id: other, kind: 'card' }));
+    store.turnTo(ID, 90, { ms: 100, ease: (t) => t });
+    store.turnTo(other, 400, { ms: 400, ease: (t) => t });
+    store.events.on('node.hintsChanged', ({ id }) => {
+      if (id === ID) store.tick(200);
+    });
+    store.tick(0);
+    store.tick(100);
+    expect(store.getNode(other)?.hints?.turn).toBe(200);
+
+    store.tick(210);
+    expect(store.getNode(other)?.hints?.turn).toBe(210);
+  });
+
+  it('commits the final angle before a pending observer overwrites it', () => {
+    const throttled = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    throttled.registerNode(createNode({ id: ID, kind: 'card', hints: { turn: 0 } }));
+    throttled.flushNow();
+    throttled.turnTo(ID, 90, { ms: 100, ease: (t) => t });
+    throttled.tick(0);
+    throttled.tick(50);
+    throttled.flushNow();
+
+    const changed = vi.fn();
+    throttled.events.on('node.hintsChanged', changed);
+    throttled.events.on('throttle.pending', ({ id }) => {
+      if (id === ID) throttled.setHints(ID, { turn: 45 });
+    });
+    throttled.tick(100);
+
+    expect(changed.mock.calls).toEqual([
+      [{ id: ID, changes: { turn: { from: 0, to: 90 } } }],
+      [{ id: ID, changes: { turn: { from: 90, to: 45 } } }],
+    ]);
+    expect(throttled.getNodeTruth(ID)?.hints?.turn).toBe(45);
   });
 
   it('gives a turn its whole duration however late the first tick is', () => {

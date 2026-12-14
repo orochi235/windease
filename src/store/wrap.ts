@@ -27,6 +27,7 @@ import {
   type MutateOptions,
   SPLIT_STRATEGY_ID,
   STACK_STRATEGY_ID,
+  type WrapperMoveOptions,
 } from './options.js';
 import { changePin } from './pins.js';
 import { getPinnedIndex } from './reads.js';
@@ -111,6 +112,16 @@ export function stackNodes(
 
   if (t.parent.container?.strategyId === STACK_STRATEGY_ID) {
     const assertDestination = () => {
+      if (
+        store.getNodeTruth(ontoId)?.membership?.parentId !== parentId ||
+        store.getNodeTruth(parentId)?.container?.strategyId !== STACK_STRATEGY_ID
+      ) {
+        throw new InvariantViolationError(
+          'stack-target-moved',
+          `stackNodes: target ${ontoId} left stack ${parentId}`,
+          { sourceId, ontoId, parentId },
+        );
+      }
       if (stackKeepsDestination(store, sourceId, parentId)) return;
       throw new InvariantViolationError(
         'stack-coalesces-target',
@@ -166,13 +177,12 @@ export function stackNodes(
     );
     store.showNode(opts.id);
     if (pinned === null) store.reorderInParent(opts.id, at, force);
-    store.moveNode(ontoId, opts.id, undefined, fill);
-    store.moveNode(sourceId, opts.id, undefined, fill);
+    transferWrappedSelection(store, t.parent, ontoId, opts.id);
+    moveIntoWrapper(c, sourceId, ontoId, opts.id, 'end', fill);
     // These pins belong to the panes’ old containers, not to the new stack.
     store.unpin(ontoId, { force: true });
     store.unpin(sourceId, { force: true });
     if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
-    transferWrappedSelection(store, t.parent, ontoId, opts.id);
   }, 'stackNodes');
   trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${at}`);
 }
@@ -237,9 +247,8 @@ export function splitInto(
     if (pinned === null) reorderInParent(c, opts.id, at, force, true);
     applyStrictFloor(store, sourceId, opts.strict);
     applyStrictFloor(store, ontoId, opts.strict);
-    const [first, second] = opts.edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
-    store.moveNode(first, opts.id, undefined, fill);
-    store.moveNode(second, opts.id, undefined, fill);
+    transferWrappedSelection(store, t.parent, ontoId, opts.id);
+    moveIntoWrapper(c, sourceId, ontoId, opts.id, opts.edge, fill);
     // Both sizes were measured against the old parent's axis and mean nothing
     // against this one; the group carries the outer slot's size. A pin index
     // is likewise an index into the old parent's childOrder.
@@ -249,12 +258,31 @@ export function splitInto(
     store.unpin(sourceId, { force: true });
     store.unpin(ontoId, { force: true });
     if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
-    transferWrappedSelection(store, t.parent, ontoId, opts.id);
   }, 'splitInto');
   trace(
     'store',
     `splitInto: ${sourceId} onto ${ontoId} ${opts.axis}/${opts.edge} as ${opts.id}@${at}`,
   );
+}
+
+function moveIntoWrapper(
+  c: StoreCore,
+  sourceId: NodeId,
+  ontoId: NodeId,
+  wrapperId: NodeId,
+  edge: 'start' | 'end',
+  fill: WrapperMoveOptions,
+): void {
+  const store = c.store;
+  // Keep the target's original parent and its automatic unsplit guards in
+  // effect while taking a pane out of the target subtree.
+  if (edge === 'start' || isDescendantOf(c, sourceId, ontoId)) {
+    store.moveNode(sourceId, wrapperId, undefined, fill);
+    store.moveNode(ontoId, wrapperId, edge === 'end' ? 0 : undefined, fill);
+  } else {
+    store.moveNode(ontoId, wrapperId, undefined, fill);
+    store.moveNode(sourceId, wrapperId, undefined, fill);
+  }
 }
 
 /** The wrapper inherits the selected slot when its original parent survives. */
@@ -277,11 +305,16 @@ function transferWrappedSelection(
   const patch: Record<string, unknown> = {};
   if (
     (strategy === 'strip' || strategy === STACK_STRATEGY_ID) &&
-    configKey(config, 'zoom') === ontoId
+    configKey(config, 'zoom') === ontoId &&
+    configKey(live.config, 'zoom') === ontoId
   ) {
     patch.zoom = wrapperId;
   }
-  if (strategy === STACK_STRATEGY_ID && configKey(config, 'activeId') === ontoId) {
+  if (
+    strategy === STACK_STRATEGY_ID &&
+    configKey(config, 'activeId') === ontoId &&
+    configKey(live.config, 'activeId') === ontoId
+  ) {
     patch.activeId = wrapperId;
   }
   if (Object.keys(patch).length) store.updateContainerConfig(parent.id, patch, { force: true });
@@ -305,6 +338,11 @@ function assertWrapKeepsTarget(
   }
 }
 
+/** Raw locks still block automatic unsplit when the initiating move bypasses its own locks. */
+function automaticUnsplitBlocked(group: Node, parent: Node | undefined): boolean {
+  return Boolean(group.lock?.destroy || group.lock?.dragOut || parent?.lock?.arrange);
+}
+
 /** The tab must not enter a stack that would dissolve as its source is pruned. */
 export function stackKeepsDestination(store: Store, sourceId: NodeId, stackId: NodeId): boolean {
   const stack = store.getNodeTruth(stackId);
@@ -313,9 +351,7 @@ export function stackKeepsDestination(store: Store, sourceId: NodeId, stackId: N
     parent === undefined ||
     !stack?.container?.autoUnsplit ||
     stack.container.childOrder.length !== 1 ||
-    store.isLocked(stackId, 'destroy') ||
-    store.isLocked(stackId, 'dragOut') ||
-    store.isLocked(parent, 'arrange')
+    automaticUnsplitBlocked(stack, store.getNodeTruth(parent))
   )
     return true;
 
@@ -340,12 +376,13 @@ export function wrapKeepsTarget(store: Store, sourceId: NodeId, ontoId: NodeId):
   while (cursor !== undefined) {
     const node = store.getNodeTruth(cursor);
     const container = node?.container;
-    if (!container || !node.membership || store.isLocked(cursor, 'destroy')) return true;
+    if (!container || !node.membership) return true;
 
     // Empty auto-pruning groups remove a child from their own parent, which
     // can in turn prune or dissolve. Unsplit replaces its slot with the
     // survivor, so it can only remove the target when the group is the target.
     if (container.autoPrune && container.childOrder.length === 1) {
+      if (store.isLocked(cursor, 'destroy')) return true;
       if (cursor === ontoId) return false;
       cursor = node.membership.parentId;
       continue;
@@ -354,7 +391,7 @@ export function wrapKeepsTarget(store: Store, sourceId: NodeId, ontoId: NodeId):
       cursor !== ontoId ||
       !container.autoUnsplit ||
       container.childOrder.length !== 2 ||
-      store.isLocked(cursor, 'dragOut')
+      automaticUnsplitBlocked(node, store.getNodeTruth(node.membership.parentId))
     );
   }
   return true;
@@ -384,15 +421,19 @@ export function restoreWrappedSlot(
     return index === pin ? null : index;
   };
   const order = placeRespectingPins(childOrder, wrapperId, pin ?? slot, held);
-  const fromIndex = childOrder.indexOf(wrapperId);
-  const toIndex = order.indexOf(wrapperId);
-  if (fromIndex !== toIndex) {
+  if (order.some((id, index) => id !== childOrder[index])) {
     replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: order }));
     c.publisher.markDirty(parentId, { bypass: true });
-    emitReordered(c.store.events, { parentId, id: wrapperId, fromIndex, toIndex }, childOrder);
+    const prior = new Map(childOrder.map((id, index) => [id, index]));
+    order.forEach((id, toIndex) => {
+      const fromIndex = prior.get(id);
+      if (fromIndex !== undefined && fromIndex !== toIndex) {
+        emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, childOrder);
+      }
+    });
   }
   if (pin !== null) {
-    changePin(c, wrapperId, toIndex);
+    changePin(c, wrapperId, order.indexOf(wrapperId));
     clampPins(c, parentId);
   }
 }

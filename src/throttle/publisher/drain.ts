@@ -1,11 +1,12 @@
 import { trace } from '../../trace.js';
-import { cancelScheduled, flush } from './flush.js';
+import { cancelScheduled, flush, notify } from './flush.js';
 import { emitPublished, publishedRecord } from './gate.js';
 import { publishGlobals } from './globals.js';
 import { nodesOf, type PublisherState } from './state.js';
 
 /** Publish everything pending right now, bypassing every gate. */
 export function flushNow(s: PublisherState): void {
+  if (s.notifying && !s.dirty?.size && !s.globalsDirty) return;
   cancelScheduled(s);
   trace('throttle', `flushNow: bypassing gates for ${s.dirty?.size ?? 0} dirty node(s)`);
   flush(s, true);
@@ -79,5 +80,5 @@ export function reset(s: PublisherState): void {
   }
 
   trace('throttle', `reset: published resynced to truth (${nodesOf(s).size} node(s))`);
-  s.notify();
+  notify(s);
 }
