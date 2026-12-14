@@ -28,7 +28,7 @@ export function placementWrites(
   axis: 'x' | 'y',
   usableMain: number,
 ) {
-  const stored = toStored(items, writes, cfg, axis, usableMain);
+  const stored = toStored(items, writes, cfg, axis, usableMain, true);
   return items.flatMap((item) => {
     const value = stored.get(item.id);
     if (!value || collapseOf(item) !== undefined) return [];
@@ -49,6 +49,7 @@ function toStored(
   cfg: StripConfig,
   axis: 'x' | 'y',
   usableMain: number,
+  repairShares: boolean,
 ): Map<string, Stored> {
   const out = new Map<string, Stored>();
   const proportional = items.some((it) => shareAxis(it, axis) !== undefined);
@@ -71,6 +72,8 @@ function toStored(
     if (shareSpace <= 0 || v <= 0) out.set(it.id, { size: Math.max(0, v) });
     else out.set(it.id, { share: v / shareSpace });
   }
+  if (!repairShares) return out;
+
   // All-share rows normalize weights, and capped panes can pass extra space
   // to their peers. Check what these weights actually render before committing.
   const mismatchedShares = (resolved: LayoutItem[]) => {
@@ -115,15 +118,16 @@ function applyStored(
   });
 }
 
-/** `items` as they will read once `writes`, in main-axis pixels, are stored. */
-export function withWrites(
+/** Simulate the initial fractions to decide whether an edit needs to
+ *  redistribute other panes before choosing their final stored sizes. */
+export function withNominalWrites(
   items: LayoutItem[],
   writes: ReadonlyMap<string, number>,
   cfg: StripConfig,
   axis: 'x' | 'y',
   usableMain: number,
 ): LayoutItem[] {
-  return applyStored(items, toStored(items, writes, cfg, axis, usableMain), axis);
+  return applyStored(items, toStored(items, writes, cfg, axis, usableMain, false), axis);
 }
 
 /** `writes`, plus every other pane that would move once they land, held where
@@ -139,7 +143,7 @@ export function pinRest(
 ): void {
   for (let pass = 0; pass < items.length; pass++) {
     const after = mainSizes(
-      withWrites(items, writes, cfg, axis, usableMain),
+      applyStored(items, toStored(items, writes, cfg, axis, usableMain, true), axis),
       cfg,
       axis,
       usableMain,

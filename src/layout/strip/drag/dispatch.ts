@@ -15,7 +15,7 @@ import {
   resizesTrailing,
 } from '../row.js';
 import { resizeTarget, stepOf } from '../step.js';
-import { pinRest, placementWrites, withWrites } from './stored.js';
+import { pinRest, placementWrites, withNominalWrites } from './stored.js';
 import { seamGrowth, shareOut, steppedTarget } from './travel.js';
 
 type Dispatch = NonNullable<LayoutStrategy<void, string>['dispatchAffordance']>;
@@ -113,7 +113,7 @@ export function dispatchStrip({
   // space when the others hold rather than fill what the pane gives up.
   const opens = (size: number) =>
     freeOf(
-      withWrites(placedItems, new Map([[childId as string, size]]), cfg, axis, usableMain),
+      withNominalWrites(placedItems, new Map([[childId as string, size]]), cfg, axis, usableMain),
       cfg,
       axis,
       usableMain,
@@ -132,7 +132,7 @@ export function dispatchStrip({
 
   const writes = new Map<string, number>([[childId as string, next]]);
   const landed = mainSizes(
-    withWrites(placedItems, writes, cfg, axis, usableMain),
+    withNominalWrites(placedItems, writes, cfg, axis, usableMain),
     cfg,
     axis,
     usableMain,
