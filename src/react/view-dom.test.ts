@@ -24,6 +24,15 @@ describe('DOM view measurements', () => {
     expect(elementScale(handle)).toEqual({ x: 2, y: 1.5 });
   });
 
+  it('measures an offset-based headless binding without a document view', () => {
+    const handle = {
+      offsetWidth: 200,
+      offsetHeight: 100,
+      getBoundingClientRect: () => new DOMRect(30, 20, 100, 50),
+    };
+    expect(elementScale(handle as unknown as Element)).toEqual({ x: 0.5, y: 0.5 });
+  });
+
   it('fits to the content box before the observer delivers its first value', () => {
     const frame = document.createElement('div');
     frame.style.cssText = 'padding: 20px;';
