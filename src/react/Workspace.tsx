@@ -383,6 +383,7 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
             ),
           ),
           margin: 0,
+          height: '100%',
         }
       : { ...style };
   if (size?.w !== undefined) sized.width = size.w;
