@@ -211,13 +211,22 @@ export function dispatchDesktop(
       }
     : undefined;
   const handleSize = cfg.handleSize ?? DEFAULT_HANDLE_SIZE;
-  const unzoom = item && unzoomForDrag(store, item, affordance.rect, next, handleSize, pointer);
+  const shadeHeight =
+    item && placementOf(item).minimized === true
+      ? (cfg.shadeHeight ?? DEFAULT_SHADE_HEIGHT)
+      : undefined;
+  const unzoom =
+    item && unzoomForDrag(store, item, affordance.rect, next, handleSize, shadeHeight, pointer);
   if (unzoom) next = unzoom.at;
   const size = unzoom ? unzoom.size : item && itemSize(item);
   if (cfg.clamp && item && size) {
-    const h =
-      placementOf(item).minimized === true ? (cfg.shadeHeight ?? DEFAULT_SHADE_HEIGHT) : size.h;
-    next = clampWindow(next, { w: size.w, h }, ctx.container, cfg.clamp, handleSize);
+    next = clampWindow(
+      next,
+      { w: size.w, h: shadeHeight ?? size.h },
+      ctx.container,
+      cfg.clamp,
+      handleSize,
+    );
   }
   trace('layout', `desktop: ${id} dragged to ${next.x},${next.y}`);
   if (unzoom && Object.hasOwn(unzoom.patch, 'size')) {
