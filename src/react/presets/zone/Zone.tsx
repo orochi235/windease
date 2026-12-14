@@ -149,8 +149,7 @@ export function Zone(props: ZoneProps) {
 
   const registry = useOptionalStrategyRegistry();
   const store = useStore();
-  const node = store.getNodeTruth(id);
-  const strategyId = node ? node.container?.strategyId : props.strategyId;
+  const strategyId = store.getNode(id)?.container?.strategyId;
   // A flow zone takes the plain path even with its strategy registered: the
   // hint is the declaration, not the absence of a registry entry.
   const canProvideLayout =
@@ -160,7 +159,19 @@ export function Zone(props: ZoneProps) {
   useForceRerenderOnLockChange(store, store.getNode(id)?.membership?.parentId);
   // Read the parent's scope here, before the shell provides its own.
   const measure = useMeasure(id, useLayoutContext());
-  return <ZoneShell {...props} id={id} measure={measure} placesChildren={canProvideLayout} />;
+  const initialStrategy = store.getNodeTruth(id) ? undefined : props.strategyId;
+  const preparesLayout =
+    props.hints?.render !== 'flow' &&
+    initialStrategy !== undefined &&
+    registry?.has(initialStrategy) === true;
+  return (
+    <ZoneShell
+      {...props}
+      id={id}
+      measure={measure}
+      placesChildren={canProvideLayout || preparesLayout}
+    />
+  );
 }
 
 export function composeZoneStyle(props: ZoneProps): CSSProperties {
