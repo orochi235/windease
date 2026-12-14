@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   asNodeId,
@@ -166,6 +166,74 @@ async function hover(
 }
 
 describe('<Container> drop intent', () => {
+  it('removes a hidden root’s children and unregisters its drop target', async () => {
+    const store = makeStore();
+    let controller!: DragController;
+    const { container } = render(tree({ store, capture: (c) => (controller = c) }));
+    await hover(controller, container, { x: 150, y: 25 });
+    expect(controller.state()?.hover?.targetId).toBe(Z);
+    await act(async () => store.hideNode(Z));
+    expect(container.querySelector('[data-node="a"]')).toBeNull();
+    expect(container.querySelector('[data-node="b"]')).toBeNull();
+    await act(async () => {
+      controller.updateHoverByPoint(151, 25);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+    expect(controller.state()?.hover?.targetId).toBeUndefined();
+    await act(async () => store.showNode(Z));
+    expect(container.querySelector('[data-node="a"]')).not.toBeNull();
+  });
+
+  it('keeps a flow stack’s pane hover in that container', async () => {
+    const store = new Store();
+    const outer = asNodeId('outer');
+    const source = asNodeId('source');
+    store.registerNode(createNode({ id: outer, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(
+      createNode({
+        id: Z,
+        parentId: outer,
+        container: { strategyId: 'stack', config: {} },
+        hints: { render: 'flow' },
+      }),
+    );
+    store.registerNode(createNode({ id: source, parentId: outer }));
+    store.registerNode(createNode({ id: asNodeId('a'), parentId: Z }));
+    for (const id of [outer, Z, source, asNodeId('a')]) store.showNode(id);
+
+    let controller!: DragController;
+    const { container } = render(tree({ store, capture: (c) => (controller = c) }));
+    container.getBoundingClientRect = () => new DOMRect(0, 0, 200, 100);
+    const off = controller.registerDropTarget(outer, container, {
+      splits: true,
+      getDropIntent: () => ({ kind: 'split', ontoId: Z, axis: 'y', edge: 'start' }),
+    });
+    await hover(controller, container, { x: 40, y: 5 }, source);
+    expect(controller.state()?.hover?.targetId).toBe(Z);
+    off();
+  });
+
+  it('tracks the flow split shade while CSS repositions its pane', async () => {
+    const store = makeStore();
+    store.setHints(Z, { render: 'flow' });
+    let controller!: DragController;
+    const { container } = render(
+      tree({
+        store,
+        capture: (c) => (controller = c),
+        splitPreview: 'element',
+        splitOnDrop: true,
+      }),
+    );
+    await hover(controller, container, { x: 150, y: 5 });
+    const shade = () => container.querySelector<HTMLElement>('.windease-split-preview')?.style;
+    await waitFor(() => expect(shade()?.left).toBe('100px'));
+    stubRects(container, { b: { x: 120, y: 10, w: 80, h: 80, z: 0 } });
+    await waitFor(() =>
+      expect(shade()).toMatchObject({ left: '120px', top: '10px', height: '40px' }),
+    );
+  });
+
   it('uses the seam in the second CSS row under the pointer', async () => {
     const store = makeStore({ axis: undefined });
     store.setHints(Z, { render: 'flow' });

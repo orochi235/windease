@@ -25,6 +25,8 @@ section below.
   scrolling wrapper reach the extra panes.
 - Restoring a zoomed desktop window returns it to the cascade and gives its
   siblings their original cascade slots.
+- Store-driven Container chrome stays mounted when changing layout modes. Its
+  measurement wrapper uses `display: contents` in flow mode.
 
 - CSS-flow Zones with reordering or raising enabled display panes in store
   order in flex and grid layouts while preserving pane DOM identity.

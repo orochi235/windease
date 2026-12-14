@@ -315,20 +315,33 @@ function FlowSplitPreview({
 }) {
   const [rect, setRect] = useState<Rect | null>(null);
   useLayoutEffect(() => {
-    const box = container.current;
-    if (!box) return;
-    const child = childRectsForContainer(box).find(({ id }) => id === split.ontoId);
-    if (!child) {
-      setRect(null);
-      return;
-    }
-    const next = { ...contentRectMapper(box)(child.rect), z: 0 };
-    setRect((old) =>
-      old && old.x === next.x && old.y === next.y && old.w === next.w && old.h === next.h
-        ? old
-        : next,
-    );
-  });
+    const view = container.current?.ownerDocument.defaultView;
+    if (!view) return;
+    const measure = () => {
+      const box = container.current;
+      if (!box) return;
+      const child = childRectsForContainer(box).find(({ id }) => id === split.ontoId);
+      if (!child) {
+        setRect(null);
+        return;
+      }
+      const next = { ...contentRectMapper(box)(child.rect), z: 0 };
+      setRect((old) =>
+        old && old.x === next.x && old.y === next.y && old.w === next.w && old.h === next.h
+          ? old
+          : next,
+      );
+    };
+    // A CSS transition can move the pane without resizing it or rendering
+    // React. Sample while the preview is mounted so the shade tracks it.
+    let frame: number;
+    const track = () => {
+      measure();
+      frame = view.requestAnimationFrame(track);
+    };
+    track();
+    return () => view.cancelAnimationFrame(frame);
+  }, [container, split.ontoId]);
   if (!rect) return null;
   const style = splitPreviewStyle(new Map([[split.ontoId as NodeId, rect]]), {
     preview: undefined,
@@ -368,6 +381,8 @@ function StoreContainer({
   const frameRef = useRef<HTMLDivElement | null>(null);
   const store = useStore();
   const parent = useNode(parentId);
+  const hidden = parent?.lifecycle.state === 'hidden' || parent?.lifecycle.state === 'destroyed';
+  const active = parent?.container !== undefined && !hidden;
   const children = useChildren(parentId);
   const focusBinding = useFocusBinding();
   const focusedId = useFocusedNode()?.id ?? null;
@@ -383,7 +398,7 @@ function StoreContainer({
     viewport,
     dropPreview.preview,
     pointer,
-    true,
+    !hidden,
     ref,
   );
   const effectiveFit = viewport ? fit : undefined;
@@ -398,20 +413,21 @@ function StoreContainer({
 
   const isFlow = layout.mode === 'flow';
   const parentLayout = useLayoutContext();
-  useFlowGeometry(parentId, ref, isFlow, layout.view, parentLayout.mode === 'placed');
+  useFlowGeometry(parentId, ref, active && isFlow, layout.view, parentLayout.mode === 'placed');
 
   useScrollOffset(scrollRef, layout.observeScroll);
 
   useEffect(() => {
-    if (!dragController || !onChildOrderChange) return;
+    if (!active || !dragController || !onChildOrderChange) return;
     return dragController.registerOrderControl(parentId, onChildOrderChange);
-  }, [dragController, parentId, onChildOrderChange]);
+  }, [active, dragController, parentId, onChildOrderChange]);
 
   const containerCfg = (parent?.container?.config ?? {}) as { axis?: 'x' | 'y'; raise?: string };
   const firstSeen = useRef(new Map<NodeId, number>());
   const dropCfg = readDropConfig(containerCfg);
   const reorderSource = useReorderSources(parentId);
   useDropIntentTarget(parentId, ref, {
+    enabled: active,
     ...(containerCfg.axis ? { axis: containerCfg.axis } : {}),
     ...(parent?.container?.strategyId ? { strategyId: parent.container.strategyId } : {}),
     isFlow,
@@ -462,9 +478,11 @@ function StoreContainer({
       ref={frameRef}
       className={effectiveFit ? 'windease-view-frame' : undefined}
       style={
-        effectiveFit
-          ? fitFrameStyle(effectiveFit, viewport, layout.view, unclipped)
-          : { display: 'contents' }
+        hidden
+          ? { display: 'none' }
+          : effectiveFit
+            ? fitFrameStyle(effectiveFit, viewport, layout.view, unclipped)
+            : { display: 'contents' }
       }
     >
       {box}
@@ -516,7 +534,7 @@ function StoreContainer({
       </LayoutScope>,
     );
 
-  if (!parent?.container) return box(null);
+  if (!active) return box(null);
 
   const renderedOverlay =
     typeof overlay === 'function'
@@ -544,7 +562,14 @@ function StoreContainer({
                 role="group"
                 aria-label={accessibleName(store, c.id)}
               >
-                <NodeRenderer id={c.id} chrome={chrome} />
+                <MeasuredContent
+                  id={c.id}
+                  observe={undefined}
+                  widthByContent={false}
+                  markContainer={false}
+                >
+                  <NodeRenderer id={c.id} chrome={chrome} />
+                </MeasuredContent>
               </div>
             ))}
         {dropPreview.drawSplit ? (
