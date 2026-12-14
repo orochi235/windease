@@ -33,8 +33,6 @@ const SEED: Array<[NodeId, string]> = [
   [asNodeId('delta'), 'Delta'],
 ];
 
-const ORDER = SEED.map(([id]) => id);
-
 function makeStore(navigationPolicy?: (i: ResolveInput) => NodeId | null | undefined): Store {
   const s = new Store(navigationPolicy ? { navigationPolicy } : {});
   s.registerNode(
@@ -49,7 +47,7 @@ function makeStore(navigationPolicy?: (i: ResolveInput) => NodeId | null | undef
     s.registerNode(createNode({ kind: 'panel', focus: true, id, parentId: ROOT, meta: { title } }));
     s.showNode(id);
   }
-  s.focusNode(ORDER[0] as NodeId);
+  s.focusNode(asNodeId('alpha'));
   return s;
 }
 
@@ -58,13 +56,19 @@ function makeStore(navigationPolicy?: (i: ResolveInput) => NodeId | null | undef
  * dead in a row rather than letting geometry find nothing. Every other intent
  * defers.
  */
-function wrapAround(input: ResolveInput): NodeId | null | undefined {
-  if (input.intent === 'up' || input.intent === 'down') return null;
-  if (input.intent !== 'left' && input.intent !== 'right') return undefined;
-  const at = ORDER.indexOf(input.from);
+function wrapAround({ store, from, intent }: ResolveInput): NodeId | null | undefined {
+  if (intent === 'up' || intent === 'down') return null;
+  if (intent !== 'left' && intent !== 'right') return undefined;
+  const parent = store.getNode(from)?.membership?.parentId;
+  if (parent === undefined) return undefined;
+  const order = store
+    .getChildren(parent)
+    .filter((child) => child.lifecycle.state === 'visible' && store.canFocus(child.id))
+    .map((child) => child.id);
+  const at = order.indexOf(from);
   if (at < 0) return undefined;
-  const step = input.intent === 'right' ? 1 : -1;
-  return ORDER[(at + step + ORDER.length) % ORDER.length];
+  const step = intent === 'right' ? 1 : -1;
+  return order[(at + step + order.length) % order.length];
 }
 
 function Focused() {

@@ -60,9 +60,10 @@ const chrome: ChromeMap = {
 };
 
 /**
- * Forty photos of mixed shape laid out in justified rows. Every row but the
- * last fills the width; drag the sliders to watch the row breaks move. A min
- * row height stops rows shrinking under it to fit one more photo.
+ * Forty photos of mixed shape laid out in justified rows. The last row stays
+ * at the target height if it fits and "Justify last row" is unchecked.
+ * The minimum is a preference for choosing row breaks. A wide photo or a
+ * tight viewport can still require a shorter row.
  */
 export const Photos: Story = () => {
   const store = useMemo(makeStore, []);
@@ -101,8 +102,13 @@ export const Photos: Story = () => {
               data-testid="justified-row-height"
               onChange={(e) => {
                 const next = Number(e.target.value);
+                const minimum = Math.min(minRowHeight, next);
                 setRowHeight(next);
-                store.updateContainerConfig(ZONE_ID, { rowHeight: next });
+                setMinRowHeight(minimum);
+                store.updateContainerConfig(ZONE_ID, {
+                  rowHeight: next,
+                  minRowHeight: minimum > 0 ? minimum : undefined,
+                });
               }}
             />{' '}
             <output>{rowHeight}</output>
@@ -112,7 +118,7 @@ export const Photos: Story = () => {
             <input
               type="range"
               min={0}
-              max={320}
+              max={rowHeight}
               step={10}
               value={minRowHeight}
               aria-label="Min row height"

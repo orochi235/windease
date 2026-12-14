@@ -40,6 +40,18 @@ test.describe("grid orientation 'fit'", () => {
     await expect(page.getByTestId('fit-tiling')).toHaveText('4 × 3');
   });
 
+  test('changing the tile count preserves the chosen orientation', async ({ page }) => {
+    await openStory(page, FITTED);
+    const orientation = page.getByTestId('fit-orientation');
+    await orientation.selectOption('wide');
+    await page.getByTestId('addon-control').click();
+    await page.locator('input#tileCount').fill('16');
+    await page.getByRole('button', { name: 'Close modal' }).click();
+    await expect(tile(page, 16)).toBeVisible();
+    await expect(orientation).toHaveValue('wide');
+    await expect(page.getByTestId('fit-tiling')).toHaveText('4 × 4');
+  });
+
   test('fitting leaves the cells squarer than squaring the count does', async ({ page }) => {
     await openStory(page, `${FITTED}&arg-width=300&arg-height=450&arg-tileCount=10`);
     await expect(page.getByTestId('fit-tiling')).toHaveText('3 × 4');

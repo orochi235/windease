@@ -29,7 +29,7 @@ const SOURCE_PANES: Array<[NodeId, string]> = [
 ];
 
 /** `root` › (`src` with four panes, `dock` with one). `src` auto-unsplits. */
-function makeStore(): Store {
+function makeStore(locked: boolean): Store {
   const s = new Store();
   s.registerNode(
     createNode({
@@ -60,6 +60,7 @@ function makeStore(): Store {
     createNode({ kind: 'panel', focus: true, id: docked, parentId: DST, meta: { title: 'Echo' } }),
   );
   s.showNode(docked);
+  if (locked) s.setLock(asNodeId('charlie'), { move: true });
   return s;
 }
 
@@ -143,7 +144,11 @@ function Board({
   }, [picked, onToggle]);
 
   const run = () => {
-    const ids = [...picked].map(asNodeId);
+    const ids = store
+      .getChildren(ROOT)
+      .flatMap((node) => (node.container ? store.getChildren(node.id) : [node]))
+      .map((node) => node.id)
+      .filter((id) => picked.has(id));
     setError('');
     try {
       if (batch) {
@@ -184,18 +189,12 @@ function Board({
 }
 
 export const OneBatchVersusALoop: Story = () => {
-  const loopStore = useMemo(() => makeStore(), []);
-  const batchStore = useMemo(() => makeStore(), []);
+  const [locked, setLocked] = useState(false);
+  const loopStore = useMemo(() => makeStore(locked), [locked]);
+  const batchStore = useMemo(() => makeStore(locked), [locked]);
   const [picked, setPicked] = useState<ReadonlySet<string>>(
     () => new Set(['alpha', 'bravo', 'charlie']),
   );
-  const [locked, setLocked] = useState(false);
-  const toggleLock = (next: boolean) => {
-    setLocked(next);
-    for (const store of [loopStore, batchStore]) {
-      store.setLock(asNodeId('charlie'), next ? { move: true } : {});
-    }
-  };
   const onToggle = (id: NodeId) => {
     setPicked((prev) => {
       const next = new Set(prev);
@@ -213,12 +212,12 @@ export const OneBatchVersusALoop: Story = () => {
             type="checkbox"
             checked={locked}
             data-testid="lock-charlie"
-            onChange={(e) => toggleLock(e.currentTarget.checked)}
+            onChange={(e) => setLocked(e.currentTarget.checked)}
           />{' '}
           Charlie is locked against <code>move</code>
         </label>
       </div>
-      <div className="pol-row">
+      <div className="pol-row" key={String(locked)}>
         <Provider store={loopStore}>
           <GeometryProvider>
             <FocusProvider>
@@ -259,10 +258,10 @@ export const OneBatchVersusALoop: Story = () => {
           destination relocates every insert.
         </p>
         <p>
-          Now lock Charlie and press both again. The loop moves Alpha and Bravo, then throws on
-          Charlie with those two already relocated — <code>transact</code> brackets events, it does
-          not roll back. The batch checks every lock before it mutates anything, so it throws the
-          same error and leaves the tree untouched.
+          Lock Charlie to reset both boards, then press both buttons again. The loop moves Alpha and
+          Bravo, then throws on Charlie with those two already relocated — <code>transact</code>{' '}
+          brackets events, it does not roll back. The batch checks every lock before it mutates
+          anything, so it throws the same error and leaves the tree untouched.
         </p>
       </div>
     </StrategyRegistryProvider>
