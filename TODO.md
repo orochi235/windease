@@ -13,50 +13,6 @@ them. Tag major items with `[HIGH]`, and ones worth doing but not next with
   `['imenu-list', 'treemacs']` where it expects `['treemacs', 'imenu-list']`.
   Closes when the slots shift as the test expects, or the test is shown wrong.
 
-- **Duel-board drag tests are slow on CI's Linux WebKit: unconfirmed fix
-  pending a CI run** (2026-11-12). On `main`, the drag tests took 11–18s each
-  there (measured, `E2E probe` run 43310987042). In the traces, each Playwright
-  click spent ~0.8s of its ~1s waiting for the land to read as stable, a
-  single hover over the hand took 0.25–0.5s, a 24-step drag took ~2s, and the
-  first hover over the hand in a test sometimes took 5–6s. That last is the
-  "first ~5s with no frames" recorded on 2026-11-04: the stall comes with the
-  first hover, not with a time after the story opens.
-
-  The spec now strips box-shadows inside `.xb-root`, sets up mana with
-  in-page clicks the way `draw` does, and drags in 8 steps instead of 24.
-  Measured in Linux WebKit in Docker on a Mac (Playwright 1.64.1, arm64, 4
-  CPUs), which reproduces CI's shape at about two-thirds of its times:
-
-  | Block total (24 tests)                | Docker  |
-  | ------------------------------------- | ------: |
-  | `main`                                | 85.1s   |
-  | shadows stripped                      | 67.4s   |
-  | + in-page land clicks                 | 56.3s   |
-  | + 8-step drags                        | 48.2s   |
-
-  The drag tests went from 8–11s to 2.7–3.6s there. 72 runs passed in Docker,
-  and 144 on the Mac across WebKit, Chromium, and Firefox. CI confirmed it
-  (2026-11-12): on Linux WebKit the block's 24 tests took 132.2s before
-  (probe run 43310987042) and 87.4s after (run 43321191057), the slowest test
-  17.9s before and 8.8s after, all passing.
-
-  What else was ruled out, measured in Docker unless stated: every other CSS
-  effect (filters, gradients, masks, card art, corner radii, container
-  queries) changed hover cost within noise; any blurred shadow, even 4px,
-  costs as much as the full set, while a zero-blur shadow costs nothing. A
-  production Ladle build cut only 8% of the block, and an instant turn
-  animation about 3%.
-
-  The cost that remains is the drag itself: each pointermove spends 60–130ms
-  in script and forced layout in Docker, against 10–28ms on a Mac. The layout
-  `useOverflowOrigin` forces is not an extra one (2026-11-12, measured on a
-  Mac in Chromium with `e2e/overflow-origin-probe.spec.ts`): a 24-move sweep
-  over the hand counts 23 layouts whether the hook writes 29 times or 6, with
-  layout and script time unchanged within noise. It moves the frame's one
-  layout earlier, so removing it would save nothing. What it did cost was
-  correctness, now fixed: it scrolled for the hand's pinned top margin, and
-  double-compensated a shrinking left margin at the far end of the scroll.
-
 - **A geometry read outside a poll can catch a layout that is still arriving.**
   Panes render in flow until their container has measured itself, and animate
   between placements after that, so a box read the instant a story opens or a
@@ -290,11 +246,11 @@ for `inner.layout` (2026-11-12). Still open:
 - typedoc runs from a pinned `npx` install carrying TypeScript 6.0.3
   (`docs:api`), because it needs the compiler API that TypeScript 7 dropped.
   Move it back to a devDependency once typedoc supports TS 7. Still capped
-  at 6.0.x in 0.28.20 (checked 2026-11-19).
+  at 6.0.x in 0.28.20 (checked 2026-12-14).
 - `scripts/strip-ladle-tsx.sh` (run from `prepare`) works around Ladle shipping
   raw `.tsx` in its typings, which fails typecheck under TS 7. Drop it once
   Ladle ships only `.d.ts` there. 5.1.1 is still the latest (checked
-  2026-11-19).
+  2026-12-14).
 - **Every `REJECT` trace in `DragEngine.checkAccept` fires per pointermove
   sample**, not per hover transition — the per-frame chatter the tracing tenet
   in `CLAUDE.md` warns against. Left as is: those lines are the whole record of
