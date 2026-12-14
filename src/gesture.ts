@@ -49,6 +49,12 @@ export interface GestureState<T> {
 
 const IDLE: GestureState<never> = Object.freeze({ active: false, armed: null, message: '' });
 
+function catchRejection(result: unknown, report: (error: unknown) => void): void {
+  if (result != null && typeof (result as PromiseLike<unknown>).then === 'function') {
+    void Promise.resolve(result).catch(report);
+  }
+}
+
 /**
  * The lifecycle every drag gesture shares, whatever it drags: begin under a
  * lock check, arm a target under another, then release to commit it as one
@@ -132,8 +138,14 @@ export class Gesture<T> {
     const changed = next === null || reported === null ? next !== reported : !same(reported, next);
     if (changed && this.current === offered) {
       this.reportedArm = next;
-      this.options.onArm?.(next);
+      this.announceArm(next);
     }
+  }
+
+  private announceArm(target: T | null): void {
+    catchRejection(this.options.onArm?.(target), (error) =>
+      trace('dnd', `${this.options.name}: onArm rejected`, error),
+    );
   }
 
   /** Commit the armed target, if any, and end. Answers whether it committed. */
@@ -206,10 +218,12 @@ export class Gesture<T> {
     const generation = this.generation;
     if (how === 'cancel') trace('dnd', `${this.options.name}: cancel (${reason})`);
     try {
-      if (wasArmed) this.options.onArm?.(null);
+      if (wasArmed) this.announceArm(null);
     } finally {
       try {
-        this.options.onEnd?.(how);
+        catchRejection(this.options.onEnd?.(how), (error) =>
+          trace('dnd', `${this.options.name}: onEnd rejected`, error),
+        );
       } finally {
         if (this.generation === generation) this.notify(IDLE);
       }
@@ -242,10 +256,7 @@ export class Gesture<T> {
     for (const fn of [...this.listeners]) {
       if (this.current !== next || this.generation !== generation) break;
       try {
-        const result: unknown = fn(next);
-        if (result != null && typeof (result as PromiseLike<unknown>).then === 'function') {
-          void Promise.resolve(result).catch(report);
-        }
+        catchRejection(fn(next), report);
       } catch (error) {
         report(error);
       }

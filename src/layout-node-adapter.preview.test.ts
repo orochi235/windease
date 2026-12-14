@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { orderIndexOfSeam } from './dnd/seamIndex.js';
+import { desktopStrategy } from './layout/desktop/index.js';
 import { shelfStrategy } from './layout/shelf.js';
+import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { runStrategyForContainer } from './layout-node-adapter.js';
 import type { LayoutPreview } from './layout-types.js';
@@ -10,6 +12,142 @@ import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 
 describe('runStrategyForContainer — preview', () => {
+  it.each(['next', 'prev', 'first'] as const)(
+    'previews the %s fallback when the active tab will prune',
+    (fallback) => {
+      const store = new Store();
+      const parent = asNodeId('stack');
+      const a = asNodeId('a');
+      const group = asNodeId('group');
+      const b = asNodeId('b');
+      const source = asNodeId('source');
+      store.registerNode(
+        createNode({
+          id: parent,
+          container: { strategyId: 'stack', config: { activeId: group, fallback } },
+        }),
+      );
+      store.registerNode(createNode({ id: a, parentId: parent }));
+      store.registerNode(
+        createNode({
+          id: group,
+          parentId: parent,
+          container: { strategyId: 'strip', config: {}, autoPrune: true },
+        }),
+      );
+      store.registerNode(createNode({ id: b, parentId: parent }));
+      store.registerNode(createNode({ id: source, parentId: group }));
+      for (const id of [a, group, b, source]) store.showNode(id);
+      const viewport = { w: 300, h: 100 };
+      const preview = { insertId: source, insertIndex: 3, cursor: { x: 0, y: 0 } };
+      const tentative = runStrategyForContainer(
+        store,
+        parent,
+        viewport,
+        stackStrategy,
+        undefined,
+        preview,
+      );
+
+      store.moveNode(source, parent, orderIndexOfSeam(store, parent, source, 3));
+
+      const committed = runStrategyForContainer(store, parent, viewport, stackStrategy, undefined);
+      expect(store.getNodeTruth(group)).toBeUndefined();
+      expect([...tentative.placements.keys()]).toEqual([fallback === 'next' ? b : a]);
+      expect(tentative.placements).toEqual(committed.placements);
+    },
+  );
+
+  it('activates an arriving pane while previewing an aliased stack', () => {
+    const store = new Store();
+    const parent = asNodeId('tabs');
+    const sourceParent = asNodeId('source-parent');
+    const source = asNodeId('source');
+    const a = asNodeId('a');
+    store.registerNode(
+      createNode({
+        id: parent,
+        container: { strategyId: 'tabs', config: { show: 'dropped', activeId: a } },
+      }),
+    );
+    store.registerNode(
+      createNode({ id: sourceParent, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.registerNode(createNode({ id: a, parentId: parent }));
+    store.registerNode(createNode({ id: source, parentId: sourceParent }));
+    store.showNode(a);
+    store.showNode(source);
+    const viewport = { w: 300, h: 100 };
+    const tentative = runStrategyForContainer(store, parent, viewport, stackStrategy, undefined, {
+      insertId: source,
+      cursor: { x: 0, y: 0 },
+    });
+
+    store.moveNode(source, parent);
+
+    expect(tentative.isPreview).toBe(true);
+    expect([...tentative.placements.keys()]).toEqual([source]);
+    expect(tentative.placements).toEqual(
+      runStrategyForContainer(store, parent, viewport, stackStrategy, undefined).placements,
+    );
+  });
+
+  it('reports a painted headless placeholder as an active host preview', () => {
+    const store = new Store();
+    const parent = asNodeId('shelf');
+    const a = asNodeId('a');
+    const incoming = asNodeId('incoming');
+    const hints = { preferredSize: { w: 50, h: 50 } };
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'shelf', config: {} } }));
+    store.registerNode(createNode({ id: a, parentId: parent, hints }));
+    store.showNode(a);
+    const host = new ContainerHost(store, parent, new Map([['shelf', shelfStrategy as never]]));
+    host.setViewport({ w: 200, h: 100 });
+
+    host.setPreview({
+      insertId: incoming,
+      insertIndex: 0,
+      cursor: { x: 0, y: 0 },
+      insertItem: { id: incoming, hints },
+    });
+
+    expect(host.layout().placements.get(incoming)?.x).toBe(0);
+    expect(host.layout().placements.get(a)?.x).toBe(50);
+    expect(host.layout().isPreview).toBe(true);
+    host.destroy();
+  });
+
+  it('marks a depth-only desktop reorder as a preview', () => {
+    const store = new Store();
+    const parent = asNodeId('desktop');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    store.registerNode(
+      createNode({ id: parent, container: { strategyId: 'desktop', config: {} } }),
+    );
+    for (const id of [a, b]) {
+      store.registerNode(
+        createNode({ id, parentId: parent, placement: { x: 20, y: 10, size: { w: 120, h: 70 } } }),
+      );
+      store.showNode(id);
+    }
+    const host = new ContainerHost(
+      store,
+      parent,
+      new Map([['desktop', desktopStrategy() as never]]),
+    );
+    host.setViewport({ w: 200, h: 100 });
+    const before = host.layout().placements.get(a)!;
+
+    host.setPreview({ insertId: a, insertIndex: 1, cursor: { x: 100, y: 10 } });
+
+    const { placements, isPreview } = host.layout();
+    const { z, ...rect } = placements.get(a)!;
+    expect({ ...rect, z: before.z }).toEqual(before);
+    expect(z).toBeGreaterThan(before.z);
+    expect(isPreview).toBe(true);
+    host.destroy();
+  });
   it('preserves the insertion anchor after the source group prunes', () => {
     const store = new Store();
     const parent = asNodeId('parent');

@@ -84,9 +84,13 @@ export class Machine<S extends string, E extends string = string> {
         }
       }
       if (this.def.onEnter && Object.hasOwn(this.def.onEnter, next)) {
-        catchRejection(this.def.onEnter[next]?.(this), (error) =>
-          trace('store', `machine entry callback rejected after ${prev} → ${next}`, error),
-        );
+        try {
+          catchRejection(this.def.onEnter[next]?.(this), (error) =>
+            trace('store', `machine entry callback rejected after ${prev} → ${next}`, error),
+          );
+        } catch (error) {
+          trace('store', `machine entry callback threw after ${prev} → ${next}`, error);
+        }
       }
     } finally {
       if (outermost) this.deliver();

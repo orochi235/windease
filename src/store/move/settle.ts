@@ -13,6 +13,7 @@ import { emitReordered } from '../events.js';
 import { clearDepartedFocus, rememberFocus } from '../focus/succession.js';
 import { changePin } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
+import { stackFallback } from './stack-fallback.js';
 
 /**
  * Repair what a structural change disturbed, once, after the last node has
@@ -168,20 +169,14 @@ export function fallback(
 ): void {
   const container = c.nodes.get(parentId)?.container;
   if (!container || configKey(container.config, 'activeId') !== id) return;
-  const mode = configKey(container.config, 'fallback');
-  // Opt-in, cleanup included: `stack.exotic.test.ts` pins the stale id as today's contract.
-  if (mode !== 'next' && mode !== 'prev' && mode !== 'first') return;
-  const present = new Set(container.childOrder);
-  const eligible = (cid: NodeId) =>
-    cid !== id && present.has(cid) && c.nodes.get(cid)?.lifecycle.state === 'visible';
-  const at = siblings.indexOf(id);
-  const after = siblings.slice(at + 1).filter(eligible);
-  const before = siblings.slice(0, Math.max(at, 0)).filter(eligible).reverse();
-  let to: NodeId | undefined;
-  if (mode === 'next') to = after[0] ?? before[0];
-  else if (mode === 'prev') to = before[0] ?? after[0];
-  c.store.updateContainerConfig(parentId, { activeId: to }, { force: true });
-  trace('store', `fallback: ${id} → ${to ?? '(first)'} in ${parentId} (${mode}, ${reason})`);
+  const visible = new Set(
+    container.childOrder.filter((cid) => c.nodes.get(cid)?.lifecycle.state === 'visible'),
+  );
+  const selection = stackFallback(container.config, id, siblings, visible);
+  if (!selection) return;
+  const { activeId, mode } = selection;
+  c.store.updateContainerConfig(parentId, { activeId }, { force: true });
+  trace('store', `fallback: ${id} → ${activeId ?? '(first)'} in ${parentId} (${mode}, ${reason})`);
 }
 
 export function markPopulating(c: StoreCore, id: NodeId): void {

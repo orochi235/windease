@@ -29,6 +29,7 @@ const DEFAULT_CAPACITY = 100;
 export class HistoryController<TSnapshot> {
   private stack: TSnapshot[] = [];
   private cursor = -1;
+  private commitRevision = 0;
   private readonly capacity: number;
   private readonly equals: HistoryControllerOptions<TSnapshot>['equals'];
   private txnDepth = 0;
@@ -133,9 +134,10 @@ export class HistoryController<TSnapshot> {
   }
 
   private commit(snapshot: TSnapshot): void {
-    const { stack, cursor } = this;
+    const { stack, cursor, commitRevision } = this;
     const equal = cursor >= 0 && this.equals?.(stack[cursor] as TSnapshot, snapshot);
-    if (this.stack !== stack || this.cursor !== cursor) return;
+    if (this.stack !== stack || this.cursor !== cursor || this.commitRevision !== commitRevision)
+      return;
     if (equal) {
       trace('history', 'commit skipped (unchanged snapshot)');
       return;
@@ -145,6 +147,7 @@ export class HistoryController<TSnapshot> {
       this.stack.length = this.cursor + 1;
     }
     this.stack.push(snapshot);
+    this.commitRevision += 1;
     this.cursor = this.stack.length - 1;
     let evicted = 0;
     while (this.stack.length > this.capacity) {
