@@ -1,3 +1,5 @@
+import { trace } from './trace.js';
+
 /** The transition table defining a {@link Machine}: its initial state, which
  *  events move it where, and optional per-state entry callbacks. */
 export interface MachineDef<S extends string, E extends string> {
@@ -32,17 +34,31 @@ export class Machine<S extends string, E extends string = string> {
   }
 
   can(event: E): boolean {
-    return this.def.transitions[this.state]?.[event] !== undefined;
+    return this.next(event) !== undefined;
   }
 
   send(event: E): boolean {
-    const next = this.def.transitions[this.state]?.[event];
+    const next = this.next(event);
     if (next === undefined) return false;
     const prev = this.state;
     this.state = next;
-    this.def.onEnter?.[next]?.(this);
-    for (const fn of this.subs) fn(next, prev, event);
+    if (this.def.onEnter && Object.hasOwn(this.def.onEnter, next)) {
+      this.def.onEnter[next]?.(this);
+    }
+    for (const fn of [...this.subs]) {
+      try {
+        fn(next, prev, event);
+      } catch (error) {
+        trace('store', `machine subscriber threw after ${prev} → ${next}`, error);
+      }
+    }
     return true;
+  }
+
+  private next(event: E): S | undefined {
+    if (!Object.hasOwn(this.def.transitions, this.state)) return undefined;
+    const row = this.def.transitions[this.state];
+    return row && Object.hasOwn(row, event) ? row[event] : undefined;
   }
 
   subscribe(fn: MachineSubscriber<S, E>): () => void {

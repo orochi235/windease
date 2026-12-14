@@ -29,6 +29,41 @@ describe('TypedEmitter', () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
+  it('tracks overlapping subscriptions to the same function independently', () => {
+    const em = new TypedEmitter<E>();
+    const fn = vi.fn();
+    const offOne = em.on('ping', fn);
+    const offTwo = em.on('ping', fn);
+    em.emit('ping', { n: 1 });
+    expect(fn).toHaveBeenCalledTimes(2);
+    offOne();
+    offOne();
+    em.emit('ping', { n: 2 });
+    expect(fn).toHaveBeenCalledTimes(3);
+    offTwo();
+    em.on('ping', fn);
+    offTwo();
+    em.emit('ping', { n: 3 });
+    expect(fn).toHaveBeenCalledTimes(4);
+  });
+
+  it('does not run a subscription added during the current emission', () => {
+    const em = new TypedEmitter<E>();
+    const seen: number[] = [];
+    const callback = ({ n }: E['ping']) => {
+      seen.push(n);
+      if (n === 1) {
+        off();
+        em.on('ping', callback);
+      }
+    };
+    const off = em.on('ping', callback);
+    em.emit('ping', { n: 1 });
+    expect(seen).toEqual([1]);
+    em.emit('ping', { n: 2 });
+    expect(seen).toEqual([1, 2]);
+  });
+
   it('listener errors do not break other listeners', () => {
     const em = new TypedEmitter<E>();
     const good = vi.fn();

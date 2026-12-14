@@ -257,13 +257,18 @@ describe('seam bury — abandoning the gesture', () => {
     expect(armedPane(container)).toBeNull();
   });
 
-  it('Escape while armed does not destroy, and a later pointerup does not either', () => {
+  it('cancels on Escape even when a focused widget stops propagation', () => {
     const store = seed();
     const { container, seam } = mount(store);
     down(seam);
     const x = move(seam, 30, move(seam, TO_CLAMP));
     expect(armedPane(container)).toBe('b');
-    fireEvent.keyDown(window, { key: 'Escape' });
+    const widget = document.createElement('textarea');
+    document.body.append(widget);
+    widget.focus();
+    widget.addEventListener('keydown', (ev) => ev.stopPropagation());
+    fireEvent.keyDown(widget, { key: 'Escape' });
+    widget.remove();
     expect(store.getNode(asNodeId('b'))).toBeDefined();
     expect(armedPane(container)).toBeNull();
     up(seam, x);

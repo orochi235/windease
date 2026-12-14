@@ -93,6 +93,38 @@ describe('Gesture — announcing', () => {
     expect(g.state().message).toBe('');
   });
 
+  it('publishes a changed message for an equivalent target', () => {
+    const onArm = vi.fn();
+    const seen = vi.fn();
+    const { g } = make<{ id: string; at: number }>({
+      onArm,
+      same: (a, b) => a.id === b.id,
+      describe: (target) => `${target.id}, position ${target.at}`,
+    });
+    g.begin();
+    g.subscribe(seen);
+    g.offer({ id: 'a', at: 1 });
+    g.offer({ id: 'a', at: 2 });
+    expect(seen.mock.calls.map(([state]) => state.message)).toEqual([
+      'a, position 1',
+      'a, position 2',
+    ]);
+    expect(onArm).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives each subscription to the same function a separate lifecycle', () => {
+    const { g } = make();
+    const subscriber = vi.fn();
+    const off = g.subscribe(subscriber);
+    g.subscribe(subscriber);
+    g.begin();
+    expect(subscriber).toHaveBeenCalledTimes(2);
+    off();
+    off();
+    g.offer('a');
+    expect(subscriber).toHaveBeenCalledTimes(3);
+  });
+
   it('notifies subscribers on begin, arm and end, not on a repeat offer', () => {
     const { g } = make();
     const seen: unknown[] = [];
@@ -137,15 +169,59 @@ describe('Gesture — release', () => {
     expect(g.state().active).toBe(false);
   });
 
-  it('ends even when the commit throws, and lets the throw through', () => {
-    const { g, commit } = make();
+  it('ends as canceled when the commit throws, and lets the original throw through', () => {
+    const onEnd = vi.fn();
+    const { g, commit } = make({ onEnd });
     commit.mockImplementation(() => {
       throw new Error('boom');
     });
     g.begin();
     g.offer('a');
     expect(() => g.release()).toThrow('boom');
+    expect(onEnd).toHaveBeenCalledWith('cancel');
     expect(g.state()).toEqual({ active: false, armed: null, message: '' });
+  });
+
+  it('refuses release after the armed target loses permission', () => {
+    let allowed = true;
+    const onEnd = vi.fn();
+    const { g, commit } = make({ permits: () => allowed, onEnd });
+    g.begin();
+    g.offer('a');
+    allowed = false;
+    expect(g.release()).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+    expect(onEnd.mock.calls).toEqual([['cancel']]);
+  });
+
+  it('ends once when a commit cancels and starts another gesture', () => {
+    const onEnd = vi.fn();
+    const { g, commit } = make({ onEnd });
+    commit.mockImplementation(() => {
+      g.cancel('target removed');
+      g.begin();
+      g.offer('b');
+    });
+    g.begin();
+    g.offer('a');
+    expect(g.release()).toBe(true);
+    expect(onEnd.mock.calls).toEqual([['cancel']]);
+    expect(g.state()).toMatchObject({ active: true, armed: 'b' });
+  });
+
+  it('runs onEnd when the disarm callback fails', () => {
+    const onEnd = vi.fn();
+    const { g } = make({
+      onEnd,
+      onArm: (target) => {
+        if (target === null) throw new Error('disarm failed');
+      },
+    });
+    g.begin();
+    g.offer('a');
+    expect(() => g.release()).toThrow('disarm failed');
+    expect(g.state().active).toBe(false);
+    expect(onEnd.mock.calls).toEqual([['commit']]);
   });
 
   it('reports the end as a commit to onEnd', () => {

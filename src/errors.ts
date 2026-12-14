@@ -82,9 +82,11 @@ export class DuplicateNodeError extends WindeaseError {
 }
 
 /**
- * The operation needs a capability this node doesn't carry — adding a child to
- * a node with no `container`, or reparenting one with no `membership`.
- * Capabilities are fixed at construction, so the fix is at `createNode`.
+ * The operation needs a capability the node doesn't carry, such as reparenting
+ * a node without membership or focusing a node without a focus capability.
+ * Use `createNode` to choose initial capabilities or `store.ensureContainer`
+ * to add a container to an existing node. Registering a child under a
+ * non-container raises `InvariantViolationError` with code `parent-not-container`.
  * @group Errors
  */
 export class CapabilityMissingError extends WindeaseError {
@@ -217,9 +219,9 @@ export class InvalidThrottlePolicyError extends WindeaseError {
 }
 
 /**
- * A structural invariant the store maintains was found broken. This is a bug
- * in windease rather than in calling code; `context` carries the state that
- * tripped it and belongs in the report.
+ * Input or node state would violate an invariant the store enforces. The
+ * `code` identifies the failed constraint and `context` carries the related
+ * state, such as a node ID for a rejected reserved placement key.
  * @group Errors
  */
 export class InvariantViolationError extends WindeaseError {
