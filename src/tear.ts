@@ -13,18 +13,24 @@ import { trace } from './trace.js';
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
 
 /** A container's strategy state as its layout would see it: persisted, or seeded. */
-export function containerStateFor(store: Store, parentId: NodeId, strategy: AnyStrategy): unknown {
+export function containerStateFor(
+  store: Store,
+  parentId: NodeId,
+  strategy: AnyStrategy,
+  seed?: { items: LayoutItem[]; options: Record<string, unknown> },
+): unknown {
   const persisted = store.getContainerState(parentId);
-  if (persisted != null) return persisted;
-  const parent = store.getNodeTruth(parentId);
-  const items: LayoutItem[] = store
-    .getChildren(parentId)
-    .filter((c) => c.lifecycle.state === 'visible')
-    .map(nodeToLayoutItem);
-  return strategy.initialState?.(
-    items,
-    (parent?.container?.config ?? {}) as Record<string, unknown>,
-  );
+  if (persisted != null || !strategy.initialState) return persisted ?? undefined;
+  const items =
+    seed?.items ??
+    store
+      .getChildren(parentId)
+      .filter((c) => c.lifecycle.state === 'visible')
+      .map(nodeToLayoutItem);
+  const options =
+    seed?.options ??
+    ((store.getNodeTruth(parentId)?.container?.config ?? {}) as Record<string, unknown>);
+  return strategy.initialState(items, options);
 }
 
 /**
@@ -53,6 +59,7 @@ const SIZE_RECORD_KEY = 'sizeRecord';
 interface SizeRecord {
   wrote: Size;
   prior: Size | null;
+  priorPlacementSize?: unknown;
 }
 
 /** Where a floated child goes and how big it is. */
@@ -148,8 +155,23 @@ export function floatNode(
   const oldRecord = node.membership.placement[SIZE_RECORD_KEY] as SizeRecord | undefined;
   const prior =
     oldRecord && sameSize(current, oldRecord.wrote) ? oldRecord.prior : (current ?? null);
-  const record: SizeRecord | undefined = input.size ? { wrote: input.size, prior } : undefined;
-  const patch = record ? { ...placed.placement, [SIZE_RECORD_KEY]: record } : placed.placement;
+  const priorPlacementSize = oldRecord?.priorPlacementSize ?? node.membership.placement.size;
+  const record: SizeRecord | undefined = input.size
+    ? {
+        wrote: input.size,
+        prior,
+        ...(priorPlacementSize !== undefined ? { priorPlacementSize } : {}),
+      }
+    : undefined;
+  const patch = record
+    ? {
+        ...placed.placement,
+        ...('size' in placed.placement || 'size' in node.membership.placement
+          ? { size: undefined }
+          : {}),
+        [SIZE_RECORD_KEY]: record,
+      }
+    : placed.placement;
   store.assertPlacementPatch(id, patch, opts);
   const release = sourceRelease(store, id, node.membership.parentId, parentId, input.from, opts);
 
@@ -186,10 +208,13 @@ export function dockNode(
   const keys = hook?.keys ?? [];
   const node = store.getNodeTruth(id);
   const placement = node?.membership?.placement ?? {};
-  const clear: Record<string, undefined> = {};
+  const clear: Record<string, unknown> = {};
   for (const k of keys) if (k in placement) clear[k] = undefined;
   const record = hook ? (placement[SIZE_RECORD_KEY] as SizeRecord | undefined) : undefined;
-  if (record) clear[SIZE_RECORD_KEY] = undefined;
+  if (record) {
+    clear[SIZE_RECORD_KEY] = undefined;
+    if (record.priorPlacementSize !== undefined) clear.size = record.priorPlacementSize;
+  }
   const fromId = node?.membership?.parentId;
   const hasCleanup = Object.keys(clear).length > 0;
   if (hasCleanup) store.assertPlacementPatch(id, clear, opts);

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   asNodeId,
+  ContainerHost,
   CycleError,
   createNode,
   desktopStrategy,
   type FloatingState,
   floatingStrategy,
   InvariantViolationError,
+  type LayoutStrategy,
   LockedError,
   type NodeId,
   runStrategyForContainer,
@@ -14,7 +16,7 @@ import {
   stackStrategy,
   stripStrategy,
 } from './index.js';
-import { dockNode, floatAncestor, floatNode } from './tear.js';
+import { containerStateFor, dockNode, floatAncestor, floatNode } from './tear.js';
 
 const floating = floatingStrategy(stripStrategy);
 const desktop = desktopStrategy();
@@ -59,6 +61,29 @@ function txnCount(s: Store): () => number {
   });
   return () => n;
 }
+
+describe('effective container state', () => {
+  it('uses the same placement-aware seed for a host layout and a tear', () => {
+    const s = makeStore('custom');
+    s.patchPlacement(STACK, { floating: true });
+    let inLayout: unknown;
+    const strategy: LayoutStrategy<unknown, string, unknown> = {
+      name: 'custom',
+      initialState: (items) =>
+        items.filter((item) => item.placement?.floating).map((item) => item.id),
+      layout: ({ state }) => {
+        inLayout = state;
+        return { placements: new Map(), affordances: [] };
+      },
+    };
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy]]));
+    host.setViewport({ w: 400, h: 300 });
+    host.layout();
+    expect(inLayout).toEqual([STACK]);
+    expect(containerStateFor(s, ROOT, strategy)).toEqual(inLayout);
+    host.destroy();
+  });
+});
 
 describe('floatNode', () => {
   it('floats a tab in a floating container at the point, keeping the position in state', () => {
@@ -132,6 +157,35 @@ describe('floatNode', () => {
       inner: undefined,
     });
     expect(result.placements.get(id('a'))).toMatchObject({ x: 30, y: 60, w: 100, h: 80 });
+  });
+
+  it.each([
+    [desktop, 'desktop'],
+    [floating, 'floating-strip'],
+  ] as const)('honors tear size over fixed and measured sizes in %s', (strategy, strategyId) => {
+    const s = makeStore(strategyId);
+    const a = id('a');
+    s.patchPlacement(a, { size: { w: 240, h: 160 } });
+    s.setHints(a, { preferredSize: { w: 180, h: 120 }, sizing: { w: 'content' } });
+
+    floatNode(s, strategy as never, a, ROOT, { at: { x: 0, y: 0 }, size: { w: 500, h: 320 } });
+
+    const natural = new Map([[a, { w: 250, h: 140 }]]);
+    const result = runStrategyForContainer(
+      s,
+      ROOT,
+      { w: 600, h: 400 },
+      strategy as never,
+      containerStateFor(s, ROOT, strategy as never),
+      undefined,
+      natural,
+    );
+    expect(s.getPlacement(a).size).toBeUndefined();
+    expect(result.placements.get(a)).toMatchObject({ w: 500, h: 320 });
+
+    dockNode(s, a, STACK, { from: strategy as never });
+    expect(s.getPlacement(a).size).toEqual({ w: 240, h: 160 });
+    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual({ w: 180, h: 120 });
   });
 
   it('is one transaction, with one move', () => {

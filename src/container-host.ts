@@ -24,6 +24,7 @@ import type {
 } from './layout-types.js';
 import type { ContainerCap, NodeId } from './node.js';
 import { SPLIT_STRATEGY_ID, type Store } from './store.js';
+import { containerStateFor } from './tear.js';
 import { trace } from './trace.js';
 import { IDENTITY_VIEW, type View } from './view.js';
 import { layoutPointIn } from './view-dom.js';
@@ -851,10 +852,7 @@ export class ContainerHost {
     items: LayoutItem[],
     options: Record<string, unknown>,
   ): unknown {
-    return (
-      this.#store.getContainerState(this.#parentId) ??
-      (strategy.initialState ? strategy.initialState(items, options) : undefined)
-    );
+    return containerStateFor(this.#store, this.#parentId, strategy, { items, options });
   }
 
   destroy(): void {
