@@ -5,6 +5,27 @@ For the next session in this repo. Branch: `main`, nothing in flight. Unpushed w
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
+## 2.6.0 is cut but not published (2026-12-14)
+
+Mike, 2026-12-14 ~12:45: "let's push and release. minor bump at most"; then, after the first release run hit a
+build error: "i'm gonna do some more passes anyway" and "so fix but don't release if it hasn't yet".
+
+`main` carries the 2.6.0 cut (`package.json`, `VERSION` in `src/index.ts`, `## 2.6.0` in CHANGELOG, README
+"2.6.0 — …" breaking-change sections). The `v2.6.0` tag was deleted after its release run was canceled; npm's latest
+is still 2.5.0. New entries go under a fresh `## Unreleased`, folded into the release when Mike says to ship.
+To release: check `scripts/check-changelog.sh v<version>`, tag the tip, push the tag; `release.yml` waits for green
+CI on that commit. The sixth ruling round's breaking API calls (below) may make it a major instead: ask.
+
+## Grid files moved into `src/layout/grid/` (2026-12-14)
+
+Mike: "yes, move them into grid", then "redo the move once the delves are idle", then "just fix the mess".
+Done: grid's helper modules and 14 test files live in `src/layout/grid/`. The move recut scour areas:
+`layout.grid` split into `layout.grid_1` and `layout.grid_2` (`scour split`), 14 defects carried from
+`layout.floating-gridcells`, and the stale `layout_3` stub (both defects duplicated or fixed) was archived under
+`~/.local/state/skulkr/windease/scour-archive/`. The CLAUDE.md trap says how to do such a move next time.
+Fix runs 17 and 22 (`nuts.trees`, `nuts.overlap-pack`) had landed by hand; their run records were marked
+landed by hand (originals saved as `landingBefore`).
+
 ## Duplicates in `react.presets` (2026-12-14)
 
 The carry moved `react.presets-hooks`' 23 `presets.tsx` defects into `react.presets` as D29–D51, after that area's
