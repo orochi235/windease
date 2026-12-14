@@ -1,11 +1,6 @@
 import type { LayoutItem, LayoutResult, LayoutStrategy } from '../../layout-types.js';
 import { trace } from '../../trace.js';
-import {
-  controlAffordances,
-  iconRestore,
-  parseControl,
-  windowControls,
-} from '../desktop-controls.js';
+import { controlAffordances, iconRestore, windowControls } from '../desktop-controls.js';
 import { innerHidden, type LayoutInput, type RunInner, scopedAffordance } from '../forward.js';
 import { innerConfig } from '../inner-config.js';
 import { placementOf } from '../placement-of.js';
@@ -106,7 +101,7 @@ export function composeDesktop<TInner>(
   const affordances = result.affordances
     .filter(
       (a) =>
-        !a.kind.startsWith('resize-') ||
+        !(a.kind.startsWith('resize-') || a.kind.startsWith('drag-')) ||
         ![...(a.affects ?? []), ...(a.childId ? [a.childId] : [])].some((id) => projected.has(id)),
     )
     .map((a) => scopedAffordance(a, isOwnAffordance));
@@ -155,13 +150,7 @@ export function composeDesktop<TInner>(
       handleSize,
       axes !== null && !item.lock?.move,
     );
-    // With no icon slot the window stays shaded, so its configured restore
-    // control is still available. It belongs to the outer desktop.
-    affordances.push(
-      ...(shaded.has(item.id)
-        ? controls.filter((control) => parseControl(control.id)?.control !== 'zoom')
-        : controls),
-    );
+    affordances.push(...controls);
     overW = Math.max(overW, rect.x + rect.w - container.w);
     overH = Math.max(overH, rect.y + rect.h - container.h);
     overLeft = Math.max(overLeft, -rect.x);
