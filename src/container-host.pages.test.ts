@@ -131,9 +131,24 @@ describe('ContainerHost land', () => {
     store.setStrategy(DESK, 'grid', {});
     clock.advance(100);
     const h = host(store);
-    store.setStrategy(DESK, 'page', { pages: 3 });
+    store.setStrategy(DESK, 'page');
     store.moveNode(asNodeId('stray'), DESK);
     expect(store.getNodeTruth(asNodeId('stray'))?.membership?.placement.page).toBe(0);
+    h.destroy();
+  });
+
+  it('lands a batch on the clamped page even when everyone arrives from a higher page', () => {
+    const store = build();
+    const h = host(store);
+    store.updateContainerConfig(DESK, { pages: 2 });
+    const arrivals = [asNodeId('stray'), asNodeId('s2')];
+    store.patchPlacement(arrivals[0]!, { page: 5 });
+    store.registerNode(createNode({ id: arrivals[1]!, parentId: OTHER, placement: { page: 5 } }));
+    store.showNode(arrivals[1]!);
+    store.setContainerState(DESK, { page: 5 });
+    expect(shown(h)).toEqual(['b']);
+    store.moveNodes(arrivals, DESK);
+    expect(shown(h)).toEqual(['b', ...arrivals]);
     h.destroy();
   });
 

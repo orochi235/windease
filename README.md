@@ -2672,6 +2672,9 @@ the arriving subtree should take it.
 
 ### Unreleased — placement proposals and root nodes
 
+To pin a child, register it and then call `store.setPinned(id, at?)`.
+`registerNode` reserves the `placement.pinned` key for the store.
+
 Custom strategies return `PlacementProposal[]` from `dispatchAffordance`.
 Each proposal names a child and a placement patch. `ContainerHost` applies
 patches for uncontrolled children and sends controlled proposals to their
