@@ -10,7 +10,7 @@ import {
   PRESETS,
   presetGridScenarios,
   TEN_THOUSAND,
-} from '../nuts/grid-scenarios.js';
+} from '../nuts/grid-scenarios/index.js';
 import {
   dropped,
   malformedRects,
@@ -739,7 +739,7 @@ describe('pathological spans', () => {
  * fails the test instead of hanging the runner.
  */
 function terminates(items: unknown, options: unknown, timeoutMs = 3000): boolean {
-  const grid = fileURLToPath(new URL('./grid.ts', import.meta.url));
+  const grid = fileURLToPath(new URL('./grid/index.ts', import.meta.url));
   // Source imports name `.js`; strip-types node finds only the `.ts` beside it.
   const code = `
     const { registerHooks } = await import('node:module');
