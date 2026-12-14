@@ -13,8 +13,8 @@ import type {
 } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import { placeRespectingPins, preservePinsAfterRemoval } from './pinning.js';
+import { stackFallback } from './store/fallback.js';
 import type { Store } from './store/index.js';
-import { stackFallback } from './store/move/stack-fallback.js';
 
 /**
  * Convert a Node into the LayoutItem shape strategies consume. The node's

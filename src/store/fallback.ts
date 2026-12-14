@@ -1,5 +1,5 @@
-import type { NodeId } from '../../node.js';
-import { configKey } from '../core.js';
+import type { NodeId } from '../node.js';
+import { configKey } from './core.js';
 
 /** Select the active tab after a departure, using the order before it left. */
 export function stackFallback(

@@ -10,10 +10,10 @@ import {
   scheduleNotify,
 } from '../core.js';
 import { emitReordered } from '../events.js';
+import { stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus } from '../focus/succession.js';
 import { changePin } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
-import { stackFallback } from './stack-fallback.js';
 
 /**
  * Repair what a structural change disturbed, once, after the last node has
