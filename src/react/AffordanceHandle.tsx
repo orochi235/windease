@@ -142,7 +142,7 @@ export function AffordanceHandle({
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0 || e.isPrimary === false || pointer.current !== null) return;
+      if (e.button > 0 || pointer.current !== null) return;
       pointer.current = { id: e.pointerId, target: e.currentTarget, x: e.clientX, y: e.clientY };
       scale.current = elementScale(e.currentTarget);
       raiseOnPress(store, affordance);
