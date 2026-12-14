@@ -422,7 +422,9 @@ describe('forwarding preserves effects and geometry in the inner frame', () => {
 
   it('leaves a floating arrival’s carried page alone while assigning a tiled arrival', () => {
     const store = new Store();
-    store.registerNode(createNode({ id: Z, kind: 'zone' }));
+    store.registerNode(
+      createNode({ id: Z, kind: 'zone', container: { strategyId: 'wrapped', config: {} } }),
+    );
     const floater = asNodeId('float');
     const tile = asNodeId('tile');
     store.registerNode(

@@ -367,7 +367,8 @@ export function forwardPreview<TState, TInner>(
         run,
       );
       const accepted = draft.isPreview ?? false;
-      const result = accepted ? draft : compose(current, (input) => inner.layout(input));
+      const result =
+        draft.isPreview === false ? compose(current, (input) => inner.layout(input)) : draft;
       trace(
         'layout',
         `preview: ${input.insertId}@${input.insertIndex ?? 'end'} through ${inner.name}`,

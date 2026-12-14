@@ -435,7 +435,8 @@ export function floatingStrategy<TInner>(
     if (unplaced.length > 0) out.unplaced = unplaced;
     if (sticky.size > 0) out.sticky = sticky;
     if (overflow.w > 0 || overflow.h > 0 || overflow.left || overflow.top) out.overflow = overflow;
-    if (ownPreview && preview) out.isPreview = placements.has(preview.insertId);
+    if (ownPreview && preview && !preview.cell && !preview.split)
+      out.isPreview = placements.has(preview.insertId);
     return out;
   };
 
