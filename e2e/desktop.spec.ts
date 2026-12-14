@@ -372,6 +372,28 @@ test.describe('desktop raise policy', () => {
     });
   }
 
+  test('switching the live raise policy preserves window counters and updates how windows raise', async ({
+    page,
+  }) => {
+    await openStory(page, `${RAISE}&arg-raise=focus`);
+    const press = page.getByTestId('press-win-2');
+    await press.click();
+    await expect(press).toHaveText('1');
+
+    await page.getByTestId('addon-control').click();
+    await page.getByRole('radio', { name: 'click', exact: true }).check();
+    await page.keyboard.press('Escape');
+    await expect(press).toHaveText('1');
+
+    const one = await settledBox(node(page, 'win-1'));
+    const overlap = overlapCenter(one, await settledBox(node(page, 'win-2')));
+    await expect.poll(() => hitAt(page, overlap)).toBe('win-2');
+    await node(page, 'win-1').focus();
+    await expectStill(page, () => hitAt(page, overlap), 'win-2');
+    await page.mouse.click(one.x + 12, one.y + one.h / 2);
+    await expect.poll(() => hitAt(page, overlap)).toBe('win-1');
+  });
+
   test("raise: 'click' still delivers the press that raised the window", async ({ page }) => {
     await openStory(page, `${RAISE}&arg-raise=click`);
     // win-2 sits under win-3, but its title bar is clear of every other window.

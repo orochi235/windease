@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { boxOf, openStory, settledBox } from './fixtures.js';
+import { boxOf, centerOf, dragMouse, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'declarative--drop-intent';
 
@@ -215,4 +215,24 @@ test.describe('a preset shows the drop before it commits', () => {
     await page.mouse.up();
     await expect(page.getByTestId('dd-readout')).toContainText(/split-\d+:charlie,alpha/);
   });
+});
+
+test('mixed children share their initial numeric order and keep a drop after a render', async ({
+  page,
+}) => {
+  await openStory(page, 'declarative--mixed-provenance');
+  const pane = (id: string) => page.locator(`[data-node="${id}"]`);
+  const from = await settledBox(pane('jsx-b'));
+  const next = await settledBox(pane('imp-2'));
+  expect(next.y).toBeCloseTo(from.y, 0);
+  expect(next.x).toBeGreaterThan(from.x);
+  const bottom = await settledBox(pane('imp-1'));
+  expect(bottom.y).toBeGreaterThan(from.y);
+  await dragMouse(page, centerOf(from), {
+    x: bottom.x + bottom.w / 2,
+    y: bottom.y + bottom.h * 0.8,
+  });
+  await expect.poll(async () => (await boxOf(pane('jsx-b'))).y).toBeGreaterThan(from.y);
+  await page.getByRole('button', { name: '+ imperative panel' }).click();
+  await expect.poll(async () => (await boxOf(pane('jsx-b'))).y).toBeGreaterThan(from.y);
 });
