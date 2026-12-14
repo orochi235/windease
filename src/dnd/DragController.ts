@@ -115,7 +115,6 @@ export class DragController {
    */
   readonly splitConfig: Record<string, unknown> | undefined;
   private readonly engine: DragEngine;
-  private readonly naturalReaders = new Map<NodeId, ((id: NodeId) => Size | undefined)[]>();
   private readonly elements = new Map<NodeId, { el: Element }[]>();
   private stamped: Element | null = null;
   private unbindEscape: (() => void) | null = null;
@@ -124,6 +123,7 @@ export class DragController {
    *  net ignores every other pointer's release. */
   private pointerId: number | undefined;
   private targetWindow: Window | null | undefined;
+  private readonly naturalReaders = new Map<NodeId, ((id: NodeId) => Size | undefined)[]>();
 
   constructor(
     store: Store,
