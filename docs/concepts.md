@@ -470,8 +470,8 @@ Built-ins:
   item dragged over a pane of `inner` fills it, and its state entry in `at`
   records the pane as `fill`. Its `x` / `y` stay its free position at its own
   size, which is where it goes when it leaves the pane or the pane goes away.
-  Floating items sit at `z` 0, stacked by render order, except those with
-  placement `layer: 'top'`, which take `z` 2 and up.
+  Floating items are stacked by child order above the highest tiled depth.
+  Items with `placement.layer: 'top'` are stacked above the other floating items.
 - **`desktopStrategy(inner?)`** — windows at placement `x` / `y`, overlapping,
   stacked by item order with `z` counting up from 1, placement `layer: 'top'`
   windows after the rest. Placement `minimized` shades

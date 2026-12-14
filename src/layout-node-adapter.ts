@@ -273,6 +273,12 @@ export function runStrategyForContainer<TState>(
         resolvedPreview = { ...resolvedPreview, insertItem };
       }
     }
+    if (resolvedPreview.reorder === undefined) {
+      resolvedPreview = {
+        ...resolvedPreview,
+        reorder: items.some((item) => item.id === resolvedPreview?.insertId),
+      };
+    }
     items = withPreviewItem(items, resolvedPreview);
   }
   const input: {

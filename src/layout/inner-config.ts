@@ -25,6 +25,18 @@ export function innerConfig(options: unknown, flat: boolean): Record<string, unk
   return flat ? bag : {};
 }
 
+export function mergeConfigRecord(
+  options: Record<string, unknown>,
+  patch: object,
+): Record<string, unknown> {
+  const merged = { ...options };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) delete merged[key];
+    else merged[key] = value;
+  }
+  return merged;
+}
+
 /** Apply a forwarded merge patch to the same config bag the inner reads. */
 export function innerConfigPatch(
   patch: unknown,
@@ -34,12 +46,7 @@ export function innerConfigPatch(
   const inner = innerConfig(options, flat);
   if (inner === options) return patch;
   if (typeof patch !== 'object' || patch === null) return { inner: patch };
-  const merged = { ...inner };
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === undefined) delete merged[key];
-    else merged[key] = value;
-  }
-  return { inner: merged };
+  return { inner: mergeConfigRecord(inner, patch) };
 }
 
 /**

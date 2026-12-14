@@ -114,6 +114,33 @@ describe('floatingStrategy.reduce re-bases a stale anchor', () => {
     });
   });
 
+  it('applies the first top-left drag to the displayed inset', () => {
+    const ctx = { ...context, options: { defaultAnchor: 'top-left' } };
+    const before = s.initialState(ctx.items, ctx.options);
+    const moved = s.reduce?.(before, drag(13, 0), ctx);
+    expect(moved?.at.legend).toMatchObject({ x: 25, y: 12, anchor: null });
+  });
+
+  it.each(['constructor', 'toString', '__proto__'])(
+    'seeds and drags a late item named %s',
+    (id) => {
+      const incumbent = s.reduce?.(at(20, 20), drag(100, 0), context);
+      if (!incumbent) throw new Error('Floating reducer returned no state');
+      const ctx = { ...context, items: [...context.items, { ...panel, id }] };
+      expect(s.layout({ ...ctx, state: incumbent }).placements.get(id)).toMatchObject({
+        x: 12,
+        y: 208,
+      });
+      const next = s.reduce?.(
+        incumbent,
+        { ...drag(25, 0), affordanceId: `floating:drag:${id}` },
+        ctx,
+      );
+      expect(next?.at[id]).toMatchObject({ x: 37, y: 208, anchor: null });
+      expect(Object.hasOwn(s.initialState(ctx.items).at, id)).toBe(true);
+    },
+  );
+
   it('drags an item anchored before a resize from its post-resize corner', () => {
     const anchored: FloatingState<undefined> = {
       at: { legend: { x: 288, y: 208, anchor: 'bottom-right' } },

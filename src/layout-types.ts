@@ -557,7 +557,13 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
   reduce?(
     state: TState,
     event: LayoutEvent,
-    context: { container: Size; options: Record<string, unknown>; items: LayoutItem[] },
+    context: {
+      container: Size;
+      options: Record<string, unknown>;
+      items: LayoutItem[];
+      /** The currently rendered affordance, when dispatched through a host. */
+      affordance?: Affordance;
+    },
   ): TState;
   /**
    * Handle an affordance and return any per-child placement patches it

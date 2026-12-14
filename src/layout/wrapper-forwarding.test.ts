@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
-import type { LayoutItem, LayoutStrategy, StrategyRegistry } from '../layout-types.js';
+import type { Affordance, LayoutItem, LayoutStrategy, StrategyRegistry } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { desktopStrategy } from './desktop/index.js';
@@ -10,7 +10,7 @@ import { FORWARDED_HOOKS, type ForwardedHook } from './forward.js';
 import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { stripStrategy } from './strip/index.js';
-import { type Pass, warp } from './warp.js';
+import { type Pass, tilt, warp } from './warp.js';
 
 const REGISTRY: StrategyRegistry = new Map([
   ['floating', floatingStrategy(stripStrategy) as never],
@@ -388,5 +388,169 @@ describe('forwarded hooks reach the inner strategy in its own frame', () => {
       { container, options: {}, items: [] },
     );
     expect(calls.reduce).toBeUndefined();
+  });
+});
+
+describe('forwarding preserves effects and geometry in the inner frame', () => {
+  const viewport = { w: 400, h: 300 };
+  const float = {
+    id: 'float',
+    placement: { floating: true },
+    hints: { preferredSize: { w: 60, h: 40 } },
+  };
+
+  it('accepts and previews a float even when the tile layer is full', () => {
+    const strategy = floatingStrategy(gridStrategy);
+    const items = [{ id: 'tile' }, { id: 'withheld' }];
+    const options = { inner: { maxItems: 1 } };
+    expect(strategy.canAccept?.([...items, float], options, { sourceId: float.id })).toBe(true);
+    expect(
+      strategy.canAccept?.([...items, { id: 'otherTile' }], options, { sourceId: 'otherTile' }),
+    ).toBe(false);
+    const preview = strategy.getDropPreview?.({
+      items,
+      container: viewport,
+      options,
+      insertId: float.id,
+      insertIndex: undefined,
+      insertItem: float,
+      cursor: { x: 100, y: 50 },
+    });
+    expect(preview?.accepted).toBe(true);
+    expect(preview?.placements.get(float.id)).toMatchObject({ w: 60, h: 40 });
+  });
+
+  it('leaves a floating arrival’s carried page alone while assigning a tiled arrival', () => {
+    const store = new Store();
+    store.registerNode(
+      createNode({ id: Z, kind: 'zone', container: { strategyId: 'wrapped', config: {} } }),
+    );
+    const floater = asNodeId('float');
+    const tile = asNodeId('tile');
+    store.registerNode(
+      createNode({ id: floater, parentId: Z, placement: { floating: true, page: 3 } }),
+    );
+    store.registerNode(createNode({ id: tile, parentId: Z, placement: { page: 3 } }));
+    const strategy = floatingStrategy(pageStrategy(gridStrategy));
+    const options = {};
+    strategy.land?.({
+      ids: [floater, tile],
+      parentId: Z,
+      store,
+      items: [],
+      container: viewport,
+      options,
+      state: strategy.initialState([], options),
+    });
+    expect(store.getPlacement(floater).page).toBe(3);
+    expect(store.getPlacement(tile).page).toBe(0);
+  });
+
+  it('rebuilds rejected pagination from the incumbent items', () => {
+    const strategy = pageStrategy(gridStrategy);
+    const items = [{ id: 'tile' }];
+    const options = { bar: 20, inner: { maxItems: 1 } };
+    const state = strategy.initialState(items, options);
+    const result = strategy.getDropPreview?.({
+      items,
+      container: viewport,
+      options,
+      state,
+      insertId: 'incoming',
+      insertIndex: undefined,
+      insertItem: { id: 'incoming', placement: { page: 3 } },
+      cursor: { x: 60, y: 70 },
+    });
+    const incumbent = strategy.layout({ items, container: viewport, options, state });
+    expect(result?.accepted).toBe(false);
+    expect(result?.affordances).toEqual(incumbent.affordances);
+    expect(result?.channels).toEqual(incumbent.channels);
+  });
+
+  it('takes a paged float’s layout hover point into the same space as its drag', () => {
+    const seen: unknown[] = [];
+    const inner: LayoutStrategy<void, string> = {
+      name: 'pointer',
+      layout: ({ pointer }) => {
+        seen.push(pointer);
+        return { placements: new Map(), affordances: [] };
+      },
+    };
+    const strategy = pageStrategy(floatingStrategy(inner));
+    const items = [{ id: 'tile' }, float];
+    const options = { bar: 40, barSide: 'top', inner: { snap: 'fill' } };
+    strategy.reduce?.(
+      strategy.initialState(items, options),
+      {
+        affordanceId: 'floating:drag:float',
+        kind: 'drag',
+        layoutPointer: { x: 100, y: 90 },
+        payload: { dx: 2 },
+      },
+      { items, container: viewport, options },
+    );
+    expect(seen).toContainEqual({ x: 100, y: 50 });
+  });
+
+  it('keeps successive writes when nested wrappers translate the same dispatch', () => {
+    const handle: Affordance = {
+      id: 'write',
+      kind: 'drag-x',
+      rect: { x: 0, y: 0, z: 0, w: 40, h: 40 },
+    };
+    const inner: LayoutStrategy<void, string> = {
+      name: 'writes',
+      layout: () => ({ placements: new Map(), affordances: [handle] }),
+      dispatchAffordance({ store, parentId }) {
+        store.updateContainerConfig(parentId, { first: 30 });
+        store.updateContainerConfig(parentId, { second: 40 });
+      },
+    };
+    const strategy = floatingStrategy(pageStrategy(inner));
+    const options = { inner: { pages: 1, inner: { first: 10, second: 20, carried: true } } };
+    const store = new Store();
+    store.registerNode(
+      createNode({ id: Z, container: { strategyId: 'wrapped', config: options } }),
+    );
+    const host = new ContainerHost(store, Z, new Map([['wrapped', strategy as never]]));
+    host.setViewport(viewport);
+    host.dispatchAffordance({ affordanceId: handle.id, kind: 'drag', payload: { dx: 2 } });
+    expect(store.getNodeTruth(Z)?.container?.config).toEqual({
+      inner: { pages: 1, inner: { first: 30, second: 40, carried: true } },
+    });
+    host.destroy();
+  });
+
+  it('inverts a hosted warp reducer through the drawn handle rectangle', () => {
+    const seen: { point: unknown; affordance: unknown }[] = [];
+    const handle: Affordance = {
+      id: 'handle',
+      kind: 'drag-x',
+      rect: { x: 0, y: 0, z: 0, w: 100, h: 40 },
+    };
+    const strategy = warp<void>(
+      {
+        name: 'reducer',
+        layout: () => ({ placements: new Map(), affordances: [handle] }),
+        reduce(state, event, context) {
+          seen.push({ point: event.payload.point, affordance: context.affordance });
+          return state;
+        },
+      },
+      [tilt({ tilt: 1 })],
+    );
+    const store = new Store();
+    store.registerNode(createNode({ id: Z, container: { strategyId: 'warped', config: {} } }));
+    const host = new ContainerHost(store, Z, new Map([['warped', strategy as never]]));
+    host.setViewport(viewport);
+    const { rect } = host.layout().affordances[0]!;
+    host.dispatchAffordance({
+      affordanceId: handle.id,
+      kind: 'drag',
+      payload: { dx: 2, point: { x: rect.x + rect.w / 4, y: rect.y + rect.h / 4 } },
+    });
+    expect(seen[0]?.point).toEqual({ x: expect.closeTo(25), y: expect.closeTo(10) });
+    expect(seen[0]?.affordance).toEqual(handle);
+    host.destroy();
   });
 });

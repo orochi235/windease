@@ -1721,10 +1721,9 @@ One limit: an item with neither a measured `natural` size nor
 `hints.preferredSize` is withheld into `unplaced` rather than placed at zero
 size.
 
-A floating item sits at `z` 1 and the tiles under it at 0, so it draws over them
-whatever order the host renders them in. `layer: 'top'` in its placement lifts it
-further, to `z` 2 and up in child order, which is how one floating item stays
-above another. [`desktopStrategy`](#desktop-windows) stacks every window by `z`.
+Floating items receive increasing `z` values in child order above the highest
+tiled pane. Items with `placement.layer: 'top'` receive higher `z` values than
+every other floating item, also in child order. [`desktopStrategy`](#desktop-windows) stacks every window by `z`.
 
 A floating item's handle, and a desktop window's, is a tab stop: the arrow keys
 move it one `affordanceKeyStep` at a time, through the same clamp and snap a

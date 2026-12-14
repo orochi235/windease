@@ -386,9 +386,10 @@ export function pageStrategy<TInner>(
   ): PageState<TInner> => ({ page: 0, inner: initialInner(items, options) });
 
   const compose = (
-    { items, container, state, options, preview, pointer, hidden }: LayoutInput<PageState<TInner>>,
+    input: LayoutInput<PageState<TInner>>,
     run: RunInner<TInner>,
   ): LayoutResult<string> => {
+    const { items, container, state, options, preview, pointer, hidden } = input;
     const cfg = options as PageConfig;
     const { size, dy } = areaOf(container, cfg);
     const safe = state ?? { page: 0, inner: initialInner(items, options) };
@@ -405,6 +406,26 @@ export function pageStrategy<TInner>(
       pointer && localPoint(pointer),
       hidden,
     );
+
+    // A rejected incoming child must not leave an empty page or a channel
+    // entry. The layout-only path has no separate acceptance result, so a
+    // candidate with neither an acknowledged preview nor a placement is
+    // withheld by the wrapped strategy.
+    if (
+      preview?.reorder === false &&
+      !preview.split &&
+      result.isPreview !== true &&
+      !result.placements.has(preview.insertId)
+    ) {
+      const { preview: _rejected, ...current } = input;
+      return {
+        ...compose(
+          { ...current, items: items.filter((item) => item.id !== preview.insertId) },
+          run,
+        ),
+        isPreview: false,
+      };
+    }
 
     const placements = new Map<string, Rect>();
     for (const [id, rect] of result.placements) placements.set(id, shift(rect, dy));
