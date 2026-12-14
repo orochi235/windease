@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.presets-hooks` (5 files, 1571 lines) a
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.29, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (19.2%). The next defect should cost about $0.11. `skulkr scour report react.presets-hooks` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.30, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.11. `skulkr scour report react.presets-hooks` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -37,7 +37,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |        8 |       15.0 |    7.0 |    68.1% |       – |
 | all sources | Chao2     |        14 |       78 |       14.0 |   18.3 |    19.2% |       – |
 
 ## Defects
