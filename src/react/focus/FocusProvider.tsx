@@ -131,7 +131,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     };
     const onOut = (e: FocusEvent) => {
       const next = e.relatedTarget as Node | null;
-      if (next) {
+      if (next && next !== el.ownerDocument.body) {
         pendingBlur.current = null;
         caretOurs.current = el.contains(next);
         if (!caretOurs.current) presentation.current = null;
@@ -142,14 +142,14 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         presentation.current = null;
         return;
       }
-      const blurred = e.target as Node | null;
+      const blurred = e.target as Element | null;
       pendingBlur.current = blurred;
       // A removing element may still be connected when focusout fires.
       // If it remains after the event, this was an explicit blur.
       queueMicrotask(() => {
         if (!blurred || pendingBlur.current !== blurred) return;
         pendingBlur.current = null;
-        if (el.contains(blurred)) {
+        if (el.contains(blurred) && !blurred.closest('[data-preview-source]')) {
           caretOurs.current = false;
           presentation.current = null;
         }
@@ -218,10 +218,17 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if (!root) return;
       const visible = navigableLeaves(store, geometry);
       const current = store.focusedId;
+      const selected = current !== null ? focusWrapper(root, current) : null;
+      // Layout previews can briefly omit the source from navigation geometry.
+      // Keep its tab stop while its real wrapper is still mounted and visible.
+      const withheld = '[data-workspace-state="hidden"], [data-workspace-state="withheld"]';
       setEntryId(
-        current !== null && visible.includes(current) && focusWrapper(root, current)
+        selected && !selected.closest(withheld)
           ? null
-          : (visible.find((id) => focusWrapper(root, id)) ?? null),
+          : (visible.find((id) => {
+              const candidate = focusWrapper(root, id);
+              return candidate && !candidate.closest(withheld);
+            }) ?? null),
       );
     };
     recompute();

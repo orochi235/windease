@@ -10,7 +10,10 @@ export interface DomFocusAdapterOptions {
 
 /** Find the DOM wrapper for a node inside the bound subtree. */
 export function focusWrapper(root: HTMLElement, id: NodeId): HTMLElement | null {
-  const wrapper = root.querySelector(`[data-node="${CSS.escape(String(id))}"]`);
+  // A cross-parent drop preview stamps a placeholder with the source id.
+  const wrapper = root.querySelector(
+    `[data-node="${CSS.escape(String(id))}"]:not([data-preview-source]:not([tabindex]))`,
+  );
   const HTMLElementHere = root.ownerDocument.defaultView?.HTMLElement;
   return HTMLElementHere && wrapper instanceof HTMLElementHere ? wrapper : null;
 }

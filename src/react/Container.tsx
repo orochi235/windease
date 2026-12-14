@@ -532,6 +532,7 @@ function StoreContainer({
               style={{ ...childStyle, ...reorderSource(id).style, opacity: 0 }}
               data-node={id}
               data-preview-source="true"
+              tabIndex={rovingId === id ? 0 : -1}
             >
               <NodeRenderer id={id} chrome={chrome} />
             </div>
