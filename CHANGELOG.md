@@ -43,6 +43,9 @@ section below.
 
 ### Added
 
+- `<Zone>` accepts `allowsPinning`, `autoPrune`, and `autoUnsplit`.
+  `<Panel kind>` sets the registered kind used by drop policies and chrome.
+
 - **`Gesture` and `useGesture` are public**, so a seam drawn by a function
   passed to `affordances` runs the same drag lifecycle as the built-in handle:
   begin under a lock check, arm a target, then commit as one undo step or

@@ -19,6 +19,8 @@ import { PanelShell } from './PanelShell.js';
 
 /** Props for {@link Panel}. */
 export interface PanelProps extends CommonBindingProps, PresentationalProps, AffordanceHostProps {
+  /** Kind registered for this panel, for chrome dispatch and drop policies. Defaults to 'panel'. */
+  kind?: string;
   /** Promotes this panel to a container with the given strategy. Lets it host
    *  nested presets (`<Panel container={...}><Panel /></Panel>`). When absent,
    *  Panel is a leaf — nested presets will fail with "parent has no container".
@@ -76,7 +78,7 @@ export function Panel(props: PanelProps) {
         id,
         parentId,
         focus: true,
-        kind: 'panel',
+        kind: props.kind ?? 'panel',
         meta: props.meta,
         placement: props.placement,
         hints: props.hints,

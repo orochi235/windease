@@ -1,4 +1,4 @@
-import { createElement, type ReactElement, useState } from 'react';
+import { createElement, type ReactElement, useId, useState } from 'react';
 import type { Size } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import {
@@ -22,12 +22,15 @@ function nodeProps(node: PresetNode, parentId: string | undefined, preset: Prese
     props.id = node.id;
     props.kind = node.kind ?? 'group';
     props.strategyId = node.strategy;
+    if (node.allowsPinning !== undefined) props.allowsPinning = node.allowsPinning;
+    if (node.autoPrune !== undefined) props.autoPrune = node.autoPrune;
+    if (node.autoUnsplit !== undefined) props.autoUnsplit = node.autoUnsplit;
     if (node.config && Object.keys(node.config).length > 0) props.config = node.config;
     if (node.state !== undefined) props.state = node.state;
     if (parentId === undefined) props.viewport = preset.viewport;
   } else {
     props.id = node.id;
-    if (node.kind && node.kind !== 'panel') props.kind = node.kind;
+    if (node.kind !== undefined && node.kind !== 'panel') props.kind = node.kind;
   }
   if (node.hints) props.hints = node.hints;
   const { pinned, ...placement } = node.placement ?? {};
@@ -50,7 +53,7 @@ export function presetElement(preset: Preset): ReactElement {
       ...props,
       key: node.id,
       id: asNodeId(node.id),
-      ...(props.parentId ? { parentId: asNodeId(String(props.parentId)) } : {}),
+      ...(props.parentId !== undefined ? { parentId: asNodeId(String(props.parentId)) } : {}),
     };
     if (!node.strategy) return createElement(Panel, typed as never);
     return createElement(
@@ -68,9 +71,12 @@ export function presetJsx(preset: Preset, shown = SHOWN_CHILDREN): string {
   const emit = (node: PresetNode, depth: number, parentId?: string) => {
     const pad = '  '.repeat(depth);
     const tag = node.strategy ? 'Zone' : 'Panel';
-    const attrs = Object.entries(nodeProps(node, parentId, preset)).map(
-      ([k, v]) => `${k}=${typeof v === 'string' ? `"${v}"` : `{${literal(v, 0, shown)}}`}`,
-    );
+    const attrs = Object.entries(nodeProps(node, parentId, preset)).map(([key, value]) => {
+      if (key === 'id' || key === 'parentId')
+        return `${key}={asNodeId(${literal(value, 0, Infinity)})}`;
+      if (typeof value === 'string' && !/["&<>\r\n\t]/.test(value)) return `${key}="${value}"`;
+      return `${key}={${literal(value, 0, Infinity)}}`;
+    });
     const children = node.children ?? [];
     const selfClosing = !node.strategy || children.length === 0;
     const close = selfClosing ? ' />' : '>';
@@ -114,7 +120,7 @@ const IDENT = /^[A-Za-z_$][\w$]*$/;
 function literal(value: unknown, depth: number, shown: number): string {
   if (value === undefined) return 'undefined';
   if (typeof value === 'string')
-    return `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
+    return `'${JSON.stringify(value).slice(1, -1).replaceAll("'", "\\'")}'`;
   if (typeof value === 'number') {
     if (Number.isNaN(value)) return 'NaN';
     if (!Number.isFinite(value)) return value > 0 ? 'Infinity' : '-Infinity';
@@ -124,11 +130,12 @@ function literal(value: unknown, depth: number, shown: number): string {
   const pad = '  '.repeat(depth + 1);
   const end = '  '.repeat(depth);
   if (Array.isArray(value)) {
-    const items =
-      value.length > shown ? [...value.slice(0, shown - 1), ELIDED, value.at(-1)] : value;
-    const parts = items.map((v) =>
-      v === ELIDED ? `/* …${value.length - shown} more */` : literal(v, depth + 1, shown),
-    );
+    const elided = value.length > shown;
+    const items = elided ? value.slice(0, shown - 1) : value;
+    const parts = items.map((v) => literal(v, depth + 1, shown));
+    if (elided) {
+      parts.push(`/* …${value.length - shown} more */ ${literal(value.at(-1), depth + 1, shown)}`);
+    }
     const flat = `[${parts.join(', ')}]`;
     if (flat.length <= 72 && !flat.includes('\n')) return flat;
     return `[\n${parts.map((p) => `${pad}${p},`).join('\n')}\n${end}]`;
@@ -141,8 +148,6 @@ function literal(value: unknown, depth: number, shown: number): string {
   if (flat.length <= 72 && !flat.includes('\n')) return flat;
   return `{\n${parts.map((p) => `${pad}${p},`).join('\n')}\n${end}}`;
 }
-
-const ELIDED = Symbol('elided');
 
 const TABS = [
   ['properties', 'Properties'],
@@ -159,28 +164,56 @@ type Tab = (typeof TABS)[number][0];
  */
 export function PresetCode({ preset, viewport }: { preset: Preset; viewport?: Size }) {
   const [tab, setTab] = useState<Tab>('properties');
+  const idPrefix = useId();
+  const panelId = `${idPrefix}-panel`;
+  const tabId = (tab: Tab) => `${idPrefix}-tab-${tab}`;
   return (
     <section className="preset-code" aria-label="Preset details">
       <div className="preset-code__tabs" role="tablist">
-        {TABS.map(([id, label]) => (
+        {TABS.map(([id, label], index) => (
           <button
             key={id}
             type="button"
             role="tab"
-            id={`preset-code-tab-${id}`}
+            id={tabId(id)}
             aria-selected={tab === id}
-            aria-controls="preset-code-panel"
+            aria-controls={panelId}
+            tabIndex={tab === id ? 0 : -1}
             className="preset-code__tab"
             onClick={() => setTab(id)}
+            onKeyDown={(event) => {
+              let next: number;
+              switch (event.key) {
+                case 'ArrowRight':
+                  next = (index + 1) % TABS.length;
+                  break;
+                case 'ArrowLeft':
+                  next = (index + TABS.length - 1) % TABS.length;
+                  break;
+                case 'Home':
+                  next = 0;
+                  break;
+                case 'End':
+                  next = TABS.length - 1;
+                  break;
+                default:
+                  return;
+              }
+              event.preventDefault();
+              setTab(TABS[next]![0]);
+              event.currentTarget.parentElement
+                ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                [next]?.focus();
+            }}
           >
             {label}
           </button>
         ))}
       </div>
       <div
-        id="preset-code-panel"
+        id={panelId}
         role="tabpanel"
-        aria-labelledby={`preset-code-tab-${tab}`}
+        aria-labelledby={tabId(tab)}
         className={`preset-code__panel preset-code__panel--${tab}`}
         data-testid="preset-code"
       >
