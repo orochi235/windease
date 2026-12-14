@@ -160,7 +160,7 @@ export {
   type FloatingState,
   floatingStrategy,
 } from './layout/floating.js';
-export { gridStrategy, gridTiling, type TrackSize } from './layout/grid.js';
+export { gridStrategy, gridTiling, type TrackSize } from './layout/grid/index.js';
 export { justifiedStrategy } from './layout/justified.js';
 export { PLACEMENT_LAYERS } from './layout/layer.js';
 export {

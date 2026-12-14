@@ -27,7 +27,7 @@ import {
 import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
 import type { Store } from '../store/index.js';
 import { type FloatingState, floatingStrategy } from './floating.js';
-import { gridStrategy } from './grid.js';
+import { gridStrategy } from './grid/index.js';
 
 type State = FloatingState<unknown>;
 

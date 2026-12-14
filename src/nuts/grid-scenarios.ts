@@ -1,4 +1,4 @@
-import { gridStrategy } from '../layout/grid.js';
+import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import type { LayoutItem, LayoutStrategy } from '../layout-types.js';

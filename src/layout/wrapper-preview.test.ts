@@ -6,7 +6,7 @@ import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { desktopStrategy } from './desktop.js';
 import { floatingStrategy } from './floating.js';
-import { gridStrategy } from './grid.js';
+import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { stripStrategy } from './strip/index.js';
 import { swell, tilt, warp } from './warp.js';

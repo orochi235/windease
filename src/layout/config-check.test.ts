@@ -6,7 +6,7 @@ import {
   listOf,
   oneOrList,
 } from './config-check.js';
-import { gridStrategy } from './grid.js';
+import { gridStrategy } from './grid/index.js';
 import { compositeSpec } from './inner-config.js';
 
 const SPEC: ConfigSpec = {

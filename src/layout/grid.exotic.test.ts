@@ -22,7 +22,7 @@ import {
 import { type Preset, presetScenario, presetToStore } from '../nuts/preset.js';
 import type { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
-import { gridStrategy, gridTiling } from './grid.js';
+import { gridStrategy, gridTiling } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { stripStrategy } from './strip/index.js';
 

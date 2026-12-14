@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host.js';
 import { HistoryController } from './history.js';
-import { gridStrategy } from './layout/grid.js';
+import { gridStrategy } from './layout/grid/index.js';
 import { type PageState, pageStrategy } from './layout/page.js';
 import type { StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';

@@ -7,7 +7,7 @@ import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { desktopStrategy } from './desktop.js';
-import { gridStrategy } from './grid.js';
+import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { shelfStrategy } from './shelf.js';
 import { stuckRect } from './sticky.js';

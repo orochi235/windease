@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
-import { gridStrategy } from './grid.js';
+import { gridStrategy } from './grid/index.js';
 import { clipUnderBand, frozenBands, stuckRect } from './sticky.js';
 
 /** A 4x4 sheet of 50px cells with a 1px gap and 2px padding: row 0 holds the

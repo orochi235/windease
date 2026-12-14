@@ -4,7 +4,7 @@
 //   npx tsx scripts/bench-grid-reach.ts --runs 5 --out reach.json
 import { writeFileSync } from 'node:fs';
 import { cpus, hostname, loadavg } from 'node:os';
-import { gridStrategy } from '../src/layout/grid.js';
+import { gridStrategy } from '../src/layout/grid/index.js';
 import type { LayoutItem } from '../src/layout-types.js';
 
 const args = process.argv.slice(2);

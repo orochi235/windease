@@ -5,7 +5,7 @@ import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { checkStrategyConfig } from './config-check.js';
-import { gridStrategy } from './grid.js';
+import { gridStrategy } from './grid/index.js';
 
 const ids = (n: number): LayoutItem[] => Array.from({ length: n }, (_, i) => ({ id: `i${i}` }));
 

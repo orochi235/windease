@@ -1,6 +1,6 @@
 import { desktopStrategy } from '../layout/desktop.js';
 import { floatingStrategy } from '../layout/floating.js';
-import { gridStrategy } from '../layout/grid.js';
+import { gridStrategy } from '../layout/grid/index.js';
 import { shelfStrategy } from '../layout/shelf.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
