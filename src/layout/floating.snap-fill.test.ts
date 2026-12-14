@@ -50,7 +50,7 @@ const layout = (
 
 describe("floating snap: 'fill'", () => {
   it('targets the displayed row when dragging off a scrolled sticky pane', () => {
-    const floating = floatingStrategy({
+    const floating = floatingStrategy<undefined>({
       name: 'sticky-rows',
       layout: () => ({
         placements: new Map([
