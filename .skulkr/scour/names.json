@@ -8,7 +8,6 @@
  "core_7": "core.view-workspace",
  "layout_1": "layout.column-desktop",
  "layout_2": "layout.floating-gridcells",
- "layout_3": "layout.grid",
  "layout_4": "layout.pack-page",
  "layout_5": "layout.shelf-stack",
  "layout_6": "layout.strip-zoom",
