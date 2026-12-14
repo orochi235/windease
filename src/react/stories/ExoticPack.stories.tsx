@@ -1,15 +1,14 @@
 export default { title: 'Exotic / Pack' };
 
 import type { Story } from '@ladle/react';
-import { useMemo } from 'react';
-import { asNodeId } from '../../index.js';
+import { useMemo, useSyncExternalStore } from 'react';
+import { asNodeId, nodeToLayoutItem } from '../../index.js';
 import { runScenario } from '../../nuts/invariants.js';
 import {
   ownStrategy,
   PACK_STRATEGIES,
   PACKERS,
   type PackStrategyId,
-  packScenario,
   STORY_PRESETS,
   withStrategy,
 } from '../../nuts/pack-scenarios.js';
@@ -17,6 +16,7 @@ import { presetToStore } from '../../nuts/preset.js';
 import {
   type ChromeMap,
   Container,
+  DragProvider,
   type OverlayContext,
   Provider,
   StrategyRegistryProvider,
@@ -74,10 +74,16 @@ export const Scenarios: Story<Args> = ({ scenario, strategy: pick, width }) => {
   const vh = preset.viewport.h;
   const activePreset = useMemo(() => withStrategy(preset, strategy), [preset, strategy]);
   const store = useMemo(() => presetToStore(activePreset), [activePreset]);
+  const rootId = asNodeId(preset.mechanics.id);
+  const getRoot = () => store.getNode(rootId);
+  const root = useSyncExternalStore((notify) => store.subscribe(notify), getRoot, getRoot);
 
   const stats = useMemo(() => {
-    const flat = packScenario(preset, strategy);
-    const result = runScenario(PACK_STRATEGIES[strategy], { ...flat, container: { w: vw, h: vh } });
+    const result = runScenario(PACK_STRATEGIES[strategy], {
+      items: store.getChildren(rootId).map(nodeToLayoutItem),
+      container: { w: vw, h: vh },
+      options: (root?.container?.config ?? {}) as Record<string, unknown>,
+    });
     let area = 0;
     let right = 0;
     let bottom = 0;
@@ -92,7 +98,7 @@ export const Scenarios: Story<Args> = ({ scenario, strategy: pick, width }) => {
       turned: [...(result.channels?.values() ?? [])].filter((c) => c.rotation === 90).length,
       fill: right > 0 && bottom > 0 ? (area / (right * bottom)) * 100 : 0,
     };
-  }, [preset, strategy, vw, vh]);
+  }, [store, rootId, root, strategy, vw, vh]);
 
   return (
     <section className="exotic-pack" aria-label="Exotic pack scenario">
@@ -112,14 +118,16 @@ export const Scenarios: Story<Args> = ({ scenario, strategy: pick, width }) => {
           </PresetInfo>
           <PresetStyle preset={preset} />
           <div className={`exotic-pack__viewport ${presetClass(preset)}`}>
-            <Container
-              parentId={asNodeId(preset.mechanics.id)}
-              chrome={chrome}
-              viewport={{ w: vw, h: vh }}
-              settleMs={0}
-              className="windease-zone windease-zone--unclipped"
-              overlay={TurnedOverlay}
-            />
+            <DragProvider>
+              <Container
+                parentId={rootId}
+                chrome={chrome}
+                viewport={{ w: vw, h: vh }}
+                settleMs={0}
+                className="windease-zone windease-zone--unclipped"
+                overlay={TurnedOverlay}
+              />
+            </DragProvider>
           </div>
           <PresetCode preset={{ ...activePreset, viewport: { w: vw, h: vh } }} />
         </StrategyRegistryProvider>

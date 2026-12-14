@@ -34,8 +34,7 @@ describe('Chrome with 150 tabs', () => {
     expect(run(s)).toEqual(run(s));
   });
 
-  // Contract: a stale activeId falls back to the first child. Chrome would show the neighbor, tab 149.
-  it('closing the active last tab jumps back to the first tab, not its neighbor', () => {
+  it('selects the previous tab when the active last tab closes', () => {
     const store = presetToStore(CHROME_150_TABS);
     store.unregisterNode(asNodeId('chrome-tab-150'));
     const tabs = CHROME_150_TABS.data!.children!['chrome-window']!;
@@ -43,10 +42,12 @@ describe('Chrome with 150 tabs', () => {
       ...CHROME_150_TABS,
       data: { children: { 'chrome-window': tabs.slice(0, 149) } },
     });
-    expect(store.getNode(asNodeId('chrome-window'))?.container?.config).toMatchObject({
-      activeId: 'chrome-tab-150',
-    });
-    expectExactlyOneShown(after, 'chrome-tab-1');
+    const options = store.getNode(asNodeId('chrome-window'))?.container?.config as Record<
+      string,
+      unknown
+    >;
+    expect(options.activeId).toBe('chrome-tab-149');
+    expectExactlyOneShown({ ...after, options }, 'chrome-tab-149');
   });
 
   it('keeps one tab shown whichever of the 150 is active', () => {

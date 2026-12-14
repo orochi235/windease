@@ -1,6 +1,14 @@
 import type { LayoutItem, LayoutResult, LayoutStrategy, Rect } from '../layout-types.js';
 import { trace } from '../trace.js';
-import { packGap, packPocketPass, packResult, packSize } from './pack.js';
+import {
+  fitsWithin,
+  PACK_OVERFLOW_MODES,
+  packBounded,
+  packGap,
+  packPocketPass,
+  packResult,
+  packSize,
+} from './pack.js';
 
 interface JustifiedConfig {
   rowHeight?: number;
@@ -41,7 +49,8 @@ function aspectOf(item: LayoutItem): number | null {
  *
  * The last row stays at `rowHeight`, ragged, unless `justifyLast` is set or it
  * is too wide to fit at that height. Rows grow down past `container.h`, and
- * the excess is reported as `overflow`.
+ * the excess is reported as `overflow`. With `overflowMode: 'unplaced'`,
+ * complete rows beyond that boundary are unplaced.
  *
  * Aspect is `hints.aspect`, else `natural` or `hints.preferredSize`; an item
  * with none goes to `unplaced`. Config takes `rowHeight` (default 200), `gap`,
@@ -60,6 +69,7 @@ export const justifiedStrategy: LayoutStrategy<void, string> = {
     maxRowHeight: 'number',
     minRowHeight: 'number',
     justifyLast: 'boolean',
+    overflowMode: PACK_OVERFLOW_MODES,
     pocket: 'object',
   },
   layout({ items, container, options }): LayoutResult<string> {
@@ -80,6 +90,7 @@ export const justifiedStrategy: LayoutStrategy<void, string> = {
           : target / 2;
     const justifyLast = cfg.justifyLast === true;
     const width = container.w;
+    const bounded = packBounded(options);
 
     const unplaced: string[] = [];
     const ids: string[] = [];
@@ -144,6 +155,7 @@ export const justifiedStrategy: LayoutStrategy<void, string> = {
       const lastRow = j === n;
       const keepTarget = (lastRow && !justifyLast && lastFits(i)) || fill > maxRowHeight;
       const h = keepTarget ? target : fill;
+      if (bounded && !fitsWithin(y + h, container.h)) break;
       if (keepTarget) ragged++;
       else if (h < minRowHeight) underFloor++;
       let x = 0;

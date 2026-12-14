@@ -10,6 +10,7 @@ import {
   type StickyInset,
   stuckRect,
 } from '../index.js';
+import { DESKTOP_DEPTH_PREFIX } from '../layout/desktop-controls.js';
 import type { Store } from '../store/index.js';
 import { AffordanceHandle, type WritePlacement } from './AffordanceHandle.js';
 import { AFFORDANCE_BASE, CLICK_RESET, raiseOnPress } from './affordance-hit.js';
@@ -187,7 +188,7 @@ interface ClickAffordanceProps {
  *  per press from the pointer, Enter or Space. The chrome beneath draws it. */
 function ClickAffordance({ affordance, dispatch, store, tabStop, label }: ClickAffordanceProps) {
   const press = useCallback(() => {
-    raiseOnPress(store, affordance);
+    if (!affordance.id.startsWith(DESKTOP_DEPTH_PREFIX)) raiseOnPress(store, affordance);
     dispatch({ affordanceId: affordance.id, kind: 'click', payload: {} });
   }, [dispatch, store, affordance]);
   const { rect } = affordance;

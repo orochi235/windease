@@ -776,9 +776,31 @@ export function desktopStrategy<TInner>(
       if (!isOwnAffordance(event.affordanceId)) {
         return fwd.dispatchAffordance?.(ctx);
       }
-      if (parseControl(event.affordanceId)) {
+      const control = parseControl(event.affordanceId);
+      if (control) {
         if (event.kind !== 'click') return;
         const windows = layers(ctx.items, ctx.options, hasInner).windows;
+        if (control.control === 'depth') {
+          const id = asNodeId(control.id);
+          const window = windows.find((item) => item.id === id);
+          const parent = store.getNodeTruth(ctx.parentId)?.container;
+          if (
+            !window ||
+            !parent ||
+            store.isLocked(ctx.parentId, 'arrange') ||
+            store.isLocked(id, 'move') ||
+            store.getPinnedIndex(id) !== null
+          )
+            return;
+          const peers = windows.filter((item) => onTopLayer(item) === onTopLayer(window));
+          const back = peers[0];
+          const front = peers.at(-1);
+          if (!back || !front || back === front) return;
+          const to = front === window ? back : front;
+          const index = parent.childOrder.indexOf(asNodeId(to.id));
+          if (index >= 0) store.reorderInParent(id, index);
+          return;
+        }
         const shown = (id: string) =>
           placeWindows(windows, ctx.options as DesktopConfig, ctx.container).windows.find(
             (p) => p.item.id === id,

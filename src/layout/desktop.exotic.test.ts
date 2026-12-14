@@ -302,7 +302,7 @@ describe('Windows 3.1 minimized icons', () => {
 
   it('lines the icons up along the bottom of the screen, filling rows upward', () => {
     const first = r.placements.get('win31-recycle')!;
-    expect(first).toMatchObject({ x: 0, y: 480 - 56 });
+    expect(first).toMatchObject({ x: 4, y: 480 - 56 - 4 });
     const ys = minimized.map((id) => r.placements.get(id)!.y);
     expect(Math.min(...ys)).toBeLessThan(first.y);
     expect(Math.max(...ys)).toBe(first.y);
@@ -394,6 +394,16 @@ describe('GIMP multi-window: utility windows above image windows', () => {
 });
 
 describe('Amiga screens pulled down', () => {
+  it('sends the front screen back and brings it forward again', () => {
+    const store = presetToStore(AMIGA_SCREENS);
+    const toggleDepth = () =>
+      dispatch(store, AMIGA_SCREENS, 'desktop:depth:amiga-term', { kind: 'click', payload: {} });
+    expect(orderOf(store, AMIGA_SCREENS).at(-1)).toBe('amiga-term');
+    toggleDepth();
+    expect(orderOf(store, AMIGA_SCREENS)[0]).toBe('amiga-term');
+    toggleDepth();
+    expect(orderOf(store, AMIGA_SCREENS).at(-1)).toBe('amiga-term');
+  });
   const r = runPreset(AMIGA_SCREENS);
 
   it('stacks the front screen last', () => {

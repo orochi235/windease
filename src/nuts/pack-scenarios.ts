@@ -73,7 +73,13 @@ function packPreset({
 
 /** The strategy `preset` names for its root. */
 export function ownStrategy(preset: Preset): PackStrategyId {
-  return preset.mechanics.strategy as PackStrategyId;
+  const strategy = preset.mechanics.strategy;
+  if (strategy === undefined || !Object.hasOwn(PACK_STRATEGIES, strategy)) {
+    throw new Error(
+      `preset ${preset.id} uses ${strategy ?? 'no strategy'}, which is not a pack strategy`,
+    );
+  }
+  return strategy as PackStrategyId;
 }
 
 /** `preset` with its root packed by `strategy` instead — how one preset is run through every packer. */
@@ -83,7 +89,10 @@ export function withStrategy(preset: Preset, strategy: PackStrategyId): Preset {
 
 /** How many items the content packs into `preset`'s root. */
 export function packItemCount(preset: Preset): number {
-  return preset.data?.children?.[preset.mechanics.id]?.length ?? 0;
+  return (
+    (preset.mechanics.children?.length ?? 0) +
+    (preset.data?.children?.[preset.mechanics.id]?.length ?? 0)
+  );
 }
 
 function texturePackerPow2(): Preset {
@@ -104,7 +113,7 @@ function texturePackerPow2(): Preset {
     strategy: 'skyline',
     // TexturePacker's default "Sort by: Best" tries several orders and keeps the tightest;
     // max-side ties area for the tightest of ours on this sheet.
-    config: { sort: 'max-side', rotate: true, overflowMode: 'unplaced' },
+    config: { sort: ['max-side', 'area'], rotate: true, overflowMode: 'unplaced' },
     boxes,
   });
 }
@@ -289,7 +298,7 @@ function googleKeep(): Preset {
       'Google Keep, a note-taking app, shows notes as cards in its grid view: every card is the same width and as tall as its content, and the cards fill columns like a masonry wall. Users drag a card to reorder it. A long checklist becomes one very tall card among short ones.',
     viewport: { w: 1024, h: 900 },
     strategy: 'column',
-    config: { gap: 16 },
+    config: { gap: 16, reorder: true },
     boxes,
   });
 }
@@ -763,14 +772,14 @@ export const PATHOLOGY_PRESETS: Preset[] = [
   packPreset({
     id: 'width-plus-gap-one-over',
     css: BOOTSTRAP_CSS,
-    source: 'The same 4-up card row with cards one pixel too wide',
+    source: 'The same 4-up card row with one extra pixel per four cards',
     stress: 'n·w + (n−1)·gap exceeds the width by 1px: n−1 per row',
     description:
-      'The same row of cards, but each card is one pixel too wide, so four cards and their gaps overshoot the 1000-pixel container by 4 pixels and the fourth card wraps to the next row.',
+      'The same row of cards, each a quarter pixel wider. Four cards and their gaps overshoot the 1000-pixel container by one pixel, so the fourth card wraps.',
     viewport: { w: 1000, h: 600 },
     strategy: 'shelf',
     config: { gap: 8 },
-    boxes: repeat(12, [245, 100]),
+    boxes: repeat(12, [244.25, 100]),
   }),
   packPreset({
     id: 'equal-sixths',

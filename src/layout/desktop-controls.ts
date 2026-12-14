@@ -8,7 +8,7 @@ import { itemSize } from './item-place.js';
 import { placementOf, withPlacement } from './placement-of.js';
 
 /** The boxes `controls` can list, in config or in a window's placement. */
-export const DESKTOP_CONTROLS = ['close', 'minimize', 'zoom'] as const;
+export const DESKTOP_CONTROLS = ['close', 'minimize', 'zoom', 'depth'] as const;
 
 /** One window control. */
 export type DesktopControl = (typeof DESKTOP_CONTROLS)[number];
@@ -20,8 +20,14 @@ export const DESKTOP_CONTROLS_SIDE = ['start', 'end'] as const;
 export const DESKTOP_MINIMIZE_PREFIX = 'desktop:minimize:';
 export const DESKTOP_CLOSE_PREFIX = 'desktop:close:';
 export const DESKTOP_ZOOM_PREFIX = 'desktop:zoom:';
+export const DESKTOP_DEPTH_PREFIX = 'desktop:depth:';
 
-const PREFIXES = [DESKTOP_CLOSE_PREFIX, DESKTOP_MINIMIZE_PREFIX, DESKTOP_ZOOM_PREFIX] as const;
+const PREFIXES = [
+  DESKTOP_CLOSE_PREFIX,
+  DESKTOP_MINIMIZE_PREFIX,
+  DESKTOP_ZOOM_PREFIX,
+  DESKTOP_DEPTH_PREFIX,
+] as const;
 
 /** Placement key a zoomed window keeps its pre-zoom rect under. */
 export const ZOOM_RECORD_KEY = 'zoomRecord';
@@ -113,24 +119,20 @@ function controlBox(
   box: Rect,
   minimized: boolean,
 ): Affordance {
-  const prefix =
-    control === 'close'
-      ? DESKTOP_CLOSE_PREFIX
-      : control === 'zoom'
-        ? DESKTOP_ZOOM_PREFIX
-        : DESKTOP_MINIMIZE_PREFIX;
   const label =
     control === 'close'
       ? 'close'
-      : control === 'zoom'
-        ? zoomOf(placementOf(item))
-          ? 'restore size'
-          : 'zoom'
-        : minimized
-          ? 'restore'
-          : 'minimize';
+      : control === 'depth'
+        ? 'toggle depth'
+        : control === 'zoom'
+          ? zoomOf(placementOf(item))
+            ? 'restore size'
+            : 'zoom'
+          : minimized
+            ? 'restore'
+            : 'minimize';
   return {
-    id: `${prefix}${item.id}`,
+    id: `desktop:${control}:${item.id}`,
     kind: 'click',
     rect: box,
     cursor: 'pointer',
@@ -184,6 +186,7 @@ export function dispatchControl(
     requestClose(store, id);
     return;
   }
+  if (parsed.control === 'depth') return;
   const placement = store.getNodeTruth(id)?.membership?.placement ?? {};
   if (parsed.control === 'minimize') {
     const minimized = placement.minimized === true;

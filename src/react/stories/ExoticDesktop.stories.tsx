@@ -1,7 +1,7 @@
 export default { title: 'Exotic / Desktop' };
 
 import type { Story } from '@ladle/react';
-import { type ReactNode, useMemo, useRef } from 'react';
+import { type MouseEvent, type ReactNode, useLayoutEffect, useMemo, useRef } from 'react';
 import { asNodeId, type Node, type NodeId, type Store } from '../../index.js';
 import { OVERLAP_STRATEGIES, PRESETS } from '../../nuts/overlap-scenarios.js';
 import { type Preset, presetToStore } from '../../nuts/preset.js';
@@ -86,10 +86,25 @@ function Tab({
 function TabStrip({ node }: { node: Node }) {
   const store = useStore();
   const { tabs, activeId, activate } = useStack(node.id);
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!activeId) return;
+    const strip = stripRef.current;
+    const active = strip?.querySelector('[aria-selected="true"]')?.parentElement;
+    if (!strip || !active) return;
+    const frame = strip.getBoundingClientRect();
+    const tab = active.getBoundingClientRect();
+    if (tab.right > frame.right) strip.scrollLeft += tab.right - frame.right;
+    else if (tab.left < frame.left) strip.scrollLeft += tab.left - frame.left;
+  }, [activeId]);
   const config = node.container?.config as { headerSize?: number; tear?: string } | undefined;
   const header = config?.headerSize ?? 0;
   return (
-    <div className={`xd-tabs ${header >= 30 ? 'xd-tabs--tall' : 'xd-tabs--short'}`} role="tablist">
+    <div
+      ref={stripRef}
+      className={`xd-tabs ${header >= 30 ? 'xd-tabs--tall' : 'xd-tabs--short'}`}
+      role="tablist"
+    >
       {tabs.map((tab) => (
         <div key={tab.id} className="xd-tab" role="presentation">
           <Tab
@@ -213,6 +228,16 @@ function PresetView({ preset }: { preset: Preset }) {
   const store = useMemo(() => presetToStore(preset), [preset]);
   const rootId = asNodeId(preset.mechanics.id);
   const frameRef = useRef<HTMLDivElement | null>(null);
+  const shadeFromTitle = (e: MouseEvent<HTMLDivElement>) => {
+    if (preset.id !== 'macos9-windowshade' || !(e.target instanceof Element)) return;
+    const grip = e.target.closest('[data-affordance-hit^="desktop:drag:"]');
+    const raw = grip?.getAttribute('data-affordance-hit')?.slice('desktop:drag:'.length);
+    if (!raw) return;
+    const id = asNodeId(raw);
+    const node = store.getNodeTruth(id);
+    if (node?.membership?.parentId !== rootId) return;
+    store.patchPlacement(id, { minimized: placementOf(node).minimized !== true });
+  };
   const fit = fitOf(preset);
   const mode = fit
     ? ' xd-frame--fit'
@@ -223,10 +248,12 @@ function PresetView({ preset }: { preset: Preset }) {
     <Provider store={store}>
       <DragProvider>
         <PresetStyle preset={preset} />
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: double click is a second entry point for the focusable WindowShade control. */}
         <div
           ref={frameRef}
           className={`xd-frame ${presetClass(preset)}${mode}`}
           data-testid="xd-frame"
+          onDoubleClick={shadeFromTitle}
         >
           <RootFrame rootId={rootId}>
             <Container

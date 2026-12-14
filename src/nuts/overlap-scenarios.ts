@@ -225,17 +225,17 @@ export const WIN31_ICONS: Preset = {
   source: 'Windows 3.1 Program Manager with a row of minimized application icons',
   stress: 'icon layer fills past one row, and minimized windows join it after the real icons',
   description:
-    'Windows 3.1 runs programs in overlapping windows over the Program Manager, whose program groups hold the icons that start them. Minimizing a window turns it into a labeled icon along the bottom of the screen, and further icons line up beside it. Double-clicking an icon restores the window where it was.',
+    'Windows 3.1 runs programs in overlapping windows over the Program Manager, whose program groups hold the icons that start them. Minimizing a window turns it into a labeled icon along the bottom of the screen, and further icons line up beside it. In this demo a single click restores the window where it was.',
   viewport: { w: 640, h: 480 },
   mechanics: {
     id: 'win31-desktop',
     kind: 'zone',
-    strategy: 'desktop-shelf',
+    strategy: 'desktop-grid',
     config: {
       minimize: 'icon',
       iconWidth: 72,
       iconHeight: 56,
-      inner: { gap: 4, padding: 4 },
+      inner: { cols: 8, cell: { w: 72, h: 56 }, gap: 4, padding: 4 },
       iconFrom: 'bottom-left',
       drag: true,
       handleSize: BAR,
@@ -251,8 +251,8 @@ export const WIN31_ICONS: Preset = {
     children: {
       'win31-desktop': [
         icon('win31-recycle', 'Main', 72, 56),
-        win('win31-progman', 'Program Manager', 460, 320, { x: 20, y: 140 }),
-        win('win31-filemgr', 'File Manager', 420, 300, { x: 140, y: 170 }),
+        win('win31-progman', 'Program Manager', 460, 270, { x: 20, y: 65 }),
+        win('win31-filemgr', 'File Manager', 420, 240, { x: 140, y: 110 }),
         ...WIN31_MINIMIZED.map((title, i) =>
           win(`win31-app-${i + 1}`, title, 300, 200, {
             x: 60 + i * 8,
@@ -340,7 +340,7 @@ const AMIGA_CSS = `
 }
 .xd-window__bar { border-bottom: 0; font-weight: bold; }
 .xd-window__body { color: inherit; }
-.xd-window__bar::after { content: '▭▣'; padding-right: 4px; letter-spacing: 2px; }
+.xd-window__bar::after { content: '▣'; width: 20px; text-align: center; }
 .amiga-wb { background: #0055aa; color: #fff; }
 .amiga-wb .xd-window__bar { background: #fff; color: #0055aa; }
 .amiga-wb .xd-window__body { color: #ff8800; }
@@ -363,7 +363,7 @@ export const AMIGA_SCREENS: Preset = {
     kind: 'zone',
     strategy: 'desktop',
     // A screen slides only up and down, never above the display's top, and what hangs below is not shown.
-    config: { drag: 'y', handleSize: BAR, clamp: 'bar', overflowMode: 'clip' },
+    config: { drag: 'y', handleSize: BAR, clamp: 'bar', overflowMode: 'clip', controls: ['depth'] },
     item: WINDOW_ITEM,
   },
   data: {
@@ -452,7 +452,7 @@ export const UNPLUGGED_MONITOR: Preset = {
   source: 'macOS laptop after its external displays unplug: windows saved on the lost screens',
   stress: 'saved positions entirely outside the container, left and right of it',
   description:
-    "A MacBook that was used with external monitors, now unplugged, running apps that remember where their windows last were. Windows saved on the missing screens have positions far to the left or right of the laptop's own display. The apps keep those saved positions, and macOS pulls each window back onto the laptop's screen, where it fits, so none is left where the user cannot reach it.",
+    "A MacBook that was used with external monitors, now unplugged, running apps that remember where their windows last were. macOS pulls windows back onto the laptop's screen so their title bars are reachable. Xcode keeps its oversized dimensions, so its right and bottom edges extend beyond the display.",
   viewport: { w: 1280, h: 800 },
   mechanics: {
     id: 'laptop-display',
@@ -538,13 +538,13 @@ export const CHROME_150_TABS: Preset = {
   source: 'Chrome with 150 tabs in one window, the last tab active',
   stress: 'a long stack, active tab last; closing it falls back rather than leaving nothing',
   description:
-    "Chrome keeps a window's tabs in a strip across the top and shows only the active tab's page below it. With 150 tabs open, each tab shrinks to a sliver. Closing the active tab makes a neighboring tab active.",
+    "Chrome keeps a window's tabs in a strip across the top and shows only the active tab's page below it. With 150 tabs open, the scrolling strip keeps the active tab visible. Closing the active tab makes its previous neighbor active.",
   viewport: { w: 1024, h: 640 },
   mechanics: {
     id: 'chrome-window',
     kind: 'tabs',
     strategy: 'stack',
-    config: { headerSize: 34, activeId: 'chrome-tab-150' },
+    config: { headerSize: 34, activeId: 'chrome-tab-150', fallback: 'prev' },
   },
   data: {
     css: CHROME_CSS,
@@ -580,7 +580,7 @@ const PHOTOSHOP_CSS = `
 `;
 
 /** A docked panel group: a tab dragged out of it floats at a panel's size. */
-const PS_GROUP = { tear: 'float', tearSize: { w: 240, h: 260 } };
+const PS_GROUP = { tear: 'float', tearSize: { w: 240, h: 260 }, show: 'dropped' };
 
 export const PHOTOSHOP_PANELS: Preset = {
   id: 'photoshop-panel-dock',
@@ -689,7 +689,6 @@ export const FANCYZONES: Preset = {
     config: {
       inner: { cols: 3, gap: 8, padding: 8 },
       snap: 'fill',
-      snapThreshold: 24,
       handleSize: 24,
     },
     children: [
@@ -702,10 +701,7 @@ export const FANCYZONES: Preset = {
     css: WIN11_ZONES_CSS,
     nodes: titles({ 'fz-zone-left': 'Left', 'fz-zone-center': 'Center', 'fz-zone-right': 'Right' }),
     children: {
-      'fz-desktop': [
-        palette('fz-edge', 'Edge', 300, 220),
-        palette('fz-code', 'VS Code', 280, 200, { snapCorners: ['top-left', 'top-right'] }),
-      ],
+      'fz-desktop': [palette('fz-edge', 'Edge', 300, 220), palette('fz-code', 'VS Code', 280, 200)],
     },
   },
 };

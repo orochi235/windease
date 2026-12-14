@@ -79,6 +79,16 @@ test.describe('a desktop fitted to the story frame', () => {
 });
 
 test.describe('Mac OS 9 WindowShade', () => {
+  test('double-clicking the title shades and restores the window', async ({ page }) => {
+    const scale = await pick(page, 'macos9-windowshade', 'mac-desktop');
+    const finder = node(page, 'mac-finder');
+    const original = await settledBox(finder);
+    const title = hit(page, 'desktop:drag:mac-finder');
+    await title.dblclick({ position: { x: 70, y: 8 } });
+    await expectBoxSoon(finder, { h: 20 * scale });
+    await title.dblclick({ position: { x: 70, y: 8 } });
+    await expectBoxSoon(finder, { h: original.h });
+  });
   test('shading rolls the Finder window up to its 20px bar in place', async ({ page }) => {
     const scale = await pick(page, 'macos9-windowshade', 'mac-desktop');
     const before = await settledBox(node(page, 'mac-finder'));
@@ -141,19 +151,18 @@ test.describe('Mac OS 9 WindowShade', () => {
 
 test.describe('Windows 3.1 minimized icons', () => {
   test('icons line up along the bottom of the screen', async ({ page }) => {
-    await pick(page, 'win31-minimized-icons', 'win31-desktop');
+    const scale = await pick(page, 'win31-minimized-icons', 'win31-desktop');
     const screen = await settledBox(root(page, 'win31-desktop'));
     const first = await settledBox(node(page, 'win31-recycle'));
-    expect(first.x).toBeCloseTo(screen.x, 0);
-    expect(first.y + first.h).toBeCloseTo(screen.y + screen.h, 0);
+    expect(first.x).toBeCloseTo(screen.x + 4 * scale, 0);
+    expect(first.y + first.h).toBeCloseTo(screen.y + screen.h - 4 * scale, 0);
   });
 
   test('restoring an icon brings the window back at its saved size, on top', async ({ page }) => {
     const scale = await pick(page, 'win31-minimized-icons', 'win31-desktop');
     const icon = await settledBox(node(page, 'win31-app-7'));
     expectBox(icon, { w: 72 * scale, h: 56 * scale });
-    // Its right end, past File Manager, which covers the rest of the row.
-    await page.mouse.click(icon.x + icon.w - 4, icon.y + icon.h / 2);
+    await page.mouse.click(icon.x + icon.w / 2, icon.y + icon.h / 2);
     await expectBoxSoon(node(page, 'win31-app-7'), { w: 300 * scale, h: 200 * scale });
     const restored = await settledBox(node(page, 'win31-app-7'));
     const progman = await settledBox(node(page, 'win31-progman'));
@@ -290,16 +299,17 @@ test.describe('Figma canvas', () => {
 });
 
 test.describe('Chrome with 150 tabs', () => {
-  test('closing the active last tab falls back to the first tab', async ({ page }) => {
+  test('shows the active last tab and selects its neighbor when it closes', async ({ page }) => {
     await pick(page, 'chrome-150-tabs', 'chrome-window');
     await expect(page.getByTestId('tab-chrome-tab-150')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('page-chrome-tab-150')).toBeVisible();
+    await expect(page.getByTestId('close-chrome-tab-150')).toBeInViewport();
 
     await page.getByTestId('close-chrome-tab-150').click();
 
     await expect(page.getByTestId('tab-chrome-tab-150')).toHaveCount(0);
-    await expect(page.getByTestId('tab-chrome-tab-1')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByTestId('page-chrome-tab-1')).toBeVisible();
+    await expect(page.getByTestId('tab-chrome-tab-149')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('page-chrome-tab-149')).toBeVisible();
     await expect(page.locator('[data-testid^="page-"]')).toHaveCount(1);
   });
 });

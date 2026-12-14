@@ -9,6 +9,7 @@ import {
   runScenario,
   type Scenario,
 } from '../nuts/invariants.js';
+import { WIN31_ICONS } from '../nuts/overlap-scenarios.js';
 import {
   ALL_PRESETS,
   ownStrategy,
@@ -16,12 +17,29 @@ import {
   PACKERS,
   type PackerId,
   type PackStrategyId,
+  packItemCount,
   packScenario,
 } from '../nuts/pack-scenarios.js';
 import type { Preset } from '../nuts/preset.js';
 import { skylineStrategy } from './skyline.js';
 
 const STRATEGIES: Record<PackStrategyId, LayoutStrategy<void, string>> = PACK_STRATEGIES;
+
+it('counts mechanically declared root items and rejects non-packing strategy names', () => {
+  const sample: Preset = {
+    ...WIN31_ICONS,
+    mechanics: { id: 'pack', strategy: 'column', children: [{ id: 'base' }] },
+    data: { children: { pack: [{ id: 'extra' }] } },
+  };
+  expect(packItemCount(sample)).toBe(2);
+  expect(() => ownStrategy(WIN31_ICONS)).toThrow(/not a pack strategy/);
+});
+
+it('keeps justified pallet rows within the bounded floor', () => {
+  const { scenario, result } = run(preset('iso-20ft-eur-pallets'), 'justified');
+  expect(result.unplaced?.length).toBeGreaterThan(0);
+  expect(extent(result.placements).bottom).toBeLessThanOrEqual(scenario.container.h);
+});
 
 const preset = (id: string): Preset => {
   const found = ALL_PRESETS.find((p) => p.id === id);
