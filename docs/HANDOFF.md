@@ -18,10 +18,6 @@ where. The largest non-test source file is now `src/layout/warp.ts` (776 lines),
 (725), `layout-types.ts` (687), `store/store.ts` (602: the `Store` class, whose doc comments must stay on its
 members) and `react/Container.tsx` (599). Splitting further was not asked.
 
-Fix runs 13, 14, 16, 17, 20, 21, 22, and 26 never landed: their fixer branches (`scour<N>-<area>-b1`/`-b2`,
-1–10 commits each) were cut before the splits, so landing one re-applies its hunks into the new modules. Only one
-of their worktrees is left, `audit-scour-guide20`, with 163 staged files from a fix that never committed.
-
 ## Fleet work left from the same session (onto)
 
 - `onto push --all` once no fleet jobs run and nothing is queued. Nodes are on build `1209.1603`;
@@ -47,7 +43,7 @@ Record each `fix`/`dismiss`/`fixed` line with `node $S scour rule <area> <ids…
 with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
 fix, say "batch with <area> Dn" in its why.
 
-Four rounds are done; the fourth (2026-12-14) ruled 44 defects in 9 areas and left nothing awaiting a ruling.
+Five rounds are done; the fourth and fifth (2026-12-14) ruled 57 defects and left nothing awaiting a ruling.
 Next round: whatever delves have filed since. A `$C`-style unquoted flag variable doesn't split in zsh, so
 pass `--config .skulkr/config.mjs` literally.
 
