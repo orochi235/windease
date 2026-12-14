@@ -95,6 +95,28 @@ test.describe('Android home screen (Pixel Launcher 4×5)', () => {
     await expect.poll(async () => (await boxOf(node(page, 'app-1'))).y).toBeCloseTo(last.y);
   });
 
+  test('dropping a Pixel icon onto an empty cell preserves its chosen position', async ({
+    page,
+  }) => {
+    await pick(page, 'android-fragmented', 'app-1');
+    const icon = node(page, 'app-1');
+    const first = await settledBox(icon);
+    const from = centerOf(first);
+    const lastRowY = from.y + 4 * (first.h + 8);
+    await dragMouse(page, from, { x: from.x, y: lastRowY });
+    await expect.poll(async () => centerOf(await boxOf(icon)).y).toBeCloseTo(lastRowY, 0);
+  });
+
+  test('a placed Pixel widget can shrink by a row', async ({ page }) => {
+    await pick(page, 'android-fragmented', 'clock-4x2');
+    const clock = node(page, 'clock-4x2');
+    const before = await settledBox(clock);
+    const edge = centerOf(await settledBox(seam(page, 'resize-y-clock-4x2')));
+    const rowPitch = (before.h + 8) / 2;
+    await dragMouse(page, edge, { x: edge.x, y: edge.y - rowPitch });
+    await expect.poll(async () => (await boxOf(clock)).h).toBeCloseTo(before.h - rowPitch, 0);
+  });
+
   test('a 4×2 widget dropped on a page full by cells is refused', async ({ page }) => {
     await pick(page, 'android-full-by-cells', 'glance');
 
@@ -249,6 +271,10 @@ test.describe('Windows 10 Start tiles', () => {
 test.describe('Windows 8.1 Start screen (fixed rows)', () => {
   test('places every tile, growing sideways', async ({ page }) => {
     await pick(page, 'win8-start-screen', 'desktop');
+    const desktop = await settledBox(node(page, 'desktop'));
+    const ie = await settledBox(node(page, 'ie'));
+    expect(ie.x).toBeCloseTo(desktop.x, 0);
+    expect(ie.y).toBeGreaterThan(desktop.y + desktop.h);
     await expect(unplaced(page, 'start8')).toHaveText('(none)');
     const scrollsSideways = () =>
       page.getByTestId('xg-scroller').evaluate((el) => el.scrollWidth > el.clientWidth);
@@ -345,7 +371,15 @@ test.describe('Excel frozen panes', () => {
   test('scrolling the sheet leaves row 1 at the top and column A at the left', async ({ page }) => {
     await pick(page, 'excel-frozen-panes', 'cell-corner');
     await expect(unplaced(page, 'sheet')).toHaveText('(none)');
-    const ids = ['cell-corner', 'cell-C', 'cell-row12', 'cell-C12'];
+    const ids = [
+      'cell-corner',
+      'cell-C',
+      'cell-row12',
+      'cell-C12',
+      'cell-A1',
+      'cell-C1',
+      'cell-A12',
+    ];
     const before = new Map<string, Box>();
     for (const id of ids) before.set(id, await settledBox(node(page, id)));
 
@@ -357,6 +391,9 @@ test.describe('Excel frozen panes', () => {
       ['cell-C', 100, 0],
       ['cell-row12', 0, 120],
       ['cell-C12', 100, 120],
+      ['cell-A1', 0, 0],
+      ['cell-C1', 100, 0],
+      ['cell-A12', 0, 120],
     ];
     for (const [id, dx, dy] of moves) {
       const was = before.get(id)!;

@@ -80,9 +80,9 @@ const LAUNCHPAD_CSS = `
   background: linear-gradient(#f5f5f7, #c8ccd4);
   box-shadow: 0 2px 6px rgb(0 0 0 / 30%);
 }
-[data-node]:nth-child(4n + 2) .xg-tile::before { background: linear-gradient(#ffcf5c, #ff9500); }
-[data-node]:nth-child(4n + 3) .xg-tile::before { background: linear-gradient(#6ad8ff, #007aff); }
-[data-node]:nth-child(4n) .xg-tile::before { background: linear-gradient(#ff8a80, #ff3b30); }
+[data-node]:nth-child(4n + 2) > .xg-tile::before { background: linear-gradient(#ffcf5c, #ff9500); }
+[data-node]:nth-child(4n + 3) > .xg-tile::before { background: linear-gradient(#6ad8ff, #007aff); }
+[data-node]:nth-child(4n) > .xg-tile::before { background: linear-gradient(#ff8a80, #ff3b30); }
 .lp-dock {
   border: 1px solid rgb(255 255 255 / 30%);
   border-radius: 16px;

@@ -1,14 +1,14 @@
 import { type Preset, type PresetData, type PresetNode, styled } from '../../preset.js';
 import type { Halves } from './nodes.js';
 
-const cell = (ref: string, header?: { at: number; sticky: true | 'x' | 'y' }): PresetNode => ({
+const cell = (ref: string, frozen?: { at: number; sticky: true | 'x' | 'y' }): PresetNode => ({
   id: `cell-${ref}`,
-  placement: header === undefined ? {} : { pinned: header.at, sticky: header.sticky },
+  placement: frozen === undefined ? {} : { pinned: frozen.at, sticky: frozen.sticky },
 });
 
 /**
- * Excel with row 1 and column A frozen: every header cell pinned to its own
- * index and sticky on its axis. The cells are the sheet's structure; their
+ * Excel with row 1 and column A frozen alongside the headings. Frozen cells
+ * keep their child order index and stick on each frozen axis. Their
  * references are data.
  */
 function frozenSheet(): Halves {
@@ -28,8 +28,10 @@ function frozenSheet(): Halves {
             ? `row${r}`
             : `${String.fromCharCode(64 + c)}${r}`;
       const header = r === 0 || c === 0;
-      const sticky = r === 0 && c === 0 ? true : r === 0 ? 'y' : 'x';
-      children.push(cell(ref, header ? { at: index, sticky } : undefined));
+      const frozenRow = r <= 1;
+      const frozenCol = c <= 1;
+      const sticky = frozenRow && frozenCol ? true : frozenRow ? 'y' : 'x';
+      children.push(cell(ref, frozenRow || frozenCol ? { at: index, sticky } : undefined));
       nodes[`cell-${ref}`] = { meta: { title: ref }, ...(header ? { className: 'xl-head' } : {}) };
     }
   }
@@ -43,7 +45,7 @@ function frozenSheet(): Halves {
         cols: COLS,
         gap: 1,
         cell: { w: 64, h: 20 },
-        tracks: { cols: [32] },
+        tracks: { cols: [32], rows: [20] },
         overflowMode: 'scroll',
         resizable: true,
       },
@@ -72,9 +74,9 @@ export const EXCEL_PRESETS: Preset[] = [
       id: 'excel-frozen-panes',
       source: 'Excel with row 1 and column A frozen, in a window smaller than the sheet',
       stress:
-        'header cells pinned to their childOrder index and sticky on their axis, in a grid that scrolls both ways',
+        'headings, row 1, and column A pinned and sticky on their axes in a grid that scrolls both ways',
       description:
-        'An Excel spreadsheet with Freeze Panes set so that row 1 (the column headings) and column A (the row labels) stay on screen while the rest of the sheet scrolls. Users set it from View > Freeze Panes and then scroll as usual, in either direction.',
+        'An Excel spreadsheet with Freeze Panes set so that row 1 and column A stay on screen alongside the headings while the rest of the sheet scrolls. Users set it from View > Freeze Panes and then scroll as usual, in either direction.',
       viewport: { w: 360, h: 125 },
       ...frozenSheet(),
     },

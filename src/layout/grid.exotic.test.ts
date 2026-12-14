@@ -385,6 +385,10 @@ describe('fixed rows (Windows 8 Start screen)', () => {
     const r = run(s);
     expect(r.unplaced).toBeUndefined();
     expect(gridStrategy.canAccept?.(s.items, s.options)).toBe(true);
+    const desktop = r.placements.get('desktop')!;
+    const ie = r.placements.get('ie')!;
+    expect(ie.x).toBe(desktop.x);
+    expect(ie.y).toBeGreaterThan(desktop.y + desktop.h);
 
     const extra = Array.from({ length: 30 }, (_, i) => ({ id: `new-${i}` }));
     const grown = run({ ...s, items: [...s.items, ...extra] });
@@ -705,6 +709,9 @@ describe('Excel frozen panes (sticky headers)', () => {
   it('holds row 1 at the top, column A at the left, and the corner at both', () => {
     expect(r.sticky?.get('cell-corner')).toEqual({ x: 0, y: 0 });
     expect(r.sticky?.get('cell-C')).toEqual({ y: 0 });
+    expect(r.sticky?.get('cell-A1')).toEqual({ x: 33, y: 21 });
+    expect(r.sticky?.get('cell-C1')).toEqual({ y: 21 });
+    expect(r.sticky?.get('cell-A12')).toEqual({ x: 33 });
     expect(r.sticky?.get('cell-row12')).toEqual({ x: 0 });
     expect(r.sticky?.has('cell-C12')).toBe(false);
   });
@@ -735,6 +742,27 @@ describe('Excel frozen panes (sticky headers)', () => {
     const after = run(fromStore(store, 'sheet', s));
     expect(after.placements.get('cell-A')!.w).toBe(80);
     expect(after.placements.get('cell-B')!.x).toBe(r.placements.get('cell-B')!.x + 16);
+  });
+
+  it('resizes the heading row without moving data into other columns', () => {
+    const preset = PRESETS.find((p) => p.id === 'excel-frozen-panes')!;
+    const store = presetToStore(preset);
+    const seam = r.affordances.find((a) => a.id === 'track-y-0')!;
+    dispatchStrategyAffordance(gridStrategy, {
+      event: { affordanceId: seam.id, kind: 'drag', payload: { dy: 21 } },
+      affordance: seam,
+      store,
+      parentId: asNodeId('sheet'),
+      container: s.container,
+      options: s.options,
+      items: s.items,
+    });
+    const result = run(fromStore(store, 'sheet', s));
+    expect(result.placements.get('cell-A')?.h).toBe(41);
+    for (const id of ['cell-A1', 'cell-B1', 'cell-B2']) {
+      expect(result.placements.get(id)?.x, id).toBe(r.placements.get(id)?.x);
+      expect(result.placements.get(id)?.y, id).toBe(r.placements.get(id)!.y + 21);
+    }
   });
 
   it('with nothing trimmed, every row header pins into column A and every letter into row 1', () => {

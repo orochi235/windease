@@ -78,6 +78,35 @@ describe('CellPacker', () => {
     });
   }
 
+  it('agrees with transposed brute force when it fills down a fixed row count', () => {
+    const cols = 40;
+    const rows = 7;
+    const fast = new CellPacker(cols, rows, true);
+    const transposed = new NaivePacker(rows, cols);
+    const next = rng(10);
+    for (let index = 0; index < 180; index++) {
+      const w = 1 + Math.floor(next() * 6);
+      const h = 1 + Math.floor(next() * 3);
+      if (next() < 0.2) {
+        const col = Math.floor(next() * (cols - w + 1));
+        const row = Math.floor(next() * (rows - h + 1));
+        expect(fast.reserve(col, row, w, h)).toBe(transposed.reserve(row, col, h, w));
+      } else {
+        const slot = transposed.place(h, w);
+        expect(fast.place(w, h)).toEqual(slot && { col: slot.row, row: slot.col });
+      }
+      expect(fast.takenCount).toBe(transposed.takenCount);
+    }
+  });
+
+  it('keeps filling the first column when the rows can grow', () => {
+    const p = new CellPacker(3, undefined, true);
+    p.reserve(1, 1, 1, 1);
+    expect(p.place(2, 2)).toEqual({ col: 0, row: 2 });
+    expect(p.place(1, 2)).toEqual({ col: 0, row: 0 });
+    expect(p.place(1, 1)).toEqual({ col: 0, row: 4 });
+  });
+
   it('undoes a trial, block by block, including the cursor', () => {
     const p = new CellPacker(40, undefined);
     p.place(40, 1);

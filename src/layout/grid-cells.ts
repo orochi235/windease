@@ -77,8 +77,9 @@ export function reserveCells(
   itemCap: number,
   compact = false,
   childOrder = order,
+  columnMajor = false,
 ): Map<string, ReservedCell> {
-  const packer = new CellPacker(cols, rowCap);
+  const packer = new CellPacker(cols, rowCap, columnMajor);
   const placed = new Map<string, ReservedCell>();
   if (compact) {
     compactCells(packer, order, itemCap, placed);
