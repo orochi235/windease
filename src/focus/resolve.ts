@@ -4,7 +4,7 @@ import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { hasReachableRect, navigableLeaves } from './navigable.js';
-import { isFocusable } from './successor.js';
+import { isFocusable, isWithin } from './successor.js';
 import type { GeometrySource, NavDirection, NavIntent } from './types.js';
 
 /** Input to {@link resolveNavigation} and to a {@link NavigationPolicy}. */
@@ -151,6 +151,12 @@ function builtinResolve({
       if (at < 0) return null;
       const candidates = intent === 'next' ? row.slice(at + 1) : row.slice(0, at).reverse();
       const navigable = new Set(navigableLeaves(store, geometry));
+      if (
+        !navigable.has(from) &&
+        !(isFocusable(store, from) && [...navigable].some((id) => isWithin(store, id, from)))
+      ) {
+        return null;
+      }
       return candidates.find((id) => navigable.has(id)) ?? null;
     }
     case 'first':

@@ -109,7 +109,7 @@ describe('focus successor', () => {
         id: id('parent'),
         parentId: id('z'),
         focus: true,
-        container: { strategyId: 'strip', config: {} },
+        container: { strategyId: 'custom-no-visibility', config: {} },
       }),
     );
     s.registerNode(createNode({ id: id('a'), parentId: id('parent'), focus: true }));
