@@ -18,7 +18,7 @@ export interface SplitSpacing {
 const EPSILON = 1e-6;
 
 const extent = (s: Size, axis: 'x' | 'y') => (axis === 'x' ? s.w : s.h);
-const other = (axis: 'x' | 'y') => (axis === 'x' ? 'y' : 'x');
+const other = (axis: 'x' | 'y'): 'x' | 'y' => (axis === 'x' ? 'y' : 'x');
 
 /** Check actual placement after the nominal floors fit. Capacity and shape
  *  rules can still withhold panes or draw them smaller than their floors. */
