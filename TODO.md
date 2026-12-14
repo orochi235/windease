@@ -7,14 +7,6 @@ them. Tag major items with `[HIGH]`, and ones worth doing but not next with
 
 ## Test-harness gaps
 
-- **`declarative-drop.spec.ts` "a stack inside a split renders its tabs and
-  can select them by arrow key" flaked once on Firefox** (2026-12-14, spread
-  fleet run on `99c2b28`, passed on retry): after the second drop,
-  `tab-bravo` never appeared within 5s. The drop aims at a `settledBox` of
-  `alpha` read right after the first drop, so it may land before the new
-  split's layout arrives. Closes when its trace is read and the test waits
-  for the split, or it is shown to be load.
-
 - **A geometry read outside a poll can catch a layout that is still arriving.**
   Panes render in flow until their container has measured itself, and animate
   between placements after that, so a box read the instant a story opens or a
@@ -36,7 +28,11 @@ them. Tag major items with `[HIGH]`, and ones worth doing but not next with
 
   Still short of it: a settled read stored in a variable and asserted on
   later, or `expect.poll(…).toEqual(before)` standing in for "nothing moved",
-  which passes at once. The lint cannot tell either from a legitimate use.
+  which passes at once. The lint cannot tell either from a legitimate use, so
+  review catches them. Every existing site was audited on 2026-12-14: a poll
+  back to a baseline is sound once the test has proved the thing moved, and a
+  settled read after a gesture is sound once a poll has proved the gesture
+  rendered.
 
 - **The suite fails under machine load, and the failing specs move between
   runs.** Reproduces readily once the load average passes roughly twice the

@@ -58,10 +58,16 @@ test.describe('desktop window controls', () => {
     await openStory(page, STORY);
     const before = await settledBox(node(page, 'mail'));
     await page.getByRole('button', { name: 'zoom mail' }).click();
+    await expect
+      .poll(async () => (await boxOf(node(page, 'mail'))).w)
+      .toBeGreaterThan(before.w + 20);
     const zoomed = await settledBox(node(page, 'mail'));
     const from = { x: zoomed.x + zoomed.w / 2, y: zoomed.y + 13 };
     const to = { x: from.x, y: from.y + 80 };
     await dragMouse(page, from, to);
+    await expect
+      .poll(async () => Math.round((await boxOf(node(page, 'mail'))).w))
+      .toBe(Math.round(before.w));
     const after = await settledBox(node(page, 'mail'));
     expect(after.w).toBeCloseTo(before.w, 0);
     expect(after.h).toBeCloseTo(before.h, 0);

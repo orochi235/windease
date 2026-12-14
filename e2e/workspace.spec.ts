@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { boxOf, centerOf, dragMouse, dropAt, openStory, settledBox } from './fixtures.js';
+import { boxOf, centerOf, dragMouse, dropAt, expectStill, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'workspace--roots-in-the-hosts-layout';
 
@@ -275,7 +275,7 @@ test.describe('workspace: roots the host lays out', () => {
     await page.getByTestId('ws-zoom').click();
     await expect(root(page, 'main')).toHaveAttribute('data-workspace-state', 'zoomed');
 
-    await expect.poll(async () => Math.round((await boxOf(shell(page))).h)).toBe(before);
+    await expectStill(page, async () => Math.round((await boxOf(shell(page))).h), before);
     await expect.poll(heightOf(page, 'main')).toBe(before);
   });
 
@@ -304,7 +304,7 @@ test.describe('workspace: roots the host lays out', () => {
     const before = Math.round((await settledBox(shell(page))).h);
     await page.getByTestId('ws-zoom').click();
     await expect(root(page, 'main')).toHaveAttribute('data-workspace-state', 'zoomed');
-    await expect.poll(async () => Math.round((await boxOf(shell(page))).h)).toBe(before);
+    await expectStill(page, async () => Math.round((await boxOf(shell(page))).h), before);
   });
 
   test('arrow keys cross between roots, and not into a withheld one', async ({ page }) => {

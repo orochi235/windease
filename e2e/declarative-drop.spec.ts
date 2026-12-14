@@ -52,6 +52,10 @@ test.describe('a drop on a preset resolves where the cursor is', () => {
     const alpha = await settledBox(page.locator('[data-node="alpha"]'));
     await dropAt(page, 'grip-charlie', { x: alpha.x + alpha.w / 2, y: alpha.y + 6 });
     await expect(page.getByTestId('dd-readout')).toContainText(/split-\d+:charlie,alpha/);
+    // The readout is the store; the split's layout arrives frames later.
+    await expect
+      .poll(async () => (await boxOf(page.locator('[data-node="alpha"]'))).h)
+      .toBeLessThan(alpha.h * 0.75);
     const nested = await settledBox(page.locator('[data-node="alpha"]'));
     await dropAt(page, 'grip-bravo', { x: nested.x + nested.w / 2, y: nested.y + nested.h / 2 });
     const bravo = page.getByTestId('tab-bravo');
