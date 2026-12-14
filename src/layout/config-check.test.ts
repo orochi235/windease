@@ -36,6 +36,26 @@ describe('checkStrategyConfig', () => {
     ]);
   });
 
+  it('skips flat conflicts when all of their keys are ignored in favor of nested config', () => {
+    const strategy = compositeSpec(
+      {},
+      {
+        configSpec: { cols: 'number', columnWidth: 'number' },
+        configConflicts: [{ kind: 'exclusive', keys: ['cols', 'columnWidth'] }],
+      },
+    );
+    const problems = checkStrategyConfig(
+      'desktop',
+      { cols: 3, columnWidth: 30, inner: { cols: 2 } },
+      strategy.configSpec,
+      strategy.configConflicts,
+    );
+    expect(problems).toEqual([
+      "desktop: config 'cols' is ignored when 'inner' is set",
+      "desktop: config 'columnWidth' is ignored when 'inner' is set",
+    ]);
+  });
+
   it('treats inherited JavaScript property names as unknown keys', () => {
     expect(checkStrategyConfig('strip', { constructor: 'custom' }, SPEC)).toEqual([
       "strip: unknown config key 'constructor'",

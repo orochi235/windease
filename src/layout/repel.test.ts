@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { LayoutItem } from '../layout-types.js';
 import { repelStrategy } from './repel.js';
 
@@ -50,6 +50,20 @@ describe('repelStrategy', () => {
       w: 100,
       h: 50,
     });
+  });
+
+  it.each([0, 1])('avoids scanning unreachable candidates under a %ipx drift', (drift) => {
+    const labels = Array.from({ length: 80 }, (_, i) => at(String(i), 0, 0, 20 + i, 40 + i));
+    const distances = vi.spyOn(Math, 'hypot');
+    try {
+      const result = run(labels, { drift });
+      expect([...result.placements.values()].every((rect) => rect.x === 0 && rect.y === 0)).toBe(
+        true,
+      );
+      expect(distances.mock.calls.length).toBeLessThanOrEqual(labels.length);
+    } finally {
+      distances.mockRestore();
+    }
   });
 
   it('makes a later item avoid one that gave up', () => {
