@@ -442,7 +442,7 @@ function StoreContainer({
   });
 
   const leadingOverflow =
-    !viewport && !scrollRef ? scrollExtentStyle(layout, effectiveFit) : undefined;
+    !viewport && !scrollRef ? scrollExtentStyle(layout, effectiveFit, style) : undefined;
   const {
     settleMs: effectiveSettleMs,
     resizing,
@@ -451,7 +451,7 @@ function StoreContainer({
   } = useSettle(settleMs, layout.viewport);
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
 
-  const extent = viewport || scrollRef ? scrollExtentStyle(layout, effectiveFit) : undefined;
+  const extent = viewport || scrollRef ? scrollExtentStyle(layout, effectiveFit, style) : undefined;
   const containerStyle: CSSProperties = viewport
     ? {
         ...CONTAINER_BASE,

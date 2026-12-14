@@ -192,10 +192,16 @@ export function useContainerLayout(
   useEffect(() => {
     if (!fixed && !viewportRef?.current) host?.setViewport(null);
   });
-  const observeViewport = useMemo(
-    () => (fixed || !host ? null : (el: Element) => host.observe(el)),
-    [host, fixed],
-  );
+  const observeViewport = useMemo(() => {
+    if (fixed || !host) return null;
+    return (el: Element) => {
+      const off = host.observe(el);
+      return () => {
+        off();
+        host.setViewport(null);
+      };
+    };
+  }, [host, fixed]);
   useElementBinding(viewportRef, observeViewport);
 
   // The host compares the preview's inputs before invalidating its snapshot.
@@ -424,6 +430,7 @@ export function settleTransition(ms: number, sticky: boolean): string {
 export function scrollExtentStyle(
   layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
   fit?: FitMode,
+  style?: Pick<CSSProperties, 'margin' | 'marginLeft' | 'marginTop'>,
 ): CSSProperties | undefined {
   // A fitted container scales its designed viewport into the frame it
   // measures, so growing the box to the overflow extent moves what the scale
@@ -435,8 +442,10 @@ export function scrollExtentStyle(
   const out: CSSProperties = {};
   if (overflow.w > 0) out.width = viewport.w + overflow.w;
   if (overflow.h > 0) out.height = viewport.h + overflow.h;
-  if (overflow.left) out.marginLeft = overflow.left * layout.view.scale;
-  if (overflow.top) out.marginTop = overflow.top * layout.view.scale;
+  if (overflow.left && style?.margin === undefined && style?.marginLeft === undefined)
+    out.marginLeft = overflow.left * layout.view.scale;
+  if (overflow.top && style?.margin === undefined && style?.marginTop === undefined)
+    out.marginTop = overflow.top * layout.view.scale;
   return out;
 }
 

@@ -31,7 +31,7 @@ import {
   useViewBinding,
   viewStyle,
 } from '../../useContainerLayout.js';
-import { JSX_OWNER_META_KEY } from '../../useNodeBinding.js';
+import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
 import { AbsoluteWrapper } from '../shell/AbsoluteWrapper.js';
@@ -107,12 +107,15 @@ export function ZoneShell(props: ZoneShellProps) {
   // wrapper div is the absolute box and PresetShell's div needs to fill it
   // and serve as the positioned ancestor for descendants. When the Zone is
   // a root, the viewport prop (or style) sets its size.
-  const extent = placesChildren ? scrollExtentStyle(layout, props.fit) : undefined;
+  const extent = placesChildren ? scrollExtentStyle(layout, props.fit, props.style) : undefined;
   const zoneStyle: CSSProperties = {
     ...(placesChildren ? { position: 'relative' } : null),
     ...(props.fit ? FITTED_BOX : null),
     ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
     ...(props.fit && props.unclipped ? { overflow: 'visible' } : null),
+    ...(props.scrollRef && (extent?.marginLeft || extent?.marginTop)
+      ? { overflow: 'visible' }
+      : null),
     ...extent,
     ...(measuresOwnBox && extent
       ? { width: props.style?.width, height: props.style?.height, overflow: 'visible' }
@@ -142,9 +145,9 @@ export function ZoneShell(props: ZoneShellProps) {
   const imperativeChildren = useMemo(() => {
     const seen = imperativeOrder.current;
     return allChildren
-      .filter((node) => !node.meta?.[JSX_OWNER_META_KEY])
+      .filter((node) => !hasJSXOwner(store, node))
       .sort((a, b) => (seen.get(a.id) ?? seen.size) - (seen.get(b.id) ?? seen.size));
-  }, [allChildren]);
+  }, [allChildren, store]);
   useLayoutEffect(() => {
     imperativeOrder.current = new Map(imperativeChildren.map((node, index) => [node.id, index]));
   }, [imperativeChildren]);

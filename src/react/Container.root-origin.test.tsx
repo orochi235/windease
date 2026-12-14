@@ -1,5 +1,5 @@
-import { act, render } from '@testing-library/react';
-import { StrictMode, useRef } from 'react';
+import { act, fireEvent, render } from '@testing-library/react';
+import { type RefObject, StrictMode, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GeometrySource } from '../index.js';
 import { asNodeId, createNode, type NodeId, type Rect, Store, stripStrategy } from '../index.js';
@@ -15,6 +15,7 @@ import { usePublishGeometry } from './focus/usePublishGeometry.js';
 import { LayoutScope } from './LayoutContext.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
+import { scrollExtentStyle, useContainerLayout } from './useContainerLayout.js';
 
 interface Box {
   x: number;
@@ -587,4 +588,76 @@ it('refreshes placed descendants parent-first before a keyboard geometry read', 
   });
   act(() => registry!.refreshFlowGeometry());
   expect(registry!.rects.get(pane)).toMatchObject({ x: 130, y: 15 });
+});
+
+it('clears the viewport when only the measured descendant unmounts', () => {
+  const callbacks: ResizeObserverCallback[] = [];
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const store = new Store();
+  const id = asNodeId('detached-viewport');
+  store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+  function Measured({ target }: { target: RefObject<HTMLDivElement | null> }) {
+    const [visible, setVisible] = useState(true);
+    return (
+      <>
+        <button type="button" onClick={() => setVisible(false)}>
+          Remove measured box
+        </button>
+        {visible && <div ref={target} />}
+      </>
+    );
+  }
+  function Owner() {
+    const target = useRef<HTMLDivElement | null>(null);
+    const layout = useContainerLayout(id, target);
+    return (
+      <>
+        <output>{layout.viewport?.w ?? 'no viewport'}</output>
+        <Measured target={target} />
+      </>
+    );
+  }
+  const view = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <Owner />
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const observer = {} as ResizeObserver;
+  act(() => {
+    for (const callback of [...callbacks]) {
+      callback([{ contentRect: { width: 123, height: 80 } } as ResizeObserverEntry], observer);
+    }
+  });
+  expect(view.getByText('123')).toBeTruthy();
+  fireEvent.click(view.getByText('Remove measured box'));
+  act(() => {
+    for (const callback of [...callbacks]) callback([], observer);
+  });
+  expect(view.getByText('no viewport')).toBeTruthy();
+  view.unmount();
+  vi.unstubAllGlobals();
+});
+
+it('keeps an explicit consumer margin ahead of generated overflow margins', () => {
+  const layout = {
+    overflow: { left: 40, top: 30, w: 10, h: 0 },
+    viewport: { w: 200, h: 100 },
+    view: { scale: 1, x: 0, y: 0 },
+  };
+  expect(scrollExtentStyle(layout, undefined, { margin: 12 })).toEqual({ width: 210 });
+  expect(scrollExtentStyle(layout, undefined, { marginLeft: 12 })).toEqual({
+    width: 210,
+    marginTop: 30,
+  });
 });

@@ -137,6 +137,10 @@
   [data-windease-handle] {
     touch-action: none;
   }
+
+  :where(span)[data-windease-handle] {
+    display: inline-block;
+  }
 }
 
 @scope ([data-windease-reorder="handle"][data-windease-touch-scroll="hold"]) to (
@@ -190,6 +194,8 @@
 .windease-workspace-root[data-workspace-state="zoomed"] {
   position: absolute;
   inset: 0;
+  grid-area: auto;
+  margin: 0;
   width: auto;
   height: auto;
   min-width: 0;

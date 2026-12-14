@@ -188,6 +188,27 @@ test.describe('workspace: roots the host lays out', () => {
     await expect.poll(heightOf(page, 'dock')).toBe(120);
   });
 
+  test('zoom fills the workspace when its root has a named grid area and margins', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    await page.addStyleTag({
+      content: `
+        .ws-shell { display: grid; grid-template: "side main" 360px "dock dock" 120px / 240px 560px; }
+        [data-workspace-root="ws-main"] { grid-area: main; margin: 24px; }
+      `,
+    });
+    await page.getByTestId('ws-zoom').click();
+    await expect(root(page, 'main')).toHaveAttribute('data-workspace-state', 'zoomed');
+    await expect
+      .poll(async () => {
+        const b = await boxOf(root(page, 'main'));
+        const s = await boxOf(shell(page));
+        return [b.x - s.x, b.y - s.y, b.w, b.h].map(Math.round);
+      })
+      .toEqual([0, 0, 800, 480]);
+  });
+
   test('a zoomed root fits the workspace despite stylesheet minimum sizes', async ({ page }) => {
     await openStory(page, STORY);
     await page.addStyleTag({ content: '.min-root-probe { min-width: 900px; min-height: 600px; }' });

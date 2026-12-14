@@ -41,6 +41,13 @@ const NO_SEAMS: readonly WorkspaceSeam[] = [];
 
 const ZOOM_BOX_STYLES = new Set([
   'position',
+  'gridArea',
+  'gridColumn',
+  'gridColumnStart',
+  'gridColumnEnd',
+  'gridRow',
+  'gridRowStart',
+  'gridRowEnd',
   'inset',
   'top',
   'right',
