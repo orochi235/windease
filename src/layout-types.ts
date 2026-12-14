@@ -1,6 +1,6 @@
 import type { ConfigConflict, ConfigSpec } from './layout/config-check.js';
 import type { LockSet } from './lock.js';
-import type { NodeId } from './node.js';
+import type { NodeHints, NodeId } from './node.js';
 import type { Store } from './store/index.js';
 
 /** A layout item's identifier. Plain `string`, not `NodeId`: strategies run
@@ -124,19 +124,15 @@ export interface LayoutItem {
 }
 
 /**
- * shape strategies see when running over `Store` nodes.
- * Built from a Node via `nodeToLayoutItem` / `getLayoutNodes`. `placement`
- * carries the per-membership bag (`pinned` etc.); `meta` is intrinsic.
+ * Selector projection built by `nodeToLayoutNode` and `getLayoutNodes`.
+ * Strategy layout and dispatch receive {@link LayoutItem}. Here `placement`
+ * carries membership properties and `meta` carries intrinsic node metadata.
  */
 export interface LayoutNode {
   id: string;
   /** Free-form label echoed from `node.kind` (optional). */
   kind?: string;
-  hints: {
-    minSize?: Size;
-    preferredSize?: Size;
-    order?: number;
-  };
+  hints: NodeHints;
   meta: Record<string, unknown>;
   placement: Record<string, unknown>;
   isContainer: boolean;

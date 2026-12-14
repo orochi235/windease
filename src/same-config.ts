@@ -10,6 +10,9 @@ export function isRecord(v: unknown): v is Record<string, unknown> {
  *  values does not rewrite the store and notify its way into a render loop. */
 export function sameConfig(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
+  if (a instanceof Date || b instanceof Date) {
+    return a instanceof Date && b instanceof Date && Object.is(a.getTime(), b.getTime());
+  }
   if (Array.isArray(a) || Array.isArray(b)) {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
     return a.every((v, i) => sameConfig(v, b[i]));

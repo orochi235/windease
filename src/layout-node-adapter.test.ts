@@ -105,12 +105,15 @@ describe('nodeToLayoutNode', () => {
       id: asNodeId('p'),
       parentId: asNodeId('z'),
       meta: { title: 't' },
+      hints: { maxSize: { w: 100, h: 60 }, aspect: 2 },
       placement: { pinned: true },
       container: { strategyId: 'stack', config: {} },
     });
     const ln = nodeToLayoutNode(recursive);
     expect(ln.id).toBe('p');
     expect(ln.kind).toBe('panel');
+    expect(ln.hints.maxSize).toEqual({ w: 100, h: 60 });
+    expect(ln.hints.aspect).toBe(2);
     expect(ln.meta).toEqual({ title: 't' });
     expect(ln.placement).toEqual({ pinned: true });
     expect(ln.isContainer).toBe(true);

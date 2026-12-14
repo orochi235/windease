@@ -59,6 +59,13 @@ export function resolveMove({
   const fromParentId = store.getNodeTruth(from)?.membership?.parentId;
   const parentId = store.getNodeTruth(target)?.membership?.parentId;
   if (fromParentId === undefined || parentId === undefined) return null;
+  // The arrow used published geometry. Defer while either pane's parent in
+  // that arrangement differs from its live membership.
+  if (
+    store.getNode(from)?.membership?.parentId !== fromParentId ||
+    store.getNode(target)?.membership?.parentId !== parentId
+  )
+    return null;
   const order = store.getNodeTruth(parentId)?.container?.childOrder;
   if (!order) return null;
   const at = order.indexOf(target);
