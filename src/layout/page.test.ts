@@ -93,6 +93,39 @@ describe('pageStrategy — flowed', () => {
     expect(r2.channels?.get('t0')).toEqual({ page: 0 });
   });
 
+  it('only probes up to one child past the page capacity for a long list', () => {
+    const calls: number[] = [];
+    const inner = {
+      ...gridStrategy,
+      layout: (input: Parameters<typeof gridStrategy.layout>[0]) => {
+        calls.push(input.items.length);
+        return gridStrategy.layout(input);
+      },
+    };
+    const result = run(inner, tiles(100), FLOWED);
+    expect(result.channels?.get('t99')).toMatchObject({ page: 24 });
+    expect(Math.max(...calls)).toBe(5);
+    expect(calls.length).toBeLessThanOrEqual(126);
+  });
+
+  it('ends the page on the first rejected prefix even when a longer prefix would fit', () => {
+    const inner: LayoutStrategy<void, string, unknown> = {
+      name: 'non-monotone',
+      layout: ({ items }) => {
+        const laidOut = items.length === 2 ? items.slice(0, 1) : items;
+        return {
+          placements: new Map(laidOut.map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 1, h: 1 }])),
+          affordances: [],
+          unplaced: items.slice(laidOut.length).map(({ id }) => id),
+        };
+      },
+    };
+    const result = run(inner, [win('a'), win('b'), win('c')], { mode: 'flowed' });
+    expect([...result.placements.keys()]).toEqual(['a']);
+    expect(result.channels?.get('b')).toMatchObject({ page: 1 });
+    expect(result.channels?.get('c')).toMatchObject({ page: 2 });
+  });
+
   it('ignores placement.page', () => {
     const r = run(gridStrategy, [win('a', 3), win('b', 1)], FLOWED);
     expect([...r.placements.keys()]).toEqual(['a', 'b']);
@@ -402,7 +435,7 @@ describe('page layout and preview use matching geometry', () => {
     expect(preview?.affordances?.filter((a) => a.id.startsWith('page:'))).toHaveLength(2);
   });
 
-  it('packs the longest fitting prefix when a later tall item sorts first', () => {
+  it('keeps the first fitting shelf group together when a later tall item sorts first', () => {
     const items = [
       { id: 'one', hints: { preferredSize: { w: 50, h: 60 } } },
       { id: 'two', hints: { preferredSize: { w: 40, h: 60 } } },

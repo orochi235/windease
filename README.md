@@ -1762,7 +1762,8 @@ the desktop.
 Positions are not clamped unless `clamp` says so: a window past the edge comes back
 as `overflow`.
 
-**Stacking is `z`.** The window at rank `r` gets `z = r + 1`; icons sit at `0`.
+**Stacking is `z`.** Icons keep the depths their strategy assigns. Window
+depth increases in child order, starting above the icon layer and its handles.
 `<Container>` and the presets turn a nonzero `z` into `z-index`, and a 3D host
 reads it as depth. A window whose placement has `layer: 'top'` ranks after every
 window without it, keeping child order within each layer, so a dock or palette

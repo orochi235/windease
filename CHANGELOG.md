@@ -52,6 +52,9 @@ section below.
 
 - Tilted grids draw each column resize seam in row-sized segments that follow
   the projected track edges.
+- Flowed pagination builds each page in child order and ends it at the first
+  child that does not fit. If the inner strategy sorts items, page boundaries
+  can change.
 
 ## 2.6.0
 

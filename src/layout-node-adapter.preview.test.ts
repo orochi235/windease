@@ -410,4 +410,46 @@ describe('runStrategyForContainer — preview', () => {
     );
     expect(Array.from(result.placements.keys())).toEqual(['b', 'c', 'a']);
   });
+
+  it('gives a previewed split the committed wrapper width and reflows the next sibling', () => {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const origin = asNodeId('origin');
+    const source = asNodeId('source');
+    const target = asNodeId('target');
+    const sibling = asNodeId('sibling');
+    const wrapper = asNodeId('wrapper');
+    const config = { axis: 'x', fill: false, defaultItemSize: 100 };
+    for (const id of [parent, origin]) {
+      store.registerNode(createNode({ id, container: { strategyId: 'strip', config } }));
+    }
+    store.registerNode(
+      createNode({ id: target, parentId: parent, hints: { preferredSize: { w: 200, h: 30 } } }),
+    );
+    store.registerNode(createNode({ id: sibling, parentId: parent }));
+    store.registerNode(createNode({ id: source, parentId: origin }));
+    for (const id of [target, sibling, source]) store.showNode(id);
+    const viewport = { w: 400, h: 100 };
+    const split = { ontoId: target, axis: 'y', edge: 'start' } as const;
+    const ordinary = runStrategyForContainer(store, parent, viewport, stripStrategy, undefined);
+    expect(ordinary.placements.get(sibling)?.x).toBe(200);
+
+    const preview = runStrategyForContainer(
+      store,
+      parent,
+      viewport,
+      stripStrategy,
+      undefined,
+      { insertId: source, cursor: { x: 0, y: 0 }, split },
+      undefined,
+      undefined,
+      undefined,
+      stripStrategy,
+    );
+    store.splitInto(source, target, { ...split, id: wrapper });
+    const committed = runStrategyForContainer(store, parent, viewport, stripStrategy, undefined);
+    expect(committed.placements.get(wrapper)?.w).toBe(100);
+    expect(preview.placements.get(target)?.w).toBe(100);
+    expect(preview.placements.get(sibling)).toEqual(committed.placements.get(sibling));
+  });
 });

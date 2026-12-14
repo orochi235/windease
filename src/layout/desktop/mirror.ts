@@ -1,5 +1,6 @@
 import type {
   Affordance,
+  AffordanceBury,
   LayoutEvent,
   LayoutResult,
   Rect,
@@ -42,6 +43,14 @@ function flipSticky(inset: StickyInset, mirror: Mirror): StickyInset {
   };
 }
 
+function flipBury({ atMin, atMax, ...bury }: AffordanceBury): AffordanceBury {
+  return {
+    ...bury,
+    ...(atMax !== undefined ? { atMin: atMax } : {}),
+    ...(atMin !== undefined ? { atMax: atMin } : {}),
+  };
+}
+
 /** An affordance in the other frame. On a flipped axis a seam's value is
  *  reflected within its range, so it grows the way the seam moves on screen and
  *  Home / End reach the ends they name. Its own inverse, like the rect's flip. */
@@ -64,14 +73,8 @@ export function flipAffordance(a: Affordance, m: Mirror | null, c: Size): Afford
       atMin: b.atMax,
       atMax: b.atMin,
     };
-    if (a.bury) {
-      const { atMin, atMax, ...bury } = a.bury;
-      out.bury = {
-        ...bury,
-        ...(atMax !== undefined ? { atMin: atMax } : {}),
-        ...(atMin !== undefined ? { atMax: atMin } : {}),
-      };
-    }
+    if (a.bury) out.bury = flipBury(a.bury);
+    if (a.join) out.join = flipBury(a.join);
   }
   return out;
 }

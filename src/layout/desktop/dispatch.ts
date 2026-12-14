@@ -120,7 +120,15 @@ export function dispatchDesktop(
       while (index >= 0 && index < order.length && store.getPinnedIndex(order[index]!) !== null) {
         index += direction;
       }
-      if (index >= 0 && index < order.length) store.reorderInParent(id, index, { force: true });
+      if (index >= 0 && index < order.length) {
+        const placement = store.getNodeTruth(id)?.membership?.placement;
+        store.reorderInParent(id, index, {
+          force: true,
+          ...(placement && 'cell' in placement
+            ? { arrivalPlacement: { cell: placement.cell } }
+            : {}),
+        });
+      }
       return;
     }
     const shown = (id: string) => shownWindows().find((p) => p.item.id === id)?.rect;
