@@ -538,7 +538,7 @@ describe('forwarding preserves effects and geometry in the inner frame', () => {
       [tilt({ tilt: 1 })],
     );
     const store = new Store();
-    store.registerNode(createNode({ id: Z, container: { strategyId: 'warped' } }));
+    store.registerNode(createNode({ id: Z, container: { strategyId: 'warped', config: {} } }));
     const host = new ContainerHost(store, Z, new Map([['warped', strategy as never]]));
     host.setViewport(viewport);
     const { rect } = host.layout().affordances[0]!;
