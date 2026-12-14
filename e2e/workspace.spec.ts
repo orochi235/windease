@@ -221,6 +221,51 @@ test.describe('workspace: roots the host lays out', () => {
     await expect.poll(heightOf(page, 'main')).toBe(480);
   });
 
+  test('a zoomed root follows a responsive stylesheet height as the viewport shrinks', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1100, height: 1000 });
+    await openStory(page, STORY);
+    await page.addStyleTag({ content: '.ws-shell { height: 50vh; }' });
+    await expect.poll(async () => Math.round((await boxOf(shell(page))).h)).toBe(500);
+
+    await page.getByTestId('ws-zoom').click();
+    await expect(root(page, 'main')).toHaveAttribute('data-workspace-state', 'zoomed');
+    await page.setViewportSize({ width: 1100, height: 720 });
+
+    await expect.poll(async () => Math.round((await boxOf(shell(page))).h)).toBe(360);
+    await expect.poll(heightOf(page, 'main')).toBe(360);
+  });
+
+  test('a zoomed root retains the intrinsic height of an auto-height workspace', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    await page.addStyleTag({
+      content: '.ws-shell { height: auto; } .ws-top { flex: none; height: 300px; }',
+    });
+    const before = Math.round((await settledBox(shell(page))).h);
+
+    await page.getByTestId('ws-zoom').click();
+    await expect(root(page, 'main')).toHaveAttribute('data-workspace-state', 'zoomed');
+
+    await expect.poll(async () => Math.round((await boxOf(shell(page))).h)).toBe(before);
+    await expect.poll(heightOf(page, 'main')).toBe(before);
+  });
+
+  test('a border-only change on a root moves its workspace seam', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.addStyleTag({
+      content: '.ws-side { box-sizing: content-box; } .ws-main { flex: none; width: 592px; }',
+    });
+    const gutter = seam(page, 'side', 'main');
+    const prior = Math.round((await settledBox(gutter)).x);
+
+    await page.addStyleTag({ content: '.ws-side { border-right: 40px solid transparent; }' });
+
+    await expect.poll(async () => Math.round((await boxOf(gutter)).x)).toBe(prior + 40);
+  });
+
   test('zoom keeps the height of a content-box workspace with padding and borders', async ({
     page,
   }) => {

@@ -19,6 +19,7 @@ import {
 } from '../index.js';
 import { DESKTOP_DEPTH_PREFIX } from '../layout/desktop-controls.js';
 import { unscopedAffordanceId } from '../layout/forward.js';
+import { clipUnderBands } from '../layout/sticky.js';
 import type { Store } from '../store/index.js';
 import { AffordanceHandle, type WritePlacement } from './AffordanceHandle.js';
 import { AFFORDANCE_BASE, CLICK_RESET, raiseOnPress } from './affordance-hit.js';
@@ -200,12 +201,7 @@ export function AffordanceLayer({
       {ordered.map((placed) => {
         const across = seamAxis(placed);
         const rect = stuckRect(placed.rect, placed.sticky, scroll, viewport);
-        const shown = across
-          ? frozen[across].reduce(
-              (visible, band) => clipUnderBand(visible, across, { [across]: band }, placed.sticky),
-              rect,
-            )
-          : rect;
+        const shown = across ? clipUnderBands(rect, across, frozen[across], placed.sticky) : rect;
         const aff = shown === placed.rect ? placed : { ...placed, rect: shown };
         const reveal = aff.reveal;
         // A frozen handle shifts on screen; its strategy still sees the unscrolled track.

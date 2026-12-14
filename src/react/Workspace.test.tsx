@@ -92,9 +92,10 @@ const rootEl = (c: HTMLElement, id: string) =>
 afterEach(() => vi.restoreAllMocks());
 
 describe('<Workspace>', () => {
-  it('holds the measured height when the workspace minimum is intrinsic', () => {
+  it('retains the previous intrinsic footprint while preserving the authored minimum', () => {
     const store = build();
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800);
     const { container } = render(
       <Provider store={store}>
         <Workspace style={{ minHeight: 'min-content' }}>
@@ -108,7 +109,8 @@ describe('<Workspace>', () => {
       store.setHints(SIDE, { zoom: true });
       store.flushNow();
     });
-    expect(element.style.minHeight).toBe('300px');
+    expect(element.style.minHeight).toBe('min-content');
+    expect(element.style.containIntrinsicSize).toBe('800px 300px');
   });
 
   it('dispatches a visible seam against its committed options during a suspended update', () => {
