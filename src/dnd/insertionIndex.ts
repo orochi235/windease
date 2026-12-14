@@ -61,7 +61,7 @@ export function childRectsForContainer(container: Element): { id: string; rect: 
  * Compares the first two children: a wrapping grid reads as `'x'`, which is
  * what its first row does.
  */
-export function axisFromRects(rects: readonly { rect: DOMRect }[]): 'x' | 'y' {
+export function axisFromRects(rects: readonly { rect: Pick<DOMRect, 'x' | 'y'> }[]): 'x' | 'y' {
   const a = rects[0]?.rect;
   const b = rects[1]?.rect;
   if (!a || !b) return 'y';
