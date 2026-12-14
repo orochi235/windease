@@ -111,7 +111,7 @@ function builtinResolve({
           store,
           parentId,
           undefined,
-          geometry.activeDrag?.(),
+          geometry.activeDrag?.() ?? undefined,
         );
         let chosen: string | null | undefined;
         try {

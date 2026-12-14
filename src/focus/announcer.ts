@@ -24,7 +24,7 @@ function visibleOrder(
   parentId: NodeId,
   id: NodeId,
   geometry?: GeometrySource,
-  order = store.getNodeTruth(parentId)?.container?.childOrder ?? [],
+  order: readonly NodeId[] = store.getNodeTruth(parentId)?.container?.childOrder ?? [],
 ): NodeId[] {
   return order.filter(
     (cid) =>
