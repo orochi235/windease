@@ -84,19 +84,25 @@ export const repelStrategy: LayoutStrategy<void, string> = {
         continue;
       }
       const wanted = { ...want, z: placed.length + 1, ...size };
-      if (placed.every((other) => clear(wanted, other, gap))) {
+      if (drift === 0 || placed.every((other) => clear(wanted, other, gap))) {
         placements.set(item.id, wanted);
         placed.push(wanted);
         continue;
       }
-      const xs = unique([want.x, ...placed.flatMap((o) => [o.x - gap - size.w, o.x + o.w + gap])]);
-      const ys = unique([want.y, ...placed.flatMap((o) => [o.y - gap - size.h, o.y + o.h + gap])]);
+      const xs = unique([
+        want.x,
+        ...placed.flatMap((o) => [o.x - gap - size.w, o.x + o.w + gap]),
+      ]).filter((x) => Math.abs(x - want.x) <= drift);
+      const ys = unique([
+        want.y,
+        ...placed.flatMap((o) => [o.y - gap - size.h, o.y + o.h + gap]),
+      ]).filter((y) => Math.abs(y - want.y) <= drift);
       let best: Point | null = null;
       let reach = Number.POSITIVE_INFINITY;
       for (const y of ys) {
         for (const x of xs) {
           const d = Math.hypot(x - want.x, y - want.y);
-          if (d >= reach) continue;
+          if (d > drift || d >= reach) continue;
           const r = { x, y, z: 0, ...size };
           if (!placed.every((o) => clear(r, o, gap))) continue;
           best = { x, y };
@@ -104,7 +110,7 @@ export const repelStrategy: LayoutStrategy<void, string> = {
         }
       }
       let at = want;
-      if (best && reach <= drift) {
+      if (best) {
         at = best;
         if (reach > 0) moved++;
       } else {

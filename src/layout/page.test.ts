@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { createNode } from '../constructors.js';
+import { ContainerHost } from '../container-host/index.js';
 import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
+import { asNodeId } from '../node.js';
+import { Store } from '../store/index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { desktopStrategy } from './desktop/index.js';
 import { gridStrategy } from './grid/index.js';
 import { type PageState, pageStrategy } from './page.js';
+import { shelfStrategy } from './shelf.js';
+import { stackStrategy } from './stack.js';
 import { stripStrategy } from './strip/index.js';
 
 const container = { w: 100, h: 100 };
@@ -273,5 +279,100 @@ describe('pageStrategy — drops under assigned', () => {
   it('answers no cell under flowed', () => {
     const input = { items: [win('new')], container, point: { x: 10, y: 10 } };
     expect(s.cellAt?.({ ...input, options: { ...GRID, mode: 'flowed' } })).toBeUndefined();
+  });
+});
+
+describe('page layout and preview use matching geometry', () => {
+  it('keeps an incoming page number from changing the incumbent page selection', () => {
+    const strategy = pageStrategy(gridStrategy);
+    const items = [win('first', 0), win('shown', 1)];
+    const options = { bar: 20, inner: { cols: 2 } };
+    const state = { ...strategy.initialState(items, options), page: 4 };
+    const preview = strategy.getDropPreview?.({
+      items,
+      container,
+      state,
+      options,
+      insertId: 'incoming',
+      insertIndex: undefined,
+      insertItem: win('incoming', 4),
+      cursor: { x: 80, y: 50 },
+    });
+    expect(preview?.accepted).toBe(true);
+    expect([...preview!.placements.keys()]).toEqual(['shown', 'incoming']);
+    expect(preview?.channels?.get('incoming')).toMatchObject({ page: 1 });
+    expect(preview?.affordances?.filter((a) => a.id.startsWith('page:'))).toHaveLength(2);
+  });
+
+  it('packs the longest fitting prefix when a later tall item sorts first', () => {
+    const items = [
+      { id: 'one', hints: { preferredSize: { w: 50, h: 60 } } },
+      { id: 'two', hints: { preferredSize: { w: 40, h: 60 } } },
+      { id: 'three', hints: { preferredSize: { w: 100, h: 100 } } },
+    ];
+    const result = run(shelfStrategy, items, { mode: 'flowed', inner: { sort: 'height' } });
+    expect([...result.placements.keys()]).toEqual(['one', 'two']);
+    expect(result.channels?.get('three')).toEqual({ page: 1 });
+  });
+
+  it('leaves a bottom page bar outside the cell drop area', () => {
+    const strategy = pageStrategy(gridStrategy);
+    const input = {
+      items: [{ id: 'incumbent' }],
+      container,
+      options: { bar: 20, inner: { cols: 1, maxRows: 2, fill: false, cell: { h: 50 } } },
+      point: { x: 50, y: 90 },
+    };
+    expect(strategy.cellAt?.(input)).toBeUndefined();
+    expect(strategy.cellAt?.({ ...input, point: { x: 50, y: 79 } })).toEqual({ col: 0, row: 1 });
+  });
+
+  it('shifts stack band and tab channels into the body below a top page bar', () => {
+    const options = { bar: 20, barSide: 'top', inner: { tabs: 'stacked', tabSize: 10 } };
+    const result = run(stackStrategy, [win('one'), win('two')], options);
+    expect(result.channels?.get('one')).toMatchObject({ bandY: 20, tabY: 20, page: 0 });
+    expect(result.channels?.get('two')).toMatchObject({ bandY: 20, tabY: 30, page: 0 });
+  });
+
+  it('resizes a flowed track from the displayed constrained width', () => {
+    const store = new Store();
+    const zone = asNodeId('page');
+    const strategy = pageStrategy(gridStrategy);
+    const options = {
+      mode: 'flowed',
+      inner: { resizable: true, tracks: { cols: [{ share: 1 }, { share: 3 }] } },
+    };
+    store.registerNode(
+      createNode({ id: zone, container: { strategyId: 'page', config: options } }),
+    );
+    for (const id of ['one', 'two'].map(asNodeId)) {
+      store.registerNode(createNode({ id, parentId: zone, hints: { minSize: { w: 80, h: 0 } } }));
+      store.showNode(id);
+    }
+    const host = new ContainerHost(store, zone, new Map([['page', strategy as never]]));
+    host.setViewport({ w: 200, h: 100 });
+    expect(host.layout().placements.get(asNodeId('one'))?.w).toBe(80);
+    host.dispatchAffordance({ affordanceId: 'track-x-0', kind: 'drag', payload: { dx: 8 } });
+    expect(host.layout().placements.get(asNodeId('one'))?.w).toBeCloseTo(88);
+    host.destroy();
+  });
+
+  it('passes preview context to a flowed grid so no displaced seam is interactive', () => {
+    const strategy = pageStrategy(gridStrategy);
+    const options = {
+      ...FLOWED,
+      inner: { ...FLOWED.inner, resizable: true, tracks: { cols: [50, 50] } },
+    };
+    const items = tiles(4);
+    const state = strategy.initialState(items, options);
+    const input = { items, options, container, state };
+    expect(strategy.layout(input).affordances.some((a) => a.kind.startsWith('resize'))).toBe(true);
+    const result = strategy.layout({
+      ...input,
+      items: [items[3]!, ...items.slice(0, 3)],
+      preview: { insertId: 't3', insertIndex: 0, cursor: { x: 20, y: 20 }, reorder: true },
+    });
+    expect(result.isPreview).toBe(true);
+    expect(result.affordances.some((a) => a.kind.startsWith('resize'))).toBe(false);
   });
 });
