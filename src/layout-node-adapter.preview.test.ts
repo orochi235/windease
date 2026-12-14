@@ -7,6 +7,51 @@ import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 
 describe('runStrategyForContainer — preview', () => {
+  it('uses the current group ID for the slot of a projected unsplit survivor', () => {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const group = asNodeId('group');
+    const source = asNodeId('source');
+    const survivor = asNodeId('survivor');
+    const target = asNodeId('target');
+    const config = { axis: 'x', fill: true };
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config } }));
+    store.registerNode(
+      createNode({
+        id: group,
+        parentId: parent,
+        container: { strategyId: 'strip', config, autoUnsplit: true },
+      }),
+    );
+    store.showNode(group);
+    for (const [id, parentId] of [
+      [source, group],
+      [survivor, group],
+      [target, parent],
+    ] as const) {
+      store.registerNode(createNode({ id, parentId }));
+      store.showNode(id);
+    }
+    const layout = runStrategyForContainer(
+      store,
+      parent,
+      { w: 300, h: 100 },
+      stripStrategy,
+      undefined,
+      {
+        insertId: source,
+        cursor: { x: 0, y: 0 },
+        split: { ontoId: target, axis: 'y', edge: 'start' },
+      },
+      undefined,
+      undefined,
+      undefined,
+      stripStrategy,
+    );
+    expect(layout.isPreview).toBe(true);
+    expect(layout.placements.get(group)?.w).toBeGreaterThan(0);
+    expect(layout.placements.has(survivor)).toBe(false);
+  });
   it.each(['pinned target', 'pruning source parent'] as const)(
     'keeps the split preview in the committed slot with a %s',
     (scenario) => {

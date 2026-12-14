@@ -165,8 +165,9 @@ export class Gesture<T> {
         committed = true;
       };
       if (this.isCurrent(generation)) {
-        if (undo && label !== undefined) undo.transact(apply, label);
-        else apply();
+        if (undo && label !== undefined) {
+          runSynchronous('Gesture.undo.transact', () => undo.transact(apply, label));
+        } else apply();
       }
     } catch (error) {
       try {

@@ -11,6 +11,32 @@ const options = (over: Partial<GestureOptions<string>> = {}): GestureOptions<str
 });
 
 describe('useGesture', () => {
+  it('rejects an async undo wrapper and cancels the deferred commit', async () => {
+    const commit = vi.fn();
+    const { result } = renderHook(() =>
+      useGesture(
+        options({
+          commit,
+          undo: {
+            label: () => 'move pane',
+            transact: async (apply) => {
+              await Promise.resolve();
+              apply();
+              throw new Error('Async undo rejected');
+            },
+          },
+        }),
+      ),
+    );
+    const [gesture] = result.current;
+    await act(async () => {
+      gesture.begin();
+      gesture.offer('a');
+      expect(() => gesture.release()).toThrow(/synchronous callback/);
+    });
+    expect(gesture.state().active).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+  });
   it('keeps one gesture across renders and draws its state', () => {
     const { result, rerender } = renderHook((o: GestureOptions<string>) => useGesture(o), {
       initialProps: options({ describe: (t) => `${t} armed` }),
