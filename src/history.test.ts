@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { HistoryController } from './history.js';
+import { Store } from './index.js';
 import { asNodeId } from './node.js';
 import { deserialize, type SerializedStore, serialize } from './snapshot.js';
-import { Store } from './store.js';
 
 describe('HistoryController', () => {
   it('push then undo returns the prior snapshot; canRedo becomes true', () => {

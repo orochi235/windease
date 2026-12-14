@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { Machine } from './fsm.js';
+import { Store } from './index.js';
 import { asNodeId } from './node.js';
-import { Store } from './store.js';
 
 describe('Machine', () => {
   type S = 'a' | 'b' | 'c';
