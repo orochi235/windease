@@ -32,6 +32,50 @@ function panel(store: Store, key: string, parentId?: NodeId) {
 }
 
 describe('Store structural observers', () => {
+  it('reports a nested lifecycle transition before its transaction ends', () => {
+    const store = new Store();
+    const node = createNode({ id: id('pane'), kind: 'panel', focus: true });
+    store.registerNode(node);
+    const seen: string[] = [];
+    store.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id !== node.id || machine !== 'lifecycle') return;
+      seen.push(to);
+    });
+    node.lifecycle.subscribe((to) => {
+      if (to === 'visible') {
+        store.transact(() => node.lifecycle.send('hide'), 'nested hide');
+      }
+    });
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'nested hide') seen.push('begin');
+    });
+    store.events.on('transaction.end', ({ label }) => {
+      if (label === 'nested hide') seen.push('end');
+    });
+
+    store.showNode(node.id);
+
+    expect(seen).toEqual(['visible', 'begin', 'hidden', 'end']);
+  });
+
+  it('refuses to drop into a replacement of an existing stack', () => {
+    const store = new Store();
+    const stack = id('stack');
+    store.registerNode(zone(stack));
+    const target = panel(store, 'target', stack).id;
+    const source = panel(store, 'source').id;
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label !== 'stackNodes') return;
+      store.unregisterNode(stack);
+      store.registerNode(zone(stack));
+      panel(store, target, stack);
+    });
+
+    expect(() => store.stackNodes(source, target, { id: id('unused') })).toThrow(/left stack/);
+    expect(store.getParentTruth(source)).toBeUndefined();
+    expect(store.getContainerView(stack)?.childOrder).toEqual([target]);
+  });
+
   describe.each(['stackNodes', 'splitInto'] as const)('%s wrapper', (operation) => {
     function setup() {
       const store = new Store();

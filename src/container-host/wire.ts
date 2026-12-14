@@ -46,7 +46,8 @@ export function wire(s: HostState): void {
   // stays as the backstop: anything not enumerated here is still caught,
   // just a tick late.
   const self = (e: { id: NodeId }) => e.id === s.parentId;
-  const child = (e: { id: NodeId }) => s.store.getChildren(s.parentId).some((c) => c.id === e.id);
+  const child = (e: { id: NodeId }) =>
+    s.store.getChildrenTruth(s.parentId).some((c) => c.id === e.id);
   // An unregistered child has already left `childOrder` when its event fires.
   const previewSource = (e: { id: NodeId }) => e.id === s.preview?.insertId;
   const formerChild = (e: { id: NodeId }) => s.cachedChildren.has(e.id);

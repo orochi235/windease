@@ -10,33 +10,33 @@ export interface ContainerView {
   autoPrune: boolean;
 }
 
-export function getChildren(c: StoreCore, parentId: NodeId): readonly Node[] {
-  const parent = c.nodes.get(parentId);
+export function getChildren(nodes: ReadonlyMap<NodeId, Node>, parentId: NodeId): readonly Node[] {
+  const parent = nodes.get(parentId);
   if (!parent?.container) return [];
   const out: Node[] = [];
   for (const cid of parent.container.childOrder) {
-    const child = c.nodes.get(cid);
+    const child = nodes.get(cid);
     if (child) out.push(child);
   }
   return out;
 }
 
-export function getParent(c: StoreCore, id: NodeId): Node | undefined {
-  const node = c.nodes.get(id);
+export function getParent(nodes: ReadonlyMap<NodeId, Node>, id: NodeId): Node | undefined {
+  const node = nodes.get(id);
   if (!node?.membership) return undefined;
-  return c.nodes.get(node.membership.parentId);
+  return nodes.get(node.membership.parentId);
 }
 
-export function getAncestors(c: StoreCore, id: NodeId): readonly Node[] {
+export function getAncestors(nodes: ReadonlyMap<NodeId, Node>, id: NodeId): readonly Node[] {
   const chain: Node[] = [];
-  let current = c.nodes.get(id);
+  let current = nodes.get(id);
   while (current?.membership) {
-    const parent = c.nodes.get(current.membership.parentId);
+    const parent = nodes.get(current.membership.parentId);
     if (!parent) break;
     chain.unshift(parent);
     current = parent;
   }
-  const self = c.nodes.get(id);
+  const self = nodes.get(id);
   if (self) chain.push(self);
   return chain;
 }

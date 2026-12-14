@@ -69,7 +69,7 @@ function ownedDescendants(store: Store, scope: BindingScope, node: Node): NodeId
  *  target already torn down, or one inside `id`, falls back to the cascade. */
 function rehomeTarget(store: Store, id: NodeId, rehome: NodeId | undefined): NodeId | undefined {
   if (rehome === undefined || !store.isContainer(rehome)) return undefined;
-  if (store.getAncestors(rehome).some((n) => n.id === id)) {
+  if (store.getAncestorsTruth(rehome).some((n) => n.id === id)) {
     trace('store', `rehome: ${rehome} sits inside ${id}; cascading instead`);
     return undefined;
   }

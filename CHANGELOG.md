@@ -10,6 +10,10 @@ section below.
 
 ### Breaking changes
 
+- Store tree lookups (`getRoot`, `getAncestors`, `getParent`, and `getChildren`)
+  read the published tree. Use the corresponding `*Truth` methods when a
+  mutation needs topology that may still be pending publication.
+
 - CSS-flow Zones keep a placement wrapper around every declarative pane so
   switching to a strategy preserves mounted content. Replace direct-child
   selectors such as `> .windease-panel` and `> .windease-zone` as described in
