@@ -52,7 +52,7 @@ export interface AffordanceHandleProps {
 
 export function AffordanceHandle({
   affordance,
-  dispatch,
+  dispatch: dispatchAffordance,
   store,
   hitPad,
   keyStep,
@@ -71,16 +71,18 @@ export function AffordanceHandle({
   const [dragging, setDragging] = useState(false);
   // What a hiding bury restores. Taken when the gesture begins, before it
   // writes anything.
-  const captured = useRef<SeamCapture | null>(null);
-  const written = useRef<Set<NodeId> | null>(null);
+  const captured = useRef<{ before: SeamCapture; written: Set<NodeId> } | null>(null);
   const bury = buryOf(affordance);
   const hides = bury?.action === 'hide';
   const capture = useCallback(() => {
     if (hides && captured.current === null) {
-      captured.current = captureSeam(store, affordance);
-      written.current = new Set();
+      captured.current = { before: captureSeam(store, affordance), written: new Set() };
     }
   }, [hides, store, affordance]);
+  const dispatch = useCallback<ContainerLayout['dispatchAffordance']>(
+    (event) => dispatchAffordance(event, captured.current?.written),
+    [dispatchAffordance],
+  );
 
   const [gesture, { armed: armedId, message }] = useGesture<NodeId>({
     name: `seam ${affordance.id}`,
@@ -90,14 +92,8 @@ export function AffordanceHandle({
       const write = writePlacement
         ? (id: NodeId, patch: Record<string, unknown>) => writePlacement(id, patch, affordance.id)
         : undefined;
-      commitBury(
-        store,
-        affordance,
-        victim,
-        captured.current ?? undefined,
-        write,
-        written.current ?? undefined,
-      );
+      const capture = captured.current;
+      commitBury(store, affordance, victim, capture?.before, write, capture?.written);
     },
     describe: (victim) =>
       `${accessibleName(store, victim)} will ${hides ? 'hide' : 'close'}. Press Enter to confirm, Escape to cancel.`,
@@ -105,7 +101,6 @@ export function AffordanceHandle({
     onEnd: () => {
       overshoot.current = null;
       captured.current = null;
-      written.current = null;
     },
   });
   // A keyboard gesture begins on its first step; a pointer one on the press.
@@ -189,19 +184,16 @@ export function AffordanceHandle({
         x: affordance.rect.x - padXRef.current + within.x,
         y: affordance.rect.y - padYRef.current + within.y,
       };
-      dispatch(
-        {
-          affordanceId: affordance.id,
-          kind: 'drag',
-          payload: {
-            dx,
-            dy,
-            point,
-            ...(affordance.bounds?.step !== undefined ? { grabOffset: grabOffset.current } : {}),
-          },
+      dispatch({
+        affordanceId: affordance.id,
+        kind: 'drag',
+        payload: {
+          dx,
+          dy,
+          point,
+          ...(affordance.bounds?.step !== undefined ? { grabOffset: grabOffset.current } : {}),
         },
-        written.current ?? undefined,
-      );
+      });
       advanceBury(affordance.bounds?.orientation === 'vertical' ? dy : dx);
     },
     [dispatch, affordance.id, affordance.rect.x, affordance.rect.y, affordance.bounds, advanceBury],
@@ -281,10 +273,7 @@ export function AffordanceHandle({
         e.preventDefault();
         ensureBegun();
         capture();
-        dispatch(
-          { affordanceId: affordance.id, kind: 'drag', payload: { dx, dy } },
-          written.current ?? undefined,
-        );
+        dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy } });
         setMoved(true);
         return;
       }
@@ -322,14 +311,11 @@ export function AffordanceHandle({
       capture();
       // The same event the pointer sends: the strategy clamps once, where it
       // already clamps.
-      dispatch(
-        {
-          affordanceId: affordance.id,
-          kind: 'drag',
-          payload: horizontal ? { dx: delta, dy: 0 } : { dx: 0, dy: delta },
-        },
-        written.current ?? undefined,
-      );
+      dispatch({
+        affordanceId: affordance.id,
+        kind: 'drag',
+        payload: horizontal ? { dx: delta, dy: 0 } : { dx: 0, dy: delta },
+      });
       advanceBury(delta);
     },
     [
