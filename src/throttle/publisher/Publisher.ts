@@ -1,5 +1,5 @@
 import type { Node, NodeId } from '../../node.js';
-import type { PendingPublish } from '../payloads.js';
+import type { PendingPublish, ThrottlePendingPayload } from '../payloads.js';
 import type { MachineName } from '../policy.js';
 import { reset as drainAll, flushNow as drainNow } from './drain.js';
 import { schedule as scheduleFlush } from './flush.js';
@@ -60,8 +60,8 @@ export class Publisher {
   /** Link a registration and its parent before notifying pending observers. */
   markRegistration(id: NodeId, parentId: NodeId | undefined): void {
     const state = this.state;
-    const pending: PendingPublish[] = [];
-    const defer = (event: PendingPublish) => pending.push(event);
+    const pending: ThrottlePendingPayload[] = [];
+    const defer = (event: ThrottlePendingPayload) => pending.push(event);
     markNode(state, id, { bypass: true }, defer);
     if (parentId === undefined) {
       markGlobals(state);
