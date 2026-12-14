@@ -223,7 +223,11 @@ function projectDropChildren(
       continue;
     }
     const losesChild = child.container?.childOrder.some((childId) => removed.has(childId));
-    items.push(childToLayoutItem(store, child, losesChild ? undefined : drag, natural, removed));
+    const item = childToLayoutItem(store, child, losesChild ? undefined : drag, natural, removed);
+    // The survivor supplies the eventual geometry. The host still renders the
+    // current group until the drop is committed.
+    item.id = id;
+    items.push(item);
   }
   return { items, hidden, removed };
 }
