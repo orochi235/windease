@@ -105,7 +105,7 @@ describe('stackBands', () => {
       { w: 200, h: 80 },
       5,
     );
-    expect(bars.map(({ y, h }) => [y, h])).toEqual([
+    expect(bars?.map(({ y, h }) => [y, h])).toEqual([
       [0, 16],
       [16, 16],
       [32, 16],
