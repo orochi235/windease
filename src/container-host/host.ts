@@ -34,6 +34,9 @@ import { cellAt, command, dispatchAffordance } from './strategy-calls.js';
 import type { ContainerLayout, PlacementCommit } from './types.js';
 import { wire } from './wire.js';
 
+/** Internal projection for drop hit tests while a preview displaces the DOM. */
+export const layoutBeforePreview = Symbol('layoutBeforePreview');
+
 /**
  * Owns one container's layout: viewport measurement, strategy resolution, the
  * layout run, lock-based affordance suppression, and affordance dispatch. No
@@ -205,6 +208,10 @@ export class ContainerHost {
     s.dirty = false;
     return s.cache;
   };
+
+  [layoutBeforePreview](): ContainerLayout {
+    return this.#s.preview ? compute({ ...this.#s, preview: null }) : this.layout();
+  }
 
   /**
    * Notified when the layout goes stale. Notifications describe a transition

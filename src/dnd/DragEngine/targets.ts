@@ -77,7 +77,7 @@ export function hitTargetAt(
   let best = under[0]!;
   for (const u of under) if (u.depth > best.depth) best = u;
   let ceded: DropIntent | undefined;
-  if (!best.target.splits && best.target.cedes?.({ x, y })) {
+  if (best.target.cedes?.({ x, y })) {
     // An ancestor can take the handoff even when the host supplied no DOM
     // depths. Visit the actual enclosing containers from nearest to farthest.
     const byId = new Map(under.map((u) => [u.id, u]));

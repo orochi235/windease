@@ -52,7 +52,7 @@ import {
   placedPaneStyle,
   scrollExtentStyle,
   settleTransition,
-  useContainerLayout,
+  useDropContainerLayout,
   useOverflowOrigin,
   useScrollOffset,
   useViewBinding,
@@ -392,7 +392,7 @@ function StoreContainer({
   // otherwise the container lays out what the store says.
   const dropPreview = useDropPreview(parentId, splitPreview, ref);
 
-  const layout = useContainerLayout(
+  const { layout, readBaseLayout } = useDropContainerLayout(
     parentId,
     scrollRef ?? ref,
     viewport,
@@ -427,6 +427,7 @@ function StoreContainer({
   const dropCfg = readDropConfig(containerCfg);
   const reorderSource = useReorderSources(parentId);
   useDropIntentTarget(parentId, ref, {
+    readBaseLayout,
     enabled: active,
     ...(containerCfg.axis ? { axis: containerCfg.axis } : {}),
     ...(parent?.container?.strategyId ? { strategyId: parent.container.strategyId } : {}),

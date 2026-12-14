@@ -1,3 +1,4 @@
+import type { DropIntentTargetOptions } from '../dnd/useDropIntentTarget.js';
 import type { ContainerLayout } from '../useContainerLayout.js';
 import { defined } from './defined.js';
 import type { CommonBindingProps } from './props.js';
@@ -9,6 +10,7 @@ import type { PresetShellProps } from './shell/types.js';
 export function dropBag(
   props: CommonBindingProps,
   layout?: Pick<ContainerLayout, 'cellAt' | 'mode' | 'sticky'>,
+  readBaseLayout?: DropIntentTargetOptions['readBaseLayout'],
 ): PresetShellProps['drop'] {
   return defined({
     stackOnDrop: props.stackOnDrop,
@@ -20,5 +22,6 @@ export function dropBag(
     hostsLayout: layout?.mode === 'placed' ? true : undefined,
     cellAt: layout?.cellAt,
     sticky: layout?.sticky,
+    readBaseLayout: layout?.mode === 'placed' ? readBaseLayout : undefined,
   });
 }

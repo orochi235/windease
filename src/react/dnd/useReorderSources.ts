@@ -70,17 +70,11 @@ function isReorderGrip(
   return mode === true || (mode === 'handle' && ownHandle(target, wrapper));
 }
 
-/** An implicit grip inside an explicit handle belongs to its own reorder source. */
-export function isNestedReorderGrip(target: EventTarget, outer: Element): boolean {
+/** A nested reorder source owns its region, including its editable descendants. */
+export function hasNestedReorderSource(target: EventTarget, outer: Element): boolean {
   if (!(target instanceof (outer.ownerDocument?.defaultView?.Element ?? Element))) return false;
   const source = target.closest('[data-windease-reorder]');
-  if (!source || source === outer || !outer.contains(source)) return false;
-  const mode = source.getAttribute('data-windease-reorder');
-  return isReorderGrip(
-    target,
-    source,
-    mode === 'true' ? true : mode === 'handle' ? mode : undefined,
-  );
+  return source !== null && source !== outer && outer.contains(source);
 }
 
 /**
@@ -144,15 +138,20 @@ export function useReorderSources(
       }
       trace('dnd', `pointerDown on reorder child ${childId} at (${e.clientX},${e.clientY})`);
       dispose.current?.();
-      dispose.current = trackPress(
-        controller,
-        childId,
-        e,
-        threshold,
-        touchScroll === 'hold' ? { touchHold } : undefined,
-      );
+      const grip = e.currentTarget;
+      dispose.current = trackPress(controller, childId, e, threshold, {
+        ...(touchScroll === 'hold' ? { touchHold } : {}),
+        canBegin: () => {
+          const child = store.getNodeTruth(childId);
+          return (
+            grip.isConnected &&
+            child?.lifecycle.state === 'visible' &&
+            child.membership?.parentId === parentId
+          );
+        },
+      });
     },
-    [controller, threshold, touchHold, mode, touchScroll],
+    [controller, threshold, touchHold, mode, touchScroll, store, parentId],
   );
 
   return useCallback(

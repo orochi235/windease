@@ -86,6 +86,7 @@ export function PresetShell({
     ...(drop?.acceptPolicy ? { acceptPolicy: drop.acceptPolicy } : {}),
     ...(drop?.scrollRef ? { scrollRef: drop.scrollRef } : {}),
     sticky: drop?.sticky,
+    readBaseLayout: drop?.readBaseLayout,
     ...(drop?.edgeScroll ? { edgeScroll: drop.edgeScroll } : {}),
   });
   const [, onChildOrder] = useReducer((revision: number) => revision + 1, 0);
