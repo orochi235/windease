@@ -176,10 +176,11 @@ function projectDropChildren(
   let order = children.map((child) => child.id).filter((id) => !removed.has(id));
   const pinOf = (id: NodeId) => store.getPinnedIndex(id);
   let replacedSlot: NodeId | undefined;
+  const survivorMembership = replacement?.survivor.membership;
 
-  if (replacement?.group.membership?.parentId === parentId && replacement.survivor.membership) {
+  if (replacement?.group.membership?.parentId === parentId && survivorMembership) {
     const { group, survivor } = replacement;
-    const placement = { ...survivor.membership?.placement };
+    const placement = { ...survivorMembership.placement };
     delete placement.size;
     delete placement.share;
     delete placement.span;
@@ -187,7 +188,7 @@ function projectDropChildren(
     byId.set(group.id, {
       ...survivor,
       membership: {
-        ...survivor.membership,
+        ...survivorMembership,
         parentId,
         placement: { ...placement, ...group.membership?.placement },
       },
