@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { readRaiseConfig } from '../container-config.js';
-import type { Affordance, NodeId } from '../index.js';
+import type { Affordance, NodeId, Rect } from '../index.js';
 import type { Store } from '../store/index.js';
 
 export const AFFORDANCE_BASE: CSSProperties = {
@@ -45,7 +45,12 @@ export const CLICK_RESET: CSSProperties = {
  * rect at the strategy's reported size and carries `data-affordance`, so
  * consumer CSS styles it and not the invisible padding.
  */
-export function hitArea(affordance: Affordance, hitPad: number, toward?: 1 | -1) {
+export function hitArea(
+  affordance: Affordance,
+  hitPad: number,
+  toward?: 1 | -1,
+  clip?: (hit: Rect) => Rect,
+) {
   const isXish =
     affordance.kind === 'drag-x' ||
     affordance.kind === 'drag-xy' ||
@@ -60,14 +65,23 @@ export function hitArea(affordance: Affordance, hitPad: number, toward?: 1 | -1)
   // edge or the seam before the slot.
   const before = toward === 1 ? 0 : 1;
   const sides = toward === undefined ? 2 : 1;
-  const padX = isXish ? hitPad * before : 0;
-  const padY = isYish ? hitPad * before : 0;
+  const rect = affordance.rect;
+  const padded = {
+    ...rect,
+    x: rect.x - (isXish ? hitPad * before : 0),
+    y: rect.y - (isYish ? hitPad * before : 0),
+    w: rect.w + (isXish ? hitPad * sides : 0),
+    h: rect.h + (isYish ? hitPad * sides : 0),
+  };
+  const hit = clip?.(padded) ?? padded;
+  const padX = rect.x - hit.x;
+  const padY = rect.y - hit.y;
   const outerStyle: CSSProperties = {
     ...AFFORDANCE_BASE,
-    left: affordance.rect.x - padX,
-    top: affordance.rect.y - padY,
-    width: affordance.rect.w + (isXish ? hitPad * sides : 0),
-    height: affordance.rect.h + (isYish ? hitPad * sides : 0),
+    left: hit.x,
+    top: hit.y,
+    width: hit.w,
+    height: hit.h,
   };
   if (affordance.cursor) outerStyle.cursor = affordance.cursor;
   // A handle over a stacked child sits at that child's depth; later in the DOM,

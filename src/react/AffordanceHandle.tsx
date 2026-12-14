@@ -50,6 +50,7 @@ export interface AffordanceHandleProps {
   onBuryArmChange: (victimId: NodeId | null) => void;
   writePlacement: WritePlacement | undefined;
   childRect?: Rect | undefined;
+  clipHitArea?: ((hit: Rect) => Rect) | undefined;
 }
 
 export function AffordanceHandle({
@@ -64,6 +65,7 @@ export function AffordanceHandle({
   onBuryArmChange,
   writePlacement,
   childRect,
+  clipHitArea,
 }: AffordanceHandleProps) {
   const last = useRef<{ x: number; y: number } | null>(null);
   const grabOffset = useRef({ x: 0, y: 0 });
@@ -385,7 +387,12 @@ export function AffordanceHandle({
     endGesture(false, 'blur');
   }, [endGesture]);
 
-  const { padX, padY, outerStyle, innerStyle } = hitArea(affordance, hitPad);
+  const { padX, padY, outerStyle, innerStyle } = hitArea(
+    affordance,
+    hitPad,
+    undefined,
+    clipHitArea,
+  );
   padXRef.current = padX;
   padYRef.current = padY;
 

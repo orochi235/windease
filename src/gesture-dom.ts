@@ -8,13 +8,16 @@ import { trace } from './trace.js';
  *
  * @group Drag and drop
  */
-export function cancelOnEscape(cancel: () => void): () => void {
-  if (typeof window === 'undefined') return () => {};
+export function cancelOnEscape(
+  cancel: () => void,
+  targetWindow: Window | null | undefined = typeof window === 'undefined' ? undefined : window,
+): () => void {
+  if (!targetWindow) return () => {};
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') cancel();
   };
-  window.addEventListener('keydown', onKey, true);
-  return () => window.removeEventListener('keydown', onKey, true);
+  targetWindow.addEventListener('keydown', onKey, true);
+  return () => targetWindow.removeEventListener('keydown', onKey, true);
 }
 
 /** What {@link watchRelease} calls on the watched pointer's release or cancel.
@@ -35,9 +38,15 @@ export interface ReleaseHandlers {
 export function watchRelease(
   pointerId: number | undefined,
   on: ReleaseHandlers,
-  options?: { capture?: boolean },
+  options?: { capture?: boolean; targetWindow?: Window | null },
 ): () => void {
-  if (typeof window === 'undefined') return () => {};
+  const targetWindow =
+    options?.targetWindow === undefined
+      ? typeof window === 'undefined'
+        ? undefined
+        : window
+      : options.targetWindow;
+  if (!targetWindow) return () => {};
   const capture = options?.capture ?? false;
   const ours = (e: PointerEvent) => {
     const id = e.pointerId;
@@ -51,10 +60,10 @@ export function watchRelease(
   const onCancel = (e: PointerEvent) => {
     if (ours(e)) on.cancel(e);
   };
-  window.addEventListener('pointerup', onUp, capture);
-  window.addEventListener('pointercancel', onCancel, capture);
+  targetWindow.addEventListener('pointerup', onUp, capture);
+  targetWindow.addEventListener('pointercancel', onCancel, capture);
   return () => {
-    window.removeEventListener('pointerup', onUp, capture);
-    window.removeEventListener('pointercancel', onCancel, capture);
+    targetWindow.removeEventListener('pointerup', onUp, capture);
+    targetWindow.removeEventListener('pointercancel', onCancel, capture);
   };
 }

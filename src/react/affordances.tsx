@@ -1,4 +1,11 @@
-import { type CSSProperties, Fragment, type ReactNode, useCallback, useRef } from 'react';
+import {
+  type CSSProperties,
+  Fragment,
+  type ReactNode,
+  useCallback,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import {
   type Affordance,
   accessibleName,
@@ -85,6 +92,25 @@ function seamAxis(aff: Affordance): 'x' | 'y' | undefined {
   return o === 'horizontal' ? 'x' : o === 'vertical' ? 'y' : undefined;
 }
 
+function clipFrozenHit(hit: Rect, visible: Rect, axis: 'x' | 'y', band: Rect): Rect {
+  const cross = axis === 'x' ? 'y' : 'x';
+  const span = axis === 'x' ? 'w' : 'h';
+  const length = axis === 'x' ? 'h' : 'w';
+  const limit = band[axis] + band[span];
+  if (
+    hit[axis] >= limit ||
+    hit[axis] + hit[span] <= band[axis] ||
+    hit[cross] >= band[cross] + band[length] ||
+    hit[cross] + hit[length] <= band[cross]
+  )
+    return hit;
+  if (visible[axis] >= limit)
+    return { ...hit, [axis]: limit, [span]: hit[axis] + hit[span] - limit };
+  if (visible[axis] + visible[span] <= band[axis])
+    return { ...hit, [span]: band[axis] - hit[axis] };
+  return clipUnderBand(hit, axis, { [axis]: band }, undefined);
+}
+
 /**
  * The strategy's affordances as DOM. Shared by `<Container>` and the
  * `<Zone>` / `<Panel>` presets so a seam is the same element, with the same
@@ -99,7 +125,7 @@ export function AffordanceLayer({
   keyStep,
   tabStop,
   onActiveChange,
-  onBuryArmChange = noBuryArmChange,
+  onBuryArmChange: publishBuryArm = noBuryArmChange,
   scroll = NO_SCROLL,
   viewport,
   placements,
@@ -112,15 +138,26 @@ export function AffordanceLayer({
   // capture the drag runs on.
   const firstSeen = useRef(new Map<string, number>());
   const activeIds = useRef(new Set<string>());
+  const armedVictims = useRef(new Map<string, NodeId>());
+  const labels = () =>
+    render ? JSON.stringify(affordances.map((aff) => affordanceLabel(store, aff))) : '';
+  useSyncExternalStore((cb) => store.subscribe(cb), labels, labels);
   const seen = firstSeen.current;
   const ordered = [...affordances].sort(
-    (a, b) => (seen.get(a.id) ?? seen.size) - (seen.get(b.id) ?? seen.size),
+    (a, b) =>
+      Number(a.kind === 'click') - Number(b.kind === 'click') ||
+      (seen.get(a.id) ?? seen.size) - (seen.get(b.id) ?? seen.size),
   );
   firstSeen.current = new Map(ordered.map((aff, index) => [aff.id, index]));
   const reportActive = (id: string, active: boolean) => {
     if (active) activeIds.current.add(id);
     else activeIds.current.delete(id);
     onActiveChange(active ? id : (activeIds.current.values().next().value ?? null));
+  };
+  const reportArm = (handle: string, victim: NodeId | null) => {
+    armedVictims.current.delete(handle);
+    if (victim !== null) armedVictims.current.set(handle, victim);
+    publishBuryArm([...armedVictims.current.values()].at(-1) ?? null);
   };
   if (!render) return null;
   const frozen: { x: Rect[]; y: Rect[] } = { x: [], y: [] };
@@ -162,6 +199,7 @@ export function AffordanceLayer({
                   payload: { ...event.payload, point: { x: x - offsetX, y: y - offsetY } },
                 });
               };
+        const onBuryArmChange = (victim: NodeId | null) => reportArm(aff.id, victim);
         return typeof render === 'function' ? (
           <Fragment key={aff.id}>
             {render({ affordance: aff, dispatch: dispatchAtTrack, hitPad, onArm: onBuryArmChange })}
@@ -197,6 +235,12 @@ export function AffordanceLayer({
             label={affordanceLabel(store, aff)}
             onActiveChange={(active) => reportActive(aff.id, active)}
             onBuryArmChange={onBuryArmChange}
+            clipHitArea={
+              across && placed.sticky?.[across] === undefined && frozen[across].length > 0
+                ? (hit) =>
+                    frozen[across].reduce((r, band) => clipFrozenHit(r, shown, across, band), hit)
+                : undefined
+            }
             writePlacement={writePlacement}
             childRect={
               aff.childId === undefined ? undefined : placements?.get(aff.childId as NodeId)

@@ -3,8 +3,8 @@ import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
-  useState,
 } from 'react';
 import { cancelOnEscape, watchRelease } from '../gesture-dom.js';
 import {
@@ -49,10 +49,15 @@ export function RevealHandle({
 }: RevealHandleProps) {
   const reveal = affordance.reveal;
   const last = useRef<{ x: number; y: number } | null>(null);
-  const press = useRef<{ target: HTMLButtonElement; pointerId: number } | null>(null);
+  const press = useRef<{
+    target: HTMLButtonElement;
+    pointerId: number;
+    kind: string;
+    pane: string;
+    direction: 1 | -1;
+  } | null>(null);
   const scale = useRef<AxisScale>({ x: 1, y: 1 });
   const travel = useRef(0);
-  const [dragging, setDragging] = useState(false);
   const name = reveal ? accessibleName(store, reveal.id as NodeId) : '';
   const [gesture, { armed, message }] = useGesture<string>({
     name: `reveal ${affordance.id}`,
@@ -61,7 +66,6 @@ export function RevealHandle({
     onEnd: () => {
       travel.current = 0;
       last.current = null;
-      setDragging(false);
     },
   });
 
@@ -78,7 +82,6 @@ export function RevealHandle({
       if (!last.current || !reveal) return;
       const sx = clientX - last.current.x;
       const sy = clientY - last.current.y;
-      if (sx === 0 && sy === 0) return;
       last.current = { x: clientX, y: clientY };
       const { dx, dy } = toLayoutDelta(sx, sy, scale.current);
       const state = trackReveal({
@@ -91,6 +94,10 @@ export function RevealHandle({
     },
     [reveal, affordance.kind, gesture],
   );
+  const latestStep = useRef(step);
+  useLayoutEffect(() => {
+    latestStep.current = step;
+  }, [step]);
   const unlisten = useRef<(() => void) | null>(null);
   // Whether the owner has been told this handle is dragging. Separate from
   // `last`, which the gesture's own unmount cancel clears first.
@@ -119,6 +126,18 @@ export function RevealHandle({
     },
     [setActive, endGesture],
   );
+  useLayoutEffect(() => {
+    const held = press.current;
+    if (
+      held &&
+      (held.kind !== affordance.kind ||
+        held.pane !== reveal?.id ||
+        held.direction !== reveal?.direction)
+    ) {
+      finish(false, 'reveal geometry changed');
+    }
+  }, [affordance.kind, reveal?.id, reveal?.direction, finish]);
+
   const latestActive = useRef(onActiveChange);
   latestActive.current = onActiveChange;
   useEffect(
@@ -135,11 +154,16 @@ export function RevealHandle({
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLButtonElement>) => {
-      if (e.button > 0 || press.current || !gesture.begin()) return;
-      press.current = { target: e.currentTarget, pointerId: e.pointerId };
+      if (e.button > 0 || press.current || !reveal || !gesture.begin()) return;
+      press.current = {
+        target: e.currentTarget,
+        pointerId: e.pointerId,
+        kind: affordance.kind,
+        pane: reveal.id,
+        direction: reveal.direction,
+      };
       last.current = { x: e.clientX, y: e.clientY };
       scale.current = elementScale(e.currentTarget);
-      setDragging(true);
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
@@ -152,11 +176,13 @@ export function RevealHandle({
       // Read off the window for the same reason, so a lost capture cannot
       // strand the drag. Losing capture is not itself a cancel: the WebKit
       // press above may lose it before the release it still has to commit.
-      unlisten.current = watchRelease(
+      const targetWindow = e.currentTarget.ownerDocument.defaultView;
+      const stopEscape = cancelOnEscape(() => finish(false, 'escape'), targetWindow);
+      const stopRelease = watchRelease(
         pointerId,
         {
           up: (up) => {
-            step(up.clientX, up.clientY);
+            latestStep.current(up.clientX, up.clientY);
             trace('dnd', `reveal release: ${affordance.id} travel ${travel.current}`);
             finish(true);
           },
@@ -165,11 +191,15 @@ export function RevealHandle({
             finish(false);
           },
         },
-        { capture: true },
+        { capture: true, targetWindow },
       );
+      unlisten.current = () => {
+        stopRelease();
+        stopEscape();
+      };
       setActive(true);
     },
-    [setActive, step, finish, affordance.id, gesture],
+    [setActive, finish, affordance.id, affordance.kind, reveal, gesture],
   );
   const onPointerMove = useCallback(
     (e: ReactPointerEvent<HTMLButtonElement>) => {
@@ -177,11 +207,6 @@ export function RevealHandle({
     },
     [step],
   );
-
-  useEffect(() => {
-    if (!dragging) return;
-    return cancelOnEscape(() => finish(false, 'escape'));
-  }, [dragging, finish]);
 
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLButtonElement>) => {
