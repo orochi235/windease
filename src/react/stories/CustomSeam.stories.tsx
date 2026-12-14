@@ -89,7 +89,7 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
   const bury = affordance.bury;
   const bounds = affordance.bounds;
   const overshoot = useRef(0);
-  const pointer = useRef<{ id: number; x: number } | null>(null);
+  const pointer = useRef<{ id: number; x: number; grip: HTMLDivElement } | null>(null);
   const unbind = useRef<(() => void) | null>(null);
   const [gesture, { active, armed, message }] = useGesture<NodeId>({
     name: `grip ${affordance.id}`,
@@ -99,9 +99,11 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
     onArm,
     onEnd: () => {
       overshoot.current = 0;
+      const drag = pointer.current;
       pointer.current = null;
       unbind.current?.();
       unbind.current = null;
+      if (drag?.grip.hasPointerCapture(drag.id)) drag.grip.releasePointerCapture(drag.id);
     },
   });
   const move = (dx: number) => {
@@ -123,7 +125,7 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
     if (e.button !== 0 || pointer.current !== null) return;
     if (gesture.state().active) gesture.cancel('pointer start');
     if (!gesture.begin()) return;
-    pointer.current = { id: e.pointerId, x: e.clientX };
+    pointer.current = { id: e.pointerId, x: e.clientX, grip: e.currentTarget };
     e.currentTarget.setPointerCapture(e.pointerId);
     const targetWindow = e.currentTarget.ownerDocument.defaultView;
     const offRelease = watchRelease(
@@ -151,7 +153,7 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
       e.preventDefault();
       if (!gesture.state().active) gesture.begin();
       move(dx);
-    } else if (e.key === 'Enter' && gesture.state().armed !== null) {
+    } else if (e.key === 'Enter' && pointer.current === null && gesture.state().armed !== null) {
       e.preventDefault();
       gesture.release();
     } else if (e.key === 'Escape' && gesture.state().active) {
@@ -180,6 +182,9 @@ function GripSeam({ affordance, dispatch, onArm }: AffordanceRenderArgs) {
       aria-label={`resize ${affordance.id}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
+      onLostPointerCapture={(e) => {
+        if (pointer.current?.id === e.pointerId) gesture.cancel('lost pointer capture');
+      }}
       onKeyDown={onKeyDown}
       onBlur={() => {
         if (pointer.current === null) gesture.cancel('blur');
@@ -219,7 +224,7 @@ export const BuryWithUseGesture: Story = () => {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <div className="cs-frame">
+        <div className="cs-seam-frame">
           <Container
             parentId={ROOT}
             chrome={chrome}
@@ -240,7 +245,8 @@ export const BuryWithUseGesture: Story = () => {
           <p>
             From the keyboard: <kbd>Tab</kbd> to a seam, <kbd>→</kbd> until it arms,{' '}
             <kbd>Enter</kbd> to close, <kbd>Escape</kbd> to back out. <b>Terminal</b> is
-            destroy-locked, so its seam never arms.
+            destroy-locked, so pushing the seam against Terminal cannot arm it. Pushing the same
+            seam against Editor can still arm Editor.
           </p>
         </div>
       </StrategyRegistryProvider>

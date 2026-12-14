@@ -1,7 +1,15 @@
 export default { title: 'Declarative' };
 
 import type { Story } from '@ladle/react';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   asNodeId,
   createNode,
@@ -82,49 +90,63 @@ function PaneBody({ id, title }: { id: NodeId; title: string }) {
 }
 
 /** The tab strip a stack needs, or its children are unreachable. */
-function Tabs({ id }: { id: NodeId }) {
+function Tabs({ id, children }: { id: NodeId; children: ReactNode }) {
   const { tabs, activeId, activate } = useStack(id);
+  const panelId = useId();
+  const tabId = (tab: NodeId) => `${panelId}-tab-${tab}`;
   return (
-    <div
-      className="dd-tabs"
-      role="tablist"
-      onKeyDown={(event) => {
-        if (tabs.length === 0) return;
-        const selected = tabs.findIndex((tab) => tab.id === activeId);
-        const last = tabs.length - 1;
-        const next =
-          event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? last
-              : event.key === 'ArrowRight'
-                ? (selected + 1) % tabs.length
-                : event.key === 'ArrowLeft'
-                  ? (Math.max(0, selected) + last) % tabs.length
-                  : undefined;
-        if (next === undefined) return;
-        const tab = tabs[next];
-        if (!tab) return;
-        event.preventDefault();
-        activate(tab.id);
-        event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-      }}
-    >
-      {tabs.map((t) => (
-        <button
-          type="button"
-          key={t.id}
-          role="tab"
-          className="dd-tab"
-          aria-selected={t.id === activeId}
-          tabIndex={t.id === activeId ? 0 : -1}
-          data-testid={`tab-${t.id}`}
-          onClick={() => activate(t.id)}
-        >
-          {t.title}
-        </button>
-      ))}
-    </div>
+    <>
+      <div
+        className="dd-tabs"
+        role="tablist"
+        onKeyDown={(event) => {
+          if (tabs.length === 0) return;
+          const selected = tabs.findIndex((tab) => tab.id === activeId);
+          const last = tabs.length - 1;
+          const next =
+            event.key === 'Home'
+              ? 0
+              : event.key === 'End'
+                ? last
+                : event.key === 'ArrowRight'
+                  ? (selected + 1) % tabs.length
+                  : event.key === 'ArrowLeft'
+                    ? (Math.max(0, selected) + last) % tabs.length
+                    : undefined;
+          if (next === undefined) return;
+          const tab = tabs[next];
+          if (!tab) return;
+          event.preventDefault();
+          activate(tab.id);
+          event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+        }}
+      >
+        {tabs.map((t) => (
+          <button
+            type="button"
+            key={t.id}
+            role="tab"
+            id={tabId(t.id)}
+            aria-controls={panelId}
+            className="dd-tab"
+            aria-selected={t.id === activeId}
+            tabIndex={t.id === activeId ? 0 : -1}
+            data-testid={`tab-${t.id}`}
+            onClick={() => activate(t.id)}
+          >
+            {t.title}
+          </button>
+        ))}
+      </div>
+      <div
+        className="dd-nested__panel"
+        role="tabpanel"
+        id={panelId}
+        aria-labelledby={activeId === undefined ? undefined : tabId(activeId)}
+      >
+        {children}
+      </div>
+    </>
   );
 }
 
@@ -196,20 +218,21 @@ function Shelf({ panes = PANES, intent, preview = 'layout' }: ShelfProps = {}) {
         panel: ({ node }) => renderNested(node),
         group: ({ node }) => renderNested(node),
       };
-      const isStack = node.container.strategyId === 'stack';
+      const contents = (
+        <Container
+          parentId={node.id}
+          chrome={chrome}
+          stackOnDrop
+          splitOnDrop
+          splitPreview={preview}
+          affordances
+          className="windease-zone dd-nested__zone"
+          {...(intent ? { dropIntent: intent } : {})}
+        />
+      );
       return (
         <div className="dd-nested">
-          {isStack ? <Tabs id={node.id} /> : null}
-          <Container
-            parentId={node.id}
-            chrome={chrome}
-            stackOnDrop
-            splitOnDrop
-            splitPreview={preview}
-            affordances
-            className="windease-zone dd-nested__zone"
-            {...(intent ? { dropIntent: intent } : {})}
-          />
+          {node.container.strategyId === 'stack' ? <Tabs id={node.id}>{contents}</Tabs> : contents}
         </div>
       );
     },

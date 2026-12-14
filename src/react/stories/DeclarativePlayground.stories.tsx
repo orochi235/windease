@@ -1,6 +1,13 @@
 import type { Story } from '@ladle/react';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { asNodeId, createNode, gridStrategy, Store, stripStrategy } from '../../index.js';
+import {
+  asNodeId,
+  createNode,
+  defaultChildSort,
+  gridStrategy,
+  Store,
+  stripStrategy,
+} from '../../index.js';
 import {
   DragProvider,
   defaultDragOverlay,
@@ -30,6 +37,7 @@ export const MixedProvenance: Story = () => {
   // has registered itself. We can't pre-register before the zone exists,
   // so we do it in an effect that fires AFTER the first JSX render.
   useEffect(() => {
+    let registered = false;
     if (store.getNode(asNodeId('root')) && !store.getNode(asNodeId('imp-1'))) {
       store.registerNode(
         createNode({
@@ -40,6 +48,7 @@ export const MixedProvenance: Story = () => {
           meta: { title: 'imp-1' },
         }),
       );
+      registered = true;
     }
     if (store.getNode(asNodeId('root')) && !store.getNode(asNodeId('imp-2'))) {
       store.registerNode(
@@ -52,9 +61,20 @@ export const MixedProvenance: Story = () => {
           order: 15,
         }),
       );
+      registered = true;
     }
     store.showNode(asNodeId('imp-1'));
     store.showNode(asNodeId('imp-2'));
+    if (registered) {
+      const entries = store.getChildren(asNodeId('root')).map(({ id, order }) => ({ id, order }));
+      store.setChildOrder(
+        asNodeId('root'),
+        defaultChildSort(
+          entries,
+          entries.map(({ id }) => id),
+        ),
+      );
+    }
   }, [store]);
 
   return (
@@ -67,6 +87,7 @@ export const MixedProvenance: Story = () => {
             config={{ cols: 3 }}
             viewport={{ w: 900, h: 540 }}
             acceptsDrops
+            sort={preserveStoreOrder}
             renderImperative={(node) => (
               <div className="windease-panel" style={{ background: '#fef3c7', height: '100%' }}>
                 <header className="windease-panel__title">
@@ -204,9 +225,24 @@ export const KeyboardNav: Story<{ settleMs: number }> = ({ settleMs }) => {
                 className="kb-col"
                 settleMs={settleMs}
               >
-                <Panel id={asNodeId('kb-a')} className="kb-pane" title="Alpha" />
-                <Panel id={asNodeId('kb-b')} className="kb-pane" title="Bravo" />
-                <Panel id={asNodeId('kb-c')} className="kb-pane" title="Charlie" />
+                <Panel
+                  id={asNodeId('kb-a')}
+                  className="kb-pane"
+                  title="Alpha"
+                  meta={{ title: 'Alpha' }}
+                />
+                <Panel
+                  id={asNodeId('kb-b')}
+                  className="kb-pane"
+                  title="Bravo"
+                  meta={{ title: 'Bravo' }}
+                />
+                <Panel
+                  id={asNodeId('kb-c')}
+                  className="kb-pane"
+                  title="Charlie"
+                  meta={{ title: 'Charlie' }}
+                />
               </Zone>
               <Panel
                 id={asNodeId('kb-right')}
@@ -218,8 +254,18 @@ export const KeyboardNav: Story<{ settleMs: number }> = ({ settleMs }) => {
                   config: { axis: 'y', fill: true, gap: 8, padding: 8, reorder: true },
                 }}
               >
-                <Panel id={asNodeId('kb-d')} className="kb-pane" title="Delta" />
-                <Panel id={asNodeId('kb-e')} className="kb-pane" title="Echo" />
+                <Panel
+                  id={asNodeId('kb-d')}
+                  className="kb-pane"
+                  title="Delta"
+                  meta={{ title: 'Delta' }}
+                />
+                <Panel
+                  id={asNodeId('kb-e')}
+                  className="kb-pane"
+                  title="Echo"
+                  meta={{ title: 'Echo' }}
+                />
               </Panel>
             </Zone>
             <p className="kb-hint">

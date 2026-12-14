@@ -76,6 +76,9 @@ test.describe('preset-built tree', () => {
 
     await expect.poll(() => leftColumnOrder(page)).toEqual(['kb-b', 'kb-a', 'kb-c']);
     await expect.poll(() => focusedNode(page)).toBe('kb-a');
+    await expect(page.locator('.windease-live-region')).toHaveText(
+      'Alpha moved to position 2 of 3',
+    );
   });
 
   test('shift+arrow also preserves the order in the promoted Panel', async ({ page }) => {
