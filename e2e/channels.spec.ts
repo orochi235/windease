@@ -17,6 +17,10 @@ test.describe('channels', () => {
     await openStory(page, STORY);
     // The ramp is the strategy's, not the DOM's — nothing between them read it.
     expect(await opacities(page)).toEqual(['1.00', '0.80', '0.60', '0.40', '0.20']);
+    const faded = page.getByTestId('card').last();
+    await expect(faded).toHaveCSS('opacity', '1');
+    const surfaceOpacity = await faded.evaluate((el) => getComputedStyle(el, '::before').opacity);
+    expect(surfaceOpacity).toBe('0.2');
   });
 
   test('republishes when config changes the values', async ({ page }) => {

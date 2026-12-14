@@ -19,6 +19,7 @@ import {
   DragProvider,
   Provider,
   StrategyRegistryProvider,
+  useNodeSelector,
   useStore,
   Zone,
 } from '../index.js';
@@ -34,6 +35,7 @@ const MAIN = asNodeId('main');
 
 const VIEWPORT = { w: 720, h: 320 };
 const SIDE_WIDTH = 220;
+const OCCUPIED_MIN_WIDTH = 72;
 const ROW = { axis: 'x', fill: true, gap: 8 };
 const COLUMN = { axis: 'y', fill: true, gap: 8, padding: 8 };
 
@@ -92,6 +94,7 @@ function StoredWidth() {
 
 function Workspace() {
   const store = useStore();
+  const occupied = useNodeSelector(SIDE, (node) => (node.container?.childOrder.length ?? 0) > 0);
   useEffect(() => {
     if (!store.getNode(SIDE) || !store.getNode(MAIN)) return;
     for (const [id, parentId, title] of PANES) {
@@ -115,6 +118,7 @@ function Workspace() {
             kind="group"
             strategyId="strip"
             config={COLUMN}
+            hints={{ minSize: { w: occupied ? OCCUPIED_MIN_WIDTH : 0, h: 0 } }}
             acceptsDrops
             className="cp-group"
             data-testid="sidebar"
@@ -148,41 +152,43 @@ export const SidebarThatShuts: Story = () => {
   );
 
   return (
-    <Provider store={store} key={chosen}>
-      <StrategyRegistryProvider strategies={STRATEGIES}>
-        <DragProvider>
-          <label className="cp-controls">
-            collapsePolicy
-            <select data-testid="policy" value={chosen} onChange={(e) => setChosen(e.target.value)}>
-              {Object.entries(POLICIES).map(([key, { label }]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Workspace />
-          <div className="ap-prose">
-            <p>
-              Drag Files out of the sidebar and into the main column. The sidebar is now an empty
-              container, so the store&apos;s <code>collapsePolicy</code> is asked what it should do
-              with the room, and the row is laid out again with the answer.
-            </p>
-            <p>
-              Under <code>collapse()</code> it shuts to nothing and cannot be reopened by hand:
-              there is nothing to drop on. <code>dragTo</code> is the way back in. Pick up any pane
-              and the sidebar opens for as long as the drag lasts, then shuts again if the pane
-              lands somewhere else. <code>to: 24</code> leaves a rail wide enough to drop on.{' '}
-              <code>stay</code> is what a store with no policy does.
-            </p>
-            <p>
-              The width under the workspace is what the sidebar was last dragged to. No policy
-              writes it, which is why the sidebar comes back at that width when a pane returns.
-            </p>
-          </div>
-        </DragProvider>
-      </StrategyRegistryProvider>
-    </Provider>
+    <>
+      <label className="cp-controls">
+        collapsePolicy
+        <select data-testid="policy" value={chosen} onChange={(e) => setChosen(e.target.value)}>
+          {Object.entries(POLICIES).map(([key, { label }]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Provider store={store} key={chosen}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <DragProvider>
+            <Workspace />
+            <div className="ap-prose">
+              <p>
+                Drag Files out of the sidebar and into the main column. The sidebar is now an empty
+                container, so the store&apos;s <code>collapsePolicy</code> is asked what it should
+                do with the room, and the row is laid out again with the answer.
+              </p>
+              <p>
+                Under <code>collapse()</code> it shuts to nothing and cannot be reopened by hand:
+                there is nothing to drop on. <code>dragTo</code> is the way back in. Pick up any
+                pane and the sidebar opens for as long as the drag lasts, then shuts again if the
+                pane lands somewhere else. <code>to: 24</code> leaves a rail wide enough to drop on.{' '}
+                <code>stay</code> is what a store with no policy does.
+              </p>
+              <p>
+                The width under the workspace is what the sidebar was last dragged to. No policy
+                writes it, which is why the sidebar comes back at that width when a pane returns.
+              </p>
+            </div>
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>
+    </>
   );
 };
 

@@ -52,7 +52,7 @@ export interface AffordanceHandleProps {
 
 export function AffordanceHandle({
   affordance,
-  dispatch,
+  dispatch: dispatchAffordance,
   store,
   hitPad,
   keyStep,
@@ -72,13 +72,19 @@ export function AffordanceHandle({
   const [dragging, setDragging] = useState(false);
   // What a hiding bury restores. Taken when the gesture begins, before it
   // writes anything.
-  const captured = useRef<SeamCapture | null>(null);
+  const captured = useRef<{ before: SeamCapture; written: Set<NodeId> } | null>(null);
   const bury = buryOf(affordance);
   const hides = bury?.action === 'hide';
   const buryAction = useRef<'hide' | 'destroy' | null>(null);
   const capture = useCallback(() => {
-    if (hides && captured.current === null) captured.current = captureSeam(store, affordance);
+    if (hides && captured.current === null) {
+      captured.current = { before: captureSeam(store, affordance), written: new Set() };
+    }
   }, [hides, store, affordance]);
+  const dispatch = useCallback<ContainerLayout['dispatchAffordance']>(
+    (event) => dispatchAffordance(event, captured.current?.written),
+    [dispatchAffordance],
+  );
 
   const [gesture, { armed: armedId, message }] = useGesture<NodeId>({
     name: `seam ${affordance.id}`,
@@ -92,7 +98,8 @@ export function AffordanceHandle({
       const write = writePlacement
         ? (id: NodeId, patch: Record<string, unknown>) => writePlacement(id, patch, affordance.id)
         : undefined;
-      commitBury(store, affordance, victim, captured.current ?? undefined, write);
+      const capture = captured.current;
+      commitBury(store, affordance, victim, capture?.before, write, capture?.written);
     },
     describe: (victim) =>
       `${accessibleName(store, victim)} will ${hides ? 'hide' : 'close'}. Press Enter to confirm, Escape to cancel.`,

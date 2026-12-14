@@ -55,11 +55,18 @@ export function observePixelRatio(cb: (ratio: number) => void): () => void {
     live = { mql, handler };
   };
 
-  arm();
-  cb(last);
-
-  return () => {
+  const stop = () => {
     stopped = true;
     detach();
   };
+
+  arm();
+  try {
+    cb(last);
+  } catch (err) {
+    stop();
+    throw err;
+  }
+
+  return stop;
 }

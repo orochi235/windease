@@ -2,8 +2,9 @@ import type { LayoutItem, LayoutResult, LayoutStrategy, Rect, Size } from '../la
 
 /**
  * One layout lifted from real software: where it comes from, the container it
- * runs in, and the items and config that reproduce it. JSON-safe, so a story
- * and a test read the same fixture.
+ * runs in, and the items and config that reproduce it. Stories and tests read
+ * the same JSON-safe fixtures. Pathological corpora can deliberately include
+ * non-finite numbers such as NaN and Infinity.
  */
 export interface Scenario {
   id: string;
@@ -22,8 +23,11 @@ export function runScenario<TState>(
   strategy: LayoutStrategy<TState, string>,
   scenario: Pick<Scenario, 'items' | 'container' | 'options' | 'state'>,
 ): LayoutResult<string> {
-  const state = (scenario.state ??
-    strategy.initialState?.(scenario.items, scenario.options)) as TState;
+  const state = (
+    scenario.state === undefined
+      ? strategy.initialState?.(scenario.items, scenario.options)
+      : scenario.state
+  ) as TState;
   return strategy.layout({
     items: scenario.items,
     container: scenario.container,
@@ -92,9 +96,11 @@ export const EPS = 1e-6;
  * on every run and a failure names a reproducible seed.
  */
 export function prng(seed: number): (lo: number, hi: number) => number {
-  let s = seed % 2147483647 || 1;
+  const modulus = 2147483647;
+  const signed = Math.trunc(seed) % modulus;
+  let s = (signed < 0 ? signed + modulus : signed) || 1;
   return (lo, hi) => {
-    s = (s * 48271) % 2147483647;
+    s = (s * 48271) % modulus;
     return lo + (s % (hi - lo + 1));
   };
 }

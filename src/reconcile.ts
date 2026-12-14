@@ -109,12 +109,15 @@ export function reconcileContainerConfig(
 /** The patch that takes `prev` to `next`: each key whose declared value
  *  changed, plus `undefined` for one `prev` named and `next` dropped. */
 function configPatch(next: unknown, prev: unknown): unknown {
-  if (!isRecord(next) || !isRecord(prev)) return next;
-  const patch: Record<string, unknown> = {};
-  for (const key of Object.keys(next)) {
-    if (!(key in prev) || !sameConfig(next[key], prev[key])) patch[key] = next[key];
+  if (!isRecord(prev) || (next !== undefined && !isRecord(next))) return next;
+  const declared = next ?? {};
+  const patch: Record<string, unknown> = Object.create(null);
+  for (const key of Object.keys(declared)) {
+    if (!Object.hasOwn(prev, key) || !sameConfig(declared[key], prev[key])) {
+      patch[key] = declared[key];
+    }
   }
-  for (const key of Object.keys(prev)) if (!(key in next)) patch[key] = undefined;
+  for (const key of Object.keys(prev)) if (!Object.hasOwn(declared, key)) patch[key] = undefined;
   return patch;
 }
 
@@ -133,9 +136,8 @@ export function reconcileContainerState(store: Store, id: NodeId, state: unknown
  *
  * `observed` is whatever the binding saw — JSX children for React, DOM child
  * order for custom elements. Ids that are not currently children of `parentId`
- * are dropped. Children the binding did not observe (registered imperatively)
- * go where the sort placed them, or, if it left them out, keep their relative
- * store order and fill in after the ones it ordered. Pinned children are
+ * are dropped. Children the sort omits keep their relative store order and
+ * fill in after the ones it ordered. Pinned children are
  * excluded from sorting entirely and hold their exact index.
  */
 export function reconcileChildOrder(
@@ -162,8 +164,6 @@ export function reconcileChildOrder(
     trace('layout', `${parentId}: collapsed ${reported} child reports to ${latest.size} ids`);
   }
   const entries = [...latest.values()];
-  const observedIds = new Set(latest.keys());
-  const imperativeIds = currentIds.filter((cid) => !observedIds.has(cid));
   const pinnedIds = new Set(currentIds.filter((cid) => store.getPinnedIndex(cid) !== null));
 
   const sortFn = opts?.sort ?? defaultChildSort;
@@ -175,7 +175,7 @@ export function reconcileChildOrder(
   );
   const fillQueue = [
     ...ordered,
-    ...imperativeIds.filter((cid) => !pinnedIds.has(cid) && !ordered.has(cid)),
+    ...currentIds.filter((cid) => !pinnedIds.has(cid) && !ordered.has(cid)),
   ];
   let fillIndex = 0;
   // A permutation of currentIds: pinned ids keep their slot, fillQueue takes

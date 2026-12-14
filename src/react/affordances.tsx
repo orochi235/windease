@@ -3,7 +3,6 @@ import {
   type Affordance,
   accessibleName,
   clipUnderBand,
-  frozenBands,
   type NodeId,
   type Rect,
   type Size,
@@ -123,14 +122,27 @@ export function AffordanceLayer({
     onActiveChange(active ? id : (activeIds.current.values().next().value ?? null));
   };
   if (!render) return null;
-  const bands =
-    placements && sticky ? frozenBands(placements, sticky, scroll, viewport) : undefined;
+  const frozen: { x: Rect[]; y: Rect[] } = { x: [], y: [] };
+  if (placements && sticky) {
+    for (const [id, inset] of sticky) {
+      const placed = placements.get(id);
+      if (!placed || placed.w <= 0 || placed.h <= 0) continue;
+      const rect = stuckRect(placed, inset, scroll, viewport);
+      if (inset.x !== undefined) frozen.x.push(rect);
+      if (inset.y !== undefined) frozen.y.push(rect);
+    }
+  }
   return (
     <>
       {ordered.map((placed) => {
         const across = seamAxis(placed);
         const rect = stuckRect(placed.rect, placed.sticky, scroll, viewport);
-        const shown = bands && across ? clipUnderBand(rect, across, bands, placed.sticky) : rect;
+        const shown = across
+          ? frozen[across].reduce(
+              (visible, band) => clipUnderBand(visible, across, { [across]: band }, placed.sticky),
+              rect,
+            )
+          : rect;
         const aff = shown === placed.rect ? placed : { ...placed, rect: shown };
         // A frozen handle shifts on screen; its strategy still sees the unscrolled track.
         const offsetX = rect.x - placed.rect.x;

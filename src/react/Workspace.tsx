@@ -235,7 +235,8 @@ export function Workspace({
   }, [els, remeasure]);
 
   const dispatch = useCallback(
-    (event: LayoutEvent) => dispatchWorkspaceSeam(latest.current, event),
+    (event: LayoutEvent, written?: Set<NodeId>) =>
+      dispatchWorkspaceSeam(latest.current, event, written),
     [],
   );
   const onActiveChange = useCallback((id: string | null) => setDragging(id !== null), []);

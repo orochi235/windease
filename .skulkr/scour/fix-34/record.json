@@ -1,0 +1,160 @@
+{
+ "run": 34,
+ "areas": [
+  {
+   "area": "nuts.grid-invariants",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 9,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9b241cb15faaa4604a333196aa91f5bc6e306903",
+     "defects": [
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios.ts"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios.ts"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios.ts"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios.ts"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios.ts"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/nuts/invariants.ts"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/nuts/invariants.ts"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/nuts/invariants.ts"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] (scour): fixed 1a15b23968 (guided)",
+       "sha": "1a15b23968"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] (scour): fixed 1a15b23968 (guided)",
+       "sha": "1a15b23968"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] (scour): fixed 1a15b23968 (guided)",
+       "sha": "1a15b23968"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] (scour): fixed 1a15b23968 (guided)",
+       "sha": "1a15b23968"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed 1a15b23968 (guided)",
+       "sha": "1a15b23968"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] (scour): fixed 1a15b23968 (guided)",
+       "sha": "1a15b23968"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] (scour): fixed 1a15b23968 (guided)",
+       "sha": "1a15b23968"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] (scour): fixed 1a15b23968 (guided)",
+       "sha": "1a15b23968"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] (scour): fixed 1a15b23968 (guided)",
+       "sha": "1a15b23968"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour34-nuts.grid-invariants-b1",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "testFiles": {
+       "failed": 0,
+       "passed": 6,
+       "total": 6
+      },
+      "tip": "1a15b2396894ffa926c4d75003f35d765cda8948"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 9.27905,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "9b241cb15faaa4604a333196aa91f5bc6e306903",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T06:16:38.848Z"
+}

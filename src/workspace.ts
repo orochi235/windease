@@ -318,7 +318,11 @@ export function arrangeWorkspace(input: WorkspaceInput): WorkspaceLayout {
  *
  * @group Workspace
  */
-export function dispatchWorkspaceSeam(input: WorkspaceInput, event: LayoutEvent): void {
+export function dispatchWorkspaceSeam(
+  input: WorkspaceInput,
+  event: LayoutEvent,
+  written?: Set<NodeId>,
+): void {
   const read: Read = (id) => input.store.getNodeTruth(id);
   if (event.kind !== 'drag' || zoomedOf(input, read) !== undefined) return;
   const seam = input.seams.find((s) => seamId(s) === event.affordanceId);
@@ -338,4 +342,5 @@ export function dispatchWorkspaceSeam(input: WorkspaceInput, event: LayoutEvent)
   const prev = read(id)?.hints?.size;
   trace('workspace', `seam: ${event.affordanceId} ${id}.${key} ${prev?.[key] ?? 'auto'} → ${size}`);
   input.store.setHints(id, { size: { ...prev, [key]: size } });
+  written?.add(id);
 }

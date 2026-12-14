@@ -32,7 +32,7 @@ export function cellAt(
   });
 }
 
-export function dispatchAffordance(s: HostState, input: LayoutEvent): void {
+export function dispatchAffordance(s: HostState, input: LayoutEvent, written?: Set<NodeId>): void {
   const event = s.pointer ? { ...input, layoutPointer: s.pointer } : input;
   const container = s.store.getNodeTruth(s.parentId)?.container;
   const viewport = s.viewport;
@@ -62,7 +62,7 @@ export function dispatchAffordance(s: HostState, input: LayoutEvent): void {
     options,
     items,
   });
-  if (proposed?.length) applyPlacements(s, proposed, event.affordanceId);
+  if (proposed?.length) applyPlacements(s, proposed, event.affordanceId, written);
   if (!strategy.reduce) return;
   const next = strategy.reduce(current as never, event, { container: viewport, options, items });
   if (next === current) return;

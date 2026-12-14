@@ -24,13 +24,20 @@ async function childIds(page: Page, zone: string): Promise<string[]> {
  * before the release — without it a "nothing moved" assertion would also pass
  * for a gesture that never reached the target.
  */
-async function dragInto(page: Page, sourceId: string, zoneId: string, verdict: string) {
+async function dragInto(
+  page: Page,
+  sourceId: string,
+  zoneId: string,
+  verdict: string,
+  whileHovering?: () => Promise<void>,
+) {
   const from = centerOf(await settledBox(handle(page, sourceId)));
   const to = centerOf(await settledBox(page.locator(`[data-testid="${zoneId}"]`)));
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 14 });
   await expect(frame(page, zoneId)).toHaveClass(new RegExp(`ap-frame--${verdict}`));
+  await whileHovering?.();
   await page.mouse.up();
 }
 
@@ -47,11 +54,25 @@ test.describe('acceptPolicy', () => {
 
     // Second drop: past the cap, so only `acceptPolicy` lets it in — and strip
     // still places `maxItems` and reports the rest, which the story names.
-    await dragInto(page, 'strict-2', 'zone-lenient', 'accept');
+    await dragInto(page, 'strict-2', 'zone-lenient', 'accept', async () => {
+      await expect(page.getByTestId('withheld-zone-lenient')).toContainText('Drop preview');
+      expect(await childIds(page, 'zone-lenient')).toHaveLength(2);
+    });
     await expect
       .poll(() => childIds(page, 'zone-lenient'))
       .toEqual(['lenient-1', 'strict-1', 'strict-2']);
     await expect(page.locator('[data-testid="withheld-zone-lenient"]')).toBeVisible();
+    await expect(page.getByTestId('withheld-zone-lenient')).not.toContainText('Drop preview');
+  });
+
+  test('keeps the cross-zone targets on screen at phone width', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 740 });
+    await openStory(page, `${STORY}&mode=preview`);
+    for (const id of ['zone-strict', 'zone-lenient', 'zone-refusing']) {
+      await expect(frame(page, id)).toBeInViewport({ ratio: 1 });
+    }
+    await dragInto(page, 'strict-1', 'zone-lenient', 'accept');
+    await expect.poll(() => childIds(page, 'zone-lenient')).toEqual(['lenient-1', 'strict-1']);
   });
 
   test('a strict zone still refuses at its cap', async ({ page }) => {
