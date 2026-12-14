@@ -39,7 +39,6 @@ export const FANCYZONES: Preset = {
     config: {
       inner: { cols: 3, gap: 8, padding: 8 },
       snap: 'fill',
-      snapThreshold: 24,
       handleSize: 24,
     },
     children: [
@@ -52,10 +51,7 @@ export const FANCYZONES: Preset = {
     css: WIN11_ZONES_CSS,
     nodes: titles({ 'fz-zone-left': 'Left', 'fz-zone-center': 'Center', 'fz-zone-right': 'Right' }),
     children: {
-      'fz-desktop': [
-        palette('fz-edge', 'Edge', 300, 220),
-        palette('fz-code', 'VS Code', 280, 200, { snapCorners: ['top-left', 'top-right'] }),
-      ],
+      'fz-desktop': [palette('fz-edge', 'Edge', 300, 220), palette('fz-code', 'VS Code', 280, 200)],
     },
   },
 };

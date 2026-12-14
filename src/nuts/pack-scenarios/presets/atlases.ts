@@ -20,7 +20,7 @@ export function texturePackerPow2(): Preset {
     strategy: 'skyline',
     // TexturePacker's default "Sort by: Best" tries several orders and keeps the tightest;
     // max-side ties area for the tightest of ours on this sheet.
-    config: { sort: 'max-side', rotate: true, overflowMode: 'unplaced' },
+    config: { sort: ['max-side', 'area'], rotate: true, overflowMode: 'unplaced' },
     boxes,
   });
 }

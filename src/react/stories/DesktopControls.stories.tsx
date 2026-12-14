@@ -38,7 +38,7 @@ const WINDOWS = [
 ];
 
 function controlsOf(args: Args): DesktopControl[] {
-  const all: DesktopControl[] = ['close', 'minimize', 'zoom'];
+  const all = ['close', 'minimize', 'zoom'] as const;
   return all.filter((c) => args[c]);
 }
 

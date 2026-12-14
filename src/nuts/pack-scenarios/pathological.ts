@@ -148,14 +148,14 @@ export const PATHOLOGY_PRESETS: Preset[] = [
   packPreset({
     id: 'width-plus-gap-one-over',
     css: BOOTSTRAP_CSS,
-    source: 'The same 4-up card row with cards one pixel too wide',
+    source: 'The same 4-up card row with one extra pixel per four cards',
     stress: 'n·w + (n−1)·gap exceeds the width by 1px: n−1 per row',
     description:
-      'The same row of cards, but each card is one pixel too wide, so four cards and their gaps overshoot the 1000-pixel container by 4 pixels and the fourth card wraps to the next row.',
+      'The same row of cards, each a quarter pixel wider. Four cards and their gaps overshoot the 1000-pixel container by one pixel, so the fourth card wraps.',
     viewport: { w: 1000, h: 600 },
     strategy: 'shelf',
     config: { gap: 8 },
-    boxes: repeat(12, [245, 100]),
+    boxes: repeat(12, [244.25, 100]),
   }),
   packPreset({
     id: 'equal-sixths',

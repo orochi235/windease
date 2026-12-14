@@ -28,7 +28,7 @@ export const UNPLUGGED_MONITOR: Preset = {
   source: 'macOS laptop after its external displays unplug: windows saved on the lost screens',
   stress: 'saved positions entirely outside the container, left and right of it',
   description:
-    "A MacBook that was used with external monitors, now unplugged, running apps that remember where their windows last were. Windows saved on the missing screens have positions far to the left or right of the laptop's own display. The apps keep those saved positions, and macOS pulls each window back onto the laptop's screen, where it fits, so none is left where the user cannot reach it.",
+    "A MacBook that was used with external monitors, now unplugged, running apps that remember where their windows last were. macOS pulls windows back onto the laptop's screen so their title bars are reachable. Xcode keeps its oversized dimensions, so its right and bottom edges extend beyond the display.",
   viewport: { w: 1280, h: 800 },
   mechanics: {
     id: 'laptop-display',

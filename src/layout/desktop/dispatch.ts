@@ -8,6 +8,7 @@ import {
   ZOOM_RECORD_KEY,
 } from '../desktop-controls.js';
 import { dragDelta, itemSize, itemWant } from '../item-place.js';
+import { onTopLayer } from '../layer.js';
 import { placementOf } from '../placement-of.js';
 import {
   DEFAULT_EDGE_SIZE,
@@ -18,7 +19,7 @@ import {
   type DesktopConfig,
 } from './config.js';
 import { clampWindow, layers, placeWindows } from './place.js';
-import { EDGES, type Edge, edgeRange, sidesOf } from './resize.js';
+import { EDGES, type Edge, edgeRange, resizeEdges, sidesOf } from './resize.js';
 
 type Dispatch = NonNullable<LayoutStrategy['dispatchAffordance']>;
 type DispatchContext = Omit<Parameters<Dispatch>[0], 'state'>;
@@ -39,7 +40,7 @@ function resizeWindow(ctx: DispatchContext, windows: readonly LayoutItem[]) {
   }
   const cfg = ctx.options as DesktopConfig;
   const shown = placeWindows(windows, cfg, container).windows.find((p) => p.item.id === id);
-  if (!shown || shown.minimized) return;
+  if (!shown || shown.minimized || !resizeEdges(shown.item, cfg).includes(edge)) return;
   const { item, rect } = shown;
   const edgeSize = cfg.edgeSize ?? DEFAULT_EDGE_SIZE;
   const moveLocked = store.isLocked(id, 'move');
@@ -93,9 +94,31 @@ function resizeWindow(ctx: DispatchContext, windows: readonly LayoutItem[]) {
  *  control click, an edge resize, or a title-band drag. */
 export function dispatchDesktop(ctx: DispatchContext, hasInner: boolean): DispatchResult {
   const { event, affordance, store } = ctx;
-  if (parseControl(event.affordanceId)) {
+  const control = parseControl(event.affordanceId);
+  if (control) {
     if (event.kind !== 'click') return;
     const windows = layers(ctx.items, ctx.options, hasInner).windows;
+    if (control.control === 'depth') {
+      const id = asNodeId(control.id);
+      const window = windows.find((item) => item.id === id);
+      const parent = store.getNodeTruth(ctx.parentId)?.container;
+      if (
+        !window ||
+        !parent ||
+        store.isLocked(ctx.parentId, 'arrange') ||
+        store.isLocked(id, 'move') ||
+        store.getPinnedIndex(id) !== null
+      )
+        return;
+      const peers = windows.filter((item) => onTopLayer(item) === onTopLayer(window));
+      const back = peers[0];
+      const front = peers.at(-1);
+      if (!back || !front || back === front) return;
+      const to = front === window ? back : front;
+      const index = parent.childOrder.indexOf(asNodeId(to.id));
+      if (index >= 0) store.reorderInParent(id, index);
+      return;
+    }
     const shown = (id: string) =>
       placeWindows(windows, ctx.options as DesktopConfig, ctx.container).windows.find(
         (p) => p.item.id === id,

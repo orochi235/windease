@@ -5,7 +5,7 @@ import type {
   StatefulLayoutStrategy,
 } from '../../layout-types.js';
 import { RAISE_MODES } from '../../policies.js';
-import { listOf } from '../config-check.js';
+import { booleanOrList, listOf } from '../config-check.js';
 import {
   DESKTOP_CONTROLS,
   DESKTOP_CONTROLS_SIDE,
@@ -28,6 +28,7 @@ import { dispatchDesktop } from './dispatch.js';
 import { composeDesktop } from './layout.js';
 import { flipAffordance, flipEvent, flipPoint, mirrorOf, OPPOSITE } from './mirror.js';
 import { isIcon, layers } from './place.js';
+import { EDGES } from './resize.js';
 
 /**
  * Lays windows out the way a desktop does: each at the `x` / `y` its placement
@@ -92,7 +93,7 @@ export function desktopStrategy<TInner>(
           minimizable: 'boolean',
           controls: listOf(DESKTOP_CONTROLS),
           controlsSide: DESKTOP_CONTROLS_SIDE,
-          resizable: 'boolean',
+          resizable: booleanOrList(EDGES),
           resize: 'boolean',
           edgeSize: 'number',
           iconFrom: DESKTOP_ICON_FROM,

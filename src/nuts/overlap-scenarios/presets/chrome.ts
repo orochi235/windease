@@ -17,13 +17,13 @@ export const CHROME_150_TABS: Preset = {
   source: 'Chrome with 150 tabs in one window, the last tab active',
   stress: 'a long stack, active tab last; closing it falls back rather than leaving nothing',
   description:
-    "Chrome keeps a window's tabs in a strip across the top and shows only the active tab's page below it. With 150 tabs open, each tab shrinks to a sliver. Closing the active tab makes a neighboring tab active.",
+    "Chrome keeps a window's tabs in a strip across the top and shows only the active tab's page below it. With 150 tabs open, the scrolling strip keeps the active tab visible. Closing the active tab makes its previous neighbor active.",
   viewport: { w: 1024, h: 640 },
   mechanics: {
     id: 'chrome-window',
     kind: 'tabs',
     strategy: 'stack',
-    config: { headerSize: 34, activeId: 'chrome-tab-150' },
+    config: { headerSize: 34, activeId: 'chrome-tab-150', fallback: 'prev' },
   },
   data: {
     css: CHROME_CSS,

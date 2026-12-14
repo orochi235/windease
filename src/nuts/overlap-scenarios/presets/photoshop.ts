@@ -25,7 +25,7 @@ const PHOTOSHOP_CSS = `
 `;
 
 /** A docked panel group: a tab dragged out of it floats at a panel's size. */
-const PS_GROUP = { tear: 'float', tearSize: { w: 240, h: 260 } };
+const PS_GROUP = { tear: 'float', tearSize: { w: 240, h: 260 }, show: 'dropped' };
 
 export const PHOTOSHOP_PANELS: Preset = {
   id: 'photoshop-panel-dock',

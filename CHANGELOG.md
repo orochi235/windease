@@ -33,6 +33,12 @@ section below.
 
 - Floating panes keep their position when hidden and release it when removed
   or moved to another container.
+- Justified packing respects `overflowMode: 'unplaced'` and reports items in
+  rows beyond the available height as unplaced.
+- Desktop title bands can include a `depth` control that sends the front
+  window in its layer to the back or brings another window to the front.
+- Desktop `resizable` accepts a list of the resize edges and corners to show.
+- `ownStrategy` reports an error when a preset does not name a packing strategy.
 - Paged layouts preserve child order across flowed pages, keep assigned drop
   previews on the shown page, and pass page-local coordinates to the wrapped
   strategy. Batch arrivals use the page displayed before those panes arrived.

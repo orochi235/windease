@@ -9,6 +9,7 @@ import {
   runScenario,
   type Scenario,
 } from '../nuts/invariants.js';
+import { WIN31_ICONS } from '../nuts/overlap-scenarios/index.js';
 import {
   ALL_PRESETS,
   ownStrategy,
@@ -16,12 +17,29 @@ import {
   PACKERS,
   type PackerId,
   type PackStrategyId,
+  packItemCount,
   packScenario,
 } from '../nuts/pack-scenarios/index.js';
 import type { Preset } from '../nuts/preset.js';
 import { skylineStrategy } from './skyline.js';
 
 const STRATEGIES: Record<PackStrategyId, LayoutStrategy<void, string>> = PACK_STRATEGIES;
+
+it('counts mechanically declared root items and rejects non-packing strategy names', () => {
+  const sample: Preset = {
+    ...WIN31_ICONS,
+    mechanics: { id: 'pack', strategy: 'column', children: [{ id: 'base' }] },
+    data: { children: { pack: [{ id: 'extra' }] } },
+  };
+  expect(packItemCount(sample)).toBe(2);
+  expect(() => ownStrategy(WIN31_ICONS)).toThrow(/not a pack strategy/);
+});
+
+it('keeps justified pallet rows within the bounded floor', () => {
+  const { scenario, result } = run(preset('iso-20ft-eur-pallets'), 'justified');
+  expect(result.unplaced?.length).toBeGreaterThan(0);
+  expect(extent(result.placements).bottom).toBeLessThanOrEqual(scenario.container.h);
+});
 
 const preset = (id: string): Preset => {
   const found = ALL_PRESETS.find((p) => p.id === id);
@@ -298,16 +316,17 @@ describe('real layouts, packer by packer', () => {
     expect([...xs].sort((a, b) => a - b)).toEqual([56, 308]);
   });
 
-  it('masonry keeps Unsplash at three columns at any width, widened to fill it', () => {
-    const three = (w: number) => {
+  it('masonry uses three Unsplash columns on a wide screen and one at 600px', () => {
+    const columns = (w: number) => {
       const { result } = run(preset('unsplash-three-column'), 'column', (s) => ({
         ...s,
         container: { ...s.container, w },
       }));
       return [...new Set([...result.placements.values()].map((r) => r.x))].sort((a, b) => a - b);
     };
-    expect(three(1296)).toEqual([0, 440, 880]);
-    expect(three(1500)).toEqual([0, 508, 1016]);
+    expect(columns(1296)).toEqual([0, 440, 880]);
+    expect(columns(1500)).toEqual([0, 440, 880]);
+    expect(columns(600)).toEqual([0]);
   });
 
   it.each(PACKERS)('%s gives every too-wide newspaper module its own row at x 0', (packer) => {

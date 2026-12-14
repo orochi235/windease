@@ -2,8 +2,8 @@ import type { Affordance, LayoutItem, Rect, Size } from '../../layout-types.js';
 import { placementOf } from '../placement-of.js';
 import { DESKTOP_RESIZE_PREFIX, type DesktopConfig } from './config.js';
 
-export type Edge = 'n' | 's' | 'w' | 'e' | 'nw' | 'ne' | 'sw' | 'se';
-export const EDGES: readonly Edge[] = ['n', 's', 'w', 'e', 'nw', 'ne', 'sw', 'se'];
+export const EDGES = ['n', 's', 'w', 'e', 'nw', 'ne', 'sw', 'se'] as const;
+export type Edge = (typeof EDGES)[number];
 const EDGE_CURSOR: Record<Edge, string> = {
   n: 'ns-resize',
   s: 'ns-resize',
@@ -15,9 +15,11 @@ const EDGE_CURSOR: Record<Edge, string> = {
   sw: 'nesw-resize',
 };
 
-export function resizable(item: LayoutItem, cfg: DesktopConfig): boolean {
+export function resizeEdges(item: LayoutItem, cfg: DesktopConfig): readonly Edge[] {
   const own = placementOf(item).resizable ?? placementOf(item).resize;
-  return (own === undefined ? (cfg.resizable ?? cfg.resize) : own) === true;
+  const value = own === undefined ? (cfg.resizable ?? cfg.resize) : own;
+  if (value === true) return EDGES;
+  return Array.isArray(value) ? EDGES.filter((edge) => value.includes(edge)) : [];
 }
 
 /** Which side an edge moves on each axis, or null where it moves none. */
@@ -96,9 +98,10 @@ export function resizeAffordances(
   rect: Rect,
   container: Size,
   edgeSize: number,
+  edges: readonly Edge[],
 ): Affordance[] {
   const out: Affordance[] = [];
-  for (const edge of EDGES) {
+  for (const edge of edges) {
     const at = edgeRect(edge, rect, edgeSize);
     if (!at) continue;
     const { x: xSide, y: ySide } = sidesOf(edge);

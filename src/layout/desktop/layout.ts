@@ -19,7 +19,7 @@ import {
 } from './config.js';
 import { flipPoint, flipResult, mirrorOf } from './mirror.js';
 import { isIcon, layers, placeWindows } from './place.js';
-import { resizable, resizeAffordances } from './resize.js';
+import { resizeAffordances, resizeEdges } from './resize.js';
 
 const DRAG_KIND = { xy: 'drag-xy', x: 'drag-x', y: 'drag-y' } as const;
 
@@ -133,8 +133,10 @@ export function composeDesktop<TInner>(
         travel: { x: axes !== 'y', y: axes !== 'x' },
       });
     }
-    if (!minimized && resizable(item, cfg)) {
-      affordances.push(...resizeAffordances(item, rect, container, edgeSize));
+    if (!minimized) {
+      affordances.push(
+        ...resizeAffordances(item, rect, container, edgeSize, resizeEdges(item, cfg)),
+      );
     }
     const controls = controlAffordances(item, rect, minimized, cfg, handleSize);
     // With no icon slot the window stays shaded, so its configured restore

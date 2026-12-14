@@ -211,6 +211,14 @@ describe('desktop presets: behavior as config', () => {
 });
 
 describe('Mac OS 9 WindowShade', () => {
+  it('offers only the bottom-right grow box for window resizing', () => {
+    const result = runPreset(MACOS9_WINDOWSHADE);
+    expect(
+      result.affordances
+        .filter((entry) => entry.id.startsWith('desktop:resize:') && entry.childId === 'mac-finder')
+        .map((entry) => entry.id),
+    ).toEqual(['desktop:resize:se:mac-finder']);
+  });
   const r = runPreset(MACOS9_WINDOWSHADE);
 
   it('moves the Finder window by its title bar', () => {
@@ -302,7 +310,7 @@ describe('Windows 3.1 minimized icons', () => {
 
   it('lines the icons up along the bottom of the screen, filling rows upward', () => {
     const first = r.placements.get('win31-recycle')!;
-    expect(first).toMatchObject({ x: 0, y: 480 - 56 });
+    expect(first).toMatchObject({ x: 4, y: 480 - 56 - 4 });
     const ys = minimized.map((id) => r.placements.get(id)!.y);
     expect(Math.min(...ys)).toBeLessThan(first.y);
     expect(Math.max(...ys)).toBe(first.y);
@@ -331,6 +339,9 @@ describe('twm icon manager', () => {
 
   it('turns 484×316 xterms into 160×20 icon-manager rows', () => {
     expect(r.placements.get('twm-xterm-2')).toMatchObject({ w: 160, h: 20, z: 0 });
+    const icons = [...r.placements.values()].filter((rect) => rect.z === 0);
+    expect(icons.every((rect) => rect.x === 0)).toBe(true);
+    expect(new Set(icons.map((rect) => rect.y)).size).toBe(icons.length);
   });
 
   it('keeps the unminimized xterms stacked by child order after xclock and xload', () => {
@@ -394,6 +405,16 @@ describe('GIMP multi-window: utility windows above image windows', () => {
 });
 
 describe('Amiga screens pulled down', () => {
+  it('sends the front screen back and brings it forward again', () => {
+    const store = presetToStore(AMIGA_SCREENS);
+    const toggleDepth = () =>
+      dispatch(store, AMIGA_SCREENS, 'desktop:depth:amiga-term', { kind: 'click', payload: {} });
+    expect(orderOf(store, AMIGA_SCREENS).at(-1)).toBe('amiga-term');
+    toggleDepth();
+    expect(orderOf(store, AMIGA_SCREENS)[0]).toBe('amiga-term');
+    toggleDepth();
+    expect(orderOf(store, AMIGA_SCREENS).at(-1)).toBe('amiga-term');
+  });
   const r = runPreset(AMIGA_SCREENS);
 
   it('stacks the front screen last', () => {

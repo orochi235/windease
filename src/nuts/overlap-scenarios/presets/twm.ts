@@ -39,12 +39,12 @@ export const TWM_ICON_MANAGER: Preset = {
   mechanics: {
     id: 'twm-root',
     kind: 'zone',
-    strategy: 'desktop-shelf',
+    strategy: 'desktop-grid',
     config: {
       minimize: 'icon',
       iconWidth: 160,
       iconHeight: 20,
-      inner: { gap: 0, padding: 0 },
+      inner: { cols: 1, cell: { w: 160, h: 20 }, gap: 0, padding: 0 },
       drag: true,
       handleSize: BAR,
       raise: 'click',

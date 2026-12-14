@@ -21,7 +21,13 @@ export const PACK_STRATEGIES: Record<PackStrategyId, LayoutStrategy<void, string
 
 /** The strategy `preset` names for its root. */
 export function ownStrategy(preset: Preset): PackStrategyId {
-  return preset.mechanics.strategy as PackStrategyId;
+  const strategy = preset.mechanics.strategy;
+  if (strategy === undefined || !Object.hasOwn(PACK_STRATEGIES, strategy)) {
+    throw new Error(
+      `preset ${preset.id} uses ${strategy ?? 'no strategy'}, which is not a pack strategy`,
+    );
+  }
+  return strategy as PackStrategyId;
 }
 
 /** `preset` with its root packed by `strategy` instead — how one preset is run through every packer. */
@@ -31,7 +37,10 @@ export function withStrategy(preset: Preset, strategy: PackStrategyId): Preset {
 
 /** How many items the content packs into `preset`'s root. */
 export function packItemCount(preset: Preset): number {
-  return preset.data?.children?.[preset.mechanics.id]?.length ?? 0;
+  return (
+    (preset.mechanics.children?.length ?? 0) +
+    (preset.data?.children?.[preset.mechanics.id]?.length ?? 0)
+  );
 }
 
 /** Each preset's root as a flat scenario, run by `packer`. */

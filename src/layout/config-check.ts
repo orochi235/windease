@@ -16,12 +16,18 @@ export class ListSpec {
   constructor(
     readonly values: readonly string[],
     readonly single = false,
+    readonly boolean = false,
   ) {}
 }
 
 /** Spec for a key whose value is an array of entries drawn from `values`. */
 export function listOf(values: readonly string[]): ListSpec {
   return new ListSpec(values);
+}
+
+/** Spec for a boolean or an array of entries drawn from `values`. */
+export function booleanOrList(values: readonly string[]): ListSpec {
+  return new ListSpec(values, false, true);
 }
 
 /**
@@ -156,7 +162,7 @@ function hasValidValue(config: unknown, spec: ConfigSpec, key: string): boolean 
     const allowed = (item: unknown) => field.values.includes(item as string);
     return Array.isArray(value)
       ? (!field.single || value.length > 0) && value.every(allowed)
-      : field.single && allowed(value);
+      : (field.boolean && typeof value === 'boolean') || (field.single && allowed(value));
   }
   if (Array.isArray(field)) return field.includes(value as string | boolean);
   if (typeof field === 'object' || field === 'object') return isPlainObject(value);
@@ -207,6 +213,7 @@ function checkKeys(
       continue;
     }
     if (field instanceof ListSpec) {
+      if (field.boolean && typeof value === 'boolean') continue;
       const expected = describe(field.values);
       const allowed = (v: unknown) => field.values.includes(v as string);
       if (field.single) {
@@ -220,7 +227,7 @@ function checkKeys(
       }
       if (!Array.isArray(value)) {
         problems.push(
-          `${strategyName}: config '${key}' is ${article(kindOf(value))}, expected a list of ${expected}`,
+          `${strategyName}: config '${key}' is ${article(kindOf(value))}, expected ${field.boolean ? 'a boolean or ' : ''}a list of ${expected}`,
         );
         continue;
       }

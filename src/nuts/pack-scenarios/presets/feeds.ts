@@ -47,7 +47,7 @@ export function unsplashGrid(): Preset {
       'Unsplash, a free stock-photo site, shows search results in three columns of photos, each photo keeping its own shape (landscape, portrait or square), so the columns end at different heights. More results load as the user scrolls, and narrower windows get fewer columns.',
     viewport: { w: 1296, h: 1200 },
     strategy: 'column',
-    config: { cols: 3, gap: 24 },
+    config: { columnWidth: 416, gap: 24 },
     boxes,
   });
 }
@@ -65,7 +65,7 @@ export function googleKeep(): Preset {
       'Google Keep, a note-taking app, shows notes as cards in its grid view: every card is the same width and as tall as its content, and the cards fill columns like a masonry wall. Users drag a card to reorder it. A long checklist becomes one very tall card among short ones.',
     viewport: { w: 1024, h: 900 },
     strategy: 'column',
-    config: { gap: 16 },
+    config: { gap: 16, reorder: true },
     boxes,
   });
 }

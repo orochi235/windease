@@ -63,17 +63,17 @@ export const WIN31_ICONS: Preset = {
   source: 'Windows 3.1 Program Manager with a row of minimized application icons',
   stress: 'icon layer fills past one row, and minimized windows join it after the real icons',
   description:
-    'Windows 3.1 runs programs in overlapping windows over the Program Manager, whose program groups hold the icons that start them. Minimizing a window turns it into a labeled icon along the bottom of the screen, and further icons line up beside it. Double-clicking an icon restores the window where it was.',
+    'Windows 3.1 runs programs in overlapping windows over the Program Manager, whose program groups hold the icons that start them. Minimizing a window turns it into a labeled icon along the bottom of the screen, and further icons line up beside it. In this demo a single click restores the window where it was.',
   viewport: { w: 640, h: 480 },
   mechanics: {
     id: 'win31-desktop',
     kind: 'zone',
-    strategy: 'desktop-shelf',
+    strategy: 'desktop-grid',
     config: {
       minimize: 'icon',
       iconWidth: 72,
       iconHeight: 56,
-      inner: { gap: 4, padding: 4 },
+      inner: { cols: 8, cell: { w: 72, h: 56 }, gap: 4, padding: 4 },
       iconFrom: 'bottom-left',
       drag: true,
       handleSize: BAR,
@@ -89,8 +89,8 @@ export const WIN31_ICONS: Preset = {
     children: {
       'win31-desktop': [
         icon('win31-recycle', 'Main', 72, 56),
-        win('win31-progman', 'Program Manager', 460, 320, { x: 20, y: 140 }),
-        win('win31-filemgr', 'File Manager', 420, 300, { x: 140, y: 170 }),
+        win('win31-progman', 'Program Manager', 460, 270, { x: 20, y: 65 }),
+        win('win31-filemgr', 'File Manager', 420, 240, { x: 140, y: 110 }),
         ...WIN31_MINIMIZED.map((title, i) =>
           win(`win31-app-${i + 1}`, title, 300, 200, {
             x: 60 + i * 8,

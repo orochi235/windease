@@ -10,7 +10,7 @@ const AMIGA_CSS = `
 }
 .xd-window__bar { border-bottom: 0; font-weight: bold; }
 .xd-window__body { color: inherit; }
-.xd-window__bar::after { content: '▭▣'; padding-right: 4px; letter-spacing: 2px; }
+.xd-window__bar::after { content: '▣'; width: 20px; text-align: center; }
 .amiga-wb { background: #0055aa; color: #fff; }
 .amiga-wb .xd-window__bar { background: #fff; color: #0055aa; }
 .amiga-wb .xd-window__body { color: #ff8800; }
@@ -33,7 +33,7 @@ export const AMIGA_SCREENS: Preset = {
     kind: 'zone',
     strategy: 'desktop',
     // A screen slides only up and down, never above the display's top, and what hangs below is not shown.
-    config: { drag: 'y', handleSize: BAR, clamp: 'bar', overflowMode: 'clip' },
+    config: { drag: 'y', handleSize: BAR, clamp: 'bar', overflowMode: 'clip', controls: ['depth'] },
     item: WINDOW_ITEM,
   },
   data: {

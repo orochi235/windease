@@ -58,8 +58,7 @@ export const MACOS9_WINDOWSHADE: Preset = {
       handleSize: BAR,
       raise: 'click',
       minimizable: true,
-      resizable: true,
-      // Mac OS 9 resizes only from the grow box; thin edges keep the other seven out of the way.
+      resizable: ['se'],
       edgeSize: 4,
     },
     item: WINDOW_ITEM,
