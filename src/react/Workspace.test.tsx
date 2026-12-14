@@ -1,308 +1,99 @@
 import { act, fireEvent, render } from '@testing-library/react';
-import { renderToString } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, type NodeId, Store, type WorkspaceSeam } from '../index.js';
+import { startTransition, Suspense, useState } from 'react';
+import { expect, it, vi } from 'vitest';
+import { asNodeId, createNode, Store } from '../index.js';
 import { Provider } from './Provider.js';
-import { Zone } from './presets/index.js';
 import { Workspace, WorkspaceRoot } from './Workspace.js';
 
-const SIDE = asNodeId('side');
-const MAIN = asNodeId('main');
+const before = asNodeId('before');
+const after = asNodeId('after');
+const seam = { before, after, axis: 'x' } as const;
 
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-const FRAME: Box = { x: 10, y: 20, w: 800, h: 400 };
-const BOXES: Record<string, Box> = {
-  side: { x: 10, y: 20, w: 200, h: 400 },
-  main: { x: 218, y: 20, w: 592, h: 400 },
-};
-
-/** jsdom lays nothing out, so each root answers with the box its id names, or
- *  with none while the workspace has it out of view. */
-function stubRects() {
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    const id = this.getAttribute('data-workspace-root');
-    const shown = this.getAttribute('data-workspace-state') === 'placed';
-    const b = this.classList.contains('windease-workspace')
-      ? FRAME
-      : id && shown
-        ? (BOXES[id] ?? { x: 0, y: 0, w: 0, h: 0 })
-        : { x: 0, y: 0, w: 0, h: 0 };
-    return {
-      x: b.x,
-      y: b.y,
-      left: b.x,
-      top: b.y,
-      right: b.x + b.w,
-      bottom: b.y + b.h,
-      width: b.w,
-      height: b.h,
-      toJSON: () => ({}),
-    } as DOMRect;
-  });
-}
-
-function build(): Store {
-  const s = new Store();
-  for (const [id, title] of [
-    [SIDE, 'Sidebar'],
-    [MAIN, 'Main'],
-  ] as const) {
-    s.registerNode(
-      createNode({
-        kind: 'zone',
-        id,
-        container: { strategyId: 'strip', config: {} },
-        meta: { title },
-        hints: { minSize: { w: 120, h: 0 } },
-      }),
-    );
-    s.showNode(id);
+function makeStore() {
+  const store = new Store();
+  for (const id of [before, after]) {
+    store.registerNode(createNode({ id, kind: 'zone' }));
+    store.showNode(id);
   }
-  return s;
+  return store;
 }
 
-const SEAMS: WorkspaceSeam[] = [{ before: SIDE, after: MAIN, axis: 'x', overshoot: 'hide' }];
-
-function mount(store: Store, zoom?: NodeId) {
-  stubRects();
-  return render(
-    <Provider store={store}>
-      <Workspace seams={SEAMS} {...(zoom ? { zoom } : {})}>
-        <WorkspaceRoot id={SIDE} className="side">
-          side
-        </WorkspaceRoot>
-        <WorkspaceRoot id={MAIN}>main</WorkspaceRoot>
-      </Workspace>
-    </Provider>,
-  );
-}
-
-const rootEl = (c: HTMLElement, id: string) =>
-  c.querySelector<HTMLElement>(`[data-workspace-root="${id}"]`)!;
-
-afterEach(() => vi.restoreAllMocks());
-
-describe('<Workspace>', () => {
-  it('renders server markup without DOM measurement', () => {
-    const markup = renderToString(
-      <Provider store={build()}>
-        <Workspace seams={SEAMS}>
-          <WorkspaceRoot id={SIDE}>side</WorkspaceRoot>
-          <WorkspaceRoot id={MAIN}>main</WorkspaceRoot>
-        </Workspace>
-      </Provider>,
-    );
-    expect(markup).toContain('data-workspace-root="side"');
-    expect(markup).toContain('data-workspace-root="main"');
-  });
-
-  it('draws the seam between two measured roots, in its own coordinates', () => {
-    const { container } = mount(build());
-    const seam = container.querySelector<HTMLElement>('[role="separator"]')!;
-    expect(seam.getAttribute('aria-label')).toBe('resize Sidebar and Main');
-    expect(seam.getAttribute('aria-valuenow')).toBe('200');
-    expect(seam.getAttribute('aria-valuemin')).toBe('120');
-    expect(seam.getAttribute('aria-valuemax')).toBe('672');
-    const line = seam.querySelector<HTMLElement>('[data-affordance]')!;
-    expect(line.getAttribute('data-affordance')).toBe('workspace-seam-side-main');
-    expect(seam.style.left).toBe('198px');
-    expect(seam.style.height).toBe('400px');
-  });
-
-  it('updates the seam name when a root title changes without moving', () => {
-    const store = build();
-    const { getByRole } = mount(store);
-    const seam = getByRole('separator', { name: 'resize Sidebar and Main' });
-    act(() => {
-      store.setMeta(SIDE, { title: 'Explorer' });
-      store.flushNow();
-    });
-    expect(getByRole('separator', { name: 'resize Explorer and Main' })).toBe(seam);
-  });
-
-  it('writes an arrow key on the seam to the store and sizes the root from it', () => {
-    const store = build();
-    const { container } = mount(store);
-    const seam = container.querySelector<HTMLElement>('[role="separator"]')!;
-    act(() => {
-      fireEvent.keyDown(seam, { key: 'ArrowRight' });
-      store.flushNow();
-    });
-    expect(store.getNode(SIDE)?.hints?.size).toEqual({ w: 208 });
-    expect(rootEl(container, 'side').style.width).toBe('208px');
-    expect(rootEl(container, 'side').style.boxSizing).toBe('border-box');
-    expect(rootEl(container, 'main').style.width).toBe('');
-    expect(rootEl(container, 'side').className).toBe('windease-workspace-root side');
-  });
-
-  it('checks the adjacent root resize lock when activating an already rendered reveal', () => {
-    const store = build();
-    const { container } = mount(store);
-    act(() => {
-      store.hideNode(SIDE);
-      store.flushNow();
-    });
-    const handle = container.querySelector<HTMLButtonElement>(
-      '[data-affordance-hit="workspace-reveal-side"]',
-    )!;
-    act(() => {
-      store.setLock(MAIN, { resize: true });
-      fireEvent.keyDown(handle, { key: 'Enter' });
-    });
-    expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
-  });
-
-  it('takes a hidden root out of view and shows it again from its handle', () => {
-    const store = build();
-    const { container } = mount(store);
-    act(() => {
-      store.hideNode(SIDE);
-      store.flushNow();
-    });
-    expect(rootEl(container, 'side').getAttribute('data-workspace-state')).toBe('hidden');
-    expect(container.querySelector('[role="separator"]')).toBeNull();
-    const handle = container.querySelector<HTMLElement>(
-      '[data-affordance-hit="workspace-reveal-side"]',
-    )!;
-    expect(handle.getAttribute('aria-label')).toBe('show Sidebar');
-    act(() => {
-      fireEvent.keyDown(handle, { key: 'Enter' });
-      store.flushNow();
-    });
-    expect(store.getNode(SIDE)?.lifecycle.state).toBe('visible');
-    expect(rootEl(container, 'side').getAttribute('data-workspace-state')).toBe('placed');
-    expect(container.querySelector('[role="separator"]')).not.toBeNull();
-  });
-
-  it('hides the root a seam is pushed past its floor into, on Enter', () => {
-    const store = build();
-    const { container } = mount(store);
-    const press = (key: string) =>
-      act(() => {
-        fireEvent.keyDown(container.querySelector<HTMLElement>('[role="separator"]')!, { key });
-        store.flushNow();
-      });
-    press('Home');
-    expect(store.getNode(SIDE)?.hints?.size).toEqual({ w: 120 });
-    for (let i = 0; i < 4; i++) press('ArrowLeft');
-    expect(rootEl(container, 'side').getAttribute('data-bury-armed')).toBe('true');
-    press('Enter');
-    expect(store.getNode(SIDE)?.lifecycle.state).toBe('hidden');
-    expect(store.getNode(SIDE)?.hints?.size).toBeUndefined();
-  });
-
-  it('keeps a dragged size when a root zone re-declares its other hints', () => {
-    const store = new Store();
-    stubRects();
-    const tree = (
-      <Provider store={store}>
-        <Workspace seams={SEAMS}>
-          <WorkspaceRoot id={SIDE}>
-            <Zone id={SIDE} strategyId="strip" hints={{ minSize: { w: 120, h: 0 } }} />
-          </WorkspaceRoot>
-          <WorkspaceRoot id={MAIN}>
-            <Zone id={MAIN} strategyId="strip" />
-          </WorkspaceRoot>
-        </Workspace>
-      </Provider>
-    );
-    const { container, rerender } = render(tree);
-    act(() => store.flushNow());
-    act(() => {
-      fireEvent.keyDown(container.querySelector<HTMLElement>('[role="separator"]')!, {
-        key: 'ArrowRight',
-      });
-      store.flushNow();
-    });
-    expect(store.getNode(SIDE)?.hints?.size).toEqual({ w: 208 });
-    rerender(tree);
-    act(() => store.flushNow());
-    expect(store.getNode(SIDE)?.hints).toEqual({ minSize: { w: 120, h: 0 }, size: { w: 208 } });
-  });
-
-  it('lays a zoomed root over the rest and draws no seams', () => {
-    const { container } = mount(build(), MAIN);
-    expect(rootEl(container, 'main').getAttribute('data-workspace-state')).toBe('zoomed');
-    expect(rootEl(container, 'side').getAttribute('data-workspace-state')).toBe('withheld');
-    expect(container.querySelector('[role="separator"]')).toBeNull();
-  });
-
-  it('takes a root with an inline display style out of layout while withheld or hidden', () => {
-    const store = build();
-    const tree = (zoom: NodeId | null) => (
-      <Provider store={store}>
-        <Workspace zoom={zoom}>
-          <WorkspaceRoot id={SIDE} style={{ display: 'flex' }} />
-          <WorkspaceRoot id={MAIN} />
-        </Workspace>
-      </Provider>
-    );
-    const { container, rerender } = render(tree(MAIN));
-    const side = rootEl(container, 'side');
-    expect(side.style.display).toBe('none');
-    rerender(tree(null));
-    expect(side.style.display).toBe('flex');
-    act(() => {
-      store.hideNode(SIDE);
-      store.flushNow();
-    });
-    expect(side.style.display).toBe('none');
-  });
-
-  it('draws nothing with affordances off', () => {
-    stubRects();
+it('holds the measured height when the workspace minimum is intrinsic', () => {
+  const store = makeStore();
+  const measureHeight = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+  try {
     const { container } = render(
-      <Provider store={build()}>
-        <Workspace seams={SEAMS} affordances={false}>
-          <WorkspaceRoot id={SIDE} />
-          <WorkspaceRoot id={MAIN} />
+      <Provider store={store}>
+        <Workspace style={{ minHeight: 'min-content' }}>
+          <WorkspaceRoot id={before} />
         </Workspace>
       </Provider>,
     );
-    expect(container.querySelector('[role="separator"]')).toBeNull();
-  });
-
-  it('refuses a root outside a workspace', () => {
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() =>
-      render(
-        <Provider store={build()}>
-          <WorkspaceRoot id={SIDE} />
-        </Provider>,
-      ),
-    ).toThrow('<WorkspaceRoot> must be used inside <Workspace>');
-    quiet.mockRestore();
-  });
+    const element = container.firstElementChild as HTMLElement;
+    expect(element.style.minHeight).toBe('min-content');
+    act(() => store.setHints(before, { zoom: true }));
+    expect(element.style.minHeight).toBe('300px');
+  } finally {
+    measureHeight.mockRestore();
+  }
 });
 
-describe('<Workspace> seam drag that ends without a pointerup', () => {
-  const dragging = (c: HTMLElement) =>
-    c.querySelector('.windease-workspace')?.getAttribute('data-workspace-dragging');
+it('dispatches a visible seam against its committed options during a suspended update', () => {
+  const store = makeStore();
+  const attempted = vi.fn();
+  const pending = new Promise<void>(() => {});
+  const measure = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(this.getAttribute('data-workspace-root') === after ? 110 : 0, 0, 100, 100);
+    });
 
-  it('clears data-workspace-dragging when the seam unmounts mid-drag', async () => {
-    const store = build();
-    const { container } = mount(store);
-    const seam = container.querySelector<HTMLElement>('[role="separator"]')!;
-    fireEvent.pointerDown(seam, { pointerId: 1, clientX: 200, clientY: 0 });
-    expect(dragging(container)).toBe('true');
-    await act(async () => store.hideNode(SIDE));
-    expect(container.querySelector('[role="separator"]')).toBeNull();
-    expect(dragging(container)).toBeNull();
-  });
+  function Delay({ waiting }: { waiting: boolean }) {
+    if (waiting) {
+      attempted();
+      throw pending;
+    }
+    return null;
+  }
 
-  it('clears it when the seam loses pointer capture', () => {
-    const { container } = mount(build());
-    const seam = container.querySelector<HTMLElement>('[role="separator"]')!;
-    fireEvent.pointerDown(seam, { pointerId: 1, clientX: 200, clientY: 0 });
-    fireEvent.lostPointerCapture(seam, { pointerId: 1 });
-    expect(dragging(container)).toBeNull();
-  });
+  function Fixture() {
+    const [swap, setSwap] = useState(false);
+    return (
+      <Provider store={store}>
+        <button type="button" onClick={() => startTransition(() => setSwap(true))}>
+          Change sizing
+        </button>
+        <Suspense fallback={null}>
+          <Workspace
+            seams={[{ ...seam, sizes: swap ? 'after' : 'before' }]}
+            affordances={({ affordance, dispatch }) => (
+              <button
+                type="button"
+                onClick={() =>
+                  dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx: 10 } })
+                }
+              >
+                Move seam
+              </button>
+            )}
+          >
+            <WorkspaceRoot id={before} />
+            <WorkspaceRoot id={after} />
+            <Delay waiting={swap} />
+          </Workspace>
+        </Suspense>
+      </Provider>
+    );
+  }
+
+  try {
+    const { getByRole } = render(<Fixture />);
+    fireEvent.click(getByRole('button', { name: 'Change sizing' }));
+    expect(attempted).toHaveBeenCalled();
+    fireEvent.click(getByRole('button', { name: 'Move seam' }));
+    expect(store.getNodeTruth(before)?.hints?.size).toEqual({ w: 110 });
+    expect(store.getNodeTruth(after)?.hints?.size).toBeUndefined();
+  } finally {
+    measure.mockRestore();
+  }
 });

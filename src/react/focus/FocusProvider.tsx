@@ -128,10 +128,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       aimedOutside.current = !t || !el.contains(t);
     };
     const onIn = (event?: FocusEvent) => {
-      caretOurs.current = true;
+      const target = (event?.target as Element | null) ?? activeElementFor(el);
+      caretOurs.current = focusOwner(el, target, (id) => store.canFocus(id)) !== null;
       pendingBlur.current = null;
       aimedOutside.current = false;
-      if ((event?.target as Element | null)?.matches('[data-affordance-hit]')) {
+      if (!caretOurs.current || target?.matches('[data-affordance-hit]')) {
         presentation.current = null;
       }
     };
@@ -171,7 +172,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       el.removeEventListener('focusout', onOut);
       pendingBlur.current = null;
     };
-  }, []);
+  }, [store]);
 
   useEffect(() => {
     // Present an existing selection as soon as its DOM wrapper is mounted.
@@ -264,9 +265,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (!el) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
-      const from = store.focusedId;
+      const from = store.focusedIdTruth;
       const target = e.target as Element | null;
-      const onWrapper = target?.hasAttribute('data-node');
+      const wrapperId = target?.getAttribute('data-node');
 
       const arrow: NavDirection | null =
         e.key === 'ArrowLeft'
@@ -282,7 +283,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       // Shift+arrow rearranges instead of navigating: the pane takes the slot
       // the same arrow would have moved the caret to, in its own parent or in
       // whichever container that node lives in.
-      if (from !== null && onWrapper && arrow && e.shiftKey) {
+      if (arrow && e.shiftKey && wrapperId != null) {
+        if (from === null || from !== wrapperId) return;
         registry?.refreshFlowGeometry();
         const acceptance = {
           strategies,
@@ -310,7 +312,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         const orientation = target.getAttribute('aria-orientation');
         const horizontal = arrow === 'left' || arrow === 'right';
         if (orientation === (horizontal ? 'horizontal' : 'vertical')) intent = arrow;
-      } else if (onWrapper) {
+      } else if (wrapperId != null) {
         if (arrow) intent = arrow;
         else if (e.key === 'Home') intent = 'first';
         else if (e.key === 'End') intent = 'last';
@@ -332,6 +334,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       }
       if (to === null || focusWrapper(el, to)?.closest(WITHHELD_ROOT)) return;
       e.preventDefault();
+      if (to === from && (intent === 'cycleNext' || intent === 'cyclePrev')) {
+        focusWrapper(el, to)?.focus();
+      }
       store.focusNode(to);
     };
     el.addEventListener('keydown', onKeyDown);

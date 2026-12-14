@@ -214,20 +214,29 @@ export function Workspace({
     ...(seamSize !== undefined ? { seamSize } : {}),
     ...(buryThreshold !== undefined ? { buryThreshold } : {}),
   };
-  // A drag event must resolve against what is on screen now, not against the
-  // render that created the handler.
+  // Events use the last committed options while a transition renders.
   const latest = useRef(input);
-  latest.current = input;
+  useLayoutEffect(() => {
+    latest.current = input;
+  });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for the store fields the arrangement reads.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `input`'s fields are listed individually; `key` tracks the store fields the arrangement reads.
   const layout = useMemo(
-    () => arrangeWorkspace(latest.current),
+    () => arrangeWorkspace(input),
     [store, roots, seams, rects, zoom, seamSize, buryThreshold, key],
   );
   const zoomed = [...layout.roots.values()].some((root) => root.state === 'zoomed');
   useLayoutEffect(() => {
     const wrapper = wrapperRef.current;
-    if (wrapper && !zoomed) unzoomedHeight.current = wrapper.offsetHeight;
+    if (!wrapper || zoomed) return;
+    const sizing = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper);
+    const insets =
+      sizing && sizing.boxSizing !== 'border-box'
+        ? [sizing.paddingTop, sizing.paddingBottom, sizing.borderTopWidth, sizing.borderBottomWidth]
+            .map((value) => Number.parseFloat(value) || 0)
+            .reduce((sum, value) => sum + value, 0)
+        : 0;
+    unzoomedHeight.current = Math.max(0, wrapper.offsetHeight - insets);
   });
 
   const remeasure = useCallback(() => {
@@ -271,13 +280,14 @@ export function Workspace({
   const shared = useMemo(() => ({ layout, armedId }), [layout, armedId]);
   const heldHeight = zoomed ? unzoomedHeight.current : 0;
   const existingMin = style?.minHeight;
+  const combinedMin = typeof existingMin === 'string' && `max(${heldHeight}px, ${existingMin})`;
   const workspaceStyle =
     heldHeight > 0
       ? {
           ...style,
           minHeight:
-            typeof existingMin === 'string' && existingMin !== 'auto'
-              ? `max(${heldHeight}px, ${existingMin})`
+            combinedMin && globalThis.CSS?.supports?.('min-height', combinedMin)
+              ? combinedMin
               : Math.max(heldHeight, typeof existingMin === 'number' ? existingMin : 0),
         }
       : style;

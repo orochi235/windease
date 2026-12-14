@@ -179,12 +179,20 @@ export function RevealHandle({
       // WebKit gives a press in its overlay scrollbar's strip to the scrollbar: no capture or
       // pointermove follows and the pointerup can land elsewhere, so the release is read here.
       unlisten.current?.();
-      const { pointerId } = e;
+      const { pointerId, pointerType } = e;
       // Read off the window for the same reason, so a lost capture cannot
       // strand the drag. Losing capture is not itself a cancel: the WebKit
       // press above may lose it before the release it still has to commit.
       const targetWindow = e.currentTarget.ownerDocument.defaultView;
       const stopEscape = cancelOnEscape(() => finish(false, 'escape'), targetWindow);
+      const onBlur = () => finish(false, 'window blur');
+      const onNextPress = (next: PointerEvent) => {
+        if (next.pointerId === pointerId || (next.isPrimary && next.pointerType === pointerType)) {
+          finish(false, 'new pointer press');
+        }
+      };
+      targetWindow?.addEventListener('blur', onBlur);
+      targetWindow?.addEventListener('pointerdown', onNextPress, true);
       const stopRelease = watchRelease(
         pointerId,
         {
@@ -203,6 +211,8 @@ export function RevealHandle({
       unlisten.current = () => {
         stopRelease();
         stopEscape();
+        targetWindow?.removeEventListener('blur', onBlur);
+        targetWindow?.removeEventListener('pointerdown', onNextPress, true);
       };
       setActive(true);
     },
