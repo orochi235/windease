@@ -26,8 +26,13 @@ export interface MoveOptions extends MutateOptions {
 
 /** Identifies the destination whose own accept lock cannot block initial filling. */
 export const FILL_NEW_WRAPPER = Symbol('fillNewWrapper');
+/** Replacing a container's only child leaves its occupancy unchanged. */
+export const KEEP_REPLACED_SLOT_PARENT = Symbol('keepReplacedSlotParent');
 
-export type WrapperMoveOptions = MoveOptions & { [FILL_NEW_WRAPPER]?: NodeId };
+export type WrapperMoveOptions = MoveOptions & {
+  [FILL_NEW_WRAPPER]?: NodeId;
+  [KEEP_REPLACED_SLOT_PARENT]?: NodeId;
+};
 
 /** Options for {@link Store.unregisterNode}. */
 export interface UnregisterOptions extends MutateOptions {

@@ -88,6 +88,41 @@ describe('turnTo', () => {
     expect(turnOf(store)).toBeUndefined();
   });
 
+  it('resets an animated frame without claiming the committed hint changed', () => {
+    store.setHints(ID, { turn: 10 });
+    store.turnTo(ID, 90, { ms: 100, ease: (t) => t });
+    store.tick(0);
+    store.tick(50);
+    expect(turnOf(store)).toBe(50);
+    const changed = vi.fn();
+    store.events.on('node.hintsChanged', changed);
+
+    store.setHints(ID, { turn: 10 });
+
+    expect(turnOf(store)).toBe(10);
+    expect(changed).not.toHaveBeenCalled();
+    expect(store.tick(100)).toBe(false);
+  });
+
+  it('reports ordered hint changes when a pending observer writes another turn', () => {
+    const throttled = new Store({ throttle: { notifyMs: 20 }, clock: new FakeClock() });
+    throttled.registerNode(createNode({ id: ID, hints: { turn: 10 } }));
+    throttled.flushNow();
+    const turns: unknown[] = [];
+    throttled.events.on('node.hintsChanged', ({ changes }) => turns.push(changes.turn));
+    throttled.events.on('throttle.pending', ({ id }) => {
+      if (id === ID) throttled.setHints(ID, { turn: 45 });
+    });
+
+    throttled.setHints(ID, { turn: 30 });
+
+    expect(turns).toEqual([
+      { from: 10, to: 30 },
+      { from: 30, to: 45 },
+    ]);
+    expect(throttled.getNodeTruth(ID)?.hints?.turn).toBe(45);
+  });
+
   it('keeps a retargeted angle on the first frame of an unanchored easing curve', () => {
     store.turnTo(ID, 90, { ms: 100, ease: (t) => t });
     store.tick(0);

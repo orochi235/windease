@@ -29,6 +29,7 @@ export function settle(
     removedFrom: readonly NodeId[];
     addedTo: readonly NodeId[];
     moved: readonly NodeId[];
+    keepSource?: NodeId | undefined;
   },
 ): void {
   const sources = [...new Set(scope.removedFrom)];
@@ -45,7 +46,18 @@ export function settle(
     const up = c.nodes.get(p)?.membership?.parentId;
     if (up !== undefined && sources.includes(up)) clampPins(c, up, true);
   }
-  for (const p of sources) coalesceParent(c, p);
+  // Pruning can empty another ancestor. Visit descendants first and wait
+  // for every affected branch before giving an ancestor its turn.
+  const needsCoalescing = new Set(sources);
+  const ancestorsFirst = new Set<NodeId>();
+  for (const p of sources) {
+    for (const node of c.store.getAncestors(p)) ancestorsFirst.add(node.id);
+  }
+  for (const p of [...ancestorsFirst].reverse()) {
+    if (p !== scope.keepSource && needsCoalescing.has(p)) {
+      coalesceParent(c, p, (parent) => needsCoalescing.add(parent));
+    }
+  }
   for (const p of clampable) if (c.nodes.has(p)) clampPins(c, p, sources.includes(p));
 
   const focused = c.focusedId;
@@ -74,7 +86,11 @@ export function settle(
  * Silent when a lock forbids it. The caller removed a node; a lock on the
  * group must not turn that into a failed removal.
  */
-export function coalesceParent(c: StoreCore, parentId: NodeId): void {
+export function coalesceParent(
+  c: StoreCore,
+  parentId: NodeId,
+  afterPrune?: (parent: NodeId) => void,
+): void {
   // `unsplit` unregisters the group, which re-enters here for its parent.
   if (c.coalescing) return;
   const node = c.nodes.get(parentId);
@@ -82,7 +98,7 @@ export function coalesceParent(c: StoreCore, parentId: NodeId): void {
   // A root has no grandparent to lift into, nor a parent to be removed from.
   if (!node?.membership || !container) return;
   if (container.childOrder.length === 0 && container.autoPrune) {
-    prune(c, parentId, node.membership.parentId);
+    if (!node.lock?.destroy) prune(c, parentId, node.membership.parentId, afterPrune);
     return;
   }
   if (!container.autoUnsplit || container.childOrder.length !== 1) return;
@@ -104,8 +120,14 @@ export function coalesceParent(c: StoreCore, parentId: NodeId): void {
 
 /** Remove an emptied `autoPrune` container, then settle the parent it left,
  *  which may now unsplit or be emptied in turn. */
-function prune(c: StoreCore, id: NodeId, parentId: NodeId): void {
+function prune(
+  c: StoreCore,
+  id: NodeId,
+  parentId: NodeId,
+  afterPrune?: (parent: NodeId) => void,
+): void {
   c.store.transact(() => {
+    if (c.nodes.get(id)?.lock?.destroy) return;
     c.coalescing = true;
     try {
       c.store.unregisterNode(id);
@@ -117,7 +139,8 @@ function prune(c: StoreCore, id: NodeId, parentId: NodeId): void {
       c.coalescing = false;
     }
     trace('store', `autoPrune: removed emptied ${id} from ${parentId}`);
-    coalesceParent(c, parentId);
+    if (afterPrune) afterPrune(parentId);
+    else coalesceParent(c, parentId);
   }, 'autoPrune');
 }
 

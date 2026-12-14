@@ -99,6 +99,7 @@ export class Store {
       txnDepth: 0,
       callbackDepth: 0,
       structuralCallbackDepth: null,
+      publicationHoldDepth: 0,
       pendingStructuralFlush: false,
       turning: new Map(),
       turnTickGeneration: 0,
@@ -559,7 +560,7 @@ export class Store {
    * explicit user gesture that must feel immediate, or a test assertion.
    */
   flushNow(): void {
-    if (this.#c.structuralCallbackDepth !== null) {
+    if (this.#c.structuralCallbackDepth !== null || this.#c.publicationHoldDepth > 0) {
       this.#c.pendingStructuralFlush = true;
       return;
     }

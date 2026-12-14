@@ -110,12 +110,17 @@ export function setHints(c: StoreCore, id: NodeId, patch: Record<string, unknown
   const turn = Object.hasOwn(patch, 'turn') ? c.turning.get(id) : undefined;
   if (turn) c.turning.delete(id);
   const { next, changes } = mergeFields(prev, patch, (a, b) => stableHint(a) === stableHint(b));
-  if (turn && turn.committed !== next.turn) {
-    changes.turn = { from: turn.committed, to: next.turn };
+  const changedFrame = Object.keys(changes).length > 0;
+  if (turn) {
+    if (turn.committed === next.turn) delete changes.turn;
+    else changes.turn = { from: turn.committed, to: next.turn };
   }
-  if (Object.keys(changes).length === 0) return;
-  replaceNode(c, id, (n) => ({ ...n, hints: next as NodeHints }));
-  c.store.events.emit('node.hintsChanged', { id, changes });
+  const changedHints = Object.keys(changes).length > 0;
+  if (!changedFrame && !changedHints) return;
+  c.nodes.set(id, { ...node, hints: next as NodeHints });
+  const reportPending = c.publisher.stageDirty(id);
+  if (changedHints) c.store.events.emit('node.hintsChanged', { id, changes });
+  reportPending();
   scheduleNotify(c);
 }
 

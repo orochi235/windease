@@ -38,6 +38,75 @@ function seeded(autoPrune = true) {
 }
 
 describe('Store — autoPrune', () => {
+  it.each([false, true])(
+    'settles nested empty sources before their ancestors (reverse: %s)',
+    (reverse) => {
+      const s = new Store();
+      const root = id('root');
+      const p = id('p');
+      const g = id('g');
+      const destination = id('destination');
+      for (const nodeId of [root, destination])
+        s.registerNode(createNode({ id: nodeId, container: { strategyId: 'strip', config: {} } }));
+      s.registerNode(
+        createNode({
+          id: p,
+          parentId: root,
+          container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+        }),
+      );
+      s.registerNode(
+        createNode({
+          id: g,
+          parentId: p,
+          container: { strategyId: 'strip', config: {}, autoPrune: true },
+        }),
+      );
+      const a = id('a');
+      const b = id('b');
+      s.registerNode(createNode({ id: a, parentId: p }));
+      s.registerNode(createNode({ id: b, parentId: g }));
+
+      s.moveNodes(reverse ? [b, a] : [a, b], destination);
+
+      expect(order(s, root)).toEqual([p]);
+      expect(order(s, p)).toEqual([]);
+      expect(s.getNodeTruth(g)).toBeUndefined();
+    },
+  );
+
+  it('does not prune a destroy-locked parent during an explicit unsplit', () => {
+    const s = seeded();
+    const p = id('locked-parent');
+    const g = id('empty-group');
+    s.registerNode(
+      createNode({
+        id: p,
+        parentId: id('r'),
+        lock: { destroy: true },
+        container: { strategyId: 'strip', config: {}, autoPrune: true },
+      }),
+    );
+    s.registerNode(
+      createNode({ id: g, parentId: p, container: { strategyId: 'strip', config: {} } }),
+    );
+
+    s.unsplit(g);
+
+    expect(s.getNodeTruth(g)).toBeUndefined();
+    expect(s.getNodeTruth(p)?.container?.childOrder).toEqual([]);
+  });
+
+  it('keeps a destroy-locked empty parent when moving its child under lock suspension', () => {
+    const s = seeded();
+    s.setLock(id('a'), { move: true });
+    s.setLock(id('s1'), { destroy: true });
+
+    s.withLocksSuspended(() => s.moveNode(id('a'), id('s2')));
+
+    expect(s.getNodeTruth(id('s1'))?.container?.childOrder).toEqual([]);
+    expect(order(s, id('s2'))).toContain(id('a'));
+  });
   it('removes a container a move leaves empty', () => {
     const s = seeded();
     s.moveNode(id('a'), id('s2'));

@@ -31,6 +31,7 @@ export interface StoreCore {
   txnDepth: number;
   callbackDepth: number;
   structuralCallbackDepth: number | null;
+  publicationHoldDepth: number;
   /** A synchronous observer requested a flush during a structural change. */
   pendingStructuralFlush: boolean;
   /** Turns `turnTo` registered and `tick` has not finished. Transient: never
@@ -78,10 +79,29 @@ export function runStructuralChange(c: StoreCore, operation: string, change: () 
     change();
   } finally {
     c.structuralCallbackDepth = previous;
-    if (previous === null && c.pendingStructuralFlush) {
-      c.pendingStructuralFlush = false;
-      c.publisher.flushNow();
-    }
+    flushStructuralChanges(c);
+  }
+}
+
+/** Keep an order and its dependent placements in the same publication. */
+export function holdPublication(c: StoreCore, change: () => void): void {
+  c.publicationHoldDepth += 1;
+  try {
+    change();
+  } finally {
+    c.publicationHoldDepth -= 1;
+    flushStructuralChanges(c);
+  }
+}
+
+function flushStructuralChanges(c: StoreCore): void {
+  if (
+    c.structuralCallbackDepth === null &&
+    c.publicationHoldDepth === 0 &&
+    c.pendingStructuralFlush
+  ) {
+    c.pendingStructuralFlush = false;
+    c.publisher.flushNow();
   }
 }
 

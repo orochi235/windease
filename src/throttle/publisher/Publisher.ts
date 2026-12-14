@@ -57,6 +57,19 @@ export class Publisher {
     markNode(this.state, id, opts);
   }
 
+  /** Stage publication before a mutation event, then report a still-pending episode. */
+  stageDirty(id: NodeId): () => void {
+    const state = this.state;
+    let pending: ThrottlePendingPayload | undefined;
+    markNode(state, id, undefined, (event) => {
+      pending = event;
+    });
+    const episode = state.dirty?.get(id);
+    return () => {
+      if (pending && state.dirty?.get(id) === episode) state.onPending?.(pending);
+    };
+  }
+
   /** Link a registration and its parent before notifying pending observers. */
   markRegistration(id: NodeId, parentId: NodeId | undefined): void {
     const state = this.state;
