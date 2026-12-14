@@ -121,6 +121,29 @@ export interface StoreEvents {
   'throttle.published': ThrottlePublishedPayload;
 }
 
+type Reordered = StoreEvents['node.reordered'];
+
+// Keep the prior order available to synchronous internal listeners without
+// changing the public event payload or retaining historical orders.
+const reorderOrders = new WeakMap<Reordered, readonly NodeId[]>();
+
+export function emitReordered(
+  events: TypedEmitter<StoreEvents>,
+  event: Reordered,
+  previousOrder: readonly NodeId[],
+): void {
+  reorderOrders.set(event, previousOrder);
+  try {
+    events.emit('node.reordered', event);
+  } finally {
+    reorderOrders.delete(event);
+  }
+}
+
+export function previousOrderOfReorder(event: Reordered): readonly NodeId[] | undefined {
+  return reorderOrders.get(event);
+}
+
 /** Track synchronous observer activity without changing the emitter's public interface. */
 export class StoreEmitter extends TypedEmitter<StoreEvents> {
   readonly #core: StoreCore;

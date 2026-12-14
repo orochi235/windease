@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import type { LayoutStrategy, Rect } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
@@ -10,8 +11,7 @@ function id(s: string): NodeId {
   return asNodeId(s);
 }
 
-function scene(navigate: NonNullable<LayoutStrategy['navigate']>) {
-  const store = new Store();
+function scene(navigate: NonNullable<LayoutStrategy['navigate']>, store = new Store()) {
   store.registerNode(
     createNode({ kind: 'zone', container: { strategyId: 'custom', config: {} }, id: id('z') }),
   );
@@ -81,6 +81,32 @@ describe('resolveNavigation — strategy override', () => {
     expect(
       resolveNavigation({ store, from: id('a'), intent: 'right', geometry: measured, strategies }),
     ).toBe(id('c'));
+  });
+
+  it('projects empty-pane collapse using the active drag for strategy navigation', () => {
+    const extents: (number | undefined)[] = [];
+    const { store, geometry, strategies } = scene(
+      ({ items }) => {
+        extents.push(items.find(({ id }) => id === 'dock')?.collapse?.extent);
+        return 'b';
+      },
+      new Store({ collapsePolicy: collapse({ to: 0, dragTo: 32 }) }),
+    );
+    store.registerNode(
+      createNode({
+        id: id('dock'),
+        parentId: id('z'),
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.showNode(id('dock'));
+    const input = { store, from: id('a'), intent: 'right', strategies } as const;
+    resolveNavigation({ ...input, geometry });
+    resolveNavigation({
+      ...input,
+      geometry: { ...geometry, activeDrag: () => ({ ids: [id('a')], accepts: () => true }) },
+    });
+    expect(extents).toEqual([0, 32]);
   });
 
   it('uses geometry when an override chose a focusable but unplaced pane', () => {

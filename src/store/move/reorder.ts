@@ -10,6 +10,7 @@ import {
   type StoreCore,
   scheduleNotify,
 } from '../core.js';
+import { emitReordered } from '../events.js';
 import type { MoveOptions, MutateOptions } from '../options.js';
 import { assertPlacementPatch, patchPlacement, releaseCell } from '../patches.js';
 import { changePin } from '../pins.js';
@@ -68,7 +69,11 @@ export function reorderInParent(
   if (!keepCell && (opts?.clearCell || finalIndex !== fromIndex)) releaseCell(c, id);
   if (arrival) patchPlacement(c, id, arrival, opts);
   if (finalIndex !== fromIndex) {
-    c.store.events.emit('node.reordered', { parentId, id, fromIndex, toIndex: finalIndex });
+    emitReordered(
+      c.store.events,
+      { parentId, id, fromIndex, toIndex: finalIndex },
+      parent.container.childOrder,
+    );
   }
   scheduleNotify(c);
 }
@@ -131,7 +136,7 @@ export function setChildOrder(
   orderedIds.forEach((id, toIndex) => {
     const fromIndex = previousIndices.get(id);
     if (fromIndex !== undefined && fromIndex !== toIndex) {
-      c.store.events.emit('node.reordered', { parentId, id, fromIndex, toIndex });
+      emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, current);
     }
   });
   trace('store', `setChildOrder: ${parentId} → [${orderedIds.join(', ')}]`);

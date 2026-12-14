@@ -54,6 +54,17 @@ describe('bindAnnouncer', () => {
     expect(adapter.spoken).toEqual(['Editor closed']);
   });
 
+  it('names the departing pane before its successor raises over it', () => {
+    const s = row('z', ['a', 'b', 'c']);
+    s.updateContainerConfig(id('z'), { raise: 'focus' });
+    const adapter = spyAdapter();
+    bindAnnouncer(s, adapter);
+    s.focusNode(id('c'));
+    s.unregisterNode(id('c'));
+    expect(s.focusedIdTruth).toBe(id('b'));
+    expect(adapter.spoken.at(-1)).toBe('panel 3 closed');
+  });
+
   it('says nothing is left when no successor could be found', () => {
     const s = row('z', ['a']);
     const adapter = spyAdapter();
@@ -157,12 +168,32 @@ describe('bindAnnouncer', () => {
     const s = row('z', ['a', 'b', 'c']);
     const adapter = spyAdapter();
     bindAnnouncer(s, adapter, {
-      rectOf: (id) => (id === 'a' ? { x: 0, y: 0, z: 0, w: 100, h: 100 } : null),
+      rectOf: (id) => (id === 'a' || id === 'c' ? { x: 0, y: 0, z: 0, w: 100, h: 100 } : null),
     });
     s.focusNode(id('a'));
     s.reorderInParent(id('a'), 2);
-    expect(adapter.spoken).toEqual(['panel 3 moved to position 1 of 1']);
+    expect(adapter.spoken).toEqual(['panel 3 moved to position 2 of 2']);
   });
+
+  it.each(['hidden sibling', 'withheld geometry', 'bulk reorder'])(
+    'does not announce an unchanged visible position after a %s',
+    (caseName) => {
+      const s = row('z', caseName === 'bulk reorder' ? ['b', 'a', 'c'] : ['a', 'b', 'c']);
+      const adapter = spyAdapter();
+      if (caseName === 'withheld geometry') {
+        bindAnnouncer(s, adapter, {
+          rectOf: (id) => (id === 'b' ? null : { x: 0, y: 0, z: 0, w: 100, h: 100 }),
+        });
+      } else {
+        s.hideNode(id('b'));
+        bindAnnouncer(s, adapter);
+      }
+      s.focusNode(id('a'));
+      if (caseName === 'bulk reorder') s.setChildOrder(id('z'), [id('a'), id('b'), id('c')]);
+      else s.reorderInParent(id('a'), 1);
+      expect(adapter.spoken).toEqual([]);
+    },
+  );
 
   it('announces a close without claiming an explicit focus refusal emptied the layout', () => {
     const s = row('z', ['a', 'b'], new Store({ successorPolicy: () => null }));
