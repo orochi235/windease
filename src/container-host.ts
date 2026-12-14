@@ -3,6 +3,7 @@ import { checkStrategyConfig } from './layout/config-check.js';
 import { splitPreviewPlacements } from './layout/split-preview.js';
 import {
   childToLayoutItem,
+  getPublishedChildren,
   nodeToLayoutItem,
   runStrategyForContainer,
 } from './layout-node-adapter.js';
@@ -835,13 +836,11 @@ export class ContainerHost {
   }
 
   #visibleItems() {
-    const order = this.#store.getNode(this.#parentId)?.container?.childOrder ?? [];
-    return order.flatMap((id) => {
-      const child = this.#store.getNode(id);
-      return child?.lifecycle.state === 'visible'
-        ? [childToLayoutItem(this.#store, child, this.#drag ?? undefined, this.#natural)]
-        : [];
-    });
+    return getPublishedChildren(this.#store, this.#parentId)
+      .filter((child) => child.lifecycle.state === 'visible')
+      .map((child) =>
+        childToLayoutItem(this.#store, child, this.#drag ?? undefined, this.#natural),
+      );
   }
 
   // Coalesces: a mutation fires a synchronous `node.*` event and then, later,
@@ -940,8 +939,7 @@ export class ContainerHost {
       persisted ??
       (strategy.initialState
         ? strategy.initialState(
-            this.#store
-              .getChildren(this.#parentId)
+            getPublishedChildren(this.#store, this.#parentId)
               .filter((c) => c.lifecycle.state === 'visible')
               .map((c) => ({ id: c.id })),
             (container.config ?? {}) as Record<string, unknown>,
