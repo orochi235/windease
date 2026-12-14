@@ -34,6 +34,7 @@ import {
   Provider,
   StrategyRegistryProvider,
   useChannelsForSelf,
+  useChildren,
   useDragState,
   useStore,
 } from '../index.js';
@@ -141,6 +142,9 @@ const HAND_BAND_H = 216;
 
 /** The logical width a table row lays out in, whatever width it is drawn at. */
 const BAND_W = 700;
+const TABLE_PEEK = 34;
+// The last card is uncovered. Leave room for its widest point during a turn.
+const TURNING_CARD_WIDTH = Math.hypot(CARD.w, CARD.h);
 /**
  * How much of a covered card stays showing once the hand is fanning. It is the
  * floor `overflowMode: 'overlap'` will not shorten the step past, so it is also
@@ -302,7 +306,7 @@ const bandConfig = (extra: Record<string, unknown> = {}) => ({
   crossAlign: 'center',
   resizable: false,
   overflowMode: 'overlap',
-  peek: 34,
+  peek: TABLE_PEEK,
   // A card drags by its whole face.
   reorder: true,
   ...extra,
@@ -709,6 +713,7 @@ function AuraTab({ nodeId, dragSource = false }: { nodeId: NodeId; dragSource?: 
       data-testid={`xb-aura-${nodeId}`}
       title={String(meta.title ?? '')}
       aria-label={String(meta.title ?? 'Aura')}
+      onClick={() => zoom(nodeId)}
       onContextMenu={(e) => {
         e.preventDefault();
         zoom(nodeId);
@@ -775,13 +780,17 @@ function Band({ id }: { id: NodeId }) {
   const drag = useDragState();
   const store = useStore();
   const { affordable } = useGame();
-  // Every band lays out in the same logical box, so a card is the same shape
-  // wherever it sits, and `fit="width"` scales that box uniformly into the
-  // width the projection left this row. Reading the projected height instead
-  // would foreshorten the cards, since perspective compresses y harder than
-  // it scales x — a real table does that to a card lying on it, but it reads
-  // as a squashed card rather than a tilted one.
+  const count = useChildren(id).filter((node) => node.lifecycle.state === 'visible').length;
   const hand = id === YOUR_HAND;
+  // Contain the band's own logical height, and widen crowded table rows
+  // enough that each card still has a visible, reachable portion.
+  const viewport =
+    id === OPP_HAND
+      ? { w: BAND_W, h: OPP_HAND_H }
+      : {
+          w: Math.max(BAND_W, 2 * BAND_PAD + TURNING_CARD_WIDTH + (count - 1) * TABLE_PEEK),
+          h: BAND_H,
+        };
   const isTarget = drag?.hover?.targetId === id;
   const accepted = isTarget && drag?.hover?.accepted === true;
   const className = [
@@ -800,7 +809,7 @@ function Band({ id }: { id: NodeId }) {
       <Container
         parentId={id}
         chrome={CHROME}
-        viewport={{ w: BAND_W, h: BAND_H }}
+        viewport={viewport}
         fit="contain"
         acceptPolicy={({ sourceId }) =>
           YOURS.includes(id) &&
@@ -979,6 +988,13 @@ function useGameState(store: Store): Game {
         const take = Math.min(left, next[m]);
         next[m] -= take;
         left -= take;
+        let remainingCredits = take;
+        for (const [id, mana] of credited.current) {
+          if (remainingCredits === 0) break;
+          if (mana !== m) continue;
+          credited.current.delete(id);
+          remainingCredits -= 1;
+        }
       }
       publishPool(next);
       return true;

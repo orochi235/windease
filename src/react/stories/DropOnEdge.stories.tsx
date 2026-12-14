@@ -177,6 +177,7 @@ export const SplitOnDrop: Story = () => {
               slot becomes a two-pane column holding both. Drop near a <b>left or right</b> edge
               instead to insert beside it. Inside a column the directions swap, so the
               <b> left or right</b> edge splits the pane and the <b>top or bottom</b> edge inserts.
+              Aim near the middle of a split edge. A corner counts as an insertion.
             </p>
             <p>
               The shaded band shows which half the drop would take. Under <code>layout</code>, the
