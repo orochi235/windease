@@ -19,6 +19,7 @@ import {
   type StoreCore,
   scheduleNotify,
 } from './core.js';
+import { observeFocus, restoreFocus } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
 import { clampPins, coalesceParent, fallback, markPopulating, showArrival } from './move/settle.js';
 import type { MutateOptions, UnregisterOptions } from './options.js';
@@ -77,21 +78,35 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
     c.rootIds.push(node.id);
   }
   if (node.container) markPopulating(c, node.id);
-  const { id, lifecycle } = node;
-  c.lifecycleSubscriptions.set(
-    id,
-    lifecycle.subscribeFirst((to, from) => {
-      // Destroy is reported by the enclosing unregister cascade.
-      if (to === 'destroyed' || c.nodes.get(id)?.lifecycle !== lifecycle) return;
-      replaceNode(c, id);
-      c.publisher.markDirty(id, { machine: 'lifecycle' });
-      c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to });
-      scheduleNotify(c);
-    }),
-  );
+  const { id, lifecycle, focus } = node;
+  const offLifecycle = lifecycle.subscribeFirst((to, from) => {
+    // Destroy is reported by the enclosing unregister cascade.
+    if (to === 'destroyed' || c.nodes.get(id)?.lifecycle !== lifecycle) return;
+    replaceNode(c, id);
+    c.publisher.markDirty(id, { machine: 'lifecycle' });
+    c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to });
+    const current = c.nodes.get(id);
+    if (to === 'hidden' && current?.lifecycle === lifecycle && lifecycle.state === 'hidden') {
+      const parentId = current.membership?.parentId;
+      if (parentId !== undefined) {
+        const siblings = c.nodes.get(parentId)?.container?.childOrder ?? [];
+        fallback(c, parentId, id, siblings, 'hidden');
+      }
+      if (c.nodes.get(id)?.lifecycle === lifecycle && lifecycle.state === 'hidden') {
+        succeedFocusLeaving(c, id, 'hidden');
+      }
+    }
+    scheduleNotify(c);
+  });
+  const offFocus = focus && observeFocus(c, id, focus);
+  c.lifecycleSubscriptions.set(id, () => {
+    offLifecycle();
+    offFocus?.();
+  });
   c.publisher.markRegistration(node.id, node.membership?.parentId);
   if (c.nodes.get(node.id)?.lifecycle !== node.lifecycle) return;
   c.store.events.emit('node.registered', { id: node.id });
+  if (focus?.state === 'focused' && c.nodes.get(id)?.focus === focus) restoreFocus(c, id);
   trace('store', `register: ${node.id} (kind=${node.kind})`);
   if (node.membership) showArrival(c, node.membership.parentId, node.id, 'registered');
   scheduleNotify(c);
@@ -149,16 +164,6 @@ export function hideNode(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
       from: prev,
     });
   }
-  const current = c.nodes.get(id);
-  if (current?.lifecycle === node.lifecycle && current.lifecycle.state === 'hidden') {
-    const parentId = current.membership?.parentId;
-    if (parentId !== undefined) {
-      const siblings = c.nodes.get(parentId)?.container?.childOrder ?? [];
-      fallback(c, parentId, id, siblings, 'hidden');
-    }
-    succeedFocusLeaving(c, id, 'hidden');
-  }
-  scheduleNotify(c);
 }
 
 /** Everything `moveNodes` would refuse, checked before the transaction opens,

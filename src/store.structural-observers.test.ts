@@ -298,6 +298,35 @@ describe('Store structural observers', () => {
     expect(store.getPinnedIndex(next.id)).toBe(1);
   });
 
+  it('moves focus and stack selection when the published lifecycle hides a pane', () => {
+    const store = new Store({ throttle: { notifyMs: 250 } });
+    const stack = zone('tabs', { activeId: 'active', fallback: 'next' });
+    store.registerNode(stack);
+    const active = panel(store, 'active', stack.id);
+    const next = panel(store, 'next', stack.id);
+    store.focusNode(active.id);
+    store.flushNow();
+    expect(store.getNode(active.id)?.lifecycle.send('hide')).toBe(true);
+    expect(store.getNodeTruth(active.id)?.focus?.state).toBe('blurred');
+    expect(store.getNodeTruth(stack.id)?.container?.config).toMatchObject({ activeId: next.id });
+    expect(store.focusedIdTruth).toBe(next.id);
+  });
+
+  it('maintains single focus when published focus machines receive raw events', () => {
+    const store = new Store({ throttle: { notifyMs: 250 } });
+    const first = panel(store, 'first');
+    const second = panel(store, 'second');
+    store.focusNode(first.id);
+    store.flushNow();
+    const published = store.getNode(second.id)?.focus;
+    expect(published?.send('focus')).toBe(true);
+    expect(store.focusedIdTruth).toBe(second.id);
+    expect(first.focus?.state).toBe('blurred');
+    expect(second.focus?.state).toBe('focused');
+    expect(published?.send('blur')).toBe(true);
+    expect(store.focusedIdTruth).toBeNull();
+  });
+
   it('revalidates a deferred focus raise after a listener reparents the pane', () => {
     const store = new Store();
     const from = zone('from', { raise: 'focus' });
