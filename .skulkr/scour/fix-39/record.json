@@ -1,0 +1,343 @@
+{
+ "run": 39,
+ "areas": [
+  {
+   "area": "dnd_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 21,
+   "batches": [
+    {
+     "n": 1,
+     "on": "31e18284b4d61ad6cd85e805552fae1dce2d6b73",
+     "defects": [
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts",
+        "src/dnd/DragEngine/engine.ts",
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts",
+        "src/dnd/DragEngine/targets.ts",
+        "src/dnd/DragEngine/commit/tear.ts"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/tree.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/dnd/insertionIndex.ts",
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts",
+        "src/dnd/dropIntent.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/dnd/dropIntent.ts",
+        "src/react/dnd/useDropIntentTarget.ts",
+        "src/dnd/insertionIndex.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": true,
+       "files": [
+        "src/store/move/settle.ts",
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/samples.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed 41094915fc (guided)",
+       "sha": "41094915fc"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] (scour): fixed 41094915fc (guided)",
+       "sha": "41094915fc"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] (scour): fixed 41094915fc (guided)",
+       "sha": "41094915fc"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] (scour): fixed 41094915fc (guided)",
+       "sha": "41094915fc"
+      },
+      {
+       "id": "D26",
+       "verdict": "not fixed",
+       "line": "[D26] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] (scour): fixed 41094915fc (guided)",
+       "sha": "41094915fc"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] (scour): fixed 41094915fc (guided)",
+       "sha": "41094915fc"
+      },
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed 41094915fc (guided)",
+       "sha": "41094915fc"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed 41094915fc (guided)",
+       "sha": "41094915fc"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] (scour): fixed 41094915fc (guided)",
+       "sha": "41094915fc"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] (scour): fixed 41094915fc (guided)",
+       "sha": "41094915fc"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed 41094915fc (guided)",
+       "sha": "41094915fc"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] (scour): fixed 41094915fc (guided)",
+       "sha": "41094915fc"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] (scour): fixed 41094915fc (guided)",
+       "sha": "41094915fc"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed 41094915fc (guided)",
+       "sha": "41094915fc"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] (scour): fixed 41094915fc (guided)",
+       "sha": "41094915fc"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour39-dnd_2-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 3.30105,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "41094915fcdf63033adc0a79f77360f03405bcb4",
+     "defects": [
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/dnd/structuralDrop.ts",
+        "src/container-host/compute.ts",
+        "src/layout/split-preview.ts"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/dnd/structuralDrop.ts"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/types.ts"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/dnd/seamIndex.ts"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/dnd/touchHold-dom.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] (scour): fixed 7e44fb389d (guided)",
+       "sha": "7e44fb389d"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] (scour): fixed 7e44fb389d (guided)",
+       "sha": "7e44fb389d"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed 7e44fb389d (guided)",
+       "sha": "7e44fb389d"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] (scour): fixed 7e44fb389d (guided)",
+       "sha": "7e44fb389d"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] (scour): fixed 7e44fb389d (guided)",
+       "sha": "7e44fb389d"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour39-dnd_2-b2",
+     "verify": {
+      "ok": true,
+      "files": 24,
+      "testFiles": {
+       "failed": 0,
+       "passed": 168,
+       "total": 168
+      },
+      "tip": "d9867e62a76a1c37e6b98fc1732a87a4402cbdda"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 3.96075,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "31e18284b4d61ad6cd85e805552fae1dce2d6b73",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-14T15:14:19.905Z"
+ },
+ "started": "2026-12-14T15:11:01.820Z"
+}
