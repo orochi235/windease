@@ -50,6 +50,23 @@ test.describe('a desktop fitted into a smaller frame', () => {
       .toBeCloseTo(60, 0);
   });
 
+  test('a strip seam follows the pointer inside a reflected desktop', async ({ page }) => {
+    await openStory(page, FIT);
+    await page.getByTestId('fit-frame').evaluate((frame) => {
+      frame.style.transform = 'scaleX(-1)';
+    });
+    const seam = page.locator('[data-affordance-hit="resize-x-pane-1"]');
+    const before = centerOf(await settledBox(seam));
+    const pane = await settledBox(node(page, 'pane-1'));
+
+    await dragMouse(page, before, { x: before.x + 30, y: before.y });
+
+    await expect.poll(async () => centerOf(await boxOf(seam)).x - before.x).toBeCloseTo(30, 0);
+    await expect
+      .poll(async () => pane.w - (await boxOf(node(page, 'pane-1'))).w)
+      .toBeCloseTo(30, 0);
+  });
+
   test('a pane dropped past the last one lands last', async ({ page }) => {
     await openStory(page, FIT);
     await expect

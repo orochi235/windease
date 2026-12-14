@@ -183,7 +183,7 @@ export function AffordanceHandle({
       const box = grab.target.getBoundingClientRect();
       const within = toLocalPoint(
         { x: clientX, y: clientY },
-        { x: box.left, y: box.top },
+        layoutOrigin(box, scale.current),
         scale.current,
       );
       const point = {
@@ -257,7 +257,7 @@ export function AffordanceHandle({
       const box = e.currentTarget.getBoundingClientRect();
       const within = toLocalPoint(
         { x: e.clientX, y: e.clientY },
-        { x: box.left, y: box.top },
+        layoutOrigin(box, scale.current),
         scale.current,
       );
       const point = {
