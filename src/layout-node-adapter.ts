@@ -1,4 +1,5 @@
 import { type CollapseDrag, resolveCollapse } from './collapse.js';
+import { orderIndexOfVisibleSeam } from './dnd/seamIndex.js';
 import { withPreviewItem } from './layout/preview-items.js';
 import { splitPreviewPlacements } from './layout/split-preview.js';
 import type {
@@ -229,7 +230,7 @@ function projectDropChildren(
     item.id = id;
     items.push(item);
   }
-  return { items, hidden, removed };
+  return { items, hidden, removed, children, order };
 }
 
 /**
@@ -272,15 +273,15 @@ export function runStrategyForContainer<TState>(
   const ordinary = !drop ? projectContainerChildren(store, parentId, natural, drag) : undefined;
   let items = drop?.items ?? ordinary?.items ?? [];
   let hidden = drop?.hidden ?? ordinary?.hidden ?? [];
-  let incoming = false;
+  let movedInPreview = false;
   if (split && resolvedPreview) {
     const { cell: _cell, ...splitPreview } = resolvedPreview;
     resolvedPreview = splitPreview;
-  } else if (resolvedPreview) {
+  } else if (resolvedPreview && drop) {
     const { insertId } = resolvedPreview;
     const before = items.findIndex((item) => item.id === insertId);
     const source = store.getNodeTruth(insertId as NodeId);
-    incoming = Boolean(source?.membership && source.membership.parentId !== parentId);
+    const incoming = Boolean(source?.membership && source.membership.parentId !== parentId);
     if (source?.membership?.parentId !== parentId) {
       if (source && before === -1 && !resolvedPreview.insertItem) {
         const insertItem = childToLayoutItem(store, source, drag, natural);
@@ -301,12 +302,33 @@ export function runStrategyForContainer<TState>(
         reorder: items.some((item) => item.id === resolvedPreview?.insertId),
       };
     }
+    // Resolve the seam against the tree the drop targeted, before removing a
+    // group that will prune. Keep the full order until the hidden gaps are set.
+    const sourceId = insertId as NodeId;
+    const { children, order } = drop;
+    const projected = order.filter((id) => id !== sourceId);
+    const position = new Map(projected.map((id, index) => [id, index]));
+    let slot = projected.length;
+    if (!resolvedPreview.cell && resolvedPreview.insertIndex !== undefined) {
+      const incumbents = children.filter((child) => child.id !== sourceId);
+      const original = incumbents.map((child) => child.id);
+      const visible = incumbents
+        .filter((child) => child.lifecycle.state === 'visible')
+        .map((child) => child.id);
+      const originalSlot = orderIndexOfVisibleSeam(visible, original, resolvedPreview.insertIndex);
+      const following = original.slice(originalSlot).find((id) => position.has(id));
+      if (following !== undefined) slot = position.get(following) ?? slot;
+      const beforeSlot = new Set(projected.slice(0, slot));
+      const insertIndex = items.filter((item) => beforeSlot.has(item.id as NodeId)).length;
+      resolvedPreview = { ...resolvedPreview, insertIndex };
+    }
     items = withPreviewItem(items, resolvedPreview);
     const after = items.findIndex((item) => item.id === insertId);
-    if (before !== after) {
+    movedInPreview = incoming || (before !== -1 && before !== after);
+    if (after !== -1 && (!resolvedPreview.cell || before === -1)) {
       hidden = hidden.map((item) => {
         const gap = item.before - Number(before >= 0 && before < item.before);
-        return { ...item, before: gap + Number(after >= 0 && after < gap) };
+        return { ...item, before: gap + Number((position.get(item.id as NodeId) ?? -1) >= slot) };
       });
     }
   }
@@ -324,7 +346,7 @@ export function runStrategyForContainer<TState>(
   if (pointer) input.pointer = pointer;
   const result = strategy.layout(input) as LayoutResult<NodeId, unknown>;
   if (!preview?.split) {
-    if (resolvedPreview && incoming && result.isPreview === undefined) {
+    if (resolvedPreview && movedInPreview && result.isPreview === undefined) {
       return { ...result, isPreview: result.placements.has(resolvedPreview.insertId as NodeId) };
     }
     return result;

@@ -20,12 +20,21 @@ export function orderIndexOfSeam(
   const visible = (store.getNode(parentId)?.container?.childOrder ?? []).filter(
     (id) => id !== sourceId && store.getNode(id)?.lifecycle.state === 'visible',
   );
-  if (visible.length === 0) return seam;
   const truth = (store.getNodeTruth(parentId)?.container?.childOrder ?? []).filter(
     (id) => id !== sourceId,
   );
+  return orderIndexOfVisibleSeam(visible, truth, seam);
+}
+
+/** Translate a visible seam into its slot among visible, hidden and mounted children. */
+export function orderIndexOfVisibleSeam(
+  visible: readonly NodeId[],
+  order: readonly NodeId[],
+  seam: number,
+): number {
+  if (visible.length === 0) return seam;
   const at = Math.max(0, Math.min(seam, visible.length));
-  const indices = new Map(truth.map((id, index) => [id, index]));
+  const indices = new Map(order.map((id, index) => [id, index]));
   for (const id of visible.slice(at)) {
     const index = indices.get(id);
     if (index !== undefined) return index;
@@ -34,7 +43,7 @@ export function orderIndexOfSeam(
     const index = indices.get(id);
     if (index !== undefined) return index + 1;
   }
-  return Math.min(at, truth.length);
+  return Math.min(at, order.length);
 }
 
 /** The visible seam an insertion at a truth order index occupies. */
