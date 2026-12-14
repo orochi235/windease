@@ -103,7 +103,7 @@ export interface NodeBindingResult {
 }
 
 /** Owner stamped on preset nodes to distinguish duplicate and imperative mounts. */
-const JSX_OWNER_META_KEY = '__windease_jsxOwner';
+export const JSX_OWNER_META_KEY = '__windease_jsxOwner';
 
 /** A saved owner marker only identifies a live binding in the store that registered it. */
 export function hasJSXOwner(store: Store, node: Node): boolean {
