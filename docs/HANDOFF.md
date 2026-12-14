@@ -5,6 +5,16 @@ For the next session in this repo. Branch: `main`, nothing in flight. Unpushed w
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
+## First: make skulkr's `scour carry` follow a split file (2026-12-14)
+
+Mike, 2026-12-14: "yes, fix skulkr carry first", before any more splits. The entry is the P2 at the
+top of `~/src/skulkr/docs/TODO.md` (`c960a02`): carry moves a defect only to the area holding its
+`where` path today, so the `react.presets-hooks` defects naming the deleted `src/react/presets.tsx`
+stayed put after `4bf2f1c`. It closes when carry resolves a gone path through git's rename and
+split detection to its successors and moves those defects to `react.presets`, with a test. Another
+session has uncommitted work in skulkr: settle who owns what before editing there (a worktree if
+needed). Then run the carry on windease and check `react.presets` holds them.
+
 ## Splitting the large source files (2026-12-14)
 
 Mike's ask, 2026-12-14 ~00:00: "ok, each of those needs to be split. let's take them in order."
