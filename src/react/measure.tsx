@@ -34,7 +34,13 @@ export function MeasuredContent({
       ref={ref}
       style={observe ? undefined : { display: 'contents' }}
       data-node-container={id}
-      className={widthByContent ? 'windease-measure windease-measure--w' : 'windease-measure'}
+      className={
+        observe
+          ? widthByContent
+            ? 'windease-measure windease-measure--w'
+            : 'windease-measure'
+          : undefined
+      }
     >
       {children}
     </div>

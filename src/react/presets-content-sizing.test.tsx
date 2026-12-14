@@ -83,7 +83,7 @@ describe('content sizing in the declarative path', () => {
     expect(getByTestId('a').querySelector('.windease-measure')).not.toBeNull();
   });
 
-  it('leaves a panel that asked for nothing unwrapped', () => {
+  it('leaves a panel that asked for nothing unmeasured', () => {
     const store = new Store();
     const { getByTestId } = render(tree(store));
     expect(getByTestId('b').querySelector('.windease-measure')).toBeNull();
