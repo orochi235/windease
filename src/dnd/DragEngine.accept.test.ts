@@ -8,6 +8,7 @@ import {
   type Rect,
   Store,
 } from '../index.js';
+import { captureTrace } from '../test-utils/capture-trace.js';
 import { type AcceptContext, DragEngine, type DropTarget } from './DragEngine/index.js';
 import type { DropIntent } from './dropIntent.js';
 
@@ -741,5 +742,18 @@ describe('DragEngine — lock.arrange', () => {
     e.tryBegin(asNodeId('p'));
     e.updateHoverByPoint(50, 50);
     expect(e.state()?.hover?.accepted).toBe(true);
+  });
+});
+
+describe('DragEngine — refusal traces', () => {
+  it('logs each refusal once per drag, however many samples repeat it', () => {
+    const capture = captureTrace('dnd');
+    const e = engineWith(fullStore(), {});
+    for (let i = 0; i < 5; i++) e.updateHoverByPoint(50 + i, 50);
+    expect(capture.matching(/REJECT/)).toHaveLength(1);
+    e.cancel();
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    expect(capture.matching(/REJECT/)).toHaveLength(2);
   });
 });

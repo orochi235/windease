@@ -2,6 +2,7 @@ import type { ContainerCap, NodeId } from '../../../node.js';
 import { dockPlacementFor, dockPreferredSize, floatPlacementFor } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
+import { traceReject } from '../../reject-trace.js';
 import { tearInputAt } from '../commit/tear.js';
 import { dockingFromFor, isWithin, tearStrategyFor, wraps } from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
@@ -39,25 +40,25 @@ export function checkAccept(
     targetId = parent;
   }
   if (tear && store.isLocked(targetId, 'arrange')) {
-    trace('dnd', `checkAccept ${targetId}: REJECT (tear into lock.arrange)`);
+    traceReject(targetId, `tear into lock.arrange`);
     return false;
   }
   if (tear && orderControls.has(targetId)) {
-    trace('dnd', `checkAccept ${targetId}: REJECT (tear into a controlled parent)`);
+    traceReject(targetId, `tear into a controlled parent`);
     return false;
   }
   const container = store.getNodeTruth(targetId)?.container;
   if (!container || targetId === draggingId || isWithin(world, targetId, draggingId)) {
-    trace('dnd', `checkAccept ${targetId}: REJECT (missing container or cyclic drop)`);
+    traceReject(targetId, `missing container or cyclic drop`);
     return false;
   }
 
   if (store.isLocked(targetId, 'accept')) {
-    trace('dnd', `checkAccept ${targetId}: REJECT (lock.accept)`);
+    traceReject(targetId, `lock.accept`);
     return false;
   }
   if (tear && (container.config as { accepts?: unknown } | undefined)?.accepts === false) {
-    trace('dnd', `checkAccept ${targetId}: REJECT (accepts: false)`);
+    traceReject(targetId, `accepts: false`);
     return false;
   }
 
@@ -74,7 +75,7 @@ export function checkAccept(
       const from = dockingFromFor(world, draggingId, targetId, newStack);
       if (from) {
         if (orderControls.has(targetId)) {
-          trace('dnd', `checkAccept ${targetId}: REJECT (dock into a controlled parent)`);
+          traceReject(targetId, `dock into a controlled parent`);
           return false;
         }
         const { patch, record } = dockPlacementFor(store, draggingId, from);
@@ -84,7 +85,7 @@ export function checkAccept(
     }
     if (projection) store.assertPlacementPatch(draggingId, projection.patch);
   } catch (error) {
-    trace('dnd', `checkAccept ${targetId}: REJECT (${error})`);
+    traceReject(targetId, `${error}`);
     return false;
   }
 
@@ -170,7 +171,7 @@ function checkTargetPolicy(
 
     const verdict = policyVerdict(acceptPolicy, targetId, { items, options, sourceId: draggingId });
     if (verdict === false) {
-      trace('dnd', `checkAccept ${targetId}: REJECT (acceptPolicy said no)`);
+      traceReject(targetId, `acceptPolicy said no`);
       return false;
     }
     if (
@@ -183,9 +184,9 @@ function checkTargetPolicy(
         sourceId: draggingId,
       })
     ) {
-      trace(
-        'dnd',
-        `checkAccept ${targetId}: REJECT (strategy ${strategy.name}.canAccept said no for ${items.length} items)`,
+      traceReject(
+        targetId,
+        `strategy ${strategy.name}.canAccept said no for ${items.length} items`,
       );
       return false;
     }

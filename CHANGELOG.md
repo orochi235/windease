@@ -20,6 +20,9 @@ section below.
 
 ### Fixed
 
+- The `dnd` trace logs each drop refusal (`checkAccept …: REJECT`) once per
+  drag for each target and reason, rather than on every pointer sample.
+
 - Sending focus or hide events directly to a registered node's machines now keeps the Store's focused pane and active tab in sync.
 
 - Keyboard navigation uses the layout's collapsed state. Full-sized empty

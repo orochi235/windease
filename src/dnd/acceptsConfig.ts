@@ -1,7 +1,7 @@
 import type { AcceptsConfig } from '../container-config.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
-import { trace } from '../trace.js';
+import { traceReject } from './reject-trace.js';
 
 /** What {@link acceptsConfigAdmits} judges one drop by. */
 export interface AcceptsConfigInput {
@@ -30,11 +30,11 @@ export function acceptsConfigAdmits({
 }: AcceptsConfigInput): boolean {
   if (accepts === undefined || accepts === null) return true;
   if (accepts === false) {
-    trace('dnd', `checkAccept ${targetId}: REJECT (accepts: false)`);
+    traceReject(targetId, `accepts: false`);
     return false;
   }
   if (accepts === 'tear') {
-    if (!tear) trace('dnd', `checkAccept ${targetId}: REJECT (accepts: 'tear', not a tear)`);
+    if (!tear) traceReject(targetId, `accepts: 'tear', not a tear`);
     return tear;
   }
   if (typeof accepts !== 'object') return true;
@@ -42,9 +42,9 @@ export function acceptsConfigAdmits({
   if (Array.isArray(kinds)) {
     const kind = store.getNodeTruth(draggingId)?.kind;
     if (kind === undefined || !kinds.includes(kind)) {
-      trace(
-        'dnd',
-        `checkAccept ${targetId}: REJECT (accepts.kinds [${kinds.join(', ')}] has no '${kind ?? '(none)'}' for ${draggingId})`,
+      traceReject(
+        targetId,
+        `accepts.kinds [${kinds.join(', ')}] has no '${kind ?? '(none)'}' for ${draggingId}`,
       );
       return false;
     }
@@ -52,7 +52,7 @@ export function acceptsConfigAdmits({
   if (typeof max === 'number' && !withinParent) {
     const count = prospectiveCount();
     if (count > max) {
-      trace('dnd', `checkAccept ${targetId}: REJECT (accepts.max: ${count} > ${max})`);
+      traceReject(targetId, `accepts.max: ${count} > ${max}`);
       return false;
     }
   }

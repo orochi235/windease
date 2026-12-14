@@ -5,6 +5,7 @@ import type { NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
 import { trace } from '../../trace.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
+import { resetRejectTraces } from '../reject-trace.js';
 import { checkAccept } from './accept/check.js';
 import { commitDrop, createIdMaker, type GroupMakers } from './commit/drop.js';
 import { tearSizeReader } from './commit/tear.js';
@@ -192,6 +193,7 @@ export class DragEngine {
       onEnd: () => this.clear(),
     });
     if (!gesture.begin()) return false;
+    resetRejectTraces();
     this.readTearSize = tearSizeReader(this.world, sourceId);
     this.gesture = gesture;
     this.lastSample = cursor ?? null;

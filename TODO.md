@@ -233,10 +233,6 @@ for `inner.layout` (2026-11-12). Still open:
   raw `.tsx` in its typings, which fails typecheck under TS 7. Drop it once
   Ladle ships only `.d.ts` there. 5.1.1 is still the latest (checked
   2026-12-14).
-- **Every `REJECT` trace in `DragEngine.checkAccept` fires per pointermove
-  sample**, not per hover transition — the per-frame chatter the tracing tenet
-  in `CLAUDE.md` warns against. Left as is: those lines are the whole record of
-  why a drop was refused, and `dnd` is off by default.
 - `applyReconfigure` merge-patches the container config, so a key from the
   abandoned strategy survives (a `grid` root's `cols` outlives the switch to
   `strip`). Deliberate — replacing wholesale would discard consumer intent like

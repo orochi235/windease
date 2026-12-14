@@ -1,5 +1,13 @@
 import { expect, type Page, test } from '@playwright/test';
-import { boxOf, centerOf, dragMouse, dropAt, expectStill, openStory, settledBox } from './fixtures.js';
+import {
+  boxOf,
+  centerOf,
+  dragMouse,
+  dropAt,
+  expectStill,
+  openStory,
+  settledBox,
+} from './fixtures.js';
 
 const STORY = 'workspace--roots-in-the-hosts-layout';
 
