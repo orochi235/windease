@@ -8,6 +8,7 @@ import { placeRespectingPins } from '../pinning.js';
 import { STACK_STRATEGY_ID, type Store } from '../store.js';
 import { containerStateFor, dockNode, floatAncestor, floatNode } from '../tear.js';
 import { trace } from '../trace.js';
+import { type AxisScale, toLayoutDelta, toLocalPoint } from '../view.js';
 import { acceptsConfigAdmits } from './acceptsConfig.js';
 import { type ChildOrderCommit, commitControlled } from './controlledOrder.js';
 import type { DropIntent } from './dropIntent.js';
@@ -92,6 +93,8 @@ export interface DropTarget {
   /** Where the target is, in the space the host samples cursors in. Null while
    *  the target has no geometry — it is skipped. */
   bounds(): Rect | null;
+  /** Screen pixels per layout pixel, when the target is in a scaled view. */
+  scale?(): AxisScale;
   /** Innermost-wins tiebreak between overlapping targets: the largest depth
    *  claims the hover. Absent counts as 0. */
   depth?(): number;
@@ -122,7 +125,8 @@ export interface DropTarget {
    */
   scroll?: {
     bounds(): Rect | null;
-    by(dx: number, dy: number): void;
+    /** Return false when the scroller cannot move any farther. */
+    by(dx: number, dy: number): boolean | void;
     options?: EdgeScrollOptions;
   };
 }
@@ -174,6 +178,9 @@ function sameIntent(a: DropIntent | undefined, b: DropIntent | undefined): boole
   if (!a || !b) return false;
   if (a.kind !== b.kind) return false;
   if (a.kind === 'insert' && b.kind === 'insert') return a.index === b.index;
+  if (a.kind === 'cell' && b.kind === 'cell') {
+    return a.cell.col === b.cell.col && a.cell.row === b.cell.row;
+  }
   if (a.kind === 'stack' && b.kind === 'stack') return a.ontoId === b.ontoId;
   if (a.kind === 'split' && b.kind === 'split') {
     return a.ontoId === b.ontoId && a.edge === b.edge && a.axis === b.axis;
@@ -188,7 +195,7 @@ function sameHover(a: DragState['hover'], b: DragState['hover']): boolean {
 }
 
 /** A hover before the accept check has answered: where the drop would land. */
-type DropCandidate = Omit<NonNullable<DragState['hover']>, 'accepted'>;
+type DropCandidate = Omit<NonNullable<DragState['hover']>, 'accepted'> & { asked?: number };
 
 function sameCandidate(a: DropCandidate, b: DropCandidate): boolean {
   return (
@@ -207,6 +214,7 @@ function sameCandidate(a: DropCandidate, b: DropCandidate): boolean {
  */
 export class DragEngine {
   private active: DragState | null = null;
+  private candidate: DropCandidate | null = null;
   private gesture: Gesture<DropCandidate> | null = null;
   private inFlight: CollapseDrag | null = null;
   private readonly listeners = new Set<Listener>();
@@ -293,8 +301,21 @@ export class DragEngine {
         delete merged.getInsertionIndex;
         delete merged.getDropIntent;
       }
-      for (const [key, value] of Object.entries(layer)) {
-        if (value !== undefined) merged[key] = value;
+      const keys = [
+        'bounds',
+        'scale',
+        'depth',
+        'acceptPolicy',
+        'getInsertionIndex',
+        'getDropIntent',
+        'splits',
+        'cedes',
+        'scroll',
+      ] as const;
+      for (const key of keys) {
+        const value = layer[key];
+        if (value !== undefined)
+          merged[key] = typeof value === 'function' ? value.bind(layer) : value;
       }
     }
     this.dropTargets.set(id, merged as never as DropTarget);
@@ -370,7 +391,11 @@ export class DragEngine {
     if (!gesture.begin()) return false;
     this.gesture = gesture;
     this.active = { draggingId: sourceId, cursor: { x: 0, y: 0 }, hover: null };
-    this.inFlight = { ids: [sourceId], accepts: (targetId) => this.checkAccept(targetId) };
+    this.inFlight = {
+      ids: [sourceId],
+      accepts: (targetId) =>
+        this.checkAccept(targetId, undefined, this.tearStrategy(targetId) !== undefined),
+    };
     trace(
       'dnd',
       `drag start: ${sourceId} (from parent ${parentId}; ${this.dropTargets.size} drop targets registered)`,
@@ -421,6 +446,7 @@ export class DragEngine {
       under.push({ id, depth: target.depth?.() ?? 0, target });
     }
     if (under.length === 0) {
+      this.candidate = null;
       this.gesture?.offer(null);
       this.setHover(null, { x, y });
       return;
@@ -431,7 +457,7 @@ export class DragEngine {
     let ceded: DropIntent | undefined;
     if (!best.target.splits && best.target.cedes?.({ x, y })) {
       const outer = under
-        .filter((u) => u.depth < best.depth && u.target.splits)
+        .filter((u) => u.depth < best.depth && u.target.splits && this.isWithin(best.id, u.id))
         .sort((a, b) => b.depth - a.depth);
       for (const u of outer) {
         const asked = u.target.getDropIntent?.({ x, y });
@@ -460,12 +486,14 @@ export class DragEngine {
     const insertIndex = asked === undefined ? undefined : this.landingIndex(best.id, asked);
     const candidate: DropCandidate = { targetId: best.id };
     if (insertIndex !== undefined) candidate.insertIndex = insertIndex;
+    if (asked !== undefined) candidate.asked = asked;
     if (intent !== undefined) candidate.intent = intent;
     this.offer(candidate, { x, y });
   }
 
   /** Hover `candidate`, armed if the accept checks let it be dropped there. */
   private offer(candidate: DropCandidate, cursor: Point): void {
+    this.candidate = candidate;
     const accepted = this.gesture?.offer(candidate) ?? false;
     this.setHover({ ...candidate, accepted }, cursor);
   }
@@ -481,16 +509,14 @@ export class DragEngine {
    */
   private autoScroll(target: DropTarget | undefined, x: number, y: number): void {
     const scroll = target?.scroll;
-    if (!scroll) return;
+    if (!scroll || this.autoScrolling) return;
     const box = scroll.bounds();
     if (!box) return;
     const d = edgeScrollDelta(box, { x, y }, scroll.options);
     if (d.x === 0 && d.y === 0) return;
-    scroll.by(d.x, d.y);
-    if (this.autoScrolling) return;
     this.autoScrolling = true;
     try {
-      this.updateHoverByPoint(x, y);
+      if (scroll.by(d.x, d.y) !== false) this.updateHoverByPoint(x, y);
     } finally {
       this.autoScrolling = false;
     }
@@ -515,6 +541,14 @@ export class DragEngine {
   private checkAccept(targetId: NodeId, intent?: DropIntent, tear = false): boolean {
     if (!this.active) return false;
     const draggingId = this.active.draggingId;
+    const parentId = this.store.getNode(draggingId)?.membership?.parentId;
+    if (
+      parentId === undefined ||
+      this.store.isLocked(draggingId, 'move') ||
+      this.store.isLocked(parentId, 'dragOut')
+    ) {
+      return false;
+    }
     if (intent && !this.checkIntent(targetId, draggingId, intent)) return false;
     if (tear && this.store.isLocked(targetId, 'arrange')) {
       trace('dnd', `checkAccept ${targetId}: REJECT (tear into lock.arrange)`);
@@ -524,23 +558,22 @@ export class DragEngine {
       trace('dnd', `checkAccept ${targetId}: REJECT (tear into a controlled parent)`);
       return false;
     }
-    if (targetId === draggingId) {
-      trace('dnd', `checkAccept ${targetId}: REJECT (target is the source)`);
+    const container = this.store.getNode(targetId)?.container;
+    if (!container || targetId === draggingId || this.isWithin(targetId, draggingId)) {
+      trace('dnd', `checkAccept ${targetId}: REJECT (missing container or cyclic drop)`);
       return false;
     }
 
-    const targetNode = this.store.getNode(targetId);
     if (this.store.isLocked(targetId, 'accept')) {
       trace('dnd', `checkAccept ${targetId}: REJECT (lock.accept)`);
       return false;
     }
 
     const target = this.dropTargets.get(targetId);
-    const container = targetNode?.container;
-    const options = (container?.config ?? {}) as Record<string, unknown>;
+    const options = (container.config ?? {}) as Record<string, unknown>;
     // A drop within the source's own parent never adds a child, so it cannot
     // make a list the container already holds any worse, even one over capacity.
-    const withinParent = this.store.getNode(draggingId)?.membership?.parentId === targetId;
+    const withinParent = parentId === targetId;
     // Building the prospective child list is O(children) on the pointermove
     // path, so only pay for it when something will actually read it, and once.
     let items: AcceptItem[] | undefined;
@@ -563,8 +596,7 @@ export class DragEngine {
       return false;
     }
 
-    const strategy =
-      container && this.getStrategy ? this.getStrategy(container.strategyId) : undefined;
+    const strategy = this.getStrategy?.(container.strategyId);
 
     if (target?.acceptPolicy || strategy?.canAccept) {
       const items = prospective();
@@ -624,13 +656,23 @@ export class DragEngine {
         if (wrap) continue;
         alreadyChild = true;
       }
-      const state = child.lifecycle.state;
-      if (state === 'hidden' || state === 'destroyed') continue;
-      items.push(nodeToLayoutItem(child) as AcceptItem);
+      if (child.lifecycle.state !== 'visible') continue;
+      const item = nodeToLayoutItem(child) as AcceptItem;
+      if (child.id === draggingId && intent?.kind === 'cell') {
+        item.placement = { ...placementOf(item), cell: intent.cell };
+        item.meta = item.placement;
+      }
+      items.push(item);
     }
     if (!alreadyChild) {
       const source = this.store.getNode(draggingId);
       const item = (source ? nodeToLayoutItem(source) : { id: draggingId }) as AcceptItem;
+      if (intent?.kind === 'cell') {
+        item.placement = { ...placementOf(item), cell: intent.cell };
+        item.meta = item.placement;
+      } else if (item.placement?.cell !== undefined) {
+        delete item.placement.cell;
+      }
       const strategy = tear ? this.tearStrategy(targetId) : undefined;
       if (strategy?.float) {
         const options = (this.store.getNode(targetId)?.container?.config ?? {}) as Record<
@@ -824,7 +866,11 @@ export class DragEngine {
     }
     // The verdict is from the last sample; the store may have moved on since,
     // with no pointermove to re-ask. Once per drop, so the full check is cheap.
-    const { accepted: _, ...candidate } = hover;
+    const candidate = this.candidate;
+    if (!candidate) {
+      this.cancel('rejected');
+      return;
+    }
     this.offer(candidate, cursor);
     if (!this.active?.hover?.accepted) {
       this.cancel('rejected');
@@ -882,7 +928,7 @@ export class DragEngine {
       }
       return;
     }
-    const at = this.orderIndex(hover.targetId, hover.insertIndex);
+    const at = this.orderIndex(hover.targetId, hover.asked);
     if (commitControlled(this.store, this.orderControls, draggingId, hover.targetId, at)) return;
     try {
       const from = this.dockingFrom(draggingId, hover.targetId);
@@ -906,12 +952,16 @@ export class DragEngine {
   /** Float the source in `targetId` with its top-left corner at the cursor. */
   private dropTear(draggingId: NodeId, targetId: NodeId, cursor: Point): void {
     const strategy = this.tearStrategy(targetId);
-    const box = this.dropTargets.get(targetId)?.bounds();
+    const target = this.dropTargets.get(targetId);
+    const box = target?.bounds();
     if (!strategy || !box) {
       trace('dnd', `drop failed: tear into ${targetId} lost its strategy or bounds`);
       return;
     }
-    const at = { x: cursor.x - box.x, y: cursor.y - box.y };
+    const scale = target?.scale?.();
+    const at = scale
+      ? toLocalPoint(cursor, box, scale)
+      : { x: cursor.x - box.x, y: cursor.y - box.y };
     const size = this.tornSize(draggingId);
     try {
       floatNode(this.store, strategy, draggingId, targetId, { at, ...(size ? { size } : {}) });
@@ -935,16 +985,19 @@ export class DragEngine {
     if (typeof fixed?.w === 'number' && typeof fixed.h === 'number' && fixed.w > 0 && fixed.h > 0) {
       return { w: fixed.w, h: fixed.h };
     }
-    const box = this.dropTargets.get(stackId)?.bounds();
+    const target = this.dropTargets.get(stackId);
+    const box = target?.bounds();
     const strategy = this.getStrategy?.(container.strategyId);
     if (!box || !strategy) return undefined;
+    const scale = target?.scale?.();
+    const extent = scale ? toLayoutDelta(box.w, box.h, scale) : { dx: box.w, dy: box.h };
     const items = this.store
       .getChildren(stackId)
       .filter((c) => c.lifecycle.state === 'visible')
       .map(nodeToLayoutItem);
     const { placements } = strategy.layout({
       items,
-      container: { w: box.w, h: box.h },
+      container: { w: extent.dx, h: extent.dy },
       state: containerStateFor(this.store, stackId, strategy),
       options: config,
     });
@@ -994,6 +1047,7 @@ export class DragEngine {
   }
 
   private clear(): void {
+    this.candidate = null;
     this.active = null;
     this.inFlight = null;
     this.gesture = null;

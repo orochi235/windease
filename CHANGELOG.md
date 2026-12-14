@@ -19,6 +19,17 @@ section below.
   closes a pane with a seam the story draws itself. See the README's
   "Drawing your own seam".
 
+### Fixed
+
+- Drag and drop now checks the destination, current move locks, visible
+  capacity and prospective grid cell before accepting a drop. Split drops
+  ceded by a nested target stay within its ancestors, and pinned insertions
+  keep their slot relative to hidden children.
+- Layered drop targets keep their geometry and hover styling through
+  registration changes. Edge scrolling stops at its limit, and tearing a tab
+  into a scaled view uses layout coordinates. Controlled parents receive
+  both proposed orders as they stood at release.
+
 ## 2.5.0
 
 ### Added
