@@ -119,6 +119,17 @@
    "at": "2026-12-14T20:49:05.432Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3680683,
+   "minutes": 2.1384,
+   "at": "2026-12-14T21:25:01.005Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -1002,18 +1013,21 @@
     6,
     8,
     9,
-    10
+    10,
+    11
    ],
    "sources": {
     "codex": [
      6,
      8,
      9,
-     10
+     10,
+     11
     ]
    },
    "fix": [
-    "src/workspace.ts"
+    "src/workspace.ts",
+    "src/workspace.test.ts"
    ]
   },
   {
@@ -1327,12 +1341,151 @@
      10
     ]
    }
+  },
+  {
+   "id": "D51",
+   "claim": "In a renderer with Node integration, browser trace overrides (localStorage) are ignored",
+   "where": "src/trace.ts:107 (readInitialConfig)",
+   "severity": "low",
+   "scenario": "In an Electron renderer with Node integration and no WINDEASE_TRACE environment variable, the host sets window.WINDEASE_TRACE = 'dnd' before importing windease. The Node version check skips the browser's documented global switch, so tracing stays off.",
+   "size": "function",
+   "cause": "Node detection suppresses the global override along with localStorage",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Reflections set with the individual CSS scale property are not read, so the workspace drag mapping is reversed",
+   "where": "src/view-dom.ts:103 (linearTransform)",
+   "severity": "medium",
+   "scenario": "A Workspace sits under an ancestor styled with the CSS longhand scale: -1 1. Computed transform remains none, and the bounding box gives only an unsigned width. Dragging its seam right therefore increases the layout x coordinate when it should decrease it. The same missing sign mirrors the measured positions of the roots used to place the handle.",
+   "size": "function",
+   "cause": "transform composition omits the individual CSS transform properties",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "An ancestor with no box (it renders no transform) still adds its reflection to the transform walk",
+   "where": "src/view-dom.ts:103 (linearTransform)",
+   "severity": "low",
+   "scenario": "A workspace is wrapped in a shared wrapper styled with display: contents and transform: scaleX(-1). The wrapper creates no box and applies no visual reflection, but the composed matrix gives the workspace a negative x scale. Its seams are placed and dragged in the wrong direction even though the rendered workspace is unreflected.",
+   "size": "function",
+   "cause": "composition uses transforms on ancestors without transformable boxes",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "A saved workspace size is not clamped when the frame narrows, so it keeps overflowing",
+   "where": "src/workspace.ts:208 (resolveSeam)",
+   "severity": "medium",
+   "scenario": "Use the README's flex row with a fixed-width sidebar and a flexible main area. Drag the sidebar to 320px, then narrow the row to 250px. Once main shrinks to zero, the measured sidebar is still 320px because its inline width cannot flex. The two root widths sum to 320px, so the saved width remains 320px and the sidebar keeps overflowing. The documented behavior holds the applied size to the available room and restores the saved width when space returns.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "design",
+   "cause": "the sum of the root boxes is treated as available space even when they overflow",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "When the seam range is impossible, the workspace applies a size below the root's floor",
+   "where": "src/workspace.ts:437 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "A sidebar has a saved width of 240px and a 200px floor. Its flexible neighbor has a 200px floor. Narrow the combined space to 320px. The seam correctly has no attainable range, but the result sets the sidebar to 120px, taking it below its own floor. The root layout should handle the infeasible range without issuing a size that violates that root's minimum.",
+   "size": "function",
+   "cause": "arrangement collapses the minimum to the impossible maximum",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "If one easing callback throws, the RAF driver stalls every turn",
+   "where": "src/turn-dom.ts:24 (driveWithRaf)",
+   "severity": "low",
+   "scenario": "A host starts two animated turns. One uses an easing callback that throws when its host-provided curve is unavailable. The frame clears its pending handle before calling tick, so the exception skips scheduling the next frame and strands the other turn along with the failed one. Starting a fresh turn is needed to wake the driver.",
+   "fix": [
+    "src/store/turn.ts"
+   ],
+   "size": "function",
+   "cause": "frame scheduling depends on all easing callbacks returning normally",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "resizeLocked counts a dock that no longer shares the sidebar edge, which freezes the remaining seam",
+   "where": "src/workspace.ts:120 (resizeLocked)",
+   "severity": "medium",
+   "scenario": "Declare horizontal seams from a sidebar to a main pane and a dock, both sizing the sidebar. At a responsive breakpoint move the resize-locked dock below the row so its measured rect no longer overlaps the sidebar vertically. The dock's seam disappears and stops imposing size limits, but its lock still removes the working sidebar-to-main seam and refuses drags on it. The remaining seam can resize the sidebar without resizing the dock.",
+   "size": "function",
+   "cause": "the resize lock group includes seams whose measured endpoints no longer share an edge",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1450,
- "reviewAt": "0eeeff528a217c14cd950529a49f0ef0c8e2fb3b",
+ "reviewAt": "901abb43d6c674b4184e196cc54da3bf32509563",
  "fixMoves": [
   {
    "run": 14,
@@ -1353,6 +1506,13 @@
    "after": 9,
    "from": "ae5146bb5d230424aa5087cf32a5926a2023b637",
    "to": "185a78fb9f948a4f7895a0141eeb9c0e0ef1fbd2",
+   "changed": true
+  },
+  {
+   "run": 109,
+   "after": 10,
+   "from": "0eeeff528a217c14cd950529a49f0ef0c8e2fb3b",
+   "to": "901abb43d6c674b4184e196cc54da3bf32509563",
    "changed": true
   }
  ],
@@ -1382,6 +1542,15 @@
    "after": 10,
    "from": "0eeeff528a217c14cd950529a49f0ef0c8e2fb3b",
    "to": "0eeeff528a217c14cd950529a49f0ef0c8e2fb3b",
+   "changed": false
+  },
+  {
+   "id": "D35",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 11,
+   "from": "901abb43d6c674b4184e196cc54da3bf32509563",
+   "to": "901abb43d6c674b4184e196cc54da3bf32509563",
    "changed": false
   }
  ]

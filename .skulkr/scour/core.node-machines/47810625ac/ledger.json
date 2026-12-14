@@ -47,6 +47,28 @@
    "at": "2026-12-14T01:45:27.951Z",
    "matcher": "claude-opus-5-5",
    "findings": 14
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.4397694,
+   "minutes": 2.8020833333333335,
+   "at": "2026-12-14T21:22:45.150Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.39086350000000003,
+   "minutes": 2.276383333333333,
+   "at": "2026-12-14T21:25:02.642Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -94,13 +116,17 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4,
+    5
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4,
+     5
     ]
    }
   },
@@ -270,13 +296,17 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4,
+    5
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4,
+     5
     ]
    },
    "fix": [
@@ -295,12 +325,14 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    3
+    3,
+    4
    ],
    "sources": {
     "codex": [
      1,
-     3
+     3,
+     4
     ]
    },
    "fix": [
@@ -484,9 +516,159 @@
      3
     ]
    }
+  },
+  {
+   "id": "D19",
+   "claim": "The LayoutNode type hides sizing hints that its adapter returns, so strategies cannot see them",
+   "where": "src/layout-types.ts:135 (LayoutNode)",
+   "severity": "low",
+   "scenario": "Create a child with hints.maxSize and hints.aspect, show it, and read it through getLayoutNodes. The adapter spreads both fields into hints, but the result type rejects access to either. A typed consumer of the exported projection cannot read the sizing values present in the returned object.",
+   "size": "line",
+   "cause": "projection type duplicates an outdated subset of NodeHints",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "The LayoutNode contract sends strategy authors to the wrong input shape",
+   "where": "src/layout-types.ts:127 (LayoutNode)",
+   "severity": "low",
+   "scenario": "Write a strategy for store-backed children and follow the type comment to use LayoutNode.isContainer or intrinsic meta. LayoutStrategy.layout supplies LayoutItem instead. A container child has no isContainer field in that input and item.meta reads placement state, so the proposed distinction cannot be made with that field and the metadata has a different meaning.",
+   "size": "line",
+   "cause": "public type comment describes a selector projection as strategy input",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Changing the declared grid row tracks re-asserts the column config and undoes a column seam drag",
+   "where": "src/reconcile.ts:117 (configPatch)",
+   "severity": "medium",
+   "scenario": "Declare a grid with both tracks.cols and tracks.rows, then drag a resizable column seam. dispatchGrid writes the new columns to the stored tracks object. If the next render changes only the declared row tracks, configPatch copies the entire declared tracks object and the store restores the pre-drag columns. The row update should preserve the column sizes the gesture set because the column declaration did not change.",
+   "size": "function",
+   "cause": "declaration diff treats both track axes as one replacement",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "The documented NodeHints.order layout hint never reaches a strategy",
+   "where": "src/node.ts:88 (NodeHints.order)",
+   "severity": "low",
+   "scenario": "Give two children different hints.order values in createNode and lay them out using runStrategyForContainer or ContainerHost. Both paths project the children through nodeToLayoutItem, which drops order, and LayoutItem.hints has no field for it. Even a custom strategy that wants to honor the documented layout preference receives neither value.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "order exists only on the node hints declaration and selector projection",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Config comparison treats configs that differ only in Date values inside custom strategy options as equal, so the updates are dropped",
+   "where": "src/same-config.ts:11 (sameConfig)",
+   "severity": "medium",
+   "scenario": "A custom timeline strategy uses a `Date` option for its visible start. Changing a Zone's `config.start` from a Monday to the following Monday compares two objects with zero enumerable own keys, so reconciliation skips the write and the strategy keeps the old week. The same comparison suppresses the change through `store.updateContainerConfig`.",
+   "size": "function",
+   "cause": "enumerable-key comparison treats value objects as ordinary records",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "A directional move can carry a pane into a parent that its visible position never pointed to",
+   "where": "src/move.ts:51 (resolveMove)",
+   "severity": "medium",
+   "scenario": "With `new Store({ throttle: { notifyMs: 1000 } })`, display siblings `a` and `b` with `b` to the right of `a`. Move `b` imperatively to a different container below the row. Before the next publish, press Shift+Right on `a`. Navigation chooses the still-displayed rectangle for `b` in the row, but the plan uses `b`'s new truth parent and reparents `a` into the container below. The gesture should defer while the destination's displayed parent and live parent disagree.",
+   "size": "function",
+   "cause": "published navigation target combined with its unpublished membership",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
- "lines": 1470
+ "lines": 1470,
+ "reviewAt": "2569f1d7203af09d6a0d9bfb7d3aecc114f455d4",
+ "fixMoves": [
+  {
+   "run": 24,
+   "after": 3,
+   "from": "47810625ac05fef20515efa92473d53c0495aa56",
+   "to": "92d5274ac64ef41eb214c8ba7fb8d2c4178b8faf",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D2",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 5,
+   "from": "92d5274ac64ef41eb214c8ba7fb8d2c4178b8faf",
+   "to": "92d5274ac64ef41eb214c8ba7fb8d2c4178b8faf",
+   "changed": false
+  },
+  {
+   "id": "D9",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "92d5274ac64ef41eb214c8ba7fb8d2c4178b8faf",
+   "to": "2569f1d7203af09d6a0d9bfb7d3aecc114f455d4",
+   "changed": true
+  }
+ ]
 }

@@ -4,8 +4,8 @@ Repeated blind reviews of the area `core.view-workspace` (7 files, 1450 lines) a
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.29, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.11. `skulkr scour report core.view-workspace` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.30, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.09. `skulkr scour report core.view-workspace` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -25,6 +25,7 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   8 | codex  |        5 |   1 |       45 |  20 |   9 |       64.4 |   19.4 |    19.3% | $0.41 |    $0.07 |     1.5 |
 |   9 | codex  |        7 |   2 |       47 |  21 |   7 |       75.0 |   28.0 |    19.6% | $0.45 |    $0.08 |     1.8 |
 |  10 | codex  |        8 |   3 |       50 |  23 |   7 |       84.0 |   34.0 |    20.1% | $0.30 |    $0.08 |     1.5 |
+|  11 | codex  |        8 |   7 |       57 |  30 |   7 |      115.4 |   58.4 |    24.9% | $0.37 |    $0.07 |     2.1 |
 
 ## Estimates
 
@@ -34,7 +35,7 @@ the same things every time. Chapman between two sources is better while they fin
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
 | codex       | Chao2     |         1 |        8 |          – |      – |        – |       – |
-| all sources | Chao2     |        10 |       50 |       10.0 |   34.0 |    20.1% |       – |
+| all sources | Chao2     |        11 |       57 |       11.0 |   58.4 |    24.9% |       – |
 
 ## Defects
 
@@ -76,7 +77,7 @@ Each source's column counts the occasions that found the defect.
 | D32 | Hiding one of several neighbors releases a workspace width that a visible root still shares                                                  | src/workspace.ts:313 (arrangeWorkspace)                                                |     5 |     2 | medium   |
 | D33 | An impossible resize range (min above max) makes the workspace reapply the full saved size                                                   | src/workspace.ts:165 (resolveSeam), src/workspace.ts:318 (arrangeWorkspace)            |     5 |     1 | medium   |
 | D34 | A border on a container offsets grid drop coordinates                                                                                        | src/view-dom.ts:67 (layoutPointIn)                                                     |     5 |     2 | medium   |
-| D35 | Seams on different axes can get the same ID, so a seam dispatch reaches the wrong seam                                                       | src/workspace.ts:81 (seamId), src/workspace.ts:353 (dispatchWorkspaceSeam)             |     6 |     4 | medium   |
+| D35 | Seams on different axes can get the same ID, so a seam dispatch reaches the wrong seam                                                       | src/workspace.ts:81 (seamId), src/workspace.ts:353 (dispatchWorkspaceSeam)             |     6 |     5 | medium   |
 | D36 | A root that is mounted but not yet shown can be zoomed over the visible roots                                                                | src/workspace.ts:253 (zoomedOf)                                                        |     6 |     1 | medium   |
 | D37 | Dragging a seam shared with another root can indirectly resize a resize-locked root                                                          | src/workspace.ts:111 (resizeLocked), src/workspace.ts:353 (dispatchWorkspaceSeam)      |     6 |     1 | medium   |
 | D38 | An idle store schedules an animation frame as soon as its turn driver is attached                                                            | src/turn-dom.ts:33 (driveWithRaf)                                                      |     7 |     1 | low      |
@@ -92,3 +93,10 @@ Each source's column counts the occasions that found the defect.
 | D48 | Focus geometry for a rotated element drops the host's CSS zoom, so focus bounds come out at the wrong scale                                  | src/view-dom.ts:107 (elementTransform)                                                 |    10 |     1 | medium   |
 | D49 | Focus bounds for a reflected box are computed from a rounded layout origin, so they are offset by a fraction of a pixel                      | src/view-dom.ts:119 (elementTransform)                                                 |    10 |     1 | low      |
 | D50 | The transform walk stops at a shadow root, so transforms on ancestors above it are missed when mapping focus geometry and reflected pointers | src/view-dom.ts:89 (linearTransform)                                                   |    10 |     1 | medium   |
+| D51 | In a renderer with Node integration, browser trace overrides (localStorage) are ignored                                                      | src/trace.ts:107 (readInitialConfig)                                                   |    11 |     1 | low      |
+| D52 | Reflections set with the individual CSS scale property are not read, so the workspace drag mapping is reversed                               | src/view-dom.ts:103 (linearTransform)                                                  |    11 |     1 | medium   |
+| D53 | An ancestor with no box (it renders no transform) still adds its reflection to the transform walk                                            | src/view-dom.ts:103 (linearTransform)                                                  |    11 |     1 | low      |
+| D54 | A saved workspace size is not clamped when the frame narrows, so it keeps overflowing                                                        | src/workspace.ts:208 (resolveSeam)                                                     |    11 |     1 | medium   |
+| D55 | When the seam range is impossible, the workspace applies a size below the root's floor                                                       | src/workspace.ts:437 (arrangeWorkspace)                                                |    11 |     1 | medium   |
+| D56 | If one easing callback throws, the RAF driver stalls every turn                                                                              | src/turn-dom.ts:24 (driveWithRaf)                                                      |    11 |     1 | low      |
+| D57 | resizeLocked counts a dock that no longer shares the sidebar edge, which freezes the remaining seam                                          | src/workspace.ts:120 (resizeLocked)                                                    |    11 |     1 | medium   |
