@@ -25,6 +25,26 @@ function seeded(): { s: Store; z: NodeId; a: NodeId; b: NodeId; c: NodeId } {
 const order = (s: Store, parent: NodeId) => s.getContainerView(parent)?.childOrder ?? [];
 
 describe('Store.splitInto', () => {
+  it('puts a pinned descendant on the requested ending edge', () => {
+    const { s, z, a, b } = seeded();
+    const group = id('group');
+    const wrapper = id('split');
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: z,
+        container: { strategyId: 'strip', config: {}, allowsPinning: true },
+      }),
+    );
+    s.moveNodes([a, b], group);
+    s.setPinned(a, 0);
+
+    s.splitInto(a, group, { id: wrapper, axis: 'x', edge: 'end' });
+
+    expect(order(s, wrapper)).toEqual([group, a]);
+    expect(order(s, group)).toEqual([b]);
+    expect(s.getPinnedIndex(a)).toBeNull();
+  });
   it('keeps the active tab and zoom chosen by a departure listener', () => {
     const { s, a, b, c } = seeded();
     const stack = id('stack');

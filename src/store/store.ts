@@ -551,7 +551,7 @@ export class Store {
 
   /**
    * Publish every pending change synchronously, bypassing `notifyMs`,
-   * dwell, and stagger alike. During a move or unregister, a flush requested
+   * dwell, and stagger alike. During a structural change, a flush requested
    * by a synchronous observer waits until the enclosing structural change
    * finishes. Otherwise subscribers are notified before this returns.
    *
