@@ -44,6 +44,39 @@
    "at": "2026-12-14T13:46:25.955Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.496927,
+   "minutes": 3.04745,
+   "at": "2026-12-14T20:32:45.690Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.4295125,
+   "minutes": 2.2323,
+   "at": "2026-12-14T20:35:00.021Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.44318450000000004,
+   "minutes": 2.31265,
+   "at": "2026-12-14T20:38:28.752Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -430,8 +463,14 @@
    "size": "design",
    "cause": "flat config field collision replaces the inner validator",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   },
    "carried": {
     "area": "layout.column-desktop",
     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
@@ -439,7 +478,8 @@
     "sightings": [
      4
     ]
-   }
+   },
+   "firstOccasion": 4
   },
   {
    "id": "D18",
@@ -674,18 +714,24 @@
    "severity": "medium",
    "scenario": "With clamp set to `all`, a move-locked window stored at x=400 can be displayed at x=300 after its viewport shrinks. Dragging its south edge writes x=300 to placement despite changing only height. When the viewport grows again, the window stays at x=300 instead of recovering its locked x=400.",
    "fix": [
-    "src/layout/desktop/dispatch.ts"
+    "src/layout/desktop/dispatch.ts",
+    "src/layout/desktop/resize.ts",
+    "src/layout/desktop/place.ts"
    ],
-   "size": "function",
+   "size": "design",
    "cause": "clamp compensation bypasses the move lock",
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2
+    2,
+    4,
+    5
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     4,
+     5
     ]
    }
   },
@@ -857,6 +903,285 @@
      5
     ]
    }
+  },
+  {
+   "id": "D36",
+   "claim": "Depth toggle skips minimized windows that are visibly shaded",
+   "where": "src/layout/desktop/dispatch.ts:105 (dispatchDesktop)",
+   "severity": "medium",
+   "scenario": "Configure a desktop with an icon strip capped at one item, fill its slot with an explicit icon, and minimize a window with a depth control. The window falls back to a visible shade with a depth button. Clicking that button does nothing because the depth handler still counts it as an icon. A visible peer's depth toggle also ignores the shade when choosing the front or back of its layer.",
+   "fix": [
+    "src/layout/desktop/layout.ts",
+    "src/layout/desktop/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "depth dispatch uses provisional layer membership",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "A narrow window can lose its only enabled resize handle",
+   "where": "src/layout/desktop/resize.ts:86 (edgeRect)",
+   "severity": "medium",
+   "scenario": "Configure a 20px-wide, 40px-tall window with resizable set to ['n'] and edgeSize set to 6. Its top edge reserves 10px at each end for corners, leaving no north handle, although neither corner is enabled. The configured north resize has no hit target at all.",
+   "size": "function",
+   "cause": "straight edges reserve space for absent corners",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Corner-only resize policies leave keyboard users unable to resize",
+   "where": "src/layout/desktop/resize.ts:138 (resizeAffordances)",
+   "severity": "medium",
+   "scenario": "Set resizable to ['se'] on a window large enough for its corner. The only emitted handle has kind resize-xy and carries neither bounds nor travel. The shared renderer gives it no tab stop even when affordance tab stops are enabled, and its key handler needs one of those fields to generate arrow-key drags.",
+   "size": "line",
+   "cause": "two-axis handles omit keyboard travel",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Mirrored diagonal resize handles show the cursor for the opposite diagonal",
+   "where": "src/layout/desktop/mirror.ts:50 (flipAffordance)",
+   "severity": "low",
+   "scenario": "Use an icon strategy that emits a northwest resize affordance with cursor 'nwse-resize', then set the desktop's iconFrom to 'top-right'. The handle appears at the northeast corner and the wrapper reflects its horizontal drag delta, but the cursor still indicates the northwest–southeast diagonal. A bottom-left mirror has the same mismatch.",
+   "size": "line",
+   "cause": "mirroring leaves directional cursors unchanged",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Icon previews forward the desktop's item index into the filtered icon item list",
+   "where": "src/layout/desktop/layout.ts:57 (desktopGeometry)",
+   "severity": "low",
+   "scenario": "Start with desktop children [window, icon A], then preview inserting icon B at desktop index 2. An inner strategy that uses the typed preview.insertIndex to mark its insertion position receives items [A, B] with index 2. It can mark a slot after B or index past the list. B actually occupies inner index 1, which is what the forwarded getDropPreview path computes.",
+   "size": "function",
+   "cause": "preview index remains in desktop child order",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "The public DesktopConfig type rejects the documented nested icon options",
+   "where": "src/layout/desktop/config.ts:20 (DesktopConfig)",
+   "severity": "low",
+   "scenario": "Annotate a config literal for desktopStrategy(shelfStrategy) as DesktopConfig, or validate it with satisfies DesktopConfig. The documented nested value inner: { gap: 4, padding: 4 } fails excess-property checking even though the desktop reads it and its strategy config schema accepts it.",
+   "size": "design",
+   "cause": "nested options absent from the exported interface",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Dragging on one axis overwrites the saved coordinate on the other axis",
+   "where": "src/layout/desktop/dispatch.ts:164 (dispatchDesktop)",
+   "severity": "medium",
+   "scenario": "Give a 100px-tall window drag: 'x', clamp: 'all', and saved y=350, then shrink the viewport to 300px tall. The window shows at y=200. Drag horizontally and then enlarge the viewport to 500px. The window stays at y=200 because the horizontal drag saved the displayed y. Its saved y=350 should survive a horizontal-only gesture.",
+   "size": "function",
+   "cause": "axis restriction filters deltas but writes both coordinates",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A scoped depth button raises its window before deciding which way to toggle, so the toggle direction is decided wrongly",
+   "where": "src/layout/desktop/layout.ts:107 (composeDesktop)",
+   "severity": "medium",
+   "scenario": "Wrap one desktop in another, make two explicit icons into inner windows with depth controls, and set raise to 'click' on the parent. Clicking the back window's visible depth button should bring it forward. Its scoped id starts with 'inner:', so the click renderer raises it first, then inner depth dispatch sees it at the front and sends it to the back.",
+   "fix": [
+    "src/react/affordances.tsx",
+    "src/layout/forward.ts"
+   ],
+   "size": "function",
+   "cause": "click behavior recognizes a raw id prefix that wrapper scoping changes",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A window with no rendered rectangle can block a depth toggle on a visible window",
+   "where": "src/layout/desktop/dispatch.ts:118 (dispatchDesktop)",
+   "severity": "medium",
+   "scenario": "Put same-layer windows A and B on screen and append C without a usable size. B is the visible front window. Clicking B's depth button treats C as front and moves B after C, leaving B visibly in front of A instead of sending it behind A.",
+   "size": "function",
+   "cause": "depth peers include windows excluded by placement",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "The depth control treats a window's move lock as if it were a stacking lock",
+   "where": "src/layout/desktop/dispatch.ts:114 (dispatchDesktop)",
+   "severity": "medium",
+   "scenario": "Give a positioned window lock.move and a depth control, with a peer in the same layer. Clicking depth leaves the window's rank unchanged, even though store.raise can change that rank and the desktop contract says lock.move holds position while pinning holds the stack slot.",
+   "fix": [
+    "src/store/focus/focus.ts",
+    "src/store/store.ts"
+   ],
+   "size": "function",
+   "cause": "a stacking operation uses the movement permission and reorder path",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "A single shaded-fallback window makes desktop layout quadratic in the number of open windows",
+   "where": "src/layout/desktop/layout.ts:76 (desktopGeometry)",
+   "severity": "low",
+   "scenario": "Fill a capped icon grid, then minimize one more window. From then on each layout scans the windows array separately for almost every open window while merging the shade back into item order. Moving or resizing windows repeats those scans. The merge can preserve the same ordering with one membership lookup per item.",
+   "size": "line",
+   "cause": "array membership scan inside an item filter",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "The front window cannot be sent behind a pinned peer even when a free slot exists",
+   "where": "src/layout/desktop/dispatch.ts:122 (dispatchDesktop)",
+   "severity": "medium",
+   "scenario": "Child order is [utility, B, A], with utility in the top layer, B pinned at index 1, and A frontmost in the normal layer. Clicking A's depth control requests index 1. The pin resolver searches forward from there and leaves A at index 2. Moving A to index 0 would send it behind B while keeping B pinned and the utility above both.",
+   "size": "function",
+   "cause": "back target uses a held slot with forward-biased pin resolution",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Resizing on one axis erases the window's saved position on the other axis",
+   "where": "src/layout/desktop/dispatch.ts:76 (resizeWindow)",
+   "severity": "medium",
+   "scenario": "Open a 100×100 window saved at (30, 400) in a 300×300 desktop with clamp: 'all'. It displays at (30, 200). Shrink it 20px from the east edge. The resize writes y: 200 even though the vertical extent and displayed vertical position did not change. Enlarging the desktop to 600px tall then leaves the window at y: 200 instead of recovering its saved y: 400.",
+   "size": "function",
+   "cause": "resize commits both clamped coordinates when either axis changes",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -912,13 +1237,20 @@
   "lines": 1642
  },
  "lines": 952,
- "reviewAt": "5860a6127cbbf80470be5cf83d24db35027ad8b8",
+ "reviewAt": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
  "fixMoves": [
   {
    "run": 47,
    "after": 3,
    "from": "77edb81fc61138432414a376b43f93d82123aabf",
    "to": "5860a6127cbbf80470be5cf83d24db35027ad8b8",
+   "changed": true
+  },
+  {
+   "run": 77,
+   "after": 3,
+   "from": "5860a6127cbbf80470be5cf83d24db35027ad8b8",
+   "to": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
    "changed": true
   }
  ]

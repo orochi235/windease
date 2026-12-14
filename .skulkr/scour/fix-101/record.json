@@ -1,0 +1,215 @@
+{
+ "run": 101,
+ "areas": [
+  {
+   "area": "layout.desktop",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 13,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f57ce1ddfb62b559c67d5a66f04442f10184363a",
+     "defects": [
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts",
+        "src/layout/desktop/strategy.ts"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/layout.ts"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/resize.ts"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/resize.ts"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/config.ts"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts",
+        "src/store/store.ts"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx",
+        "src/layout/forward.ts"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/mirror.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] (scour): fixed 3b18ec94a6 (guided)",
+       "sha": "3b18ec94a6"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] (scour): fixed 3b18ec94a6 (guided)",
+       "sha": "3b18ec94a6"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] (scour): fixed 3b18ec94a6 (guided)",
+       "sha": "3b18ec94a6"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] (scour): fixed 3b18ec94a6 (guided)",
+       "sha": "3b18ec94a6"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] (scour): fixed 3b18ec94a6 (guided)",
+       "sha": "3b18ec94a6"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] (scour): fixed 3b18ec94a6 (guided)",
+       "sha": "3b18ec94a6"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] (scour): fixed 3b18ec94a6 (guided)",
+       "sha": "3b18ec94a6"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] (scour): fixed 3b18ec94a6 (guided)",
+       "sha": "3b18ec94a6"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] (scour): fixed 3b18ec94a6 (guided)",
+       "sha": "3b18ec94a6"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] (scour): fixed 3b18ec94a6 (guided)",
+       "sha": "3b18ec94a6"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] (scour): fixed 3b18ec94a6 (guided)",
+       "sha": "3b18ec94a6"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] (scour): fixed 3b18ec94a6 (guided)",
+       "sha": "3b18ec94a6"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] (scour): fixed 3b18ec94a6 (guided)",
+       "sha": "3b18ec94a6"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour101-layout.desktop-b1",
+     "verify": {
+      "ok": true,
+      "files": 13,
+      "testFiles": {
+       "failed": 0,
+       "passed": 128,
+       "total": 128
+      },
+      "tip": "3b18ec94a69ed39ab5440bc912a1ae6e5e83e2be"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 5.207116666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "f57ce1ddfb62b559c67d5a66f04442f10184363a",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:39:03.035Z"
+}
