@@ -1,0 +1,84 @@
+{
+ "run": 102,
+ "areas": [
+  {
+   "area": "layout.strip",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 3,
+   "batches": [
+    {
+     "n": 1,
+     "on": "56c87e1de73a0184f04f11a93c81706856ee9d56",
+     "defects": [
+      {
+       "id": "D63",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/travel.ts",
+        "src/layout/strip/layout.ts"
+       ]
+      },
+      {
+       "id": "D64",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/placed.ts",
+        "src/layout/strip/drag/stored.ts"
+       ]
+      },
+      {
+       "id": "D65",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/placed.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D63",
+       "verdict": "fixed",
+       "line": "[D63] (scour): fixed 4a37fe0a8a (guided)",
+       "sha": "4a37fe0a8a"
+      },
+      {
+       "id": "D64",
+       "verdict": "fixed",
+       "line": "[D64] (scour): fixed 4a37fe0a8a (guided)",
+       "sha": "4a37fe0a8a"
+      },
+      {
+       "id": "D65",
+       "verdict": "fixed",
+       "line": "[D65] (scour): fixed 4a37fe0a8a (guided)",
+       "sha": "4a37fe0a8a"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour102-layout.strip-b1",
+     "verify": {
+      "ok": true,
+      "files": 3,
+      "testFiles": {
+       "failed": 0,
+       "passed": 152,
+       "total": 152
+      },
+      "tip": "4a37fe0a8abbf856af4b0f0576aae5f9192af7e7"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 2.2438666666666665,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "56c87e1de73a0184f04f11a93c81706856ee9d56",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T20:40:31.330Z"
+}
