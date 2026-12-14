@@ -1,0 +1,160 @@
+{
+ "run": 68,
+ "areas": [
+  {
+   "area": "react.presets-hooks",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 9,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f272f9dce957b1c921482cb8a6c93bd787f3e76a",
+     "defects": [
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D55",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/guide/10-06-hot-paths.stories.mdx"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/react/presets.tsx"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "src/react/styles.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] (scour): fixed 7a6290183e (guided)",
+       "sha": "7a6290183e"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] (scour): fixed 7a6290183e (guided)",
+       "sha": "7a6290183e"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] (scour): fixed 7a6290183e (guided)",
+       "sha": "7a6290183e"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] (scour): fixed 7a6290183e (guided)",
+       "sha": "7a6290183e"
+      },
+      {
+       "id": "D55",
+       "verdict": "fixed",
+       "line": "[D55] (scour): fixed 7a6290183e (guided)",
+       "sha": "7a6290183e"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] (scour): fixed 7a6290183e (guided)",
+       "sha": "7a6290183e"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] (scour): fixed 7a6290183e (guided)",
+       "sha": "7a6290183e"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] (scour): fixed 7a6290183e (guided)",
+       "sha": "7a6290183e"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] (scour): fixed 7a6290183e (guided)",
+       "sha": "7a6290183e"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour68-react.presets-hooks-b1",
+     "verify": {
+      "ok": true,
+      "files": 17,
+      "testFiles": {
+       "failed": 0,
+       "passed": 128,
+       "total": 128
+      },
+      "tip": "f37a94142ce74480e781884503e42845d3c2417d"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 13.57065,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "f272f9dce957b1c921482cb8a6c93bd787f3e76a",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T19:39:32.978Z"
+}
