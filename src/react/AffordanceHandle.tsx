@@ -63,6 +63,7 @@ export function AffordanceHandle({
   writePlacement,
 }: AffordanceHandleProps) {
   const last = useRef<{ x: number; y: number } | null>(null);
+  const grabOffset = useRef({ x: 0, y: 0 });
   // Screen pixels per layout pixel, read once per gesture: a view that zooms
   // mid-drag is not something a pointer delta can be reconciled against.
   const scale = useRef<AxisScale>({ x: 1, y: 1 });
@@ -132,6 +133,12 @@ export function AffordanceHandle({
     (e: ReactPointerEvent<HTMLDivElement>) => {
       last.current = { x: e.clientX, y: e.clientY };
       scale.current = elementScale(e.currentTarget);
+      const box = e.currentTarget.getBoundingClientRect();
+      grabOffset.current = toLocalPoint(
+        { x: e.clientX, y: e.clientY },
+        { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+        scale.current,
+      );
       raiseOnPress(store, affordance);
       gesture.cancel('pressed again');
       gesture.begin();
@@ -170,7 +177,16 @@ export function AffordanceHandle({
         x: affordance.rect.x - padXRef.current + within.x,
         y: affordance.rect.y - padYRef.current + within.y,
       };
-      dispatch({ affordanceId: affordance.id, kind: 'drag', payload: { dx, dy, point } });
+      dispatch({
+        affordanceId: affordance.id,
+        kind: 'drag',
+        payload: {
+          dx,
+          dy,
+          point,
+          ...(affordance.bounds?.step !== undefined ? { grabOffset: grabOffset.current } : {}),
+        },
+      });
       advanceBury(affordance.bounds?.orientation === 'vertical' ? dy : dx);
     },
     [dispatch, affordance.id, affordance.rect.x, affordance.rect.y, affordance.bounds, advanceBury],

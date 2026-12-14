@@ -436,7 +436,15 @@ export interface LayoutEvent {
    * `point` and resolve against it, which is also self-correcting rather than
    * drift-prone.
    */
-  payload: { dx?: number; dy?: number; point?: { x: number; y: number } };
+  payload: {
+    dx?: number;
+    dy?: number;
+    point?: { x: number; y: number };
+    /** Offset from the affordance's center at the initial grab. */
+    grabOffset?: { x: number; y: number };
+  };
+  /** Pointer supplied to the last layout, when pointer-driven layout is enabled. */
+  layoutPointer?: { x: number; y: number };
 }
 
 /**

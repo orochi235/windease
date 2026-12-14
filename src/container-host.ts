@@ -700,7 +700,8 @@ export class ContainerHost {
    * Feed a strategy event (e.g. a gutter drag delta) into the container's
    * `reduce()` and persist the result. No-op when a lock forbids it.
    */
-  dispatchAffordance(event: LayoutEvent): void {
+  dispatchAffordance(input: LayoutEvent): void {
+    const event = this.#pointer ? { ...input, layoutPointer: this.#pointer } : input;
     const container = this.#store.getNode(this.#parentId)?.container;
     const viewport = this.#viewport;
     if (!container || !viewport) return;
@@ -719,6 +720,7 @@ export class ContainerHost {
           ? strategy.initialState(items, (container.config ?? {}) as Record<string, unknown>)
           : undefined)) as never,
       options: (container.config ?? {}) as Record<string, unknown>,
+      ...(this.#pointer ? { pointer: this.#pointer } : {}),
     });
     const aff = lastLayout.affordances.find((a) => a.id === event.affordanceId);
     if (affectsResizeLocked(this.#store, aff?.affects)) {

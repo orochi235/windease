@@ -8,6 +8,14 @@ section below.
 
 ## Unreleased
 
+### Strip fixes
+
+- Stepped strips distribute rounding within pane limits and keep a seam's
+  grab offset. Overlap mode spends the configured gaps before overlapping
+  panes and reports the full protruding extent.
+- Strip layouts keep turned panes within their slots and leave reveal
+  handles reachable in narrow, empty rows.
+
 ### Layout fixes
 
 - Paged layouts preserve child order across flowed pages, keep assigned drop

@@ -29,6 +29,12 @@ const steps = (r: ReturnType<typeof run>) => {
 };
 
 describe('strip overflowMode: overlap', () => {
+  it('spends the gap before letting panes overlap', () => {
+    const result = run(hand(2, 245), { gap: 20 });
+    expect(xs(result)).toEqual([0, 255]);
+    expect(result.overflow).toBeUndefined();
+  });
+
   it('leaves a row that fits exactly as it was', () => {
     const fits = run(hand(4), { gap: 0 });
     const plain = run(hand(4), { gap: 0, overflowMode: undefined });

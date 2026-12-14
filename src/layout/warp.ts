@@ -498,14 +498,19 @@ function invertPoint(passes: Pass[], point: Point, args: PassArgs): Point {
  * its units being the strategy's own.
  */
 function invertEvent(passes: Pass[], event: LayoutEvent, args: PassArgs): LayoutEvent {
-  const { point, dx, dy } = event.payload;
+  const { point, dx, dy, grabOffset } = event.payload;
   if (!point) return event;
-  // A drag's own point is where the pointer is, and it is the only pointer a
-  // gesture context carries — `swell` fixes the cursor, so reading it here is
-  // exact rather than an approximation.
-  const at: PassArgs = { ...args, pointer: args.pointer ?? point };
+  const at: PassArgs = { ...args, pointer: args.pointer ?? event.layoutPointer };
   const to = invertPoint(passes, point, at);
   const payload: LayoutEvent['payload'] = { point: to };
+  if (grabOffset) {
+    const center = invertPoint(
+      passes,
+      { x: point.x - grabOffset.x, y: point.y - grabOffset.y },
+      at,
+    );
+    payload.grabOffset = { x: to.x - center.x, y: to.y - center.y };
+  }
   if (dx !== undefined || dy !== undefined) {
     const from = invertPoint(passes, { x: point.x - (dx ?? 0), y: point.y - (dy ?? 0) }, at);
     if (dx !== undefined) payload.dx = to.x - from.x;
