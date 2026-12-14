@@ -130,7 +130,7 @@ function wrapSlot(
   operation: string,
   opts: MutateOptions,
 ) {
-  const { source, onto, sourceParentId, parentId, parent, ontoPlacement } = targets;
+  const { source, onto, sourceParentId, parentId, parent } = targets;
   const originalOrder = assertWrapAllowed(
     c,
     source.id,
@@ -142,13 +142,17 @@ function wrapSlot(
     operation,
     opts,
   );
-  const placement = { ...ontoPlacement };
+  return captureWrapSlot(c, targets, originalOrder);
+}
+
+function captureWrapSlot(c: StoreCore, targets: WrapTargets, originalOrder: readonly NodeId[]) {
+  const placement = { ...targets.ontoPlacement };
   delete placement.pinned;
   return {
     originalOrder,
-    at: originalOrder.indexOf(onto.id),
+    at: originalOrder.indexOf(targets.onto.id),
     placement,
-    pinned: getPinnedIndex(c, onto.id),
+    pinned: getPinnedIndex(c, targets.onto.id),
   };
 }
 
@@ -243,36 +247,57 @@ export function stackNodes(
   );
 }
 
+type SplitWrapOptions = {
+  id: NodeId;
+  axis: 'x' | 'y';
+  edge: 'start' | 'end';
+  config?: Record<string, unknown>;
+  strict?: SplitStrict;
+} & MutateOptions;
+
+function splitPlan(
+  c: StoreCore,
+  sourceId: NodeId,
+  ontoId: NodeId,
+  opts: SplitWrapOptions,
+  t: WrapTargets,
+) {
+  const { parentId } = t;
+  const store = c.store;
+
+  const originalOrder = assertWrapAllowed(
+    c,
+    sourceId,
+    t.sourceParentId,
+    ontoId,
+    parentId,
+    t.parent,
+    opts.id,
+    'splitInto',
+    opts,
+  );
+  for (const n of [t.source, t.onto]) {
+    const p = n.membership?.placement ?? {};
+    if ('size' in p || 'share' in p) assertUnlocked(c, n.id, 'resize', 'splitInto', opts);
+  }
+  if (opts.strict) {
+    assertSplitIntoFits(store, sourceId, ontoId, opts.axis, opts.config, opts.strict);
+  }
+  return captureWrapSlot(c, t, originalOrder);
+}
+
 export function splitInto(
   c: StoreCore,
   sourceId: NodeId,
   ontoId: NodeId,
-  opts: {
-    id: NodeId;
-    axis: 'x' | 'y';
-    edge: 'start' | 'end';
-    config?: Record<string, unknown>;
-    strict?: SplitStrict;
-  } & MutateOptions,
+  opts: SplitWrapOptions,
 ): void {
   const operation = 'splitInto';
   assertStructuralChange(c, operation);
   const t = wrapTargets(c, sourceId, ontoId, operation);
   const { parentId } = t;
   const store = c.store;
-
-  const checkSplit = (targets: WrapTargets) => {
-    const slot = wrapSlot(c, targets, opts.id, operation, opts);
-    for (const n of [targets.source, targets.onto]) {
-      const p = n.membership?.placement ?? {};
-      if ('size' in p || 'share' in p) assertUnlocked(c, n.id, 'resize', operation, opts);
-    }
-    if (opts.strict) {
-      assertSplitIntoFits(store, sourceId, ontoId, opts.axis, opts.config, opts.strict);
-    }
-    return slot;
-  };
-  checkSplit(t);
+  splitPlan(c, sourceId, ontoId, opts, t);
   const force = { force: true };
   const fill = { ...force, [FILL_NEW_WRAPPER]: opts.id };
 
@@ -280,7 +305,7 @@ export function splitInto(
     () =>
       runStructuralChange(c, operation, () => {
         const live = liveWrapTargets(c, t, operation);
-        const { at, originalOrder, pinned, placement } = checkSplit(live);
+        const { at, originalOrder, pinned, placement } = splitPlan(c, sourceId, ontoId, opts, live);
         store.registerNode(
           createNode({
             id: opts.id,
