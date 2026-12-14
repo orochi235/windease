@@ -12,6 +12,7 @@ import {
 import { TypedEmitter } from './events.js';
 import type { NavigationPolicy } from './focus/resolve.js';
 import { chooseSuccessor, isFocusable, isWithin, type SuccessorPolicy } from './focus/successor.js';
+import { REGISTER_SNAPSHOT_NODE } from './internal-snapshot-registration.js';
 import { destroyBlockedBy, type LockAxis, type LockSet, resolveLock } from './lock.js';
 import type { ContainerCap, FocusCap, MembershipCap, Node, NodeHints, NodeId } from './node.js';
 import { placeRespectingPins, placeRunRespectingPins } from './pinning.js';
@@ -38,9 +39,6 @@ export const STACK_STRATEGY_ID = 'stack';
  * different one would disagree with the layout the drop produces.
  */
 export const SPLIT_STRATEGY_ID = 'strip';
-
-/** Internal registration for snapshot nodes visited in their serialized order. */
-export const REGISTER_SNAPSHOT_NODE = Symbol('registerSnapshotNode');
 
 /**
  * Every event the store emits, as name → payload. Subscribe with `store.events.on`.
