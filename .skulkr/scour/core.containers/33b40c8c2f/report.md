@@ -1,0 +1,65 @@
+# core.containers: saturation
+
+Repeated blind reviews of the area `core.containers` (6 files, 1380 lines) at the frozen commit
+`33b40c8c2f`, with no fixes between them, from `codex`.
+Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
+defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
+finds something new falls under 20%, the next defect would cost over $0.46, or 40 occasions have run.
+Stopped: fewer than 1 defect per thousand lines estimated unseen (0.99). The next defect should cost about $0.53. `skulkr scour report core.containers` rewrites this file from the ledger.
+
+## Yield by occasion
+
+The estimates on each row are Chao2 over every occasion up to it. "Unseen" is the estimated number of defects no
+occasion has found; "next-new" is the chance the next occasion's finding is one of them. "$/defect" is what every
+occasion up to the row has cost, divided by the distinct defects found so far.
+
+|   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
+|----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
+|   1 | codex  |       18 |  18 |       18 |  18 |   0 |          – |      – |        – | $0.39 |    $0.02 |     2.1 |
+|   2 | codex  |       16 |   6 |       24 |  14 |  10 |       28.9 |    4.9 |    17.0% | $0.46 |    $0.04 |     2.3 |
+|   3 | codex  |       24 |   4 |       28 |   7 |  12 |       29.4 |    1.4 |     4.4% | $0.51 |    $0.05 |     2.4 |
+
+## Estimates
+
+Chao2 over one source is a floor for what that reviewer can find: its reviews resemble each other, so it misses
+the same things every time. Chapman between two sources is better while they find different kinds of defect.
+
+| over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
+|-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
+| codex       | Chao2     |         3 |       28 |       29.4 |    1.4 |     4.4% |       – |
+| all sources | Chao2     |         3 |       28 |        3.0 |    1.4 |     4.4% |       – |
+
+## Defects
+
+Each source's column counts the occasions that found the defect.
+
+| id  | defect                                                                                     | where                                          | first | codex | severity |
+|-----|--------------------------------------------------------------------------------------------|------------------------------------------------|------:|------:|----------|
+| D1  | A registered child that has never been shown prevents its container from collapsing        | src/collapse.ts:48 (isEmptyContainer)          |     1 |     3 | medium   |
+| D2  | A close request can be emitted twice for a pane hidden by the first request                | src/close.ts:15 (requestClose)                 |     1 |     1 | medium   |
+| D3  | createNode silently accepts and discards placement on a root                               | src/constructors.ts:32 (CreateNodeInput)       |     1 |     3 | low      |
+| D4  | A resize of a pinned controlled pane throws after writing the proposed size                | src/container-host.ts:654 (#divertControlled)  |     1 |     3 | high     |
+| D5  | Throttling lets controlled resize writes escape without a callback                         | src/container-host.ts:649 (#divertControlled)  |     1 |     2 | medium   |
+| D6  | The controlled placement callback can run before sibling proposals have been restored      | src/container-host.ts:656 (#divertControlled)  |     1 |     2 | medium   |
+| D7  | React can leave a discarded host subscribed to the store                                   | src/container-host.ts:196 (constructor)        |     1 |     3 | medium   |
+| D8  | Host destruction leaves pointer listeners installed                                        | src/container-host.ts:561 (observePointer)     |     1 |     3 | medium   |
+| D9  | Pointer-sensitive layouts use screen pixels at non-identity zoom                           | src/container-host.ts:557 (observePointer)     |     1 |     3 | medium   |
+| D10 | The core host reads DOM geometry and owns browser observers and listeners                  | src/container-host.ts:327 (observe)            |     1 |     3 | medium   |
+| D11 | Layout initializes strategy state with less item data than dispatch does                   | src/container-host.ts:920 (#compute)           |     1 |     3 | medium   |
+| D12 | A non-rendered floating handle still accepts reducer events                                | src/container-host.ts:709 (dispatchAffordance) |     1 |     2 | medium   |
+| D13 | The dispatch layout omits the pointer that generated its visible affordances               | src/container-host.ts:699 (dispatchAffordance) |     1 |     3 | medium   |
+| D14 | Removing and recreating an imperatively measured child reuses its old size                 | src/container-host.ts:365 (#writeNatural)      |     1 |     2 | medium   |
+| D15 | An old natural-size teardown can clear a replacement observation                           | src/container-host.ts:396 (observeNatural)     |     1 |     2 | medium   |
+| D16 | A synchronous arrival can run the strategy that the destination just replaced              | src/container-host.ts:776 (#land)              |     1 |     1 | medium   |
+| D17 | A guarded collapse lookup suppresses policy answers for unrelated containers               | src/collapse.ts:68 (resolveCollapse)           |     1 |     2 | low      |
+| D18 | Scroll disappears from a layout snapshot when no strategy is registered                    | src/container-host.ts:912 (#compute)           |     1 |     2 | low      |
+| D19 | A split preview ignores updated split options while the pointer stays at the same position | src/container-host.ts:481 (setPreview)         |     2 |     2 | medium   |
+| D20 | A menu close request can target a node that has already been removed                       | src/close.ts:15 (requestClose)                 |     2 |     2 | medium   |
+| D21 | After a strategy switch, the old cached layout can be returned in the same tick            | src/container-host.ts:214 (#wire)              |     2 |     2 | medium   |
+| D22 | Removing a scroll binding leaves its old offset in the layout                              | src/container-host.ts:432 (observeScroll)      |     2 |     1 | medium   |
+| D23 | Controlled placement lets synchronous store observers see transient edits                  | src/container-host.ts:732 (dispatchAffordance) |     2 |     2 | medium   |
+| D24 | A failed split preview can make the dragged child disappear from the layout                | src/container-host.ts:970 (#compute)           |     2 |     2 | medium   |
+| D25 | Destroying a host keeps its controlled placement callbacks alive                           | src/container-host.ts:807 (destroy)            |     3 |     1 | medium   |
+| D26 | Switching strategy can skip validating the config the new strategy inherits                | src/container-host.ts:842 (#checkConfig)       |     3 |     1 | low      |
+| D27 | createNode accepts pins that already contradict the parent's child order                   | src/constructors.ts:58 (createNode)            |     3 |     1 | medium   |
+| D28 | In a batch move, the page numbers of arriving nodes change where the batch lands           | src/container-host.ts:784 (#land)              |     3 |     1 | medium   |
