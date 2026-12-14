@@ -1,0 +1,385 @@
+{
+ "run": 13,
+ "areas": [
+  {
+   "area": "core.split-snapshot",
+   "ledgerCommit": "47810625ac05fef20515efa92473d53c0495aa56",
+   "size": 24,
+   "batches": [
+    {
+     "n": 1,
+     "on": "04c222e490b18f01177da72a43fa140c44378c03",
+     "defects": [
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/split.ts",
+        "src/split-fit.ts"
+       ]
+      },
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/split.ts",
+        "src/layout/grid.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D5",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D4",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D6",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D7",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D2",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D10",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      },
+      {
+       "id": "D3",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] (scour): fixed 832712ab1f (guided)",
+       "sha": "832712ab1f"
+      },
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] (scour): fixed 832712ab1f (guided)",
+       "sha": "832712ab1f"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] (scour): fixed 832712ab1f (guided)",
+       "sha": "832712ab1f"
+      },
+      {
+       "id": "D5",
+       "verdict": "fixed",
+       "line": "[D5] (scour): fixed 832712ab1f (guided)",
+       "sha": "832712ab1f"
+      },
+      {
+       "id": "D4",
+       "verdict": "fixed",
+       "line": "[D4] (scour): fixed 832712ab1f (guided)",
+       "sha": "832712ab1f"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] (scour): fixed 832712ab1f (guided)",
+       "sha": "832712ab1f"
+      },
+      {
+       "id": "D6",
+       "verdict": "fixed",
+       "line": "[D6] (scour): fixed 832712ab1f (guided)",
+       "sha": "832712ab1f"
+      },
+      {
+       "id": "D7",
+       "verdict": "fixed",
+       "line": "[D7] (scour): fixed 832712ab1f (guided)",
+       "sha": "832712ab1f"
+      },
+      {
+       "id": "D2",
+       "verdict": "fixed",
+       "line": "[D2] (scour): fixed 832712ab1f (guided)",
+       "sha": "832712ab1f"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed 832712ab1f (guided)",
+       "sha": "832712ab1f"
+      },
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] (scour): fixed 832712ab1f (guided)",
+       "sha": "832712ab1f"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] (scour): fixed 832712ab1f (guided)",
+       "sha": "832712ab1f"
+      },
+      {
+       "id": "D10",
+       "verdict": "fixed",
+       "line": "[D10] (scour): fixed 832712ab1f (guided)",
+       "sha": "832712ab1f"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed 832712ab1f (guided)",
+       "sha": "832712ab1f"
+      },
+      {
+       "id": "D3",
+       "verdict": "fixed",
+       "line": "[D3] (scour): fixed 832712ab1f (guided)",
+       "sha": "832712ab1f"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour13-core.split-snapshot-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 3.51155,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "832712ab1f5afa81effa22c44aa8a07c5fa675f2",
+     "defects": [
+      {
+       "id": "D14",
+       "recurrent": false,
+       "files": [
+        "src/snapshot.ts"
+       ]
+      },
+      {
+       "id": "D1",
+       "recurrent": false,
+       "files": [
+        "src/snapshot.ts"
+       ]
+      },
+      {
+       "id": "D11",
+       "recurrent": false,
+       "files": [
+        "src/snapshot.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/snapshot.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/snapshot.ts"
+       ]
+      },
+      {
+       "id": "D12",
+       "recurrent": false,
+       "files": [
+        "src/snapshot.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/snapshot.ts"
+       ]
+      },
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/split-types.ts"
+       ]
+      },
+      {
+       "id": "D9",
+       "recurrent": false,
+       "files": [
+        "src/split-types.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D14",
+       "verdict": "fixed",
+       "line": "[D14] (scour): fixed 2365842f56 (guided)",
+       "sha": "2365842f56"
+      },
+      {
+       "id": "D1",
+       "verdict": "fixed",
+       "line": "[D1] (scour): fixed 2365842f56 (guided)",
+       "sha": "2365842f56"
+      },
+      {
+       "id": "D11",
+       "verdict": "fixed",
+       "line": "[D11] (scour): fixed 2365842f56 (guided)",
+       "sha": "2365842f56"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] (scour): fixed 2365842f56 (guided)",
+       "sha": "2365842f56"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed 2365842f56 (guided)",
+       "sha": "2365842f56"
+      },
+      {
+       "id": "D12",
+       "verdict": "fixed",
+       "line": "[D12] (scour): fixed 2365842f56 (guided)",
+       "sha": "2365842f56"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] (scour): fixed 2365842f56 (guided)",
+       "sha": "2365842f56"
+      },
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] (scour): fixed 2365842f56 (guided)",
+       "sha": "2365842f56"
+      },
+      {
+       "id": "D9",
+       "verdict": "fixed",
+       "line": "[D9] (scour): fixed 2365842f56 (guided)",
+       "sha": "2365842f56"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour13-core.split-snapshot-b2",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 162,
+       "total": 162
+      },
+      "tip": "6160eb2913a9c376b3b7ea5f2fcef948610c936b"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 16.533733333333334,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "04c222e490b18f01177da72a43fa140c44378c03",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-14T05:15:45.338Z"
+ },
+ "started": "2026-12-14T05:12:14.624Z",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 0,
+   "ok": false,
+   "why": "its last gate names no failure of its own",
+   "at": "2026-12-14T05:25:14.424Z"
+  }
+ ],
+ "relanded": "2026-12-14T14:32:45.466Z",
+ "landing": "left out: scour13-core.split-snapshot-b2 is not in main; main fast-forwarded to b4263ff0e3",
+ "finished": "2026-12-14T06:00:33.831Z"
+}
