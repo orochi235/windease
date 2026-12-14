@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { columnStrategy } from './column.js';
 import {
   type ConfigConflict,
   type ConfigSpec,
@@ -254,5 +255,52 @@ describe('strategy config specs', () => {
     for (const orientation of ['wide', 'tall', 'fit']) {
       expect(checkStrategyConfig('grid', { orientation }, gridStrategy.configSpec!)).toEqual([]);
     }
+  });
+});
+
+describe('strategy config validation uses the strategy’s supported option shapes', () => {
+  const column = (config: unknown) =>
+    checkStrategyConfig(
+      'column',
+      config,
+      columnStrategy.configSpec!,
+      columnStrategy.configConflicts,
+    );
+
+  it('reports an invalid column count without claiming auto justification is ignored', () => {
+    expect(column({ cols: 0, justify: 'end' })).toEqual([
+      "column: config 'cols' is 0, expected a finite number at least 1",
+    ]);
+    expect(column({ cols: 1.5, justify: 'end' })).toEqual([
+      "column: config 'justify' is ignored when 'cols' is set",
+    ]);
+  });
+
+  it('diagnoses a misspelled dimension on a column pocket', () => {
+    expect(column({ pocket: { w: 40, height: 40 } })).toEqual([
+      "column: unknown config key 'pocket.height' — did you mean 'pocket.h'?",
+    ]);
+  });
+
+  it('rejects non-plain nested config values without rejecting null-prototype records', () => {
+    class Cell {
+      w = 40;
+    }
+    const spec: ConfigSpec = { cell: 'object', inner: { cols: 'number' } };
+    expect(
+      checkStrategyConfig('grid', { cell: new Cell(), inner: new Date(0) }, spec),
+    ).toHaveLength(2);
+    const inner = Object.assign(Object.create(null) as Record<string, unknown>, { cols: 2 });
+    expect(checkStrategyConfig('grid', { inner }, spec)).toEqual([]);
+  });
+
+  it('uses literal dotted keys for conflicts when the spec declares them', () => {
+    const spec: ConfigSpec = { 'pane.width': 'number', 'pane.count': 'number' };
+    const problems = checkStrategyConfig('layout', { 'pane.width': 40, 'pane.count': 2 }, spec, [
+      { kind: 'exclusive', keys: ['pane.width', 'pane.count'] },
+    ]);
+    expect(problems).toEqual([
+      "layout: config 'pane.width' and 'pane.count' are mutually exclusive — set one",
+    ]);
   });
 });

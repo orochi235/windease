@@ -74,9 +74,9 @@ export const columnStrategy: LayoutStrategy<void, string> = {
     rotate: 'boolean',
     overflowMode: PACK_OVERFLOW_MODES,
     columnWidth: 'number',
-    cols: 'number',
+    cols: 'number >= 1',
     justify: ['start', 'center', 'end'],
-    pocket: 'object',
+    pocket: { w: 'number', h: 'number' },
   },
   configConflicts: [
     { kind: 'exclusive', keys: ['cols', 'columnWidth'] },

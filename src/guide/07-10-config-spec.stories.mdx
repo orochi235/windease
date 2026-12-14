@@ -24,6 +24,9 @@ Catches an unknown key, a misspelled enum value, and a string where a number
 belongs. Without it, a typo falls back to the default and the strategy looks like
 it is ignoring a setting for no reason.
 
+Use `'number >= 1'` for a finite numeric key with a minimum of one, such as
+a column count.
+
 A key that takes one value of a set or a list of them, as a packer's
 `sort: ['height', 'width']` does, is declared `sort: oneOrList(['height', 'width'])`.
 
@@ -39,7 +42,9 @@ strategy — the drag reads them — so every check accepts them already.
 ```ts
 configConflicts: [
   { kind: 'exclusive', keys: ['maxItems', 'maxCols'] },
-  { kind: 'ignored', when: 'cols', keys: ['maxCols', 'rows', 'orientation'] },
+  { kind: 'ignored', key: 'maxCols', when: ['cols'] },
+  { kind: 'ignored', key: 'rows', when: ['cols'] },
+  { kind: 'ignored', key: 'orientation', when: ['cols'] },
 ]
 ```
 
