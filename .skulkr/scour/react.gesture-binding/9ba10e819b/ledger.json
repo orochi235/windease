@@ -142,6 +142,39 @@
    "at": "2026-12-14T19:22:29.746Z",
    "matcher": "claude-opus-5-5",
    "findings": 12
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.6845861,
+   "minutes": 4.681633333333333,
+   "at": "2026-12-14T19:50:11.000Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.6631501000000001,
+   "minutes": 3.2084,
+   "at": "2026-12-14T19:53:23.770Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5876867,
+   "minutes": 2.9861,
+   "at": "2026-12-14T19:56:23.217Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -736,12 +769,14 @@
    "firstOccasion": 2,
    "sightings": [
     2,
-    3
+    3,
+    14
    ],
    "sources": {
     "codex": [
      2,
-     3
+     3,
+     14
     ]
    }
   },
@@ -826,7 +861,8 @@
     5,
     10,
     11,
-    12
+    12,
+    15
    ],
    "sources": {
     "codex": [
@@ -834,7 +870,8 @@
      5,
      10,
      11,
-     12
+     12,
+     15
     ]
    },
    "fix": [
@@ -852,11 +889,13 @@
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
-    4
+    4,
+    14
    ],
    "sources": {
     "codex": [
-     4
+     4,
+     14
     ]
    }
   },
@@ -1222,12 +1261,14 @@
    "firstOccasion": 6,
    "sightings": [
     6,
-    8
+    8,
+    14
    ],
    "sources": {
     "codex": [
      6,
-     8
+     8,
+     14
     ]
    }
   },
@@ -1274,12 +1315,14 @@
    "firstOccasion": 7,
    "sightings": [
     7,
-    11
+    11,
+    13
    ],
    "sources": {
     "codex": [
      7,
-     11
+     11,
+     13
     ]
    }
   },
@@ -1315,7 +1358,10 @@
     "src/react/RevealHandle.tsx",
     "src/react/affordances.tsx",
     "src/react/Workspace.tsx",
-    "src/workspace.ts"
+    "src/workspace.ts",
+    "src/react/Container.tsx",
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/panel/PanelShell.tsx"
    ],
    "size": "design",
    "cause": "reveal bypasses current host permission checks",
@@ -1324,13 +1370,17 @@
    "sightings": [
     7,
     8,
-    10
+    10,
+    13,
+    15
    ],
    "sources": {
     "codex": [
      7,
      8,
-     10
+     10,
+     13,
+     15
     ]
    }
   },
@@ -1448,7 +1498,8 @@
    "severity": "medium",
    "scenario": "Render a parented pane through Container chrome with a title above a nested flow Container. The parent's registry rect starts at the pane's outer top, while the measured flow container starts below the title. The hook subtracts the nested container's actual top and adds the outer pane's top, publishing flow children a title-height above their visible positions. Directional navigation can therefore prefer the wrong pane across branches.",
    "fix": [
-    "src/react/focus/useFlowGeometry.ts"
+    "src/react/focus/useFlowGeometry.ts",
+    "src/react/presets/shell/PresetShell.tsx"
    ],
    "size": "function",
    "cause": "nested origin assumes chrome and flow container start at the same point",
@@ -1457,13 +1508,15 @@
    "sightings": [
     7,
     9,
-    12
+    12,
+    13
    ],
    "sources": {
     "codex": [
      7,
      9,
-     12
+     12,
+     13
     ]
    }
   },
@@ -1708,12 +1761,14 @@
    "firstOccasion": 10,
    "sightings": [
     10,
-    12
+    12,
+    14
    ],
    "sources": {
     "codex": [
      10,
-     12
+     12,
+     14
     ]
    }
   },
@@ -1724,18 +1779,26 @@
    "severity": "medium",
    "scenario": "Set raise:'click' on a filled horizontal strip with panes A and B. Press the separator between them. The binding treats the separator's childId A as a stacked window, raises it to the end, and changes the order to B,A. The pressed separator belongs to the leading pane, so it disappears before the resize can proceed as drawn.",
    "fix": [
-    "src/react/affordance-hit.ts"
+    "src/react/affordance-hit.ts",
+    "src/layout/strip/layout.ts",
+    "src/layout/desktop/layout.ts"
    ],
    "size": "function",
    "cause": "child ownership is mistaken for a stacking affordance",
    "confidence": "sure",
    "firstOccasion": 10,
    "sightings": [
-    10
+    10,
+    13,
+    14,
+    15
    ],
    "sources": {
     "codex": [
-     10
+     10,
+     13,
+     14,
+     15
     ]
    }
   },
@@ -1882,12 +1945,279 @@
      12
     ]
    }
+  },
+  {
+   "id": "D75",
+   "claim": "Zooming a workspace that has padding or borders makes the workspace taller",
+   "where": "src/react/Workspace.tsx:230 (Workspace)",
+   "severity": "medium",
+   "scenario": "Use a content-box workspace with 20px of vertical padding and 300px of unzoomed content. The workspace saves offsetHeight as 320px and then sets minHeight to 320px during zoom. The browser adds the padding again, expanding the workspace to 340px and potentially introducing page scrolling. The zoomed root should fill the existing workspace.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "function",
+   "cause": "border-box measurement used as a content-box minimum",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "A pending React transition can move a seam that was already committed to a different target",
+   "where": "src/react/Workspace.tsx:219 (Workspace)",
+   "severity": "medium",
+   "scenario": "While a seam between two roots is visible, start a React transition that changes its sizes option from before to after and suspends a descendant. The old handle remains on screen. Dragging it invokes the stable dispatch callback, which reads the input written during the suspended render and resizes the other root. Dispatch should use the options of the committed handle.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "function",
+   "cause": "event-facing ref is mutated during render",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "Pressing Shift+Arrow from a nonfocusable node wrapper can rearrange an unrelated pane",
+   "where": "src/react/focus/FocusProvider.tsx:285 (FocusProvider)",
+   "severity": "medium",
+   "scenario": "In a store-driven Container, focus panel A and click a sibling group with no focus capability. Container gives that group's wrapper tabIndex -1, so DOM focus can land there, but the binding retains A as the store selection. Press Shift+Arrow while the group wrapper has focus. The handler checks only for data-node and can move A, even though the key originated on the group.",
+   "fix": [
+    "src/react/FocusProvider.tsx"
+   ],
+   "size": "function",
+   "cause": "keyboard source is taken from store focus without matching the event target",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "A resize handle in the desktop icon layer can catch clicks meant for a window above it",
+   "where": "src/react/affordance-hit.ts:97 (hitArea)",
+   "severity": "medium",
+   "scenario": "Use desktopStrategy(gridStrategy) with explicit icon items and grid span resizing. Place the first normal window over an icon's grid resize edge. The icon layer reports the edge at z 0 and the window is at z 1, but hitArea promotes the edge to z 1. Because the affordance layer renders after the windows, the edge can grab a press on the upper window and resize the covered icon.",
+   "fix": [
+    "src/react/affordances.tsx",
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "design",
+   "cause": "default hit depth overrides the wrapped strategy's stacking order",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "An unrelated store change can pull DOM focus away from the workspace toolbar",
+   "where": "src/react/focus/FocusProvider.tsx:194 (FocusProvider)",
+   "severity": "medium",
+   "scenario": "In the RootsInTheHostsLayout story, focus a pane and then click a workspace toolbar button inside the FocusProvider, such as ResizeLock. The toolbar button receives DOM focus without changing the selected pane. The store notification treats focus anywhere inside the provider as permission to restore the pane, so it moves the caret back to the pane while the user is operating the toolbar.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "function",
+   "cause": "subtree focus is mistaken for pane focus",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "When only one pane can be navigated to, F6 leaves focus inside that pane's editor",
+   "where": "src/react/focus/FocusProvider.tsx:333 (FocusProvider)",
+   "severity": "low",
+   "scenario": "Put an input in the only visible pane, as can happen after zooming a workspace root. Focus the input and press F6. The navigation cycle wraps to the same pane, the browser action is prevented, and focusNode returns immediately because that pane is already selected. Focus stays in the input instead of returning to the pane wrapper, so the documented escape from pane content fails.",
+   "fix": [
+    "src/react/focus/domFocusAdapter.ts"
+   ],
+   "size": "function",
+   "cause": "same-pane keyboard navigation relies on a model focus transition",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "Zoom drops the workspace's height floor when the host sets an intrinsic CSS minimum height",
+   "where": "src/react/Workspace.tsx:280 (Workspace)",
+   "severity": "medium",
+   "scenario": "A workspace uses style={{ minHeight: 'min-content' }} and gets its height from an in-flow root. Zoom takes the root out of flow and emits max(300px, min-content), which CSS rejects. The workspace can collapse despite the remembered height.",
+   "size": "function",
+   "cause": "intrinsic sizing keywords interpolated into a numeric CSS function",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "A reveal release that arrives after the pane has moved shows the pane in its new parent",
+   "where": "src/react/RevealHandle.tsx:65 (RevealHandle)",
+   "severity": "medium",
+   "scenario": "Start dragging a strip reveal, then move that hidden pane to another container and release before React removes the old button. The handle has no live parent check and commitReveal checks only that the ID is still hidden. The pane becomes visible in the destination even though the pressed handle belongs to the old strip.",
+   "fix": [
+    "src/react/affordances.tsx",
+    "src/react/Container.tsx",
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "design",
+   "cause": "reveal target identified by ID without rechecking ownership",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "A reveal gesture stays active when pointer capture is lost and the release is never seen",
+   "where": "src/react/RevealHandle.tsx:187 (RevealHandle)",
+   "severity": "medium",
+   "scenario": "Release pointer capture externally during a mouse drag, then release outside the browser window. This handle has no lost-capture or blur recovery, and the window release listener cannot see that release. The armed indicator and owner resize state can persist, and the next press is ignored while press.current is occupied. Waiting for a window release is appropriate when one arrives, but the next press must be usable if it never arrives.",
+   "size": "function",
+   "cause": "fallback depends entirely on release delivery or Escape",
+   "confidence": "likely",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "Workspace reveal still accepts a release after its visible neighbor has been hidden",
+   "where": "src/react/Workspace.tsx:268 (Workspace)",
+   "severity": "medium",
+   "scenario": "Arm a workspace reveal on a two-root seam, then hide the currently visible root and release before the stale button unmounts. The live permit checks both roots still exist and are unlocked, but does not ask whether the reveal still has a visible neighbor. The stale gesture opens the other root even though the seam should now have no handle.",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "size": "function",
+   "cause": "commit checks root identity and locks without rechecking seam visibility",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "A reveal scrolled under a sticky pane loses its keyboard action",
+   "where": "src/react/affordances.tsx:242 (AffordanceLayer)",
+   "severity": "medium",
+   "scenario": "In a scrolling strip with a frozen leading pane, Tab to the button for a hidden pane and scroll until the button's visual rect is under the frozen pane. Clipping shrinks the rect to zero and the layer unmounts the focused button, so Enter can no longer reveal the pane and the user's focus is lost. Clipping the pointer target should preserve the keyboard action, as it does for regular separators.",
+   "size": "function",
+   "cause": "clipped pointer geometry controls keyboard mount lifetime",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "During the focus publication dwell, keyboard navigation starts from the previously focused pane rather than the pending one",
+   "where": "src/react/focus/FocusProvider.tsx:267 (onKeyDown)",
+   "severity": "medium",
+   "scenario": "Configure focus publication with a dwell, focus A, then click B's wrapper in a three-pane row. The focusin path updates truth to B immediately. Press Right while B has DOM focus and the published selection is still A. Navigation starts at A and targets B again instead of moving from B to C. Shift+Right can likewise act on the old pane.",
+   "size": "function",
+   "cause": "keyboard commands use lagged model selection instead of the focused wrapper",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1280,
- "reviewAt": "a04ee2c661c0f51518dadc0165f9f476ad501fcc",
+ "reviewAt": "d052751b4055d775da1d12adec38a33aed793366",
  "fixMoves": [
   {
    "run": 2,
@@ -1901,6 +2231,13 @@
    "after": 6,
    "from": "c3840dfb6e6e7dba633eac36309716c1ab2c7899",
    "to": "58d6c2dbf37d64998feefa070214e0269b3f38ec",
+   "changed": true
+  },
+  {
+   "run": 60,
+   "after": 12,
+   "from": "a04ee2c661c0f51518dadc0165f9f476ad501fcc",
+   "to": "9fc7ce742ed4d7ff31cb07518f6314e4e04bc2ff",
    "changed": true
   }
  ],
@@ -1930,6 +2267,24 @@
    "after": 12,
    "from": "f3ca269c58cc15621038c8d5c6a384ca889569a3",
    "to": "a04ee2c661c0f51518dadc0165f9f476ad501fcc",
+   "changed": false
+  },
+  {
+   "id": "D55",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "9fc7ce742ed4d7ff31cb07518f6314e4e04bc2ff",
+   "to": "e333c46f7d99613950460da76b6d46dcf2e58504",
+   "changed": false
+  },
+  {
+   "id": "D51",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "e333c46f7d99613950460da76b6d46dcf2e58504",
+   "to": "d052751b4055d775da1d12adec38a33aed793366",
    "changed": false
   }
  ]
