@@ -65,7 +65,7 @@ describe('turnTo', () => {
   it('gives a turn its whole duration however late the first tick is', () => {
     store.turnTo(ID, 90, { ms: 180, ease: (t) => t });
     store.tick(10_000);
-    expect(turnOf(store)).toBe(0);
+    expect(turnOf(store)).toBeUndefined();
     store.tick(10_090);
     expect(turnOf(store)).toBeCloseTo(45, 5);
   });
@@ -226,8 +226,19 @@ describe('turnTo', () => {
   it('survives a non-finite tick without corrupting the angle', () => {
     store.turnTo(ID, 90, { ms: 100 });
     store.tick(0);
-    store.tick(Number.NaN);
+    expect(store.tick(Number.NaN)).toBe(true);
     store.tick(100);
+    expect(turnOf(store)).toBe(90);
+  });
+
+  it('keeps turn progress across a backward clock adjustment', () => {
+    store.turnTo(ID, 90, { ms: 1000, ease: (t) => t });
+    store.tick(1000);
+    store.tick(1600);
+    expect(turnOf(store)).toBeCloseTo(54);
+    expect(store.tick(1100)).toBe(true);
+    expect(turnOf(store)).toBeCloseTo(54);
+    expect(store.tick(1500)).toBe(false);
     expect(turnOf(store)).toBe(90);
   });
 

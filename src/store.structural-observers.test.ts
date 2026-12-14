@@ -24,6 +24,30 @@ function panel(store: Store, key: string, parentId?: NodeId) {
 }
 
 describe('Store structural observers', () => {
+  it('applies arrival placement to an indexed reorder', () => {
+    const store = new Store();
+    const parent = id('parent');
+    store.registerNode(zone(parent));
+    const first = panel(store, 'first', parent);
+    panel(store, 'second', parent);
+    const cell = { col: 2, row: 0 };
+    store.reorderInParent(first.id, 1, { arrivalPlacement: { cell } });
+    expect(store.getPlacement(first.id)?.cell).toEqual(cell);
+    expect(store.getContainerView(parent)?.childOrder).toEqual([id('second'), first.id]);
+  });
+
+  it('streams a replacement subscription only on a subsequent publication', () => {
+    const store = new Store();
+    const subscriber = vi.fn(() => {
+      stop();
+      if (subscriber.mock.calls.length < 3) stop = store.subscribe(subscriber);
+    });
+    let stop = store.subscribe(subscriber);
+    store.flushNow();
+    expect(subscriber).toHaveBeenCalledTimes(1);
+    store.flushNow();
+    expect(subscriber).toHaveBeenCalledTimes(2);
+  });
   it('publishes a same-parent move as a reorder without transit', () => {
     const store = new Store();
     const parent = id('parent');

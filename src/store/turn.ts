@@ -9,9 +9,8 @@ export interface PendingTurn {
   to: number;
   ms: number;
   ease: Ease;
-  /** Set by the first `tick`, so a turn registered between frames keeps its
-   *  whole duration however late the driver gets to it. */
-  start: number | undefined;
+  lastTick: number | undefined;
+  elapsed: number;
 }
 
 /** Starts and ends at rest, which is what a card turning on a table does. */
@@ -36,27 +35,31 @@ export function turnTo(c: StoreCore, id: NodeId, deg: number, opts: TurnOptions 
     to: deg,
     ms,
     ease: opts.ease ?? easeInOutCubic,
-    start: undefined,
+    lastTick: undefined,
+    elapsed: 0,
   });
   trace('store', `turnTo: ${id} ${from.toFixed(1)}° → ${deg.toFixed(1)}° over ${ms}ms`);
   c.store.events.emit('turn.started', { id });
 }
 
 export function tick(c: StoreCore, now: number): boolean {
-  if (c.turning.size === 0 || !Number.isFinite(now)) return false;
+  if (!Number.isFinite(now)) return c.turning.size > 0;
   for (const [id, t] of [...c.turning]) {
     if (c.turning.get(id) !== t) continue;
     // The first tick establishes the epoch, so a turn registered between
     // frames still gets its whole duration.
-    if (t.start === undefined) t.start = now;
-    const elapsed = now - t.start;
+    if (t.lastTick !== undefined) t.elapsed += Math.max(0, now - t.lastTick);
+    t.lastTick = now;
+    const elapsed = t.elapsed;
     if (elapsed >= t.ms) {
       commitTurn(c, id, t, t.to);
       continue;
     }
     const p = Math.max(0, elapsed / t.ms);
     const angle = t.from + (t.to - t.from) * t.ease(p);
-    if (c.turning.get(id) === t) writeTurnFrame(c, id, angle);
+    if (c.turning.get(id) !== t || t.elapsed !== elapsed) continue;
+    if (angle === 0 && t.from === 0 && c.nodes.get(id)?.hints?.turn === undefined) continue;
+    writeTurnFrame(c, id, angle);
   }
   return c.turning.size > 0;
 }

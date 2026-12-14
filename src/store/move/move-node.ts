@@ -74,14 +74,7 @@ function moveOne(
   if (fromParentId === newParentId) {
     // Same-parent moves keep their existing move permissions.
     const index = at ?? fromContainer.childOrder.length - 1;
-    reorderInParent(
-      c,
-      id,
-      index,
-      { ...opts, force: true },
-      arrival !== undefined && 'cell' in arrival,
-    );
-    if (arrival) patchPlacement(c, id, arrival, opts);
+    reorderInParent(c, id, index, { ...opts, force: true });
     return;
   }
   const fromIndex = fromContainer.childOrder.indexOf(id);

@@ -11,7 +11,7 @@ import {
   scheduleNotify,
 } from '../core.js';
 import type { MoveOptions, MutateOptions } from '../options.js';
-import { releaseCell } from '../patches.js';
+import { assertPlacementPatch, patchPlacement, releaseCell } from '../patches.js';
 import { changePin } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
 import { clampPins } from './settle.js';
@@ -46,12 +46,16 @@ export function reorderInParent(
       { id, parentId },
     );
   }
+  const arrival = opts?.arrivalPlacement;
+  if (arrival) assertPlacementPatch(c, id, arrival, opts);
+  const keepCell = preserveCell || (arrival !== undefined && 'cell' in arrival);
   const targetIndex = clampIndex(at, parent.container.childOrder.length - 1);
   if (targetIndex === fromIndex && getPinnedIndex(c, id) === null) {
-    if (!preserveCell && opts?.clearCell && 'cell' in (node.membership.placement ?? {})) {
+    if (!keepCell && opts?.clearCell && 'cell' in node.membership.placement) {
       releaseCell(c, id);
       scheduleNotify(c);
     }
+    if (arrival) patchPlacement(c, id, arrival, opts);
     return;
   }
   replaceContainer(c, parentId, (cap) => ({
@@ -61,7 +65,8 @@ export function reorderInParent(
   c.publisher.markDirty(parentId, { bypass: true });
   const finalIndex = c.nodes.get(parentId)?.container?.childOrder.indexOf(id) ?? targetIndex;
   if (getPinnedIndex(c, id) !== null) changePin(c, id, finalIndex);
-  if (!preserveCell && (opts?.clearCell || finalIndex !== fromIndex)) releaseCell(c, id);
+  if (!keepCell && (opts?.clearCell || finalIndex !== fromIndex)) releaseCell(c, id);
+  if (arrival) patchPlacement(c, id, arrival, opts);
   if (finalIndex !== fromIndex) {
     c.store.events.emit('node.reordered', { parentId, id, fromIndex, toIndex: finalIndex });
   }

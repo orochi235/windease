@@ -30,6 +30,13 @@ function seeded(): { s: Store; z: NodeId; a: NodeId; b: NodeId; c: NodeId } {
 const order = (s: Store, parent: NodeId) => s.getContainerView(parent)?.childOrder ?? [];
 
 describe('Store.stackNodes', () => {
+  it('keeps the zoomed slot when a strip child is wrapped into a stack', () => {
+    const { s, z, a, b } = seeded();
+    const wrapper = id('stack');
+    s.updateContainerConfig(z, { zoom: b });
+    s.stackNodes(a, b, { id: wrapper });
+    expect(s.getContainerView(z)?.config).toMatchObject({ zoom: wrapper });
+  });
   it('wraps both nodes in a stack at the onto-child slot', () => {
     const { s, z, a, b, c } = seeded();
     s.stackNodes(a, b, { id: id('s1') });

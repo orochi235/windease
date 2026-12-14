@@ -171,6 +171,7 @@ export function stackNodes(
     store.unpin(ontoId, { force: true });
     store.unpin(sourceId, { force: true });
     if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
+    transferWrappedSelection(store, t.parent, ontoId, opts.id);
   }, 'stackNodes');
   trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${at}`);
 }
@@ -216,11 +217,6 @@ export function splitInto(
   const pinned = getPinnedIndex(c, ontoId);
   const force: MutateOptions = { force: opts.force === true };
   const fill = { ...force, [FILL_NEW_WRAPPER]: opts.id };
-  const parentStrategy = t.parent.container?.strategyId;
-  const parentConfig = t.parent.container?.config;
-  const keepZoom = parentStrategy === 'strip' && configKey(parentConfig, 'zoom') === ontoId;
-  const keepActiveTab =
-    parentStrategy === STACK_STRATEGY_ID && configKey(parentConfig, 'activeId') === ontoId;
 
   store.transact(() => {
     store.registerNode(
@@ -252,14 +248,42 @@ export function splitInto(
     store.unpin(sourceId, { force: true });
     store.unpin(ontoId, { force: true });
     if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
-    if (keepZoom) store.updateContainerConfig(parentId, { zoom: opts.id }, { force: true });
-    if (keepActiveTab)
-      store.updateContainerConfig(parentId, { activeId: opts.id }, { force: true });
+    transferWrappedSelection(store, t.parent, ontoId, opts.id);
   }, 'splitInto');
   trace(
     'store',
     `splitInto: ${sourceId} onto ${ontoId} ${opts.axis}/${opts.edge} as ${opts.id}@${at}`,
   );
+}
+
+/** The wrapper inherits the selected slot when its original parent survives. */
+function transferWrappedSelection(
+  store: Store,
+  parent: Node,
+  ontoId: NodeId,
+  wrapperId: NodeId,
+): void {
+  const live = store.getNodeTruth(parent.id)?.container;
+  const strategy = parent.container?.strategyId;
+  if (
+    !live ||
+    live.strategyId !== strategy ||
+    store.getNodeTruth(wrapperId)?.membership?.parentId !== parent.id
+  ) {
+    return;
+  }
+  const config = parent.container?.config;
+  const patch: Record<string, unknown> = {};
+  if (
+    (strategy === 'strip' || strategy === STACK_STRATEGY_ID) &&
+    configKey(config, 'zoom') === ontoId
+  ) {
+    patch.zoom = wrapperId;
+  }
+  if (strategy === STACK_STRATEGY_ID && configKey(config, 'activeId') === ontoId) {
+    patch.activeId = wrapperId;
+  }
+  if (Object.keys(patch).length) store.updateContainerConfig(parent.id, patch, { force: true });
 }
 
 /** Pulling a pane out of the target subtree must leave its containers
