@@ -215,7 +215,7 @@ export const KeyboardNav: Story<{ settleMs: number }> = ({ settleMs }) => {
                 settleMs={settleMs}
                 container={{
                   strategyId: 'stack',
-                  config: { axis: 'y', fill: true, gap: 8, padding: 8 },
+                  config: { axis: 'y', fill: true, gap: 8, padding: 8, reorder: true },
                 }}
               >
                 <Panel id={asNodeId('kb-d')} className="kb-pane" title="Delta" />
@@ -225,7 +225,8 @@ export const KeyboardNav: Story<{ settleMs: number }> = ({ settleMs }) => {
             <p className="kb-hint">
               Click a pane, then use <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> to move the
               caret — the sideways ones cross between the two columns. <kbd>Shift</kbd> plus an
-              arrow reorders a pane within its column. The columns accept no moves between them.
+              arrow reorders a pane within either column. Panes stay in the column that renders
+              them.
             </p>
           </FocusProvider>
         </GeometryProvider>

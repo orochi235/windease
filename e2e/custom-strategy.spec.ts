@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { centerOf, openStory, settledBox } from './fixtures.js';
+import { centerOf, dragMouse, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'custom-strategy--placement-keys';
 
@@ -35,6 +35,16 @@ test.describe('a custom strategy reading its own placement key', () => {
     await dragToBoard(page, 'receipt');
     await expect(page.getByTestId('inbox').getByTestId('card-receipt')).toBeVisible();
     expect(await lanes(page)).not.toContain('receipt');
+  });
+
+  test('a card returning from the inbox always lands in Now', async ({ page }) => {
+    await openStory(page, STORY);
+    const from = centerOf(await settledBox(page.getByTestId('card-payroll')));
+    const inbox = centerOf(await settledBox(page.getByTestId('inbox')));
+    await dragMouse(page, from, inbox);
+    await expect(page.getByTestId('inbox').getByTestId('card-payroll')).toBeVisible();
+    await dragToBoard(page, 'payroll');
+    await expect.poll(() => lanes(page)).toContain('payroll:now');
   });
 
   test('save and restore round-trip the custom key', async ({ page }) => {

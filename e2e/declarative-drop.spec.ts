@@ -40,6 +40,9 @@ test.describe('a drop on a preset resolves where the cursor is', () => {
     // pane that swallowed another one.
     await expect(page.getByTestId('tab-alpha')).toBeVisible();
     await expect(page.getByTestId('tab-charlie')).toBeVisible();
+    const tabs = await settledBox(page.getByRole('tablist'));
+    const body = await settledBox(page.locator('[data-node="charlie"]'));
+    expect(body.y - tabs.y).toBeCloseTo(tabs.h, 0);
   });
 
   test('a stack inside a split renders its tabs and can select them by arrow key', async ({
