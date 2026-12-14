@@ -146,6 +146,8 @@ describe('DragController', () => {
         parentId: asNodeId('z1'),
       }),
     );
+    s.showNode(asNodeId('a'));
+    s.showNode(asNodeId('b'));
     const getStrategy = (sid: string): LayoutStrategy<unknown, string, unknown> | undefined =>
       sid === 'exactly-two' ? exactlyTwoStrategy : undefined;
     const c = new DragController(s, getStrategy);
