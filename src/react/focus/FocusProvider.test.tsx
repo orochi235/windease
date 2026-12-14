@@ -226,6 +226,32 @@ describe('FocusProvider — the caret across a remount', () => {
     expect(container.querySelector('[data-node-container="z2"] [data-node="a"]')).not.toBeNull();
   });
 
+  it('restores caret after an inside pointer press and remount in a shadow root', async () => {
+    const store = twoZoneStore();
+    const id = asNodeId('a');
+    store.focusNode(id);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const container = shadow.appendChild(document.createElement('div'));
+    const { unmount } = render(twoZoneTree(store), { container });
+    try {
+      const pane = container.querySelector<HTMLElement>('[data-node="a"]')!;
+      expect(shadow.activeElement).toBe(pane);
+      await act(async () => {
+        fireEvent.pointerDown(pane, { composed: true, pointerId: 1 });
+        fireEvent.focusOut(pane, { relatedTarget: null });
+        store.moveNode(id, asNodeId('z2'));
+      });
+      const moved = container.querySelector('[data-node-container="z2"] [data-node="a"]');
+      expect(moved).not.toBeNull();
+      expect(shadow.activeElement).toBe(moved);
+    } finally {
+      unmount();
+      host.remove();
+    }
+  });
+
   it('leaves a caret that was outside the layout alone', async () => {
     const store = twoZoneStore();
     store.focusNode(asNodeId('a'));

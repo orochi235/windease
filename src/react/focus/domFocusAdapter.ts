@@ -42,7 +42,7 @@ export function focusOwner(
   canFocus: (id: NodeId) => boolean,
 ): NodeId | null {
   if (!inFocusScope(root, element)) return null;
-  let wrapper = element.closest('[data-node]');
+  let wrapper: Element | null | undefined = element.closest('[data-node]');
   while (wrapper && inFocusScope(root, wrapper)) {
     const raw = wrapper.getAttribute('data-node');
     if (raw !== null && canFocus(asNodeId(raw))) return asNodeId(raw);
