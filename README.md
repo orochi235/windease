@@ -2508,8 +2508,11 @@ inert at the edge of the tree, on a `move`-locked pane, into an
 its own keys or offer a menu command:
 
 ```ts
-const plan = resolveMove({ store, from: store.focusedId, direction: 'right', geometry });
-if (plan) applyMove(store, plan);
+const from = store.focusedId;
+if (from !== null) {
+  const plan = resolveMove({ store, from, direction: 'right', geometry });
+  if (plan) applyMove(store, plan);
+}
 ```
 
 `resolveMove` returns `null` for every refusal above rather than throwing, so

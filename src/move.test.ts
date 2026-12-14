@@ -17,14 +17,13 @@ function geometryOf(map: Rects): GeometrySource {
 }
 
 /** One strip zone holding a b c left to right. */
-function row(): { store: Store; geometry: GeometrySource } {
-  const store = new Store();
+function row(parent = 'z', store = new Store()): { store: Store; geometry: GeometrySource } {
   store.registerNode(
-    createNode({ kind: 'zone', container: { strategyId: 'strip', config: {} }, id: id('z') }),
+    createNode({ kind: 'zone', container: { strategyId: 'strip', config: {} }, id: id(parent) }),
   );
-  store.showNode(id('z'));
+  store.showNode(id(parent));
   for (const c of ['a', 'b', 'c']) {
-    store.registerNode(createNode({ kind: 'panel', focus: true, id: id(c), parentId: id('z') }));
+    store.registerNode(createNode({ kind: 'panel', focus: true, id: id(c), parentId: id(parent) }));
     store.showNode(id(c));
   }
   return {
@@ -86,6 +85,19 @@ describe('resolveMove — within one parent', () => {
   it('returns null at the edge rather than wrapping', () => {
     const { store, geometry } = row();
     expect(resolveMove({ store, from: id('c'), direction: 'right', geometry })).toBeNull();
+  });
+
+  it('reorders children of an empty-string parent id', () => {
+    const { store, geometry } = row('');
+    const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry });
+    expect(plan).toEqual({ kind: 'reorder', id: id('b'), parentId: id(''), at: 2 });
+  });
+
+  it('does not propose a reorder that would leave the pane in its slot', () => {
+    const { store, geometry } = row();
+    store.unregisterNode(id('c'));
+    store.setPinned(id('b'), 1);
+    expect(resolveMove({ store, from: id('a'), direction: 'right', geometry })).toBeNull();
   });
 
   it('applying a reorder rewrites childOrder', () => {
@@ -154,6 +166,34 @@ describe('resolveMove — refusals', () => {
   it('refuses a reorder when the parent is arrange-locked', () => {
     const { store, geometry } = row();
     store.setLock(id('z'), { arrange: true });
+    expect(resolveMove({ store, from: id('b'), direction: 'right', geometry })).toBeNull();
+  });
+
+  it('honors the same suspended locks as the move itself', () => {
+    const { store, geometry } = row();
+    store.setLock(id('b'), { move: true });
+    store.withLocksSuspended(() => {
+      const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry });
+      expect(plan?.kind).toBe('reorder');
+      if (plan) applyMove(store, plan);
+    });
+    expect(order(store, 'z')).toEqual(['a', 'c', 'b']);
+  });
+
+  it('reads the live source parent when the published membership still lags', () => {
+    const store = new Store({ throttle: { notifyMs: 1000 } });
+    const { geometry } = row('z', store);
+    const held = id('held');
+    store.registerNode(
+      createNode({
+        id: held,
+        lock: { dragOut: true },
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.flushNow();
+    store.moveNode(id('b'), held);
+    expect(store.getNode(id('b'))?.membership?.parentId).toBe(id('z'));
     expect(resolveMove({ store, from: id('b'), direction: 'right', geometry })).toBeNull();
   });
 

@@ -66,6 +66,10 @@ section below.
   press, and declarative drop stories keep nested panels and keyboard tabs
   reachable. Returning board cards land in Now, and keyboard reordering
   persists in both declarative columns.
+- Directional moves use current membership and effective locks. A pin-blocked
+  reorder leaves the key available. Removing declared config preserves
+  gesture-owned keys, and a partial child sort keeps omitted children in
+  store order. Failed pixel-ratio subscriptions release their listeners.
 
 
 - Desktop restores zoomed windows under the original grip and respects

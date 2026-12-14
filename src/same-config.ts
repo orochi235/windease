@@ -17,5 +17,5 @@ export function sameConfig(a: unknown, b: unknown): boolean {
   if (!isRecord(a) || !isRecord(b)) return false;
   const keys = Object.keys(a);
   if (keys.length !== Object.keys(b).length) return false;
-  return keys.every((k) => k in b && sameConfig(a[k], b[k]));
+  return keys.every((k) => Object.hasOwn(b, k) && sameConfig(a[k], b[k]));
 }

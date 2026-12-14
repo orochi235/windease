@@ -38,11 +38,11 @@ export interface NodeHints {
   maxSize?: { w: number; h: number };
   preferredSize?: { w: number; h: number };
   /**
-   * Width ÷ height to keep when a strategy scales this node. Only
-   * `justifiedStrategy` honors it, and reads it before the node's measured or
-   * preferred size. `stripStrategy` stretches the cross axis and `gridStrategy`
-   * fills the cell, both ignoring it; the fixed-size packers and `desktop`
-   * never scale a node.
+   * Width ÷ height to keep when a strategy scales this node.
+   * `justifiedStrategy` reads it before measured or preferred size. A strip
+   * with non-stretch cross alignment derives the cross extent from this
+   * ratio when the child has no explicit cross size. Grid fills its cell,
+   * and the fixed-size packers and desktop preserve the item's own size.
    */
   aspect?: number;
   /**

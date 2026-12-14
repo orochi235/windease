@@ -15,9 +15,7 @@ export interface PlacementProposal {
 /** Position and extent, in the container's coordinate space. Origin is the
  *  container's top-left, not the viewport's.
  *
- *  Every rect the library emits sets `z` — `0` from a 2D strategy, which is
- *  where a 2D layout genuinely sits — so a read site never needs `?? 0`. It
- *  stays optional only so hand-built literals keep compiling. */
+ *  Every rect carries its depth. Use `z: 0` for a planar rectangle. */
 export type Rect = { x: number; y: number; z: number; w: number; h: number };
 /** A width/height pair with no position. */
 export type Size = { w: number; h: number };
@@ -89,8 +87,8 @@ export interface LayoutItem {
    * `nodeToLayoutItem`: the reserved keys below, typed, plus any custom key a
    * strategy reads (`pinned`, `x`, `floating`, your own).
    * `size` is the public "fixed-px pane" API: set it via `store.patchPlacement`
-   * to pin a pane's main-axis extent. `stripStrategy` honors it, and its
-   * gutter drag clears it. Either `Size` dimension is optional.
+   * to fix a pane's main-axis extent. A strip gutter drag writes the
+   * adjusted pixel size back. Either `Size` dimension is optional.
    *
    * `span` is grid's cell-count analog of `size` — `cols`/`rows` are counts,
    * not pixels. Only `gridStrategy` reads it.
@@ -652,7 +650,7 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     cell?: { col: number; row: number };
     state?: TState | undefined;
     pointer?: { x: number; y: number };
-  }): DropPreview<TId> | null;
+  }): DropPreview<TId, TMeta> | null;
   /**
    * Present on a strategy that places children free of any tiling — floating,
    * desktop. A stack's `tear: 'float'` looks for it on an ancestor, and
