@@ -107,6 +107,10 @@ function ceilingOf(read: Read, id: NodeId, axis: 'x' | 'y'): number {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : Number.POSITIVE_INFINITY;
 }
 
+function hasEndpoints(input: WorkspaceInput, seam: WorkspaceSeam): boolean {
+  return input.roots.includes(seam.before) && input.roots.includes(seam.after);
+}
+
 /** A lock freezes the seams that resize the same root dimension.
  * Hidden neighbors hold no edge while a visible seam moves. */
 function resizeLocked(
@@ -118,7 +122,9 @@ function resizeLocked(
 ): boolean {
   const sized = sizedOf(seam);
   return input.seams.some((other) => {
-    if (other.axis !== seam.axis || sizedOf(other) !== sized) return false;
+    if (!hasEndpoints(input, other) || other.axis !== seam.axis || sizedOf(other) !== sized) {
+      return false;
+    }
     const before = read(other.before);
     const after = read(other.after);
     if (!before || !after || before.membership || after.membership) return false;
@@ -132,7 +138,12 @@ function resizeLocked(
   });
 }
 
-function hiddenEndpoint(read: Read, seam: WorkspaceSeam): NodeId | undefined {
+function hiddenEndpoint(
+  input: WorkspaceInput,
+  read: Read,
+  seam: WorkspaceSeam,
+): NodeId | undefined {
+  if (!hasEndpoints(input, seam)) return undefined;
   const before = read(seam.before);
   const after = read(seam.after);
   if (seam.overshoot !== 'hide' || !before || !after || before.membership || after.membership) {
@@ -162,7 +173,7 @@ export function canCommitWorkspaceReveal(
   return (
     seam !== undefined &&
     zoomedOf(input, read) === undefined &&
-    hiddenEndpoint(read, seam) === revealId &&
+    hiddenEndpoint(input, read, seam) === revealId &&
     !resizeLocked(read, seam, input, 'reveal', (id) => input.store.isLocked(id, 'resize'))
   );
 }
@@ -184,6 +195,7 @@ function resolveSeam(
   seam: WorkspaceSeam,
   read: Read,
 ): SeamGeometry | undefined {
+  if (!hasEndpoints(input, seam)) return undefined;
   const { rects } = input;
   const before = read(seam.before);
   const afterNode = read(seam.after);
@@ -233,6 +245,7 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
   const limits = new Map<NodeId, Partial<Record<WorkspaceSeam['axis'], AxisLimits>>>();
   const geometries = new Map<WorkspaceSeam, SeamGeometry>();
   for (const seam of input.seams) {
+    if (!hasEndpoints(input, seam)) continue;
     const before = read(seam.before);
     const after = read(seam.after);
     if (!before || !after || before.membership || after.membership) continue;
@@ -242,8 +255,8 @@ function workspaceSizing(input: WorkspaceInput, read: Read) {
     const root = limits.get(id) ?? {};
     limits.set(id, root);
     const axis = root[seam.axis] ?? {
-      min: 0,
-      max: Infinity,
+      min: floorOf(read, id, seam.axis),
+      max: ceilingOf(read, id, seam.axis),
       visibleNeighbor: false,
       hiddenNeighbor: false,
     };
@@ -298,6 +311,29 @@ function buryFor(input: WorkspaceInput, g: SeamGeometry, read: Read): Affordance
   return bury.atMin === undefined && bury.atMax === undefined ? undefined : bury;
 }
 
+/** @internal Revalidate the armed edge against the current seam and live locks. */
+export function canCommitWorkspaceBury(
+  input: WorkspaceInput,
+  affordanceId: string,
+  victim: NodeId,
+): boolean {
+  const read: Read = (id) => input.store.getNodeTruth(id);
+  if (zoomedOf(input, read) !== undefined) return false;
+  const seam = input.seams.find((current) => seamId(current) === affordanceId);
+  if (
+    !seam ||
+    resizeLocked(read, seam, input, 'resize', (id) => input.store.isLocked(id, 'resize'))
+  ) {
+    return false;
+  }
+  const { limits, geometries } = workspaceSizing(input, read);
+  const raw = geometries.get(seam);
+  const axis = limits.get(sizedOf(seam))?.[seam.axis];
+  const g = raw && axis && constrainSeam(raw, axis, read);
+  const bury = g && buryFor(input, g, read);
+  return bury?.atMin === victim || bury?.atMax === victim;
+}
+
 function seamAffordance(input: WorkspaceInput, g: SeamGeometry, read: Read): Affordance {
   const { seam } = g;
   const x = seam.axis === 'x';
@@ -328,7 +364,7 @@ function revealAffordance(
   seam: WorkspaceSeam,
   read: Read,
 ): Affordance | undefined {
-  const hiddenId = hiddenEndpoint(read, seam);
+  const hiddenId = hiddenEndpoint(input, read, seam);
   if (hiddenId === undefined) return undefined;
   const beforeHidden = hiddenId === seam.before;
   const v = input.rects.get(beforeHidden ? seam.after : seam.before);
