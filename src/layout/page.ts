@@ -179,18 +179,19 @@ function paginate<TInner>(
       });
       return !result.unplaced?.length;
     };
-    let remaining = flowed;
-    while (remaining.length > 0) {
-      let count = remaining.length;
-      // The inner strategy may sort a larger suffix differently. Test
-      // each candidate in isolation so its later items cannot take space
-      // from an earlier prefix that belongs together.
-      while (count > 1 && !fits(remaining.slice(0, count))) count--;
-      if (count === 1 && !fits(remaining.slice(0, 1))) {
-        trace('layout', `page: ${remaining[0]?.id} fits no page, given page ${pages.length} alone`);
+    let start = 0;
+    while (start < flowed.length) {
+      let end = start + 1;
+      if (fits(flowed.slice(start, end))) {
+        while (end < flowed.length && fits(flowed.slice(start, end + 1))) end++;
+      } else {
+        trace(
+          'layout',
+          `page: ${flowed[start]?.id} fits no page, given page ${pages.length} alone`,
+        );
       }
-      pages.push(remaining.slice(0, count));
-      remaining = remaining.slice(count);
+      pages.push(flowed.slice(start, end));
+      start = end;
     }
     if (pages.length === 0) pages.push([]);
     const shown = clampPage(state.page, pages.length);
