@@ -2697,7 +2697,7 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
-### Unreleased — placement proposals and root nodes
+### 2.6.0 — placement proposals, root nodes, and synchronous transactions
 
 To pin a child, register it and then call `store.setPinned(id, at?)`.
 `registerNode` reserves the `placement.pinned` key for the store.
@@ -2712,6 +2712,18 @@ write with a return value like `[{ id, patch: { size: { w: width } } }]`.
 that produces both roots and children, pass the two fields together only for
 children.
 
+`transact` and `withLocksSuspended` take synchronous callbacks. Finish any
+`await` before calling either, then do the store work inside.
+
+A machine's subscribers see nested transitions in the order the machine
+accepted them, so a `send` from inside a subscriber returns before the
+other subscribers hear about it. Read the machine's state in the subscriber
+rather than after the nested `send`.
+
+`runStrategyForContainer` projects a split request only when you pass the
+split strategy as its new optional argument. Without it, the request gets
+the ordinary layout.
+
 ### 2.5.0 — `LayoutItem.meta` renamed `placement`
 
 A custom strategy reads a child's placement from `item.placement`, which now
@@ -2724,7 +2736,7 @@ when it carries the node's own `node.meta`, as `LayoutNode.meta` does.
 + if (typeof item.placement?.pinned === 'number') …
 ```
 
-### Unreleased — Declarative Container props
+### 2.6.0 — Declarative Container props
 
 A `<Container>` with JSX children accepts `parentId`, `viewport`, `className`,
 and `style`. Remove strategy and gesture props from that form. To lay out

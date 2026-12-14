@@ -6,7 +6,7 @@ Migration steps for breaking changes live in the README under
 repeating them. `scripts/check-changelog.sh` fails a release whose version has no
 section below.
 
-## Unreleased
+## 2.6.0
 
 - `MoveOptions.arrivalPlacement` lets a move write destination placement before
   the destination strategy runs its arrival hook. Cell drops use it to publish
@@ -275,10 +275,12 @@ section below.
 - Zone titles render with the default preset. Preset panes can raise on click,
   show their current accessible names, and draw at their declared rotation.
   Imperative Zone panes participate in keyboard focus.
-- **Breaking**: [Declarative `Container` props](README.md#unreleased--declarative-container-props)
+- **Breaking**: [Declarative `Container` props](README.md#260--declarative-container-props)
   now match the props that form uses. Nested presets inherit its `parentId`.
 
 ### Breaking changes
+
+Migration steps are under [2.6.0 in Breaking changes](README.md#260--placement-proposals-root-nodes-and-synchronous-transactions).
 
 - `createNode` requires `parentId` when a placement is supplied. Call
   `store.setPinned` after registering a child to hold it at an index.
