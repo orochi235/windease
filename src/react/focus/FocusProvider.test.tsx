@@ -1,11 +1,19 @@
 import { act, render, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
 import { Container } from '../Container.js';
-import { Provider } from '../Provider.js';
+import { Context, Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { FocusProvider } from './FocusProvider.js';
 import { GeometryProvider } from './useGeometrySource.js';
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 0, 200, 100),
+  );
+});
+
+afterEach(() => vi.restoreAllMocks());
 
 function twoZoneStore(): Store {
   const s = new Store();
@@ -29,7 +37,7 @@ function twoZoneStore(): Store {
 
 function twoZoneTree(store: Store) {
   return (
-    <Provider store={store}>
+    <Context.Provider value={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
         <GeometryProvider>
           <FocusProvider>
@@ -41,7 +49,7 @@ function twoZoneTree(store: Store) {
           </button>
         </GeometryProvider>
       </StrategyRegistryProvider>
-    </Provider>
+    </Context.Provider>
   );
 }
 

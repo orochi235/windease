@@ -104,9 +104,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const caretOurs = useRef(false);
   const pendingBlur = useRef<Node | null>(null);
   const initialized = useRef(false);
-  const [presentation, setPresentation] = useState<{ store: typeof store; id: NodeId } | null>(
-    null,
-  );
+  const presentation = useRef<{ store: typeof store; id: NodeId } | null>(null);
+  const [presentSeq, setPresentSeq] = useState(0);
 
   // Whether the caret belongs to this layout, tracked across the gesture
   // rather than sampled when the store notifies. A drag tears the wrapper out
@@ -135,10 +134,12 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if (next) {
         pendingBlur.current = null;
         caretOurs.current = el.contains(next);
+        if (!caretOurs.current) presentation.current = null;
         return;
       }
       if (aimedOutside.current) {
         caretOurs.current = false;
+        presentation.current = null;
         return;
       }
       const blurred = e.target as Node | null;
@@ -148,7 +149,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       queueMicrotask(() => {
         if (!blurred || pendingBlur.current !== blurred) return;
         pendingBlur.current = null;
-        if (el.contains(blurred)) caretOurs.current = false;
+        if (el.contains(blurred)) {
+          caretOurs.current = false;
+          presentation.current = null;
+        }
       });
     };
     el.ownerDocument.addEventListener('pointerdown', onPointerDown, true);
@@ -167,7 +171,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     lastFocused.current = store.focusedId;
     if (!initialized.current && lastFocused.current !== null) {
       adapter.present(lastFocused.current);
-      setPresentation({ store, id: lastFocused.current });
+      presentation.current = { store, id: lastFocused.current };
+      setPresentSeq((seq) => seq + 1);
     }
     initialized.current = true;
     return store.subscribe(() => {
@@ -180,7 +185,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if (!changed && (!caretOurs.current || rootRef.current?.contains(pendingBlur.current)))
         return;
       adapter.present(id);
-      if (id !== null) setPresentation({ store, id });
+      presentation.current = id === null ? null : { store, id };
+      if (id !== null) setPresentSeq((seq) => seq + 1);
     });
   }, [store, adapter]);
 
@@ -189,9 +195,13 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   // yet. Presenting again post-commit is what restores the caret; `present`
   // no-ops when it is already in the right place.
   useEffect(() => {
-    if (presentation?.store !== store || store.focusedId !== presentation.id) return;
-    adapter.present(presentation.id);
-  }, [presentation, store, adapter]);
+    if (presentSeq === 0) return;
+    const request = presentation.current;
+    presentation.current = null;
+    if (request?.store !== store || store.focusedId !== request.id) return;
+    if (pendingBlur.current && rootRef.current?.contains(pendingBlur.current)) return;
+    adapter.present(request.id);
+  }, [presentSeq, store, adapter]);
 
   useEffect(() => {
     if (!announce) return;

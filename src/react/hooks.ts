@@ -44,10 +44,8 @@ function useRecords(readIds: (store: Store) => readonly NodeId[] | undefined): r
  */
 export function useNode(id: NodeId): Node | undefined {
   const store = useStore();
-  return useSyncExternalStore(
-    (cb) => store.subscribe(cb),
-    () => store.getNode(id),
-  );
+  const getNode = () => store.getNode(id);
+  return useSyncExternalStore((cb) => store.subscribe(cb), getNode, getNode);
 }
 
 /**
