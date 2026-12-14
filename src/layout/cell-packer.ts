@@ -88,6 +88,7 @@ export class CellPacker {
   readonly cols: number;
   readonly rowCap: number | undefined;
   private readonly taken: CellMask;
+  private readonly columnMajor: boolean;
   private cursor = 0;
   private journal: ReservedCell[] | undefined;
   /**
@@ -97,13 +98,10 @@ export class CellPacker {
    */
   private starts = new Map<number, number>();
 
-  constructor(
-    cols: number,
-    rowCap: number | undefined,
-    private readonly columnMajor = false,
-  ) {
+  constructor(cols: number, rowCap: number | undefined, columnMajor = false) {
     this.cols = cols;
     this.rowCap = rowCap;
+    this.columnMajor = columnMajor;
     this.taken = new CellMask(cols);
   }
 
