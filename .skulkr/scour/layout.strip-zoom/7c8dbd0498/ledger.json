@@ -1,0 +1,611 @@
+{
+ "area": "layout.strip-zoom",
+ "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+ "files": [
+  "src/layout/strip.ts",
+  "src/layout/turn.ts",
+  "src/layout/warp.ts",
+  "src/layout/zoom.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.3101012,
+   "minutes": 2.561933333333333,
+   "at": "2026-12-14T03:09:44.902Z",
+   "findings": 18
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.5134396,
+   "minutes": 2.7345,
+   "at": "2026-12-14T03:12:29.142Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 20
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.44766799999999995,
+   "minutes": 2.0761666666666665,
+   "at": "2026-12-14T03:14:33.812Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 15
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Stepping can resize a pane held by the collapse policy",
+   "where": "src/layout/strip.ts:270 (stepped)",
+   "severity": "medium",
+   "scenario": "A collapse policy reserves 25px for an empty group in a row with step 10. snapAxis leaves that group at 25 because its floor and cap coincide, but when all panes have pixel sizes and the collapsed group is last, stepped assigns the other panes' rounding drift to the group. For example, a 24px fixed pane rounds to 20 and the group renders at 29 instead of the policy's 25.",
+   "size": "function",
+   "cause": "remainder recipient ignores collapse constraints",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "A turned pane can draw across its siblings when its slot shrinks",
+   "where": "src/layout/strip.ts:537 (placedRect)",
+   "severity": "medium",
+   "scenario": "A pane with preferredSize 100×50 and turn 90 is followed by an ordinary 50px pane in a 60px horizontal strip. Squeeze can reserve 30px for each pane, but the first still draws its 50px-wide rotated box centered in that 30px slot. It overlaps the sibling and extends beyond the strip despite both placement rectangles fitting.",
+   "size": "design",
+   "cause": "turn draw size ignores resolved slot",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Tilt and swell erase the placement's turn and collapse metadata",
+   "where": "src/layout/warp.ts:255 (tilt), src/layout/warp.ts:382 (swell)",
+   "severity": "medium",
+   "scenario": "Wrap a strip containing a turned panel or a group held closed by a collapse policy in tilt with nonzero strength or in an active swell. Each pass constructs a fresh rect with only x, y, z, w and h. The resulting placement loses the turn needed to draw the panel and the collapsed flag that identifies the closed group.",
+   "size": "function",
+   "cause": "deformation reconstructs placement rectangles from geometry alone",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Dragging beside unlocked panes can partially resize a row and then throw on a locked pane",
+   "where": "src/layout/strip.ts:1349 (dispatchAffordance), src/layout/strip.ts:671 (storeWrites)",
+   "severity": "high",
+   "scenario": "In a 400px neighbor strip, three panes each prefer 100px and only the third has lock.resize. The first seam advertises only the first two panes in affects. A 10px drag plans 110/90, and pinRest adds a 100px write to the third because it would otherwise fill 200px after the first explicit writes. The store applies the first two writes and throws on the third, leaving the locked pane rendered at 200px. ContainerHost checks only affects, and a surrounding transaction cannot roll back the first two writes.",
+   "size": "design",
+   "cause": "collateral writes bypass resize-lock preflight",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/container-host.ts"
+   ]
+  },
+  {
+   "id": "D5",
+   "claim": "Warp supplies desktop drags with a screen-space origin and a layout-space delta",
+   "where": "src/layout/warp.ts:636 (warp)",
+   "severity": "medium",
+   "scenario": "Drag a window in warp(desktopStrategy(), [tilt({ tilt: 1 })]) with desktop drag enabled. The desktop handler starts from affordance.rect and adds the delta. Warp inverts the event but forwards the projected affordance rect, so even a tiny drag from a title bar whose projected x differs from its base x jumps the window toward the projected coordinates before applying tilt again.",
+   "size": "function",
+   "cause": "dispatch forwards the transformed handle geometry to the base strategy",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Strip config checking flags crossAlign as an unknown key",
+   "where": "src/layout/strip.ts:1092 (stripStrategy.configSpec)",
+   "severity": "low",
+   "scenario": "Set crossAlign to 'center' for a panel with an aspect hint. Layout reads and applies the documented setting, but checkStrategyConfig reports it as unknown because the strip spec omits it.",
+   "size": "line",
+   "cause": "supported option missing from config spec",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Overlap mode replaces a small positive gap with a negative gap",
+   "where": "src/layout/strip.ts:938 (overlapSpacing)",
+   "severity": "medium",
+   "scenario": "Put two fixed 100px panes with gap 20 in a 210px overlap strip. The row needs to remove 10px from its one gap, so it can keep a 10px gap and use all 210px without overlapping. The computed spacing is -10 because usableMain already excludes the full 20px gap, so the panes overlap and leave 20px empty.",
+   "size": "function",
+   "cause": "spacing calculation treats a reduction from the configured gap as the replacement gap",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Overlap overflow can omit the protruding right edge of a wide pane",
+   "where": "src/layout/strip.ts:1283 (layout)",
+   "severity": "medium",
+   "scenario": "In a 150px overlap strip with zero gap, put a 200px pane before a 50px pane. The selected spacing is -100, so the last pane ends at 150 and the first ends at 200. Layout reports no overflow although the first pane extends 50px past the viewport.",
+   "size": "function",
+   "cause": "overflow uses the last pane's end instead of the furthest placed edge",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "A seam drag discards a scalar share on the perpendicular axis",
+   "where": "src/layout/strip.ts:222 (withShare)",
+   "severity": "medium",
+   "scenario": "Two siblings have scalar shares 0.25 and 0.75, and a third pane has only an explicit height. Resize the two shared panes in a horizontal strip, then change the strip axis to vertical. The resized panes now have only w shares, so they split the space left by the height-sized pane equally instead of retaining their original 25/75 vertical shares. The scalar was valid on both axes before the horizontal drag.",
+   "size": "line",
+   "cause": "axis-specific write drops the scalar's other-axis value",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Warp leaves a drop preview's cursor in the outer coordinate space",
+   "where": "src/layout/warp.ts:608 (warp compose)",
+   "severity": "medium",
+   "scenario": "Wrap a cursor-driven strategy in tilt and request a drop preview. The base strategy receives preview.cursor unchanged even though it lays out in table space. A preview that places the dragged pane at preview.cursor produces a pane projected again away from the requested drop point. Normal pointer input takes the inverse path.",
+   "size": "function",
+   "cause": "composition transforms pointer but forwards the preview cursor unchanged",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "A stepped strip can shrink its last pane below its minimum and create overflow",
+   "where": "src/layout/strip.ts:278 (stepped)",
+   "severity": "medium",
+   "scenario": "Six fill panes with 15px minimums fit at 16px each in a 96px row. With step 10 they each snap to 20, and the -24px remainder is charged to the last pane alone. Its result clamps to 0, leaving the first five consuming 100px. The last pane disappears below its floor and the previously fitting row overflows.",
+   "size": "function",
+   "cause": "remainder assignment ignores recipient capacity",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "A small shrink jumps an oversized scrolling pane straight to the viewport width",
+   "where": "src/layout/strip.ts:1394 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "A 300px horizontal scroll strip has fixed 400px and 100px panes with the default redistribute mode. The first pane's seam is rendered with valueNow 400 but advertises valueMax 300. Drag left by 1px while the seam is visible after scrolling. The requested 399px clamps to 300, shrinking the pane by 100px.",
+   "size": "function",
+   "cause": "resize ceiling assumes extents cannot exceed the viewport",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Tilt can turn ordinary vertical scroll overflow into a hundreds-of-millions-pixel placement",
+   "where": "src/layout/warp.ts:189 (scaleAt)",
+   "severity": "medium",
+   "scenario": "Apply tilt 1 to a vertical scroll strip 300px high with three 250px panes. The third pane ends at y=750, beyond the projection pole at y=600. scaleAt clamps the negative denominator to 0.000001, so that pane becomes 250 million px tall and warp reports an enormous scrolling extent. The bounded projection also no longer has the inverse used by gestures.",
+   "size": "design",
+   "cause": "perspective singularity lies inside supported scrolling coordinates",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Tearing a tab into a warped desktop places it away from the drop point",
+   "where": "src/layout/warp.ts:634 (warp)",
+   "severity": "medium",
+   "scenario": "Tear a tab from a stack inside a tilted desktop. DragEngine gives the composed float hook the cursor relative to the displayed desktop. Warp forwards float unchanged, so desktop writes the cursor x and y as base coordinates and tilt projects that placement again. The torn window opens away from the cursor.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/tear.ts",
+    "src/dnd/DragEngine.ts"
+   ],
+   "size": "design",
+   "cause": "float placement forwarding lacks inverse mapping and viewport context",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Swell's resized pane edges and mapped seam can diverge",
+   "where": "src/layout/warp.ts:376 (swell)",
+   "severity": "medium",
+   "scenario": "A horizontal strip has two adjacent 100px panes, cursor x=0, reach 200 and gain 2. The first pane's center maps from 50 to 93.75 and its width becomes 175, giving a trailing edge of 181.25. The seam center maps from 100 to 175. The handle sits 6.25px inside the pane rather than over its edge, with larger differences for larger panes or gains.",
+   "size": "design",
+   "cause": "rects use local center scale while seam positions use the nonlinear point map",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "A single horizontal nudge can lose the induced vertical part of a warped drag",
+   "where": "src/layout/warp.ts:512 (invertEvent)",
+   "severity": "low",
+   "scenario": "Use swell({ lift: 28, reach: 120 }) with a free two-axis drag. A headless caller sends a pointer move with point and dx only, which LayoutEvent permits. For an endpoint at the cursor, the inverse adds 28px of cross displacement, while the earlier point one dx away gets less. The base strategy receives the transformed dx but no dy, dropping the cross-axis movement necessary to follow the pointer.",
+   "size": "line",
+   "cause": "transformed delta components are gated by which outer components were supplied",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Warped sticky seams drift away from their panes when scrolled",
+   "where": "src/layout/warp.ts:138 (mapResult)",
+   "severity": "medium",
+   "scenario": "Tilt a horizontal scrolling strip whose first two 100px panes are sticky. At tilt 1, put the panes inside enough vertical padding that they project narrower than 100px. The pane rectangles and handles shrink, but the sticky insets still stack the second pane at the first pane's original width, and the first handle still uses the original trailing edge. Once scrolled far enough to stick, the first handle floats past its pane and the two sticky panes develop a gap.",
+   "size": "design",
+   "cause": "deformation maps rects and leaves sticky inset geometry in base space",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Unplaced mode's default oversize clamp can still overflow on the first pane",
+   "where": "src/layout/strip.ts:1065 (placedOf), src/layout/strip.ts:435 (resolveRow)",
+   "severity": "medium",
+   "scenario": "In a 300px strip with overflowMode 'unplaced', the first pane has a preferred width and a minimum width of 400px. The first pane is accepted by design. The default oversize 'clamp' promises to hold it inside the container, but sizing still gives it 400px because its floor wins. The outcome matches opt-in oversize 'overflow'.",
+   "size": "function",
+   "cause": "oversize clamp leaves the oversized first pane's floor binding",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "A stepped strip snaps from the raw pointer position, ignoring the off-center grab offset, so the seam jumps when grabbed",
+   "where": "src/layout/strip.ts:1004 (steppedTarget)",
+   "severity": "medium",
+   "scenario": "With a 4px step and a seam at x=100, grab its padded hit area at x=95 and move right to x=96. The strategy treats 96 as the target seam coordinate, so in neighbor mode the seam can move 4px left on the first rightward movement. Snapping should preserve the initial grab offset.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "design",
+   "cause": "absolute pointer replaces drag travel without grab offset",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "When extent capacity skips a pane, a collapsed child's slot is placed past the surviving siblings",
+   "where": "src/layout/strip.ts:1261 (stripStrategy.layout)",
+   "severity": "low",
+   "scenario": "For a 100px unplaced strip, order fixed-width panes A=40, B=80, then a zero-extent collapsed group, then C=40 and D=20. B is withheld and A, C and D fit. The collapsed group is placed at D's start, after C, because its saved slot still counts B. It should sit before C, the first surviving pane after it.",
+   "size": "function",
+   "cause": "collapse slot indexed before extent filtering",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Tilt maps a horizontal seam so it drifts away from its grab point during a drag",
+   "where": "src/layout/warp.ts:251 (tilt.apply)",
+   "severity": "medium",
+   "scenario": "Tilt a full-height horizontal strip with tilt 1 and drag a vertical seam halfway down its visible height. The strip's pane and seam rects both use the scale at their bottom edge, which is 1. Gesture inversion instead uses the stronger perspective at the pointer's height, so a 10px horizontal pointer move adds more than 10px to the pane and the displayed seam outruns the cursor.",
+   "size": "design",
+   "cause": "rect rendering and point inversion use different depths",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "The turns predicate's documentation says a half turn returns false, which contradicts its behavior",
+   "where": "src/layout/turn.ts:24 (turns)",
+   "severity": "low",
+   "scenario": "A layout maintainer uses the helper's contract to decide whether a 180-degree child receives turn metadata. The comment says no metadata is needed at 180 degrees, but the function returns true and strip attaches it. The existing half-turn test confirms that keeping the orientation is intentional.",
+   "size": "line",
+   "cause": "comment conflates unchanged footprint with unchanged orientation",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "The stepped strip's leftover remainder can grow a pane past its maximum size",
+   "where": "src/layout/strip.ts:270 (stepped)",
+   "severity": "medium",
+   "scenario": "In a 95px fill strip with two auto panes capped at 48px and step 20, layout resolves 47.5/47.5, rounds down to 40/40, and applies all 15px to the second. It renders 55px despite its 48px cap and a feasible 95px allocation.",
+   "size": "function",
+   "cause": "remainder assigned without checking the recipient's bounds",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Overlap mode leaves an unused band as wide as the configured gaps instead of filling the strip",
+   "where": "src/layout/strip.ts:933 (overlapSpacing)",
+   "severity": "medium",
+   "scenario": "Two 100px panes in a 150px strip with gap 20 and overflowMode 'overlap' can fit by overlapping 50px. The code computes 70px of overlap against the gap-reduced budget and then replaces the gaps entirely. The second pane ends at 130px.",
+   "size": "function",
+   "cause": "overlap replaces gaps after subtracting them from its target extent",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "In an empty, narrow strip, every reveal handle can land outside the viewport",
+   "where": "src/layout/strip.ts:625 (revealHandles)",
+   "severity": "low",
+   "scenario": "Hide three panes in a strip configured with neighbor resize and overshoot 'hide', then narrow its viewport to 10px with no padding. With no visible panes, end is zero and the three 4px handles do not fit to its right. The fallback puts every handle to the left of zero, so the clipped strip offers no way to drag any pane open.",
+   "size": "function",
+   "cause": "end-slot fallback assumes room before the row end",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Swell changes resize deltas even when pointer-driven layout is turned off",
+   "where": "src/layout/warp.ts:500 (invertEvent)",
+   "severity": "medium",
+   "scenario": "Register warp(stripStrategy, [swell({ gain: 2 })]) on a Container without the optional pointer binding. The rendered strip is flat. Drag a neighbor seam horizontally by 10px in one move. The inverse invents a swell field around the event point and hands the strip roughly 5px of delta, so the flat seam falls behind the pointer.",
+   "fix": [
+    "src/container-host.ts"
+   ],
+   "size": "design",
+   "cause": "gesture inversion assumes a pointer field that layout may never have received",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "layout",
+ "lines": 2167
+}
