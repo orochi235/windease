@@ -313,7 +313,8 @@ function StoreContainer({
   const parent = useNode(parentId);
   const children = useChildren(parentId);
   const focusBinding = useFocusBinding();
-  const rovingId = useFocusedNode()?.id ?? focusBinding?.entryId ?? null;
+  const focusedId = useFocusedNode()?.id ?? null;
+  const rovingId = focusBinding?.entryId ?? focusedId;
   const dragController = useContext(DragContext);
   // Only when this container is the hover target AND the hover is accepted;
   // otherwise the container lays out what the store says.
@@ -326,7 +327,7 @@ function StoreContainer({
 
   const isFlow = layout.mode === 'flow';
   const childKey = children.map((c) => String(c.id)).join('|');
-  useFlowGeometry(parentId, ref, isFlow, childKey);
+  useFlowGeometry(parentId, ref, isFlow, childKey, layout.view);
 
   useScrollOffset(scrollRef, layout.observeScroll);
 
@@ -409,6 +410,7 @@ function StoreContainer({
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
     layoutInfo.scroll = layoutScroll;
+    layoutInfo.viewport = layout.viewport;
   }
 
   // Every branch below renders through this one tree. A box that changed
@@ -507,7 +509,7 @@ function StoreContainer({
         const placed = layout.placements.get(id);
         if (!placed) return null;
         const stick = layout.sticky?.get(id);
-        const rect = stuckRect(placed, stick, layoutScroll);
+        const rect = stuckRect(placed, stick, layoutScroll, layout.viewport);
         const childStyle = placedPaneStyle(rect);
         if (rect.z !== 0) childStyle.zIndex = Math.round(rect.z);
         if (effectiveSettleMs > 0) {
@@ -531,6 +533,7 @@ function StoreContainer({
               style={{ ...childStyle, ...reorderSource(id).style, opacity: 0 }}
               data-node={id}
               data-preview-source="true"
+              tabIndex={rovingId === id ? 0 : -1}
             >
               <NodeRenderer id={id} chrome={chrome} />
             </div>
@@ -583,6 +586,7 @@ function StoreContainer({
         scroll={layoutScroll}
         placements={layout.placements}
         sticky={layout.sticky}
+        viewport={layout.viewport}
         writePlacement={layout.writePlacement}
       />
       {splitStyle ? (

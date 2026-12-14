@@ -1,11 +1,19 @@
 import { render, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
 import { Container } from '../Container.js';
 import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { FocusProvider } from './FocusProvider.js';
 import { GeometryProvider } from './useGeometrySource.js';
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 0, 200, 100),
+  );
+});
+
+afterEach(() => vi.restoreAllMocks());
 
 function makeStore(): Store {
   const s = new Store();
@@ -97,5 +105,18 @@ describe('keymap', () => {
     wrapper.appendChild(input);
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'F6', bubbles: true }));
     await waitFor(() => expect(store.focusedId).toBe(asNodeId('b')));
+  });
+
+  it('leaves F6 to content which consumes it', () => {
+    const store = makeStore();
+    store.focusNode(asNodeId('a'));
+    const { container } = render(tree(store));
+    const wrapper = container.querySelector('[data-node="a"]')!;
+    const input = wrapper.appendChild(document.createElement('input'));
+    input.addEventListener('keydown', (event) => event.preventDefault());
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'F6', bubbles: true, cancelable: true }),
+    );
+    expect(store.focusedId).toBe(asNodeId('a'));
   });
 });

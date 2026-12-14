@@ -41,11 +41,11 @@ export function AbsoluteWrapper({
   clickRaise?: (() => void) | undefined;
   children: ReactNode;
 }) {
-  const { settleMs, sticky, scroll } = useLayoutContext();
+  const { settleMs, sticky, scroll, viewport } = useLayoutContext();
   // Only an imperative child's box is its chrome; a preset's shell is its own source.
   const reorderSource = useReorderSources(nodeId ? parentId : undefined)(selfId);
   const stick = sticky?.get(selfId);
-  const rect = placed && stick && scroll ? stuckRect(placed, stick, scroll) : placed;
+  const rect = placed && stick && scroll ? stuckRect(placed, stick, scroll, viewport) : placed;
   // Inline `display` rather than a class: the box exists only to hold the tree
   // shape stable, and must vanish from layout even for a consumer who never
   // loaded the stylesheet.

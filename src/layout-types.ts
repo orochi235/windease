@@ -214,12 +214,16 @@ export interface HiddenItem {
 }
 
 /**
- * Where a sticky placement sticks: its inset from the visible leading edge, per
- * axis, once scrolling would carry it past. See `LayoutResult.sticky`.
+ * Where a sticky placement sticks, per axis, once scrolling would carry it
+ * beyond the visible edge. See `LayoutResult.sticky`.
  */
 export interface StickyInset {
   x?: number;
   y?: number;
+  /** Hold against the right edge instead of the left. */
+  trailingX?: boolean;
+  /** Hold against the bottom edge instead of the top. */
+  trailingY?: boolean;
 }
 
 /**
@@ -442,7 +446,15 @@ export interface LayoutEvent {
    * `point` and resolve against it, which is also self-correcting rather than
    * drift-prone.
    */
-  payload: { dx?: number; dy?: number; point?: { x: number; y: number } };
+  payload: {
+    dx?: number;
+    dy?: number;
+    point?: { x: number; y: number };
+    /** Offset from the affordance's center at the initial grab. */
+    grabOffset?: { x: number; y: number };
+  };
+  /** Pointer supplied to the last layout, when pointer-driven layout is enabled. */
+  layoutPointer?: { x: number; y: number };
 }
 
 /**

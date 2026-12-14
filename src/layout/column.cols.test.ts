@@ -13,6 +13,17 @@ const problems = (config: Record<string, unknown>) =>
   );
 
 describe('columnStrategy cols', () => {
+  it('keeps items apart when fixed column gaps consume the viewport', () => {
+    const r = runPack(
+      columnStrategy,
+      [sized('a', 60, 10), sized('b', 50, 10)],
+      { w: 100, h: 200 },
+      { cols: 5, gap: 50 },
+    );
+    expect(r.placements.get('a')).toMatchObject({ x: 0, y: 0 });
+    expect(r.placements.get('b')).toMatchObject({ x: 0, y: 60 });
+  });
+
   it('sets the column count and widens the columns to fill the container', () => {
     const items = ['a', 'b', 'c', 'd'].map((id) => sized(id, 100, 10));
     const r = runPack(columnStrategy, items, { w: 1000, h: 500 }, { cols: 3, gap: 20 });

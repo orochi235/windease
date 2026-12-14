@@ -39,6 +39,33 @@ const LayoutContext = createContext<{ layout: WorkspaceLayout; armedId: NodeId |
 
 const NO_SEAMS: readonly WorkspaceSeam[] = [];
 
+const ZOOM_BOX_STYLES = new Set([
+  'position',
+  'inset',
+  'top',
+  'right',
+  'bottom',
+  'left',
+  'insetBlock',
+  'insetBlockStart',
+  'insetBlockEnd',
+  'insetInline',
+  'insetInlineStart',
+  'insetInlineEnd',
+  'width',
+  'height',
+  'minWidth',
+  'minHeight',
+  'maxWidth',
+  'maxHeight',
+  'blockSize',
+  'inlineSize',
+  'minBlockSize',
+  'minInlineSize',
+  'maxBlockSize',
+  'maxInlineSize',
+]);
+
 /** Props for {@link Workspace}. */
 export interface WorkspaceProps {
   /** The seams between roots. Each names two `<WorkspaceRoot>`s below. */
@@ -118,6 +145,7 @@ function arrangementKey(store: Store, ids: readonly NodeId[]): string {
  * arranges nothing: where its `<WorkspaceRoot>`s sit is the host's CSS. It
  * measures them, draws the declared `seams` between them, and hands each root
  * the size its seam was dragged to. The arithmetic is `arrangeWorkspace`.
+ * Re-render the workspace when CSS moves its roots without resizing them.
  *
  * @group Components
  */
@@ -135,6 +163,7 @@ export function Workspace({
   children,
 }: WorkspaceProps) {
   const store = useStore();
+  const parentResizing = useContext(ResizeGestureContext);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [els, setEls] = useState<ReadonlyMap<NodeId, HTMLElement>>(() => new Map());
   const [rects, setRects] = useState<ReadonlyMap<NodeId, Rect>>(() => new Map());
@@ -156,9 +185,11 @@ export function Workspace({
     () => [...new Set([...roots, ...seams.flatMap((s) => [s.before, s.after])])],
     [roots, seams],
   );
+  const getArrangementKey = () => arrangementKey(store, watched);
   const key = useSyncExternalStore(
     (cb) => store.subscribe(cb),
-    () => arrangementKey(store, watched),
+    getArrangementKey,
+    getArrangementKey,
   );
 
   const buryThreshold = buryThresholdProp ?? joinThreshold;
@@ -213,7 +244,7 @@ export function Workspace({
   return (
     <RegisterContext.Provider value={register}>
       <LayoutContext.Provider value={shared}>
-        <ResizeGestureContext.Provider value={dragging}>
+        <ResizeGestureContext.Provider value={parentResizing || dragging}>
           <div
             ref={wrapperRef}
             className={className ? `windease-workspace ${className}` : 'windease-workspace'}
@@ -278,7 +309,10 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
   const arranged = shared.layout.roots.get(id);
   const state = arranged?.state ?? (hidden ? 'hidden' : 'placed');
   const size = state === 'placed' ? arranged?.size : undefined;
-  const sized: CSSProperties = { ...style };
+  const sized: CSSProperties =
+    state === 'zoomed'
+      ? Object.fromEntries(Object.entries(style ?? {}).filter(([key]) => !ZOOM_BOX_STYLES.has(key)))
+      : { ...style };
   if (size?.w !== undefined) sized.width = size.w;
   if (size?.h !== undefined) sized.height = size.h;
   const fill = state === 'placed' ? arranged?.fill : undefined;

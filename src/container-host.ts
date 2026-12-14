@@ -760,7 +760,8 @@ export class ContainerHost {
    * Feed a strategy event (e.g. a gutter drag delta) into the container's
    * `reduce()` and persist the result. No-op when a lock forbids it.
    */
-  dispatchAffordance(event: LayoutEvent): void {
+  dispatchAffordance(input: LayoutEvent): void {
+    const event = this.#pointer ? { ...input, layoutPointer: this.#pointer } : input;
     const container = this.#store.getNodeTruth(this.#parentId)?.container;
     const viewport = this.#viewport;
     if (!container || !viewport) return;

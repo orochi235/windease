@@ -7,6 +7,7 @@ import { Store } from '../store.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { checkStrategyConfig } from './config-check.js';
 import { desktopStrategy } from './desktop.js';
+import { dispatchControl } from './desktop-controls.js';
 import { shelfStrategy } from './shelf.js';
 
 const Z = asNodeId('z');
@@ -249,7 +250,20 @@ describe('desktop zoom box', () => {
     send(s, 'desktop:zoom:a', 'click');
     // The pointer at the middle of the 400px band, 5 below where it was pressed.
     send(s, 'desktop:drag:a', 'drag', { dx: 10, dy: 5, point: { x: 200, y: 15 } });
-    expect(placementOf(s, 'a')).toEqual({ x: 150, y: 5 });
+    expect(placementOf(s, 'a')).toEqual({ x: 152.5, y: 5 });
+  });
+
+  it('keeps x fixed when a vertical-only drag restores a zoomed window', () => {
+    const s = desktop({ controls: ['zoom'], drag: 'y' }, [{ id: 'a' }]);
+    send(s, 'desktop:zoom:a', 'click');
+    send(s, 'desktop:drag:a', 'drag', { dx: 5, dy: 20, point: { x: 200, y: 30 } });
+    expect(placementOf(s, 'a')).toEqual({ x: 0, y: 20 });
+  });
+
+  it('does not zoom to an unplaceable viewport', () => {
+    const s = desktop({ controls: ['zoom'] }, [{ id: 'a', placement: { x: 30, y: 40 } }]);
+    dispatchControl(s, 'desktop:zoom:a', () => layoutOf(s).placements.get('a'), { w: 0, h: 300 });
+    expect(placementOf(s, 'a')).toEqual({ x: 30, y: 40 });
   });
 
   it('restores from the band corner on a keyboard drag, which has no pointer', () => {

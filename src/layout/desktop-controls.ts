@@ -209,6 +209,7 @@ export function dispatchControl(
     w: Math.min(container.w, max?.w ?? Number.POSITIVE_INFINITY),
     h: Math.min(container.h, max?.h ?? Number.POSITIVE_INFINITY),
   };
+  if (!Number.isFinite(size.w) || !Number.isFinite(size.h) || size.w <= 0 || size.h <= 0) return;
   const prior = (placement.size as ZoomRecord['prior']['size'] | undefined) ?? null;
   const record: ZoomRecord = {
     wrote: { x: 0, y: 0, size },
@@ -232,7 +233,7 @@ export function unzoomForDrag(
   item: LayoutItem,
   band: Rect,
   at: { x: number; y: number },
-  point: { x: number; y: number } | undefined,
+  pointer: { x: number; startX: number } | undefined,
 ): { at: { x: number; y: number }; size: Size | null; patch: Record<string, unknown> } | null {
   const placement = placementOf(item);
   if (placement[ZOOM_RECORD_KEY] === undefined) return null;
@@ -249,9 +250,9 @@ export function unzoomForDrag(
   else delete restored.placement?.size;
   const size = itemSize(restored);
   let x = at.x;
-  if (point && size && band.w > 0) {
-    const frac = Math.max(0, Math.min(1, (point.x - band.x) / band.w));
-    x = point.x - frac * size.w;
+  if (pointer && size && band.w > 0) {
+    const frac = Math.max(0, Math.min(1, (pointer.startX - band.x) / band.w));
+    x = pointer.x - frac * size.w;
   }
   trace('layout', `desktop: ${item.id} unzoomed by a drag`);
   return { at: { x, y: at.y }, size, patch: { ...clear, size: prior ?? undefined } };

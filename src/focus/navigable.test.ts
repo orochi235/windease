@@ -78,6 +78,12 @@ describe('navigableLeaves', () => {
     expect(navigableLeaves(s, g)).toEqual([]);
   });
 
+  it('skips published child bounds when their container is withheld', () => {
+    const s = row(['a']);
+    const g = rects({ z: [0, 0, 0, 0], a: [0, 0, 10, 10] });
+    expect(navigableLeaves(s, g)).toEqual([]);
+  });
+
   it('includes a childless focusable container', () => {
     const s = new Store();
     s.registerNode(

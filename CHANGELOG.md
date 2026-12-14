@@ -17,6 +17,17 @@ section below.
 - Drop targets follow replaced elements and use geometry from before the
   preview, adjusted as the container scrolls. Stack tabs reflect the pane
   actually shown, including when another pane is hidden or zoomed.
+### Strip fixes
+
+- Stepped strips distribute rounding within pane limits and keep a seam's
+  grab offset. Overlap mode spends the configured gaps before overlapping
+  panes and reports the full protruding extent.
+- Strip layouts keep turned panes within their slots and leave reveal
+  handles reachable in narrow, empty rows.
+- Warp layouts keep sticky seams with their panes, preserve turn and
+  collapse metadata, and convert gesture and drop coordinates to the
+  layout's own space. Tilt leaves scroll overflow beyond the near edge
+  at its normal size.
 
 ### Layout fixes
 
@@ -42,6 +53,19 @@ section below.
   "Drawing your own seam".
 
 ### Fixed
+
+- Desktop restores zoomed windows under the original grip and respects
+  single-axis dragging. Zoom and resize leave controls reachable at small
+  sizes. Minimized icons retain hide locks and nested controls dispatch to
+  the strategy that drew them. Mirrored sticky icons and handles follow the
+  corresponding edge, and mirrored seams arm the pane on the displayed side.
+  Windows stay above the icon layer and can be restored when the icon layer
+  is full. Regular window drops leave icon capacity, cells, and pages alone.
+  The icon layer receives live pointer coordinates and mirrored reveal handles.
+- Masonry keeps panes in their reserved runs when column gaps consume the
+  viewport and finds the lowest run in one scan per orientation. Grid
+  occupancy probes roll back their reservations, and strategy config
+  diagnostics handle inherited names and values that cannot be serialized.
 
 - Store unregister now transitions retained lifecycle machines to
   `destroyed`. Repeated show and hide requests are safe, and synchronous
@@ -84,9 +108,22 @@ section below.
 - Removing siblings preserves pins whose slots still exist, and direct
   reorders announce pin changes. An arrange lock also guards pinning policy.
 - Array-shaped strategy configs are replaced as arrays.
+- Reveal handles keep their initiating pointer, release pointer capture on
+  Escape, and support keyboard and assistive button activation.
+- Focus starts on the pane selected in the store and respects an explicit
+  blur. Flow navigation tracks pan and scrolling and drops stale pane bounds.
+- Covered restore buttons no longer intercept clicks meant for the window
+  above them.
+- Workspace zoom keeps hidden roots out of keyboard navigation and leaves
+  a tab stop in the visible root. Inline positioning and size styles resume
+  when the root exits zoom.
+- Workspace seams stay active while any pointer is still dragging, and
+  Workspace can render on the server.
 
 ### Changed
 
+- Floating window and drag-band `rect.z` values now increase in window order.
+  Top-layer windows stay above all ordinary windows.
 - Sparse grid resize checks skip fully empty rows below the occupied cells.
 - React presets keep their panes mounted across Zone layout mode changes,
   reconcile strategy changes, and apply deferred pins when a parent unlocks.
