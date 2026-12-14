@@ -9,6 +9,7 @@ import {
   reconcilePinned,
   reconcilePlacement,
 } from './reconcile.js';
+import { sameConfig } from './same-config.js';
 import { Store } from './store/index.js';
 
 const Z = asNodeId('z');
@@ -79,6 +80,12 @@ describe('reconcile decisions, with no binding present', () => {
   });
 
   describe('container config — diffed against the last declaration', () => {
+    it('matches config keys against own properties', () => {
+      const parsed: unknown = JSON.parse('{"__proto__":{}}');
+      expect(sameConfig(parsed, { gap: 8 })).toBe(false);
+      expect(sameConfig(parsed, { ['__proto__']: {} })).toBe(true);
+    });
+
     const config = (s: Store) => s.getNode(Z)?.container?.config;
 
     it('writes only the keys whose declared value changed', () => {
