@@ -48,6 +48,10 @@ function flipSticky(inset: StickyInset, mirror: Mirror): StickyInset {
 export function flipAffordance(a: Affordance, m: Mirror | null, c: Size): Affordance {
   if (!m) return a;
   const out = { ...a, rect: flipRect(a.rect, m, c) };
+  if (m.x !== m.y) {
+    if (a.cursor === 'nwse-resize') out.cursor = 'nesw-resize';
+    if (a.cursor === 'nesw-resize') out.cursor = 'nwse-resize';
+  }
   if (a.sticky) out.sticky = flipSticky(a.sticky, m);
   if (a.reveal && (a.kind === 'resize-x' ? m.x : m.y)) {
     out.reveal = { ...a.reveal, direction: a.reveal.direction === 1 ? -1 : 1 };

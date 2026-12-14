@@ -115,7 +115,7 @@ export function desktopStrategy<TInner>(
       if (!isOwnAffordance(ctx.event.affordanceId)) {
         return fwd.dispatchAffordance?.(ctx);
       }
-      return dispatchDesktop(ctx, hasInner, () => {
+      return dispatchDesktop(ctx, () => {
         const { items, options, container } = ctx;
         const state = ctx.state ?? initialState(items, options);
         const pointer = ctx.event.layoutPointer;

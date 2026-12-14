@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { asNodeId, createNode, desktopStrategy, Store } from '../index.js';
+import { AffordanceLayer } from './affordances.js';
 import { type ChromeMap, Container } from './index.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -143,6 +144,51 @@ describe('desktop affordances in <Container>', () => {
     fireEvent.keyDown(hit('desktop:drag:b'), { key: 'ArrowRight' });
     expect(hit('desktop:drag:b').nextElementSibling?.textContent).toBe('b at 28, 0');
     expect(hit('desktop:drag:a').nextElementSibling?.textContent).toBe('');
+  });
+
+  it('lets the keyboard resize a corner-only window on both axes', () => {
+    const { store, hit } = renderDesktop({ resizable: ['se'] });
+    const corner = hit('desktop:resize:se:b');
+    expect(corner.tabIndex).toBe(0);
+    expect(corner.getAttribute('aria-roledescription')).toBe('resize handle');
+    fireEvent.keyDown(corner, { key: 'ArrowRight' });
+    fireEvent.keyDown(hit('desktop:resize:se:b'), { key: 'ArrowDown' });
+    expect(placementOf(store, 'b').size).toEqual({ w: 58, h: 58 });
+  });
+
+  it('dispatches a scoped depth toggle before changing the child order', () => {
+    const { store } = renderDesktop({ raise: 'click' });
+    const id = 'inner:inner:desktop:depth:a';
+    let dispatched = false;
+    const dispatch = () => {
+      dispatched = true;
+      expect(store.getNode(ZONE)?.container?.childOrder).toEqual(['a', 'b']);
+    };
+    const view = render(
+      <AffordanceLayer
+        render
+        affordances={[
+          {
+            id,
+            childId: 'a',
+            kind: 'click',
+            rect: { x: 0, y: 0, z: 1, w: 10, h: 10 },
+          },
+        ]}
+        dispatch={dispatch}
+        store={store}
+        parentId={ZONE}
+        hitPad={0}
+        keyStep={8}
+        tabStop
+        onActiveChange={() => {}}
+      />,
+    );
+    const button = view.container.querySelector(`[data-affordance-hit="${id}"]`);
+    expect(button).not.toBeNull();
+    fireEvent.click(button!);
+    expect(dispatched).toBe(true);
+    expect(store.getNode(ZONE)?.container?.childOrder).toEqual(['a', 'b']);
   });
 
   it('keeps a band out of the tab order when affordance tab stops are off', () => {

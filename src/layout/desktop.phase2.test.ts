@@ -7,7 +7,7 @@ import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
 import { desktopStrategy } from './desktop/index.js';
-import { flipEvent, mirrorOf } from './desktop/mirror.js';
+import { flipAffordance, flipEvent, mirrorOf } from './desktop/mirror.js';
 import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { shelfStrategy } from './shelf.js';
@@ -74,10 +74,52 @@ function harness(inner?: Inner) {
       options: optionsOf(s),
       items: itemsOf(s),
     });
-  return { strategy, layoutOf, affordance, drag };
+  const click = (s: Store, id: string) =>
+    dispatchStrategyAffordance(strategy, {
+      event: { affordanceId: id, kind: 'click', payload: {} },
+      affordance: affordance(s, id),
+      store: s,
+      parentId: Z,
+      container: CONTAINER,
+      options: optionsOf(s),
+      items: itemsOf(s),
+    });
+  return { strategy, layoutOf, affordance, drag, click };
 }
 
 const placementOf = (s: Store, id: string) => s.getNode(asNodeId(id))?.membership?.placement ?? {};
+
+describe('desktop window depth', () => {
+  it('puts a visibly shaded window behind its placed peers even when its position is locked', () => {
+    const { click, layoutOf } = harness(gridStrategy as Inner);
+    const s = desktop({ controls: ['depth'], minimize: 'icon', inner: { maxItems: 1, cols: 1 } }, [
+      { id: 'icon', placement: { icon: true } },
+      { id: 'back' },
+      { id: 'shade', placement: { minimized: true } },
+      { id: 'unplaced', w: 0, h: 0 },
+    ]);
+    s.setLock(asNodeId('shade'), { move: true });
+    expect(layoutOf(s).placements.get('shade')?.h).toBe(28);
+    expect(layoutOf(s).placements.has('unplaced')).toBe(false);
+    click(s, 'desktop:depth:shade');
+    expect(s.getNode(Z)?.container?.childOrder).toEqual(['icon', 'shade', 'back', 'unplaced']);
+  });
+
+  it('sends a front window behind a pinned peer while preserving the held slot', () => {
+    const { click, layoutOf } = harness();
+    const s = desktop({ controls: ['depth'] }, [
+      { id: 'utility', placement: { layer: 'top' } },
+      { id: 'back' },
+      { id: 'front' },
+    ]);
+    s.setAllowsPinning(Z, true);
+    s.setPinned(asNodeId('back'), 1);
+    click(s, 'desktop:depth:front');
+    expect(s.getNode(Z)?.container?.childOrder).toEqual(['front', 'back', 'utility']);
+    expect(s.getPinnedIndex(asNodeId('back'))).toBe(1);
+    expect(layoutOf(s).placements.get('utility')?.z).toBe(3);
+  });
+});
 
 describe('desktop resize', () => {
   const { strategy, layoutOf, affordance, drag } = harness();
@@ -114,6 +156,36 @@ describe('desktop resize', () => {
       w: 12,
       h: 12,
     });
+  });
+
+  it('keeps the north edge usable on a narrow window with no enabled corners', () => {
+    const s = desktop({ resizable: ['n'] }, [{ id: 'a', w: 20, h: 40 }]);
+    expect(affordance(s, 'desktop:resize:n:a').rect).toMatchObject({ x: 0, w: 20, h: 6 });
+  });
+
+  it('preserves the saved vertical position through horizontal resize and drag', () => {
+    const s = desktop({ clamp: 'all', resizable: ['e'], drag: 'x' }, [
+      { id: 'a', placement: { x: 30, y: 400 }, h: 100 },
+    ]);
+    expect(layoutOf(s).placements.get('a')?.y).toBe(200);
+    drag(s, 'desktop:resize:e:a', -20, 0);
+    expect(placementOf(s, 'a')).toMatchObject({ size: { w: 80 }, y: 400 });
+    drag(s, 'desktop:drag:a', 20, 0);
+    expect(layoutOf(s, { w: 400, h: 600 }).placements.get('a')).toMatchObject({
+      x: 50,
+      y: 400,
+      w: 80,
+    });
+  });
+
+  it.each([
+    ['top-right', 'nesw-resize'],
+    ['bottom-left', 'nesw-resize'],
+    ['bottom-right', 'nwse-resize'],
+  ] as const)('reflects the diagonal cursor for %s', (iconFrom, cursor) => {
+    const s = desktop({ resizable: ['se'] }, [{ id: 'a' }]);
+    const corner = affordance(s, 'desktop:resize:se:a');
+    expect(flipAffordance(corner, mirrorOf({ iconFrom }), CONTAINER).cursor).toBe(cursor);
   });
 
   it('honors edgeSize', () => {
@@ -445,6 +517,30 @@ describe('projected desktop icons', () => {
     expect(preview.isPreview).toBeUndefined();
     expect(preview.placements.has('window')).toBe(true);
     expect(preview.unplaced).toBeUndefined();
+  });
+
+  it('remaps the desktop insertion index to the displayed icon subset', () => {
+    const items: LayoutItem[] = [
+      { id: 'window', hints: { preferredSize: { w: 100, h: 80 } } },
+      { id: 'a', placement: { icon: true } },
+      { id: 'b', placement: { icon: true } },
+    ];
+    const seen: number[] = [];
+    const strategy = desktopStrategy({
+      name: 'observe icon insertion',
+      layout: ({ preview }) => {
+        if (preview?.insertIndex !== undefined) seen.push(preview.insertIndex);
+        return { placements: new Map(), affordances: [] };
+      },
+    });
+    strategy.layout({
+      items,
+      options: {},
+      container: CONTAINER,
+      state: strategy.initialState(items, {}),
+      preview: { insertId: 'b', insertIndex: 2, cursor: { x: 0, y: 0 } },
+    });
+    expect(seen).toEqual([1]);
   });
 
   it('keeps the actual window above icons with positive inner depth', () => {

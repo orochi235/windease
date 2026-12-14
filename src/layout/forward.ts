@@ -82,6 +82,12 @@ type Hooks<TState> = Partial<Pick<LayoutStrategy<TState, string, unknown>, Forwa
 
 const INNER_PREFIX = 'inner:';
 
+/** The originating affordance id, for behavior that follows it across wrappers. */
+export function unscopedAffordanceId(id: string): string {
+  while (id.startsWith(INNER_PREFIX)) id = id.slice(INNER_PREFIX.length);
+  return id;
+}
+
 /** Give a forwarded affordance an unambiguous id when a wrapper also handles it. */
 export function scopedAffordance(
   affordance: Affordance,

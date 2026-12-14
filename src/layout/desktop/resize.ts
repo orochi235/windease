@@ -81,22 +81,34 @@ export function edgeRange(
   return { now: start, min: Math.min(min, start), max: Math.max(max, start) };
 }
 
-function edgeRect(edge: Edge, rect: Rect, edgeSize: number): Rect | null {
+function edgeRect(
+  edge: Edge,
+  rect: Rect,
+  edgeSize: number,
+  corners: ReadonlySet<Edge>,
+): Rect | null {
   const e = Math.min(edgeSize, rect.w / 2, rect.h / 2);
   const c = Math.min(2 * edgeSize, rect.w / 2, rect.h / 2);
   if (e <= 0) return null;
   const { x, y, z, w, h } = rect;
-  const along = (len: number) => (len - 2 * c > 0 ? len - 2 * c : null);
   switch (edge) {
     case 'n':
     case 's': {
-      const len = along(w);
-      return len === null ? null : { x: x + c, y: edge === 'n' ? y : y + h - e, z, w: len, h: e };
+      const before = corners.has(edge === 'n' ? 'nw' : 'sw') ? c : 0;
+      const after = corners.has(edge === 'n' ? 'ne' : 'se') ? c : 0;
+      const width = w - before - after;
+      return width <= 0
+        ? null
+        : { x: x + before, y: edge === 'n' ? y : y + h - e, z, w: width, h: e };
     }
     case 'w':
     case 'e': {
-      const len = along(h);
-      return len === null ? null : { x: edge === 'w' ? x : x + w - e, y: y + c, z, w: e, h: len };
+      const before = corners.has(edge === 'w' ? 'nw' : 'ne') ? c : 0;
+      const after = corners.has(edge === 'w' ? 'sw' : 'se') ? c : 0;
+      const height = h - before - after;
+      return height <= 0
+        ? null
+        : { x: edge === 'w' ? x : x + w - e, y: y + before, z, w: e, h: height };
     }
     default:
       return {
@@ -118,8 +130,11 @@ export function resizeAffordances(
 ): Affordance[] {
   const edgeSize = cfg.edgeSize ?? DEFAULT_EDGE_SIZE;
   const out: Affordance[] = [];
+  const corners = new Set(
+    edges.filter((edge) => edge.length === 2 && (!item.lock?.move || edge !== 'nw')),
+  );
   for (const edge of edges) {
-    const at = edgeRect(edge, rect, edgeSize);
+    const at = edgeRect(edge, rect, edgeSize, corners);
     if (!at) continue;
     const { x: xSide, y: ySide } = sidesOf(edge);
     const x = item.lock?.move && xSide === 'w' ? null : xSide;
@@ -134,6 +149,7 @@ export function resizeAffordances(
       childId: item.id,
       affects: [item.id],
     };
+    if (x && y) aff.travel = { x: true, y: true };
     const side = x ?? y;
     if (side && !(x && y)) {
       const r = edgeRange(side, rect, item, container, cfg);

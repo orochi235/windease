@@ -17,6 +17,8 @@ section below.
 
 ### Fixed
 
+- DesktopConfig and FloatingConfig accept nested options for their wrapped strategies.
+
 - Strip seam drags leave resize-locked panes at their rendered extent, keep
   proportional shares, and assign step remainders to the pane that stores them.
 

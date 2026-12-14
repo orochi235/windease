@@ -18,6 +18,8 @@ export const DESKTOP_ICON_FROM = ['top-left', 'bottom-left', 'top-right', 'botto
 
 /** `container.config` keys {@link desktopStrategy} reads. */
 export interface DesktopConfig extends DesktopControlsConfig {
+  /** Options for the wrapped icon strategy. */
+  inner?: Record<string, unknown>;
   /** `'shade'` rolls a minimized window up in place; `'icon'` hands it to the
    *  icon layer, and shades it when there is none. */
   minimize?: (typeof DESKTOP_MINIMIZE)[number];

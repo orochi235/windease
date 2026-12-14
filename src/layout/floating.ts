@@ -267,6 +267,8 @@ export interface FloatingState<TInner = unknown> {
 
 /** `container.config` keys {@link floatingStrategy} reads. */
 export interface FloatingConfig {
+  /** Options for the wrapped layout strategy. */
+  inner?: Record<string, unknown>;
   inset?: number;
   snapThreshold?: number;
   defaultAnchor?: Corner;
