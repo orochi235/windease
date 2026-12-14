@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, type NodeId, Store, WindeaseError } from './index.js';
+import {
+  asNodeId,
+  createNode,
+  deserialize,
+  type NodeId,
+  Store,
+  serialize,
+  WindeaseError,
+} from './index.js';
 import { recordEvents } from './test-utils/record-events.js';
 
 const id = asNodeId;
@@ -157,6 +165,30 @@ describe('Store structural observers', () => {
     });
     store.registerNode(stack);
     expect(store.getContainerView(stack.id)?.config).toMatchObject({ activeId: 'a' });
+  });
+
+  it('retains the initial tab when a leaf is promoted to a stack', () => {
+    const store = new Store();
+    const stack = panel(store, 'stack');
+    store.events.on('container.added', ({ id: added }) => {
+      if (added !== stack.id) return;
+      panel(store, 'a', stack.id);
+      panel(store, 'b', stack.id);
+    });
+    store.ensureContainer(stack.id, 'stack', { activeId: 'a', show: 'dropped' });
+    expect(store.getContainerView(stack.id)?.config).toMatchObject({ activeId: 'a' });
+  });
+
+  it('keeps a literal config key through a snapshot round trip', () => {
+    const store = new Store();
+    const parent = zone('parent');
+    store.registerNode(parent);
+    const key = '__proto__';
+    store.updateContainerConfig(parent.id, { [key]: 'literal' });
+    const restored = deserialize(serialize(store));
+    const config = restored.getContainerView(parent.id)?.config as Record<string, unknown>;
+    expect(Object.hasOwn(config, key)).toBe(true);
+    expect(config[key]).toBe('literal');
   });
 
   it('detaches an already destroyed subtree and refuses to register the retained node again', () => {
@@ -392,6 +424,56 @@ describe('Store structural observers', () => {
     expect(second.focus?.state).toBe('focused');
     expect(published?.send('blur')).toBe(true);
     expect(store.focusedIdTruth).toBeNull();
+  });
+
+  it('delivers raw focus before its reentrant blur', () => {
+    const store = new Store();
+    const first = panel(store, 'first');
+    const incoming = panel(store, 'incoming');
+    const redirected = panel(store, 'redirected');
+    store.focusNode(first.id);
+    store.events.on('node.transitioned', ({ id: changed, machine, to }) => {
+      if (changed === first.id && machine === 'focus' && to === 'blurred') {
+        store.focusNode(redirected.id);
+      }
+    });
+    const changes = recordEvents(store, 'node.transitioned');
+    incoming.focus?.send('focus');
+    expect(store.focusedId).toBe(redirected.id);
+    expect(changes.of('node.transitioned').filter(({ id }) => id === incoming.id)).toEqual([
+      { id: incoming.id, machine: 'focus', from: 'blurred', to: 'focused' },
+      { id: incoming.id, machine: 'focus', from: 'focused', to: 'blurred' },
+    ]);
+  });
+
+  it('exposes a valid focus snapshot when registering an already focused node', () => {
+    const store = new Store();
+    const first = panel(store, 'first');
+    store.focusNode(first.id);
+    const incoming = createNode({ id: id('incoming'), kind: 'panel', focus: true });
+    incoming.focus?.send('focus');
+    const snapshots: ReturnType<typeof serialize>[] = [];
+    store.events.on('node.registered', () => snapshots.push(serialize(store)));
+    store.registerNode(incoming);
+    expect(snapshots).toHaveLength(1);
+    expect(deserialize(snapshots[0]).focusedId).toBe(incoming.id);
+    expect(first.focus?.state).toBe('blurred');
+  });
+
+  it('keeps focus when the successor policy reopens the hidden pane', () => {
+    const store = new Store({
+      successorPolicy: ({ store, departing }) => {
+        store.showNode(departing);
+        return null;
+      },
+    });
+    const pane = panel(store, 'pane');
+    store.focusNode(pane.id);
+    const changes = recordEvents(store, 'focus.successor');
+    store.hideNode(pane.id);
+    expect(pane.lifecycle.state).toBe('visible');
+    expect(store.focusedId).toBe(pane.id);
+    expect(changes.of('focus.successor')).toEqual([]);
   });
 
   it('revalidates a deferred focus raise after a listener reparents the pane', () => {

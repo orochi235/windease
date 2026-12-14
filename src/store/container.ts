@@ -11,6 +11,7 @@ import {
   type StoreCore,
   scheduleNotify,
 } from './core.js';
+import { markPopulating } from './move/settle.js';
 import type { MutateOptions } from './options.js';
 import { clearChildPins } from './pins.js';
 
@@ -33,7 +34,14 @@ export function updateContainerConfig(
     const merged = { ...from };
     for (const [k, v] of Object.entries(patch)) {
       if (v === undefined) delete merged[k];
-      else merged[k] = v;
+      else {
+        Object.defineProperty(merged, k, {
+          value: v,
+          configurable: true,
+          enumerable: true,
+          writable: true,
+        });
+      }
     }
     next = merged;
   } else {
@@ -127,6 +135,7 @@ export function ensureContainer(
     ...node,
     container: { strategyId, config, childOrder: [], allowsPinning: true },
   });
+  markPopulating(c, id);
   c.publisher.markDirty(id, { bypass: true });
   c.store.events.emit('container.added', { id, strategyId });
   trace('store', `ensureContainer: ${id} (${strategyId})`);

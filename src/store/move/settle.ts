@@ -136,13 +136,19 @@ export function clampPins(c: StoreCore, parentId: NodeId, preserveSlots = false)
       replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: order }));
     }
   }
+  const changedPins: NodeId[] = [];
   for (const [index, id] of order.entries()) {
     const current = c.nodes.get(parentId)?.container;
     // A nested reorder clamps its own order. Stop before applying old slots.
-    if (current?.childOrder !== order || current.allowsPinning !== allowsPinning) return;
-    if (getPinnedIndex(c, id) !== null) changePin(c, id, allowsPinning ? index : null);
+    if (current?.childOrder !== order || current.allowsPinning !== allowsPinning) break;
+    const from = getPinnedIndex(c, id);
+    const to = allowsPinning ? index : null;
+    if (from === null || from === to) continue;
+    changePin(c, id, to);
+    changedPins.push(id);
   }
-  if (order !== childOrder) {
+  if (changedPins.length > 0) c.publisher.joinStructuralChanges([parentId, ...changedPins]);
+  if (order !== childOrder && c.nodes.get(parentId)?.container?.childOrder === order) {
     const oldIndices = new Map(childOrder.map((id, index) => [id, index]));
     order.forEach((id, toIndex) => {
       const fromIndex = oldIndices.get(id);

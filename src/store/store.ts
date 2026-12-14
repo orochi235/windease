@@ -74,6 +74,7 @@ export class Store {
       nodes,
       rootIds: [],
       focusedId: null,
+      focusNotifications: null,
       coalescing: false,
       subscribers,
       publisher: new Publisher({

@@ -34,6 +34,7 @@ function succeedFocus(
     trace('store', `successor policy threw, using built-in: ${err}`);
     chosen = undefined;
   }
+  if (reason === 'hidden' && c.nodes.get(scope)?.lifecycle.state !== 'hidden') return;
   if (
     chosen != null &&
     (isWithin(store, chosen, scope) || !isShownSuccessor(store, chosen, scope))
