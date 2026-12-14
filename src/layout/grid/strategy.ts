@@ -59,6 +59,7 @@ export const gridStrategy: LayoutStrategy<void, string> = {
       insertId,
       ...(insertIndex !== undefined ? { insertIndex } : {}),
       ...(insertItem ? { insertItem } : {}),
+      ...(cell ? { cell } : {}),
     });
     const projected = projectGridDrop(spliced, { insertId, ...(cell ? { cell } : {}) });
     // A rejected drop still lays out the current grid, so the host can show
@@ -89,6 +90,7 @@ export const gridStrategy: LayoutStrategy<void, string> = {
           geom.rowCap === undefined ? undefined : geom.rowCap - row,
         )
       : { cols: 1, rows: 1 };
+    if (geom.spanRowCap !== undefined && row + span.rows > geom.spanRowCap) return undefined;
     for (const [id, c] of geom.cells) {
       if (id === sourceId) continue;
       if (

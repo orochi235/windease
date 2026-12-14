@@ -1,10 +1,12 @@
 import type { LayoutItem, LayoutStrategy, Size } from '../../layout-types.js';
+import { asNodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { isPinned } from '../capacity.js';
 import type { ReservedCell } from '../cell-packer.js';
 import { placementOf, withPlacement } from '../placement-of.js';
 import { explicitCell } from './cells.js';
 import type { GridConfig } from './config.js';
+import { fitCols, readDims } from './dims.js';
 import { type GridGeometry, gridGeometry } from './geometry.js';
 import { spanReacher } from './reach.js';
 import { draggedTracks, parseTrackSeam } from './seams.js';
@@ -19,17 +21,32 @@ export function spanLimits(
   geom: GridGeometry,
 ) {
   const { cols, spanRowCap, itemCap, cells } = geom;
+  const dims = readDims(cfg);
+  const autoColCap =
+    dims.maxCols !== undefined &&
+    dims.cols === undefined &&
+    fitCols(cfg, dims, container) === undefined
+      ? dims.maxCols
+      : undefined;
   const compact = cfg.compact === 'up';
   const exact =
     cfg.overflowMode === 'unplaced' ||
     cfg.flow === 'column' ||
     compact ||
+    autoColCap !== undefined ||
     cells.size !== items.length ||
     items.some(isPinned);
   const fast = exact ? undefined : spanReacher(items, cols, spanRowCap, itemCap, false);
+  let occupied = 0;
+  if (exact && spanRowCap !== undefined) {
+    for (const cell of cells.values()) occupied += cell.cols * cell.rows;
+  }
+  const spare =
+    spanRowCap === undefined ? Infinity : Math.max(0, (autoColCap ?? cols) * spanRowCap - occupied);
+
   let last: { id: string; cols: number; rows: number } | undefined;
   const settled = (item: LayoutItem, axis: 'cols' | 'rows', value: number): boolean => {
-    const changed = withPlacement(item, { span: { ...item.placement?.span, [axis]: value } });
+    const changed = withPlacement(item, { span: { ...placementOf(item).span, [axis]: value } });
     const next = gridGeometry(
       items.map((pane) => (pane === item ? changed : pane)),
       container,
@@ -41,19 +58,21 @@ export function spanLimits(
   const max = (item: LayoutItem, axis: 'cols' | 'rows', cell: ReservedCell) => {
     if (fast) {
       if (last?.id !== item.id) last = { id: item.id, ...fast(item.id) };
-      return last[axis];
+      return Math.max(cell[axis], last[axis]);
     }
     const at = explicitCell(item);
     const cap =
       axis === 'cols'
-        ? cols - (at?.col ?? 0)
+        ? (autoColCap ?? cols) - (at?.col ?? 0)
         : spanRowCap === undefined
           ? items.length
-          : spanRowCap - (at?.row ?? 0);
-    for (let value = cap; value > cell[axis]; value--) if (settled(item, axis, value)) return value;
+          : spanRowCap - (compact ? cell.row : (at?.row ?? 0));
+    const cross = axis === 'cols' ? cell.rows : cell.cols;
+    const top = Math.min(cap, cell[axis] + Math.floor(spare / cross));
+    for (let value = top; value > cell[axis]; value--) if (settled(item, axis, value)) return value;
     return cell[axis];
   };
-  return { max, settled: exact ? settled : undefined };
+  return { max, settled, exact };
 }
 
 type Dispatch = NonNullable<LayoutStrategy<void, string>['dispatchAffordance']>;
@@ -86,8 +105,8 @@ export function dispatchGrid({
     return;
   }
 
-  const childId = affordance.childId;
-  if (!childId) return;
+  if (!affordance.childId) return;
+  const childId = asNodeId(affordance.childId);
   const axis: 'cols' | 'rows' = affordance.kind === 'resize-x' ? 'cols' : 'rows';
   const cell = geom.cells.get(String(childId));
   const item = items.find((pane) => pane.id === String(childId));
@@ -118,14 +137,20 @@ export function dispatchGrid({
   const limits = spanLimits(items, container, cfg, geom);
   const ceiling = limits.max(item, axis, cell);
   let next = Math.max(1, Math.min(want, ceiling));
-  if (limits.settled) {
-    while (next !== current && !limits.settled(item, axis, next)) next += Math.sign(current - next);
+  while (
+    next !== current &&
+    (limits.exact || next < current) &&
+    !limits.settled(item, axis, next)
+  ) {
+    next += Math.sign(current - next);
   }
   if (next === current) return;
 
-  const existing = (placementOf(item).span ?? {}) as {
+  const existing = (store.getNodeTruth?.(childId)?.membership?.placement.span ??
+    placementOf(item).span ??
+    {}) as {
     cols?: number;
     rows?: number;
   };
-  return [{ id: childId as never, patch: { span: { ...existing, [axis]: next } } }];
+  return [{ id: childId, patch: { span: { ...existing, [axis]: next } } }];
 }

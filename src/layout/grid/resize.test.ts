@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../../constructors.js';
 import type { LayoutEvent, LayoutItem } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import { Store } from '../../store/index.js';
 import { dispatchStrategyAffordance } from '../../test-utils/dispatch-strategy-affordance.js';
+import * as geometry from './geometry.js';
 import { gridStrategy } from './index.js';
 
 const CONTAINER = { w: 400, h: 400 };
@@ -186,5 +187,98 @@ describe('gridStrategy resize affordances', () => {
     const s = store4();
     s.setLock(asNodeId('w1'), { resize: true });
     expect(() => s.patchPlacement(asNodeId('w1'), { span: { cols: 2 } })).toThrow();
+  });
+});
+
+describe('resize reach follows current grid geometry', () => {
+  const proposal = (
+    its: LayoutItem[],
+    options: Record<string, unknown>,
+    childId: string,
+    axis: 'x' | 'y',
+    delta: number,
+    store: Store = new Store(),
+  ) => {
+    const result = run(its, options);
+    const id = `resize-${axis}-${childId}`;
+    const affordance = result.affordances.find((a) => a.id === id);
+    if (!affordance) throw new Error(`no ${id}`);
+    const writes = gridStrategy.dispatchAffordance?.({
+      event: {
+        affordanceId: id,
+        kind: 'drag',
+        payload: axis === 'x' ? { dx: delta } : { dy: delta },
+      },
+      affordance,
+      store,
+      parentId: asNodeId('z'),
+      container: CONTAINER,
+      options,
+      items: its,
+    });
+    return { bounds: affordance.bounds, writes };
+  };
+
+  it('can grow a compacted cell from its landed row', () => {
+    const its = [{ id: 'a', placement: { cell: { col: 0, row: 2 } } }];
+    const result = proposal(
+      its,
+      { resizable: true, cols: 1, maxRows: 3, compact: 'up' },
+      'a',
+      'y',
+      2,
+    );
+    expect(result.bounds).toMatchObject({ valueNow: 1, valueMax: 3 });
+    expect(result.writes).toEqual([{ id: 'a', patch: { span: { rows: 3 } } }]);
+  });
+
+  it('offers derived columns that the grid can add without losing a sibling', () => {
+    const result = proposal(items(2), { resizable: true, rows: 1, maxCols: 4 }, 'w1', 'x', 1);
+    expect(result.bounds).toMatchObject({ valueNow: 1, valueMax: 3 });
+    expect(result.writes).toEqual([{ id: 'w1', patch: { span: { cols: 2 } } }]);
+  });
+
+  it('keeps the current span inside the advertised range of an unbounded grid', () => {
+    const result = proposal(
+      [{ id: 'a', placement: { span: { rows: 4 } } }],
+      { resizable: true, cols: 1 },
+      'a',
+      'y',
+      -1,
+    );
+    expect(result.bounds).toMatchObject({ valueNow: 4, valueMax: 4 });
+    expect(result.writes).toEqual([{ id: 'a', patch: { span: { rows: 3 } } }]);
+  });
+
+  it('rejects a shrinking span that would displace a visible sibling', () => {
+    const its = [
+      { id: 'held', placement: { cell: { col: 1, row: 0 } } },
+      { id: 'block', placement: { cell: { col: 2, row: 1 }, span: { cols: 2 } } },
+      { id: 'a', placement: { span: { cols: 2 } } },
+      { id: 'b', placement: { span: { rows: 2 } } },
+    ];
+    const result = proposal(its, { resizable: true, cols: 4, maxRows: 2 }, 'a', 'x', -1);
+    expect(result.writes).toBeUndefined();
+  });
+
+  it('keeps a span update from overwriting the latest perpendicular value', () => {
+    const store = store4();
+    store.patchPlacement(asNodeId('w1'), { span: { rows: 2 } });
+    const result = proposal(items(4), OPTS, 'w1', 'x', 1, store);
+    expect(result.writes).toEqual([{ id: 'w1', patch: { span: { cols: 2, rows: 2 } } }]);
+  });
+
+  it('skips exact geometry probes when a pinned grid fills every cell', () => {
+    const its = items(200);
+    its[0] = { ...its[0]!, placement: { pinned: 0 } };
+    const probe = vi.spyOn(geometry, 'gridGeometry');
+    try {
+      const result = run(its, { resizable: true, cols: 10, maxRows: 20 });
+      expect(result.placements.size).toBe(200);
+      expect(result.affordances).toEqual([]);
+      expect(probe).toHaveBeenCalledTimes(1);
+    } finally {
+      probe.mockRestore();
+    }
   });
 });

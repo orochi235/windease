@@ -17,11 +17,11 @@ function byCapacityPriority(items: LayoutItem[]): LayoutItem[] {
 }
 
 /** One past the rightmost column the explicit cells reach, spans included. */
-function explicitReach(items: LayoutItem[]): number {
+function explicitReach(items: LayoutItem[], rowCap: number | undefined): number {
   let reach = 0;
   for (const item of items) {
     const at = explicitCell(item);
-    if (at)
+    if (at && (rowCap === undefined || at.row < rowCap))
       reach = Math.max(
         reach,
         at.col + wholeSpan(item.placement?.span?.cols, undefined, item.id, 'cols'),
@@ -58,9 +58,10 @@ export function resolveTiling(
       ? { cols: fit, rowCap: dims.rows ?? dims.maxRows, colLimit: fit }
       : resolveDims(items, dims, fill, cfg.orientation ?? 'wide', cfg, container);
   const { rowCap, colLimit } = resolved;
-  let cols = Math.min(colLimit, Math.max(resolved.cols, explicitReach(items)));
-  const itemCap = dims.maxItems ?? Number.POSITIVE_INFINITY;
   const compact = cfg.compact === 'up';
+  const explicitCols = explicitReach(items, compact ? undefined : rowCap);
+  let cols = Math.min(colLimit, Math.max(resolved.cols, explicitCols));
+  const itemCap = dims.maxItems ?? Number.POSITIVE_INFINITY;
   const columnMajor = cfg.flow === 'column';
 
   // Two passes: the first (priority order — pins win the capacity race)
@@ -76,7 +77,7 @@ export function resolveTiling(
   const want = Math.min(items.length - lost, itemCap);
   if (rowCap !== undefined && priorityPlaced.size < want && cols < colLimit) {
     const flowing = items.filter((item) => !explicitCell(item));
-    const widths = explicitReach(items) + requestedArea(flowing, dims.maxCols, 1);
+    const widths = explicitCols + requestedArea(flowing, dims.maxCols, 1);
     const ceiling = Math.min(colLimit, Math.max(cols, widths));
     const from = cols;
     while (priorityPlaced.size < want && cols < ceiling) {

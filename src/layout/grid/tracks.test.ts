@@ -200,17 +200,14 @@ describe('gridStrategy — track seams', () => {
     return a;
   };
 
-  it('emits a seam after each pixel track and between two shares, and none otherwise', () => {
+  it('emits seams only for track boundaries that can move', () => {
     const r = run(ids(4), {
       resizable: true,
       tracks: { cols: [100, { share: 1 }, { share: 1 }, 80] },
     });
-    // 0: pixel. 1: share before share. 2: share before pixel — no seam. 3: pixel, trailing.
-    expect(seams(r).filter((id) => id.startsWith('track-x'))).toEqual([
-      'track-x-0',
-      'track-x-1',
-      'track-x-3',
-    ]);
+    // The final pixel track trades width only with shares before it, so
+    // its end stays at the same coordinate throughout the permitted range.
+    expect(seams(r).filter((id) => id.startsWith('track-x'))).toEqual(['track-x-0', 'track-x-1']);
   });
 
   it('replaces span seams on a tracked axis, and keeps them on the other', () => {
@@ -301,6 +298,42 @@ describe('gridStrategy — track seams', () => {
     const start = seam(run(items, options, 300), 'track-x-0').rect.x + 2;
     drag(s, items, 'track-x-0', { point: { x: start + 20, y: 0 } }, 300);
     expect(seam(run(items, configOf(s), 300), 'track-x-0').rect.x + 2).toBe(start + 20);
+  });
+
+  it('omits an interior pixel seam whose only share room lies before it', () => {
+    const options = { resizable: true, tracks: { cols: [{ share: 1 }, 100, 100] } };
+    const result = run(ids(3), options);
+    expect(rectOf(result, 'i1')).toMatchObject({ x: 300, w: 100 });
+    expect(seams(result)).not.toContain('track-x-1');
+  });
+
+  it('moves an overflowing center-justified seam one for one', () => {
+    const items = ids(2);
+    const options = { resizable: true, justify: 'center', tracks: { cols: [100, 100] } };
+    const store = storeWith(items, options);
+    drag(store, items, 'track-x-0', { point: { x: 90, y: 20 } }, 150);
+    expect(configOf(store).tracks?.cols).toEqual([90, 100]);
+  });
+
+  it('accounts for a held rail in the remaining pixel track room', () => {
+    const items = ids(3);
+    items[0] = { ...items[0]!, collapse: { extent: 20 } };
+    const options = { resizable: true, tracks: { cols: [100, 100, 100] } };
+    const result = run(items, options, 400);
+    expect(rectOf(result, 'i0').w).toBe(20);
+    expect(seam(result, 'track-x-2').bounds?.valueMax).toBe(280);
+    const store = storeWith(items, options);
+    drag(store, items, 'track-x-2', { point: { x: 400, y: 20 } }, 400);
+    expect(configOf(store).tracks?.cols).toEqual([100, 100, 280]);
+  });
+
+  it('keeps a fractional viewport clamp when a pixel drag is rounded', () => {
+    const items = ids(2);
+    const options = { resizable: true, tracks: { cols: [100, 100] } };
+    const store = storeWith(items, options);
+    expect(seam(run(items, options, 250.5), 'track-x-0').bounds?.valueMax).toBe(150.5);
+    drag(store, items, 'track-x-0', { point: { x: 200, y: 20 } }, 250.5);
+    expect(configOf(store).tracks?.cols).toEqual([150.5, 100]);
   });
 
   it('lists the share track children that a pixel seam would resize', () => {

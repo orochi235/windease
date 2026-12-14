@@ -136,25 +136,29 @@ export function resolveDims(
   const colLimit = dims.maxCols ?? Number.POSITIVE_INFINITY;
   // fill=false with max dimensions: lock to the full max grid.
   if (!fill && dims.maxCols !== undefined) return { cols: dims.maxCols, rowCap, colLimit };
+  const eligible =
+    rowCap === undefined || cfg.compact === 'up'
+      ? items
+      : items.filter((item) => (explicitCell(item)?.row ?? 0) < rowCap);
   let cols = 1;
   if (dims.rows === undefined) {
-    const fitting = orientation === 'fit' && container !== undefined && items.length > 0;
+    const fitting = orientation === 'fit' && container !== undefined && eligible.length > 0;
     if (orientation === 'fit' && container === undefined) {
       trace('layout', "grid: orientation 'fit' needs a container; auto-balancing wide");
     }
     if (fitting) {
-      const count = Math.min(items.length, dims.maxItems ?? items.length);
+      const count = Math.min(eligible.length, dims.maxItems ?? eligible.length);
       cols = fittedCols(count, container, cfg.gap ?? 0, cfg.padding ?? 0);
       trace('layout', `grid: fitted ${count} items to ${cols} cols`, {
         container,
       });
     } else {
-      const root = Math.sqrt(items.length);
+      const root = Math.sqrt(eligible.length);
       cols = orientation === 'tall' ? Math.floor(root) || 1 : Math.ceil(root);
     }
   }
   if (rowCap !== undefined) {
-    cols = Math.max(cols, Math.ceil(requestedArea(items, dims.maxCols, rowCap) / rowCap));
+    cols = Math.max(cols, Math.ceil(requestedArea(eligible, dims.maxCols, rowCap) / rowCap));
   }
   return { cols: Math.max(1, Math.min(colLimit, cols)), rowCap, colLimit };
 }
