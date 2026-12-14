@@ -2,7 +2,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store } from '../index.js';
 import { Provider } from './Provider.js';
-import { Panel, Zone } from './presets.js';
+import { Panel, Zone } from './presets/index.js';
 
 afterEach(cleanup);
 

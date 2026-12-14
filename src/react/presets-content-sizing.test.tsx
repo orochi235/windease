@@ -2,7 +2,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, Store, stripStrategy } from '../index.js';
 import { Provider } from './Provider.js';
-import { Panel, Zone } from './presets.js';
+import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
 afterEach(cleanup);
@@ -83,7 +83,7 @@ describe('content sizing in the declarative path', () => {
     expect(getByTestId('a').querySelector('.windease-measure')).not.toBeNull();
   });
 
-  it('leaves a panel that asked for nothing unwrapped', () => {
+  it('leaves a panel that asked for nothing unmeasured', () => {
     const store = new Store();
     const { getByTestId } = render(tree(store));
     expect(getByTestId('b').querySelector('.windease-measure')).toBeNull();

@@ -51,6 +51,39 @@ describe('Store.stackNodes', () => {
     expect(s.getNode(id('s1'))?.membership?.placement).toMatchObject({ size: { w: 120 } });
   });
 
+  it('takes a pinned cell without displacing its pinned neighbor', () => {
+    const { s, z, a, b, c } = seeded();
+    const source = id('source');
+    s.registerNode(createNode({ id: id('other'), container: { strategyId: 'strip', config: {} } }));
+    s.registerNode(createNode({ id: source, parentId: id('other') }));
+    s.setPinned(a);
+    s.setPinned(b);
+    const cell = { col: 2, row: 0 };
+    s.patchPlacement(a, { cell });
+    s.stackNodes(source, a, { id: id('stack') });
+    expect(order(s, z)).toEqual([id('stack'), b, c]);
+    expect(s.getPinnedIndex(b)).toBe(1);
+    expect(s.getPinnedIndex(id('stack'))).toBe(0);
+    expect(s.getNodeTruth(id('stack'))?.membership?.placement?.cell).toEqual(cell);
+  });
+
+  it('refuses to stack a pane onto its parent when the move would prune that parent', () => {
+    const { s, z } = seeded();
+    const pane = id('pane');
+    const own = id('own');
+    s.registerNode(
+      createNode({
+        id: own,
+        parentId: z,
+        container: { strategyId: 'strip', config: {}, autoPrune: true },
+      }),
+    );
+    s.registerNode(createNode({ id: pane, parentId: own }));
+    const before = serialize(s);
+    expect(() => s.stackNodes(pane, own, { id: id('stack') })).toThrow('would dissolve');
+    expect(serialize(s)).toEqual(before);
+  });
+
   it('appends into an existing stack instead of nesting a second one', () => {
     const { s, z, a, b, c } = seeded();
     s.stackNodes(a, b, { id: id('s1') });

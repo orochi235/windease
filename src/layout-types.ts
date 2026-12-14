@@ -210,6 +210,7 @@ export interface HiddenItem {
   id: string;
   /** How many of `items` precede it in the container's child order. */
   before: number;
+  placement?: LayoutPlacement;
 }
 
 /**
@@ -665,6 +666,8 @@ export interface FloatHook<TState = unknown> {
     at: { x: number; y: number };
     state: TState;
     options: Record<string, unknown>;
+    container?: Size;
+    items?: LayoutItem[];
   }): { placement: Record<string, unknown>; state?: TState };
   /** The container's next state once child `id` docks out of it, for a
    *  strategy that keeps positions there. Pure. */

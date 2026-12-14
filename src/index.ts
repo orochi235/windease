@@ -311,6 +311,7 @@ export {
 export type { SplitInput, SplitStrict } from './split-types.js';
 export {
   type Ease,
+  type MoveOptions,
   type MutateOptions,
   Store,
   type StoreEvents,

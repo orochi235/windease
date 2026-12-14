@@ -1,0 +1,208 @@
+import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from 'react';
+import type { NodeId } from '../../../index.js';
+import { accessibleName, toLayoutScroll } from '../../../index.js';
+import { clickRaiseHandler } from '../../affordance-hit.js';
+import { AffordanceLayer } from '../../affordances.js';
+import { useDropPreview } from '../../dnd/useDropPreview.js';
+import { useFocusBinding } from '../../focus/FocusProvider.js';
+import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
+import { useChildren, useFocusedNode } from '../../hooks.js';
+import type { LayoutInfo } from '../../LayoutContext.js';
+import { MeasuredContent } from '../../measure.js';
+import { useStore } from '../../Provider.js';
+import { ResizeGestureContext } from '../../resize-gesture.js';
+import {
+  DEFAULT_SETTLE_MS,
+  FITTED_BOX,
+  fitFrameStyle,
+  scrollExtentStyle,
+  useContainerLayout,
+  useOverflowOrigin,
+  useScrollOffset,
+  useViewBinding,
+  viewStyle,
+} from '../../useContainerLayout.js';
+import { JSX_OWNER_META_KEY } from '../../useNodeBinding.js';
+import { useSettle } from '../../useSettle.js';
+import { dropBag } from '../drop-bag.js';
+import { AbsoluteWrapper } from '../shell/AbsoluteWrapper.js';
+import { PresetShell } from '../shell/PresetShell.js';
+import { SplitPreview } from '../shell/SplitPreview.js';
+import type { PresetShellProps } from '../shell/types.js';
+import { composeZoneStyle, type ZoneProps } from './Zone.js';
+
+export interface ZoneShellProps extends ZoneProps {
+  id: NodeId;
+  measure: PresetShellProps['measure'];
+  placesChildren: boolean;
+}
+
+/** The same React shell owns descendants as a zone enters and leaves layout. */
+export function ZoneShell(props: ZoneShellProps) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
+  const layout = useContainerLayout(
+    props.id,
+    ref,
+    props.viewport,
+    dropPreview.preview,
+    undefined,
+    props.placesChildren,
+  );
+  useViewBinding(layout.setView, props.view, props.fit, frameRef, props.viewport);
+  useScrollOffset(props.scrollRef, layout.observeScroll);
+  const store = useStore();
+  const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
+    props.settleMs ?? DEFAULT_SETTLE_MS,
+    layout.viewport,
+  );
+  const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
+  // Sticky children hold against the scroll in layout pixels, inside the view.
+  const layoutScroll = toLayoutScroll(layout.scroll, layout.view);
+  const layoutInfo: LayoutInfo = {
+    placements: layout.placements,
+    unplaced: layout.unplaced,
+    settleMs,
+    registerPlacementControl: layout.registerPlacementControl,
+    mode: layout.mode,
+    preserveChildBoxes: props.strategyId !== undefined,
+  };
+  if (props.placesChildren) layoutInfo.observeNatural = layout.observeNatural;
+  if (layout.channels) layoutInfo.channels = layout.channels;
+  if (layout.sticky) {
+    layoutInfo.sticky = layout.sticky;
+    layoutInfo.scroll = layoutScroll;
+  }
+  if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
+
+  // When this Zone is itself absolute-positioned by a parent strategy, our
+  // wrapper div is the absolute box and PresetShell's div needs to fill it
+  // and serve as the positioned ancestor for descendants. When the Zone is
+  // a root, the viewport prop (or style) sets its size.
+  const zoneStyle: CSSProperties = props.placesChildren
+    ? {
+        position: 'relative',
+        ...(props.fit ? FITTED_BOX : null),
+        ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
+        ...scrollExtentStyle(layout, props.fit),
+        ...viewStyle(layout.view),
+        ...props.style,
+      }
+    : composeZoneStyle(props);
+  useOverflowOrigin(props.scrollRef, zoneStyle);
+
+  // Render store-only (imperative) children if the consumer provided a
+  // renderer. We subscribe to children here AND in PresetShell (the latter
+  // is needed for sibling-order reconciliation); the duplicate subscription
+  // is cheap and keeps both responsibilities co-located with their use.
+  const allChildren = useChildren(props.id);
+  const renderImperative = props.renderImperative;
+  const placements = useMemo(() => {
+    if (renderImperative) return layout.placements;
+    const result = new Map(layout.placements);
+    for (const child of allChildren) {
+      if (!child.meta?.[JSX_OWNER_META_KEY]) result.delete(child.id);
+    }
+    return result;
+  }, [allChildren, layout.placements, renderImperative]);
+  usePublishGeometry(props.id, ref, { ...layout, placements }, props.scrollRef);
+  const focusBinding = useFocusBinding();
+  const focusedId = useFocusedNode()?.id;
+  const rovingId = focusBinding?.entryId ?? focusedId;
+  const imperativeRenders = useMemo(() => {
+    if (!renderImperative) return null;
+    const out: ReactNode[] = [];
+    for (const node of allChildren) {
+      const meta = node.meta as Record<string, unknown> | undefined;
+      if (meta?.[JSX_OWNER_META_KEY]) continue;
+      const rect = layout.placements.get(node.id);
+      if (!rect) continue;
+      out.push(
+        <AbsoluteWrapper
+          key={`imp-${node.id}`}
+          rect={rect}
+          selfId={node.id}
+          parentId={props.id}
+          nodeId={node.id}
+          previewSource={layoutInfo.previewSourceId === node.id}
+          clickRaise={clickRaiseHandler(store, props.id, node.id)}
+          name={node.focus ? accessibleName(store, node.id) : undefined}
+          tabIndex={node.focus ? (rovingId === node.id ? 0 : -1) : undefined}
+        >
+          {node.hints?.sizing ? (
+            <MeasuredContent
+              id={node.id}
+              widthByContent={node.hints.sizing.w === 'content'}
+              observe={layout.observeNatural}
+            >
+              {renderImperative(node)}
+            </MeasuredContent>
+          ) : (
+            renderImperative(node)
+          )}
+        </AbsoluteWrapper>,
+      );
+    }
+    return out;
+  }, [
+    renderImperative,
+    allChildren,
+    layout.placements,
+    layout.observeNatural,
+    layoutInfo.previewSourceId,
+    props.id,
+    rovingId,
+    store,
+  ]);
+
+  return (
+    <ResizeGestureContext.Provider value={resizing}>
+      <PresetShell
+        provide={layoutInfo}
+        kind={props.kind ?? 'zone'}
+        id={props.id}
+        className={props.className}
+        style={zoneStyle}
+        title={props.title}
+        testId={props['data-testid']}
+        sort={props.sort}
+        innerRef={ref}
+        acceptsDrops={props.acceptsDrops}
+        drop={dropBag(props, props.placesChildren ? layout : undefined)}
+        measure={props.measure}
+        buryArmedId={buryArmedId}
+        preview={{ active: layout.isPreview, split: dropPreview.laidOut && layout.isPreview }}
+        frame={
+          props.viewport || props.fit
+            ? {
+                ref: frameRef,
+                style: props.fit
+                  ? fitFrameStyle(props.fit, props.viewport, layout.view, props.unclipped)
+                  : { display: 'contents' },
+              }
+            : undefined
+        }
+      >
+        {props.children}
+        {imperativeRenders}
+        <SplitPreview placements={layout.placements} state={dropPreview} />
+        <AffordanceLayer
+          render={props.placesChildren ? (props.affordances ?? false) : false}
+          affordances={layout.affordances}
+          dispatch={layout.dispatchAffordance}
+          store={store}
+          hitPad={props.affordanceHitPad ?? 4}
+          keyStep={props.affordanceKeyStep ?? 8}
+          tabStop={props.affordanceTabStops ?? true}
+          onActiveChange={setDraggingAffordanceId}
+          onBuryArmChange={setBuryArmedId}
+          scroll={layoutScroll}
+          placements={layout.placements}
+          sticky={layout.sticky}
+          writePlacement={layout.writePlacement}
+        />
+      </PresetShell>
+    </ResizeGestureContext.Provider>
+  );
+}

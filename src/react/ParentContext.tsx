@@ -18,10 +18,9 @@ export function ParentScope({ parentId, children }: { parentId: NodeId; children
  * `order`) to their parent during render, so the parent can reconcile sibling
  * order after children have self-registered.
  *
- * The registry is a mutable list that is RESET at the top of every parent
- * render (see `useChildRegistry`). Children push during their own render
- * (which happens after the parent's render body but before its layout
- * effect). The parent reads in a layout effect.
+ * Children report during render or when a reused effect mounts again.
+ * The parent reads in a layout effect, including registered children whose
+ * memoized render was skipped.
  */
 export interface ChildEntry {
   id: NodeId;
@@ -31,14 +30,16 @@ export interface ChildEntry {
 export interface ChildRegistryAPI {
   /** Called by a child preset during render to report its identity + order. */
   report(entry: ChildEntry): void;
+  forget(id: NodeId): void;
   /** Read the current snapshot. Called from the parent's layout effect. */
   snapshot(): readonly ChildEntry[];
-  /** Called by the parent at the start of its render body to clear stale state. */
+  /** Start recording the observed JSX order for this parent render. */
   reset(): void;
 }
 
 const NOOP_REGISTRY: ChildRegistryAPI = {
   report() {},
+  forget() {},
   snapshot() {
     return [];
   },
@@ -47,20 +48,26 @@ const NOOP_REGISTRY: ChildRegistryAPI = {
 
 export const ChildRegistryContext = createContext<ChildRegistryAPI>(NOOP_REGISTRY);
 
-/** Hook that allocates a stable registry which lives for the parent's
- *  lifetime and is reset on each render. */
+/** Hook that allocates a stable registry for the parent's lifetime. */
 export function useChildRegistry(): ChildRegistryAPI {
   return useMemo<ChildRegistryAPI>(() => {
-    let entries: ChildEntry[] = [];
+    let entries = new Map<NodeId, ChildEntry>();
+    const observed = new Map<NodeId, ChildEntry>();
     return {
       report(entry) {
-        entries.push(entry);
+        entries.set(entry.id, entry);
+        observed.set(entry.id, entry);
+      },
+      forget(id) {
+        entries.delete(id);
+        observed.delete(id);
       },
       snapshot() {
-        return entries.slice();
+        entries = new Map([...observed, ...[...entries].filter(([id]) => !observed.has(id))]);
+        return [...entries.values()];
       },
       reset() {
-        entries = [];
+        observed.clear();
       },
     };
   }, []);

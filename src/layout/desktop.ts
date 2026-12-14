@@ -25,8 +25,14 @@ import {
   withControlConflicts,
   ZOOM_RECORD_KEY,
 } from './desktop-controls.js';
-import { forwardInner, forwardPreview, type LayoutInput, type RunInner } from './forward.js';
-import { compositeSpec, innerConfig } from './inner-config.js';
+import {
+  forwardInner,
+  forwardPreview,
+  innerHidden,
+  type LayoutInput,
+  type RunInner,
+} from './forward.js';
+import { compositeSpec, innerConfig, innerConfigPatch } from './inner-config.js';
 import { dragDelta, itemSize, itemWant } from './item-place.js';
 import { onTopLayer } from './layer.js';
 
@@ -529,6 +535,7 @@ export function desktopStrategy<TInner>(
   const fwd = forwardInner<DesktopState<TInner | undefined>, TInner>(inner, {
     items: ({ items, options }) => layers(items, options, hasInner).icons,
     options: (o) => innerConfig(o, true),
+    writeOptions: (patch, options) => innerConfigPatch(patch, options, true),
     owns: isOwnAffordance,
     point: (p, { options, container }) => flipPoint(p, mirrorOf(options), container),
     event: (e, { options, container }) => flipEvent(e, mirrorOf(options), container),
@@ -549,7 +556,14 @@ export function desktopStrategy<TInner>(
   };
 
   const compose = (
-    { items, container, state, options, preview }: LayoutInput<DesktopState<TInner | undefined>>,
+    {
+      items,
+      container,
+      state,
+      options,
+      preview,
+      hidden,
+    }: LayoutInput<DesktopState<TInner | undefined>>,
     run: RunInner<TInner>,
   ): LayoutResult<string> => {
     const cfg = options as DesktopConfig;
@@ -557,11 +571,22 @@ export function desktopStrategy<TInner>(
     const { icons, windows } = layers(items, options, hasInner);
 
     const mirror = mirrorOf(cfg);
+    const localHidden =
+      hidden &&
+      innerHidden(
+        hidden,
+        items,
+        icons,
+        (item) =>
+          item.placement?.icon === true ||
+          (cfg.minimize === 'icon' && item.placement?.minimized === true),
+      );
     const innerInput = {
       items: icons,
       container,
       state: state.inner as TInner,
       options: innerConfig(options, true),
+      ...(localHidden?.length ? { hidden: localHidden } : {}),
     };
     const innerPreview = preview && {
       ...preview,

@@ -16,7 +16,7 @@ import {
   useGeometryRegistry,
 } from './focus/useGeometrySource.js';
 import { Provider } from './Provider.js';
-import { Panel, Zone } from './presets.js';
+import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
 afterEach(cleanup);
@@ -143,6 +143,9 @@ describe('<Zone scrollRef> — geometry under scroll', () => {
     expect(rectOf('a')?.y).toBe(0);
 
     const scroller = getByTestId('scroller');
+    const box = scroller.querySelector<HTMLElement>(`[data-node="${Z}"]`);
+    if (!box) throw new Error('Zone is missing');
+    box.getBoundingClientRect = () => new DOMRect(0, -scroller.scrollTop, 100, 100);
     scroller.scrollTop = 40;
     scroller.dispatchEvent(new Event('scroll'));
 

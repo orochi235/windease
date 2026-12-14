@@ -11,7 +11,7 @@ import {
 } from '../index.js';
 import { DragProvider, useDragController } from './dnd/DragProvider.js';
 import { Provider } from './Provider.js';
-import { Zone } from './presets.js';
+import { Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
 afterEach(cleanup);

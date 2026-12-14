@@ -112,8 +112,8 @@ describe('pageStrategy — flowed', () => {
     const items = [{ id: 'huge' }, { id: 'b' }];
     const state = s.initialState(items, options);
     const r = s.layout({ items, container, state, options });
-    expect(r.channels?.get('b')).toEqual({ page: 0 });
-    expect(r.channels?.get('huge')).toEqual({ page: 1 });
+    expect(r.channels?.get('huge')).toEqual({ page: 0 });
+    expect(r.channels?.get('b')).toEqual({ page: 1 });
     expect(t.matching(/huge fits no page/)).toHaveLength(1);
   });
 

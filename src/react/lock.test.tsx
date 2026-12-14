@@ -8,7 +8,7 @@ import { DragProvider, useDragController } from './dnd/DragProvider.js';
 import { useDragHandle } from './dnd/useDragHandle.js';
 import { type ChromeMap, Container } from './index.js';
 import { Provider } from './Provider.js';
-import { Panel, Zone } from './presets.js';
+import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 import { type ContainerLayout, useContainerLayout } from './useContainerLayout.js';
 

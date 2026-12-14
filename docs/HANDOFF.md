@@ -5,6 +5,61 @@ For the next session in this repo. Branch: `main`, nothing in flight. Unpushed w
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .skulkr/config.mjs`.
 
+## First: make skulkr's `scour carry` follow a split file (2026-12-14)
+
+Mike, 2026-12-14: "yes, fix skulkr carry first", before any more splits. The entry is the P2 at the
+top of `~/src/skulkr/docs/TODO.md` (`c960a02`): carry moves a defect only to the area holding its
+`where` path today, so the `react.presets-hooks` defects naming the deleted `src/react/presets.tsx`
+stayed put after `4bf2f1c`. It closes when carry resolves a gone path through git's rename and
+split detection to its successors and moves those defects to `react.presets`, with a test. Another
+session has uncommitted work in skulkr: settle who owns what before editing there (a worktree if
+needed). Then run the carry on windease and check `react.presets` holds them.
+
+## Splitting the large source files (2026-12-14)
+
+Mike's ask, 2026-12-14 ~00:00: "ok, each of those needs to be split. let's take them in order."
+"Those" is this list, in this order (non-test, non-story source past ~700 lines):
+
+`src/store.ts`, `src/layout/strip.ts`, `src/layout/grid.ts`, `src/nuts/grid-scenarios.ts`,
+`src/dnd/DragEngine.ts`, `src/nuts/tree-scenarios.ts`, `src/container-host.ts`,
+`src/react/stories/board-cards.ts`, `src/nuts/strip-scenarios.ts`,
+`src/nuts/overlap-scenarios.ts`, `src/nuts/pack-scenarios.ts`, `src/snapshot.ts`,
+`src/layout/desktop.ts`, `src/throttle.ts`.
+
+The number this moves: the largest of them, recomputed with
+`git ls-files 'src/*.ts' 'src/*.tsx' | grep -vE '\.(test|spec)\.tsx?$|\.stories\.tsx$' | xargs wc -l | sort -rn | head`.
+One file per commit, in order; each split leaves no file in its folder past a few hundred lines.
+
+The pattern is `4bf2f1c`, which split `src/react/presets.tsx` (Mike asked to "spread it out
+further. we can do another layer of subdirs if it helps"):
+
+- The file becomes a folder of the same name, subfolders where a part has several pieces
+  (`presets/panel/`, `presets/zone/`, `presets/shell/`), and an `index.ts` re-exporting exactly
+  what the old file exported. Public surface unchanged, so no CHANGELOG entry.
+- Importers name `<folder>/index.js` (the resolution here needs it); rewrite them with sed.
+- Move code mechanically: a script cutting top-level declarations by line, giving each new file
+  the whole old import block, then `npx biome lint --write --unsafe --only=correctness/noUnusedImports`
+  and `npx biome check --write` on the folder. The presets script is the model (gone with its
+  scratchpad; it cut chunks at `^(export )?(function|const|interface|type|class) NAME`, kept the
+  comment lines above each, added `export` to anything another file used).
+- Replace the old path in `.skulkr/partition.json` with the new files.
+- A hook refuses `npm run typecheck` on this machine. Verify on the fleet:
+  `onto do --kind typecheck --task <name> --about "<why>" --expect 3m -- bash -c 'npm run typecheck && npx biome check . && npx vitest run <dirs>'`.
+
+Trap: skulkr batches in `.worktrees/` edit these files. Before splitting one, check
+`git -C .worktrees/<w> diff main...HEAD --stat -- <file>` for each; a batch touching it will have to
+re-apply its hunk in the new file when it merges. `batch/2026-12-14-scour2` edits `rovingId` in what
+is now `presets/shell/PresetShell.tsx`.
+
+## Fleet work left from the same session (onto)
+
+- `onto push --all` once no fleet jobs run and nothing is queued. Nodes are on build `1209.1603`;
+  onto `0e0a64f` (one Playwright slice per node at a time) only takes effect on a node after it.
+  The queue-side fixes (`a66093e`) already run here.
+- Then measure `onto test --spread 0` on windease against unsharded runs (8.8–8.9 min on studio,
+  4.4 min on teitou). Its first try spread vitest over 4 nodes; every Playwright slice died
+  `EADDRINUSE :61000`, which `0e0a64f` fixes.
+
 ## Ruling scour defects (2026-12-13)
 
 Mike's ask, twice: "let's process all of the new skulkr questions that came in".

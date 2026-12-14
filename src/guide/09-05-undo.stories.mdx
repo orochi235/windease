@@ -41,7 +41,7 @@ history.canRedo();
 ```ts
 history.beginTransaction();
 // …pushes here are deferred
-history.endTransaction(serialize(store));
+history.endTransaction(serialize(store, { settledTurns: true }));
 ```
 
 Pushes between the pair fold into one entry, so a multi-step operation undoes as
@@ -52,6 +52,11 @@ so a host can bracket history on those events and get this for free. Every
 `unregisterNode` emits the pair too — which is how a removal and the
 `autoUnsplit` it triggered become one undo step
 ([4.6](/?story=guide--04-resize--4-06-unsplitting-a-group-left-with-one-pane)).
+
+Animated turns open their transaction when the final angle commits. Use
+`serialize(store, { settledTurns: true })` for each history snapshot so a
+snapshot taken while another card is turning keeps that card's last settled
+angle. Regular persistence snapshots still capture the current angle.
 
 ## History reads truth
 

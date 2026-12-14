@@ -1,6 +1,7 @@
 import type {
   Affordance,
   DropPreview,
+  HiddenItem,
   LayoutEvent,
   LayoutItem,
   LayoutPreview,
@@ -8,6 +9,7 @@ import type {
   LayoutStrategy,
   Size,
 } from '../layout-types.js';
+import type { Store } from '../store.js';
 import { trace } from '../trace.js';
 import { withPreviewItem } from './preview-items.js';
 
@@ -38,6 +40,8 @@ export interface InnerView<TState, TInner> {
   items?(ctx: ViewContext<TState>): LayoutItem[];
   /** The inner strategy's config. */
   options?(options: Record<string, unknown>): Record<string, unknown>;
+  /** Rewrites an inner config patch into the wrapper's config. */
+  writeOptions?(patch: unknown, options: Record<string, unknown>): unknown;
   /** The area the inner strategy lays out in. */
   container?(container: Size, options: Record<string, unknown>): Size;
   /** A point in the wrapper's frame, in the inner strategy's. */
@@ -48,6 +52,7 @@ export interface InnerView<TState, TInner> {
   direction?(direction: Direction, options: Record<string, unknown>): Direction;
   /** Affordances the wrapper answers itself, which never reach the inner strategy. */
   owns?(affordanceId: string): boolean;
+  scopedAffordances?: boolean;
   /** Where the inner strategy's state lives in the wrapper's. Absent: they share one. */
   state?: { inner(state: TState): TInner; wrap(state: TState, inner: TInner): TState };
 }
@@ -67,6 +72,33 @@ export const FORWARDED_HOOKS = [
 export type ForwardedHook = (typeof FORWARDED_HOOKS)[number];
 
 type Hooks<TState> = Partial<Pick<LayoutStrategy<TState, string, unknown>, ForwardedHook>>;
+
+const INNER_PREFIX = 'inner:';
+
+/** Give a forwarded affordance an unambiguous id when a wrapper also handles it. */
+export function scopedAffordance(
+  affordance: Affordance,
+  owns: (id: string) => boolean,
+): Affordance {
+  return owns(affordance.id) || affordance.id.startsWith(INNER_PREFIX)
+    ? { ...affordance, id: INNER_PREFIX + affordance.id }
+    : affordance;
+}
+
+/** Remap hidden slots through the same item filtering as the inner layout. */
+export function innerHidden(
+  hidden: HiddenItem[],
+  items: LayoutItem[],
+  shown: LayoutItem[],
+  includes: (item: HiddenItem) => boolean,
+): HiddenItem[] {
+  const ids = new Set(shown.map((item) => item.id));
+  const before = [0];
+  for (const item of items) before.push((before.at(-1) ?? 0) + Number(ids.has(item.id)));
+  return hidden
+    .filter(includes)
+    .map((item) => ({ ...item, before: before[item.before] ?? shown.length }));
+}
 
 /**
  * Every forwardable hook `inner` has, translated through `view`, except those in
@@ -95,6 +127,12 @@ export function forwardInner<TState, TInner>(
     return view.state ? view.state.wrap(s, next) : (next as unknown as TState);
   };
   const owned = (id: string) => view.owns?.(id) ?? false;
+  const originalId = (id: string) =>
+    view.scopedAffordances && id.startsWith(INNER_PREFIX) ? id.slice(INNER_PREFIX.length) : id;
+  const originalEvent = (e: LayoutEvent) => {
+    const id = originalId(e.affordanceId);
+    return id === e.affordanceId ? e : { ...e, affordanceId: id };
+  };
   const has = (hook: ForwardedHook) => inner[hook] !== undefined && !withhold.includes(hook);
 
   const out: Hooks<TState> = {};
@@ -106,7 +144,7 @@ export function forwardInner<TState, TInner>(
       const ctx = { ...context, state };
       return rewrap(
         state,
-        reduce.call(inner, unwrap(state), event(e, ctx), {
+        reduce.call(inner, unwrap(state), event(originalEvent(e), ctx), {
           container: container(context.container, context.options),
           options: options(context.options),
           items: items(ctx),
@@ -119,10 +157,31 @@ export function forwardInner<TState, TInner>(
       if (owned(dctx.event.affordanceId)) return;
       const state = dctx.store.getContainerState(dctx.parentId) as TState | undefined;
       const ctx = { items: dctx.items, options: dctx.options, container: dctx.container, state };
+      const id = originalId(dctx.affordance.id);
+      const affordance = id === dctx.affordance.id ? dctx.affordance : { ...dctx.affordance, id };
+      const write = view.writeOptions;
+      const store = !write
+        ? dctx.store
+        : new Proxy(dctx.store, {
+            get(target, key) {
+              if (key === 'updateContainerConfig') {
+                const update: Store['updateContainerConfig'] = (id, patch, opts) =>
+                  target.updateContainerConfig(
+                    id,
+                    id === dctx.parentId ? write(patch, ctx.options) : patch,
+                    opts,
+                  );
+                return update;
+              }
+              const value = Reflect.get(target, key, target);
+              return typeof value === 'function' ? value.bind(target) : value;
+            },
+          });
       return dispatchAffordance.call(inner, {
         ...dctx,
-        event: event(dctx.event, ctx),
-        affordance: view.affordance ? view.affordance(dctx.affordance, ctx) : dctx.affordance,
+        store,
+        event: event(originalEvent(dctx.event), ctx),
+        affordance: view.affordance ? view.affordance(affordance, ctx) : affordance,
         container: container(dctx.container, dctx.options),
         options: options(dctx.options),
         items: items(ctx),
@@ -201,6 +260,7 @@ export interface LayoutInput<TState> {
   options: Record<string, unknown>;
   preview?: LayoutPreview;
   pointer?: Point;
+  hidden?: HiddenItem[];
 }
 
 /** How a wrapper's layout runs its inner strategy: `inner.layout`, or the

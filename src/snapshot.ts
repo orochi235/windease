@@ -63,7 +63,7 @@ export interface SerializedStore {
   rootPlacement?: Record<string, unknown>;
 }
 
-function serializeNode(node: Node): SerializedNode {
+function serializeNode(node: Node, turn: number | undefined): SerializedNode {
   const out: SerializedNode = {
     id: node.id,
     lifecycle: node.lifecycle.state as 'mounted' | 'visible' | 'hidden',
@@ -71,7 +71,12 @@ function serializeNode(node: Node): SerializedNode {
   if (node.kind !== undefined) out.kind = node.kind;
   if (node.meta && Object.keys(node.meta).length > 0) out.meta = { ...node.meta };
   if (node.activity && Object.keys(node.activity).length > 0) out.activity = { ...node.activity };
-  if (node.hints && Object.keys(node.hints).length > 0) out.hints = { ...node.hints };
+  if (node.hints) {
+    const hints = { ...node.hints };
+    if (turn === undefined) delete hints.turn;
+    else hints.turn = turn;
+    if (Object.keys(hints).length > 0) out.hints = hints;
+  }
   if (node.order !== undefined) out.order = node.order;
   if (node.container) {
     const c: SerializedNode['container'] = {
@@ -105,6 +110,8 @@ function serializeNode(node: Node): SerializedNode {
 export interface SerializeOptions {
   /** Serialize only this node and its descendants. */
   root?: NodeId;
+  /** Capture completed turn angles only. Use for undo snapshots. */
+  settledTurns?: boolean;
 }
 
 /**
@@ -115,11 +122,13 @@ export interface SerializeOptions {
  * @group Snapshots
  */
 export function serialize(store: Store, opts?: SerializeOptions): SerializedStore {
-  if (opts?.root !== undefined) return serializeSubtree(store, opts.root);
+  const readTurn = (node: Node) =>
+    opts?.settledTurns ? store.getCommittedTurn(node.id) : node.hints?.turn;
+  if (opts?.root !== undefined) return serializeSubtree(store, opts.root, readTurn);
   const nodes: SerializedNode[] = [];
   for (const node of store.nodesTruth.values()) {
     if (node.lifecycle.state === 'destroyed') continue;
-    nodes.push(serializeNode(node));
+    nodes.push(serializeNode(node, readTurn(node)));
   }
   return {
     version: 5,
@@ -129,7 +138,11 @@ export function serialize(store: Store, opts?: SerializeOptions): SerializedStor
   };
 }
 
-function serializeSubtree(store: Store, rootId: NodeId): SerializedStore {
+function serializeSubtree(
+  store: Store,
+  rootId: NodeId,
+  readTurn: (node: Node) => number | undefined,
+): SerializedStore {
   const root = store.getNodeTruth(rootId);
   if (!root || root.lifecycle.state === 'destroyed') throw new NodeNotFoundError(rootId);
 
@@ -139,7 +152,7 @@ function serializeSubtree(store: Store, rootId: NodeId): SerializedStore {
     const node = store.getNodeTruth(id);
     if (!node || node.lifecycle.state === 'destroyed') return;
     ids.add(node.id);
-    nodes.push(serializeNode(node));
+    nodes.push(serializeNode(node, readTurn(node)));
     if (node.container) {
       for (const cid of node.container.childOrder) visit(cid);
     }

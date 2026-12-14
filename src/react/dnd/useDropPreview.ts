@@ -71,15 +71,18 @@ export function useDropPreview(
       }
     : null;
   const laidOut = mode === 'layout' && split !== null;
+  const previewLayout = hover.intent?.kind !== 'stack' && (split === null || laidOut);
 
   return {
-    preview: {
-      insertId: dragState.draggingId,
-      ...(hover.insertIndex !== undefined ? { insertIndex: hover.insertIndex } : {}),
-      cursor: localCursor(dragState.cursor, boxRef?.current ?? null),
-      ...(hover.intent?.kind === 'cell' ? { cell: hover.intent.cell } : {}),
-      ...(laidOut && split ? { split } : {}),
-    },
+    preview: previewLayout
+      ? {
+          insertId: dragState.draggingId,
+          ...(hover.insertIndex !== undefined ? { insertIndex: hover.insertIndex } : {}),
+          cursor: localCursor(dragState.cursor, boxRef?.current ?? null),
+          ...(hover.intent?.kind === 'cell' ? { cell: hover.intent.cell } : {}),
+          ...(laidOut && split ? { split } : {}),
+        }
+      : undefined,
     sourceId: dragState.draggingId,
     drawSplit: mode === 'none' ? null : split,
     laidOut,

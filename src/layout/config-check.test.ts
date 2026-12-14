@@ -7,6 +7,7 @@ import {
   oneOrList,
 } from './config-check.js';
 import { gridStrategy } from './grid.js';
+import { compositeSpec } from './inner-config.js';
 
 const SPEC: ConfigSpec = {
   axis: ['x', 'y'],
@@ -17,6 +18,24 @@ const SPEC: ConfigSpec = {
 };
 
 describe('checkStrategyConfig', () => {
+  it('checks nested conflicts and keeps flat keys active when inner is malformed', () => {
+    const strategy = compositeSpec(
+      {},
+      {
+        configSpec: { cols: 'number', columnWidth: 'number' },
+        configConflicts: [{ kind: 'exclusive', keys: ['cols', 'columnWidth'] }],
+      },
+    );
+    const check = (config: unknown) =>
+      checkStrategyConfig('wrapper', config, strategy.configSpec, strategy.configConflicts);
+    expect(check({ inner: { cols: 3, columnWidth: 30 } })[0]).toContain(
+      "'inner.cols' and 'inner.columnWidth' are mutually exclusive",
+    );
+    expect(check({ cols: 3, inner: null })).toEqual([
+      "wrapper: config 'inner' is null, expected an object",
+    ]);
+  });
+
   it('says nothing about a config that matches', () => {
     expect(checkStrategyConfig('strip', { axis: 'y', gap: 8, fill: true }, SPEC)).toEqual([]);
   });
