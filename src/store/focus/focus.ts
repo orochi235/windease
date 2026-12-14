@@ -1,5 +1,7 @@
 import { CapabilityMissingError } from '../../errors.js';
-import type { NodeId } from '../../node.js';
+import { sendObserved } from '../../fsm.js';
+import type { FocusEvent } from '../../machines/focus.js';
+import type { Node, NodeId } from '../../node.js';
 import { placeRespectingPins } from '../../pinning.js';
 import { trace } from '../../trace.js';
 import {
@@ -7,7 +9,6 @@ import {
   configKey,
   isDescendantOf,
   replaceContainer,
-  replaceNode,
   requireNode,
   runStoreCallback,
   type StoreCore,
@@ -114,16 +115,7 @@ function focusInner(c: StoreCore, id: NodeId): void {
   c.focusedId = id;
   rememberFocus(c, id);
   c.publisher.markGlobalsDirty();
-  runStoreCallback(c, () => focus.send('focus'));
-  if (c.focusedId !== id || c.nodes.get(id)?.focus !== focus || focus.state !== 'focused') return;
-  replaceNode(c, id);
-  c.publisher.markDirty(id, { machine: 'focus' });
-  c.store.events.emit('node.transitioned', {
-    id,
-    machine: 'focus',
-    from: 'blurred',
-    to: 'focused',
-  });
+  transitionFocus(c, id, focus, 'focus');
   scheduleNotify(c);
 }
 
@@ -132,23 +124,25 @@ export function blurAll(c: StoreCore): void {
   const node = c.nodes.get(c.focusedId);
   c.focusedId = null;
   c.publisher.markGlobalsDirty();
-  if (node?.focus) {
-    const focus = node.focus;
-    runStoreCallback(c, () => focus.send('blur'));
-    if (
-      c.focusedId !== node.id &&
-      c.nodes.get(node.id)?.focus === focus &&
-      focus.state === 'blurred'
-    ) {
-      replaceNode(c, node.id);
-      c.publisher.markDirty(node.id, { machine: 'focus' });
-      c.store.events.emit('node.transitioned', {
-        id: node.id,
-        machine: 'focus',
-        from: 'focused',
-        to: 'blurred',
-      });
-    }
-  }
+  if (node?.focus) transitionFocus(c, node.id, node.focus, 'blur');
   scheduleNotify(c);
+}
+
+function transitionFocus(
+  c: StoreCore,
+  id: NodeId,
+  focus: NonNullable<Node['focus']>,
+  event: FocusEvent,
+): void {
+  runStoreCallback(c, () =>
+    sendObserved(focus, event, (to, from) => {
+      const live = c.nodes.get(id);
+      if (live?.focus !== focus) return;
+      c.nodes.set(id, { ...live });
+      // Emit before a machine subscriber can redirect focus and produce the
+      // next transition. A subscriber's action does not erase this one.
+      c.store.events.emit('node.transitioned', { id, machine: 'focus', from, to });
+      if (c.nodes.get(id)?.focus === focus) c.publisher.markDirty(id, { machine: 'focus' });
+    }),
+  );
 }

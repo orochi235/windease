@@ -1,13 +1,8 @@
 import { InvariantViolationError, PinIndexError } from '../errors.js';
 import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
-import {
-  assertUnlocked,
-  replaceMembership,
-  requireNode,
-  type StoreCore,
-  scheduleNotify,
-} from './core.js';
+import { assertUnlocked, requireNode, type StoreCore, scheduleNotify } from './core.js';
+import type { StoreEvents } from './events.js';
 import type { MutateOptions } from './options.js';
 import { getPinnedIndex } from './reads.js';
 
@@ -65,11 +60,28 @@ export function changePin(c: StoreCore, id: NodeId, to: number | null): void {
   c.store.events.emit('node.pinnedChanged', { id, from, to });
 }
 
-function writePin(c: StoreCore, id: NodeId, at: number | null): void {
-  replaceMembership(c, id, (m) => {
-    const placement = { ...m.placement };
-    if (at === null) delete placement.pinned;
-    else placement.pinned = at;
-    return { ...m, placement };
-  });
+/** Clear the truth records together. The container publishes and notifies
+ * after both its policy and every child pin have been written. */
+export function clearChildPins(
+  c: StoreCore,
+  childOrder: readonly NodeId[],
+): StoreEvents['node.pinnedChanged'][] {
+  const cleared: StoreEvents['node.pinnedChanged'][] = [];
+  for (const id of childOrder) {
+    const from = getPinnedIndex(c, id);
+    if (from === null) continue;
+    writePin(c, id, null, false);
+    cleared.push({ id, from, to: null });
+  }
+  return cleared;
+}
+
+function writePin(c: StoreCore, id: NodeId, at: number | null, mark = true): void {
+  const node = c.nodes.get(id);
+  if (!node?.membership) return;
+  const placement = { ...node.membership.placement };
+  if (at === null) delete placement.pinned;
+  else placement.pinned = at;
+  c.nodes.set(id, { ...node, membership: { ...node.membership, placement } });
+  if (mark) c.publisher.markDirty(id);
 }

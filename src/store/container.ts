@@ -1,8 +1,10 @@
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
+import { resolveLock } from '../lock.js';
 import type { NodeId } from '../node.js';
 import { isRecord, sameConfig } from '../same-config.js';
 import { trace } from '../trace.js';
 import {
+  assertStructuralChange,
   assertUnlocked,
   replaceContainer,
   requireNode,
@@ -10,7 +12,7 @@ import {
   scheduleNotify,
 } from './core.js';
 import type { MutateOptions } from './options.js';
-import { changePin } from './pins.js';
+import { clearChildPins } from './pins.js';
 
 export function updateContainerConfig(
   c: StoreCore,
@@ -134,6 +136,7 @@ export function ensureContainer(
 export function removeContainer(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
   const node = requireNode(c, id);
   if (!node.container) return;
+  assertStructuralChange(c, 'removeContainer');
   assertUnlocked(c, id, 'arrange', 'removeContainer', opts);
   if (node.container.childOrder.length > 0) {
     throw new InvariantViolationError(
@@ -145,10 +148,17 @@ export function removeContainer(c: StoreCore, id: NodeId, opts?: MutateOptions):
   const { strategyId } = node.container;
   const next = { ...node };
   delete next.container;
+  const from = node.lock ?? {};
+  const to = resolveLock(next, from);
+  if (Object.keys(to).length > 0) next.lock = to;
+  else delete next.lock;
   c.nodes.set(id, next);
   c.populating.delete(id);
   c.publisher.markDirty(id, { bypass: true });
   c.store.events.emit('container.removed', { id, strategyId });
+  if ((from.accept || from.dragOut) && c.nodes.get(id)?.lock === next.lock) {
+    c.store.events.emit('node.lockChanged', { id, from: { ...from }, to: { ...to } });
+  }
   scheduleNotify(c);
 }
 
@@ -197,14 +207,13 @@ export function setAllowsPinning(
   }
   const from = node.container.allowsPinning;
   if (from === allows) return;
-  replaceContainer(c, id, (cap) => ({ ...cap, allowsPinning: allows }));
-  if (!allows) {
-    for (const cid of node.container.childOrder) {
-      // A pin listener can move a later child before we reach it.
-      if (c.nodes.get(id)?.container?.allowsPinning !== false) return;
-      if (c.nodes.get(cid)?.membership?.parentId === id) changePin(c, cid, null);
-    }
-  }
+  const cleared = allows ? [] : clearChildPins(c, node.container.childOrder);
+  c.nodes.set(id, { ...node, container: { ...node.container, allowsPinning: allows } });
+  for (const event of cleared) c.publisher.markDirty(event.id);
+  c.publisher.markDirty(id);
+  if (cleared.length > 0)
+    c.publisher.joinStructuralChanges([id, ...cleared.map((event) => event.id)]);
+  for (const event of cleared) c.store.events.emit('node.pinnedChanged', event);
   if (c.nodes.get(id)?.container?.allowsPinning === allows) {
     c.store.events.emit('container.allowsPinningChanged', { id, from, to: allows });
   }
