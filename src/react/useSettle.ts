@@ -48,7 +48,13 @@ function useViewportResized(viewport: { w: number; h: number } | null): boolean 
       });
     });
   });
-  useLayoutEffect(() => () => cancelAnimationFrame(frame.current), []);
+  useLayoutEffect(
+    () => () => {
+      if (frame.current !== 0) cancelAnimationFrame(frame.current);
+      held.current = false;
+    },
+    [],
+  );
   return resized || held.current;
 }
 

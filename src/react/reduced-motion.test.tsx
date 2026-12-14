@@ -1,4 +1,5 @@
 import { act, render } from '@testing-library/react';
+import { Suspense } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../index.js';
 import { Container } from './Container.js';
@@ -6,6 +7,7 @@ import { useLayoutContext } from './LayoutContext.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
+import { useSettle } from './useSettle.js';
 
 function makeStore(): Store {
   const s = new Store();
@@ -139,4 +141,34 @@ describe('prefers-reduced-motion, followed live', () => {
     expect(getByTestId('zone-settle').textContent).toBe('0');
     expect(getByTestId('panel-settle').textContent).toBe('0');
   });
+});
+
+it('resumes settling after Suspense hides a viewport with a pending resize frame', () => {
+  stubReducedMotion(false);
+  const never = new Promise<never>(() => {});
+  const cancel = vi.fn();
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('cancelAnimationFrame', cancel);
+  function Probe({ w, suspend }: { w: number; suspend: boolean }) {
+    const { settleMs } = useSettle(200, { w, h: 100 });
+    if (suspend) throw never;
+    return <output data-testid="settle">{settleMs}</output>;
+  }
+  const tree = (w: number, suspend = false) => (
+    <Suspense fallback="loading">
+      <Probe w={w} suspend={suspend} />
+    </Suspense>
+  );
+  try {
+    const { rerender, getByTestId, getByText } = render(tree(200));
+    rerender(tree(250));
+    expect(getByTestId('settle').textContent).toBe('0');
+    rerender(tree(250, true));
+    expect(getByText('loading')).toBeDefined();
+    expect(cancel).toHaveBeenCalledWith(1);
+    rerender(tree(250));
+    expect(getByTestId('settle').textContent).toBe('200');
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

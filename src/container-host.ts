@@ -448,9 +448,9 @@ export class ContainerHost {
     };
   }
 
-  /** Set the viewport directly. The headless path — no DOM required. */
-  setViewport(v: { w: number; h: number }): void {
-    if (this.#viewport && this.#viewport.w === v.w && this.#viewport.h === v.h) return;
+  /** Set the viewport directly, or clear it when no source reports a size. */
+  setViewport(v: { w: number; h: number } | null): void {
+    if (this.#viewport?.w === v?.w && this.#viewport?.h === v?.h) return;
     this.#viewport = v;
     this.#invalidate();
   }

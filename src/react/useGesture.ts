@@ -1,16 +1,25 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Gesture, type GestureOptions, type GestureState } from '../gesture.js';
 
 /**
  * One {@link Gesture} for the life of the component, run by the options of the
- * latest render, and its state as React state. Unmounting mid-gesture cancels
+ * latest committed render, and its state as React state. Unmounting mid-gesture cancels
  * it, so an armed target is disarmed rather than left marked.
  *
  * @group Hooks
  */
 export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureState<T>] {
   const latest = useRef(options);
-  latest.current = options;
+  useLayoutEffect(() => {
+    latest.current = options;
+  }, [options]);
   const [gesture] = useState(
     () =>
       new Gesture<T>({
