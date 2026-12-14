@@ -5,7 +5,7 @@ const STORY = 'workspace--roots-in-the-hosts-layout';
 
 const root = (page: Page, id: string) => page.locator(`[data-workspace-root="ws-${id}"]`);
 const seam = (page: Page, before: string, after: string) =>
-  page.locator(`[data-affordance-hit="workspace-seam-ws-${before}-ws-${after}"]`);
+  page.locator(`[data-affordance-hit="workspace-seam-ws%2D${before}-ws%2D${after}"]`);
 const reveal = (page: Page, id: string) =>
   page.locator(`[data-affordance-hit="workspace-reveal-ws-${id}"]`);
 const size = (page: Page, id: string) => page.getByTestId(`ws-size-ws-${id}`);

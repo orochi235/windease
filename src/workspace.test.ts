@@ -5,6 +5,7 @@ import type { Rect } from './layout-types.js';
 import { asNodeId, type NodeHints, type NodeId } from './node.js';
 import { deserialize, serialize } from './snapshot.js';
 import { Store } from './store.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 import {
   arrangeWorkspace,
   dispatchWorkspaceSeam,
@@ -74,6 +75,22 @@ describe('a workspace seam beside a root with lock.resize', () => {
     expect(arrangeWorkspace(input(s)).roots.get(SIDE)?.size).toEqual({ w: 240 });
   });
 
+  it('holds a constrained size and reads the published lock during a throttle window', () => {
+    const store = new Store({ throttle: { notifyMs: 50 }, clock: new FakeClock() });
+    store.registerNode(createNode({ kind: 'zone', id: SIDE, hints: { size: { w: 600 } } }));
+    store.registerNode(
+      createNode({ kind: 'zone', id: MAIN, hints: { minSize: { w: 400, h: 0 } } }),
+    );
+    store.flushNow();
+
+    store.setLock(MAIN, { resize: true });
+    expect(arrangeWorkspace(input(store)).affordances).toHaveLength(1);
+    store.flushNow();
+    const published = arrangeWorkspace(input(store));
+    expect(published.affordances).toEqual([]);
+    expect(published.roots.get(SIDE)?.size).toEqual({ w: 392 });
+  });
+
   it('is what lock: true means on a root', () => {
     const s = build();
     s.setLock(SIDE, true);
@@ -91,6 +108,27 @@ describe('arrangeWorkspace — seams', () => {
     expect(seam.rect).toEqual({ x: 202, y: 0, z: 0, w: 4, h: 400 });
     expect(seam.affects).toEqual([SIDE, MAIN]);
     expect(seam.childId).toBe(SIDE);
+  });
+
+  it('uses different handles for different pairs with the same dashed spelling', () => {
+    const store = new Store();
+    const roots = ['left', 'main-top', 'left-main', 'top'].map(asNodeId);
+    for (const id of roots) store.registerNode(createNode({ kind: 'zone', id }));
+    const [first, second, third, fourth] = roots as [NodeId, NodeId, NodeId, NodeId];
+    const seams: WorkspaceSeam[] = [
+      { before: first, after: second, axis: 'x' },
+      { before: third, after: fourth, axis: 'x' },
+    ];
+    const rects = new Map(
+      roots.map((id, i) => [id, rect((i % 2) * 108, Math.floor(i / 2) * 120, 100, 100)]),
+    );
+    const workspace = input(store, { roots, seams, rects });
+    const handles = arrangeWorkspace(workspace).affordances;
+    expect(handles).toHaveLength(2);
+    expect(handles[0]?.id).not.toBe(handles[1]?.id);
+    dispatchWorkspaceSeam(workspace, drag(handles[1]!.id, 20));
+    expect(store.getNode(third)?.hints?.size?.w).toBe(120);
+    expect(store.getNode(first)?.hints?.size).toBeUndefined();
   });
 
   it('runs a y seam across the width the two roots share', () => {
@@ -182,6 +220,28 @@ describe('dispatchWorkspaceSeam', () => {
     expect(store.getNode(SIDE)?.hints?.size?.w).toBe(492);
   });
 
+  it('ignores stale measurements when either root has been removed', () => {
+    const store = build();
+    store.unregisterNode(SIDE);
+    expect(arrangeWorkspace(input(store)).affordances).toEqual([]);
+    expect(() =>
+      dispatchWorkspaceSeam(input(store), drag('workspace-seam-side-main', 40)),
+    ).not.toThrow();
+    expect(store.getNode(MAIN)?.hints?.size).toBeUndefined();
+  });
+
+  it('does not write a size when the two measured roots cannot fit their floors', () => {
+    const store = build({ side: { minSize: { w: 120, h: 0 } } });
+    const rects = new Map([
+      [SIDE, rect(0, 0, 60, 100)],
+      [MAIN, rect(68, 0, 40, 100)],
+    ]);
+    const workspace = input(store, { rects, seams: [{ ...SIDE_SEAM, sizes: 'after' }] });
+    expect(arrangeWorkspace(workspace).affordances).toEqual([]);
+    dispatchWorkspaceSeam(workspace, drag('workspace-seam-side-main', 40));
+    expect(store.getNode(MAIN)?.hints?.size).toBeUndefined();
+  });
+
   it('sizes the root after the seam when told to, against the drag', () => {
     const store = build();
     const seams: WorkspaceSeam[] = [{ before: MAIN, after: DOCK, axis: 'y', sizes: 'after' }];
@@ -270,6 +330,23 @@ describe('arrangeWorkspace — hiding a root', () => {
     store.setLock(MAIN, { hide: true });
     const { affordances } = arrangeWorkspace(input(store, { seams: [HIDE] }));
     expect(affordances[0]!.bury).toEqual({ atMin: SIDE, threshold: 24, action: 'hide' });
+  });
+
+  it('does not bury a root at the opposite root’s ceiling', () => {
+    const store = build({
+      side: { maxSize: { w: 220, h: 0 } },
+      main: { minSize: { w: 80, h: 0 } },
+    });
+    const affordance = arrangeWorkspace(input(store, { seams: [HIDE] })).affordances[0];
+    expect(affordance?.bounds?.valueMax).toBe(220);
+    expect(affordance?.bury?.atMax).toBeUndefined();
+  });
+
+  it('keeps a reveal handle off the edge of a resize-locked root', () => {
+    const store = build();
+    store.hideNode(SIDE);
+    store.setLock(MAIN, { resize: true });
+    expect(arrangeWorkspace(input(store, { seams: [HIDE] })).affordances).toEqual([]);
   });
 
   it('reports a hidden root and swaps its seam for a handle on its neighbor', () => {
@@ -376,6 +453,21 @@ describe('arrangeWorkspace — a sized root whose neighbor is hidden', () => {
     expect(arrangeWorkspace(input(store, { seams })).roots.get(DOCK)).toEqual({
       state: 'placed',
       size: { h: 140 },
+      fill: { w: true },
+    });
+  });
+
+  it.each([true, false])('lets fill override another seam sizing the same axis (%s)', (flip) => {
+    const store = build();
+    store.setHints(MAIN, { size: { w: 300 } });
+    store.hideNode(SIDE);
+    const seams: WorkspaceSeam[] = [
+      { ...SIDE_SEAM, sizes: 'after' },
+      { before: MAIN, after: DOCK, axis: 'x' },
+    ];
+    if (flip) seams.reverse();
+    expect(arrangeWorkspace(input(store, { seams })).roots.get(MAIN)).toEqual({
+      state: 'placed',
       fill: { w: true },
     });
   });

@@ -47,6 +47,10 @@ section below.
   aligned with their published records. Unrelated updates keep their notify
   window during dwell, and reentrant listeners respect fresh dwell episodes
   and stagger intervals.
+- Workspace seams keep constrained sizes when locked, stop at infeasible
+  splits, and use distinct IDs for roots with hyphens. A root can be hidden
+  only at its own minimum, and a resize lock suppresses adjacent reveal
+  handles. Workspace fill takes precedence over a fixed size on that axis.
 - DOM helpers measure fractional and SVG handles against the correct CSS
   scale, and fitting starts from the frame's content box. Trace messages
   recognize the `zone` alias and run in contexts that deny storage access.
