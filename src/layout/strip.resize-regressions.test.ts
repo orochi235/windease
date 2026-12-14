@@ -172,6 +172,24 @@ describe('strip resize regressions', () => {
     expect(row.layout.placements.get('a')?.w).toBe(120);
   });
 
+  it('reopens a zero-width recipient when an end-aligned seam moves left', () => {
+    const row = strip([sized('a', 200), sized('b', 0)], 200, { justify: 'end' });
+    expect(row.seam?.bounds).toMatchObject({ valueNow: 200, valueMin: 0 });
+    const { layout } = row.drag(-20);
+    expect([...layout.placements.values()].map((pane) => pane.w)).toEqual([180, 20]);
+    expect(layout.affordances[0]?.bounds?.valueNow).toBe(180);
+  });
+
+  it('redistributes to empty panes after the nonzero recipient reaches its cap', () => {
+    const row = strip(
+      [sized('a', 150), sized('b', 50, { maxSize: { w: 60, h: 200 } }), sized('c', 0)],
+      200,
+      { justify: 'end' },
+    );
+    const { layout } = row.drag(-20);
+    expect([...layout.placements.values()].map((pane) => pane.w)).toEqual([130, 60, 10]);
+  });
+
   it('keeps the requested peek for each eligible pane', () => {
     const row = strip([sized('a', 70), sized('b', 90), sized('c', 100)], 200, {
       overflowMode: 'overlap',
