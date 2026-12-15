@@ -2,22 +2,13 @@ import type { LayoutStrategy } from '../../../layout-types.js';
 import { trace } from '../../../trace.js';
 import { PACK_EPSILON } from '../../pack.js';
 import { zoomedOf } from '../../zoom.js';
-import { fullEndFloor, resizeCeiling } from '../bounds.js';
 import type { StripConfig } from '../config.js';
-import { effectiveMaxAxis, effectiveMinAxis } from '../extent.js';
 import { placedOf } from '../placed.js';
-import {
-  freeOf,
-  leadShare,
-  mainSizes,
-  overlapSpacing,
-  paneStart,
-  resizesTrailing,
-} from '../row.js';
+import { mainSizes, overlapSpacing, resizesTrailing } from '../row.js';
 import { resizeTarget, stepOf } from '../step.js';
-import { admittedTarget, neighborResize } from './admission.js';
-import { pinRest, placementWrites, withNominalWrites } from './stored.js';
-import { overlapTarget, seamGrowth, shareOut, steppedTarget } from './travel.js';
+import { admittedTarget, neighborResize, redistributeResize, trailingResize } from './admission.js';
+import { pinRest, placementWrites } from './stored.js';
+import { overlapTarget, seamGrowth, steppedTarget } from './travel.js';
 
 type Dispatch = NonNullable<LayoutStrategy<void, string>['dispatchAffordance']>;
 type DispatchContext = Parameters<Dispatch>[0];
@@ -93,17 +84,7 @@ export function dispatchStrip({
   const after = placedItems[index + 1];
   if (after && trailing && (roomy || travel > 0)) {
     if (after.lock?.resize) return;
-    const from = sizes[index + 1] ?? 0;
-    const floor = Math.min(from, effectiveMinAxis(after, axis));
-    const cap = Math.min(
-      from + Math.max(0, free),
-      Math.max(from, effectiveMaxAxis(after, axis) ?? Number.POSITIVE_INFINITY),
-    );
-    const proposalsAt = (extent: number) => {
-      const writes = new Map<string, number>([[after.id, extent]]);
-      pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
-      return placementWrites(placedItems, writes, cfg, axis, usableMain);
-    };
+    const { base: from, floor, cap, proposalsAt } = trailingResize(row, index, free);
     const to = admittedTarget(
       row,
       from,
@@ -116,11 +97,12 @@ export function dispatchStrip({
   }
 
   if (item.lock?.resize) return;
-  const floor =
-    !roomy && trailing
-      ? fullEndFloor(placedItems, sizes, index, axis)
-      : Math.min(base, effectiveMinAxis(item, axis));
-  const cap = resizeCeiling(item, base, placedItems, sizes, axis, usableMain, cfg);
+  const { floor, cap, share, spreadsAt, proposalsAt } = redistributeResize(
+    row,
+    index,
+    free,
+    trailing,
+  );
   if (cfg.overflowMode === 'overlap' && !trailing) {
     const limit = travel < 0 ? floor : Math.max(base, cap);
     const want = overlapTarget(cfg, sizes, index, usableMain, travel, limit);
@@ -131,66 +113,17 @@ export function dispatchStrip({
     return placementWrites(placedItems, writes, cfg, axis, usableMain);
   }
   const sizeFor = (grow: number): number => resizeTarget(base + grow, base, floor, cap, step);
-  const share = leadShare(cfg, index, placedItems.length);
   // `justify` re-spreads whatever free space the pane takes or gives back, so
-  // the pane must move further than the seam. A full row only opens free
-  // space when the others hold rather than fill what the pane gives up.
-  const opens = (size: number) =>
-    freeOf(
-      withNominalWrites(placedItems, new Map([[childId as string, size]]), cfg, axis, usableMain),
-      cfg,
-      axis,
-      usableMain,
-    ) > PACK_EPSILON;
-  const spreads = share > 0 && share < 1 && (roomy || (travel < 0 && opens(sizeFor(travel))));
+  // the pane must move further than the seam.
+  const spreads = (roomy || travel < 0) && spreadsAt(sizeFor(travel));
   const grow = spreads ? seamGrowth(travel, free, share) : travel;
   if (spreads)
     trace(
       'layout',
       `strip: ${cfg.justify} seam after ${childId} (${index + 1}/${placedItems.length}) travels ${travel}, pane grows ${grow} with ${free} free`,
     );
-  const proposalsAt = (next: number) => {
-    // A pane stored under its floor (a minimized group) sits outside the range
-    // above; clamping into it would move the seam against the pointer.
-    const writes = new Map<string, number>([[childId as string, next]]);
-    const landed = mainSizes(
-      withNominalWrites(placedItems, writes, cfg, axis, usableMain),
-      cfg,
-      axis,
-      usableMain,
-    );
-    const seamAt = (s: number[]) => paneStart(cfg, s, index, usableMain) + (s[index] ?? 0);
-    if (roomy) {
-      // Outside scroll mode, growth beyond the free space comes from other panes.
-      const over = next - base - free;
-      if (cfg.overflowMode !== 'scroll' && over > 1e-6) {
-        for (const [id, size] of shareOut(placedItems, sizes, index, over, axis)) {
-          writes.set(id, size);
-        }
-      }
-      pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
-    } else if (
-      placedItems.some(
-        (it, i) => it.lock?.resize === true && Math.abs((landed[i] ?? 0) - (sizes[i] ?? 0)) > 1e-6,
-      ) ||
-      Math.abs((landed[index] ?? 0) - next) > 1e-6 ||
-      (!spreads && Math.abs(seamAt(landed) - seamAt(sizes) - (next - base)) > 1e-6)
-    ) {
-      // The seam would miss the pointer: a squeezed row rescales, a pane before
-      // it sized to fill takes up the change, or `end` opens it before the row.
-      // The unlocked panes after the seam take the delta first. Hold any
-      // indirectly affected locked pane at its current extent.
-      const out = shareOut(placedItems, sizes, index, next - base, axis);
-      placedItems.forEach((it, i) => {
-        const v = out.get(it.id);
-        if (v !== undefined && Math.abs(v - (sizes[i] ?? 0)) > 1e-6) writes.set(it.id, v);
-      });
-      pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
-      trace('layout', `strip: ${childId} took ${next - base} from ${writes.size - 1} panes`);
-    }
-    return placementWrites(placedItems, writes, cfg, axis, usableMain);
-  };
-  const next = admittedTarget(row, base, sizeFor(grow), proposalsAt);
+  const propose = (extent: number) => proposalsAt(extent, spreads);
+  const next = admittedTarget(row, base, sizeFor(grow), propose);
   if ((next - base) * travel <= 0) return;
-  return proposalsAt(next);
+  return propose(next);
 }

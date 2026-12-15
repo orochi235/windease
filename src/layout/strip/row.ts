@@ -186,16 +186,6 @@ export function leadShare(cfg: StripConfig, index: number, count: number): numbe
   }
 }
 
-/** The main axis `items` leave unused once laid out. */
-export function freeOf(
-  items: LayoutItem[],
-  cfg: StripConfig,
-  axis: 'x' | 'y',
-  usableMain: number,
-): number {
-  return usableMain - mainSizes(items, cfg, axis, usableMain).reduce((s, v) => s + v, 0);
-}
-
 /** The default px of a covered pane left showing under `overflowMode: 'overlap'`. */
 const DEFAULT_PEEK = 24;
 
