@@ -81,7 +81,7 @@ function clientViewport(el: Element) {
   };
 }
 
-const FIXED_CONTAINING_PROPERTIES = [
+const POSITIONED_CONTAINING_PROPERTIES = [
   'transform',
   'perspective',
   'filter',
@@ -91,10 +91,10 @@ const FIXED_CONTAINING_PROPERTIES = [
   'translate',
 ] as const;
 
-function containsFixedPosition(style: CSSStyleDeclaration): boolean {
+function establishesPositionedBlock(style: CSSStyleDeclaration): boolean {
   const changed = style.willChange?.split(',').map((value) => value.trim()) ?? [];
   return (
-    FIXED_CONTAINING_PROPERTIES.some((property) => {
+    POSITIONED_CONTAINING_PROPERTIES.some((property) => {
       const value = style.getPropertyValue?.(property);
       return (value && value !== 'none') || changed.includes(property);
     }) ||
@@ -123,12 +123,18 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
   const view = el.ownerDocument?.defaultView;
   if (scrollEl && (scrollEl === el || (!view && containsElement(scrollEl, el))))
     clip(scrollEl, true, true);
-  let escaping = view?.getComputedStyle(el).position === 'fixed';
+  let position = view?.getComputedStyle(el).position;
   for (let parent = composedParent(el); view && parent; parent = composedParent(parent)) {
     const style = view.getComputedStyle(parent);
-    // An ancestor between a fixed pane and its containing block cannot clip it.
-    if (escaping && !containsFixedPosition(style)) continue;
-    escaping = style.position === 'fixed';
+    // A positioned pane can escape overflow clips below its containing block.
+    if (
+      (position === 'fixed' || position === 'absolute') &&
+      !establishesPositionedBlock(style) &&
+      !(position === 'absolute' && style.position && style.position !== 'static')
+    ) {
+      continue;
+    }
+    position = style.position;
     if (parent === scrollEl) {
       clip(parent, true, true);
       continue;
@@ -156,18 +162,25 @@ function scrollAxis(element: Element, axis: 'x' | 'y', delta: number, held: numb
   const key = axis === 'x' ? 'scrollLeft' : 'scrollTop';
   const before = element[key];
   const amount = Math.sign(held) === Math.sign(delta) ? held + delta : delta;
-  element[key] = before + amount;
+  const next = before + amount;
+  if (element.scrollTo) {
+    element.scrollTo(
+      axis === 'x' ? { left: next, behavior: 'instant' } : { top: next, behavior: 'instant' },
+    );
+  } else {
+    element[key] = next;
+  }
   if (element[key] !== before) return { pending: 0, continues: true };
   const length =
     axis === 'x'
       ? element.scrollWidth - element.clientWidth
       : element.scrollHeight - element.clientHeight;
   const style = element.ownerDocument?.defaultView?.getComputedStyle(element);
+  const flex = style?.display === 'flex' || style?.display === 'inline-flex';
   const reversed =
     axis === 'x'
-      ? style?.direction === 'rtl'
-      : style?.flexDirection === 'column-reverse' &&
-        (style.display === 'flex' || style.display === 'inline-flex');
+      ? (style?.direction === 'rtl') !== (flex && style?.flexDirection === 'row-reverse')
+      : flex && style?.flexDirection === 'column-reverse';
   const room = amount < 0 ? before > (reversed ? -length : 0) : before < (reversed ? 0 : length);
   return { pending: room ? amount : 0, continues: room };
 }

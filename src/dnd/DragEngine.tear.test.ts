@@ -102,6 +102,40 @@ function transactions(s: Store): () => number {
 }
 
 describe('DragEngine — tear: float', () => {
+  it('keeps a tab docked when a transaction listener closes the floating destination', () => {
+    const { e, s } = setup({ root: 'desktop' });
+    const close = vi.fn(() => s.updateContainerConfig(ROOT, { accepts: false }));
+    s.events.on('transaction.begin', ({ label }) => {
+      if (label === 'floatNode') close();
+    });
+    e.tryBegin(id('a'));
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover).toMatchObject({ accepted: true, tear: true });
+
+    e.drop();
+
+    expect(close).toHaveBeenCalledOnce();
+    expect(s.getParentTruth(id('a'))?.id).toBe(STACK);
+    expect(e.state()).toBeNull();
+  });
+
+  it('contains a content point failure after the tear has passed release acceptance', () => {
+    const { e, s } = setup({ root: 'desktop' });
+    let reads = 0;
+    const contentPoint = vi.fn(() => {
+      if (++reads === 4) throw new Error('view detached during tear commit');
+      return { x: 400, y: 120 };
+    });
+    e.addDropTarget(ROOT, { bounds: () => ROOT_BOX, contentPoint });
+    e.tryBegin(id('a'));
+
+    expect(() => e.drop({ x: 500, y: 200 })).not.toThrow();
+
+    expect(contentPoint).toHaveBeenCalledTimes(4);
+    expect(s.getParentTruth(id('a'))?.id).toBe(STACK);
+    expect(e.state()).toBeNull();
+  });
+
   it('commits the cursor evaluated for the tear even when a subscriber snaps the ghost', () => {
     const { e, s } = setup({ root: 'desktop' });
     e.subscribe((state) => {

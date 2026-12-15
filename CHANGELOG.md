@@ -186,6 +186,14 @@ section below.
 - Unsplit restores a survivor’s inherited slot and pin before publication.
 - Stacking into an existing stack revalidates the source, and a failed
   animation frame leaves any newer turn frame in place.
+- Drop policies receive the committed wrapper order, held pin indexes, and
+  retained cells. Redirected drops respect both containers' acceptance rules.
+- Drag release rejects stale target registrations and contains late strategy
+  and geometry errors. Hidden panes cannot claim a drag.
+- Hidden drop targets yield overlapping surfaces, wrappers expose inherited
+  sizing to drop policies, and tears recheck acceptance before moving a tab.
+- Docking rechecks admission and preserves tab selection set by move observers.
+  A failing controlled-order callback leaves the drop cleanly cancelled.
 - Controlled drops report the child order after pruning or unsplitting groups.
   A registered drop intent resolver controls whether the drop uses a seam.
 - Drop previews and acceptance keep locked groups in place and give lifted

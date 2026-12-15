@@ -36,6 +36,7 @@ export class DragEngine {
   private inFlight: CollapseDrag | null = null;
   private readonly listeners = new Set<Listener>();
   private readonly dropTargets = new Map<NodeId, DropTarget>();
+  private offeredTarget: DropTarget | undefined;
   private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
   private readonly samples: SampleQueue;
@@ -190,14 +191,28 @@ export class DragEngine {
       refuse: () =>
         parentId === undefined
           ? 'no membership'
-          : this.store.isLocked(sourceId, 'move')
-            ? 'lock.move'
-            : this.store.isLocked(parentId, 'dragOut')
-              ? 'parent lock.dragOut'
-              : null,
-      permits: (c) => this.checkAccept(c),
+          : node?.lifecycle.state === 'hidden' || node?.lifecycle.state === 'destroyed'
+            ? 'source hidden or destroyed'
+            : this.store.isLocked(sourceId, 'move')
+              ? 'lock.move'
+              : this.store.isLocked(parentId, 'dragOut')
+                ? 'parent lock.dragOut'
+                : null,
+      permits: (c) => {
+        const offered = this.offeredTarget;
+        return (
+          offered !== undefined &&
+          offered === this.dropTargets.get(c.targetId) &&
+          this.checkAccept(c) &&
+          offered === this.dropTargets.get(c.targetId)
+        );
+      },
       commit: (c) => {
-        if (this.store.getNodeTruth(sourceId)?.lifecycle === node?.lifecycle) this.commitDrop(c);
+        if (
+          this.store.getNodeTruth(sourceId)?.lifecycle === node?.lifecycle &&
+          this.offeredTarget === this.dropTargets.get(c.targetId)
+        )
+          this.commitDrop(c);
       },
       undo: {
         transact: (fn, label) => this.store.transact(fn, label),
@@ -266,9 +281,14 @@ export class DragEngine {
     if (scrolled) hit = hitAtPoint();
     if (!current()) return;
     if (hit) {
-      const candidate = candidateFor(this.world, source, hit, this.dropTargets.get(hit.id), cursor);
-      if (current()) this.offer(candidate, cursor);
+      const target = this.dropTargets.get(hit.id);
+      const candidate = candidateFor(this.world, source, hit, target, cursor);
+      if (current()) {
+        this.offeredTarget = target;
+        this.offer(candidate, cursor);
+      }
     } else {
+      this.offeredTarget = undefined;
       gesture.offer(null);
       this.setHover(null, cursor);
     }
@@ -360,11 +380,20 @@ export class DragEngine {
       );
       return;
     }
+    if (this.offeredTarget !== this.dropTargets.get(hover.targetId)) {
+      this.cancel('unregistered');
+      return;
+    }
     if (!hover.accepted) {
       this.cancel('rejected');
       return;
     }
-    gesture.release();
+    try {
+      gesture.release();
+    } catch (error) {
+      if (this.gesture === gesture) this.cancel('rejected');
+      trace('dnd', `drag release failed: ${error}`);
+    }
   }
 
   private commitDrop(hover: DropCandidate): void {
@@ -384,6 +413,7 @@ export class DragEngine {
     this.unbindSource = undefined;
     this.active = null;
     this.lastSample = null;
+    this.offeredTarget = undefined;
     this.inFlight = null;
     this.gesture = null;
     this.scrollTargetId = undefined;
@@ -394,8 +424,9 @@ export class DragEngine {
   private emit(): void {
     const emission = ++this.emission;
     const state = this.active;
-    for (const fn of this.listeners) {
+    for (const fn of [...this.listeners]) {
       if (emission !== this.emission) return;
+      if (!this.listeners.has(fn)) continue;
       try {
         const pending = fn(state);
         if (pending !== undefined) {

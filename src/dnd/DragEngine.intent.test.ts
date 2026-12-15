@@ -61,7 +61,8 @@ describe('DragEngine — drop intent', () => {
       }
       store.setAllowsPinning(z, true);
       store.setPinned(pin, 2);
-      store.setHints(onto, { preferredSize: { w: 95, h: 85 }, sizing: { w: 'content' } });
+      const hints = { preferredSize: { w: 95, h: 85 }, sizing: { w: 'content' } } as const;
+      store.setHints(onto, hints);
       store.setLock(onto, { hide: true });
       store.patchPlacement(onto, { cell: { col: 2, row: 1 } });
       const acceptPolicy = vi.fn(() => true);
@@ -77,6 +78,7 @@ describe('DragEngine — drop intent', () => {
           items: [
             {
               id: onto,
+              hints,
               placement: { cell: { col: 2, row: 1 } },
               meta: { cell: { col: 2, row: 1 } },
             },
@@ -87,6 +89,7 @@ describe('DragEngine — drop intent', () => {
       );
       engine.drop();
       expect(order(store, 'z')).toEqual(trailing ? ['g1', 'd', 'c'] : ['g1', 'c']);
+      expect(store.getNodeTruth(asNodeId('g1'))?.hints).toMatchObject(hints);
     },
   );
 

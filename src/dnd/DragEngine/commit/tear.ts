@@ -5,6 +5,7 @@ import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { containerStateFor, type FloatInput, floatNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { toLayoutDelta, toLocalPoint } from '../../../view.js';
+import { checkAccept } from '../accept/check.js';
 import { sourceFloatStrategy, tearStrategyFor } from '../tree.js';
 import type { DropTarget, DropWorld, Point } from '../types.js';
 
@@ -15,16 +16,19 @@ export function dropTear(
   targetId: NodeId,
   cursor: Point,
 ): void {
-  const strategy = tearStrategyFor(world, draggingId, targetId);
-  const input = tearInputAt(world, draggingId, targetId, cursor);
-  if (!strategy || !input) {
-    trace('dnd', `drop failed: tear into ${targetId} lost its strategy or bounds`);
-    return;
-  }
-  const { at } = input;
   try {
-    floatNode(world.store, strategy, draggingId, targetId, input);
-    trace('dnd', `drop: tear ${draggingId} → ${targetId} at (${at.x}, ${at.y})`);
+    world.store.transact(() => {
+      if (!checkAccept(world, draggingId, { targetId, tear: true, cursor })) return;
+      const strategy = tearStrategyFor(world, draggingId, targetId);
+      const input = tearInputAt(world, draggingId, targetId, cursor);
+      if (!strategy || !input) {
+        trace('dnd', `drop failed: tear into ${targetId} lost its strategy or bounds`);
+        return;
+      }
+      const { at } = input;
+      floatNode(world.store, strategy, draggingId, targetId, input);
+      trace('dnd', `drop: tear ${draggingId} → ${targetId} at (${at.x}, ${at.y})`);
+    }, 'floatNode');
   } catch (err) {
     trace('dnd', `drop failed: ${(err as Error).message}`);
   }

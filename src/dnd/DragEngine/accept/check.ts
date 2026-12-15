@@ -75,7 +75,13 @@ export function checkAccept(
     return false;
   }
   if (tear && (container.config as { accepts?: unknown } | undefined)?.accepts === false) {
-    traceReject(targetId, `accepts: false`);
+    traceReject(targetId, 'accepts: false');
+    return false;
+  }
+  const hoveredContainer =
+    hoveredId === targetId ? undefined : store.getNodeTruth(hoveredId)?.container;
+  if (hoveredId !== targetId && (!hoveredContainer || store.isLocked(hoveredId, 'accept'))) {
+    traceReject(hoveredId, 'hovered container missing or locked');
     return false;
   }
 
@@ -113,16 +119,35 @@ export function checkAccept(
     return false;
   }
 
-  const hoveredPolicy =
-    hoveredId === targetId ? undefined : world.dropTargets.get(hoveredId)?.acceptPolicy;
-  const redirectedVerdict =
-    hoveredPolicy &&
-    (() => {
-      const hovered = store.getNodeTruth(hoveredId)?.container;
-      const options = (hovered?.config ?? {}) as Record<string, unknown>;
-      const items = prospectiveItems(world, hoveredId, draggingId, drop, projection, targetId);
-      return policyVerdict(hoveredPolicy, hoveredId, { items, options, sourceId: draggingId });
-    });
+  const redirectedVerdict = hoveredContainer
+    ? () => {
+        const options = (hoveredContainer.config ?? {}) as Record<string, unknown>;
+        let items: AcceptItem[] | undefined;
+        const prospective = () =>
+          (items ??= prospectiveItems(world, hoveredId, draggingId, drop, projection, targetId));
+        if (
+          !acceptsConfigAdmits({
+            store,
+            targetId: hoveredId,
+            draggingId,
+            accepts: options.accepts,
+            withinParent: parentId === hoveredId,
+            prospectiveCount: () => prospective().length,
+            tear,
+          })
+        )
+          return false;
+        const policy = world.dropTargets.get(hoveredId)?.acceptPolicy;
+        return (
+          policy &&
+          policyVerdict(policy, hoveredId, {
+            items: prospective(),
+            options,
+            sourceId: draggingId,
+          })
+        );
+      }
+    : undefined;
 
   return checkTargetPolicy(
     world,
@@ -210,7 +235,11 @@ function checkTargetPolicy(
   if (
     hovered !== true &&
     verdict !== true &&
-    (!withinParent || drop?.intent?.kind === 'cell' || structural) &&
+    (!withinParent ||
+      drop?.intent?.kind === 'cell' ||
+      drop?.intent?.kind === 'insert' ||
+      drop?.asked !== undefined ||
+      structural) &&
     strategy?.canAccept
   ) {
     const items = prospective();
