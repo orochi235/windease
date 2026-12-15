@@ -54,8 +54,8 @@ const NOOP_HANDLERS: DragHandleHandlers = {
 };
 
 function ownsPress(target: EventTarget, wrapper: Element): boolean {
-  if (!(target instanceof (wrapper.ownerDocument.defaultView?.Element ?? Element))) return false;
-  if (!wrapper.contains(target)) return false;
+  if (target && 'nodeType' in target && !wrapper.contains(target as Node)) return false;
+  if (!(target instanceof (wrapper.ownerDocument?.defaultView?.Element ?? Element))) return true;
   const grip = target.closest('[data-windease-drag-handle]');
   return (!grip || grip === wrapper) && !hasNestedReorderSource(target, wrapper);
 }
