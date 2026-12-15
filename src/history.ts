@@ -1,11 +1,14 @@
 import { runSynchronous, WindeaseError } from './errors.js';
+import type { SynchronousCallback } from './store/core.js';
 import { trace } from './trace.js';
 
 /** Options for {@link HistoryController}. */
 export interface HistoryControllerOptions<TSnapshot = unknown> {
   /** Entries kept before the oldest is evicted, at least 1; `Infinity` keeps everything. Default 100. */
   capacity?: number;
-  /** Optional comparison against the current snapshot, before changing redo history. */
+  /** Compare with the current snapshot before changing redo history. Supply an
+   *  equality check when a deferred Store subscriber pushes snapshots, so an
+   *  echo of an undo or redo does not become a new edit. */
   equals?: (current: TSnapshot, next: TSnapshot) => boolean;
 }
 
@@ -14,7 +17,10 @@ const DEFAULT_CAPACITY = 100;
 /**
  * Undo/redo over whole snapshots, generic in what a snapshot is — pair it with
  * `serialize`/`deserialize` to get history over a `Store`. Pass a synchronous
- * restore function to `undo` and `redo` to suppress pushes from that restore.
+ * restore function to `undo` and `redo`. Prepare any asynchronous work before
+ * calling them. Pushes made while the restore runs are suppressed. Use `equals`
+ * when pushing from a deferred subscriber such as `store.subscribe` or a
+ * `notifyMs` flush, so the echo of a restored snapshot preserves redo.
  *
  * Keeps a cursor into a bounded stack: pushing after an undo discards the
  * redo tail, and the oldest entry is evicted past `capacity`. Pushes between
@@ -56,7 +62,9 @@ export class HistoryController<TSnapshot> {
     this.commit(snapshot);
   }
 
-  undo(restore?: (snapshot: TSnapshot) => void): TSnapshot | undefined {
+  undo<TResult>(
+    restore?: SynchronousCallback<TResult, [snapshot: TSnapshot]>,
+  ): TSnapshot | undefined {
     if (!this.canUndo()) {
       trace('history', 'undo: nothing to undo');
       return undefined;
@@ -66,7 +74,9 @@ export class HistoryController<TSnapshot> {
     return snapshot;
   }
 
-  redo(restore?: (snapshot: TSnapshot) => void): TSnapshot | undefined {
+  redo<TResult>(
+    restore?: SynchronousCallback<TResult, [snapshot: TSnapshot]>,
+  ): TSnapshot | undefined {
     if (!this.canRedo()) {
       trace('history', 'redo: nothing to redo');
       return undefined;
@@ -76,7 +86,10 @@ export class HistoryController<TSnapshot> {
     return snapshot;
   }
 
-  private visit(index: number, restore?: (snapshot: TSnapshot) => void): TSnapshot {
+  private visit<TResult>(
+    index: number,
+    restore?: SynchronousCallback<TResult, [snapshot: TSnapshot]>,
+  ): TSnapshot {
     const previous = this.cursor;
     const stack = this.stack;
     const snapshot = stack[index] as TSnapshot;
