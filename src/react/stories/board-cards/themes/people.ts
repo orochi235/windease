@@ -1,5 +1,6 @@
 /** Themed runs about other people. */
 
+import { permanentRule, unitRule } from '../card.js';
 import type { Theme } from './index.js';
 
 export const DATING: Theme = {
@@ -36,18 +37,18 @@ export const DATING: Theme = {
     'Encounter — Brief',
   ],
   lines: [
-    'Enters unmatched. You may not look at it again.',
+    permanentRule('Enters unmatched. You may not look at it again.'),
     'It has a dog. The dog is not its dog.',
-    'Cannot block, cannot be blocked, simply stops replying.',
-    'Gets -1/-1 for every photo after the first.',
+    unitRule('Cannot block, cannot be blocked, simply stops replying.'),
+    unitRule('Gets -1/-1 for every photo after the first.'),
     'When this arrives, discard your opening line.',
-    'Return it to its owner at end of turn. It does not remember you.',
+    permanentRule('Return it to its owner at end of turn. It does not remember you.'),
     'Neither player can remember where they first met.',
     'You may reveal this only once, and only in a group photo.',
     'Sacrifice a beverage: draw a card.',
-    'If unanswered by the weekend, exile it.',
-    'Whenever you tap this, it is seen and not answered.',
-    'Its controller may not mention the other app.',
+    permanentRule('If unanswered by the weekend, exile it.'),
+    permanentRule('Whenever you tap this, it is seen and not answered.'),
+    permanentRule('Its controller may not mention the other app.'),
   ],
 };
 
@@ -86,16 +87,16 @@ export const DAD_JOKES: Theme = {
   lines: [
     'Whenever this is played, each opponent sighs. This has no other effect.',
     'You may tell this again. Its controller alone finds it funny.',
-    'If a player says they are hungry, this enters untapped.',
+    permanentRule('If a player says they are hungry, this enters untapped.'),
     'Cannot be countered. It has already started.',
-    'Whenever another groaner enters, this gets +1/+0.',
+    unitRule('Whenever another groaner enters, this gets +1/+0.'),
     'Its controller may not stop at the punchline.',
     'Exile this. Return it at the next family gathering.',
-    'Gets +2/+2 for as long as a teenager is embarrassed.',
-    'Whenever this deals damage, groan.',
+    unitRule('Gets +2/+2 for as long as a teenager is embarrassed.'),
+    unitRule('Whenever this deals damage, groan.'),
     'Somebody left the door open. That is the whole joke.',
-    'Untap this whenever anyone says they are done.',
-    'When this enters, say it again to the next person who arrives.',
+    permanentRule('Untap this whenever anyone says they are done.'),
+    permanentRule('When this enters, say it again to the next person who arrives.'),
   ],
 };
 
@@ -125,14 +126,14 @@ export const DIVORCE: Theme = {
   lines: [
     'Divide your permanents into two piles. Your opponent chooses one.',
     'You may keep this or the sofa. Not both.',
-    'Whenever this changes control, both players lose two life.',
-    'At end of turn, return half of this to its owner.',
+    permanentRule('Whenever this changes control, both players lose two life.'),
+    permanentRule('At end of turn, return half of this to its owner.'),
     'The doorframe still carries the marks where they measured the children.',
-    'Cannot be sacrificed. It has to be signed.',
+    permanentRule('Cannot be sacrificed. It has to be signed.'),
     'Exile the record collection. Neither player may look at it.',
-    'When this enters, each player draws separately.',
-    'Its controller keeps the dog.',
-    'If this would be destroyed, it is stored instead.',
+    permanentRule('When this enters, each player draws separately.'),
+    permanentRule('Its controller keeps the dog.'),
+    permanentRule('If this would be destroyed, it is stored instead.'),
     'Both players remember this differently.',
   ],
 };

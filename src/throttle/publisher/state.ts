@@ -6,7 +6,7 @@ import { type MachineName, type ThrottlePolicy, validateThrottlePolicy } from '.
 export interface DirtyEntry {
   id: NodeId;
   /** Other dirty entries changed by the same structural mutation. */
-  group?: ReadonlySet<DirtyEntry>;
+  group?: Set<DirtyEntry>;
   /** clock.now() when this node first went dirty and has stayed dirty. */
   since: number;
   /** A staged mutation may be flushed before its pending event is announced. */

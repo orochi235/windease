@@ -138,7 +138,8 @@ describe('resolveNavigation — ordinal and cycle', () => {
   });
 
   it('breaks spatial ties in registration order after linked publication', () => {
-    const store = new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() });
+    const clock = new FakeClock();
+    const store = new Store({ throttle: { notifyMs: 100 }, clock });
     for (const root of ['source', 'destination']) {
       store.registerNode(
         createNode({ kind: 'zone', id: id(root), container: { strategyId: 'strip', config: {} } }),
@@ -146,12 +147,13 @@ describe('resolveNavigation — ordinal and cycle', () => {
       store.showNode(id(root));
     }
     store.flushNow();
+    // The destination's earlier group publishes b before a even though a registered first.
     store.setMeta(id('destination'), { title: 'Changed before either registration' });
-    for (const child of ['a', 'b']) {
-      store.registerNode(createNode({ id: id(child), parentId: id('source'), focus: true }));
-      store.showNode(id(child));
-    }
-    store.moveNode(id('b'), id('destination'));
+    clock.advance(1);
+    store.registerNode(createNode({ id: id('a'), parentId: id('source'), focus: true }));
+    store.registerNode(createNode({ id: id('b'), parentId: id('destination'), focus: true }));
+    store.showNode(id('a'));
+    store.showNode(id('b'));
     store.flushNow();
     expect([...store.nodes.keys()].filter((key) => key === 'a' || key === 'b')).toEqual(['b', 'a']);
 

@@ -1,3 +1,5 @@
+import { unitRule } from './card.js';
+
 /** The word and line banks the generators draw from. */
 
 export const DEMONYMS = [
@@ -203,16 +205,16 @@ export const LAND_NAMES = [
 export const FARM_LINES = [
   'Turn to harvest one row, planted or not.',
   'Whoever controls this also controls the muck spreader.',
-  'Cannot block while the silage is being cut.',
+  unitRule('Cannot block while the silage is being cut.'),
   'Sacrifice a land: bale two rows.',
   'Draws a card at the first frost.',
   'Enters turned if the tractor is already out.',
-  'Gets +1/+1 for each fallow acre you control.',
+  unitRule('Gets +1/+1 for each fallow acre you control.'),
   'Its owner must re-hang the gate each upkeep.',
   'The heifers will not walk past it.',
   'Counts toward the herd total, for better or worse.',
   'Deals 1 damage to anything in the top field.',
-  'Blocks only on the near side of the ditch.',
+  unitRule('Blocks only on the near side of the ditch.'),
   'The back forty needs lime before the next rain.',
   'Yields two if it rained in the previous turn.',
   'Somebody has to be up at four for this.',

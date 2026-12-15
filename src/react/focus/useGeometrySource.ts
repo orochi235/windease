@@ -21,6 +21,7 @@ export interface GeometryRegistry {
 }
 
 const GeometryContext = createContext<GeometryRegistry | null>(null);
+export const GeometryConcealed = createContext(false);
 const measurementElements = new WeakMap<() => void, Element>();
 const measuredFlowRects = new WeakSet<PlacedRect>();
 

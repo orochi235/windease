@@ -32,6 +32,7 @@ import {
 import { canCommitWorkspaceBury, canCommitWorkspaceReveal } from '../workspace.js';
 import { buryArmed } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
+import { GeometryConcealed } from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
 import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
@@ -555,6 +556,7 @@ export interface WorkspaceRootProps {
 export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootProps) {
   const register = useContext(RegisterContext);
   const shared = useContext(LayoutContext);
+  const ancestorConcealed = useContext(GeometryConcealed);
   if (!register || !shared) throw new Error('<WorkspaceRoot> must be used inside <Workspace>');
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -605,7 +607,8 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
   if (size?.w !== undefined) sized.width = size.w / (measured?.scaleX ?? 1);
   if (size?.h !== undefined) sized.height = size.h / (measured?.scaleY ?? 1);
   if (size?.w !== undefined || size?.h !== undefined) sized.boxSizing = 'border-box';
-  if (state === 'hidden' || state === 'withheld') sized.display = 'none';
+  const concealed = state === 'hidden' || state === 'withheld';
+  if (concealed) sized.display = 'none';
   const fill = state === 'placed' ? arranged?.fill : undefined;
   const fills = [fill?.w && 'w', fill?.h && 'h'].filter(Boolean).join(' ');
 
@@ -619,7 +622,9 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
       data-workspace-fill={fills || undefined}
       {...buryArmed(shared.armedId === id)}
     >
-      {children}
+      <GeometryConcealed.Provider value={concealed || ancestorConcealed}>
+        {children}
+      </GeometryConcealed.Provider>
     </div>
   );
 }

@@ -77,7 +77,7 @@ export class Publisher {
       return reportChild;
     }
     const reportParent = this.stageDirty(parentId, { bypass: true });
-    // A burst into one parent still staggers after the first linked child.
+    // Later children in a burst can stagger once this parent order publishes.
     if (!state.dirty?.get(parentId)?.group) joinChanges(state, [id, parentId]);
     return () => {
       reportChild();

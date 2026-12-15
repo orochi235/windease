@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MOTIFS, motifFor } from './board-art.js';
+import { unitRule } from './board-cards/card.js';
 import { kindOfNonLand, typeLineFor } from './board-cards/generators.js';
 import { cardPool, MANA_TYPES } from './board-cards/index.js';
+import { THEMES } from './board-cards/themes/index.js';
 import { SPELL_LINES, TYPES } from './board-cards/words.js';
 
 describe('the duel board card pool', () => {
@@ -83,6 +85,36 @@ describe('the duel board card pool', () => {
     const sentinel = (TYPES.indexOf('Artifact Sentinel') + 0.5) / TYPES.length;
     expect(typeLineFor(() => sentinel, 'unit')).toBe('Unit — Artifact Sentinel');
     for (const unit of coreUnits) expect(unit.type).toMatch(/^Unit — /);
+  });
+
+  it('prints ongoing rules on permanents and self-combat rules on units', () => {
+    const cards = cardPool(1200);
+    const ongoing = /^While this is on the table/;
+    const selfCombat =
+      /^(?:Gets [+-]\d+\/[+-]\d+|Cannot block|Cannot be blocked|Blocks only)|\bthis gets [+-]\d+\/[+-]\d+/i;
+
+    expect(cards.some((card) => card.kind !== 'spell' && ongoing.test(card.text))).toBe(true);
+    expect(cards.some((card) => card.kind === 'unit' && selfCombat.test(card.text))).toBe(true);
+    for (const card of cards) {
+      const rules = card.text.replace(/^Attach to a unit you control\. /, '');
+      if (card.kind === 'spell') expect(rules).not.toMatch(ongoing);
+      if (card.kind !== 'unit') expect(rules).not.toMatch(selfCombat);
+    }
+  });
+
+  it('uses the general spell bank if a themed run has no rule the spell can use', () => {
+    const theme = THEMES.find(({ id }) => id === 'dad-jokes')!;
+    const lines = theme.lines;
+    try {
+      theme.lines = [unitRule('Gets +1/+1 when another groaner enters.')];
+      const spells = cardPool(1200).filter(
+        (card) => card.kind === 'spell' && card.expansion === theme.expansion,
+      );
+      expect(spells.length).toBeGreaterThan(0);
+      expect(spells.every((card) => SPELL_LINES.includes(card.text))).toBe(true);
+    } finally {
+      theme.lines = lines;
+    }
   });
 
   it('leaves price and mana adjustments out of generated rules copy', () => {

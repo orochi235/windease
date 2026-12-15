@@ -26,7 +26,7 @@ export function pendingOf(s: PublisherState, id: NodeId): PendingPublish | null 
     machine: entry.machine,
     bypass: entry.bypass,
     coalesced: entry.coalesced,
-    eligibleAt: linkedEntries(s, id, entry, dirty).reduce(
+    eligibleAt: linkedEntries(s, id, entry, dirty, true).reduce(
       (latest, [, member]) => Math.max(latest, eligibleAt(s, member)),
       eligibleAt(s, entry),
     ),
@@ -102,14 +102,22 @@ export function markDirty(
 /** Publish the already-marked records of one structural mutation together. */
 export function joinStructuralChanges(s: PublisherState, ids: readonly NodeId[]): void {
   if (!s.dirty) return;
-  const entries = new Set<DirtyEntry>();
+  let group: Set<DirtyEntry> | undefined;
   for (const id of ids) {
     const entry = s.dirty.get(id);
-    if (!entry) continue;
-    entries.add(entry);
-    for (const member of entry.group ?? []) entries.add(member);
+    if (!entry || (group && entry.group === group)) continue;
+    if (!group) {
+      group = entry.group ?? new Set([entry]);
+      entry.group = group;
+      continue;
+    }
+    let smaller = entry.group ?? new Set([entry]);
+    if (smaller.size > group.size) [group, smaller] = [smaller, group];
+    for (const member of smaller) {
+      group.add(member);
+      member.group = group;
+    }
   }
-  for (const entry of entries) entry.group = entries;
 }
 
 export function markGlobalsDirty(s: PublisherState): void {

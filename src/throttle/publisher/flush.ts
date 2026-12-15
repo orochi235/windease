@@ -1,7 +1,7 @@
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { eligibleAt, emitPending, emitPublished, isEligible, publishedRecord } from './gate.js';
-import { linkedEntries, publishGlobals } from './globals.js';
+import { linkedEntries, pendingParent, publishGlobals } from './globals.js';
 import type { DirtyEntry, PublisherState, ScheduledFlush } from './state.js';
 
 /** Full intended child orders for parent records with withheld children. */
@@ -13,6 +13,19 @@ function projectPublishedOrder(published: Map<NodeId, Node>, id: NodeId): void {
   const current = node.container.childOrder;
   const order = withheldOrders.get(node) ?? current;
   const present = order.filter((childId) => published.get(childId)?.membership?.parentId === id);
+  for (const [index, childId] of present.entries()) {
+    const child = published.get(childId);
+    const membership = child?.membership;
+    if (child && membership) {
+      const { pinned } = membership.placement;
+      if (typeof pinned === 'number' && pinned !== index) {
+        published.set(childId, {
+          ...child,
+          membership: { ...membership, placement: { ...membership.placement, pinned: index } },
+        });
+      }
+    }
+  }
   if (
     present.length === current.length &&
     present.every((childId, at) => childId === current[at])
@@ -22,6 +35,37 @@ function projectPublishedOrder(published: Map<NodeId, Node>, id: NodeId): void {
   const record = { ...node, container: { ...node.container, childOrder: present } };
   if (present.length < order.length) withheldOrders.set(record, order);
   published.set(id, record);
+}
+
+/** Resync a record, collecting the published orders that depend on it. */
+export function syncPublishedRecord(
+  published: Map<NodeId, Node>,
+  id: NodeId,
+  node: Node | undefined,
+  affectedOrders: Set<NodeId>,
+): void {
+  const priorParent = published.get(id)?.membership?.parentId;
+  if (priorParent !== undefined) affectedOrders.add(priorParent);
+  const parent = node?.membership?.parentId;
+  if (parent !== undefined) affectedOrders.add(parent);
+  if (node?.container) affectedOrders.add(id);
+  if (node) published.set(id, publishedRecord(node));
+  else published.delete(id);
+}
+
+export function projectPublishedOrders(
+  published: Map<NodeId, Node>,
+  affectedOrders: ReadonlySet<NodeId>,
+): void {
+  for (const id of affectedOrders) projectPublishedOrder(published, id);
+}
+
+function waitsForParent(s: PublisherState, group: [NodeId, DirtyEntry][]): boolean {
+  const members = new Set(group.map(([id]) => id));
+  return group.some(([id]) => {
+    const parent = pendingParent(s, id);
+    return parent !== undefined && !members.has(parent);
+  });
 }
 
 /**
@@ -102,23 +146,27 @@ function publishWave(
   const entries = [...snapshot].sort(([x, a], [y, b]) => a.since - b.since || rank(x) - rank(y));
   const batch = full ? Infinity : (s.policy?.stagger?.batch ?? Infinity);
   let publishedCount = 0;
+  const checked = new Set<DirtyEntry>();
 
   entriesLoop: for (const [id, entry] of entries) {
     if (publishedCount >= batch) break;
     // A listener earlier in this wave may have re-entered flushNow/reset and
     // already drained this episode.
-    if (dirty.get(id) !== entry) continue;
+    if (dirty.get(id) !== entry || checked.has(entry)) continue;
     let group: [NodeId, DirtyEntry][];
     for (;;) {
       if (dirty.get(id) !== entry) continue entriesLoop;
-      group = linkedEntries(s, id, entry, dirty);
+      group = linkedEntries(s, id, entry, dirty, full);
       if (
-        group.some(
-          ([memberId, member]) =>
-            !full && (snapshot.get(memberId) !== member || !isEligible(s, member, now)),
-        )
-      )
+        !full &&
+        (group.some(
+          ([memberId, member]) => snapshot.get(memberId) !== member || !isEligible(s, member, now),
+        ) ||
+          waitsForParent(s, group))
+      ) {
+        for (const [, member] of group) checked.add(member);
         continue entriesLoop;
+      }
       const unannounced = group.find(([, member]) => !member.pendingAnnounced);
       if (!unannounced) break;
       // A pending listener can alter or drain this whole group.
@@ -131,20 +179,12 @@ function publishWave(
     const affectedOrders = new Set<NodeId>();
     const notices = group.map(([memberId, member]) => {
       const node = s.truth.get(memberId);
-      const priorParent = published.get(memberId)?.membership?.parentId;
-      if (priorParent !== undefined) affectedOrders.add(priorParent);
-      const parent = node?.membership?.parentId;
-      if (parent !== undefined) affectedOrders.add(parent);
-      if (node?.container) affectedOrders.add(memberId);
-      if (node) published.set(memberId, publishedRecord(node));
-      else {
-        published.delete(memberId);
-        s.registrationOrder?.delete(memberId);
-      }
+      syncPublishedRecord(published, memberId, node, affectedOrders);
+      if (!node) s.registrationOrder?.delete(memberId);
       dirty.delete(memberId);
       return { memberId, member, removed: node === undefined };
     });
-    for (const parentId of affectedOrders) projectPublishedOrder(published, parentId);
+    projectPublishedOrders(published, affectedOrders);
     publishGlobals(s);
     publishedCount += notices.length;
     // All members published together. Announce the entire group before an
@@ -184,12 +224,14 @@ function scheduleNextWave(s: PublisherState, staggered: boolean): void {
   const checked = new Set<NodeId>();
   for (const [id, entry] of s.dirty) {
     if (checked.has(id)) continue;
+    const group = linkedEntries(s, id, entry, s.dirty);
     let due = 0;
-    for (const [memberId, member] of linkedEntries(s, id, entry, s.dirty)) {
+    for (const [memberId, member] of group) {
       checked.add(memberId);
-      due = Math.max(due, eligibleAt(s, member));
+      due = Math.max(due, eligibleAt(s, member), member.since + (s.policy?.notifyMs ?? 0));
     }
-    earliest = Math.min(earliest, due);
+    // The parent's own wake will revisit this group after its order publishes.
+    if (!waitsForParent(s, group)) earliest = Math.min(earliest, due);
   }
   if (Number.isFinite(earliest)) arm(s, 'dwell', Math.max(0, earliest - s.clock.now()));
 }

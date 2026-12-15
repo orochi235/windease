@@ -1,4 +1,11 @@
-import { type RefObject, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import {
+  type RefObject,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import {
   IDENTITY_VIEW,
   type NodeId,
@@ -22,7 +29,11 @@ import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { closestInComposedTree } from './domFocusAdapter.js';
 import { placementScroll } from './placement-scroll.js';
-import { registerElementMeasurement, useGeometryRegistry } from './useGeometrySource.js';
+import {
+  GeometryConcealed,
+  registerElementMeasurement,
+  useGeometryRegistry,
+} from './useGeometrySource.js';
 
 const NO_SUBSCRIPTION = () => () => {};
 const NO_PUBLICATION = () => {};
@@ -86,8 +97,10 @@ export function usePublishGeometry(
   const node = useNode(nodeId);
   const store = useStore();
   const parentLayout = useLayoutContext();
+  const concealed = useContext(GeometryConcealed);
   const publishes =
     enabled &&
+    !concealed &&
     !parentLayout.unplaced.includes(nodeId) &&
     node?.lifecycle.state !== 'hidden' &&
     node?.lifecycle.state !== 'destroyed';
@@ -218,18 +231,6 @@ export function usePublishGeometry(
       const view = layout.view ?? IDENTITY_VIEW;
       const measured = el?.getBoundingClientRect();
       let changed = false;
-      const unplaced = layout.unplaced;
-      if (unplaced) {
-        changed = unplaced !== registry.unplaced.get(nodeId);
-        registry.unplaced.set(nodeId, unplaced);
-      } else if (
-        unplacedWritten.current &&
-        registry.unplaced.get(nodeId) === unplacedWritten.current
-      ) {
-        registry.unplaced.delete(nodeId);
-        changed = true;
-      }
-      unplacedWritten.current = unplaced;
       if (isRoot && measured) {
         const next = {
           x: measured.x + (win?.scrollX ?? 0),
@@ -252,6 +253,18 @@ export function usePublishGeometry(
         }
       }
       const ownsRoot = !isRoot || registry.rects.get(String(nodeId)) === written.current;
+      const unplaced = ownsRoot ? layout.unplaced : undefined;
+      if (ownsRoot) {
+        const previous = registry.unplaced.get(nodeId);
+        if (unplaced && unplaced !== previous) {
+          registry.unplaced.set(nodeId, unplaced);
+          changed = true;
+        } else if (!unplaced && previous && (isRoot || previous === unplacedWritten.current)) {
+          registry.unplaced.delete(nodeId);
+          changed = true;
+        }
+      }
+      unplacedWritten.current = unplaced;
       const selfRect = getOrigin();
       const project = el ? elementTransform(el, measured) : { a: 1, b: 0, c: 0, d: 1, x: 0, y: 0 };
       const scroller = scrollRef?.current;

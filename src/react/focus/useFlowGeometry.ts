@@ -1,9 +1,10 @@
-import { type RefObject, useCallback, useEffect, useMemo, useRef } from 'react';
+import { type RefObject, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { childRectsForContainer } from '../../dnd/insertionIndex.js';
 import { elementScale, type NodeId, type Rect, type View } from '../../index.js';
 import { useNode } from '../hooks.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import {
+  GeometryConcealed,
   markFlowRect,
   registerElementMeasurement,
   useGeometryRegistry,
@@ -30,6 +31,8 @@ export function useFlowGeometry(
   parentPlacesShell = false,
 ): void {
   const registry = useGeometryRegistry();
+  const concealed = useContext(GeometryConcealed);
+  const publishes = enabled && !concealed;
   const node = useNode(nodeId);
   const isRoot = node !== undefined && node.membership === undefined;
   const published = useRef(new Map<string, Rect>());
@@ -40,7 +43,7 @@ export function useFlowGeometry(
 
   const measure = useCallback(() => {
     const el = elementRef.current;
-    if (!el || !registry) return;
+    if (!publishes || !el || !registry) return;
     const self = el.getBoundingClientRect();
     const selfOrigin = parentPlacesShell ? registry.rects.get(String(nodeId)) : undefined;
     composedAgainst.current = selfOrigin ?? null;
@@ -76,10 +79,10 @@ export function useFlowGeometry(
     }
     published.current = current;
     registry.commit();
-  }, [elementRef, registry, nodeId, isRoot, parentPlacesShell, viewX, viewY, viewScale]);
+  }, [elementRef, registry, nodeId, isRoot, parentPlacesShell, viewX, viewY, viewScale, publishes]);
 
   const observeFlow = useMemo(() => {
-    if (!enabled || !registry) return null;
+    if (!publishes || !registry) return null;
     return (el: Element) => {
       el.addEventListener('scroll', measure, true);
       const win = el.ownerDocument.defaultView;
@@ -133,7 +136,7 @@ export function useFlowGeometry(
         }
       };
     };
-  }, [enabled, registry, measure]);
+  }, [publishes, registry, measure]);
   useElementBinding(elementRef, observeFlow);
 
   // Our own rect is written by whoever places us, whose effects run after
@@ -141,19 +144,19 @@ export function useFlowGeometry(
   // there yet, and nothing re-renders us when it arrives. Re-measure when it
   // moves. Safe against a loop: our own commit leaves this origin untouched.
   useEffect(() => {
-    if (!enabled || !registry || !parentPlacesShell) return;
+    if (!publishes || !registry || !parentPlacesShell) return;
     return registry.subscribe(() => {
       const now = registry.rects.get(String(nodeId));
       const was = composedAgainst.current;
       if (now?.x === was?.x && now?.y === was?.y) return;
       measure();
     });
-  }, [enabled, registry, nodeId, parentPlacesShell, measure]);
+  }, [publishes, registry, nodeId, parentPlacesShell, measure]);
 
   // A class toggle can move a pane without resizing anything, which no
   // observer reports. Re-measuring per commit covers every such change that
   // React drove; the observers cover the ones it did not.
   useEffect(() => {
-    if (enabled) measure();
+    measure();
   });
 }

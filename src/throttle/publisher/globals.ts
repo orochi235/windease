@@ -3,16 +3,20 @@ import type { DirtyEntry, PublisherState } from './state.js';
 
 /**
  * `entry` with every dirty entry that must publish beside it: the rest of its
- * structural group, and the other side of a pending focus handoff.
+ * structural group and the other side of a pending focus handoff. Include
+ * unpublished memberships' parent groups when draining all gates or reading
+ * an entry's effective deadline.
  */
 export function linkedEntries(
   s: PublisherState,
   id: NodeId,
   entry: DirtyEntry,
   dirty: ReadonlyMap<NodeId, DirtyEntry>,
+  includeParents = false,
 ): [NodeId, DirtyEntry][] {
   const linked: [NodeId, DirtyEntry][] = [[id, entry]];
   const seen = new Set([id]);
+  const expanded = new Set<Set<DirtyEntry>>();
   const add = (key: NodeId | undefined, member: DirtyEntry | undefined) => {
     if (key === undefined || member === undefined || seen.has(key)) return;
     seen.add(key);
@@ -21,8 +25,15 @@ export function linkedEntries(
   const oldFocus = s.publishedFocusedId;
   const nextFocus = s.readGlobals().focusedId;
   for (const [key, member] of linked) {
-    for (const related of member.group ?? []) {
-      if (dirty.get(related.id) === related) add(related.id, related);
+    if (member.group && !expanded.has(member.group)) {
+      expanded.add(member.group);
+      for (const related of member.group) {
+        if (dirty.get(related.id) === related) add(related.id, related);
+      }
+    }
+    if (includeParents) {
+      const parent = pendingParent(s, key);
+      if (parent !== undefined) add(parent, dirty.get(parent));
     }
     if (oldFocus && nextFocus && oldFocus !== nextFocus) {
       if (key === oldFocus) add(nextFocus, dirty.get(nextFocus));
@@ -30,6 +41,22 @@ export function linkedEntries(
     }
   }
   return linked;
+}
+
+/**
+ * An unpublished membership needs its parent's new order before it can be
+ * observed. Existing children can publish independent edits while it dwells.
+ */
+export function pendingParent(s: PublisherState, id: NodeId): NodeId | undefined {
+  const parent = s.truth.get(id)?.membership?.parentId;
+  if (
+    parent === undefined ||
+    s.publishedNodes?.get(id)?.membership?.parentId === parent ||
+    !s.dirty?.has(parent)
+  ) {
+    return undefined;
+  }
+  return parent;
 }
 
 /**

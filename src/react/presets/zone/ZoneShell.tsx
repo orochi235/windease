@@ -83,6 +83,7 @@ export function ZoneShell(props: ZoneShellProps) {
   const layoutInfo: LayoutInfo = {
     placements: layout.placements,
     unplaced: layout.unplaced,
+    viewport: layout.viewport,
     settleMs,
     registerPlacementControl: layout.registerPlacementControl,
     mode: layout.mode,
@@ -93,7 +94,6 @@ export function ZoneShell(props: ZoneShellProps) {
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
     layoutInfo.scroll = layoutScroll;
-    layoutInfo.viewport = layout.viewport;
   }
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
 

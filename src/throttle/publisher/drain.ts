@@ -1,5 +1,12 @@
+import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { cancelScheduled, flush, notify } from './flush.js';
+import {
+  cancelScheduled,
+  flush,
+  notify,
+  projectPublishedOrders,
+  syncPublishedRecord,
+} from './flush.js';
 import { emitPending, emitPublished, publishedRecord } from './gate.js';
 import { publishGlobals } from './globals.js';
 import { nodesOf, type PublisherState } from './state.js';
@@ -72,8 +79,11 @@ export function reset(s: PublisherState): void {
       // published view can't go stale with nothing left pending to heal it.
       const drainedAt = s.clock.now();
       const node = s.truth.get(id);
-      if (node === undefined) s.publishedNodes?.delete(id);
-      else s.publishedNodes?.set(id, publishedRecord(node));
+      if (s.publishedNodes) {
+        const affectedOrders = new Set<NodeId>();
+        syncPublishedRecord(s.publishedNodes, id, node, affectedOrders);
+        projectPublishedOrders(s.publishedNodes, affectedOrders);
+      }
       dirty.delete(id);
       if (!node) s.registrationOrder?.delete(id);
       publishGlobals(s);

@@ -77,7 +77,9 @@ export function useImperativeChildren(
           previewSource={layoutInfo.previewSourceId === node.id}
           armed={buryArmedId === node.id}
           hidden={hidden}
-          measureUnplaced={measureUnplaced}
+          measureUnplaced={
+            measureUnplaced ? (sizing?.w === 'content' ? 'width' : 'height') : undefined
+          }
           clickRaise={clickRaiseHandler(store, id, node.id)}
           name={node.focus ? accessibleName(store, node.id) : undefined}
           tabIndex={node.focus ? (rovingId === node.id ? 0 : -1) : undefined}

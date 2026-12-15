@@ -674,12 +674,13 @@ it('keeps duplicate children with the root that owns the live origin', () => {
   expect(geometry.rectOf(child)?.x).toBe(410);
 });
 
-it('notifies subscribers when an unchanged publisher retakes a duplicate eligibility entry', () => {
+it('notifies subscribers when the owning renderer changes eligibility without moving', () => {
   const store = makeStore(['root']);
   const id = asNodeId('root');
   const child = asNodeId('root-a');
   const withheld = [child];
-  const other = <PublishFixture id={id} child={child} unplaced={[asNodeId('root-b')]} />;
+  const otherWithheld = [asNodeId('root-b')];
+  const other = <PublishFixture id={id} child={child} unplaced={otherWithheld} />;
   let registry!: GeometryRegistry;
   let geometry!: GeometrySource;
   function Capture() {
@@ -690,13 +691,13 @@ it('notifies subscribers when an unchanged publisher retakes a duplicate eligibi
   const tree = (unplaced: readonly NodeId[]) => (
     <Provider store={store}>
       <GeometryProvider>
-        <PublishFixture id={id} child={child} unplaced={unplaced} />
         {other}
+        <PublishFixture id={id} child={child} unplaced={unplaced} />
         <Capture />
       </GeometryProvider>
     </Provider>
   );
-  const { rerender } = render(tree(withheld));
+  const { rerender } = render(tree(otherWithheld));
   expect(geometry.isPlaced?.(child)).toBeUndefined();
   const published = vi.fn(() => geometry.isPlaced?.(child));
   const off = registry.subscribe(published);

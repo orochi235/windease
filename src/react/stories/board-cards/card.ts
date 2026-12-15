@@ -17,6 +17,20 @@ export type Rarity = 'common' | 'uncommon' | 'rare' | 'mythic';
  */
 export type CardKind = 'land' | 'unit' | 'artifact' | 'enchantment' | 'aura' | 'spell';
 
+/** Most lines are flavor; some assume their card stays in play or can fight. */
+export type RuleLine = string | { text: string; requires: 'permanent' | 'unit' };
+
+export const permanentRule = (text: string): RuleLine => ({ text, requires: 'permanent' });
+export const unitRule = (text: string): RuleLine => ({ text, requires: 'unit' });
+
+export function rulesFor(lines: readonly RuleLine[], kind: CardKind): string[] {
+  return lines.flatMap((line) => {
+    if (typeof line === 'string') return [line];
+    const fits = line.requires === 'unit' ? kind === 'unit' : kind !== 'spell';
+    return fits ? [line.text] : [];
+  });
+}
+
 /**
  * The set's eight mana types. No two of them are the same kind of thing — a
  * suit, a country, an allium, a fuel, a silence, an insect, a feeling and an
