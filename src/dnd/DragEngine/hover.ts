@@ -30,6 +30,9 @@ export function sameCandidate(a: DropCandidate, b: DropCandidate): boolean {
   return (
     a.targetId === b.targetId &&
     a.insertIndex === b.insertIndex &&
+    (a.insertOrder === b.insertOrder ||
+      (a.insertOrder?.length === b.insertOrder?.length &&
+        a.insertOrder?.every((id, i) => b.insertOrder?.[i] === id) === true)) &&
     a.tear === b.tear &&
     sameIntent(a.intent, b.intent)
   );
@@ -49,6 +52,7 @@ export function withHover(
         targetId: hover.targetId,
         accepted: hover.accepted,
         ...(hover.insertIndex !== undefined ? { insertIndex: hover.insertIndex } : {}),
+        ...(hover.insertOrder ? { insertOrder: [...hover.insertOrder] } : {}),
         ...(intent?.kind === 'cell'
           ? { intent: { ...intent, cell: { ...intent.cell } } }
           : intent && { intent: { ...intent } }),

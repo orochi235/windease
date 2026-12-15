@@ -65,6 +65,9 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
       p !== null &&
       a.insertId === p.insertId &&
       a.insertIndex === p.insertIndex &&
+      (a.insertOrder === p.insertOrder ||
+        (a.insertOrder?.length === p.insertOrder?.length &&
+          a.insertOrder?.every((id, i) => p.insertOrder?.[i] === id) === true)) &&
       a.reorder === p.reorder &&
       placementEqual({ ...a.insertItem }, { ...p.insertItem }) &&
       a.cursor.x === p.cursor.x &&

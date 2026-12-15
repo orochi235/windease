@@ -80,6 +80,7 @@ export function useDropPreview(
       ? {
           insertId: dragState.draggingId,
           ...(hover.insertIndex !== undefined ? { insertIndex: hover.insertIndex } : {}),
+          ...(hover.insertOrder ? { insertOrder: hover.insertOrder } : {}),
           cursor: localCursor(dragState.cursor, boxRef?.current ?? null),
           ...(hover.intent?.kind === 'cell' ? { cell: hover.intent.cell } : {}),
           ...(laidOut && split ? { split } : {}),
