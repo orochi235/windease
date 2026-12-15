@@ -115,6 +115,13 @@ test.describe('desktop window controls', () => {
 
   test('close confirmation takes focus and keeps the original request', async ({ page }) => {
     await openStory(page, `${STORY}&arg-onClose=confirm`);
+    const mailWindow = await settledBox(node(page, 'mail'));
+    const notesWindow = await settledBox(node(page, 'notes'));
+    const title = { x: mailWindow.x + mailWindow.w / 2, y: mailWindow.y + 13 };
+    await dragMouse(page, title, { x: title.x, y: title.y + 76 });
+    await expect
+      .poll(async () => (await boxOf(node(page, 'mail'))).y)
+      .toBeGreaterThan(notesWindow.y + notesWindow.h);
     const mail = page.getByRole('button', { name: 'close mail' });
     await mail.focus();
     await page.keyboard.press('Enter');
