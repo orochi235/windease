@@ -554,6 +554,11 @@ test.describe('duel board', () => {
     await page.mouse.down();
     await page.mouse.move(host.x, host.y, { steps: 8 });
     await expect(band(page, 'opp-field').locator('.xb-card__auras--live')).toHaveCount(0);
+    const incoming = card(page, hostId).locator(
+      `[data-node="${auraId}"][data-preview-source="true"]`,
+    );
+    await expect(incoming).toHaveCSS('width', '20px');
+    await expect(incoming).toHaveCSS('height', '26px');
     await page.mouse.up();
 
     // It now belongs to the creature, and is drawn as a tab rather than a card.

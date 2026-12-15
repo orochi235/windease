@@ -99,6 +99,20 @@ test.describe('desktop window controls', () => {
     await expect(page.getByRole('button', { name: 'restore size notes' })).toBeVisible();
   });
 
+  test('controls covered by a zoomed window leave the tab order until it is restored', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    const notesClose = page.getByRole('button', { name: 'close notes' });
+    await expect(notesClose).toBeVisible();
+    await page.getByRole('button', { name: 'zoom mail' }).click();
+    await expect(notesClose).toHaveCount(0);
+    const restoreMail = page.getByRole('button', { name: 'restore size mail' });
+    await restoreMail.focus();
+    await page.keyboard.press('Enter');
+    await expect(notesClose).toBeVisible();
+  });
+
   test('close confirmation takes focus and keeps the original request', async ({ page }) => {
     await openStory(page, `${STORY}&arg-onClose=confirm`);
     const notes = page.getByRole('button', { name: 'close notes' });

@@ -25,9 +25,24 @@ const STRATEGIES = {
       const { w, h } = input.container;
       return {
         ...result,
-        affordances: result.affordances.filter(
-          ({ rect }) => rect.x < w && rect.x + rect.w > 0 && rect.y < h && rect.y + rect.h > 0,
-        ),
+        affordances: result.affordances.filter(({ kind, childId, rect }) => {
+          if (rect.x >= w || rect.x + rect.w <= 0 || rect.y >= h || rect.y + rect.h <= 0) {
+            return false;
+          }
+          const owner = childId === undefined ? undefined : result.placements.get(childId);
+          if (kind !== 'click' || owner === undefined) return true;
+          for (const window of result.placements.values()) {
+            if (
+              window.z > owner.z &&
+              window.x <= rect.x &&
+              window.y <= rect.y &&
+              window.x + window.w >= rect.x + rect.w &&
+              window.y + window.h >= rect.y + rect.h
+            )
+              return false;
+          }
+          return true;
+        }),
       };
     },
   } as never,
