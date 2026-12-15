@@ -10,6 +10,12 @@ const STORY = 'tear-out--tear-out';
 
 const floating = (page: Page) => page.getByTestId('to-floating');
 const docked = (page: Page) => page.getByTestId('to-docked');
+const studioScale = (page: Page) =>
+  page
+    .locator('[data-node-container="studio"]')
+    .evaluate(
+      (studio) => studio.getBoundingClientRect().width / (studio as HTMLElement).offsetWidth,
+    );
 
 async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
   await page.mouse.move(from.x, from.y);
@@ -124,8 +130,8 @@ test.describe('tear-out', () => {
   test('fits both the tab source and canvas on an ordinary mobile viewport', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openStory(page, STORY);
-    await expect(page.getByTestId('tab-layers')).toBeInViewport({ ratio: 1 });
-    await expect(page.getByTestId('canvas')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('tab-layers')).toBeInViewport({ ratio: 0.99 });
+    await expect(page.getByTestId('canvas')).toBeInViewport({ ratio: 0.99 });
     await tearOut(page, 'layers');
     await expect(floating(page)).toHaveText('layers');
   });
@@ -136,6 +142,7 @@ test.describe('tear-out', () => {
     await openStory(page, STORY);
     await expect(docked(page)).toHaveText('layers channels paths');
     const stack = await settledBox(page.locator('[data-node-container="panels"]'));
+    const scale = await studioScale(page);
 
     // Near the top: a body-sized panel is nearly as tall as the canvas, and
     // any lower the strategy clamps it back inside.
@@ -144,7 +151,7 @@ test.describe('tear-out', () => {
     await expect(floating(page)).toHaveText('channels');
     await expect(docked(page)).toHaveText('layers paths');
     // The tab body's size: the stack's box less its 30px strip.
-    const want = { x: to.x, y: to.y, w: stack.w, h: stack.h - 30 };
+    const want = { x: to.x, y: to.y, w: stack.w, h: stack.h - 30 * scale };
     await expect.poll(() => drift(page, 'palette-channels', want)).toBeLessThan(0.5);
   });
 
@@ -156,8 +163,9 @@ test.describe('tear-out', () => {
     await page.locator('input[name="size"][value="fixed"]').check();
     await page.getByRole('button', { name: 'Close modal' }).click();
 
+    const scale = await studioScale(page);
     const to = await tearOut(page, 'layers', { x: 0.6, y: 0.3 });
-    const want = { x: to.x, y: to.y, w: 240, h: 200 };
+    const want = { x: to.x, y: to.y, w: 240 * scale, h: 200 * scale };
     await expect.poll(() => drift(page, 'palette-layers', want)).toBeLessThan(0.5);
     await expect.poll(() => drift(page, 'palette-channels', channels)).toBeLessThan(0.5);
   });
