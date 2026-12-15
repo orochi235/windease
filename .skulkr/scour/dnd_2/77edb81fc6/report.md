@@ -4,8 +4,8 @@ Repeated blind reviews of the area `dnd_2` (14 files, 1131 lines) at the frozen 
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.20. `skulkr scour report dnd_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.23. `skulkr scour report dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -31,6 +31,9 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  14 | codex  |        5 |   2 |       46 |  21 |   7 |       75.3 |   29.3 |    17.8% | $0.38 |    $0.16 |     1.9 |
 |  15 | codex  |        7 |   1 |       47 |  21 |   8 |       72.7 |   25.7 |    16.7% | $0.43 |    $0.17 |     2.9 |
 |  16 | codex  |        5 |   1 |       48 |  22 |   7 |       80.4 |   32.4 |    17.0% | $0.41 |    $0.17 |     2.3 |
+|  17 | codex  |        7 |   1 |       49 |  23 |   6 |       90.5 |   41.5 |    17.0% | $0.51 |    $0.18 |     2.7 |
+|  18 | codex  |        8 |   1 |       50 |  22 |   8 |       78.6 |   28.6 |    15.2% | $0.48 |    $0.18 |     3.0 |
+|  19 | codex  |        6 |   2 |       52 |  24 |   7 |       91.0 |   39.0 |    16.0% | $0.49 |    $0.19 |     2.6 |
 
 ## Estimates
 
@@ -39,7 +42,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        19 |       55 |       16.0 |   35.6 |    17.6% |       – |
+| codex       | Chao2     |         3 |       11 |       15.2 |    4.2 |    17.0% |       – |
+| all sources | Chao2     |        22 |       59 |       19.0 |   41.6 |    16.7% |       – |
 
 ## Defects
 
@@ -47,13 +51,13 @@ Each source's column counts the occasions that found the defect.
 
 | id  | defect                                                                                                                                             | where                                                                 | first | codex | severity |
 |-----|----------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|------:|------:|----------|
-| D1  | Child rectangle measurement runs from a core module                                                                                                | src/dnd/insertionIndex.ts:38 (childRectsForContainer)                 |     1 |    16 | medium   |
-| D2  | A wrapping split can fail after the split has already committed                                                                                    | src/dnd/structuralDrop.ts:65 (dropSplit)                              |     6 |     4 | medium   |
+| D1  | Child rectangle measurement runs from a core module                                                                                                | src/dnd/insertionIndex.ts:38 (childRectsForContainer)                 |     1 |    19 | medium   |
+| D2  | A wrapping split can fail after the split has already committed                                                                                    | src/dnd/structuralDrop.ts:65 (dropSplit)                              |     6 |     6 | medium   |
 | D3  | An armed touch hold blocks independent touches from scrolling                                                                                      | src/dnd/touchHold-dom.ts:4 (onTouchMove)                              |     4 |     1 | low      |
 | D4  | Mutating a zero edge-scroll result changes future calls                                                                                            | src/dnd/edgeScroll.ts:20 (ZERO)                                       |     – |     0 | low      |
 | D5  | A public child rectangle helper returns grandchildren for ordinary markup                                                                          | src/dnd/insertionIndex.ts:42 (childRectsForContainer)                 |     – |     0 | low      |
 | D6  | Controlled cross-parent proposals depend on the first host callback's mutations                                                                    | src/dnd/controlledOrder.ts:58 (commitControlled)                      |     – |     0 | low      |
-| D7  | The midpoint API's types accept bounds missing the fields the selected axis reads                                                                  | src/dnd/insertionIndex.ts:16 (insertionIndexByMidpoint)               |     6 |     8 | low      |
+| D7  | The midpoint API's types accept bounds missing the fields the selected axis reads                                                                  | src/dnd/insertionIndex.ts:16 (insertionIndexByMidpoint)               |     6 |    10 | low      |
 | D8  | After a raise reorders a strip, midpoint insertion can skip the first visible slot                                                                 | src/dnd/insertionIndex.ts:22 (insertionIndexByMidpoint)               |     – |     0 | medium   |
 | D9  | A controlled drag-out shifts a surviving pinned sibling away from its held slot                                                                    | src/dnd/controlledOrder.ts:48 (commitControlled)                      |     1 |     5 | medium   |
 | D10 | A touch drag loses its scroll guard when child chrome stops touchmove propagation                                                                  | src/dnd/touchHold-dom.ts:23 (retainTouchMoveGuard)                    |     1 |     1 | medium   |
@@ -67,7 +71,7 @@ Each source's column counts the occasions that found the defect.
 | D18 | Walking the parent chain during a staggered publish can loop forever and hang the drag                                                             | src/dnd/DragEngine/tree.ts:13 (isWithin)                              |     1 |     3 | high     |
 | D19 | Midpoint insertion into a multi-row CSS grid ignores the cursor's row                                                                              | src/dnd/insertionIndex.ts:23 (insertionIndexByMidpoint)               |     1 |     3 | medium   |
 | D20 | The controlled order callback can be sent to the source's previous parent                                                                          | src/dnd/controlledOrder.ts:40 (commitControlled)                      |     1 |     3 | medium   |
-| D21 | A stacked target registration keeps its split routing after its resolver is replaced                                                               | src/dnd/DragEngine/targets.ts:17 (mergedTarget)                       |     2 |     5 | medium   |
+| D21 | A stacked target registration keeps its split routing after its resolver is replaced                                                               | src/dnd/DragEngine/targets.ts:17 (mergedTarget)                       |     2 |     8 | medium   |
 | D22 | A frame callback that runs inline can overwrite the handle of the frame request deferred after it                                                  | src/dnd/DragEngine/samples.ts:61 (SampleQueue.request)                |     2 |     2 | low      |
 | D23 | Auto-scroll stops when the cursor moves past the edge of the registered target                                                                     | src/dnd/DragEngine/targets.ts:68 (hitTargetAt)                        |     2 |     2 | medium   |
 | D24 | Wrapping a pane dropped on a split gives it different size constraints from the ones the live preview showed                                       | src/dnd/structuralDrop.ts:69 (dropSplit)                              |     2 |     3 | medium   |
@@ -89,7 +93,7 @@ Each source's column counts the occasions that found the defect.
 | D40 | A store node with no registered drop target keeps claiming hover, which blocks its live parent from receiving the drop                             | src/dnd/DragEngine/targets.ts:70 (hitTargetAt)                        |     8 |     1 | medium   |
 | D41 | Docking onto a tab can dissolve the destination container partway through the drop, which leaves the drop half-applied                             | src/dnd/DragEngine/tree.ts:45 (dockingFromFor)                        |     8 |     2 | medium   |
 | D42 | A hidden pinned child makes an empty target advertise a visible seam that does not exist                                                           | src/dnd/seamIndex.ts:49 (seamOfOrderIndex)                            |     9 |     1 | low      |
-| D43 | A lock installed on the new split wrapper can leave the wrapper empty after the drop                                                               | src/dnd/structuralDrop.ts:114 (wrapInPlace)                           |     9 |     8 | medium   |
+| D43 | A lock installed on the new split wrapper can leave the wrapper empty after the drop                                                               | src/dnd/structuralDrop.ts:114 (wrapInPlace)                           |     9 |    11 | medium   |
 | D44 | Auto-scroll stops when the pointer overshoots two edges of the scroller at once                                                                    | src/dnd/DragEngine/targets.ts:141 (scrollStepFor)                     |    10 |     1 | low      |
 | D45 | A headless inner target cannot cede the drop to its enclosing target at the default depth                                                          | src/dnd/DragEngine/targets.ts:80 (hitTargetAt)                        |    10 |     1 | low      |
 | D46 | Kind-based drop admission checks a stale node kind while publication is throttled                                                                  | src/dnd/acceptsConfig.ts:43 (acceptsConfigAdmits)                     |    11 |     2 | medium   |
@@ -97,8 +101,12 @@ Each source's column counts the occasions that found the defect.
 | D48 | A one-child horizontal CSS flow is treated as vertical, so insertion uses the vertical midpoint                                                    | src/dnd/insertionIndex.ts:73 (axisFromRects)                          |    11 |     1 | medium   |
 | D49 | Hold-to-drag touchmove claims are installed on the wrong window when the content is inside an iframe                                               | src/dnd/touchHold-dom.ts:21 (retainTouchMoveGuard)                    |    11 |     3 | medium   |
 | D50 | Hover can expose an insertIndex even when the target has no positional resolver                                                                    | src/dnd/DragEngine/types.ts:38 (DragState.hover.insertIndex)          |    11 |     1 | low      |
-| D51 | The controlled order commit callback does not carry a dock's placement and size changes, so they are lost                                          | src/dnd/controlledOrder.ts:23 (ChildOrderCommit)                      |    12 |     2 | medium   |
+| D51 | The controlled order commit callback does not carry a dock's placement and size changes, so they are lost                                          | src/dnd/controlledOrder.ts:23 (ChildOrderCommit)                      |    12 |     3 | medium   |
 | D52 | A resize lock added during a stack drop can leave floating placement stranded on the tab                                                           | src/dnd/structuralDrop.ts:27 (dropStack)                              |    14 |     3 | medium   |
 | D53 | Re-registering a target on a new element keeps the merged target scrolling the previous element                                                    | src/dnd/DragEngine/targets.ts:36 (mergedTarget)                       |    14 |     1 | medium   |
-| D54 | Split-wrapping a floating pane that sits in a tear-enabled stack skips the docking cleanup, so its floating state is left behind                   | src/dnd/structuralDrop.ts:126 (wrapInPlace)                           |    15 |     1 | medium   |
+| D54 | Split-wrapping a floating pane that sits in a tear-enabled stack skips the docking cleanup, so its floating state is left behind                   | src/dnd/structuralDrop.ts:126 (wrapInPlace)                           |    15 |     2 | medium   |
 | D55 | Live reorder previews move a pinned pane out of its held slot                                                                                      | src/dnd/DragEngine/tree.ts:115 (landingIndexFor)                      |    16 |     1 | medium   |
+| D56 | A controlled destination's proposed child order includes IDs that the completed move would remove                                                  | src/dnd/controlledOrder.ts:66 (commitControlled)                      |    17 |     3 | medium   |
+| D57 | A target that resolves drop intent can still fall through to the legacy insertion callback                                                         | src/dnd/DragEngine/targets.ts:123 (candidateFor)                      |    18 |     1 | low      |
+| D58 | Split docking copies a floating pane's size onto the permanent stack wrapper it creates                                                            | src/dnd/structuralDrop.ts:143 (wrapInPlace)                           |    19 |     1 | medium   |
+| D59 | A drop target's bounds can be measured twice within one scrolling hover sample                                                                     | src/dnd/DragEngine/types.ts:79 (DropTarget)                           |    19 |     1 | low      |

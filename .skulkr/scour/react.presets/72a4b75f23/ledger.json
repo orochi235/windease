@@ -203,6 +203,72 @@
    "at": "2026-12-15T00:11:58.780Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.727348,
+   "minutes": 4.054483333333333,
+   "at": "2026-12-15T04:17:26.370Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.7592665000000001,
+   "minutes": 4.090683333333334,
+   "at": "2026-12-15T04:21:32.360Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.5599333,
+   "minutes": 2.95525,
+   "at": "2026-12-15T04:24:30.855Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.5777767,
+   "minutes": 3.243533333333333,
+   "at": "2026-12-15T04:27:45.816Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.5538254,
+   "minutes": 3.1029999999999998,
+   "at": "2026-12-15T04:30:52.322Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.7241561000000001,
+   "minutes": 4.030349999999999,
+   "at": "2026-12-15T04:34:54.345Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -854,13 +920,17 @@
    "sightings": [
     5,
     6,
-    11
+    11,
+    18,
+    23
    ],
    "sources": {
     "codex": [
      5,
      6,
-     11
+     11,
+     18,
+     23
     ]
    }
   },
@@ -1757,11 +1827,13 @@
    "confidence": "sure",
    "firstOccasion": 9,
    "sightings": [
-    9
+    9,
+    20
    ],
    "sources": {
     "codex": [
-     9
+     9,
+     20
     ]
    }
   },
@@ -2565,7 +2637,13 @@
     14,
     15,
     16,
-    17
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
    ],
    "sources": {
     "codex": [
@@ -2573,7 +2651,13 @@
      14,
      15,
      16,
-     17
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23
     ]
    }
   },
@@ -2650,13 +2734,15 @@
    "sightings": [
     15,
     16,
-    17
+    17,
+    18
    ],
    "sources": {
     "codex": [
      15,
      16,
-     17
+     17,
+     18
     ]
    },
    "fix": [
@@ -2800,18 +2886,25 @@
    "severity": "medium",
    "scenario": "Use a controlled Panel in a desktop Zone with zoom controls, letting the window start cascaded at its preferred size. Feed every onPlacementChange bag back as the placement prop. Zooming writes x, y, size and zoomRecord. Restoring proposes their removal, but the callback represents the removal as absent keys and reconcilePlacement merge-patches the bag. The window stays zoomed instead of returning to its cascade and preferred size.",
    "fix": [
-    "src/react/presets/panel/Panel.tsx"
+    "src/react/presets/panel/Panel.tsx",
+    "src/react/presets/layout-hooks.ts"
    ],
    "size": "function",
    "cause": "a controlled replacement bag is applied as a merge patch",
    "confidence": "sure",
    "firstOccasion": 16,
    "sightings": [
-    16
+    16,
+    18,
+    21,
+    23
    ],
    "sources": {
     "codex": [
-     16
+     16,
+     18,
+     21,
+     23
     ]
    }
   },
@@ -2893,11 +2986,344 @@
      17
     ]
    }
+  },
+  {
+   "id": "D120",
+   "claim": "Adding a first order prop to an already-mounted flow pane never updates its CSS slot",
+   "where": "src/react/presets/layout-hooks.ts:32 (usePresetFlowLayout)",
+   "severity": "medium",
+   "scenario": "Render two panels without order props inside a flex flow zone. Change the second panel's order to `-1` from local React state. The registry reports the new value and sibling reconciliation moves the second panel before the first in childOrder. The flow hook checks the immutable order captured by each node's factory, so it still publishes no CSS order and the second pane stays visually last.",
+   "fix": [
+    "src/react/presets/panel/Panel.tsx",
+    "src/react/presets/zone/Zone.tsx",
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/panel/PanelShell.tsx",
+    "src/react/presets/shell/PresetShell.tsx"
+   ],
+   "size": "design",
+   "cause": "flow ordering is enabled from registration-time node data instead of current child declarations",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    20,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     20,
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "In CSS flow, a pinned pane can appear in a different slot from the one its pin holds in the store",
+   "where": "src/react/presets/layout-hooks.ts:29 (usePresetFlowLayout)",
+   "severity": "medium",
+   "scenario": "In a two-pane flex row rendered by a flow Zone, give the second Panel `pinned={0}`. The pin puts the second panel in slot zero in childOrder. With no sort, order, raise or reorder options, the flow hook emits no CSS order. The first pane still draws first, so apparent slot zero disagrees with the slot the pin holds.",
+   "size": "function",
+   "cause": "flow slot management ignores pinned children",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    21,
+    23
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     21,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "A retained preset whose node was destroyed still renders, or tries an illegal lifecycle transition",
+   "where": "src/react/presets/shell/PresetShell.tsx:148 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Call `store.getNode(id)?.lifecycle.send('destroy')` on a root Zone while its JSX stays mounted. The store's structural-observer tests establish that this supported transition retains the registered record. The shell only conceals hidden or unregistered nodes, so the destroyed root can keep rendering its chrome. If the Zone has `hidden={false}`, its next prop reconciliation additionally calls showNode on the terminal state and throws.",
+   "fix": [
+    "src/react/presets/reconcile.ts"
+   ],
+   "size": "line",
+   "cause": "preset visibility and prop reconciliation omit the destroyed state",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "Moving a child into or out of a flow container makes earlier focus raises rearrange unrelated panes' CSS slots",
+   "where": "src/react/presets/layout-hooks.ts:47 (usePresetFlowLayout)",
+   "severity": "medium",
+   "scenario": "A flow Zone with `raise: 'focus'` displays A, B, C. Focus A, making the store order B, C, A while CSS keeps A, B, C. Move C to another container. The move clears the saved visual order, so A and B swap CSS slots even though neither moved or was explicitly reordered.",
+   "size": "function",
+   "cause": "a membership change discards the entire pre-raise order",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21,
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "A pane dropped into a recursive Panel and owned only by the store lands in a slot that is never rendered, so it is invisible",
+   "where": "src/react/presets/panel/PanelShell.tsx:60 (PanelShell)",
+   "severity": "medium",
+   "scenario": "Give a recursive Panel a registered strip strategy and `acceptsDrops`. Drag a store-owned pane from a Zone using `renderImperative` into the Panel. The newly committed membership gives it a strategy slot, but PanelShell renders only its declared JSX and explicitly removes the arriving pane from focus geometry. The pane disappears from the source and takes up space without appearing in the target.",
+   "fix": [
+    "src/react/presets/panel/Panel.tsx"
+   ],
+   "size": "design",
+   "cause": "drop registration admits arrivals the host cannot render",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "Panel promotion writes the container capability to the store before an invalid placement prop is rejected, leaving the promotion in place",
+   "where": "src/react/presets/panel/Panel.tsx:105 (Panel)",
+   "severity": "low",
+   "scenario": "Promote a mounted Panel and include `placement={{ pinned: 0 }}` in the same update. The bag is accepted by the prop type but the preset explicitly rejects the reserved key. The insertion-phase preparation has already added the container and can wake waiting children before the layout-phase reconcile rejects the bag. Subscribers can observe the promotion and child registrations from the failed update.",
+   "size": "line",
+   "cause": "insertion-phase promotion bypasses the placement validation",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "A plain flow Zone reverts the keyboard reorder that flow layouts advertise",
+   "where": "src/react/presets/shell/PresetShell.tsx:194 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Use the README CSS flow Zone pattern inside a focus host, with panels A and B and no `reorder`, `raise`, or custom sort. A Shift-arrow move within the Zone changes the store order. The shell subscribes to the changed container, runs its default JSX-order reconcile on the next commit, and restores A, B. The keyboard gesture therefore fails to persist unless the host adds an order-ownership option.",
+   "fix": [
+    "src/react/presets/layout-hooks.ts",
+    "README.md",
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/panel/PanelShell.tsx"
+   ],
+   "size": "design",
+   "cause": "the binding recognizes pointer reorder configuration but uses JSX authority for the documented default keyboard path",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    21
+   ],
+   "sources": {
+    "codex": [
+     19,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "In a flow Zone with explicit sorting, a focus raise is undone immediately",
+   "where": "src/react/presets/shell/PresetShell.tsx:197 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Give an overlapping CSS-flow Zone a `sort` callback that orders A then B and `config={{ raise: 'focus' }}`. Focus A. The store raises it above B, but the shell's next layout effect re-applies the sort to the same array the flow hook uses for paint depth. A drops behind B again while still focused. The sort should determine the CSS slots without undoing the raise.",
+   "fix": [
+    "src/react/presets/layout-hooks.ts"
+   ],
+   "size": "design",
+   "cause": "explicit sort and raise write the same order used for depth",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "A flow Panel refuses every incoming drop because the grid strategy's fit check rejects it",
+   "where": "src/react/presets/drop-bag.ts:23 (dropBag)",
+   "severity": "medium",
+   "scenario": "Give a recursive Panel a registered grid strategy with `drop: { cell: true, fit: 'refuse' }` and enable `acceptsDrops`. Switch that Panel to `hints={{ render: 'flow' }}` so CSS arranges its children. The bag marks it as flowing but still forwards `cellAt`. The grid host supplies no cell in flow mode, so the drop hook rejects every incoming item before the CSS hit-test runs. A flow Zone with the same settings omits the cell hook and can accept an insertion.",
+   "size": "line",
+   "cause": "cell probing is forwarded when strategy placement is disabled",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     20,
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "A controlled Panel with an explicit parent silently accepts uncontrolled seam writes instead of routing them through onPlacementChange",
+   "where": "src/react/presets/layout-hooks.ts:73 (usePlacementControl)",
+   "severity": "medium",
+   "scenario": "Render a Panel outside its parent container's JSX and supply that parent through `parentId`. Lay out the parent with a strip host and give the Panel `onPlacementChange`. The seam can resize the Panel because it belongs to the parent in the store, but the Panel registers its callback only through the enclosing layout context. The seam writes directly to the store without calling the callback, or the next declarative placement reconcile reverts the resize if a placement prop was supplied.",
+   "fix": [
+    "src/react/presets/panel/Panel.tsx",
+    "src/react/useContainerLayout.ts",
+    "src/react/LayoutContext.tsx",
+    "src/container-host/placement.ts"
+   ],
+   "size": "design",
+   "cause": "placement control follows JSX layout scope exclusively",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "A draggable panel keeps claiming touch scrolling (touch-action) even while its drag is locked",
+   "where": "src/react/presets/shell/PresetShell.tsx:254 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Put a draggable Panel inside a vertically scrolling region and set lock={{ move: true }}, or lock its parent with dragOut. The drag hook disables the pointer handler, but the shell still forces touch-action: none over the entire panel. A touch swipe starting there can neither drag the panel nor scroll the region.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts"
+   ],
+   "size": "function",
+   "cause": "touch claim ignores drag availability",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "A Zone publishes focus geometry for a JSX pane that renders outside that Zone",
+   "where": "src/react/presets/zone/ZoneShell.tsx:170 (ZoneShell)",
+   "severity": "medium",
+   "scenario": "Move a JSX-owned Panel from one placed Zone to another while retaining its JSX owner, as the README describes. The destination still publishes the strategy slot for keyboard navigation even though it renders no pane there. Arrow navigation can select the phantom slot and move focus to the panel's actual DOM in the source Zone.",
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "function",
+   "cause": "geometry treats global JSX ownership as local rendering",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "Live drop preview treats undrawn slots as valid split targets",
+   "where": "src/react/presets/zone/ZoneShell.tsx:249 (ZoneShell)",
+   "severity": "medium",
+   "scenario": "In a placed, split-enabled Zone without `renderImperative`, register and show a store-only child. It occupies a slot but has no element. Drag into that gap and the DOM-based hit-test sees no pane to split, so it starts an insert preview. The next sample reads base layout because the shell marks the preview active. That layout contains the undrawn child's placement, and the hit-test adds it from store membership even though the DOM harvest omitted it. A pointer in its split band can now target the invisible node. PanelShell also forwards its unfiltered base layout even though it already filters undrawn nodes for focus geometry.",
+   "fix": [
+    "src/react/presets/panel/PanelShell.tsx"
+   ],
+   "size": "function",
+   "cause": "preview hit-testing reads strategy placements beyond rendered chrome",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "Reordering one flow pane also shifts the CSS slot of an unrelated, previously raised pane",
+   "where": "src/react/presets/layout-hooks.ts:40 (usePresetFlowLayout)",
+   "severity": "medium",
+   "scenario": "In a flow Zone with raise: 'focus', start with A, B, C, D and focus A. The slots stay A, B, C, D while the store becomes B, C, D, A. Reorder C ahead of B with store.reorderInParent(C, 0). The preset discards all slot history and displays C, B, D, A, moving A as a side effect of reordering C.",
+   "size": "function",
+   "cause": "a reorder resets layout slots to paint order",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 1248,
- "reviewAt": "4a182b1ef74526c8a04e140417dc287d039416c8",
+ "reviewAt": "5aa0099bef2bc03a9957adaffb243a67fffeba3c",
  "fixMoves": [
   {
    "run": 18,
@@ -2954,6 +3380,13 @@
    "from": "c687904fc3513dfba9fa4944455c4529a3b35fc1",
    "to": "4a182b1ef74526c8a04e140417dc287d039416c8",
    "changed": true
+  },
+  {
+   "run": 165,
+   "after": 17,
+   "from": "4a182b1ef74526c8a04e140417dc287d039416c8",
+   "to": "0cc646134186125411884cf312936cfeefe5271e",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2991,6 +3424,15 @@
    "after": 17,
    "from": "c687904fc3513dfba9fa4944455c4529a3b35fc1",
    "to": "c687904fc3513dfba9fa4944455c4529a3b35fc1",
+   "changed": false
+  },
+  {
+   "id": "D28",
+   "run": null,
+   "verdict": "fixed",
+   "after": 23,
+   "from": "0cc646134186125411884cf312936cfeefe5271e",
+   "to": "5aa0099bef2bc03a9957adaffb243a67fffeba3c",
    "changed": false
   }
  ]
