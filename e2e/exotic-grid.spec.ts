@@ -448,6 +448,7 @@ test.describe('Grafana dashboard (24 columns)', () => {
   });
 
   test('a title drop that would clip a panel at the right edge is refused', async ({ page }) => {
+    await page.setViewportSize({ width: 2200, height: 1300 });
     await pick(page, 'grafana-node-exporter', 'cpu-busy');
     const source = node(page, 'cpu-busy');
     const before = await settledBox(source);
@@ -458,7 +459,17 @@ test.describe('Grafana dashboard (24 columns)', () => {
     await page.mouse.down();
     await page.mouse.move(middle.x + 4, middle.y + 4, { steps: 8 });
     await expect(frame(page, 'dashboard')).toHaveClass(/xg-frame--accept/);
-    await page.mouse.move(last.x + last.w * 0.75, last.y + last.h * 0.5, { steps: 12 });
+    const to = { x: last.x + last.w * 0.75, y: last.y + last.h * 0.5 };
+    await expect
+      .poll(() =>
+        page.evaluate(
+          ({ x, y }) =>
+            Boolean(document.elementFromPoint(x, y)?.closest('[data-node-container="dashboard"]')),
+          to,
+        ),
+      )
+      .toBe(true);
+    await page.mouse.move(to.x, to.y, { steps: 12 });
     await expect(frame(page, 'dashboard')).toHaveClass(/xg-frame--reject/);
     await page.mouse.up();
     await expectStill(page, () => boxOf(source), before);
