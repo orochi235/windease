@@ -133,28 +133,60 @@ export function applyPlacements(
     else uncontrolled.push({ id, patch, hold: locked });
   }
   const commitState = prepareState?.();
+  const mayArrange = () => !s.destroyed && !s.store.isLocked(s.parentId, 'arrange');
+  const resizeLocked = (id: NodeId, patch: Record<string, unknown>) =>
+    ('size' in patch || 'share' in patch || 'span' in patch) && s.store.isLocked(id, 'resize');
+  const validResize = ({ id, patch }: PlacementProposal) => {
+    if (!resizeLocked(id, patch)) return true;
+    const membership = s.store.getNodeTruth(id)?.membership;
+    return (
+      membership?.parentId !== s.parentId ||
+      holdsRenderedSize(membership.placement, patch, rendered.get(id))
+    );
+  };
+  const canStart = () =>
+    mayArrange() && uncontrolled.every(validResize) && notices.every(validResize);
   const write = () => {
-    for (const { id, patch, hold } of uncontrolled) {
-      if (s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId) continue;
-      // Locks were checked for the entire gesture before any placement event.
-      s.store.patchPlacement(id, patch, { force: true });
+    for (const proposal of uncontrolled) {
+      if (!mayArrange()) return;
+      const { id, patch } = proposal;
+      if (s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId || !validResize(proposal))
+        continue;
+      const hold = resizeLocked(id, patch);
+      const control = s.placementControls.get(id);
+      if (control) {
+        notices.push({ id, patch, control, hold });
+        continue;
+      }
+      s.store.patchPlacement(id, patch, hold ? { force: true } : undefined);
       if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
       if (hold) held?.add(id);
     }
     commitState?.();
   };
+  let started = false;
   if (atomic) {
     // A controlled placement can change asynchronously or reject a request.
     // The order change requires every holding write to land in this transaction.
     if (notices.length > 0) return;
     s.store.transact(() => {
-      if (uncontrolled.some(({ id }) => s.placementControls.has(id))) return;
+      if (!canStart() || uncontrolled.some(({ id }) => s.placementControls.has(id))) return;
+      started = true;
       atomic(write);
     }, affordanceId);
-  } else if (uncontrolled.length > 1 || (uncontrolled.length === 1 && commitState)) {
-    s.store.transact(write, affordanceId);
-  } else write();
+  } else {
+    const commit = () => {
+      if (!canStart()) return;
+      started = true;
+      write();
+    };
+    if (uncontrolled.length > 1 || (uncontrolled.length === 1 && commitState)) {
+      s.store.transact(commit, affordanceId);
+    } else commit();
+  }
+  if (!started) return;
   for (const { id, control, patch, hold } of notices) {
+    if (!mayArrange()) return;
     if (s.placementControls.get(id) !== control) continue;
     const membership = s.store.getNodeTruth(id)?.membership;
     if (membership?.parentId !== s.parentId) continue;

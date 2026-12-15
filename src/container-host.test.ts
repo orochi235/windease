@@ -63,20 +63,52 @@ describe('ContainerHost', () => {
     h.destroy();
   });
 
+  it('exposes an immutable default scroll without sharing writable state', () => {
+    const a = host(build());
+    const b = host(build());
+    const original = a.layout().scroll;
+    expect(Object.isFrozen(original)).toBe(true);
+    a.setScroll({ x: 50, y: 0 });
+    expect(a.layout().scroll).toEqual({ x: 50, y: 0 });
+    expect(b.layout().scroll).toEqual({ x: 0, y: 0 });
+    a.destroy();
+    b.destroy();
+  });
+
+  it('dispatches a seam against the live configuration before it publishes', () => {
+    const clock = new FakeClock();
+    const store = build(new Store({ clock, throttle: { notifyMs: 100 } }));
+    const h = host(store);
+    h.setViewport({ w: 400, h: 400 });
+    store.flushNow();
+    const seam = h.layout().affordances[0]!;
+    expect(seam.bounds?.orientation).toBe('vertical');
+
+    store.updateContainerConfig(Z, { axis: 'x' });
+    expect(store.getNode(Z)?.container?.config).toMatchObject({ axis: 'y' });
+    h.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dx: 30, dy: 0 } });
+
+    expect(store.getNodeTruth(asNodeId('p1'))?.membership?.placement.size).toEqual({ w: 230 });
+    expect(store.getNodeTruth(asNodeId('p2'))?.membership?.placement.size).toEqual({ w: 170 });
+    h.destroy();
+  });
+
   it('initializes strategy state for cell hit-testing and then reads the persisted value', () => {
     const s = build();
     const strategy: LayoutStrategy<number> = {
       name: 'stateful cell',
       layout: () => ({ placements: new Map(), affordances: [] }),
       initialState: (items) => items.length,
-      cellAt: ({ state }) => (state === undefined ? undefined : { col: state, row: 0 }),
+      cellAt: ({ state }) =>
+        state === undefined ? undefined : { col: state, row: 0, priority: 3 },
     };
     const h = new ContainerHost(s, Z, new Map([['stack', strategy as never]]));
     h.setViewport({ w: 200, h: 400 });
 
-    expect(h.cellAt({ x: 10, y: 10 })).toEqual({ col: 2, row: 0 });
+    expect(h.cellAt({ x: 10, y: 10 })).toEqual({ col: 2, row: 0, priority: 3 });
+    expect(h.cellAt({ x: 10, y: 10 })?.priority).toBe(3);
     s.setContainerState(Z, 3);
-    expect(h.cellAt({ x: 10, y: 10 })).toEqual({ col: 3, row: 0 });
+    expect(h.cellAt({ x: 10, y: 10 })).toEqual({ col: 3, row: 0, priority: 3 });
     h.destroy();
   });
 
@@ -114,6 +146,83 @@ describe('ContainerHost', () => {
     expect(s.getPlacement(child)).toEqual({ size: { h: 100 } });
     expect(s.getNodeTruth(Z)?.container?.state).toBe(1);
     expect(order).toEqual(['begin', 'placement', 'state', 'end']);
+    h.destroy();
+  });
+
+  it.each(['parent', 'pane'] as const)('rechecks the %s lock after transaction begin', (lock) => {
+    const s = build();
+    const h = host(s);
+    const seam = h.layout().affordances[0]!;
+    const off = s.events.on('transaction.begin', () => {
+      off();
+      if (lock === 'parent') s.setLock(Z, { arrange: true });
+      else s.setLock(asNodeId('p2'), { resize: true });
+    });
+
+    h.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dy: 30 } });
+
+    expect(s.getPlacement(asNodeId('p1'))).toEqual({});
+    expect(s.getPlacement(asNodeId('p2'))).toEqual({});
+    h.destroy();
+  });
+
+  it('uses a placement owner installed at transaction begin during a seam resize', () => {
+    const s = build();
+    const h = host(s);
+    const seam = h.layout().affordances[0]!;
+    const a = asNodeId('p1');
+    const b = asNodeId('p2');
+    const sizes: unknown[] = [];
+    const off = s.events.on('transaction.begin', () => {
+      off();
+      h.registerPlacementControl(b, (placement) => sizes.push(placement.size));
+    });
+
+    h.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dy: 30 } });
+
+    expect(sizes).toEqual([{ h: 170 }]);
+    expect(s.getPlacement(a).size).toEqual({ h: 230 });
+    expect(s.getPlacement(b)).toEqual({});
+    h.destroy();
+  });
+
+  it('does not call a departed host’s strategy hook from an already emitted move', () => {
+    const store = build();
+    const destination = asNodeId('destination');
+    store.registerNode(
+      createNode({ id: destination, container: { strategyId: 'stack', config: {} } }),
+    );
+    store.setContainerState(Z, 1);
+    store.events.on('node.moved', () => h.destroy());
+    const strategy: LayoutStrategy<number> = {
+      name: 'depart',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      depart: () => 2,
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    store.moveNode(asNodeId('p1'), destination);
+
+    expect(store.getContainerState(Z)).toBe(1);
+  });
+
+  it('rebuilds a cell preview when only its displacement priority changes', () => {
+    const store = build();
+    const source = asNodeId('p1');
+    const strategy: LayoutStrategy<void> = {
+      name: 'cell priority',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      getDropPreview: ({ cell }) => ({
+        accepted: true,
+        placements: new Map([[source, { x: cell?.priority ?? 0, y: 0, z: 0, w: 10, h: 10 }]]),
+      }),
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 100, h: 100 });
+    const base = { insertId: source, cursor: { x: 20, y: 20 } };
+    h.setPreview({ ...base, cell: { col: 0, row: 0, priority: 1 } });
+    expect(h.layout().placements.get(source)?.x).toBe(1);
+    h.setPreview({ ...base, cell: { col: 0, row: 0, priority: 3 } });
+    expect(h.layout().placements.get(source)?.x).toBe(3);
     h.destroy();
   });
 

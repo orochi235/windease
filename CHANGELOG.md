@@ -52,6 +52,14 @@ section below.
   for cell targeting, and clear drag previews on teardown. Content sizing
   tracks changes to pane chrome.
 
+- Container hosts reproject a stationary pointer after a view change, publish
+  immutable scroll offsets, and expose grid cell displacement priority.
+- Grid previews account for departing groups and refresh when displacement
+  priorities or ancestor locks change. CSS flow keeps dormant strategy commands
+  and arrival hooks inactive.
+- Seam resizes use live layout inputs and respect placement owners and locks
+  installed when their transaction begins.
+
 - Split-drop previews use the geometry of the configured incoming wrapper.
 
 - The `dnd` trace logs each drop refusal (`checkAccept …: REJECT`) once per

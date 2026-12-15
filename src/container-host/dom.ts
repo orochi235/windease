@@ -19,7 +19,7 @@ export interface DomBindings {
   readonly naturalTargets: Map<Element, NaturalTarget>;
   scrollTeardown: (() => void) | null;
   pointerTeardown: (() => void) | null;
-  readPointer: (() => void) | null;
+  readPointer: (() => boolean) | null;
 }
 
 export function createDomBindings(): DomBindings {
@@ -152,9 +152,7 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
   dom.readPointer = null;
   previous?.();
   let pointer: { x: number; y: number } | null = null;
-  const read = () => {
-    setPointer(s, pointer && layoutContentPointIn(pointer, el));
-  };
+  const read = () => pointer !== null && setPointer(s, layoutContentPointIn(pointer, el));
   const move = (e: Event) => {
     const ev = e as PointerEvent;
     pointer = { x: ev.clientX, y: ev.clientY };
@@ -162,13 +160,17 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
   };
   const leave = () => {
     pointer = null;
-    read();
+    setPointer(s, null);
   };
+  // React and other bindings may apply the transform after calling setView.
+  const viewChange = typeof MutationObserver === 'undefined' ? null : new MutationObserver(read);
+  viewChange?.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
   el.addEventListener('scroll', read, { passive: true });
   el.addEventListener('pointermove', move);
   el.addEventListener('pointerleave', leave);
   el.addEventListener('pointercancel', leave);
   const off = () => {
+    viewChange?.disconnect();
     el.removeEventListener('scroll', read);
     el.removeEventListener('pointermove', move);
     el.removeEventListener('pointerleave', leave);
