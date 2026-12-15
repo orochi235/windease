@@ -4,7 +4,7 @@ import { fitsWithin } from '../pack.js';
 import {
   type Axis,
   activeGaps,
-  hasHeldTrack,
+  gridCellHeld,
   heldAxis,
   heldSpanGaps,
   heldTracks,
@@ -72,14 +72,7 @@ export function gridGeometry(items: LayoutItem[], container: Size, cfg: GridConf
     if (mode !== 'squeeze') {
       for (const item of items) {
         const cell = included.get(item.id);
-        if (
-          cell &&
-          !(
-            item.collapse &&
-            (hasHeldTrack(heldCols, cell.col, cell.cols) ||
-              hasHeldTrack(heldRows, cell.row, cell.rows))
-          )
-        ) {
+        if (cell && !gridCellHeld(item, cell, heldCols, heldRows)) {
           size = Math.max(size, item.hints?.minSize?.[axis] ?? 0);
         }
       }

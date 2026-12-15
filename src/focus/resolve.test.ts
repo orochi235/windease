@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
-import type { Rect } from '../layout-types.js';
+import { ContainerHost } from '../container-host/index.js';
+import type { LayoutStrategy, Rect } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
@@ -54,6 +55,41 @@ describe('resolveNavigation — directional', () => {
   it('right moves to the neighbor in that half-plane', () => {
     const { store, geometry } = grid();
     expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBe(id('b'));
+  });
+
+  it('passes content measurements from the attached host to strategy navigation', () => {
+    const { store } = grid();
+    const a = id('a');
+    const b = id('b');
+    const c = id('c');
+    const root = id('z');
+    store.setStrategy(root, 'cards');
+    store.setHints(b, { sizing: { w: 'content' } });
+    const wide = (items: Parameters<LayoutStrategy['layout']>[0]['items']) =>
+      (items.find(({ id }) => id === b)?.natural?.w ?? 0) >= 150;
+    const strategy: LayoutStrategy = {
+      name: 'cards',
+      layout: ({ items }) => ({
+        placements: new Map([
+          [a, { x: 0, y: 0, z: 0, w: 100, h: 100 }],
+          [b, { x: wide(items) ? 0 : 120, y: wide(items) ? 120 : 0, z: 0, w: 100, h: 100 }],
+          [c, { x: 120, y: wide(items) ? 0 : 120, z: 0, w: 100, h: 100 }],
+        ]),
+        affordances: [],
+      }),
+      navigate: ({ items }) => (wide(items) ? c : b),
+    };
+    const strategies = new Map([['cards', strategy]]);
+    const host = new ContainerHost(store, root, strategies);
+    host.setViewport({ w: 300, h: 300 });
+    host.setNaturalSize(b, { w: 180, h: 80 });
+    try {
+      const geometry = { rectOf: (id: NodeId) => host.layout().placements.get(id) ?? null };
+      expect(geometry.rectOf(b)?.y).toBe(120);
+      expect(resolveNavigation({ store, from: a, intent: 'right', geometry, strategies })).toBe(c);
+    } finally {
+      host.destroy();
+    }
   });
 
   it('charges less for cross-axis drift than forward travel', () => {
@@ -192,6 +228,28 @@ describe('resolveNavigation — ordinal and cycle', () => {
     expect(resolveNavigation({ store, from: id('a'), intent: 'next', geometry })).toBe(id('b'));
     store.flushNow();
     expect(resolveNavigation({ store, from: id('a'), intent: 'next', geometry })).toBe(id('c'));
+  });
+
+  it('skips a published next pane already moved into a different open root', () => {
+    const { store, geometry } = grid(
+      new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() }),
+    );
+    const destination = id('destination');
+    store.registerNode(
+      createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(destination);
+    store.flushNow();
+    const seen: (NodeId | null)[] = [];
+    store.events.on('node.moved', () => {
+      seen.push(resolveNavigation({ store, from: id('a'), intent: 'next', geometry }));
+    });
+
+    store.moveNode(id('b'), destination);
+
+    expect(store.getParent(id('b'))?.id).toBe(id('z'));
+    expect(store.getParentTruth(id('b'))?.id).toBe(destination);
+    expect(seen).toEqual([id('c')]);
   });
 
   it('next returns null at the end of the row', () => {

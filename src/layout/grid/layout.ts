@@ -1,7 +1,7 @@
 import type { Affordance, LayoutItem, LayoutResult, PlacedRect, Size } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import { placementOf } from '../placement-of.js';
-import { hasHeldTrack } from './axis.js';
+import { gridCellHeld } from './axis.js';
 import { explicitCell } from './cells.js';
 import type { GridConfig } from './config.js';
 import { type GridGeometry, gridGeometry } from './geometry.js';
@@ -62,13 +62,7 @@ export function layoutGrid(
       w: x.length(cell.col, cell.cols),
       h: y.length(cell.row, cell.rows),
     };
-    if (
-      item.collapse !== undefined &&
-      (hasHeldTrack(geom.heldCols, cell.col, cell.cols) ||
-        hasHeldTrack(geom.heldRows, cell.row, cell.rows))
-    ) {
-      rect.collapsed = true;
-    }
+    if (gridCellHeld(item, cell, geom.heldCols, geom.heldRows)) rect.collapsed = true;
     placements.set(item.id, rect);
   }
 

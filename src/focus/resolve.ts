@@ -4,6 +4,7 @@ import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { canNavigateTo, isNavigationFocusable, navigableLeaves } from './navigable.js';
+import { focusNaturalSizes } from './strategy-visibility.js';
 import type { GeometrySource, NavDirection, NavIntent } from './types.js';
 
 /** Input to {@link resolveNavigation} and to a {@link NavigationPolicy}. */
@@ -111,7 +112,7 @@ function builtinResolve({
         const { items } = projectContainerChildren(
           store,
           parentId,
-          undefined,
+          focusNaturalSizes(store, parentId),
           geometry.activeDrag?.() ?? undefined,
         );
         let chosen: string | null | undefined;

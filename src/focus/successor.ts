@@ -37,17 +37,22 @@ export function isWithin(store: Store, id: NodeId, root: NodeId): boolean {
   return false;
 }
 
-export function isShownSuccessor(store: Store, id: NodeId, departure: FocusDeparture): boolean {
-  if (!isFocusable(store, id)) return false;
+/** Whether each ancestor keeps this branch in its projected layout. */
+export function isShownInAncestors(store: Store, id: NodeId, departure?: FocusDeparture): boolean {
   let child = store.getNodeTruth(id);
-  while (child?.membership) {
+  if (!child || !rendersSubtree(child)) return false;
+  while (child.membership) {
     const parent = store.getNodeTruth(child.membership.parentId);
-    if (!parent) return false;
+    if (!parent || !rendersSubtree(parent)) return false;
     const shown = shownChildren(store, parent, departure);
     if (shown && !shown.has(child.id)) return false;
     child = parent;
   }
   return true;
+}
+
+export function isShownSuccessor(store: Store, id: NodeId, departure: FocusDeparture): boolean {
+  return isFocusable(store, id) && isShownInAncestors(store, id, departure);
 }
 
 function firstLeafDepthFirst(

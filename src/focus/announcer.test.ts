@@ -100,6 +100,49 @@ describe('bindAnnouncer', () => {
     expect(adapter.spoken).toEqual(['Editor moved to Sidebar, position 2 of 2']);
   });
 
+  it('counts only reachable panes in a measured flow destination', async () => {
+    const store = row('source', ['editor']);
+    row('destination', ['notes', 'spacer'], store);
+    store.setMeta(id('destination'), { title: 'Sidebar' });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setHints(id('destination'), { render: 'flow' });
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, {
+      rectOf: (id) => ({ x: 0, y: 0, z: 0, w: id === 'spacer' ? 0 : 100, h: 100 }),
+    });
+    store.focusNode(id('editor'));
+
+    store.moveNode(id('editor'), id('destination'));
+    await Promise.resolve();
+
+    expect(adapter.spoken).toEqual(['Editor moved to Sidebar, position 2 of 2']);
+  });
+
+  it('does not attribute a queued move to a replacement registration', async () => {
+    const store = row('source', ['editor']);
+    row('sidebar', [], store);
+    row('other', [], store);
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.focusNode(id('editor'));
+
+    store.moveNode(id('editor'), id('sidebar'));
+    store.unregisterNode(id('editor'));
+    store.registerNode(
+      createNode({
+        id: id('editor'),
+        parentId: id('other'),
+        focus: true,
+        meta: { title: 'Replacement' },
+      }),
+    );
+    store.showNode(id('editor'));
+    store.focusNode(id('editor'));
+    await Promise.resolve();
+
+    expect(adapter.spoken.filter((message) => message.includes('moved to'))).toEqual([]);
+  });
+
   it('stays silent when a move batch returns the pane to its original slot', async () => {
     const store = row('source', ['editor', 'logs']);
     row('destination', [], store);
@@ -323,6 +366,26 @@ describe('bindAnnouncer', () => {
     expect(adapter.spoken).toEqual(['Editor moved to position 1 of 3']);
   });
 
+  it('keeps a reorder silent inside a withheld ancestor tab without geometry', () => {
+    const store = row('outer', ['tab', 'other']);
+    store.setStrategy(id('outer'), 'stack');
+    store.updateContainerConfig(id('outer'), { activeId: 'tab' });
+    store.ensureContainer(id('tab'), 'strip', {});
+    for (const name of ['editor', 'logs']) {
+      store.registerNode(createNode({ id: id(name), parentId: id('tab'), focus: true }));
+      store.showNode(id(name));
+    }
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.focusNode(id('editor'));
+
+    store.updateContainerConfig(id('outer'), { activeId: 'other' });
+    expect(store.focusedIdTruth).toBe(id('editor'));
+    store.reorderInParent(id('editor'), 1);
+
+    expect(adapter.spoken).toEqual([]);
+  });
+
   it('keeps a reorder silent when the same tab remains the only shown child', () => {
     const store = row('z', ['a', 'b']);
     store.setStrategy(id('z'), 'stack');
@@ -428,6 +491,22 @@ describe('bindAnnouncer', () => {
     store.focusNode(id('a'));
     store.reorderInParent(id('c'), 1);
     expect(adapter.spoken).toEqual(['Editor moved to position 1 of 2']);
+  });
+
+  it('still excludes a collapsed peer when a reorder admits a new pane', () => {
+    const store = row('z', ['rail', 'editor', 'logs', 'preview']);
+    store.updateContainerConfig(id('z'), { maxItems: 3 });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, {
+      rectOf: (id) => (id === 'preview' ? null : { x: 0, y: 0, z: 0, w: 100, h: 100 }),
+      isCollapsed: (id) => id === 'rail',
+    });
+    store.focusNode(id('editor'));
+
+    store.reorderInParent(id('preview'), 1);
+
+    expect(adapter.spoken).toEqual(['Editor moved to position 2 of 2']);
   });
 
   it('uses measurable sibling geometry when the binding supplies it', () => {
