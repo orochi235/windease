@@ -448,18 +448,20 @@ test.describe('Grafana dashboard (24 columns)', () => {
   });
 
   test('a title drop that would clip a panel at the right edge is refused', async ({ page }) => {
-    await pick(page, 'grafana-node-exporter', 'pressure');
-    const header = await settledBox(node(page, 'row-quick'));
-    const pressure = node(page, 'pressure');
-    const before = await settledBox(pressure);
-    const from = centerOf(await settledBox(pressure.locator('[data-windease-handle]')));
-    const lastCol = header.x + header.w - ((header.w + 8) / 24 - 8) / 2;
+    await pick(page, 'grafana-node-exporter', 'cpu-busy');
+    const source = node(page, 'cpu-busy');
+    const before = await settledBox(source);
+    const from = centerOf(await settledBox(source.getByText('CPU Busy')));
+    const middle = await settledBox(node(page, 'sys-load'));
+    const last = await settledBox(node(page, 'swap-total'));
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
-    await page.mouse.move(lastCol, from.y, { steps: 14 });
+    await page.mouse.move(middle.x + 4, middle.y + 4, { steps: 8 });
+    await expect(frame(page, 'dashboard')).toHaveClass(/xg-frame--accept/);
+    await page.mouse.move(last.x + last.w * 0.75, last.y + last.h * 0.5, { steps: 12 });
     await expect(frame(page, 'dashboard')).toHaveClass(/xg-frame--reject/);
     await page.mouse.up();
-    await expectStill(page, () => boxOf(pressure), before);
+    await expectStill(page, () => boxOf(source), before);
   });
 
   test('growing a panel a row pushes every panel under it down a row', async ({ page }) => {
