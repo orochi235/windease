@@ -322,6 +322,17 @@ export function layoutContentPointIn(
   return { x: local.x + (el.scrollLeft ?? 0), y: local.y + (el.scrollTop ?? 0) };
 }
 
+/** The untransformed content extent, excluding padding, borders and scrollbars. */
+export function contentBoxSize(el: Element): { w: number; h: number } {
+  const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+  const content = (client: number, start = '', end = '') =>
+    Math.max(0, client - (pixels(start) || 0) - (pixels(end) || 0));
+  return {
+    w: content(el.clientWidth, style?.paddingLeft, style?.paddingRight),
+    h: content(el.clientHeight, style?.paddingTop, style?.paddingBottom),
+  };
+}
+
 /**
  * Measure `frame` and report the view that fits `viewport` into it, now and on
  * every resize. Returns a teardown. The DOM convenience over `fitView`.
@@ -337,13 +348,8 @@ export function observeFit(
   onView: (view: View) => void,
 ): () => void {
   const report = (w: number, h: number) => onView(fitView(viewport, { w, h }, mode));
-  const style = frame.ownerDocument.defaultView?.getComputedStyle(frame);
-  const content = (client: number, start = '', end = '') =>
-    Math.max(0, client - (pixels(start) || 0) - (pixels(end) || 0));
-  report(
-    content(frame.clientWidth, style?.paddingLeft, style?.paddingRight),
-    content(frame.clientHeight, style?.paddingTop, style?.paddingBottom),
-  );
+  const { w, h } = contentBoxSize(frame);
+  report(w, h);
   if (typeof ResizeObserver === 'undefined') return () => {};
   const ro = new ResizeObserver((entries) => {
     const r = entries[0]?.contentRect;

@@ -102,6 +102,39 @@ function transactions(s: Store): () => number {
 }
 
 describe('DragEngine — tear: float', () => {
+  it.each(['floatNode', 'dockStack', 'dockNode'] as const)(
+    'does not move the source if the gesture is canceled at the start of %s',
+    (action) => {
+      const { s, e } = setup();
+      const source = id('a');
+      if (action !== 'floatNode') {
+        e.tryBegin(source);
+        e.drop({ x: 500, y: 200 });
+        expect(s.getParentTruth(source)?.id).toBe(ROOT);
+      }
+      if (action === 'dockStack') {
+        e.addDropTarget(STACK, {
+          bounds: () => STACK_BOX,
+          getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
+        });
+      }
+      const cancel = vi.fn(() => e.cancel('escape'));
+      s.events.on('transaction.begin', ({ label }) => {
+        if (label === action) cancel();
+      });
+      const before = s.getParentTruth(source)?.id;
+      const placement = s.getPlacement(source);
+
+      e.tryBegin(source);
+      e.drop(action === 'floatNode' ? { x: 500, y: 200 } : { x: 150, y: 100 });
+
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(s.getParentTruth(source)?.id).toBe(before);
+      expect(s.getPlacement(source)).toEqual(placement);
+      expect(e.state()).toBeNull();
+    },
+  );
+
   it('keeps a tab docked when a transaction listener closes the floating destination', () => {
     const { e, s } = setup({ root: 'desktop' });
     const close = vi.fn(() => s.updateContainerConfig(ROOT, { accepts: false }));

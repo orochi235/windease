@@ -5,7 +5,7 @@ import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { toLayoutDelta } from '../view.js';
-import { composedParent, elementScale, layoutContentPointIn } from '../view-dom.js';
+import { composedParent, contentBoxSize, elementScale, layoutContentPointIn } from '../view-dom.js';
 import {
   type AcceptPolicy,
   type ChildOrderCommit,
@@ -365,6 +365,7 @@ export class DragController {
       present: () => !this.targetWindow || el.ownerDocument === this.targetWindow.document,
       bounds: () => targetBounds(el, scrollingElement()),
       frame: () => rectOf(el),
+      layoutExtent: () => (el.clientWidth || el.clientHeight ? contentBoxSize(el) : null),
       contentPoint: (point) => layoutContentPointIn(point, el),
       scale: () => elementScale(el),
       depth: () => ancestorDepth(el),

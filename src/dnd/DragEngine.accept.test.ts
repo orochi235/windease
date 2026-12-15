@@ -701,54 +701,38 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(store.getPlacement(source).page).toBe(2);
   });
 
-  it('isolates a policy’s cell edits from the strategy check and the eventual drop', () => {
+  it('exposes a read-only policy view without copying nested placement data', () => {
     const store = fullStore();
     const source = asNodeId('p');
     const destination = asNodeId('z2');
-    const cell = { col: 2, row: 1 };
-    const requestedColumn = (item: LayoutItem | undefined) =>
-      item?.placement?.cell as { col: number } | undefined;
-    const strategy = {
-      ...exactlyTwoStrategy,
-      canAccept: (items: LayoutItem[]) =>
-        requestedColumn(items.find(({ id }) => id === source))?.col === 2,
-    };
-    const engine = new DragEngine(store, { getStrategy: () => strategy });
-    engine.addDropTarget(
-      destination,
-      at(SQUARE, {
-        getDropIntent: () => ({ kind: 'cell', cell }),
-        acceptPolicy: ({ items }) => {
-          const trial = requestedColumn(items.find(({ id }) => id === source));
-          if (trial) trial.col = 0;
-          return undefined;
-        },
-      }),
-    );
-    engine.tryBegin(source);
-    engine.drop({ x: 50, y: 50 });
-
-    expect(cell).toEqual({ col: 2, row: 1 });
-    expect(store.getParentTruth(source)?.id).toBe(destination);
-    expect(store.getPlacement(source).cell).toEqual(cell);
-  });
-
-  it('isolates a rejecting policy’s edits to a pane’s preferred size', () => {
-    const store = fullStore();
-    const source = asNodeId('p');
-    store.setHints(source, { preferredSize: { w: 95, h: 85 } });
-    const engine = new DragEngine(store);
-    const policy = vi.fn(({ items }: AcceptContext) => {
-      const size = items.find(({ id }) => id === source)?.hints?.preferredSize;
-      if (size) size.w = 100;
+    const payload = { entries: [1, 2, 3] };
+    store.patchPlacement(source, { payload });
+    const stored = store.getPlacement(source).payload;
+    const policy = vi.fn((context: AcceptContext) => {
+      const item = context.items.find(({ id }) => id === source)!;
+      const typecheck = () => {
+        // @ts-expect-error The projected child list is read-only.
+        context.items.pop();
+        // @ts-expect-error Placement is read-only.
+        item.placement!.payload = [];
+        // @ts-expect-error Nested size hints are read-only.
+        item.hints!.preferredSize!.w = 100;
+        // @ts-expect-error Configuration is read-only.
+        context.options.accepts = false;
+      };
+      expect(typecheck).toBeTypeOf('function');
       return false;
     });
-    engine.addDropTarget(asNodeId('z2'), at(SQUARE, { acceptPolicy: policy }));
+    const engine = new DragEngine(store);
+    engine.addDropTarget(destination, at(SQUARE, { acceptPolicy: policy }));
     engine.tryBegin(source);
     engine.drop({ x: 50, y: 50 });
-
     expect(policy).toHaveBeenCalled();
-    expect(store.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 95, h: 85 });
+    expect(
+      policy.mock.lastCall?.[0].items.find(({ id }) => id === source)?.placement?.payload,
+    ).toBe(stored);
+    expect(engine.state()).toBeNull();
+    expect(store.getParentTruth(source)?.id).not.toBe(destination);
   });
 
   it('counts only surviving groups when a source branch auto-prunes', () => {
