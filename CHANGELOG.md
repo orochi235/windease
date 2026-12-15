@@ -57,6 +57,8 @@ section below.
 - Insert previews clear the source’s old grid cell, retain a survivor’s
   new page after a group dissolves, and avoid drawing a drop in a destination
   that will disappear.
+- Workspace seams track visible overflow, and keyboard focus stays aligned
+  with scrolled panes, nested frames, and open shadow roots.
 - Focus succession stays on the active page in assigned page layouts. A
   strategy can report visible children with optional `shownChildren`.
 - Workspace seams respect mounted roots, initial size limits, and live
