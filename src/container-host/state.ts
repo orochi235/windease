@@ -29,6 +29,7 @@ export interface HostState {
   readonly store: Store;
   readonly parentId: NodeId;
   readonly registry: StrategyRegistry;
+  readonly includeChild: ((node: Node) => boolean) | undefined;
   readonly listeners: Set<() => void>;
   readonly unsubs: Array<() => void>;
   readonly placementControls: Map<NodeId, { commit: PlacementCommit }>;
@@ -55,11 +56,13 @@ export function createHostState(
   parentId: NodeId,
   registry: StrategyRegistry,
   destroyed: boolean,
+  includeChild?: (node: Node) => boolean,
 ): HostState {
   return {
     store,
     parentId,
     registry,
+    includeChild,
     listeners: new Set(),
     unsubs: [],
     placementControls: new Map(),
@@ -108,7 +111,7 @@ export function visibleItems(
   children: readonly Node[] = getPublishedChildren(s.store, s.parentId),
 ): LayoutItem[] {
   return children
-    .filter((child) => child.lifecycle.state === 'visible')
+    .filter((child) => child.lifecycle.state === 'visible' && (s.includeChild?.(child) ?? true))
     .map((child) => childToLayoutItem(s.store, child, s.drag ?? undefined, s.natural));
 }
 
@@ -147,5 +150,6 @@ export function runStrategy(
     s.pointer ?? undefined,
     s.drag ?? undefined,
     s.registry.get(SPLIT_STRATEGY_ID),
+    s.includeChild,
   );
 }

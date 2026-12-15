@@ -111,9 +111,10 @@ export function hasLiveReveal(s: HostState, held: Affordance): boolean {
     return false;
   const strategy = s.registry.get(container.strategyId);
   if (!strategy) return false;
+  const children = s.store.getChildrenTruth(s.parentId);
   const { items, hidden } = projectLayoutChildren(
     s.store,
-    s.store.getChildrenTruth(s.parentId),
+    s.includeChild ? children.filter(s.includeChild) : children,
     s.natural,
     s.drag ?? undefined,
   );
@@ -186,6 +187,7 @@ export function dispatchAffordance(
     s.parentId,
     s.natural,
     s.drag ?? undefined,
+    s.includeChild,
   );
   const options = (container.config ?? {}) as Record<string, unknown>;
   const current = currentState(s, strategy, items, options);

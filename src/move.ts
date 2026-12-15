@@ -22,6 +22,8 @@ export interface MoveAcceptance {
   naturalSizeOf?: DropWorld['naturalSizeOf'];
   /** Resolve the owner of a controlled child order. */
   orderControlFor?: (parentId: NodeId) => ChildOrderCommit | undefined;
+  /** Whether a keyboard move may replace the host's declared sibling order. */
+  allowsSiblingReorder?: (parentId: NodeId) => boolean;
 }
 
 /** Input to `resolveMove`: the node to move, the direction, and the geometry
@@ -47,6 +49,7 @@ export function resolveMove({
   strategies,
   acceptPolicyFor,
   naturalSizeOf,
+  allowsSiblingReorder,
 }: ResolveMoveInput): MovePlan | null {
   if (store.getNodeTruth(from)?.membership === undefined || store.isLocked(from, 'move'))
     return null;
@@ -78,7 +81,9 @@ export function resolveMove({
   if (parentId === fromParentId) {
     // `reorderInParent` would throw on this; resolved here so the key is inert
     // rather than noisy, like every other refusal above.
-    if (store.isLocked(parentId, 'arrange')) return null;
+    if (store.isLocked(parentId, 'arrange') || allowsSiblingReorder?.(parentId) === false) {
+      return null;
+    }
     const fromIndex = order.indexOf(from);
     if (fromIndex < 0 || fromIndex === at) return null;
     const step = at > fromIndex ? 1 : -1;

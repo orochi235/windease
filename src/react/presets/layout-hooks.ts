@@ -4,6 +4,7 @@ import type { Node, NodeId, PlacementCommit } from '../../index.js';
 import { previousOrderOfReorder, reorderWasRaise } from '../../store/events.js';
 import { useNodeSelector } from '../hooks.js';
 import { type LayoutInfo, useLayoutContext } from '../LayoutContext.js';
+import type { ChildRegistryAPI } from '../ParentContext.js';
 import { useStore } from '../Provider.js';
 import type { PresetShellProps } from './shell/types.js';
 
@@ -21,6 +22,7 @@ export function usePresetFlowLayout(
   id: NodeId,
   isFlow: boolean,
   children: readonly Node[],
+  registry: ChildRegistryAPI,
   declaresSort = false,
 ): Pick<LayoutInfo, 'flowOrder' | 'flowDepth'> {
   const store = useStore();
@@ -29,7 +31,11 @@ export function usePresetFlowLayout(
   const managesOrder =
     isFlow &&
     (declaresSort ||
-      children.some((child) => child.order !== undefined) ||
+      children.some(
+        (child) =>
+          registry.entry(child.id)?.order !== undefined ||
+          typeof child.membership?.placement?.pinned === 'number',
+      ) ||
       readReorderConfig(config) !== undefined ||
       raises);
   const held = useRef<{ parent: NodeId; order: readonly NodeId[] } | null>(null);
@@ -37,15 +43,38 @@ export function usePresetFlowLayout(
     if (!isFlow || !raises) return;
     const offReorder = store.events.on('node.reordered', (event) => {
       if (event.parentId !== id) return;
-      if (!reorderWasRaise(event)) {
-        held.current = null;
+      if (reorderWasRaise(event)) {
+        const previous = previousOrderOfReorder(event);
+        if (previous && held.current === null) held.current = { parent: id, order: previous };
         return;
       }
-      const previous = previousOrderOfReorder(event);
-      if (previous && held.current === null) held.current = { parent: id, order: previous };
+      if (held.current) {
+        const current = store.getNodeTruth(id)?.container?.childOrder ?? [];
+        const order = held.current.order.filter((child) => child !== event.id);
+        const forward = event.toIndex > event.fromIndex;
+        const siblings = forward
+          ? current.slice(0, event.toIndex).reverse()
+          : current.slice(event.toIndex + 1);
+        const anchor = siblings.find((child) => order.includes(child));
+        const at =
+          anchor === undefined
+            ? forward
+              ? order.length
+              : 0
+            : order.indexOf(anchor) + Number(forward);
+        order.splice(at, 0, event.id);
+        held.current = { parent: id, order };
+      }
     });
-    const offMove = store.events.on('node.moved', ({ fromParentId, toParentId }) => {
-      if (id === fromParentId || id === toParentId) held.current = null;
+    const offMove = store.events.on('node.moved', (event) => {
+      if (!held.current || (id !== event.fromParentId && id !== event.toParentId)) return;
+      const visual = held.current.order.filter((child) => child !== event.id);
+      if (id === event.toParentId) {
+        const current = store.getNodeTruth(id)?.container?.childOrder ?? [];
+        const anchor = current.slice(event.toIndex + 1).find((child) => visual.includes(child));
+        visual.splice(anchor === undefined ? visual.length : visual.indexOf(anchor), 0, event.id);
+      }
+      held.current = { parent: id, order: visual };
     });
     return () => {
       offReorder();
@@ -61,6 +90,21 @@ export function usePresetFlowLayout(
     for (const child of saved ?? []) if (rank.has(child)) flowOrder.set(child, flowOrder.size);
     for (const child of rank.keys())
       if (!flowOrder.has(child)) flowOrder.set(child, flowOrder.size);
+    const pins = new Map<number, NodeId>();
+    for (const child of children) {
+      const pin = child.membership?.placement?.pinned;
+      if (typeof pin === 'number') pins.set(pin, child.id);
+    }
+    if (pins.size > 0) {
+      const pinned = new Set(pins.values());
+      const flexible = [...flowOrder.keys()].filter((child) => !pinned.has(child));
+      flowOrder.clear();
+      let next = 0;
+      for (let slot = 0; slot < children.length; slot++) {
+        const child = pins.get(slot) ?? flexible[next++];
+        if (child !== undefined) flowOrder.set(child, slot);
+      }
+    }
     return { flowOrder, ...(raises ? { flowDepth: rank } : {}) };
   }, [children, id, managesOrder, raises]);
 }

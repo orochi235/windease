@@ -132,6 +132,8 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
           draggable: false as const,
         }),
     'data-windease-drag-handle': nodeId,
-    ...(holds ? { ref: retainGripTouchGuard, 'data-windease-touch-scroll': 'hold' } : {}),
+    ...(holds && !locked
+      ? { ref: retainGripTouchGuard, 'data-windease-touch-scroll': 'hold' }
+      : {}),
   };
 }

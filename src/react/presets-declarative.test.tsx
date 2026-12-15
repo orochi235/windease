@@ -5,14 +5,18 @@ import {
   asNodeId,
   createNode,
   desktopStrategy,
+  type GeometrySource,
   graft,
   gridStrategy,
   Store,
   serialize,
   stripStrategy,
 } from '../index.js';
+import { DragProvider } from './dnd/DragProvider.js';
+import { GeometryProvider, useGeometrySource } from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
 import { Context, Provider } from './Provider.js';
+import { dropBag } from './presets/drop-bag.js';
 import { Panel, Zone } from './presets/index.js';
 import { usePresetReconciler } from './presets/reconcile.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -20,6 +24,190 @@ import { StrategyRegistryProvider } from './strategies.js';
 afterEach(cleanup);
 
 describe('declarative presets', () => {
+  it('positions flow children from committed order props and pinned slots', () => {
+    const store = new Store();
+    const root = asNodeId('flow-slots');
+    const view = (order?: number, pinned?: number) => (
+      <Provider store={store}>
+        <Zone id={root} hints={{ render: 'flow' }}>
+          <Panel id={asNodeId('a')} data-testid="a" />
+          <Panel
+            id={asNodeId('b')}
+            data-testid="b"
+            {...(order === undefined ? {} : { order })}
+            {...(pinned === undefined ? {} : { pinned })}
+          />
+        </Zone>
+      </Provider>
+    );
+    const { getByTestId, rerender } = render(view());
+    const slots = () => ['a', 'b'].map((id) => getByTestId(id).style.order);
+    expect(slots()).toEqual(['', '']);
+    rerender(view(-1));
+    expect(slots()).toEqual(['1', '0']);
+    rerender(view(undefined));
+    expect(slots()).toEqual(['', '']);
+    rerender(view(undefined, 0));
+    expect(slots()).toEqual(['1', '0']);
+  });
+
+  it('preserves unrelated flow slots when one raised group pane reorders or leaves', () => {
+    const store = new Store();
+    const root = asNodeId('flow-slots');
+    const target = asNodeId('destination');
+    const ids = ['a', 'b', 'c', 'd'].map(asNodeId);
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <Zone id={root} hints={{ render: 'flow' }} config={{ raise: 'focus' }}>
+          {ids.map((id) => (
+            <Panel key={id} id={id} data-testid={id} />
+          ))}
+        </Zone>
+        <Zone id={target} strategyId="strip" />
+      </Provider>,
+    );
+    act(() => {
+      store.focusNode(asNodeId('a'));
+      store.flushNow();
+    });
+    act(() => {
+      store.reorderInParent(asNodeId('c'), 0);
+      store.flushNow();
+    });
+    expect(ids.map((id) => getByTestId(id).style.order)).toEqual(['0', '2', '1', '3']);
+    act(() => {
+      store.moveNode(asNodeId('c'), target);
+      store.flushNow();
+    });
+    expect(['a', 'b', 'd'].map((id) => getByTestId(id).style.order)).toEqual(['0', '1', '2']);
+  });
+
+  it('rejects a reserved placement prop before promoting a mounted Panel', () => {
+    const store = new Store();
+    const panel = asNodeId('panel');
+    const promoted = vi.fn();
+    store.events.on('container.added', ({ id }) => {
+      if (id === panel) promoted();
+    });
+    const view = (promote: boolean) => (
+      <Provider store={store}>
+        <Zone strategyId="strip">
+          <Panel
+            id={panel}
+            {...(promote ? { container: { strategyId: 'strip' }, placement: { pinned: 0 } } : {})}
+          />
+        </Zone>
+      </Provider>
+    );
+    const { rerender } = render(view(false));
+    expect(() => rerender(view(true))).toThrow(/cannot set "pinned"/);
+    expect(promoted).not.toHaveBeenCalled();
+  });
+
+  it('renders store-owned panes in a recursive Panel when its renderer is supplied', () => {
+    const store = new Store();
+    const parent = asNodeId('tray');
+    const pane = asNodeId('imperative');
+    const { getByTestId, queryByTestId, rerender } = render(
+      <Provider store={store}>
+        <Zone strategyId="strip">
+          <Panel id={parent} container={{ strategyId: 'strip' }} hints={{ render: 'flow' }} />
+        </Zone>
+      </Provider>,
+    );
+    act(() => {
+      store.registerNode(createNode({ id: pane, parentId: parent }));
+      store.showNode(pane);
+    });
+    expect(queryByTestId(pane)).toBeNull();
+    rerender(
+      <Provider store={store}>
+        <Zone strategyId="strip">
+          <Panel
+            id={parent}
+            container={{ strategyId: 'strip' }}
+            hints={{ render: 'flow' }}
+            renderImperative={(node) => <span data-testid={node.id} />}
+          />
+        </Zone>
+      </Provider>,
+    );
+    expect(getByTestId(pane).closest('[data-node]')?.getAttribute('data-node')).toBe(pane);
+  });
+
+  it('does not use a placed grid’s cell probe while its Panel draws in flow', () => {
+    const cellAt = vi.fn();
+    expect(dropBag({}, { mode: 'flow', cellAt })?.cellAt).toBeUndefined();
+    expect(dropBag({}, { mode: 'placed', cellAt })?.cellAt).toBe(cellAt);
+  });
+
+  it('conceals a destroyed preset still declared visible in JSX', () => {
+    const store = new Store();
+    const root = asNodeId('destroyed-zone');
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <Zone id={root} strategyId="strip" hidden={false} data-testid="root" />
+      </Provider>,
+    );
+    act(() => {
+      store.getNodeTruth(root)?.lifecycle.send('destroy');
+      store.flushNow();
+    });
+    expect(getByTestId('root').getAttribute('data-node')).toBeNull();
+    expect(getByTestId('root').style.display).toBe('none');
+    expect(store.getNodeTruth(root)?.lifecycle.state).toBe('destroyed');
+  });
+
+  it('lets a swipe scroll a draggable pane locked by its parent', () => {
+    const store = new Store();
+    const root = asNodeId('lock-root');
+    const pane = asNodeId('locked-drag');
+    const view = (dragOut: boolean) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <DragProvider>
+            <Zone id={root} strategyId="strip" lock={{ dragOut }}>
+              <Panel id={pane} draggable data-testid={pane} />
+            </Zone>
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { getByTestId, rerender } = render(view(true));
+    expect(getByTestId(pane).style.touchAction).not.toBe('none');
+    rerender(view(false));
+    expect(getByTestId(pane).style.touchAction).toBe('none');
+  });
+
+  it('omits a moved JSX pane from the destination’s focus geometry', async () => {
+    const store = new Store();
+    const source = asNodeId('source');
+    const target = asNodeId('target');
+    const child = asNodeId('local-child');
+    let geometry!: GeometrySource;
+    function Capture() {
+      geometry = useGeometrySource();
+      return null;
+    }
+    render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <Capture />
+            <Zone id={source} strategyId="strip" viewport={{ w: 200, h: 100 }}>
+              <Panel id={child} />
+            </Zone>
+            <Zone id={target} strategyId="strip" viewport={{ w: 200, h: 100 }} />
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    await waitFor(() => expect(geometry.rectOf(child)).not.toBeNull());
+    await act(async () => store.moveNode(child, target));
+    expect(store.getNodeTruth(child)?.membership?.parentId).toBe(target);
+    expect(geometry.rectOf(child)).toBeNull();
+  });
+
   it.each(['Panel', 'Zone'])(
     'retries a pending %s pin against its current parent on unlock',
     async (preset) => {

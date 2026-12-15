@@ -15,6 +15,8 @@ export interface GeometryRegistry {
   subscribe(fn: () => void): () => void;
   registerFlowMeasurement(measure: () => void): () => void;
   refreshFlowGeometry(): void;
+  registerSiblingReorder(id: NodeId, allowed: boolean): () => void;
+  allowsSiblingReorder(id: NodeId): boolean;
 }
 
 const GeometryContext = createContext<GeometryRegistry | null>(null);
@@ -53,6 +55,7 @@ function createRegistry(): GeometryRegistry {
   const unplaced = new Map<NodeId, readonly NodeId[]>();
   const subscribers = new Set<() => void>();
   const flowMeasurements = new Set<() => void>();
+  const siblingReorders = new Map<NodeId, { allowed: boolean }>();
   let published = '';
   return {
     rects,
@@ -75,6 +78,16 @@ function createRegistry(): GeometryRegistry {
     registerFlowMeasurement(measure) {
       flowMeasurements.add(measure);
       return () => flowMeasurements.delete(measure);
+    },
+    registerSiblingReorder(id, allowed) {
+      const binding = { allowed };
+      siblingReorders.set(id, binding);
+      return () => {
+        if (siblingReorders.get(id) === binding) siblingReorders.delete(id);
+      };
+    },
+    allowsSiblingReorder(id) {
+      return siblingReorders.get(id)?.allowed ?? true;
     },
     refreshFlowGeometry() {
       // Effects attach deepest-first. A descendant composing against its

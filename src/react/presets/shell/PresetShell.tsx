@@ -4,7 +4,6 @@ import {
   useCallback,
   useContext,
   useLayoutEffect,
-  useReducer,
   useRef,
 } from 'react';
 import { preserveStoreOrder } from '../../../child-sort.js';
@@ -16,6 +15,7 @@ import { useDropIntentTarget } from '../../dnd/useDropIntentTarget.js';
 import { useReorderSources } from '../../dnd/useReorderSources.js';
 import { useFocusBinding } from '../../focus/FocusProvider.js';
 import { useFlowGeometry } from '../../focus/useFlowGeometry.js';
+import { useGeometryRegistry } from '../../focus/useGeometrySource.js';
 import { useFocusedNode, useNodeSelector } from '../../hooks.js';
 import {
   type LayoutInfo,
@@ -25,12 +25,7 @@ import {
   useLayoutForSelf,
 } from '../../LayoutContext.js';
 import { MeasuredContent } from '../../measure.js';
-import {
-  ChildRegistryContext,
-  ParentScope,
-  useChildRegistry,
-  useParentId,
-} from '../../ParentContext.js';
+import { ChildRegistryContext, ParentScope, useParentId } from '../../ParentContext.js';
 import { useStore } from '../../Provider.js';
 import { useForceRerenderOnLockChange } from '../reconcile.js';
 import { AbsoluteWrapper } from './AbsoluteWrapper.js';
@@ -52,6 +47,7 @@ export function compose(...parts: Array<string | undefined>): string {
 export function PresetShell({
   kind,
   id,
+  registry,
   initialParentId,
   children,
   className,
@@ -80,6 +76,15 @@ export function PresetShell({
   const ownContainer = useNodeSelector(id, (node) => node.container);
   const ownAxis = (ownContainer?.config as { axis?: 'x' | 'y' } | undefined)?.axis;
   const dropCfg = readDropConfig(ownContainer?.config);
+  const geometryRegistry = useGeometryRegistry();
+  const userArranged =
+    readReorderConfig(ownContainer?.config) !== undefined ||
+    readRaiseConfig(ownContainer?.config) !== undefined;
+  const allowsSiblingReorder = sort === preserveStoreOrder || (sort === undefined && userArranged);
+  const isFlowContainer = ownContainer !== undefined && !drop?.hostsLayout;
+  useLayoutEffect(() => {
+    if (isFlowContainer) return geometryRegistry?.registerSiblingReorder(id, allowsSiblingReorder);
+  }, [id, isFlowContainer, allowsSiblingReorder, geometryRegistry]);
   useDropIntentTarget(id, wrapperRef, {
     enabled: acceptsDrops === true && ownContainer !== undefined,
     ...(ownAxis === 'x' || ownAxis === 'y' ? { axis: ownAxis } : {}),
@@ -100,8 +105,6 @@ export function PresetShell({
     readBaseLayout: drop?.readBaseLayout,
     ...(drop?.edgeScroll ? { edgeScroll: drop.edgeScroll } : {}),
   });
-  const [, onChildOrder] = useReducer((revision: number) => revision + 1, 0);
-  const registry = useChildRegistry(onChildOrder);
   // Start this render's order observations; memoized children keep their entries.
   registry.reset();
 
@@ -145,7 +148,7 @@ export function PresetShell({
     if (lifecycle !== undefined || store.getNodeTruth(id)) wasRegistered.current = true;
   }, [id, lifecycle, store]);
   const removed = wasRegistered.current && lifecycle === undefined && !store.getNodeTruth(id);
-  const hidden = removed || lifecycle === 'hidden';
+  const hidden = removed || lifecycle === 'hidden' || lifecycle === 'destroyed';
   const isPreviewSource = parentLayout.previewSourceId === id;
   const armedByParent = useContext(BuryArmContext);
   const publishedParentId = useNodeSelector(id, (node) => node.membership?.parentId ?? null);
@@ -191,9 +194,6 @@ export function PresetShell({
       .map((e) => ({ id: e.id, order: e.order }));
     // A container whose children the user reorders or raises owns their
     // arrangement, so declared JSX order would revert it on the next render.
-    const userArranged =
-      readReorderConfig(ownContainer?.config) !== undefined ||
-      readRaiseConfig(ownContainer?.config) !== undefined;
     const effectiveSort = sort ?? (userArranged ? preserveStoreOrder : undefined);
     reconcileChildOrder(store, id, observed, effectiveSort ? { sort: effectiveSort } : undefined);
   });
@@ -251,7 +251,8 @@ export function PresetShell({
         };
   const orderedStyle = frameOwnsBox ? style : flowStyle(style);
   const shellStyle = concealed && !boxed ? { ...orderedStyle, display: 'none' } : orderedStyle;
-  const gripStyle = grip ? { ...shellStyle, touchAction: 'none' as const } : shellStyle;
+  const gripStyle =
+    grip?.draggable === false ? { ...shellStyle, touchAction: 'none' as const } : shellStyle;
   const frameStyle = frameOwnsBox ? flowStyle(frame.style) : frame?.style;
 
   const inner = (

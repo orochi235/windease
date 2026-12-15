@@ -116,6 +116,15 @@ section below.
 - Declarative panels update their drop-policy kind and promote to containers
   on commit. Flow Zones honor pan and fit, and overflowing Zones let their
   scrolling wrapper reach the extra panes.
+- Flow presets use the current declared order and pinned slots. Reorders and
+  arrivals preserve unrelated panes' slots after a focus raise. Sibling
+  Shift-arrow rearrangement leaves JSX-owned flow order alone.
+- Container Panels can render store-owned panes with `renderImperative`.
+  Preset focus and drop previews skip panes without local chrome. Destroyed
+  presets are concealed, and locked drag grips leave touch scrolling available.
+- Duplicate root renderers keep their child focus geometry with the active root.
+- The duel board keeps a card name and set's printed identity consistent across
+  copies.
 - Focus raises in CSS-flow presets change paint depth without moving the
   panes to different CSS slots.
 - Restoring a zoomed desktop window returns it to the cascade and gives its

@@ -16,6 +16,7 @@ import type {
   LayoutEvent,
   LayoutPreview,
   MutateOptions,
+  Node,
   NodeId,
   PlacedRect,
   PlacementCommit,
@@ -191,6 +192,7 @@ export function useDropContainerLayout(
   pointer?: boolean,
   enabled = true,
   pointerRef = viewportRef,
+  includeChild?: (node: Node) => boolean,
 ): {
   layout: ContainerLayout;
   readBaseLayout: () => HostLayout | undefined;
@@ -204,8 +206,13 @@ export function useDropContainerLayout(
 
   const host = useMemo(
     () =>
-      enabled && registry ? new ContainerHost(store, parentId, registry, { detached: true }) : null,
-    [enabled, store, parentId, registry],
+      enabled && registry
+        ? new ContainerHost(store, parentId, registry, {
+            detached: true,
+            ...(includeChild ? { includeChild } : {}),
+          })
+        : null,
+    [enabled, store, parentId, registry, includeChild],
   );
   useEffect(() => {
     if (!host) return;
