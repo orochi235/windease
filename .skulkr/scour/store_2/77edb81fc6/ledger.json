@@ -11,8 +11,7 @@
   "src/store/move/transit.ts",
   "src/store/options.ts",
   "src/store/patches.ts",
-  "src/store/pins.ts",
-  "src/store/reads.ts"
+  "src/store/pins.ts"
  ],
  "occasions": [
   {
@@ -506,6 +505,10 @@
     "sightings": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "store_3",
+    "id": "D86"
    }
   },
   {
@@ -3319,7 +3322,7 @@
   "lines": 2244
  },
  "lines": 1509,
- "reviewAt": "a133cdaaa9ca19a86970cf551761344e15de2250",
+ "reviewAt": "6dd12eba4b7ffdbb4523bee70a92f6b0b57e200d",
  "fixMoves": [
   {
    "run": 40,
@@ -3382,6 +3385,13 @@
    "after": 14,
    "from": "7e0ebad1688fa22b6a06213c5eaf94c501ba7c55",
    "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "changed": true
+  },
+  {
+   "run": 219,
+   "after": 19,
+   "from": "a133cdaaa9ca19a86970cf551761344e15de2250",
+   "to": "6dd12eba4b7ffdbb4523bee70a92f6b0b57e200d",
    "changed": true
   }
  ],
