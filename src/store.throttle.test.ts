@@ -849,7 +849,10 @@ describe('Store publication invariants', () => {
   it('holds a new child while its parent waits on a structural group', () => {
     const clock = new FakeClock();
     const store = new Store({ throttle: { notifyMs: 10, dwell: { lifecycle: 100 } }, clock });
-    const [root, leading, pinned, added] = ['root', 'leading', 'pinned', 'added'].map(nid);
+    const root = nid('root');
+    const leading = nid('leading');
+    const pinned = nid('pinned');
+    const added = nid('added');
     store.registerNode(zone(root));
     store.setAllowsPinning(root, true);
     store.registerNode(panel(leading, root));
