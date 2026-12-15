@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { HistoryController } from './history.js';
@@ -314,6 +314,31 @@ describe('ContainerHost land', () => {
     expect(store.getNode(asNodeId('stray'))?.membership?.placement.page).toBe(1);
     expect(shown(h)).toEqual(['b', 'stray']);
     h.destroy();
+  });
+
+  it('still settles other hosts when a landing hook throws', () => {
+    const store = build();
+    const moving = asNodeId('stray');
+    const broken: LayoutStrategy = {
+      name: 'broken',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      land() {
+        throw new Error('bad landing');
+      },
+    };
+    const first = new ContainerHost(store, DESK, new Map([['page', broken as never]]));
+    const second = host(store);
+    second.command({ type: 'page', to: 1 });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      store.moveNode(moving, DESK);
+      expect(error).toHaveBeenCalled();
+      expect(store.getPlacement(moving).page).toBe(1);
+    } finally {
+      error.mockRestore();
+      second.destroy();
+      first.destroy();
+    }
   });
 
   it.each(['single', 'batch'] as const)(

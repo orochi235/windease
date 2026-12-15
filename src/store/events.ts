@@ -163,31 +163,31 @@ export function reorderWasRaise(event: Reordered): boolean {
   return reorderContext.get(event)?.raised ?? false;
 }
 
-type MovesSettled = (parentId: NodeId, ids: NodeId[]) => void;
-const arrivals = new WeakMap<TypedEmitter<StoreEvents>, Set<MovesSettled>>();
+type MoveCompletionEvents = {
+  settled: { parentId: NodeId; ids: readonly NodeId[] };
+};
+const arrivals = new WeakMap<TypedEmitter<StoreEvents>, TypedEmitter<MoveCompletionEvents>>();
 
 /** @internal Observe completed arrivals independently of mutable transit machines. */
 export function onMovesSettled(
   events: TypedEmitter<StoreEvents>,
-  listen: MovesSettled,
+  listen: (parentId: NodeId, ids: NodeId[]) => void,
 ): () => void {
-  let listeners = arrivals.get(events);
-  if (!listeners) {
-    listeners = new Set();
-    arrivals.set(events, listeners);
+  let completions = arrivals.get(events);
+  if (!completions) {
+    completions = new TypedEmitter<MoveCompletionEvents>();
+    arrivals.set(events, completions);
   }
-  listeners.add(listen);
-  return () => listeners.delete(listen);
+  return completions.on('settled', ({ parentId, ids }) => listen(parentId, [...ids]));
 }
 
 export function reportMovesSettled(c: StoreCore, parentId: NodeId, ids: NodeId[]): void {
-  const listeners = arrivals.get(c.store.events);
-  if (!listeners?.size || ids.length === 0) return;
+  const completions = arrivals.get(c.store.events);
+  if (!completions || ids.length === 0) return;
   const residents = ids.filter((id) => c.nodes.get(id)?.membership?.parentId === parentId);
-  if (residents.length === 0) return;
-  runStoreCallback(c, () => {
-    for (const listen of [...listeners]) listen(parentId, [...residents]);
-  });
+  if (residents.length > 0) {
+    runStoreCallback(c, () => completions.emit('settled', { parentId, ids: residents }));
+  }
 }
 
 /** Track synchronous observer activity without changing the emitter's public interface. */
