@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react';
+import { shownChildren } from '../focus/strategy-visibility.js';
 import { cancelOnEscape, watchRelease } from '../gesture-dom.js';
 import {
   type Affordance,
@@ -35,12 +36,18 @@ export interface RevealHandleProps {
 }
 
 function focusRevealed(store: Store, id: NodeId): boolean {
-  if (store.getNodeTruth(id)?.lifecycle.state !== 'visible') return false;
+  const node = store.getNodeTruth(id);
+  if (node?.lifecycle.state !== 'visible') return false;
   if (store.canFocus(id)) {
     store.focusNode(id);
     return true;
   }
-  return store.getChildrenTruth(id).some((child) => focusRevealed(store, child.id));
+  const shown = shownChildren(store, node);
+  return store
+    .getChildrenTruth(id)
+    .some(
+      (child) => (shown === undefined || shown.has(child.id)) && focusRevealed(store, child.id),
+    );
 }
 
 /**

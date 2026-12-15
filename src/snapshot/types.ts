@@ -34,8 +34,8 @@ export interface SerializedNode {
 }
 
 /**
- * A whole store, or one subtree, as JSON. `version` is checked on read and a
- * mismatch throws rather than being migrated silently.
+ * A whole store, or one subtree, as JSON. Versions 2 through 4 migrate to 5 on
+ * read. A missing or unsupported version throws.
  * @group Snapshots
  */
 export interface SerializedStore {

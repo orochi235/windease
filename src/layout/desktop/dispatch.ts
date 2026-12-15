@@ -19,7 +19,7 @@ import {
   DESKTOP_RESIZE_PREFIX,
   type DesktopConfig,
 } from './config.js';
-import type { desktopGeometry } from './layout.js';
+import { type desktopGeometry, dragAxes } from './layout.js';
 import { clampWindow, type Point, placeWindows } from './place.js';
 import { EDGES, type Edge, edgeRange, resizeEdges, sidesOf } from './resize.js';
 
@@ -71,14 +71,22 @@ function withCascadeHolds(
   patch: Record<string, unknown>,
 ): PlacementProposal[] {
   const move = { id: asNodeId(item.id), patch };
-  if (itemWant(item) || typeof patch.x !== 'number' || typeof patch.y !== 'number') return [move];
+  if (itemWant(item) && itemWant(withPlacement(item, patch))) return [move];
   const holds = holdCascade(
     ctx,
     shown,
     shown.map(({ item }) => asNodeId(item.id)),
     move,
   );
-  return [move, ...Array.from(holds, ([id, hold]) => ({ id, patch: { ...hold } }))];
+  const own = holds.get(move.id);
+  holds.delete(move.id);
+  const proposals = [
+    own ? { ...move, patch: { ...patch, ...own } } : move,
+    ...Array.from(holds, ([id, hold]) => ({ id, patch: { ...hold } })),
+  ];
+  return ctx.event.affordanceId.startsWith(DESKTOP_RESIZE_PREFIX) && (own || holds.size > 0)
+    ? Object.assign(proposals, { [APPLY_ATOMIC_PLACEMENT]: (write: () => void) => write() })
+    : proposals;
 }
 
 /** Moves one or two sides of a window within {@link edgeRange}, writing
@@ -180,12 +188,25 @@ export function dispatchDesktop(
       const direction = front === window ? -1 : 1;
       const target = direction < 0 ? back : front;
       const order = parent.childOrder;
-      let index = order.indexOf(asNodeId(target.id));
-      while (index >= 0 && index < order.length && store.getPinnedIndex(order[index]!) !== null) {
+      const visibleWindows = new Set(windows.map(({ id }) => id));
+      const windowOrder = order.filter((child) => visibleWindows.has(child));
+      const windowSlots = new Map(windowOrder.map((child, index) => [child, index]));
+      const pinnedWindowSlot = (child: NodeId) =>
+        store.getPinnedIndex(child) === null ? null : (windowSlots.get(child) ?? null);
+      let index = windowOrder.indexOf(asNodeId(target.id));
+      while (
+        index >= 0 &&
+        index < windowOrder.length &&
+        pinnedWindowSlot(windowOrder[index]!) !== null
+      ) {
         index += direction;
       }
-      if (index >= 0 && index < order.length) {
-        const next = placeRespectingPins(order, id, index, (child) => store.getPinnedIndex(child));
+      if (index >= 0 && index < windowOrder.length) {
+        const nextWindows = placeRespectingPins(windowOrder, id, index, pinnedWindowSlot);
+        const next = order.map((child) => {
+          const slot = windowSlots.get(child);
+          return slot === undefined ? child : nextWindows[slot]!;
+        });
         if (next.every((child, i) => child === order[i])) return;
         const held = holdCascade(ctx, shown, next);
         const reorder = (write: () => void) => {
@@ -195,13 +216,7 @@ export function dispatchDesktop(
             store.getPinnedIndex(id) !== null
           )
             return;
-          const placement = store.getNodeTruth(id)?.membership?.placement;
-          store.reorderInParent(id, index, {
-            force: true,
-            ...(placement && 'cell' in placement
-              ? { arrivalPlacement: { cell: placement.cell } }
-              : {}),
-          });
+          store.setChildOrder(ctx.parentId, next);
           write();
         };
         if (held.size > 0) {
@@ -237,21 +252,25 @@ export function dispatchDesktop(
     trace('layout', `desktop: ${id} drag refused (lock.move)`);
     return;
   }
-  const delta = dragDelta(`desktop: ${id}`, event.payload);
-  const dx = affordance.kind === 'drag-y' ? 0 : delta.dx;
-  const dy = affordance.kind === 'drag-x' ? 0 : delta.dy;
-  if (dx === 0 && dy === 0) return;
   const shown = windows.find((window) => window.item.id === id);
   if (!shown) return;
   const { item, rect } = shown;
+  const cfg = ctx.options as DesktopConfig;
+  const axes = dragAxes(item, cfg);
+  if (!axes) return;
+  const movesX = axes !== 'y' && affordance.kind !== 'drag-y';
+  const movesY = axes !== 'x' && affordance.kind !== 'drag-x';
+  const delta = dragDelta(`desktop: ${id}`, event.payload);
+  const dx = movesX ? delta.dx : 0;
+  const dy = movesY ? delta.dy : 0;
+  if (dx === 0 && dy === 0) return;
   // Use current placement while publication is pending, including cascade and clamp.
   let next = { x: rect.x + dx, y: rect.y + dy };
-  const cfg = ctx.options as DesktopConfig;
   const point = event.payload.point;
   const pointer = point
     ? {
-        ...(affordance.kind !== 'drag-y' ? { x: { point: point.x, start: point.x - dx } } : {}),
-        ...(affordance.kind !== 'drag-x' ? { y: { point: point.y, start: point.y - dy } } : {}),
+        ...(movesX ? { x: { point: point.x, start: point.x - dx } } : {}),
+        ...(movesY ? { y: { point: point.y, start: point.y - dy } } : {}),
       }
     : undefined;
   const handleSize = cfg.handleSize ?? DEFAULT_HANDLE_SIZE;
@@ -277,7 +296,7 @@ export function dispatchDesktop(
   const wanted = itemWant(item);
   return withCascadeHolds(ctx, windows, item, {
     ...unzoom?.patch,
-    ...(!wanted || affordance.kind !== 'drag-y' ? { x: next.x } : {}),
-    ...(!wanted || affordance.kind !== 'drag-x' ? { y: next.y } : {}),
+    ...(!wanted || movesX ? { x: next.x } : {}),
+    ...(!wanted || movesY ? { y: next.y } : {}),
   });
 }

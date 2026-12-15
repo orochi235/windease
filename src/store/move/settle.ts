@@ -189,7 +189,9 @@ export function fallback(
   const container = c.nodes.get(parentId)?.container;
   if (!container || configKey(container.config, 'activeId') !== id) return;
   const visible = new Set(
-    container.childOrder.filter((cid) => c.nodes.get(cid)?.lifecycle.state === 'visible'),
+    container.childOrder.filter(
+      (cid) => !c.focusDepartures.includes(cid) && c.nodes.get(cid)?.lifecycle.state === 'visible',
+    ),
   );
   const selection = stackFallback(container.config, id, siblings, visible);
   if (!selection) return;

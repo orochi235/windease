@@ -124,12 +124,19 @@ section below.
   announcements use the destination’s settled tab and page.
 - Direct lifecycle destruction updates throttled Store views. Transit
   snapshots taken during a move contain a consistent parent and child order.
+- Throttled Stores capture their policy at construction and measure dwell
+  against a clock that keeps running through wall-clock corrections.
 - Workspace seams respect mounted roots, initial size limits, and live
   resize locks when releasing an armed hide. Geometry uses the CSS rotate
   longhand and measures ordinary inline elements at their laid-out size.
 - Focus succession skips unplaced grid panes and collapsed strip rails.
   Keyboard navigation honors CSS flow and pending visibility changes.
   Move announcements skip round trips and count newly placed siblings.
+- Raising a cascading Desktop pane keeps existing window positions.
+  Workspace seams resize scaled roots in layout units. Overlapping reveal
+  handles keep a pointer target, and keyboard reveal focuses the active tab.
+- Grid previews and drops share the same pin and hidden-gap rules. Gesture
+  delivery drops stale previews and preserves equivalent reentrant offers.
 - Strict splits validate each pane's constraints against its actual slot and
   recheck after transaction-begin listeners run.
 - Nested lifecycle transitions update the Store within the transaction that
@@ -146,6 +153,10 @@ section below.
 
 - Desktop windows sit above the icon layer's resize handles. Window
   `rect.z` starts at 2 or higher when the desktop passes through icon handles.
+- Desktop resizes preserve move-locked cascade positions. Title drags honor
+  current move permissions, and depth controls leave shelf icons in place.
+- Reentrant Store listeners preserve the live focus handoff and lifecycle event
+  order. A destroyed container rejects new child registrations.
 - DesktopConfig and FloatingConfig accept nested options for their wrapped strategies.
 - Dragging a floating tab into a tear-enabled stack with `onChildOrderChange`
   is refused because docking also restores the tab's size and placement.
@@ -338,6 +349,12 @@ section below.
 - Saved placements keep independent nested values. Indexed grafts keep the
   saved cell and lock, and legacy split snapshots retain direction, gutter
   spacing, and the translated slots of their pinned panes.
+- Snapshots copy nested data, keep stable tree order, and check focus before
+  replacing a store. Hydration also restores unlisted roots before their children.
+- Older snapshots retain vertical stacks, binary split capacity, and nested
+  split layouts whose saved state omitted hidden panes. Grafts preserve saved
+  IDs and respect the destination's pin rules. Standalone restores ignore
+  legacy parent-relative locks.
 
 ### Added
 

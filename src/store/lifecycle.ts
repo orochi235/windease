@@ -12,8 +12,8 @@ import { trace } from '../trace.js';
 import {
   assertStructuralChange,
   assertUnlocked,
+  holdPublication,
   isDescendantOf,
-  replaceContainer,
   requireNode,
   runStoreCallback,
   type StoreCore,
@@ -21,6 +21,7 @@ import {
 } from './core.js';
 import { adoptFocus, observeFocus, withFocusNotifications } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
+import { stageChildOrder } from './move/order.js';
 import { clampPins, coalesceParent, fallback, markPopulating, showArrival } from './move/settle.js';
 import {
   type BindingRehomeOptions,
@@ -59,6 +60,13 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
   if (node.membership) {
     const parent = c.nodes.get(node.membership.parentId);
     if (!parent) throw new NodeNotFoundError(node.membership.parentId);
+    if (parent.lifecycle.state === 'destroyed') {
+      throw new InvariantViolationError(
+        'register-destroyed-parent',
+        `cannot register node ${node.id} under destroyed parent ${parent.id}`,
+        { id: node.id, parentId: parent.id },
+      );
+    }
     if (!parent.container) {
       throw new InvariantViolationError(
         'parent-not-container',
@@ -230,7 +238,7 @@ function assertRehome(
 function unregisterNodeInner(c: StoreCore, id: NodeId, node: Node): void {
   c.focusDepartures.push(id);
   try {
-    unregisterSubtree(c, id, node);
+    holdPublication(c, () => unregisterSubtree(c, id, node));
   } finally {
     c.focusDepartures.pop();
   }
@@ -280,20 +288,20 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
   const node = c.nodes.get(id);
   if (!node) return;
   const { membership } = node;
+  let reportParent: (() => void) | undefined;
   if (membership) {
     const parent = c.nodes.get(membership.parentId);
     if (parent?.container) {
-      replaceContainer(c, parent.id, (cap) => ({
-        ...cap,
-        childOrder: cap.childOrder.filter((cid) => cid !== id),
-      }));
-      c.publisher.markDirty(parent.id, { bypass: true });
+      reportParent = stageChildOrder(
+        c,
+        parent.id,
+        parent.container.childOrder.filter((cid) => cid !== id),
+      );
     }
   } else {
     const idx = c.rootIds.indexOf(id);
     if (idx >= 0) c.rootIds.splice(idx, 1);
   }
-  forgetFocus(c, membership?.parentId, id);
   if (c.turning.delete(id)) trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
   if (c.focusedId === id) c.focusedId = null;
   // Release observers still read the departing node and its former membership.
@@ -301,6 +309,10 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
   c.lifecycleSubscriptions.get(id)?.();
   c.lifecycleSubscriptions.delete(id);
   c.nodes.delete(id);
+  const reportRemoval = c.publisher.stageDirty(id, { bypass: true });
+  if (membership) c.publisher.joinStructuralChanges([id, membership.parentId]);
+  c.publisher.markGlobalsDirty();
+  forgetFocus(c, membership?.parentId, id);
   if (node.focus?.state === 'focused') {
     const focus = node.focus;
     if (runStoreCallback(c, () => focus.send('blur'))) {
@@ -312,7 +324,6 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
       });
     }
   }
-  c.publisher.markDirty(id, { bypass: true });
-  if (membership) c.publisher.joinStructuralChanges([id, membership.parentId]);
-  c.publisher.markGlobalsDirty();
+  reportParent?.();
+  reportRemoval();
 }

@@ -13,7 +13,7 @@ const SIDE = asNodeId('side');
 const AUX = asNodeId('aux');
 
 /** A 600px row of side, editor and aux, with `hidden` already dragged shut. */
-function seed(hidden: string[], axis: 'x' | 'y' = 'x') {
+function seed(hidden: string[], axis: 'x' | 'y' = 'x', sideStack = false) {
   const store = new Store();
   store.registerNode(
     createNode({
@@ -34,6 +34,9 @@ function seed(hidden: string[], axis: 'x' | 'y' = 'x') {
         meta: { title: id === 'side' ? 'Explorer' : id },
         hints: { minSize: { w: 80, h: 80 } },
         ...(id === 'editor' ? {} : { placement: { size: { w: 150, h: 150 } } }),
+        ...(id === 'side' && sideStack
+          ? { container: { strategyId: 'stack', config: { activeId: 'second' } } }
+          : {}),
       }),
     );
     store.showNode(asNodeId(id));
@@ -317,6 +320,18 @@ describe('reveal handle — keyboard', () => {
     const { handle } = mount(store, 'side');
     fireEvent.keyDown(handle, { key });
     expect(stateOf(store, SIDE)).toBe('visible');
+  });
+
+  it('focuses the active tab when the revealed pane contains a stack', () => {
+    const store = seed(['side'], 'x', true);
+    for (const name of ['first', 'second']) {
+      const id = asNodeId(name);
+      store.registerNode(createNode({ id, focus: true, parentId: SIDE }));
+      store.showNode(id);
+    }
+    const { handle } = mount(store, 'side');
+    fireEvent.keyDown(handle, { key: 'Enter' });
+    expect(store.focusedIdTruth).toBe('second');
   });
 
   it('does nothing on a pointer click', () => {
