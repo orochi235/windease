@@ -71,15 +71,10 @@ export const Grid: Story<Args> = ({ cols, gap, padding, panelCount }) => {
   );
 
   return (
-    <Provider store={store}>
+    <Provider key={`${cols}:${gap}:${padding}:${panelCount}`} store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <div style={{ width: 480, height: 360 }}>
-          <Container
-            parentId={ZONE_ID}
-            chrome={chrome}
-            viewport={{ w: 480, h: 360 }}
-            className="windease-zone"
-          />
+          <Container parentId={ZONE_ID} chrome={chrome} className="windease-zone" />
         </div>
       </StrategyRegistryProvider>
     </Provider>
@@ -265,7 +260,7 @@ const ELEMENTS: readonly [string, number, number][] = [
 const TABLE = asNodeId('periodic-table');
 const LAST_PERIOD_ROW = 2;
 const TABLE_VIEWPORT = { w: 760, h: 150 };
-const TABLE_CONFIG = { cols: 18, gap: 4, padding: 8 };
+const TABLE_CONFIG = { cols: 18, maxRows: LAST_PERIOD_ROW + 1, fill: false, gap: 4, padding: 8 };
 const DEFAULT_CELL = { target: asNodeId('ne'), col: '17', row: '1' };
 
 function periodicStore(): Store {
@@ -303,29 +298,11 @@ const elementChrome: ChromeMap = {
   ),
 };
 
-function CellDropToggle({ store }: { store: Store }) {
-  const config = useNode(TABLE)?.container?.config as { drop?: { cell?: boolean } } | undefined;
-  return (
-    <label>
-      <input
-        type="checkbox"
-        data-testid="cell-drop"
-        checked={config?.drop?.cell === true}
-        onChange={(e) =>
-          store.updateContainerConfig(TABLE, {
-            drop: e.currentTarget.checked ? { cell: true } : undefined,
-          })
-        }
-      />{' '}
-      Drop onto a cell
-    </label>
-  );
-}
-
 /** Every element holds `placement.cell` at its group and period, so the gaps
- *  in periods 1–3 stay open. Move one with the form: a cell someone already
- *  holds, or past column 17, sends it to the unplaced list. Drag one, and the
- *  move clears its cell, so it drops into the first free cell of the flow —
+ *  in periods 1–3 stay open. A form submission into a held or out-of-range
+ *  cell sends the requested element to the unplaced list. If the slot belongs
+ *  to a flowing element, the form rejects the request without reserving it.
+ *  An ordinary drag clears the cell and places the element in flow,
  *  unless "Drop onto a cell" is checked, which sets `drop.cell` and lands it
  *  in the empty cell under the pointer. */
 export const PeriodicTable: Story = () => {
@@ -337,6 +314,8 @@ export const PeriodicTable: Story = () => {
   const [target, setTarget] = useState(DEFAULT_CELL.target);
   const [colSelection, setCol] = useState(DEFAULT_CELL.col);
   const [rowSelection, setRow] = useState(DEFAULT_CELL.row);
+  const [cellDrop, setCellDrop] = useState(false);
+  const [placementNotice, setPlacementNotice] = useState('');
 
   return (
     <Provider key={generation} store={store}>
@@ -349,20 +328,19 @@ export const PeriodicTable: Story = () => {
               if (colSelection === '' || rowSelection === '') return;
               const col = Number(colSelection);
               const row = Number(rowSelection);
-              const children = store.getChildren(TABLE);
               const { items } = projectContainerChildren(store, TABLE);
               const { cells } = gridGeometry(items, TABLE_VIEWPORT, TABLE_CONFIG);
               const occupant = [...cells].find(
                 ([id, cell]) => id !== target && cell.col === col && cell.row === row,
               );
+              if (occupant && !store.getPlacement(asNodeId(occupant[0])).cell) {
+                setPlacementNotice('That cell contains a flowing element. Choose an empty cell.');
+                return;
+              }
+              setPlacementNotice('');
               store.transact(() => {
                 if (occupant) {
-                  // Keep the occupant's rendered cell even if it arrived by flow.
-                  const incumbent = asNodeId(occupant[0]);
-                  if (!store.getPlacement(incumbent)?.cell) {
-                    store.patchPlacement(incumbent, { cell: { col, row } });
-                  }
-                  store.reorderInParent(target, children.length - 1);
+                  store.reorderInParent(target, store.getChildren(TABLE).length - 1);
                 }
                 store.patchPlacement(target, { cell: { col, row } });
               }, 'place element');
@@ -412,19 +390,37 @@ export const PeriodicTable: Story = () => {
                 setTarget(DEFAULT_CELL.target);
                 setCol(DEFAULT_CELL.col);
                 setRow(DEFAULT_CELL.row);
+                setCellDrop(false);
+                setPlacementNotice('');
                 setGeneration((g) => g + 1);
               }}
             >
               Reset
             </button>
-            <CellDropToggle store={store} />
+            <label>
+              <input
+                type="checkbox"
+                data-testid="cell-drop"
+                checked={cellDrop}
+                onChange={(event) => {
+                  const checked = event.currentTarget.checked;
+                  store.updateContainerConfig(TABLE, {
+                    drop: checked ? { cell: true } : undefined,
+                  });
+                  setCellDrop(checked);
+                }}
+              />{' '}
+              Drop onto a cell
+            </label>
           </form>
+          {placementNotice && <p role="status">{placementNotice}</p>}
           <div className="gc-table">
             <Container
               parentId={TABLE}
               chrome={elementChrome}
               viewport={TABLE_VIEWPORT}
               className="windease-zone windease-zone--unclipped"
+              {...(cellDrop ? { dropIntent: () => ({ kind: 'reject' as const }) } : {})}
               overlay={({ unplaced }) => (
                 <p className="gc-unplaced" data-testid="unplaced" role="status">
                   Unplaced: {unplaced.length > 0 ? unplaced.join(', ') : 'none'}
