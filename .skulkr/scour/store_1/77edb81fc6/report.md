@@ -5,7 +5,7 @@ Repeated blind reviews of the area `store_1` (10 files, 1383 lines) at the froze
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
-Stopped: D92 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.15. `skulkr scour report store_1` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.14. `skulkr scour report store_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -35,6 +35,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  18 | codex  |       10 |   5 |      106 |  58 |  21 |      181.6 |   75.6 |    27.0% | $0.57 |    $0.09 |     3.4 |
 |  19 | codex  |       11 |   2 |      108 |  57 |  21 |      181.3 |   73.3 |    25.1% | $0.50 |    $0.09 |     2.7 |
 |  20 | codex  |       15 |   0 |      108 |  54 |  22 |      171.0 |   63.0 |    22.3% | $0.55 |    $0.10 |     3.2 |
+|  21 | codex  |        8 |   4 |      112 |  57 |  23 |      179.3 |   67.3 |    22.8% | $0.62 |    $0.10 |     4.0 |
+|  22 | codex  |        9 |   5 |      117 |  60 |  25 |      185.7 |   68.7 |    23.2% | $0.45 |    $0.10 |     2.7 |
+|  23 | codex  |        8 |   2 |      119 |  61 |  23 |      196.4 |   77.4 |    22.9% | $0.46 |    $0.10 |     2.5 |
+|  24 | codex  |        6 |   1 |      120 |  62 |  23 |      200.1 |   80.1 |    22.8% | $0.58 |    $0.11 |     3.4 |
 
 ## Estimates
 
@@ -43,8 +47,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       30 |       41.2 |   11.2 |    16.7% |       – |
-| all sources | Chao2     |        23 |      116 |       20.0 |   55.6 |    20.8% |       – |
+| all sources | Chao2     |        27 |      128 |       24.0 |   70.8 |    21.5% |       – |
 
 ## Defects
 
@@ -103,7 +106,7 @@ Each source's column counts the occasions that found the defect.
 | D49  | A reentrant show or hide emits a lifecycle transition whose from and to states are identical                                                 | src/store/lifecycle.ts:119 (showNode)                                                            |     6 |     1 | medium   |
 | D50  | The imperative README example registers a child before its parent exists                                                                     | src/store/lifecycle.ts:53 (registerSnapshotNode)                                                 |     6 |     1 | medium   |
 | D51  | Staggered publication exposes a child order that contains a registration not yet published                                                   | src/store/lifecycle.ts:71 (registerSnapshotNode)                                                 |     6 |     2 | medium   |
-| D52  | Flushing during a transit callback publishes a pane that is in neither parent's order                                                        | src/store/move/move-node.ts:73 (moveNode)                                                        |     6 |     3 | medium   |
+| D52  | Flushing during a transit callback publishes a pane that is in neither parent's order                                                        | src/store/move/move-node.ts:73 (moveNode)                                                        |     6 |     5 | medium   |
 | D53  | Removing a container leaves its container-only locks armed                                                                                   | src/store/container.ts:147 (removeContainer)                                                     |     8 |     1 | medium   |
 | D54  | Hiding a pane through its published lifecycle machine bypasses the store and leaves the hidden pane focused                                  | src/store/lifecycle.ts:84 (registerSnapshotNode)                                                 |     8 |     2 | medium   |
 | D55  | An observer can remove the move destination's container capability mid-move                                                                  | src/store/container.ts:134 (removeContainer)                                                     |     8 |     1 | high     |
@@ -147,15 +150,15 @@ Each source's column counts the occasions that found the defect.
 | D93  | A pending listener can recreate a container before its removal is reported                                                                   | src/store/container.ts:172 (removeContainer)                                                     |    16 |     5 | medium   |
 | D94  | When a pending listener reopens a node, its lifecycle transitions are reported in reverse order                                              | src/store/lifecycle.ts:85 (registerSnapshotNode lifecycle observer)                              |    16 |     4 | medium   |
 | D95  | A blur listener can move focus back into the subtree being hidden, which leaves a hidden node focused                                        | src/store/focus/succession.ts:47 (succeedFocus)                                                  |    16 |     4 | medium   |
-| D96  | A nested reorder can make the indices that setChildOrder reports out of date                                                                 | src/store/move/reorder.ts:166 (applyChildOrder)                                                  |    16 |     5 | medium   |
+| D96  | A nested reorder can make the indices that setChildOrder reports out of date                                                                 | src/store/move/reorder.ts:166 (applyChildOrder)                                                  |    16 |     9 | medium   |
 | D97  | A raise reports an out-of-date order after a pending listener reorders the same parent                                                       | src/store/focus/focus.ts:107 (raiseIn)                                                           |    16 |     4 | medium   |
 | D98  | A strategy change followed by a synchronous flush emits a publication event with no matching change                                          | src/store/container.ts:114 (setStrategy)                                                         |    16 |     1 | medium   |
-| D99  | A batch move reports the old source slots when a releasing listener reorders the source                                                      | src/store/move/move-nodes.ts:89 (moveNodes)                                                      |    16 |     1 | medium   |
+| D99  | A batch move reports the old source slots when a releasing listener reorders the source                                                      | src/store/move/move-nodes.ts:89 (moveNodes)                                                      |    16 |     2 | medium   |
 | D100 | If a cleared-pin listener re-enables pinning, the store emits a false unpin event                                                            | src/store/container.ts:235 (setAllowsPinning)                                                    |    16 |     4 | medium   |
 | D101 | A reorder can erase a grid cell that a nested reorder assigned                                                                               | src/store/move/reorder.ts:86 (applyReorder)                                                      |    16 |     1 | medium   |
 | D102 | Hiding a newly registered node throws, although the lifecycle guide says such a request is refused silently                                  | src/store/lifecycle.ts:176 (hideNode)                                                            |    16 |     1 | low      |
-| D103 | Single and batch moves report different pin state for the same arrival                                                                       | src/store/move/move-node.ts:138 (moveOne), src/store/move/move-nodes.ts:161 (moveNodes)          |    16 |     2 | medium   |
-| D104 | A placement listener can make the destination index out of date before node.moved fires                                                      | src/store/move/move-node.ts:133 (moveOne), src/store/move/move-nodes.ts:146 (moveNodes)          |    16 |     5 | medium   |
+| D103 | Single and batch moves report different pin state for the same arrival                                                                       | src/store/move/move-node.ts:138 (moveOne), src/store/move/move-nodes.ts:161 (moveNodes)          |    16 |     4 | medium   |
+| D104 | A placement listener can make the destination index out of date before node.moved fires                                                      | src/store/move/move-node.ts:133 (moveOne), src/store/move/move-nodes.ts:146 (moveNodes)          |    16 |     9 | medium   |
 | D105 | A listener that restores the hidden node during its blur defeats focus succession                                                            | src/store/focus/succession.ts:50 (succeedFocus)                                                  |    17 |     1 | medium   |
 | D106 | Moving a focused pane during a pending notification leaves stale focus memory                                                                | src/store/focus/succession.ts:75 (rememberFocus)                                                 |    17 |     3 | medium   |
 | D107 | A snapshot taken after a direct lifecycle-machine destroy cannot be hydrated                                                                 | src/store/lifecycle.ts:87 (registerSnapshotNode lifecycle observer)                              |    17 |     1 | medium   |
@@ -163,8 +166,20 @@ Each source's column counts the occasions that found the defect.
 | D109 | A pending listener can move a child before its registration event is emitted                                                                 | src/store/lifecycle.ts:108 (registerSnapshotNode)                                                |    17 |     1 | low      |
 | D110 | A lifecycle throttle observer can publish a transition before the dwell for that transition is installed                                     | src/store/lifecycle.ts:85 (registerSnapshotNode)                                                 |    18 |     2 | medium   |
 | D111 | A flush during registration can publish a pane that has been blurred as the focused pane                                                     | src/store/lifecycle.ts:106 (registerSnapshotNode)                                                |    18 |     2 | medium   |
-| D112 | A move can make a tab active after its own move listener has hidden that tab                                                                 | src/store/move/move-node.ts:159 (moveOne)                                                        |    18 |     2 | medium   |
+| D112 | A move can make a tab active after its own move listener has hidden that tab                                                                 | src/store/move/move-node.ts:159 (moveOne)                                                        |    18 |     3 | medium   |
 | D113 | Focus can emit throttle.published for an episode that never emitted throttle.pending                                                         | src/store/focus/focus.ts:179 (observeFocus)                                                      |    18 |     1 | medium   |
-| D114 | A cross-parent move can leave the destination showing two conflicting pin indices                                                            | src/store/move/move-node.ts:120 (moveOne)                                                        |    18 |     1 | medium   |
+| D114 | A cross-parent move can leave the destination showing two conflicting pin indices                                                            | src/store/move/move-node.ts:120 (moveOne)                                                        |    18 |     2 | medium   |
 | D115 | Destroying a focused pane directly through its lifecycle machine leaves store focus on the destroyed pane                                    | src/store/lifecycle.ts:89 (registerSnapshotNode lifecycle observer)                              |    19 |     2 | medium   |
 | D116 | A strategy swap can emit the old-state-cleared event against a replacement node that a listener registered under the same ID                 | src/store/container.ts:116 (setStrategy)                                                         |    19 |     1 | low      |
+| D117 | When a strategy-change listener replaces the strategy state, the state-reset event is never emitted                                          | src/store/container.ts:122 (setStrategy)                                                         |    21 |     4 | low      |
+| D118 | Nested hides announce the same focus departure twice                                                                                         | src/store/focus/succession.ts:55 (succeedFocus)                                                  |    21 |     1 | low      |
+| D119 | A throttle listener sees a child already detached from its parent before the child's destroy transition fires                                | src/store/lifecycle.ts:285 (detachAndRemove)                                                     |    21 |     2 | low      |
+| D120 | A reorder publishes the new child order while the grid cell placement is still the old one                                                   | src/store/move/reorder.ts:78 (applyReorder)                                                      |    21 |     1 | medium   |
+| D121 | A listener that fires when a pin is cleared can make the pinning-policy change event arrive out of order                                     | src/store/container.ts:247 (setAllowsPinning)                                                    |    22 |     1 | low      |
+| D122 | Focus can fail to raise an ancestor that a blur listener reordered                                                                           | src/store/focus/focus.ts:32 (focusNode)                                                          |    22 |     1 | medium   |
+| D123 | A fallback listener can reactivate the tab that is being unregistered                                                                        | src/store/lifecycle.ts:243 (unregisterSubtree)                                                   |    22 |     1 | medium   |
+| D124 | Moving an already-hidden tab into a stack can switch the stack away from its visible active tab                                              | src/store/move/move-node.ts:133 (moveOne)                                                        |    22 |     1 | medium   |
+| D125 | Focus succession can give up even though a usable sibling remains                                                                            | src/store/focus/succession.ts:65 (succeedFocus)                                                  |    22 |     1 | medium   |
+| D126 | A raw focus handoff can report a focus transition for a target that has already been unregistered                                            | src/store/focus/focus.ts:181 (observeFocus)                                                      |    23 |     1 | medium   |
+| D127 | Registration accepts a parent whose lifecycle has already ended (destroyed)                                                                  | src/store/lifecycle.ts:60 (registerSnapshotNode)                                                 |    23 |     1 | medium   |
+| D128 | A focus successor applied after the handoff starts overwrites focus that a transaction observer set during the handoff                       | src/store/focus/focus.ts:121 (focusInner)                                                        |    24 |     1 | medium   |

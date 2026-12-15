@@ -233,6 +233,50 @@
    "at": "2026-12-15T04:20:13.200Z",
    "matcher": "claude-opus-5-5",
    "findings": 15
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.6159303,
+   "minutes": 3.9943333333333335,
+   "at": "2026-12-15T05:27:19.637Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.4497584,
+   "minutes": 2.719816666666667,
+   "at": "2026-12-15T05:30:11.472Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.45847550000000004,
+   "minutes": 2.5010833333333338,
+   "at": "2026-12-15T05:32:42.021Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.584423,
+   "minutes": 3.3545833333333333,
+   "at": "2026-12-15T05:36:03.887Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -1552,13 +1596,17 @@
    "sightings": [
     6,
     7,
-    16
+    16,
+    21,
+    24
    ],
    "sources": {
     "codex": [
      6,
      7,
-     16
+     16,
+     21,
+     24
     ]
    },
    "movedTo": {
@@ -2647,7 +2695,11 @@
     17,
     18,
     19,
-    20
+    20,
+    21,
+    22,
+    23,
+    24
    ],
    "sources": {
     "codex": [
@@ -2655,7 +2707,11 @@
      17,
      18,
      19,
-     20
+     20,
+     21,
+     22,
+     23,
+     24
     ]
    },
    "fix": [
@@ -2729,11 +2785,13 @@
    "confidence": "sure",
    "firstOccasion": 16,
    "sightings": [
-    16
+    16,
+    22
    ],
    "sources": {
     "codex": [
-     16
+     16,
+     22
     ]
    },
    "movedTo": {
@@ -2830,12 +2888,16 @@
    "firstOccasion": 16,
    "sightings": [
     16,
-    19
+    19,
+    23,
+    24
    ],
    "sources": {
     "codex": [
      16,
-     19
+     19,
+     23,
+     24
     ]
    },
    "movedTo": {
@@ -2858,7 +2920,11 @@
     17,
     18,
     19,
-    20
+    20,
+    21,
+    22,
+    23,
+    24
    ],
    "sources": {
     "codex": [
@@ -2866,7 +2932,11 @@
      17,
      18,
      19,
-     20
+     20,
+     21,
+     22,
+     23,
+     24
     ]
    },
    "fix": [
@@ -3057,12 +3127,14 @@
    "firstOccasion": 18,
    "sightings": [
     18,
-    20
+    20,
+    23
    ],
    "sources": {
     "codex": [
      18,
-     20
+     20,
+     23
     ]
    },
    "movedTo": {
@@ -3109,11 +3181,13 @@
    "confidence": "sure",
    "firstOccasion": 18,
    "sightings": [
-    18
+    18,
+    21
    ],
    "sources": {
     "codex": [
-     18
+     18,
+     21
     ]
    },
    "movedTo": {
@@ -3166,6 +3240,264 @@
      19
     ]
    }
+  },
+  {
+   "id": "D117",
+   "claim": "When a strategy-change listener replaces the strategy state, the state-reset event is never emitted",
+   "where": "src/store/container.ts:122 (setStrategy)",
+   "severity": "low",
+   "scenario": "A container has saved state for strategy A. A container.strategyChanged listener initializes strategy B with setContainerState. State listeners receive undefined → B's state but never receive A's state → undefined, even though the store applied both transitions.",
+   "size": "function",
+   "cause": "reset notification depends on state after synchronous listeners run",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22,
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22,
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "Nested hides announce the same focus departure twice",
+   "where": "src/store/focus/succession.ts:55 (succeedFocus)",
+   "severity": "low",
+   "scenario": "A focused pane is hidden. Its successor policy hides the pane's still-visible parent to collapse the whole group, then defers to the built-in. Hiding the parent synchronously transfers focus out and emits focus.successor. The original handoff resumes and emits another focus.successor for the same pane, so the announcer reports its departure twice.",
+   "size": "function",
+   "cause": "pending handoff is not retired when the policy has already completed another handoff",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "A throttle listener sees a child already detached from its parent before the child's destroy transition fires",
+   "where": "src/store/lifecycle.ts:285 (detachAndRemove)",
+   "severity": "low",
+   "scenario": "In a throttled store, flush a visible child and parent, then unregister the child. A throttle.pending listener on the parent sees an order without the child while the child is still visible and getParentTruth(child) still returns that parent. A synchronous subtree save at that point already drops the live child.",
+   "size": "function",
+   "cause": "parent dirty mark emits before teardown completes both sides of the relationship",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    23
+   ],
+   "sources": {
+    "codex": [
+     21,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "A reorder publishes the new child order while the grid cell placement is still the old one",
+   "where": "src/store/move/reorder.ts:78 (applyReorder)",
+   "severity": "medium",
+   "scenario": "In a throttled grid, reorder a pane out of a fixed cell. The parent is marked to bypass dwell while the cell clear is published separately. A stagger wave, or a pending focus dwell on the pane, can expose the new order while the pane still occupies its old cell. A same-parent moveNodes can do the same when the pane was clean at the initial join and only becomes dirty when its cell is cleared.",
+   "fix": [
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "order and dependent placement are not joined after both are staged",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D93"
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "A listener that fires when a pin is cleared can make the pinning-policy change event arrive out of order",
+   "where": "src/store/container.ts:247 (setAllowsPinning)",
+   "severity": "low",
+   "scenario": "Turn pinning off on a container with a pinned child, and have a node.pinnedChanged listener turn pinning back on once. A container.allowsPinningChanged listener receives false → true without ever receiving true → false. The outer call clears the pin and applies false before the nested call, so both policy changes occurred.",
+   "size": "function",
+   "cause": "policy event delayed past reentrant pin notifications",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "Focus can fail to raise an ancestor that a blur listener reordered",
+   "where": "src/store/focus/focus.ts:32 (focusNode)",
+   "severity": "medium",
+   "scenario": "In a desktop with raise: 'focus', focus A and then explicitly raise B. A's blur listener raises A again. Calling focusNode(B) focuses B but leaves it behind A because pendingRaises found nothing before the blur. The desktop should bring B to the front when it takes focus.",
+   "size": "function",
+   "cause": "raise candidates computed before synchronous focus callbacks",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "A fallback listener can reactivate the tab that is being unregistered",
+   "where": "src/store/lifecycle.ts:243 (unregisterSubtree)",
+   "severity": "medium",
+   "scenario": "A stack has visible tabs [X, Y, A, B], active A and fallback: 'next'. Unregister A. The fallback selects B and a config listener immediately hides B. B's fallback still sees A as a visible child and selects it. Unregister then removes A without another fallback, leaving activeId pointing at A and displaying X instead of the nearest remaining tab Y.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "fallback candidates include a visible tab already marked for destruction",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "Moving an already-hidden tab into a stack can switch the stack away from its visible active tab",
+   "where": "src/store/move/move-node.ts:133 (moveOne)",
+   "severity": "medium",
+   "scenario": "A stack with show: 'dropped' currently shows its second visible tab B. Move an already hidden tab H into that stack. The move assigns activeId to H, which is absent from the stack's layout items, so the stack instead shows its first tab A. Registration already skips activation for a hidden arrival. A hidden move should preserve B as well, and a batch should choose its first eligible arrival.",
+   "fix": [
+    "src/store/move/settle.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "move arrival selection ignores lifecycle visibility",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   },
+   "movedTo": {
+    "area": "store_2",
+    "id": "D94"
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "Focus succession can give up even though a usable sibling remains",
+   "where": "src/store/focus/succession.ts:65 (succeedFocus)",
+   "severity": "medium",
+   "scenario": "A, B and C are visible focusable siblings, A has focus, and the store uses its built-in successor. Hide A. The store chooses B, but A's blur listener also hides B. The store detects that B is no longer eligible and emits focus.successor with to: null, even though C is still visible and eligible.",
+   "size": "function",
+   "cause": "invalidated successor candidate is discarded without selecting again",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "A raw focus handoff can report a focus transition for a target that has already been unregistered",
+   "where": "src/store/focus/focus.ts:181 (observeFocus)",
+   "severity": "medium",
+   "scenario": "A is focused and a host sends focus directly to B's registered machine. While adoptFocus blurs A, A's machine subscriber synchronously unregisters B. B is removed and its machine is blurred, but the queued store event for B becoming focused is delivered after node.unregistered. A listener tracking focus from store events can end up with a removed node as the focused one.",
+   "size": "function",
+   "cause": "focus transition delivery is deferred past callbacks that can unregister its node",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "Registration accepts a parent whose lifecycle has already ended (destroyed)",
+   "where": "src/store/lifecycle.ts:60 (registerSnapshotNode)",
+   "severity": "medium",
+   "scenario": "A host sends destroy to a still-registered container's lifecycle and later registers a new child with that container's id. Registration succeeds and links the child under a container that cannot be shown again. Full-store serialization omits that subtree, so the new child disappears on save and reload. Reject the registration before linking it.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "parent validation checks existence and container capability but ignores terminal lifecycle",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "A focus successor applied after the handoff starts overwrites focus that a transaction observer set during the handoff",
+   "where": "src/store/focus/focus.ts:121 (focusInner)",
+   "severity": "medium",
+   "scenario": "Focus A in a desktop configured with raise: 'focus', then use setChildOrder to restore [A, B, C]. Hide A. B is the successor and needs a raise. A transaction.begin listener for 'raise' focuses C, which is already last, and hides B. When the outer focus attempt resumes, it blurs C before checking whether B is still shown. Focus ends up empty even though the listener selected a visible pane.",
+   "size": "function",
+   "cause": "existing focus is blurred before the successor's eligibility is rechecked",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3211,7 +3543,7 @@
   "lines": 2244
  },
  "lines": 1383,
- "reviewAt": "ed5c61ec1bf2593fe154574eb3e4d1a35e20e7b2",
+ "reviewAt": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
  "fixMoves": [
   {
    "run": 36,
@@ -3267,6 +3599,13 @@
    "after": 15,
    "from": "7835d69b0c7d43197600d553927681a6506759cd",
    "to": "ed5c61ec1bf2593fe154574eb3e4d1a35e20e7b2",
+   "changed": true
+  },
+  {
+   "run": 170,
+   "after": 20,
+   "from": "ed5c61ec1bf2593fe154574eb3e4d1a35e20e7b2",
+   "to": "1a4e6283d16d2188f76492e336760f853a23112a",
    "changed": true
   }
  ],
@@ -3333,6 +3672,51 @@
    "from": "bef04fb0feae75eaa6c9eca1cf8bca6d0196383a",
    "to": "7835d69b0c7d43197600d553927681a6506759cd",
    "changed": false
+  },
+  {
+   "id": "D92",
+   "run": null,
+   "verdict": "fixed",
+   "after": 20,
+   "from": "1a4e6283d16d2188f76492e336760f853a23112a",
+   "to": "e36d0879375587fdb952d467adc980cd223dbcaa",
+   "changed": false
+  },
+  {
+   "id": "D93",
+   "run": null,
+   "verdict": "fixed",
+   "after": 20,
+   "from": "e36d0879375587fdb952d467adc980cd223dbcaa",
+   "to": "e36d0879375587fdb952d467adc980cd223dbcaa",
+   "changed": false
+  },
+  {
+   "id": "D96",
+   "run": null,
+   "verdict": "moved",
+   "after": 20,
+   "from": "e36d0879375587fdb952d467adc980cd223dbcaa",
+   "to": "e36d0879375587fdb952d467adc980cd223dbcaa",
+   "changed": false
+  },
+  {
+   "id": "D104",
+   "run": null,
+   "verdict": "moved",
+   "after": 20,
+   "from": "e36d0879375587fdb952d467adc980cd223dbcaa",
+   "to": "e36d0879375587fdb952d467adc980cd223dbcaa",
+   "changed": false
+  },
+  {
+   "id": "D52",
+   "run": null,
+   "verdict": "fixed",
+   "after": 24,
+   "from": "e36d0879375587fdb952d467adc980cd223dbcaa",
+   "to": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
+   "changed": true
   }
  ]
 }

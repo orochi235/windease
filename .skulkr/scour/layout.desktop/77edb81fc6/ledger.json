@@ -132,6 +132,28 @@
    "at": "2026-12-15T00:05:04.273Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.6054092,
+   "minutes": 3.315583333333333,
+   "at": "2026-12-15T05:40:01.827Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.5203230999999999,
+   "minutes": 3.13545,
+   "at": "2026-12-15T05:43:13.799Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -806,7 +828,9 @@
     8,
     9,
     10,
-    11
+    11,
+    12,
+    13
    ],
    "sources": {
     "codex": [
@@ -817,7 +841,9 @@
      8,
      9,
      10,
-     11
+     11,
+     12,
+     13
     ]
    }
   },
@@ -1248,12 +1274,14 @@
    "firstOccasion": 6,
    "sightings": [
     6,
-    10
+    10,
+    12
    ],
    "sources": {
     "codex": [
      6,
-     10
+     10,
+     12
     ]
    }
   },
@@ -1387,11 +1415,13 @@
    "confidence": "sure",
    "firstOccasion": 7,
    "sightings": [
-    7
+    7,
+    12
    ],
    "sources": {
     "codex": [
-     7
+     7,
+     12
     ]
    }
   },
@@ -1410,11 +1440,13 @@
    "confidence": "sure",
    "firstOccasion": 7,
    "sightings": [
-    7
+    7,
+    12
    ],
    "sources": {
     "codex": [
-     7
+     7,
+     12
     ]
    }
   },
@@ -1613,7 +1645,8 @@
    "severity": "medium",
    "scenario": "Start with two windows lacking x/y, so the second shows at (24,24). Give the second lock.move and drag the first. The first gains explicit coordinates and drops out of the cascade, which moves the locked second to (0,0). The same shift follows a resize that makes the first window's position explicit.",
    "fix": [
-    "src/layout/desktop/place.ts"
+    "src/layout/desktop/place.ts",
+    "src/layout/desktop/dispatch.ts"
    ],
    "size": "design",
    "cause": "gesture commits change cascade membership without preserving locked peers",
@@ -1621,12 +1654,14 @@
    "firstOccasion": 10,
    "sightings": [
     10,
-    11
+    11,
+    13
    ],
    "sources": {
     "codex": [
      10,
-     11
+     11,
+     13
     ]
    }
   },
@@ -1742,6 +1777,179 @@
      11
     ]
    }
+  },
+  {
+   "id": "D69",
+   "claim": "Zooming a cascaded window shifts the positions of move-locked peer windows",
+   "where": "src/layout/desktop/dispatch.ts:219 (dispatchDesktop)",
+   "severity": "medium",
+   "scenario": "With zoom controls, two windows without saved coordinates occupy (0,0) and (24,24). Lock the second window's move axis and zoom the first. The zoom saves explicit coordinates on the first, freeing its cascade slot and moving the locked second window to (0,0). The second window should retain its position, as it does when the first is moved out of the cascade by a title drag.",
+   "size": "function",
+   "cause": "control proposals bypass cascade holds",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13
+    ]
+   },
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ]
+  },
+  {
+   "id": "D70",
+   "claim": "A wrapped cascade resize moves the move-locked neighbors of the resized window",
+   "where": "src/layout/desktop/dispatch.ts:73 (withCascadeHolds)",
+   "severity": "medium",
+   "scenario": "In a 300px-wide desktop with wrap enabled, cascade three windows A, B, C. Give A and C width 100, B width 290, and lock B and C against moving. B wraps to (0,0) and C takes (24,24). Resize B from its east edge to width 270. B now fits at (24,24), C goes to (48,48), and both locked positions change. The resize should preserve both positions or stop at a width that can preserve them.",
+   "size": "function",
+   "cause": "cascade holds only run when a proposal supplies both coordinates",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "A controlled drag that is rejected still changes other windows' positions",
+   "where": "src/layout/desktop/dispatch.ts:81 (withCascadeHolds)",
+   "severity": "medium",
+   "scenario": "Cascade A, B, C at (0,0), (24,24), and (48,48). Register a placement control on A that declines the proposed move and lock B against moving. Drag A. The uncontrolled hold writes explicit (24,24) to B before the host receives A's proposal. A stays in the cascade, B leaves it, and C moves to (24,24), overlapping B. Declining A's move should leave the cascade intact.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "design",
+   "cause": "dependent placement proposals commit separately from the controlled move",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "Title bands of move-locked windows still offer a keyboard and pointer move control",
+   "where": "src/layout/desktop/layout.ts:149 (composeDesktop)",
+   "severity": "low",
+   "scenario": "Enable desktop title dragging and set one window's lock.move. Its title band is still rendered as a focusable move handle with arrow-key shortcuts and a grab cursor. Dispatch refuses every move on that handle. The window should have no title move affordance while its move lock is set.",
+   "size": "line",
+   "cause": "title affordance generation ignores the move lock",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "A stale title band still moves a window after its drag override has disabled movement",
+   "where": "src/layout/desktop/dispatch.ts:234 (dispatchDesktop)",
+   "severity": "low",
+   "scenario": "Enable desktop dragging with a throttled store, then set a window's placement.drag to false while its title handle is still published. Drag the existing handle before publication catches up. Desktop dispatch reads the window's current placement but uses the old affordance alone to decide which axes can move, so the disabled window moves. The fresh drag setting should stop the move or constrain it to the newly selected axis.",
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "function",
+   "cause": "dispatch takes drag permissions from the published handle",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "Toggling a window's depth can swap the cells of two desktop icons",
+   "where": "src/layout/desktop/dispatch.ts:188 (dispatchDesktop)",
+   "severity": "medium",
+   "scenario": "Start with child order [back window, pinned icon, unpinned icon, front window] and a shelf icon layer. Click the back window's depth control. Reordering it to the front around the pin gives [unpinned icon, pinned icon, front window, back window]. The shelf now shows the icons in the opposite order even though the click only requests a change in the window layer.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "reordering through the whole child list compacts unpinned icons across pinned slots",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "Repeated depth clicks while placement publication is throttled reuse the stale stacking direction",
+   "where": "src/layout/desktop/strategy.ts:123 (desktopStrategy.dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "Configure store publication with notifyMs and dispatch two depth clicks on the same front window before publication catches up. The first click sends it to the back in truth, but the second still receives published items in their old order and tries to send it to the back again. The second click should bring the now-back window forward.",
+   "fix": [
+    "src/layout/desktop/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "depth derives its toggle direction from published child order",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "Resize hit areas can cover the whole title drag band, leaving no place to grab the window to move it",
+   "where": "src/layout/desktop/layout.ts:148 (composeDesktop)",
+   "severity": "low",
+   "scenario": "With drag and resizable enabled and the default React hit padding, shrink a window to 20px wide and leave it 80px tall. The two north corners cover the upper band, and the west and east hit targets each reach 10px inward and cover the rest of the band. Resize targets win over the title drag target at the same depth. The window still advertises title dragging, but there is no point in its title band where a pointer press starts a move.",
+   "fix": [
+    "src/layout/desktop/resize.ts",
+    "src/react/affordances.tsx"
+   ],
+   "size": "design",
+   "cause": "resize hit targets are expanded without preserving any title drag area",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1797,7 +2005,7 @@
   "lines": 1642
  },
  "lines": 952,
- "reviewAt": "57a9614863fdd98cc1cb6deb0bf1038153561572",
+ "reviewAt": "302adc7e49a4702c505e7e01affabe838bfe150f",
  "fixMoves": [
   {
    "run": 47,
@@ -1840,6 +2048,13 @@
    "from": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
    "to": "57a9614863fdd98cc1cb6deb0bf1038153561572",
    "changed": true
+  },
+  {
+   "run": 164,
+   "after": 11,
+   "from": "57a9614863fdd98cc1cb6deb0bf1038153561572",
+   "to": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1850,6 +2065,15 @@
    "after": 8,
    "from": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
    "to": "3dad506c4f90dafa007440d8e70a1acfa78f652e",
+   "changed": false
+  },
+  {
+   "id": "D27",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
+   "to": "302adc7e49a4702c505e7e01affabe838bfe150f",
    "changed": false
   }
  ]
