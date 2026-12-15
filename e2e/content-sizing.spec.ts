@@ -4,6 +4,13 @@ import { boxOf, openStory, settledBox } from './fixtures.js';
 const STORY = 'content-sizing--content-sized-dock';
 
 test.describe('content-driven sizing', () => {
+  test('measures a grid-styled panel at its natural height', async ({ page }) => {
+    await openStory(page, 'content-sizing--grid-styled-panel');
+    const panel = page.locator('[data-node="grid-palette"]');
+    await expect(panel).toHaveCSS('display', 'grid');
+    await expect.poll(async () => (await boxOf(panel)).h).toBe(24);
+  });
+
   test('a pane is as tall as its contents, not an equal share', async ({ page }) => {
     await openStory(page, STORY);
     // Three panes with 2, 3 and 1 rows. An equal share would make them equal;

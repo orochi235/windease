@@ -263,7 +263,7 @@ export function layoutOrigin(
 }
 
 /** Replace only the rounded border contribution in the DOM client inset. */
-function clientInsets(el: Element): { x: number; y: number } {
+export function clientInsets(el: Element): { x: number; y: number } {
   const css = el.ownerDocument?.defaultView?.getComputedStyle(el);
   const inset = (client: number, width: string) => {
     const border = pixels(width);
