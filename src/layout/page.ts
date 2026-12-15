@@ -407,6 +407,10 @@ function pageFloat<TInner>(
         : { placement, state: { ...state, inner: r.state } };
     },
   };
+  const hasImplicitPosition = hook.hasImplicitPosition?.bind(hook);
+  if (hasImplicitPosition)
+    out.hasImplicitPosition = (item, options) =>
+      hasImplicitPosition(item, innerOptions(options, inner));
   const release = hook.release;
   if (release)
     out.release = ({ id, state }) => ({ ...state, inner: release({ id, state: state.inner }) });

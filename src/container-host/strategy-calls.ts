@@ -1,5 +1,9 @@
 import { withPlacement } from '../layout/placement-of.js';
-import { childToLayoutItem, projectLayoutChildren } from '../layout-node-adapter.js';
+import {
+  childToLayoutItem,
+  nodeToLayoutItem,
+  projectLayoutChildren,
+} from '../layout-node-adapter.js';
 import type {
   Affordance,
   LayoutCell,
@@ -7,7 +11,7 @@ import type {
   LayoutResult,
   StrategyCommand,
 } from '../layout-types.js';
-import type { NodeId } from '../node.js';
+import type { Node, NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { affectsResizeLocked, applyPlacements } from './placement.js';
 import { currentState, type HostState, incomingLayoutItem, visibleItems } from './state.js';
@@ -27,22 +31,25 @@ export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId
   const float = strategy?.float;
   if (!strategy || !float) return;
   const children = renderedChildren(s);
-  const carriesPosition = (placement: Readonly<Record<string, unknown>> | undefined) =>
-    placement !== undefined && float.keys.some((key) => Object.hasOwn(placement, key));
+  const options = (container.config ?? {}) as Record<string, unknown>;
+  const hasImplicitPosition = (child: Node) => {
+    if (float.hasImplicitPosition)
+      return float.hasImplicitPosition(nodeToLayoutItem(child), options);
+    const placement = child.membership?.placement;
+    return placement === undefined || !float.keys.some((key) => Object.hasOwn(placement, key));
+  };
   const hasDesktopPosition = float.keys.includes('x') && float.keys.includes('y');
   const implicit = new Set(
     children
       .filter(
         (child) =>
-          (hasDesktopPosition || store.isLocked(child.id, 'move')) &&
-          !carriesPosition(child.membership?.placement),
+          (hasDesktopPosition || store.isLocked(child.id, 'move')) && hasImplicitPosition(child),
       )
       .map((child) => child.id),
   );
   if (implicit.size === 0) return;
   const byId = new Map(children.map((child) => [child.id, child]));
   const previous = previousOrder.flatMap((id) => byId.get(id) ?? []);
-  const options = (container.config ?? {}) as Record<string, unknown>;
   const project = (order: typeof children) =>
     projectLayoutChildren(store, order, s.natural, s.drag ?? undefined);
   const before = project(previous);
@@ -88,7 +95,7 @@ export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId
     if (
       child?.lifecycle === byId.get(id)?.lifecycle &&
       child?.membership?.parentId === parentId &&
-      !carriesPosition(child.membership.placement)
+      hasImplicitPosition(child)
     ) {
       store.patchPlacement(id, placement, { force: true });
     }

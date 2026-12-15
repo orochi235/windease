@@ -313,6 +313,25 @@ describe('desktop window depth', () => {
     expect(after.get(b)).toEqual({ ...before.get(b), z: 1 });
     host.destroy();
   });
+
+  it.each([{ x: 120 }, { y: 120 }])(
+    'keeps a move-locked cascade position with only one explicit coordinate (%o)',
+    (placement) => {
+      const { strategy } = harness();
+      const s = desktop({ raise: 'focus' }, [{ id: 'a', focus: true, placement }, { id: 'b' }]);
+      const a = asNodeId('a');
+      s.setLock(a, { move: true });
+      const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+      host.setViewport(CONTAINER);
+      const before = host.layout().placements.get(a);
+      expect(before).toMatchObject({ x: 0, y: 0, z: 1 });
+
+      s.focusNode(a);
+
+      expect(host.layout().placements.get(a)).toEqual({ ...before, z: 2 });
+      host.destroy();
+    },
+  );
 });
 
 describe('desktop gesture placement', () => {
