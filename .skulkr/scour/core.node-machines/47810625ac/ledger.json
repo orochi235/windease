@@ -69,6 +69,39 @@
    "at": "2026-12-14T21:25:02.642Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.3392104,
+   "minutes": 2.040983333333333,
+   "at": "2026-12-14T23:28:43.530Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.39637050000000007,
+   "minutes": 2.25635,
+   "at": "2026-12-14T23:30:59.152Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.39121680000000003,
+   "minutes": 2.0957833333333333,
+   "at": "2026-12-14T23:33:05.211Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -118,7 +151,10 @@
     2,
     3,
     4,
-    5
+    5,
+    6,
+    7,
+    8
    ],
    "sources": {
     "codex": [
@@ -126,7 +162,10 @@
      2,
      3,
      4,
-     5
+     5,
+     6,
+     7,
+     8
     ]
    }
   },
@@ -610,11 +649,13 @@
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5
+    5,
+    7
    ],
    "sources": {
     "codex": [
-     5
+     5,
+     7
     ]
    }
   },
@@ -636,18 +677,284 @@
      5
     ]
    }
+  },
+  {
+   "id": "D25",
+   "claim": "Keyboard transfers leave the dragged pane's measured size out of the target's acceptance check",
+   "where": "src/move.ts:86 (resolveMove), src/move.ts:114 (applyMove)",
+   "severity": "medium",
+   "scenario": "Register a drop policy that accepts a content-sized pane only if its measured width fits the destination. The pointer path supplies the source pane's measured width through naturalSizeOf. The keyboard path runs the same policy with natural missing, so Shift+Arrow can refuse the pane that a pointer drop accepts, or admit it if missing measurements are treated as a fallback.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx",
+    "src/dnd/DragController.ts"
+   ],
+   "size": "function",
+   "cause": "keyboard acceptance never supplies the measurement reader",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Directional reorder gets stuck when the pane sits right after a pinned sibling",
+   "where": "src/move.ts:78 (resolveMove)",
+   "severity": "medium",
+   "scenario": "In a horizontal strip ordered A, pinned P, B, Shift+Right from A routes it past P, producing B, P, A. Shift+Left from A then targets P, but the same forward-first pin routing puts A straight back into its current slot. A free slot exists on the left and moving there would preserve P's index, yet the keyboard gesture cannot reverse the move.",
+   "size": "function",
+   "cause": "pin routing always searches forward from the target slot",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Transit machine subscribers see idle state while a cross-parent move is between parents",
+   "where": "src/machines/transit.ts:16 (createTransitMachine)",
+   "severity": "medium",
+   "scenario": "Subscribe to a pane's membership.transit and move it to another container. The store removes it from the old childOrder, sends settle to get out of releasing, then sends beginClaim. The subscriber sees an idle transition while membership still points to the old parent and the pane is absent from both child orders. The documented move sequence goes directly from releasing to claiming and reports idle only after attachment.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "claiming requires an intermediate settle",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Removing a declared tracks bag from config erases live track sizes the declaration never owned",
+   "where": "src/reconcile.ts:137 (configPatch)",
+   "severity": "medium",
+   "scenario": "A grid declares tracks.rows only. The user resizes columns, writing tracks.cols to the live config. The host then removes its row-track override by omitting tracks. Reconciliation removes the entire bag and resets the user's column widths. It should delete the declared rows and retain the live columns, just as it does when the declared rows are edited.",
+   "size": "function",
+   "cause": "nested declarations are diffed only while their outer key stays present",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8
+    ]
+   },
+   "fix": [
+    "src/reconcile.ts"
+   ]
+  },
+  {
+   "id": "D29",
+   "claim": "Reconciling a declared pin throws once its container has lost a sibling",
+   "where": "src/reconcile.ts:70 (reconcilePinned)",
+   "severity": "medium",
+   "scenario": "Render three panels with the retained panel declaring pinned={2}, then remove one of its siblings while keeping that prop. Store removal preserves the pin in the last available slot, now 1. A later reconciliation reasserts 2 and setPinned throws PinIndexError. Reconciliation needs to handle the temporarily unavailable slot as the child set shrinks.",
+   "size": "function",
+   "cause": "declared pin index is reapplied without checking current capacity",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8
+    ]
+   },
+   "fix": [
+    "src/reconcile.ts"
+   ]
+  },
+  {
+   "id": "D30",
+   "claim": "Split preview inputs can request a cell that the host then discards",
+   "where": "src/layout-types.ts:331 (LayoutPreview)",
+   "severity": "low",
+   "scenario": "A host constructs a split preview with an existing insertion preview as its base, carrying over its cell along with the new split descriptor. This typechecks, and a custom strategy reading the type can expect the cell to be meaningful, but the layout adapter explicitly strips it for split previews. A split variant should reject cell and insertIndex, since it replaces the target's slot and neither field describes that operation.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "split and insertion share one permissive input shape",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Shift+Arrow keyboard move bypasses a controlled child order",
+   "where": "src/move.ts:109 (applyMove)",
+   "severity": "medium",
+   "scenario": "Render a container with onChildOrderChange and a focused pane beside another pane. Shift+Arrow writes the new order directly through reorderInParent and never calls the owner. A pointer reorder hands the proposed order to the owner and leaves the store alone. Cross-parent Shift+Arrow also commits directly when either parent is controlled.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx",
+    "src/dnd/controlledOrder.ts",
+    "src/move.ts",
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "design",
+   "cause": "keyboard commit bypasses the controlled-order gesture path",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A fast drop preview cannot lay out handles for hidden children",
+   "where": "src/layout-types.ts:671 (LayoutStrategy.getDropPreview)",
+   "severity": "low",
+   "scenario": "A strategy uses the hidden input to draw a reveal handle and provides its own fast preview. When a host displays a drop preview, the fast hook receives only visible children and cannot identify the hidden child or its slot, so it cannot preserve the reveal handle without giving up the fast path. The regular layout preview receives hidden children and can keep the same handle.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/layout/forward.ts"
+   ],
+   "size": "design",
+   "cause": "preview input omits the layout's hidden children",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A stateful strategy can receive undefined where its type promises state",
+   "where": "src/layout-types.ts:524 (LayoutStrategy)",
+   "severity": "low",
+   "scenario": "Register a custom LayoutStrategy<{ selected: string }> whose layout reads state.selected and that leaves optional initialState out. Mount an ordinary container for that strategy without state. ContainerHost supplies undefined on its first layout and the strategy throws despite following the layout signature. The host and strategy types should agree on how an unseeded strategy receives its first state.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/container-host/state.ts"
+   ],
+   "size": "design",
+   "cause": "optional initializer paired with required state",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "applyMove applies a previously resolved reorder without checking the node is still in that parent, so it can reorder the node inside a different container",
+   "where": "src/move.ts:104 (applyMove)",
+   "severity": "medium",
+   "scenario": "A host resolves a reorder to preview it, then another action moves the pane to another container while the preview is open → applying the saved plan reorders that pane at the old destination index in its new container. The plan's parentId should constrain where the operation applies, as fromParentId already does for transfers.",
+   "fix": [
+    "src/move.ts"
+   ],
+   "size": "line",
+   "cause": "reorder ignores the plan's parent",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "applyMove does not check the plan again, so a saved move plan throws if a lock changes between resolving and applying it",
+   "where": "src/move.ts:104 (applyMove)",
+   "severity": "medium",
+   "scenario": "A host previews a transfer, then the destination becomes accept-locked before confirmation → applyMove rechecks the destination strategy and config but proceeds to moveNode, which throws LockedError instead of refusing the now-blocked transfer. A saved sibling reorder similarly throws if its parent gains an arrange lock.",
+   "fix": [
+    "src/move.ts"
+   ],
+   "size": "function",
+   "cause": "apply rechecks only configurable acceptance and source membership",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1470,
- "reviewAt": "2569f1d7203af09d6a0d9bfb7d3aecc114f455d4",
+ "reviewAt": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
  "fixMoves": [
   {
    "run": 24,
    "after": 3,
    "from": "47810625ac05fef20515efa92473d53c0495aa56",
    "to": "92d5274ac64ef41eb214c8ba7fb8d2c4178b8faf",
+   "changed": true
+  },
+  {
+   "run": 126,
+   "after": 5,
+   "from": "2569f1d7203af09d6a0d9bfb7d3aecc114f455d4",
+   "to": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
    "changed": true
   }
  ],

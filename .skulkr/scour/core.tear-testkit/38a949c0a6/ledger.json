@@ -39,6 +39,28 @@
    "at": "2026-12-14T01:54:39.787Z",
    "matcher": "claude-opus-5-5",
    "findings": 15
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.3792547,
+   "minutes": 2.05345,
+   "at": "2026-12-14T23:03:00.311Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3607971,
+   "minutes": 2.0709333333333335,
+   "at": "2026-12-14T23:05:04.742Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
   }
  ],
  "defects": [
@@ -100,22 +122,30 @@
    "where": "src/tear.ts:169 (dockNode)",
    "severity": "medium",
    "scenario": "A custom floating strategy's pure release hook rejects persisted state from an older version of that strategy. Docking moves the window and clears its floating placement before the hook throws. The caller gets a failed dock with the window already in the stack and its source entry unreleased.",
-   "size": "function",
+   "size": "design",
    "cause": "custom release runs after irreversible writes",
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
     1,
     2,
-    3
+    3,
+    4,
+    5
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4,
+     5
     ]
-   }
+   },
+   "fix": [
+    "src/tear.ts",
+    "src/container-host/strategy-calls.ts"
+   ]
   },
   {
    "id": "D4",
@@ -173,22 +203,30 @@
    "where": "src/tear.ts:157 (dockNode)",
    "severity": "medium",
    "scenario": "Float a child into a floating container, lock the container's arrange axis, then dock with `{ force: true }`. The move succeeds but its old position remains in the source's `state.at`, even though force allows the state write. Repeated forced docks can accumulate departed child IDs.",
-   "size": "line",
+   "size": "design",
    "cause": "source-state guard ignores the force option",
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
     1,
     2,
-    3
+    3,
+    4,
+    5
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4,
+     5
     ]
-   }
+   },
+   "fix": [
+    "src/tear.ts",
+    "src/container-host/strategy-calls.ts"
+   ]
   },
   {
    "id": "D7",
@@ -224,12 +262,14 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    3
+    3,
+    5
    ],
    "sources": {
     "codex": [
      1,
-     3
+     3,
+     5
     ]
    }
   },
@@ -245,14 +285,19 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    2
+    2,
+    4
    ],
    "sources": {
     "codex": [
      1,
-     2
+     2,
+     4
     ]
-   }
+   },
+   "fix": [
+    "src/tear.ts"
+   ]
   },
   {
    "id": "D10",
@@ -376,15 +421,20 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4
     ]
-   }
+   },
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ]
   },
   {
    "id": "D16",
@@ -491,9 +541,306 @@
      3
     ]
    }
+  },
+  {
+   "id": "D21",
+   "claim": "Floating a child out of a container with a mounted strategy can undo the cleanup that ran when it left",
+   "where": "src/tear.ts:184 (floatNode)",
+   "severity": "medium",
+   "scenario": "Transfer a floating child between parents with `from` supplied. For a mounted `floatingStrategy(inner)`, its `depart` runs during `moveNode` and can clean both the outer position and the inner strategy's state. The precomputed `release` only cleaned the outer position. Writing it after the move restores the old inner state, so cleanup depends on which API initiated the move.",
+   "fix": [
+    "src/tear.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "stale source state written after departure",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Docking replaces a size the user set while the window was floating with the size it had before the tear",
+   "where": "src/tear.ts:216 (dockNode)",
+   "severity": "medium",
+   "scenario": "Tear a panel with a fixed 240px placement width into a desktop, then resize the floating panel with its desktop resize handle and dock it. The handle writes a new `placement.size`. Docking unconditionally restores the old fixed width and discards the newer placement size, even though the restore should only fill the size slot that the tear cleared.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "unconditional placement size restoration",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "A second float discards a newer resize and keeps the original fixed size",
+   "where": "src/tear.ts:158 (floatNode)",
+   "severity": "medium",
+   "scenario": "Float a panel that had a fixed width, resize it in the desktop, then float it again with an explicit size. The second float clears the desktop resize but records the original fixed width in preference to the size it just replaced. The next dock gives back the original width, losing the intervening resize.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "line",
+   "cause": "stale saved size takes precedence over the live size",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "The destination's landing hook still sees the old floating placement and size",
+   "where": "src/tear.ts:224 (dockNode)",
+   "severity": "medium",
+   "scenario": "Dock a panel with a temporary tear size into a stack wrapper whose mounted `land` hook initializes per-tab state from the arriving item's preferred size. The hook fires as `moveNode` settles and reads the tear size and float placement. Docking restores the normal size and strips the float keys afterward, leaving the initialized state based on the wrong values.",
+   "fix": [
+    "src/tear.ts",
+    "src/store/move/move-node.ts"
+   ],
+   "size": "design",
+   "cause": "dock cleanup follows synchronous arrival",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Tests running at the same time capture each other's trace lines",
+   "where": "src/test-utils/capture-trace.ts:25 (captureLog)",
+   "severity": "medium",
+   "scenario": "Two Vitest `test.concurrent` cases start captures and await work. If the first resumes while the second capture is active, its traces go into the second case's lines for shared categories, or are filtered out for different categories. Each test's assertions depend on scheduling.",
+   "fix": [
+    "src/test-utils/capture-trace.ts"
+   ],
+   "size": "design",
+   "cause": "process-wide capture stack has no test attribution",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "If registering the cleanup is rejected, trace capture stays installed",
+   "where": "src/test-utils/capture-trace.ts:62 (captureTrace)",
+   "severity": "low",
+   "scenario": "A suite calls the helper from `beforeAll` to capture suite setup. Vitest's `onTestFinished` requires a running test and throws. The helper has already replaced `console.log`, changed trace categories and pushed a capture. The suite has no returned handle or registered cleanup to restore those globals.",
+   "fix": [
+    "src/test-utils/capture-trace.ts"
+   ],
+   "size": "function",
+   "cause": "teardown registration follows global mutation",
+   "confidence": "likely",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "A nested advance of zero time gets past the fake clock's runaway guard",
+   "where": "src/test-utils/fake-clock.ts:47 (FakeClock.advance)",
+   "severity": "low",
+   "scenario": "A timer callback schedules itself with delay 0, then calls `advance(0)` to drain ready work. Nested advances are supported by the existing clock tests, but each invocation starts with a fresh fire counter. The callback recurses until the JavaScript stack overflows instead of reaching the clock's same-time runaway diagnostic.",
+   "fix": [
+    "src/test-utils/fake-clock.ts"
+   ],
+   "size": "function",
+   "cause": "reentrant calls reset the fire counter",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "The repeatability check can compare a mutable result against itself and pass vacuously",
+   "where": "src/test-utils/pack-contract.ts:131 (describePackContract)",
+   "severity": "low",
+   "scenario": "A strategy reuses one result object and its placements map on every call, clearing and refilling it with different coordinates on alternate calls. Both references see the second layout by the time the assertion runs. The ordinary, rotated and sorted repeatability checks all pass despite differing outputs.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "function",
+   "cause": "first result is not snapshotted before the second call",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "The rotation contract requires a rotation, although the packing API makes rotation optional",
+   "where": "src/test-utils/pack-contract.ts:278 (describePackContract)",
+   "severity": "low",
+   "scenario": "Run the contract against a packer that keeps boxes upright whenever they fit and turns them when the upright orientation cannot fit, such as the over-wide and bounded-height fixtures below this clause. It satisfies the documented optional rotation behavior, but the assorted fixture fits upright and the clause insists that at least one box turn.",
+   "fix": [
+    "src/test-utils/pack-contract.ts"
+   ],
+   "size": "line",
+   "cause": "algorithm-specific turn count treated as a contract",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Floating a node between containers with different strategies leaves the source's placement keys on it",
+   "where": "src/tear.ts:166 (floatNode)",
+   "severity": "medium",
+   "scenario": "Float a tab under desktop at (40, 50), transfer it to a floating container with desktop supplied as `from`, then dock it into a stack with floating supplied as `from`. The tab still carries desktop's x/y, and an ordinary subsequent move into a desktop uses that stale position. Transferring should clear the source's float keys that the destination did not replace.",
+   "size": "function",
+   "cause": "transfer cleans source state only",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Trace capture can make a diagnostic trace call throw",
+   "where": "src/test-utils/capture-trace.ts:28 (captureLog)",
+   "severity": "low",
+   "scenario": "A test enables a category and traces structured data containing a BigInt, such as a bigint timestamp. Ordinary trace passes the payload to console.log, but capture throws during JSON serialization and aborts the code being tested. Capture should render the payload without changing control flow.",
+   "size": "function",
+   "cause": "unguarded JSON serialization of an unknown payload",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "The scaled wide-item contract test passes when the item is shrunk too far or its neighbors are dropped",
+   "where": "src/test-utils/pack-contract.ts:98 (describePackContract)",
+   "severity": "low",
+   "scenario": "A scaled packer reports a 200×16 rect for the 500×40 item in a width-400 container and drops both adjacent items. Every assertion in the wide-item case passes: the aspect is preserved, the rect fits, no width overflow is reported, and checking pairwise spacing on one rect is vacuous. The case should require the promised width and account for all three items.",
+   "size": "function",
+   "cause": "missing exact-width and item-coverage assertions",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
- "lines": 691
+ "lines": 691,
+ "reviewAt": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+ "fixMoves": [
+  {
+   "run": 20,
+   "after": 3,
+   "from": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "to": "a074697fadf1001bf1214961d7bdbaa6e64da743",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D3",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "a074697fadf1001bf1214961d7bdbaa6e64da743",
+   "to": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+   "changed": true
+  },
+  {
+   "id": "D6",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+   "to": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+   "changed": false
+  }
+ ]
 }
