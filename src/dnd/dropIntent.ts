@@ -45,11 +45,12 @@ export function resolveDropIntent(
   axis: 'x' | 'y',
   options: DropIntentOptions = {},
 ): DropIntent {
-  const bounds = rects.map((r) =>
-    axis === 'x'
-      ? { left: r.rect.x, right: r.rect.x + r.rect.w }
-      : { top: r.rect.y, bottom: r.rect.y + r.rect.h },
-  );
+  const bounds = rects.map(({ rect }) => ({
+    left: rect.x,
+    right: rect.x + rect.w,
+    top: rect.y,
+    bottom: rect.y + rect.h,
+  }));
   const main = axis === 'x' ? cursor.x : cursor.y;
   const insert = (): DropIntent => ({
     kind: 'insert',

@@ -12,7 +12,7 @@ import { placeReplacementInSlot } from '../pinning.js';
 import { applyStrictFloor, assertSplitIntoFits } from '../split.js';
 import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
-import { prepareFloatWrap } from '../tear.js';
+import { assertFloatWrapPlacement, prepareFloatWrap } from '../tear.js';
 import { trace } from '../trace.js';
 import {
   assertStructuralChange,
@@ -221,7 +221,16 @@ export function stackNodes(
           operation,
           opts,
         );
-        const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, false);
+        assertFloatWrapPlacement(store, sourceId, false, opts);
+        assertFloatWrapPlacement(store, ontoId, false, opts);
+        const floating = prepareFloatWrap(
+          store,
+          sourceId,
+          ontoId,
+          opts.id,
+          false,
+          opts[APPLY_DOCK_METADATA] !== undefined,
+        );
         const hints = replacementSizingHints(live.onto);
         floating.applyWrapperRecord(placement);
         const activateWrapper = registerVisibleWrapper(
@@ -391,7 +400,16 @@ export function splitInto(
         if (sourceWrapper && (sourceWrapper.id === opts.id || c.nodes.has(sourceWrapper.id))) {
           throw new DuplicateNodeError(sourceWrapper.id);
         }
-        const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, true);
+        assertFloatWrapPlacement(store, sourceId, true, opts);
+        assertFloatWrapPlacement(store, ontoId, true, opts);
+        const floating = prepareFloatWrap(
+          store,
+          sourceId,
+          ontoId,
+          opts.id,
+          true,
+          sourceWrapper?.applyMetadata !== undefined,
+        );
         const hints = replacementSizingHints(live.onto, opts.strict);
         floating.applyWrapperRecord(placement);
         const activateWrapper = registerVisibleWrapper(

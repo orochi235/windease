@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { asNodeId, type NodeId } from './node.js';
-import { placeRespectingPins, placeRunRespectingPins } from './pinning.js';
+import { placeRespectingPins, placeRunRespectingPins, projectWrappedOrder } from './pinning.js';
 
 const ids = (...s: string[]) => s.map(asNodeId);
 const pins = (m: Record<string, number>) => (id: NodeId) => m[id] ?? null;
+
+describe('projectWrappedOrder', () => {
+  it.each([true, false])('keeps the wrapper when the departing ID resembles it (%s)', (first) => {
+    const order = ids('first', 'editor', 'last');
+    const departing = new Set(ids('editor:wrap', 'editor:wrap:'));
+    expect(projectWrappedOrder(order, asNodeId('editor'), departing, first, pins({}))).toEqual(
+      order,
+    );
+  });
+});
 
 describe('placeRespectingPins', () => {
   it('moves a node normally when nothing is pinned', () => {

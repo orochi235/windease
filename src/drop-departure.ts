@@ -37,34 +37,48 @@ export function projectDeparture(store: Store, source: NodeId, destination?: Nod
       parentId = group.membership.parentId;
       continue;
     }
-    const survivor = soleChild === undefined ? undefined : store.getNodeTruth(soleChild);
-    const membership = survivor?.membership;
-    const grandparent = store.getNodeTruth(group.membership.parentId);
-    if (
-      survivor &&
-      membership &&
-      group.container.autoUnsplit &&
-      !group.lock?.dragOut &&
-      grandparent?.container &&
-      grandparent.lifecycle.state !== 'destroyed' &&
-      !grandparent.lock?.arrange
-    ) {
-      // Unsplit clears the survivor's old placement and gives it the group's slot.
-      replacement = {
-        group,
-        survivor: {
-          ...survivor,
-          membership: {
-            ...membership,
-            parentId: group.membership.parentId,
-            placement: { ...group.membership.placement },
-          },
-        },
-      };
+    if (soleChild !== undefined) {
+      replacement = projectPromotion(store, group, store.getNodeTruth(soleChild));
     }
     break;
   }
+  if (parentId !== undefined && parentId === destination && removed.size > 1) {
+    const group = store.getNodeTruth(parentId);
+    // The promoted arrival is the only child after the source's final
+    // pruned wrapper disappears from this destination.
+    if (group?.container?.childOrder.every((id) => removed.has(id))) {
+      replacement = projectPromotion(store, group, store.getNodeTruth(source));
+    }
+  }
   return { removed, replacement };
+}
+
+function projectPromotion(store: Store, group: Node, survivor: Node | undefined) {
+  const parentId = group.membership?.parentId;
+  const grandparent = parentId === undefined ? undefined : store.getNodeTruth(parentId);
+  if (
+    !survivor?.membership ||
+    !group.membership ||
+    !group.container?.autoUnsplit ||
+    group.lock?.destroy ||
+    group.lock?.dragOut ||
+    !grandparent?.container ||
+    grandparent.lifecycle.state === 'destroyed' ||
+    grandparent.lock?.arrange
+  )
+    return undefined;
+  // Unsplit clears the survivor's old placement and gives it the group's slot.
+  return {
+    group,
+    survivor: {
+      ...survivor,
+      membership: {
+        ...survivor.membership,
+        parentId: group.membership.parentId,
+        placement: { ...group.membership.placement },
+      },
+    },
+  };
 }
 
 /** Whether an insertion into a source ancestor leaves the destination to unsplit. */
@@ -72,24 +86,6 @@ export function insertionDissolvesTarget(
   store: Store,
   parentId: NodeId,
   sourceId: NodeId,
-  removed?: ReadonlySet<NodeId>,
 ): boolean {
-  const target = store.getNodeTruth(parentId);
-  if (!target?.membership || !target.container?.autoUnsplit) return false;
-  const [child] = target.container.childOrder;
-  if (child === undefined || child === sourceId || target.container.childOrder.length !== 1) {
-    return false;
-  }
-  const parent = store.getNodeTruth(target.membership.parentId);
-  if (
-    target.lock?.destroy ||
-    target.lock?.dragOut ||
-    !parent?.container ||
-    parent.lifecycle.state === 'destroyed' ||
-    parent.lock?.arrange
-  )
-    return false;
-
-  // If the only incumbent prunes, the new arrival is the sole survivor.
-  return (removed ?? projectDeparture(store, sourceId, parentId).removed).has(child);
+  return projectDeparture(store, sourceId, parentId).replacement?.group.id === parentId;
 }

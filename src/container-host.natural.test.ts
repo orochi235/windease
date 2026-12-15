@@ -264,6 +264,14 @@ describe('ContainerHost content sizing in a drop preview', () => {
         items: [expect.objectContaining({ id: P1, natural })],
       }),
     );
+    fast.mockClear();
+    sourceHost.setNaturalSize(P1, { w: 162, h: 180 });
+    targetHost.layout();
+    expect(fast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        insertItem: expect.objectContaining({ natural: { w: 162, h: 180 } }),
+      }),
+    );
     targetHost.destroy();
     sourceHost.destroy();
   });

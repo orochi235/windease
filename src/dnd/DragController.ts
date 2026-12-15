@@ -47,6 +47,8 @@ export interface DropTargetOptions {
   splits?: boolean;
   /** Gives a point up to an enclosing split; see {@link DropTarget.cedes}. */
   cedes?: (point: Point) => boolean;
+  /** @internal The handoff belongs to this registration's resolver. */
+  cedesWithResolver?: boolean;
   /**
    * The element that scrolls this target's content — the wrapper carrying
    * `overflow: auto`. Dragging toward its edge scrolls it. If this wrapper
@@ -141,8 +143,12 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
     }
     if (parent === el.ownerDocument.documentElement || parent === el.ownerDocument.body) continue;
     const clips = (value: string) => value !== '' && value !== 'visible';
-    const x = clips(style.overflowX || style.overflow);
-    const y = clips(style.overflowY || style.overflow);
+    const paint =
+      /\b(?:paint|strict|content)\b/.test(style.contain ?? '') ||
+      style.contentVisibility === 'auto' ||
+      style.contentVisibility === 'hidden';
+    const x = paint || clips(style.overflowX || style.overflow);
+    const y = paint || clips(style.overflowY || style.overflow);
     if (x || y) clip(parent, x, y);
   }
   return bounds.w > 0 && bounds.h > 0 ? bounds : null;
@@ -357,12 +363,9 @@ export class DragController {
     };
     const scrollingElement = () => scrollingLayer()?.box;
     const off = this.engine.addDropTarget(id, {
-      bounds: () => {
-        // Pointer samples belong to the grip's viewport. A portal may
-        // register targets from other documents with overlapping coordinates.
-        if (this.targetWindow && el.ownerDocument !== this.targetWindow.document) return null;
-        return targetBounds(el, scrollingElement());
-      },
+      // A portal may register overlapping geometry in another viewport.
+      present: () => !this.targetWindow || el.ownerDocument === this.targetWindow.document,
+      bounds: () => targetBounds(el, scrollingElement()),
       frame: () => rectOf(el),
       contentPoint: (point) => layoutContentPointIn(point, el),
       scale: () => elementScale(el),
@@ -372,6 +375,7 @@ export class DragController {
       ...(options?.getDropIntent ? { getDropIntent: options.getDropIntent } : {}),
       ...(options?.splits !== undefined ? { splits: options.splits } : {}),
       ...(options?.cedes ? { cedes: options.cedes } : {}),
+      ...(options?.cedesWithResolver ? { cedesWithResolver: true } : {}),
       scroll: {
         bounds: () => {
           const box = scrollingElement();
@@ -474,7 +478,14 @@ export class DragController {
    *  browser edge cases). Without this fallback, a missed pointerup leaves
    *  the controller permanently active — ghost stuck, future drags rejected. */
   private bindWindowUp(): void {
-    this.unbindRelease ??= watchRelease(
+    if (this.unbindRelease) return;
+    const targetWindow =
+      this.targetWindow === undefined
+        ? typeof window === 'undefined'
+          ? undefined
+          : window
+        : this.targetWindow;
+    const stopRelease = watchRelease(
       this.pointerId,
       {
         up: (event) => {
@@ -490,9 +501,13 @@ export class DragController {
           this.cancel('outside');
         },
       },
-      this.targetWindow === undefined
-        ? { capture: true }
-        : { capture: true, targetWindow: this.targetWindow },
+      targetWindow ? { targetWindow } : { targetWindow: null },
     );
+    const blur = () => this.cancel('outside');
+    targetWindow?.addEventListener('blur', blur);
+    this.unbindRelease = () => {
+      stopRelease();
+      targetWindow?.removeEventListener('blur', blur);
+    };
   }
 }

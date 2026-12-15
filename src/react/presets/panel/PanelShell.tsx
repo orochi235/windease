@@ -25,7 +25,7 @@ import { dropBag } from '../drop-bag.js';
 import { usePresetFlowLayout } from '../layout-hooks.js';
 import { renderedPresetLayout, useImperativeChildren } from '../shell/imperative-children.js';
 import { PresetShell } from '../shell/PresetShell.js';
-import { SplitPreview } from '../shell/SplitPreview.js';
+import { presetPlacedPaint, presetSplitShade } from '../shell/SplitPreview.js';
 import type { PresetShellProps } from '../shell/types.js';
 import type { PanelProps } from './Panel.js';
 
@@ -111,6 +111,10 @@ export function PanelShell(props: PanelShellProps) {
     layoutInfo.scroll = layoutScroll;
   }
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
+  const paint = presetPlacedPaint(geometry.placements, children);
+  if (paint) layoutInfo.placedDepth = paint.depths;
+  const shade = presetSplitShade(geometry.placements, dropPreview, layoutInfo);
+  if (shade) layoutInfo.splitShade = shade;
 
   const overflowExtent = useOverflowExtent(layout, ref, undefined, props.style);
   const extent = hostsLayout ? overflowExtent : undefined;
@@ -159,10 +163,16 @@ export function PanelShell(props: PanelShellProps) {
       >
         {props.children}
         {imperativeRenders}
-        <SplitPreview placements={layout.placements} state={dropPreview} />
         <AffordanceLayer
           render={hostsLayout ? (props.affordances ?? false) : false}
-          affordances={layout.affordances}
+          affordances={
+            paint
+              ? layout.affordances.map((a) => ({
+                  ...a,
+                  rect: { ...a.rect, z: paint.affordanceDepth(a.rect.z) },
+                }))
+              : layout.affordances
+          }
           dispatch={layout.dispatchAffordance}
           store={store}
           parentId={props.id}

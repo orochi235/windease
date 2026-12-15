@@ -3,7 +3,7 @@ import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import type { DropIntent } from '../dropIntent.js';
 import { edgeScrollDelta } from '../edgeScroll.js';
-import { landingPreviewFor, tearStrategyFor } from './tree.js';
+import { dropBranchVisible, landingPreviewFor, tearStrategyFor } from './tree.js';
 import type { DropCandidate, DropTarget, DropWorld, Point } from './types.js';
 
 /**
@@ -13,6 +13,7 @@ import type { DropCandidate, DropTarget, DropWorld, Point } from './types.js';
 export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
   if (layers.length === 0) return null;
   const merged: Record<string, unknown> = {};
+  let cedesWithResolver = false;
   for (const layer of layers) {
     // Where a drop lands is one question with two forms of answer; a layer
     // that gives either replaces both.
@@ -20,7 +21,9 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
       delete merged.getInsertionIndex;
       delete merged.getDropIntent;
       delete merged.splits;
+      if (cedesWithResolver) delete merged.cedes;
     }
+    if (layer.cedes !== undefined) cedesWithResolver = layer.cedesWithResolver === true;
     const keys = [
       'bounds',
       'frame',
@@ -40,7 +43,35 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
         merged[key] = typeof value === 'function' ? value.bind(layer) : value;
     }
   }
-  return merged as never as DropTarget;
+  const target = merged as unknown as DropTarget;
+  if (!layers.some((layer) => layer.present)) return target;
+
+  const newestFirst = [...layers].reverse();
+  const geometry = () => newestFirst.find((layer) => layer.present?.() ?? true);
+  return {
+    ...target,
+    present: () => geometry() !== undefined,
+    bounds: () => geometry()?.bounds() ?? null,
+    get frame() {
+      const layer = geometry();
+      return layer?.frame?.bind(layer);
+    },
+    get contentPoint() {
+      const layer = geometry();
+      return layer?.contentPoint?.bind(layer);
+    },
+    get scale() {
+      const layer = geometry();
+      return layer?.scale?.bind(layer);
+    },
+    get depth() {
+      const layer = geometry();
+      return layer?.depth?.bind(layer);
+    },
+    get scroll() {
+      return geometry()?.scroll;
+    },
+  } as DropTarget;
 }
 
 function contains(r: Rect, x: number, y: number): boolean {
@@ -67,8 +98,7 @@ export function hitTargetAt(
 ): Hit | null {
   const under: { id: NodeId; depth: number; target: DropTarget }[] = [];
   for (const [id, target] of world.dropTargets) {
-    const lifecycle = world.store.getNodeTruth(id)?.lifecycle.state;
-    if (!lifecycle || lifecycle === 'hidden' || lifecycle === 'destroyed') continue;
+    if (!world.store.getNodeTruth(id)?.container || !dropBranchVisible(world.store, id)) continue;
     const r = target.bounds();
     if (!r || !contains(r, x, y) || shut(id, r)) continue;
     under.push({ id, depth: target.depth?.() ?? 0, target });

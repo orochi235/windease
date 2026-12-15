@@ -56,3 +56,11 @@ describe('axisFromRects', () => {
     expect(axisFromRects([at(0, 0)])).toBe('y');
   });
 });
+
+// Compile-time contract; Vitest's runtime suite does not execute invalid inputs.
+void (() => {
+  // @ts-expect-error Horizontal bounds cannot be used with a vertical axis.
+  insertionIndexByMidpoint([{ left: 0, right: 100 }], 50, 'y');
+  const axis: 'x' | 'y' = Math.random() > 0.5 ? 'x' : 'y';
+  insertionIndexByMidpoint([{ left: 0, right: 100, top: 0, bottom: 100 }], 50, axis);
+});

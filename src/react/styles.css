@@ -201,7 +201,8 @@
  * layout just wrote, so it cannot be what we measure; this inner div sizes to
  * its content's height. Width stays 100%, so text wraps at the real pane
  * width; a pane sized by its content's width has the host read the unwrapped
- * width by laying this box out at `max-content` for a moment.
+ * width by laying this box out at `max-content` for a moment. An observing
+ * flow preset passes its own layout properties through the measurement box.
  */
 .windease-measure {
   display: flow-root;

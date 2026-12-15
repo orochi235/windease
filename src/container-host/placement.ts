@@ -112,6 +112,7 @@ export function applyPlacements(
   held?: Set<NodeId>,
 ): void {
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
+  const atomicWrites = atomic && new Set<NodeId>();
   const patches = new Map<NodeId, Record<string, unknown>>();
   for (const { id, patch } of proposals) patches.set(id, { ...patches.get(id), ...patch });
   const uncontrolled: (PlacementProposal & { hold: boolean })[] = [];
@@ -156,12 +157,13 @@ export function applyPlacements(
     }));
     for (const { id, patch, hold } of writes) {
       if (s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId) continue;
-      const control = s.placementControls.get(id);
+      const control = atomic ? undefined : s.placementControls.get(id);
       if (control) {
         notices.push({ id, patch, control, hold });
         continue;
       }
       s.store.patchPlacement(id, patch, { force: true });
+      atomicWrites?.add(id);
       if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
       if (hold) held?.add(id);
     }
@@ -177,6 +179,17 @@ export function applyPlacements(
       started = true;
       atomic(write);
     }, affordanceId);
+    if (!started || s.destroyed || !isCurrent()) return;
+    for (const id of atomicWrites ?? []) {
+      const membership = s.store.getNodeTruth(id)?.membership;
+      if (membership?.parentId === s.parentId) {
+        s.placementControls.get(id)?.commit(membership.placement, {
+          affordanceId,
+          parentId: s.parentId,
+        });
+      }
+    }
+    return;
   } else {
     const commit = () => {
       if (!canStart()) return;
