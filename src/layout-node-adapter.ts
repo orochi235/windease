@@ -360,7 +360,7 @@ export function runStrategyForContainer<TState>(
   if (
     preview &&
     sourceId !== undefined &&
-    ((!preview.insertItem && (!source || source.lifecycle.state === 'destroyed')) ||
+    ((!split && !preview.insertItem && (!source || source.lifecycle.state === 'destroyed')) ||
       (split
         ? !splitStrategy ||
           !parent?.container?.childOrder.includes(split.ontoId as NodeId) ||
