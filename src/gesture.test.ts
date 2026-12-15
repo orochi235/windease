@@ -328,7 +328,7 @@ describe('Gesture — release', () => {
     expect(onEnd.mock.calls).toEqual([['cancel']]);
   });
 
-  it('ends once when a commit cancels and starts another gesture', () => {
+  it('returns cancellation when a commit cancels and starts another gesture', () => {
     const onEnd = vi.fn();
     const { g, commit } = make({ onEnd });
     commit.mockImplementation(() => {
@@ -338,9 +338,30 @@ describe('Gesture — release', () => {
     });
     g.begin();
     g.offer('a');
-    expect(g.release()).toBe(true);
+    expect(g.release()).toBe(false);
+    expect(commit).toHaveBeenCalledExactlyOnceWith('a');
     expect(onEnd.mock.calls).toEqual([['cancel']]);
     expect(g.state()).toMatchObject({ active: true, armed: 'b' });
+  });
+
+  it('returns cancellation when the undo transaction cancels after the write', () => {
+    const onEnd = vi.fn();
+    const { g, commit } = make({
+      onEnd,
+      undo: {
+        label: () => 'move pane',
+        transact: (apply) => {
+          apply();
+          g.cancel('transaction listener closed the editing surface');
+        },
+      },
+    });
+    g.begin();
+    g.offer('pane');
+
+    expect(g.release()).toBe(false);
+    expect(commit).toHaveBeenCalledExactlyOnceWith('pane');
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith('cancel');
   });
 
   it('runs onEnd when the disarm callback fails', () => {
