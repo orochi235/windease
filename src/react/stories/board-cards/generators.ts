@@ -90,11 +90,8 @@ export function kindOf(r: () => number): CardKind {
 /** The same weights with `land` taken out and the rest renormalized, for a
  *  themed card: a land is a place, and none of the runs are about places. */
 export function kindOfNonLand(r: () => number): CardKind {
-  for (let i = 0; i < 12; i++) {
-    const kind = kindOf(r);
-    if (kind !== 'land') return kind;
-  }
-  return 'spell';
+  const landShare = KIND_WEIGHTS[0]![1];
+  return kindOf(() => landShare + r() * (1 - landShare));
 }
 
 /** An artifact is a household object with a demonym or a portent on it, which
@@ -144,7 +141,7 @@ export function typeLineFor(r: () => number, kind: CardKind): string {
     case 'enchantment':
       return 'Enchantment';
     case 'aura':
-      return 'Enchantment — Aura';
+      return KIND_LABEL.aura;
     default:
       return r() < 0.5 ? 'Sorcery' : 'Instant';
   }

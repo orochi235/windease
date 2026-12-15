@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { type RefObject, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import {
   IDENTITY_VIEW,
   type NodeId,
@@ -23,6 +23,28 @@ const NO_PUBLICATION = () => {};
 
 function sameRect(a: PlacedRect, b: PlacedRect): boolean {
   return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.collapsed === b.collapsed;
+}
+
+/** An intervening scroller can move a slot without changing its strategy rect. */
+function scrolledSlots(
+  shell: Element,
+  childIds: ReadonlySet<string>,
+  layoutScroller: Element | null | undefined,
+): ReadonlyMap<string, { x: number; y: number }> {
+  const offsets = new Map<string, { x: number; y: number }>();
+  const visit = (parent: Element) => {
+    for (const el of parent.children) {
+      const id = el.getAttribute('data-placement-box') ?? el.getAttribute('data-node');
+      if (id === null || !childIds.has(id)) {
+        visit(el);
+        continue;
+      }
+      const { x, y } = placementScroll(el, shell, layoutScroller);
+      if (x !== 0 || y !== 0) offsets.set(id, { x, y });
+    }
+  };
+  if (childIds.size > 0) visit(shell);
+  return offsets;
 }
 
 /** The part of a `useContainerLayout` result this hook reads. */
@@ -106,40 +128,44 @@ export function usePublishGeometry(
           refreshDescendants = true;
         onViewportChange();
       };
-      win.addEventListener('resize', onViewportChange, { passive: true });
+      const onResize = () => {
+        refreshDescendants = true;
+        onViewportChange();
+      };
+      const boundary = el.getRootNode();
+      win.addEventListener('resize', onResize, { passive: true });
       win.addEventListener('scroll', onScroll, { passive: true, capture: true });
+      if (boundary !== el.ownerDocument) {
+        boundary.addEventListener('scroll', onScroll, { passive: true, capture: true });
+      }
       const observer = win.ResizeObserver && new win.ResizeObserver(onViewportChange);
       observer?.observe(el);
       return () => {
         unregister();
         observer?.disconnect();
-        win.removeEventListener('resize', onViewportChange);
+        win.removeEventListener('resize', onResize);
         win.removeEventListener('scroll', onScroll, { capture: true });
+        if (boundary !== el.ownerDocument) {
+          boundary.removeEventListener('scroll', onScroll, { capture: true });
+        }
         if (frame !== null) win.cancelAnimationFrame(frame);
       };
     };
   }, [publishes, isRoot, registry]);
   useElementBinding(elementRef, observeGeometry);
 
-  useEffect(() => {
-    if (!publishes || !isRoot || !registry) return;
-    const key = String(nodeId);
-    return () => {
-      if (registry.rects.get(key) === written.current) {
-        registry.rects.delete(key);
-        registry.commit();
-      }
-      written.current = null;
-    };
-  }, [publishes, isRoot, registry, nodeId]);
-
   const childrenWritten = useRef(new Map<string, PlacedRect>());
   const unplacedWritten = useRef<readonly NodeId[] | undefined>(undefined);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!publishes || !registry) return;
     return () => {
       publish.current = NO_PUBLICATION;
       let changed = false;
+      if (isRoot && registry.rects.get(String(nodeId)) === written.current) {
+        registry.rects.delete(String(nodeId));
+        changed = true;
+      }
+      written.current = null;
       for (const [key, rect] of childrenWritten.current) {
         if (registry.rects.get(key) === rect) {
           registry.rects.delete(key);
@@ -157,7 +183,7 @@ export function usePublishGeometry(
       // element's measurement registration has been torn down.
       if (changed) queueMicrotask(() => registry.refreshFlowGeometry());
     };
-  }, [publishes, nodeId, registry]);
+  }, [publishes, isRoot, nodeId, registry]);
 
   // Keep the same ownership the committed renderer drew, even if a
   // throttled move publishes while a viewport refresh is pending.
@@ -165,7 +191,7 @@ export function usePublishGeometry(
     publishes && registry
       ? [...layout.placements].filter(([id]) => store.getNode(id)?.membership?.parentId === nodeId)
       : [];
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!publishes || !registry) return;
     publish.current = () => {
       const el = elementRef.current;
@@ -173,10 +199,10 @@ export function usePublishGeometry(
       const view = layout.view ?? IDENTITY_VIEW;
       const measured = el?.getBoundingClientRect();
       let changed = false;
-      const unplaced = layout.unplaced?.length ? layout.unplaced : undefined;
+      const unplaced = layout.unplaced;
       if (unplaced) {
+        changed = unplaced !== registry.unplaced.get(nodeId);
         registry.unplaced.set(nodeId, unplaced);
-        changed = unplaced !== unplacedWritten.current;
       } else if (
         unplacedWritten.current &&
         registry.unplaced.get(nodeId) === unplacedWritten.current
@@ -213,8 +239,8 @@ export function usePublishGeometry(
       const measuredScroll = el && scroller && scroller !== el && scroller.contains(el);
       const addScroll = measuredScroll ? 0 : 1 / view.scale;
       const style = el && win?.getComputedStyle(el);
-      const left = Number.parseFloat(style?.borderLeftWidth ?? '') || 0;
-      const top = Number.parseFloat(style?.borderTopWidth ?? '') || 0;
+      const left = el?.clientLeft || Number.parseFloat(style?.borderLeftWidth ?? '') || 0;
+      const top = el?.clientTop || Number.parseFloat(style?.borderTopWidth ?? '') || 0;
       const slot =
         placedByParent && el
           ? el.parentElement?.closest(
@@ -222,33 +248,34 @@ export function usePublishGeometry(
             )
           : undefined;
       const placedBox = slot?.getBoundingClientRect();
-      const slotScroll = slot ? placementScroll(slot, node?.membership?.parentId) : null;
       // A measured origin already contains the view and any scroll above the
       // shell. An origin provided by a placing parent can be ahead of a CSS
       // transition; keep its slot position and add the shell's actual inset.
       let originX = (selfRect?.x ?? 0) + (placedByParent ? (view.x * project.a) / view.scale : 0);
       let originY = (selfRect?.y ?? 0) + (placedByParent ? (view.y * project.d) / view.scale : 0);
       if (measured && (measured.width > 0 || measured.height > 0)) {
-        // The strategy's slot is independent of scroll containers nested
-        // inside its shell. Apply their projected translation to that slot.
         const followSlot = selfRect && placedBox && (placedBox.width > 0 || placedBox.height > 0);
-        originX =
-          project.x +
-          (followSlot ? selfRect.x - placedBox.x - (slotScroll?.x ?? 0) : (win?.scrollX ?? 0));
-        originY =
-          project.y +
-          (followSlot ? selfRect.y - placedBox.y - (slotScroll?.y ?? 0) : (win?.scrollY ?? 0));
+        originX = project.x + (followSlot ? selfRect.x - placedBox.x : (win?.scrollX ?? 0));
+        originY = project.y + (followSlot ? selfRect.y - placedBox.y : (win?.scrollY ?? 0));
       }
       const localX = left - layout.scroll.x * addScroll;
       const localY = top - layout.scroll.y * addScroll;
       const held = toLayoutScroll(layout.scroll, view);
       const owned = new Map<string, PlacedRect>();
       if (!placedByParent || selfRect) {
+        const offsets =
+          el && scrolledSlots(el, new Set(placedChildren.map(([id]) => String(id))), scroller);
         for (const [cid, placed] of placedChildren) {
           const r = stuckRect(placed, layout.sticky?.get(cid), held, layout.viewport);
           const p = transformedPlacementBounds(project, { ...r, x: r.x + localX, y: r.y + localY });
           const key = String(cid);
-          const next: PlacedRect = { ...p, x: originX + p.x, y: originY + p.y, z: 0 };
+          const offset = offsets?.get(key);
+          const next: PlacedRect = {
+            ...p,
+            x: originX + p.x - (offset?.x ?? 0),
+            y: originY + p.y - (offset?.y ?? 0),
+            z: 0,
+          };
           if (placed.collapsed) next.collapsed = true;
           const previous = childrenWritten.current.get(key);
           if (previous && registry.rects.has(key) && sameRect(previous, next)) {

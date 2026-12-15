@@ -49,6 +49,12 @@ function ready(waiters: BindingScope['parents'], id: NodeId): void {
   for (const register of group) register();
 }
 
+function finishRecoveries(scope: BindingScope): void {
+  const recovered = [...scope.pendingRecovery];
+  scope.pendingRecovery.clear();
+  for (const finish of recovered) finish();
+}
+
 function ownedDescendants(store: Store, scope: BindingScope, node: Node): NodeId[] {
   const owned: NodeId[] = [];
   const parents = [node];
@@ -190,7 +196,32 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         }
         if (parent !== null && !store.getNodeTruth(parent)?.container) {
           waiting.current = 'parent';
-          cancelWait = waitFor(scope.parents, parent, again);
+          const cancelParentWait = waitFor(scope.parents, parent, again);
+          if (!recovery) {
+            cancelWait = cancelParentWait;
+            return;
+          }
+          // An imperative replacement may arrive without a React commit.
+          // Reattach after registration completes and its child list is writable.
+          const wake = ({ id }: { id: NodeId }) => {
+            if (id !== parent) return;
+            queueMicrotask(() => {
+              if (!live || waiting.current !== 'parent' || latest.current.parentId !== parent) {
+                return;
+              }
+              if (store.isContainer(parent)) {
+                ready(scope.parents, parent);
+                finishRecoveries(scope);
+              }
+            });
+          };
+          const offRegistered = store.events.on('node.registered', wake);
+          const offPromoted = store.events.on('container.added', wake);
+          cancelWait = () => {
+            cancelParentWait();
+            offRegistered();
+            offPromoted();
+          };
           return;
         }
 
@@ -289,9 +320,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   useLayoutEffect(() => {
     releaseHeld();
     const scope = scopeFor(store);
-    const recovered = [...scope.pendingRecovery];
-    scope.pendingRecovery.clear();
-    for (const finish of recovered) finish();
+    finishRecoveries(scope);
     attemptedLayout.current = true;
     if (registrationError.current) throw registrationError.current.error;
     if (mounted.current !== store) {

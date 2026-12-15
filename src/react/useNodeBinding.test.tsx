@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, LockedError, Store } from '../index.js';
@@ -151,6 +151,40 @@ describe('useNodeBinding', () => {
     expect(store.getNodeTruth(first)?.meta?.__windease_jsxOwner).toBe(owner);
     expect(store.getNodeTruth(first)?.lifecycle.state).toBe('visible');
   });
+
+  it.each(['register', 'promote'] as const)(
+    'reattaches retained JSX children when the Store imperatively %ss their parent',
+    async (mode) => {
+      const store = new Store();
+      const parent = asNodeId('parent');
+      const first = asNodeId('first');
+      const second = asNodeId('second');
+      const tree = (showParent: boolean) => (
+        <Provider store={store}>
+          {showParent && <Zone id={parent} strategyId="stack" />}
+          <Panel id={first} parentId={parent} pinned={1} />
+          <Panel id={second} parentId={parent} />
+        </Provider>
+      );
+      const { rerender } = render(tree(true));
+      const token = store.getNodeTruth(first)?.meta?.__windease_jsxOwner;
+      rerender(tree(false));
+      expect(store.getNodeTruth(first)).toBeUndefined();
+
+      const container = { strategyId: 'stack', config: {}, allowsPinning: true };
+      await act(async () => {
+        store.registerNode(
+          createNode({ id: parent, ...(mode === 'register' ? { container } : {}) }),
+        );
+        if (mode === 'promote') store.ensureContainer(parent, 'stack', {});
+      });
+
+      expect(store.getNodeTruth(first)?.meta?.__windease_jsxOwner).toBe(token);
+      expect(store.getNodeTruth(first)?.lifecycle.state).toBe('visible');
+      expect(store.getNodeTruth(second)?.lifecycle.state).toBe('visible');
+      expect(store.getContainerView(parent)?.childOrder).toEqual([second, first]);
+    },
+  );
 
   it('recovers explicitly parented grandchildren after the root is replaced', () => {
     const store = new Store();

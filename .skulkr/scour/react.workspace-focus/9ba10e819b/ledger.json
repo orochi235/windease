@@ -142,6 +142,17 @@
    "at": "2026-12-14T23:53:28.574Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.6533756,
+   "minutes": 4.438766666666667,
+   "at": "2026-12-15T01:46:36.969Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -787,7 +798,8 @@
     9,
     10,
     11,
-    12
+    12,
+    13
    ],
    "sources": {
     "codex": [
@@ -799,7 +811,8 @@
      9,
      10,
      11,
-     12
+     12,
+     13
     ]
    },
    "fix": [
@@ -1055,12 +1068,14 @@
    "firstOccasion": 8,
    "sightings": [
     8,
-    10
+    10,
+    13
    ],
    "sources": {
     "codex": [
      8,
-     10
+     10,
+     13
     ]
    }
   },
@@ -1270,11 +1285,13 @@
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11
+    11,
+    13
    ],
    "sources": {
     "codex": [
-     11
+     11,
+     13
     ]
    }
   },
@@ -1379,12 +1396,137 @@
      12
     ]
    }
+  },
+  {
+   "id": "D53",
+   "claim": "React gestures bypass the store's synchronous undo transaction check",
+   "where": "src/react/useGesture.ts:37 (useGesture)",
+   "severity": "medium",
+   "scenario": "A custom seam supplies an async undo.transact wrapper that awaits persistence before invoking its callback. The declared void callback type accepts it. The wrapper drops the promise, so release cancels the still-unapplied gesture and the deferred apply then exits because the gesture has ended. If persistence rejects, the promise can also become an unhandled rejection. The core Gesture checks the transaction wrapper's return value and reports a synchronous-callback error for this input.",
+   "size": "function",
+   "cause": "void forwarding wrappers discard promises",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "A parent arrange lock set in the same commit arrives too late to block a child's pin",
+   "where": "src/react/useNodeBinding.ts:310 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "An existing Zone with two unpinned children receives lock={{ arrange: true }} in the same render that adds a third Panel with pinned={0}. Child layout effects run first, so the new Panel pins itself and changes childOrder before the Zone reconciles its lock. The pin should be skipped until the Zone unlocks, as it is when the lock is already present before the commit.",
+   "fix": [
+    "src/react/presets/reconcile.ts"
+   ],
+   "size": "design",
+   "cause": "child pins reconcile before existing parents apply their declared locks",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "A retained JSX panel does not recover when its replacement parent is registered imperatively through the store",
+   "where": "src/react/useNodeBinding.ts:193 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "A separately rendered Panel names a JSX Zone with parentId. Remove the Zone, keep the Panel mounted, and later register an imperative container under the same parent ID. The Zone teardown queues the panel's recovery, but the queue is woken only by JSX registration or promotion. The new store container therefore stays empty, even when the Panel renders again, because the binding still marks itself as mounted and skips reconcile when its node is missing.",
+   "size": "function",
+   "cause": "parent recovery waits only for JSX notifications",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "Custom resize seams leave settle animation enabled while the pointer is moving",
+   "where": "src/react/useSettle.ts:84 (useSettle)",
+   "severity": "medium",
+   "scenario": "Drag a function-form seam such as the CustomSeam story with the default settle duration. The custom renderer dispatches resize updates but receives only an arm callback, so draggingAffordanceId remains null. With the viewport held fixed, children keep easing toward each new placement while the finger is moving. A custom seam needs a way to report its active drag to the same settle and descendant-resize logic as a built-in seam.",
+   "fix": [
+    "src/react/affordances.tsx",
+    "src/react/stories/CustomSeam.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "only the built-in renderer can report an active seam",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "Smooth-scrolling scrollers animate the overflow-origin correction, which has to land in the same frame",
+   "where": "src/react/useContainerLayout.ts:565 (useOverflowOrigin)",
+   "severity": "medium",
+   "scenario": "A desktop uses scrollRef on an overflow wrapper styled with scroll-behavior: smooth. Drag a window past the left edge. The new layout margin moves the entire desktop immediately, but the scrollLeft assignment uses the scroller's smooth behavior, so the correction trails behind. Further moves can overwrite the pending correction using an intermediate scroll position. The same applies to scrollTop at the top edge.",
+   "size": "function",
+   "cause": "automatic scroll behavior is inherited by programmatic correction",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "When only some children re-render, the declared sibling order can end up reversed",
+   "where": "src/react/useNodeBinding.ts:282 (useNodeBinding)",
+   "severity": "low",
+   "scenario": "A Zone renders memoized panels A then B under a custom LayoutScope with a stable value, without an explicit order or sort. The host rerenders the Zone and changes only B's title. The Zone starts a fresh observation pass, B records its ID, and A's memoized render is skipped because its props and consumed contexts are stable. ChildRegistry.snapshot puts the newly observed B before the previously committed A, so the default sort writes B, A to the store even though their JSX positions stayed the same.",
+   "fix": [
+    "src/react/ParentContext.tsx",
+    "src/react/presets/shell/PresetShell.tsx"
+   ],
+   "size": "design",
+   "cause": "render participation is treated as sibling position",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1161,
- "reviewAt": "b4f749d8e9481064b221f88f7ce33172a5cab37e",
+ "reviewAt": "9a788eedaf92073994b336efa7374e795af0a06a",
  "fixMoves": [
   {
    "run": 15,
@@ -1419,6 +1561,13 @@
    "after": 11,
    "from": "28fd0ed336e2ac665baf2261155dea314aa37ff8",
    "to": "81fc30ff4fd05d89227511aabe86ed9de5eacc1c",
+   "changed": true
+  },
+  {
+   "run": 152,
+   "after": 12,
+   "from": "b4f749d8e9481064b221f88f7ce33172a5cab37e",
+   "to": "e1de0e548cf3335f2e133675cbe63b23c24125e9",
    "changed": true
   }
  ],
@@ -1457,6 +1606,15 @@
    "after": 12,
    "from": "81fc30ff4fd05d89227511aabe86ed9de5eacc1c",
    "to": "b4f749d8e9481064b221f88f7ce33172a5cab37e",
+   "changed": true
+  },
+  {
+   "id": "D26",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "e1de0e548cf3335f2e133675cbe63b23c24125e9",
+   "to": "9a788eedaf92073994b336efa7374e795af0a06a",
    "changed": true
   }
  ]

@@ -1,5 +1,6 @@
-import { act, render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, render } from '@testing-library/react';
+import { Suspense, startTransition, useLayoutEffect, useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, type Node, Store } from '../index.js';
 import { useActivity, useChildren, useRootNodes } from './hooks.js';
 import { Provider } from './Provider.js';
@@ -127,5 +128,53 @@ describe('record identity', () => {
     rerender(withStore(store, <Probe />));
     expect(seen.length).toBeGreaterThan(1);
     expect(seen[seen.length - 1]).toBe(seen[0]);
+  });
+
+  it('keeps the committed children array during a suspended parent switch', async () => {
+    const store = seed();
+    const current = asNodeId('z');
+    const next = asNodeId('next');
+    const nextChild = asNodeId('next-child');
+    store.registerNode(createNode({ id: next, container: { strategyId: 'grid', config: {} } }));
+    store.registerNode(createNode({ id: nextChild, parentId: next }));
+    store.flushNow();
+    const waiting = new Promise<never>(() => {});
+    const committed = vi.fn();
+    const pending = vi.fn();
+    function Blocked({ active }: { active: boolean }) {
+      if (active) {
+        pending();
+        throw waiting;
+      }
+      return null;
+    }
+    function Probe() {
+      const [parent, setParent] = useState(current);
+      const children = useChildren(parent);
+      useLayoutEffect(() => {
+        committed(children);
+      }, [children]);
+      return (
+        <>
+          <button type="button" onClick={() => startTransition(() => setParent(next))}>
+            Change parent
+          </button>
+          <Blocked active={parent === next} />
+        </>
+      );
+    }
+    const { getByRole } = render(
+      withStore(
+        store,
+        <Suspense fallback="waiting">
+          <Probe />
+        </Suspense>,
+      ),
+    );
+    expect(committed).toHaveBeenCalledOnce();
+    await act(async () => fireEvent.click(getByRole('button', { name: 'Change parent' })));
+    expect(pending).toHaveBeenCalled();
+    await act(async () => store.setMeta(nextChild, { title: 'Changed elsewhere' }));
+    expect(committed).toHaveBeenCalledOnce();
   });
 });
