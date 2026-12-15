@@ -3,8 +3,8 @@ import type { LayoutStrategy, Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
-import { hasReachableRect, navigableLeaves } from './navigable.js';
-import { isFocusable, isWithin } from './successor.js';
+import { canNavigateWithin, hasReachableRect, navigableLeaves } from './navigable.js';
+import { isFocusable } from './successor.js';
 import type { GeometrySource, NavDirection, NavIntent } from './types.js';
 
 /** Input to {@link resolveNavigation} and to a {@link NavigationPolicy}. */
@@ -80,7 +80,7 @@ function acceptsOverride(store: Store, geometry: GeometrySource, id: NodeId): bo
   return (
     isFocusable(store, id) &&
     hasReachableRect(store, geometry, id) &&
-    store.getAncestors(id).every((node) => geometry.isPlaced?.(node.id) !== false)
+    store.getAncestors(id).every((node) => canNavigateWithin(store, geometry, node.id))
   );
 }
 
@@ -148,21 +148,13 @@ function builtinResolve({
     case 'prev': {
       const row = siblingsOf(store, from);
       const at = row.indexOf(from);
-      if (at < 0) return null;
+      if (at < 0 || !isFocusable(store, from)) return null;
       const candidates = intent === 'next' ? row.slice(at + 1) : row.slice(0, at).reverse();
-      const navigable = new Set(navigableLeaves(store, geometry));
-      if (
-        !navigable.has(from) &&
-        !(isFocusable(store, from) && [...navigable].some((id) => isWithin(store, id, from)))
-      ) {
-        return null;
-      }
-      return candidates.find((id) => navigable.has(id)) ?? null;
+      return candidates.find((id) => acceptsOverride(store, geometry, id)) ?? null;
     }
     case 'first':
     case 'last': {
-      const navigable = new Set(navigableLeaves(store, geometry));
-      const row = siblingsOf(store, from).filter((id) => navigable.has(id));
+      const row = siblingsOf(store, from).filter((id) => acceptsOverride(store, geometry, id));
       const to = intent === 'first' ? row[0] : row[row.length - 1];
       return to !== undefined && to !== from ? to : null;
     }

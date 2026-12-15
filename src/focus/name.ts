@@ -30,5 +30,5 @@ function nameIn(store: Store, id: NodeId, truth: boolean): string {
         ? store.rootIdsTruth
         : store.rootIds;
   const at = order.indexOf(id);
-  return at >= 0 ? `${node.kind} ${at + 1}` : String(node.kind);
+  return at >= 0 ? `${node.kind} ${at + 1}` : String(id);
 }

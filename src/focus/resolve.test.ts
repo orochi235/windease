@@ -115,6 +115,58 @@ describe('resolveNavigation — ordinal and cycle', () => {
     expect(resolveNavigation({ store, from: id('a'), intent: 'next', geometry })).toBe(id('b'));
   });
 
+  it('steps away from a focused pane that its layout now withholds', () => {
+    const { store, geometry } = grid();
+    store.focusNode(id('b'));
+    const paged = {
+      ...geometry,
+      isPlaced: (nodeId: NodeId) => (nodeId === id('b') ? false : undefined),
+    };
+    expect(resolveNavigation({ store, from: id('b'), intent: 'next', geometry: paged })).toBe(
+      id('c'),
+    );
+    expect(resolveNavigation({ store, from: id('b'), intent: 'prev', geometry: paged })).toBe(
+      id('a'),
+    );
+  });
+
+  it('selects a reachable recursive pane for ordinal sibling navigation', () => {
+    const { store, geometry } = grid();
+    store.ensureContainer(id('b'), 'strip', {});
+    store.registerNode(createNode({ id: id('child'), parentId: id('b'), focus: true }));
+    store.showNode(id('child'));
+    store.reorderInParent(id('b'), 2);
+    const nested = {
+      rectOf: (nodeId: NodeId) =>
+        nodeId === id('child') ? geometry.rectOf(id('b')) : geometry.rectOf(nodeId),
+    };
+    expect(resolveNavigation({ store, from: id('c'), intent: 'next', geometry: nested })).toBe(
+      id('b'),
+    );
+    expect(resolveNavigation({ store, from: id('a'), intent: 'last', geometry: nested })).toBe(
+      id('b'),
+    );
+    expect(cycleOrder(store, nested)).toContain(id('child'));
+    expect(cycleOrder(store, nested)).not.toContain(id('b'));
+  });
+
+  it('rejects an override to stale child geometry under a zero-width pane', () => {
+    const { store, geometry } = grid(new Store({ navigationPolicy: () => id('child') }));
+    store.ensureContainer(id('b'), 'strip', {});
+    store.registerNode(createNode({ id: id('child'), parentId: id('b'), focus: true }));
+    store.showNode(id('child'));
+    const nested = {
+      rectOf(nodeId: NodeId) {
+        if (nodeId === id('child')) return geometry.rectOf(id('b'));
+        if (nodeId === id('b')) return { ...geometry.rectOf(id('b'))!, w: 0 };
+        return geometry.rectOf(nodeId);
+      },
+    };
+    expect(
+      resolveNavigation({ store, from: id('a'), intent: 'right', geometry: nested }),
+    ).toBeNull();
+  });
+
   it('walks the order still presented during a throttled reorder', () => {
     const { store, geometry } = grid(
       new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() }),
