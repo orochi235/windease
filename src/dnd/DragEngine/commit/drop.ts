@@ -5,7 +5,7 @@ import { dockNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { commitControlled } from '../../controlledOrder.js';
 import { dropSplit, dropStack } from '../../structuralDrop.js';
-import { dockingFromFor, orderIndexFor, wraps } from '../tree.js';
+import { dockingFromFor, orderIndexFor, splitDockingFrom, wraps } from '../tree.js';
 import type { DropCandidate, DropWorld, Point } from '../types.js';
 import { dropTear } from './tear.js';
 
@@ -68,6 +68,7 @@ export function commitDrop(
     const { ontoId, edge, axis } = hover.intent;
     const parent = store.getNodeTruth(ontoId as NodeId)?.membership?.parentId;
     if (parent === undefined) return;
+    const from = splitDockingFrom(world, draggingId, parent);
     dropSplit(store, {
       draggingId,
       targetId: parent,
@@ -77,6 +78,7 @@ export function commitDrop(
       id: makers.makeSplitId(),
       wrapId: () => makers.makeStackId(),
       splitConfig: makers.splitConfig,
+      ...(from ? { from } : {}),
     });
     return;
   }

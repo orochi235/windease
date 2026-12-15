@@ -26,13 +26,16 @@ export function dropStack(
   try {
     const options = { id, ...(stackConfig ? { config: stackConfig } : {}) };
     if (from) {
-      store.transact(() => {
+      const destination = () => {
         const parent = store.getParentTruth(ontoId);
-        const stack = parent?.container?.strategyId === STACK_STRATEGY_ID ? parent.id : id;
-        const dock = prepareDock(store, draggingId, stack, from);
+        return parent?.container?.strategyId === STACK_STRATEGY_ID ? parent.id : id;
+      };
+      const dock = prepareDock(store, draggingId, destination(), from);
+      store.transact(() => {
+        dock.recheck(destination());
         const move = { ...options, [APPLY_DOCK_METADATA]: dock.applyMetadata };
         store.stackNodes(draggingId, ontoId, move);
-        dock.release?.();
+        dock.release();
       }, 'dockStack');
     } else {
       store.stackNodes(draggingId, ontoId, options);
@@ -55,6 +58,7 @@ export interface SplitDrop {
   /** Id for the container `drop.wrap` puts the source in. */
   wrapId: () => NodeId;
   splitConfig: Record<string, unknown> | undefined;
+  from?: LayoutStrategy<unknown, string, unknown>;
 }
 
 /**
@@ -79,7 +83,12 @@ export function dropSplit(store: Store, d: SplitDrop): void {
     if (wrapper !== undefined && (wrapper === d.id || store.getNodeTruth(wrapper))) {
       throw new Error(`split wrapper ${wrapper} is already in use`);
     }
+    const dock =
+      wrapper !== undefined && d.from
+        ? prepareDock(store, d.draggingId, wrapper, d.from)
+        : undefined;
     store.transact(() => {
+      dock?.recheck();
       store.splitInto(d.draggingId, d.ontoId, {
         id: d.id,
         axis: d.axis,
@@ -87,7 +96,10 @@ export function dropSplit(store: Store, d: SplitDrop): void {
         ...(Object.keys(config).length > 0 ? { config } : {}),
       });
       // After the split, whose checks have all run: `transact` does not roll back.
-      if (wrapper !== undefined && wrap) wrapInPlace(store, d.draggingId, wrapper, wrap);
+      if (wrapper !== undefined && wrap) {
+        wrapInPlace(store, d.draggingId, wrapper, wrap, dock?.applyMetadata);
+        dock?.release();
+      }
     }, 'splitDrop');
     trace(
       'dnd',
@@ -99,7 +111,13 @@ export function dropSplit(store: Store, d: SplitDrop): void {
 }
 
 /** Put `nodeId` alone in a new `wrap`-shaped container at its own index. */
-function wrapInPlace(store: Store, nodeId: NodeId, id: NodeId, wrap: WrapConfig): void {
+function wrapInPlace(
+  store: Store,
+  nodeId: NodeId,
+  id: NodeId,
+  wrap: WrapConfig,
+  applyMetadata?: (id: NodeId) => void,
+): void {
   const node = store.getNodeTruth(nodeId);
   const parentId = node?.membership?.parentId;
   if (parentId === undefined) return;
@@ -130,7 +148,10 @@ function wrapInPlace(store: Store, nodeId: NodeId, id: NodeId, wrap: WrapConfig)
   );
   store.showNode(id);
   if (at >= 0) store.reorderInParent(id, at);
-  const fill: WrapperMoveOptions = { [FILL_NEW_WRAPPER]: id };
+  const fill: WrapperMoveOptions = {
+    [FILL_NEW_WRAPPER]: id,
+    [APPLY_DOCK_METADATA]: applyMetadata,
+  };
   store.moveNode(nodeId, id, undefined, fill);
   trace('dnd', `drop: wrapped ${nodeId} in ${wrap.strategyId} ${id}`);
 }
