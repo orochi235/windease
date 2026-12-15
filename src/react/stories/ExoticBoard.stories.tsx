@@ -50,6 +50,7 @@ import {
 } from './board-cards/index.js';
 import './windease.css';
 import './exotic-board.css';
+import './board-cards/card-type.css';
 
 /**
  * A duel board for a card game that does not exist: two players facing each
@@ -613,7 +614,7 @@ function CardPrint({ meta, mana }: { meta: Record<string, unknown>; mana: Mana }
         <CardArt meta={meta} land={land} />
       </span>
       <span className="xb-card__type">
-        <span>{String(meta.type ?? (land ? 'Land' : 'Unit'))}</span>
+        <span className="xb-card__type-label">{String(meta.type ?? (land ? 'Land' : 'Unit'))}</span>
         <SetSymbol id={String(meta.expansion ?? '')} />
       </span>
       <span className="xb-card__rules">{String(meta.text ?? '')}</span>
