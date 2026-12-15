@@ -214,27 +214,79 @@ describe('DragEngine', () => {
     expect(s.getParent(asNodeId('p'))?.id).toBe('z2');
   });
 
-  it('clears a drag when a strategy throws during release sampling', () => {
-    const s = buildStore();
-    let invalid = false;
-    const e = new DragEngine(s, {
-      getStrategy: () => ({
-        ...exactlyTwoStrategy,
-        canAccept: () => {
-          if (invalid) throw new Error('invalid target configuration');
-          return true;
-        },
-      }),
-    });
-    e.addDropTarget(asNodeId('z2'), at(SQUARE));
-    e.tryBegin(asNodeId('p'));
-    e.updateHoverByPoint(50, 50);
-    expect(e.state()?.hover?.accepted).toBe(true);
-    invalid = true;
+  it.each(['move', 'release'])(
+    'clears a drag when a strategy throws during %s sampling',
+    (sample) => {
+      const s = buildStore();
+      let invalid = false;
+      const e = new DragEngine(s, {
+        getStrategy: () => ({
+          ...exactlyTwoStrategy,
+          canAccept: () => {
+            if (invalid) throw new Error('invalid target configuration');
+            return true;
+          },
+        }),
+      });
+      e.addDropTarget(asNodeId('z2'), at(SQUARE));
+      e.tryBegin(asNodeId('p'));
+      e.updateHoverByPoint(50, 50);
+      expect(e.state()?.hover?.accepted).toBe(true);
+      invalid = true;
 
-    expect(() => e.drop()).toThrow('invalid target configuration');
-    expect(e.state()).toBeNull();
-    expect(e.tryBegin(asNodeId('p'))).toBe(true);
+      if (sample === 'release') expect(() => e.drop()).toThrow('invalid target configuration');
+      else e.updateHoverByPoint(51, 50);
+      expect(e.state()).toBeNull();
+      expect(e.tryBegin(asNodeId('p'))).toBe(true);
+    },
+  );
+
+  it('cancels a drag when its source is unregistered and the id is reused', () => {
+    const store = buildStore();
+    const source = asNodeId('p');
+    const parentId = asNodeId('z1');
+    const engine = new DragEngine(store);
+    engine.addDropTarget(asNodeId('z2'), at(SQUARE));
+    expect(engine.tryBegin(source)).toBe(true);
+    engine.updateHoverByPoint(50, 50);
+    store.unregisterNode(source);
+    store.registerNode(createNode({ id: source, parentId }));
+    engine.drop();
+    expect(engine.state()).toBeNull();
+    expect(store.getNodeTruth(source)?.membership?.parentId).toBe(parentId);
+  });
+
+  it('does not offer a stale intent to a replacement gesture', () => {
+    const store = buildStore();
+    const replacement = asNodeId('replacement');
+    panel(store, replacement, 'z1');
+    const engine = new DragEngine(store);
+    const acceptPolicy = vi.fn(() => true);
+    engine.addDropTarget(
+      asNodeId('z2'),
+      at(SQUARE, {
+        getDropIntent: () => {
+          engine.cancel();
+          engine.tryBegin(replacement);
+          return { kind: 'insert', index: 0 };
+        },
+        acceptPolicy,
+      }),
+    );
+    expect(engine.tryBegin(asNodeId('p'))).toBe(true);
+    engine.updateHoverByPoint(50, 50);
+    expect(acceptPolicy).not.toHaveBeenCalled();
+    expect(engine.state()).toMatchObject({ draggingId: replacement, hover: null });
+  });
+
+  it('traces a rejected async subscriber instead of leaking its rejection', async () => {
+    const engine = new DragEngine(buildStore());
+    const listener = vi.fn(async () => {
+      throw new Error('async preview failed');
+    });
+    engine.subscribe(listener);
+    expect(engine.tryBegin(asNodeId('p'))).toBe(true);
+    await vi.waitFor(() => expect(listener).toHaveBeenCalledOnce());
   });
 
   it('does not let a stale cleanup remove another registration of the same target', () => {
@@ -694,6 +746,23 @@ describe('DragEngine — auto-scroll', () => {
     e.addDropTarget(asNodeId('z1'), at(SQUARE));
     e.tryBegin(asNodeId('p'));
     expect(() => e.updateHoverByPoint(2, 50)).not.toThrow();
+  });
+
+  it('scrolls an ancestor without replacing the inner drop target', () => {
+    const store = buildStore();
+    const outer = asNodeId('z2');
+    const inner = asNodeId('inner');
+    store.registerNode(
+      createNode({ id: inner, parentId: outer, container: { strategyId: 'strip', config: {} } }),
+    );
+    const engine = new DragEngine(store);
+    const { target, by } = scrolling(SQUARE);
+    engine.addDropTarget(outer, target);
+    engine.addDropTarget(inner, at(SQUARE, { depth: () => 2 }));
+    engine.tryBegin(asNodeId('p'));
+    engine.updateHoverByPoint(50, 100);
+    expect(by).toHaveBeenCalledWith(0, 8);
+    expect(engine.state()?.hover?.targetId).toBe(inner);
   });
 
   it('keeps going while the cursor is held still at the edge', () => {

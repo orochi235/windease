@@ -66,7 +66,7 @@ export function tearInputAt(
 }
 
 function layoutFrame(target: DropTarget | undefined) {
-  const box = target?.frame?.() ?? target?.bounds();
+  const box = target?.frame ? target.frame() : target?.bounds();
   if (!box) return undefined;
   const scale = target?.scale?.();
   const extent = scale ? toLayoutDelta(box.w, box.h, scale) : { dx: box.w, dy: box.h };
@@ -83,6 +83,7 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
         layout: LayoutStrategy<unknown>['layout'];
         initialState: LayoutStrategy<unknown>['initialState'];
         children: readonly Node[];
+        measured: readonly (Size | undefined)[];
         size: Size | undefined;
       }
     | undefined;
@@ -104,6 +105,9 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
       const children = store
         .getChildrenTruth(stackId)
         .filter((child) => child.lifecycle.state === 'visible');
+      const measured = children.map((child) =>
+        child.hints?.sizing ? world.naturalSizeOf?.(stackId, child.id) : undefined,
+      );
       if (
         previous?.container !== container ||
         previous.extent.w !== extent.w ||
@@ -111,9 +115,17 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
         previous.layout !== strategy.layout ||
         previous.initialState !== strategy.initialState ||
         previous.children.length !== children.length ||
-        children.some((child, i) => previous?.children[i] !== child)
+        children.some((child, i) => previous?.children[i] !== child) ||
+        measured.some(
+          (size, i) => size?.w !== previous?.measured[i]?.w || size?.h !== previous?.measured[i]?.h,
+        )
       ) {
-        const items = children.map(nodeToLayoutItem);
+        const items = children.map((child, i) => {
+          const item = nodeToLayoutItem(child);
+          const natural = measured[i];
+          if (natural) item.natural = natural;
+          return item;
+        });
         const { placements } = strategy.layout({
           items,
           container: extent,
@@ -127,6 +139,7 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
           layout: strategy.layout,
           initialState: strategy.initialState,
           children,
+          measured: measured.map((size) => size && { ...size }),
           size: body && body.w > 0 && body.h > 0 ? { w: body.w, h: body.h } : undefined,
         };
       }

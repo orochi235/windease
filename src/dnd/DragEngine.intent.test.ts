@@ -47,6 +47,91 @@ function engineWith(s: Store, extra: Partial<DragEngineOptions> = {}): DragEngin
 }
 
 describe('DragEngine — drop intent', () => {
+  it.each([false, true])(
+    'projects a split wrapper and its adjusted pins with a trailing sibling=%s',
+    (trailing) => {
+      const store = buildStore();
+      const z = asNodeId('z');
+      const onto = asNodeId('b');
+      const pin = asNodeId('c');
+      for (const id of trailing ? ['c', 'd'] : ['c']) {
+        const child = asNodeId(id);
+        store.registerNode(createNode({ id: child, parentId: z }));
+        store.showNode(child);
+      }
+      store.setAllowsPinning(z, true);
+      store.setPinned(pin, 2);
+      store.setHints(onto, { preferredSize: { w: 95, h: 85 }, sizing: { w: 'content' } });
+      store.setLock(onto, { hide: true });
+      store.patchPlacement(onto, { cell: { col: 2, row: 1 } });
+      const acceptPolicy = vi.fn(() => true);
+      const engine = engineWith(store, { naturalSizeOf: () => ({ w: 10, h: 20 }) });
+      engine.addDropTarget(
+        z,
+        target({ kind: 'split', ontoId: onto, axis: 'x', edge: 'start' }, { acceptPolicy }),
+      );
+      engine.tryBegin(asNodeId('a'));
+      engine.updateHoverByPoint(50, 50);
+      expect(acceptPolicy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          items: [
+            {
+              id: onto,
+              placement: { cell: { col: 2, row: 1 } },
+              meta: { cell: { col: 2, row: 1 } },
+            },
+            ...(trailing ? [expect.objectContaining({ id: 'd' })] : []),
+            expect.objectContaining({ id: pin, placement: { pinned: trailing ? 2 : 1 } }),
+          ],
+        }),
+      );
+      engine.drop();
+      expect(order(store, 'z')).toEqual(trailing ? ['g1', 'd', 'c'] : ['g1', 'c']);
+    },
+  );
+
+  it.each(['split', 'stack'] as const)(
+    'counts a visible %s wrapper around a hidden child',
+    (kind) => {
+      const store = buildStore();
+      const z = asNodeId('z');
+      const ontoId = asNodeId('b');
+      store.hideNode(ontoId);
+      store.updateContainerConfig(z, { accepts: { max: 1 } });
+      const engine = engineWith(store);
+      const intent: DropIntent =
+        kind === 'stack' ? { kind, ontoId } : { kind, ontoId, axis: 'y', edge: 'end' };
+      engine.addDropTarget(z, target(intent));
+      engine.tryBegin(asNodeId('p'));
+      engine.updateHoverByPoint(50, 50);
+      expect(engine.state()?.hover?.accepted).toBe(false);
+      engine.drop();
+      expect(order(store, 'z')).toEqual(['a', 'b']);
+    },
+  );
+
+  it('keeps a copied cell when a stack wrapper is placed back in the first slot', () => {
+    const store = buildStore();
+    const z = asNodeId('z');
+    const ontoId = asNodeId('a');
+    const cell = { col: 2, row: 1 };
+    store.patchPlacement(ontoId, { cell });
+    const engine = engineWith(store);
+    const acceptPolicy = vi.fn(() => true);
+    engine.addDropTarget(z, target({ kind: 'stack', ontoId }, { acceptPolicy }));
+    engine.tryBegin(asNodeId('p'));
+    engine.updateHoverByPoint(50, 50);
+    expect(acceptPolicy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: expect.arrayContaining([
+          expect.objectContaining({ id: ontoId, placement: { cell } }),
+        ]),
+      }),
+    );
+    engine.drop();
+    expect(store.getPlacement(asNodeId('s1')).cell).toEqual(cell);
+    expect(order(store, 'z')).toEqual(['s1', 'b']);
+  });
   it('accepts a floating panel whose only size comes from its source host', () => {
     const store = buildStore();
     const source = asNodeId('p');
@@ -581,6 +666,31 @@ describe('DragEngine — an inner target ceding to an enclosing split', () => {
     const hover = setup({ cedes: () => true });
     expect(hover?.targetId).toBe('z');
     expect(hover?.intent).toEqual(SPLIT);
+  });
+
+  it('resamples a ceded hover when its inner registration is removed', () => {
+    const s = buildStore();
+    const e = engineWith(s);
+    const outer = asNodeId('z');
+    const inner = asNodeId('inner');
+    s.registerNode(
+      createNode({ id: inner, parentId: outer, container: { strategyId: 'strip', config: {} } }),
+    );
+    let ceding = true;
+    e.addDropTarget(
+      outer,
+      target(undefined, {
+        splits: true,
+        getDropIntent: () => (ceding ? SPLIT : { kind: 'insert', index: 0 }),
+      }),
+    );
+    const remove = e.addDropTarget(inner, target(undefined, { cedes: () => true, depth: () => 2 }));
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.intent).toEqual(SPLIT);
+    ceding = false;
+    remove();
+    expect(e.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
   });
 
   it('inherits a headless stack handoff when a newer layer changes its seam resolver', () => {

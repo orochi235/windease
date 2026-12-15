@@ -9,8 +9,8 @@ function pixels(value: string): number {
 export function composedParent(el: Element): Element | null {
   if (el.assignedSlot) return el.assignedSlot;
   if (el.parentElement) return el.parentElement;
-  const root = el.getRootNode();
-  return 'host' in root ? (root as ShadowRoot).host : null;
+  const root = el.getRootNode?.();
+  return root && 'host' in root ? (root as ShadowRoot).host : null;
 }
 
 /** The untransformed border box at CSS precision where the DOM exposes it. */

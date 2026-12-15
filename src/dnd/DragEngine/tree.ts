@@ -10,7 +10,7 @@ import { orderIndexOfSeam, seamOfOrderIndex } from '../seamIndex.js';
 import type { DropWorld } from './types.js';
 
 /** Whether `id` sits anywhere under `ancestor`. */
-export function isWithin(world: DropWorld, id: NodeId, ancestor: NodeId): boolean {
+export function isWithin(world: Pick<DropWorld, 'store'>, id: NodeId, ancestor: NodeId): boolean {
   let cursor = world.store.getNodeTruth(id)?.membership?.parentId;
   while (cursor !== undefined) {
     if (cursor === ancestor) return true;

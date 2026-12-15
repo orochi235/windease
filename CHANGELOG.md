@@ -115,6 +115,9 @@ section below.
   scrolling wrapper reach the extra panes.
 - Focus raises in CSS-flow presets change paint depth without moving the
   panes to different CSS slots.
+- Drag previews follow live target and source lifetimes, visible scroll
+  bounds, and the slots preserved by stack and split drops. Tear and dock
+  drops validate the current container and use measured content sizes.
 - Restoring a zoomed desktop window returns it to the cascade and gives its
   siblings their original cascade slots.
 - Store-driven Container chrome stays mounted when changing layout modes. Its
