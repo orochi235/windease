@@ -1,4 +1,4 @@
-import type { CardKind, Rarity } from './card.js';
+import { type CardKind, type Rarity, rulesFor } from './card.js';
 import {
   ABSURD_LINES,
   AURA_LINES,
@@ -67,9 +67,8 @@ export function nameOf(r: () => number): string {
 function textOf(r: () => number, kind: CardKind): string {
   const roll = r();
   if (kind === 'spell') return pick(r, SPELL_LINES);
-  if (roll < 0.4) return pick(r, FARM_LINES);
-  if (roll < 0.72) return pick(r, MUNDANE_LINES);
-  return pick(r, ABSURD_LINES);
+  const bank = roll < 0.4 ? FARM_LINES : roll < 0.72 ? MUNDANE_LINES : ABSURD_LINES;
+  return pick(r, rulesFor(bank, kind));
 }
 
 /** How often each kind comes up, cumulative. Lands are a third of the deck
@@ -158,7 +157,7 @@ export function textFor(r: () => number, kind: CardKind): string {
     case 'enchantment':
       return pick(r, ENCHANT_LINES);
     case 'artifact':
-      return r() < 0.6 ? pick(r, MUNDANE_LINES) : pick(r, ABSURD_LINES);
+      return pick(r, rulesFor(r() < 0.6 ? MUNDANE_LINES : ABSURD_LINES, kind));
     default:
       return textOf(r, kind);
   }

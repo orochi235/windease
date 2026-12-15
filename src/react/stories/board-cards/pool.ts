@@ -1,4 +1,4 @@
-import { MANA, type Mana, type PoolCard } from './card.js';
+import { MANA, type Mana, type PoolCard, rulesFor } from './card.js';
 import { EXPANSIONS } from './expansions.js';
 import {
   KIND_LABEL,
@@ -85,6 +85,7 @@ export function cardPool(count = 320, seed = 20260921): PoolCard[] {
     const slot = themes[i] ?? { land: false };
     const theme = slot.theme;
     const kind = slot.land ? 'land' : kindOfNonLand(r);
+    const rules = theme && rulesFor(theme.lines, kind);
     const land = kind === 'land';
     const rarity = land ? 'common' : pick(r, RARITIES);
     const p = 1 + Math.floor(r() * 6);
@@ -98,7 +99,7 @@ export function cardPool(count = 320, seed = 20260921): PoolCard[] {
       power: kind === 'unit' ? `${p}/${t}` : '',
       cost: land ? 0 : 1 + Math.floor(r() * 6),
       type: theme ? `${KIND_LABEL[kind]} — ${pick(r, theme.types)}` : typeLineFor(r, kind),
-      text: `${kind === 'aura' ? 'Attach to a unit you control. ' : ''}${theme ? pick(r, theme.lines) : textFor(r, kind)}`,
+      text: `${kind === 'aura' ? 'Attach to a unit you control. ' : ''}${rules?.length ? pick(r, rules) : textFor(r, kind)}`,
       rarity,
       expansion: theme ? theme.expansion : pick(r, land ? LAND_EXPANSIONS : OPEN_EXPANSIONS),
       foil: r() < 0.04,
