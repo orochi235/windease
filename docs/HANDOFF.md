@@ -42,11 +42,6 @@ Mike: `--experiment` keeps a drive to one area; bare `drive` widens a small top 
 a big area. The Codex session's uncommitted `drive commit` work in skulkr was carried across the merge with its
 usage-line conflicts resolved to keep both.
 
-Also owed in skulkr `docs/scour.md` once that file is free: one sentence under Carry's "A receiver with no ledger"
-saying a file a donor lists that a live ledger carrying its defects or passes also lists is that ledger's
-(`skulkr@0bcb6d3`). board-cards' ledger was repaired by hand to inherit `stories.pack-split`'s passes (backup
-`ledger.json.bak-2026-12-14` beside it, delete once it has delved); confirm its next delve actually reviews.
-
 ## Spread fleet runs (2026-12-14)
 
 The nodes run onto build `1213.2350` (`onto@0e0a64f`, one Playwright slice per node). `onto test --spread 0` on
