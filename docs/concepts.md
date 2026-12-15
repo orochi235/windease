@@ -575,6 +575,11 @@ placement, sets the state, and calls `moveNode`. `dockNode` is the reverse —
 size if `preferredSize` still holds the one written, and `release` the child
 from the old parent's state.
 
+`sizeRecord` is reserved for float records with a finite `wrote` size and a
+`prior` size or `null`. A caller's existing value with another shape survives
+floating and docking. Windease uses the reserved `__windeaseFloatSizeRecord`
+key to track the size it replaced in that case.
+
 The drag engine calls both for a stack with `tear: 'float'`. While a tab from
 such a stack hovers the stack's nearest ancestor with a `float` hook, the hover
 is `{ targetId, accepted, tear: true }` — no intent, no index, no live preview —

@@ -7,7 +7,11 @@ import type { LockAxis, LockSet } from '../lock.js';
 import type { MembershipCap, Node, NodeId, NodeKind } from '../node.js';
 import { splitNode, unsplitNode } from '../split.js';
 import type { SplitInput, SplitStrict } from '../split-types.js';
-import { ORDER_GRAFT_ROOT, RESTORE_REPLACEMENT_SLOT } from '../store-structure.js';
+import {
+  ASSERT_STRUCTURAL_CHANGE,
+  ORDER_GRAFT_ROOT,
+  RESTORE_REPLACEMENT_SLOT,
+} from '../store-structure.js';
 import {
   type PendingPublish,
   Publisher,
@@ -16,6 +20,7 @@ import {
 } from '../throttle/index.js';
 import * as container from './container.js';
 import {
+  assertStructuralChange,
   runStoreCallback,
   runStructuralChange,
   type StoreCore,
@@ -251,6 +256,10 @@ export class Store {
   }
 
   // ===== Move / reorder =====
+
+  [ASSERT_STRUCTURAL_CHANGE](operation: string): void {
+    assertStructuralChange(this.#c, operation);
+  }
 
   moveNode(id: NodeId, newParentId: NodeId, at?: number, opts?: MoveOptions): void {
     runStructuralChange(this.#c, 'moveNode', () => moveNode(this.#c, id, newParentId, at, opts));

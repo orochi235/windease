@@ -4,11 +4,18 @@ import {
   InvariantViolationError,
   LockedError,
 } from './errors.js';
+import {
+  FLOAT_SIZE_RECORD,
+  type FloatSizeRecord,
+  PRIVATE_FLOAT_SIZE_RECORD,
+  readFloatSizeRecord,
+} from './layout/float-size-record.js';
 import { nodeToLayoutItem } from './layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, Size } from './layout-types.js';
 import type { NodeId } from './node.js';
 import type { MutateOptions, Store } from './store/index.js';
 import { APPLY_DOCK_METADATA } from './store/options.js';
+import { ASSERT_STRUCTURAL_CHANGE } from './store-structure.js';
 import { trace } from './trace.js';
 
 type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
@@ -51,16 +58,6 @@ export function floatAncestor(
     cursor = node?.membership?.parentId;
   }
   return null;
-}
-
-/** Placement key `floatNode` stashes the `preferredSize` it replaced under, so
- *  `dockNode` can give it back. */
-const SIZE_RECORD_KEY = 'sizeRecord';
-
-interface SizeRecord {
-  wrote: Size;
-  prior: Size | null;
-  priorPlacementSize?: unknown;
 }
 
 /** Where a floated child goes and how big it is. */
@@ -131,6 +128,7 @@ export function floatNode(
   opts?: MutateOptions,
 ): void {
   const validate = () => {
+    store[ASSERT_STRUCTURAL_CHANGE]('floatNode');
     const node = store.getNodeTruth(id);
     if (!node?.membership) throw new CapabilityMissingError(id, 'membership', 'floatNode');
     const parent = store.getNodeTruth(parentId);
@@ -232,17 +230,35 @@ export function floatPlacementFor(
   if (!placed) return { patch: {} };
   const placement = node?.membership?.placement ?? {};
   const current = node?.hints?.preferredSize;
-  const oldRecord = placement[SIZE_RECORD_KEY] as SizeRecord | undefined;
+  const saved = readFloatSizeRecord(placement);
+  const oldRecord = saved?.record;
   const prior =
     oldRecord && sameSize(current, oldRecord.wrote) ? oldRecord.prior : (current ?? null);
   const priorPlacementSize = placement.size ?? oldRecord?.priorPlacementSize;
-  const record: SizeRecord | undefined = input.size
+  const record: FloatSizeRecord | undefined = input.size
     ? {
         wrote: input.size,
         prior,
         ...(priorPlacementSize !== undefined ? { priorPlacementSize } : {}),
       }
     : undefined;
+  const recordKey =
+    saved?.key ??
+    (Object.hasOwn(placement, FLOAT_SIZE_RECORD) ||
+    Object.hasOwn(placed.placement, FLOAT_SIZE_RECORD)
+      ? PRIVATE_FLOAT_SIZE_RECORD
+      : FLOAT_SIZE_RECORD);
+  if (
+    record &&
+    !saved &&
+    (Object.hasOwn(placement, recordKey) || Object.hasOwn(placed.placement, recordKey))
+  ) {
+    throw new InvariantViolationError(
+      'float-size-record-reserved',
+      `floatNode: placement field ${recordKey} is reserved for floating size metadata`,
+      { id, key: recordKey },
+    );
+  }
   const oldFloatKeys =
     node?.membership?.parentId !== parentId ? (input.from?.float?.keys ?? []) : [];
   const sourceCleanup = Object.fromEntries(
@@ -255,7 +271,7 @@ export function floatPlacementFor(
         ...sourceCleanup,
         ...placed.placement,
         ...('size' in placed.placement || 'size' in placement ? { size: undefined } : {}),
-        [SIZE_RECORD_KEY]: record,
+        [recordKey]: record,
       }
     : { ...sourceCleanup, ...placed.placement };
   return { patch, state: placed.state };
@@ -266,26 +282,26 @@ export function dockPlacementFor(
   store: Store,
   id: NodeId,
   from?: AnyStrategy,
-): { patch: Record<string, unknown>; record: SizeRecord | undefined } {
+): { patch: Record<string, unknown>; record: FloatSizeRecord | undefined } {
   const hook = from?.float;
   const placement = store.getNodeTruth(id)?.membership?.placement ?? {};
   const patch: Record<string, unknown> = {};
   for (const key of hook?.keys ?? []) if (key in placement) patch[key] = undefined;
-  const record = hook ? (placement[SIZE_RECORD_KEY] as SizeRecord | undefined) : undefined;
-  if (record) {
-    patch[SIZE_RECORD_KEY] = undefined;
-    if (placement.size === undefined && record.priorPlacementSize !== undefined) {
-      patch.size = record.priorPlacementSize;
+  const saved = hook ? readFloatSizeRecord(placement) : undefined;
+  if (saved) {
+    patch[saved.key] = undefined;
+    if (placement.size === undefined && saved.record.priorPlacementSize !== undefined) {
+      patch.size = saved.record.priorPlacementSize;
     }
   }
-  return { patch, record };
+  return { patch, record: saved?.record };
 }
 
 /** Preferred size a dock actually gives back, if it still owns that size. */
 export function dockPreferredSize(
   store: Store,
   id: NodeId,
-  record: SizeRecord | undefined,
+  record: FloatSizeRecord | undefined,
 ): Size | null | undefined {
   return record && sameSize(store.getNodeTruth(id)?.hints?.preferredSize, record.wrote)
     ? record.prior

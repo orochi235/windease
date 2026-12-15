@@ -59,26 +59,37 @@ function expectReadingOrder(result: LayoutResult<string>, ids: string[]): void {
   expect(ordered.map(([id]) => id)).toEqual(ids);
 }
 
+function expectOwnShape(rect: Rect, own: Size, scales: boolean): void {
+  if (scales) {
+    expect(rect.w).toBeGreaterThan(0);
+    expect(rect.h).toBeGreaterThan(0);
+    expect(rect.w / rect.h).toBeCloseTo(own.w / own.h, 9);
+  } else {
+    expect({ w: rect.w, h: rect.h }).toEqual(own);
+  }
+}
+
 export interface PackContractOptions {
   /**
    * The packer resizes items, keeping each one's aspect instead of its size.
-   * The own-size clauses then check aspect, and the clause about an item wider
-   * than the container, which such a packer shrinks to fit, does not apply.
+   * Size checks use aspect, and oversized items may shrink to fit.
    */
   scales?: boolean;
   /**
    * The packer may place items out of the order given — sorted, turned, or
    * skipped past for a later one that fits a bounded bin. False for a packer
-   * that keeps a stream's order, like justified rows, which skips the
-   * `sort`, `rotate` and `overflowMode: 'unplaced'` clauses.
+   * that keeps a stream's order, like justified rows, to skip rotation, sorting,
+   * and bounded skip-ahead clauses.
    */
   rearranges?: boolean;
+  /** The packer implements `overflowMode: 'unplaced'`. Defaults to true. */
+  bounded?: boolean;
 }
 
 /** What every packing strategy promises, whatever its algorithm. */
 export function describePackContract(
   strategy: LayoutStrategy<void, string>,
-  { scales = false, rearranges = true }: PackContractOptions = {},
+  { scales = false, rearranges = true, bounded = true }: PackContractOptions = {},
 ): void {
   describe(`${strategy.name}Strategy packing contract`, () => {
     const container = { w: 400, h: 300 };
@@ -96,8 +107,7 @@ export function describePackContract(
         for (const box of boxes) {
           const rect = placements.get(box.id)!;
           const own = box.hints!.preferredSize!;
-          if (scales) expect(rect.w / rect.h).toBeCloseTo(own.w / own.h, 9);
-          else expect({ w: rect.w, h: rect.h }).toEqual(own);
+          expectOwnShape(rect, own, scales);
           expect(rect.x).toBeGreaterThanOrEqual(0);
           expect(rect.y).toBeGreaterThanOrEqual(0);
           expect(fitsWithin(rect.x + rect.w, container.w)).toBe(true);
@@ -201,15 +211,16 @@ export function describePackContract(
     });
 
     const rearranging = rearranges ? describe : describe.skip;
+    const boundedPacking = bounded ? describe : describe.skip;
 
-    rearranging("overflowMode 'unplaced'", () => {
+    boundedPacking("overflowMode 'unplaced'", () => {
       const bin = { w: 400, h: 300 };
       const bounded = { gap: 6, overflowMode: 'unplaced' };
 
       it('keeps every placement inside the container and reports no overflow', () => {
         const result = runPack(strategy, boxes, bin, bounded);
         expect(result.placements.size).toBeGreaterThan(0);
-        expect(result.unplaced?.length ?? 0).toBeGreaterThan(0);
+        if (!scales) expect(result.unplaced?.length ?? 0).toBeGreaterThan(0);
         for (const rect of result.placements.values()) {
           expect(rect.x).toBeGreaterThanOrEqual(0);
           expect(rect.y).toBeGreaterThanOrEqual(0);
@@ -238,20 +249,26 @@ export function describePackContract(
         );
       });
 
-      it('sends an item taller or wider than the container to unplaced, even the first', () => {
-        const items = [sized('tall', 50, 120), sized('wide', 120, 50), sized('ok', 50, 50)];
-        const result = runPack(strategy, items, { w: 100, h: 100 }, bounded);
-        expect([...result.placements.keys()]).toEqual(['ok']);
-        expect(result.placements.get('ok')).toMatchObject({ x: 0, y: 0 });
-        expect(result.unplaced).toEqual(['tall', 'wide']);
-      });
+      (scales ? it.skip : it)(
+        'sends an item taller or wider than the container to unplaced, even the first',
+        () => {
+          const items = [sized('tall', 50, 120), sized('wide', 120, 50), sized('ok', 50, 50)];
+          const result = runPack(strategy, items, { w: 100, h: 100 }, bounded);
+          expect([...result.placements.keys()]).toEqual(['ok']);
+          expect(result.placements.get('ok')).toMatchObject({ x: 0, y: 0 });
+          expect(result.unplaced).toEqual(['tall', 'wide']);
+        },
+      );
 
-      it('still places a later item that fits where an earlier one did not', () => {
-        const items = [sized('a', 100, 60), sized('b', 100, 60), sized('c', 100, 30)];
-        const result = runPack(strategy, items, { w: 100, h: 100 }, { overflowMode: 'unplaced' });
-        expect(result.placements.get('c')).toMatchObject({ x: 0, y: 60 });
-        expect(result.unplaced).toEqual(['b']);
-      });
+      (rearranges && !scales ? it : it.skip)(
+        'still places a later item that fits where an earlier one did not',
+        () => {
+          const items = [sized('a', 100, 60), sized('b', 100, 60), sized('c', 100, 30)];
+          const result = runPack(strategy, items, { w: 100, h: 100 }, { overflowMode: 'unplaced' });
+          expect(result.placements.get('c')).toMatchObject({ x: 0, y: 60 });
+          expect(result.unplaced).toEqual(['b']);
+        },
+      );
 
       it("lays out under 'scroll' as the default does", () => {
         expect(runPack(strategy, boxes, bin, { gap: 6, overflowMode: 'scroll' })).toEqual(
@@ -263,17 +280,17 @@ export function describePackContract(
     rearranging('rotate', () => {
       const rotated = () => runPack(strategy, boxes, container, { gap: 8, rotate: true });
 
-      it('places each box at its own size or turned a quarter, and says which in channels', () => {
+      it('preserves each box’s shape upright or turned, and says which in channels', () => {
         const result = rotated();
         expect(result.placements.size).toBe(boxes.length);
         for (const box of boxes) {
           const { w, h } = box.hints!.preferredSize!;
           const rect = result.placements.get(box.id)!;
           const rotation = result.channels?.get(box.id)?.rotation;
-          if (rotation === 90) expect({ w: rect.w, h: rect.h }).toEqual({ w: h, h: w });
+          if (rotation === 90) expectOwnShape(rect, { w: h, h: w }, scales);
           else {
             expect(rotation).toBe(0);
-            expect({ w: rect.w, h: rect.h }).toEqual({ w, h });
+            expectOwnShape(rect, { w, h }, scales);
           }
         }
         expect(result.channels?.size).toBe(boxes.length);
@@ -299,28 +316,45 @@ export function describePackContract(
         }
       });
 
-      it('turns an item wider than the container when turned it fits', () => {
+      it('fits an item wider than the container by turning or scaling it', () => {
         const items = [sized('a', 100, 50), sized('long', 500, 40)];
         const packed = runPack(strategy, items, { w: 400, h: 1000 }, { rotate: true });
-        expect(packed.placements.get('long')).toMatchObject({ w: 40, h: 500 });
-        expect(packed.channels?.get('long')).toEqual({ rotation: 90 });
+        const rect = packed.placements.get('long')!;
+        const rotation = packed.channels?.get('long')?.rotation;
+        expect(fitsWithin(rect.x + rect.w, 400)).toBe(true);
+        if (scales && rotation === 0) expectOwnShape(rect, { w: 500, h: 40 }, true);
+        else {
+          expect(rotation).toBe(90);
+          expectOwnShape(rect, { w: 40, h: 500 }, scales);
+        }
         expect(packed.overflow?.w ?? 0).toBe(0);
       });
 
-      it('turns an item taller than a bounded container when turned it fits', () => {
-        const items = [sized('post', 20, 150)];
-        const packed = runPack(
-          strategy,
-          items,
-          { w: 200, h: 100 },
-          {
-            rotate: true,
-            overflowMode: 'unplaced',
-          },
-        );
-        expect(packed.placements.get('post')).toEqual({ x: 0, y: 0, z: 0, w: 150, h: 20 });
-        expect(packed.unplaced).toBeUndefined();
-      });
+      (bounded ? it : it.skip)(
+        'fits an item taller than a bounded container by turning or scaling it',
+        () => {
+          const items = [sized('post', 20, 150)];
+          const packed = runPack(
+            strategy,
+            items,
+            { w: 200, h: 100 },
+            {
+              rotate: true,
+              overflowMode: 'unplaced',
+            },
+          );
+          const rect = packed.placements.get('post')!;
+          const rotation = packed.channels?.get('post')?.rotation;
+          expect(fitsWithin(rect.y + rect.h, 100)).toBe(true);
+          if (scales && rotation === 0) expectOwnShape(rect, { w: 20, h: 150 }, true);
+          else {
+            expect(rotation).toBe(90);
+            expectOwnShape(rect, { w: 150, h: 20 }, scales);
+          }
+          expect(rect).toMatchObject({ x: 0, y: 0, z: 0 });
+          expect(packed.unplaced).toBeUndefined();
+        },
+      );
 
       it('emits no channels without rotate', () => {
         expect(runPack(strategy, boxes, container, { gap: 8 }).channels).toBeUndefined();
@@ -350,7 +384,7 @@ export function describePackContract(
           const result = sorted();
           for (const box of boxes) {
             const rect = result.placements.get(box.id)!;
-            expect({ w: rect.w, h: rect.h }).toEqual(box.hints?.preferredSize);
+            expectOwnShape(rect, box.hints!.preferredSize!, scales);
           }
           expect(crowded(result.placements, 8)).toEqual([]);
         });
