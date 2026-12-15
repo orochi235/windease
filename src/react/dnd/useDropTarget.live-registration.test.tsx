@@ -78,7 +78,8 @@ describe('live drop target registrations', () => {
       );
       const first = view.getByTestId('first');
       act(() => {
-        controller.tryBegin(source, { cursor: { x: 50, y: 50 } });
+        expect(controller.tryBegin(source, { cursor: { x: 50, y: 50 } })).toBe(true);
+        controller.updateHoverByPoint(50, 50);
       });
       await waitFor(() => expect(first.getAttribute('data-drop-target')).toBe('true'));
       const renders = parentRenders.mock.calls.length;
@@ -94,7 +95,7 @@ describe('live drop target registrations', () => {
     },
   );
 
-  it('keeps the rejecting upper layer when removing only a lower layer index', () => {
+  it('keeps the rejecting upper layer when removing only a lower layer index', async () => {
     const store = fixture();
     let controller!: ReturnType<typeof useDragController>;
     const allow = vi.fn(() => true);
@@ -125,9 +126,12 @@ describe('live drop target registrations', () => {
     );
     const view = render(tree(true));
     act(() => {
-      controller.tryBegin(source, { cursor: { x: 50, y: 50 } });
+      expect(controller.tryBegin(source, { cursor: { x: 50, y: 50 } })).toBe(true);
+      controller.updateHoverByPoint(50, 50);
     });
-    expect(controller.state()?.hover).toMatchObject({ accepted: false, insertIndex: 0 });
+    await waitFor(() =>
+      expect(controller.state()?.hover).toMatchObject({ accepted: false, insertIndex: 0 }),
+    );
     view.rerender(tree(false));
     act(() => controller.drop({ x: 50, y: 50 }));
     expect(allow).not.toHaveBeenCalled();
