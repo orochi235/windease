@@ -274,13 +274,8 @@ export function usePublishGeometry(
           const r = stuckRect(placed, layout.sticky?.get(cid), held, layout.viewport);
           const p = transformedPlacementBounds(project, { ...r, x: r.x + localX, y: r.y + localY });
           const key = String(cid);
-          const next: PlacedRect = {
-            ...p,
-            x: originX + p.x,
-            y: originY + p.y,
-            z: 0,
-            collapsed: placed.collapsed === true,
-          };
+          const next: PlacedRect = { ...p, x: originX + p.x, y: originY + p.y, z: 0 };
+          if (placed.collapsed) next.collapsed = true;
           const previous = childrenWritten.current.get(key);
           if (previous && registry.rects.has(key) && sameRect(previous, next)) {
             owned.set(key, previous);
