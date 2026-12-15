@@ -228,7 +228,10 @@ describe('custom floating wrapper planning', () => {
       }),
       float: {
         keys: [],
-        place: ({ id, at, state }) => ({ placement: {}, state: { ...state, [id]: at } }),
+        place: ({ id, at: { x, y }, state }) => ({
+          placement: {},
+          state: { ...state, [id]: { x, y } },
+        }),
         release: ({ id, state }) => {
           if (!Object.hasOwn(state, id)) return state;
           const { [id]: _departed, ...next } = state;
