@@ -1,11 +1,11 @@
 # store_1: saturation
 
-Repeated blind reviews of the area `store_1` (10 files, 1383 lines) at the frozen commit
+Repeated blind reviews of the area `store_1` (8 files, 1383 lines) at the frozen commit
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.15. `skulkr scour report store_1` rewrites this file from the ledger.
+Stopped: D148 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.14. `skulkr scour report store_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -44,6 +44,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  27 | codex  |        8 |   3 |      133 |  71 |  30 |      213.9 |   80.9 |    25.6% | $0.44 |    $0.11 |     2.1 |
 |  28 | codex  |        8 |   2 |      135 |  71 |  31 |      213.4 |   78.4 |    24.8% | $0.58 |    $0.11 |     3.0 |
 |  29 | codex  |        7 |   2 |      137 |  73 |  30 |      222.8 |   85.8 |    25.0% | $0.51 |    $0.11 |     2.6 |
+|  30 | codex  |        7 |   7 |      144 |  80 |  30 |      247.1 |  103.1 |    26.8% | $0.43 |    $0.11 |     2.1 |
+|  31 | codex  |        9 |   4 |      148 |  79 |  35 |      234.3 |   86.3 |    25.6% | $0.47 |    $0.11 |     2.7 |
+|  32 | codex  |        8 |   2 |      150 |  80 |  31 |      250.0 |  100.0 |    25.3% | $0.53 |    $0.11 |     3.1 |
+|  33 | codex  |        9 |   4 |      154 |  83 |  31 |      261.7 |  107.7 |    25.6% | $0.42 |    $0.11 |     2.0 |
+|  34 | codex  |        7 |   3 |      157 |  85 |  32 |      266.6 |  109.6 |    25.6% | $0.50 |    $0.11 |     2.6 |
 
 ## Estimates
 
@@ -52,7 +57,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        32 |      145 |       29.0 |   75.9 |    23.2% |       – |
+| codex       | Chao2     |         5 |       20 |       48.8 |   28.8 |    27.7% |       – |
+| all sources | Chao2     |        37 |      165 |       34.0 |   97.6 |    24.1% |       – |
 
 ## Defects
 
@@ -205,3 +211,23 @@ Each source's column counts the occasions that found the defect.
 | D143 | Batch reorder events pair the starting index from before the batch with the order a listener produced later, so they report an inconsistent move | src/store/move/move-nodes.ts:155 (moveNodes)                                                     |    28 |     1 | low      |
 | D144 | A tab closed by its own activation listener is unregistered without a registration event ever being emitted                                      | src/store/lifecycle.ts:130 (registerSnapshotNode)                                                |    29 |     1 | low      |
 | D145 | When a blur listener makes the chosen successor unusable, focus is left empty even though another usable pane is available                       | src/store/focus/succession.ts:72 (succeedFocus)                                                  |    29 |     1 | low      |
+| D146 | A queued registration is treated as part of a stack's synchronous build, so the initial population rule applies to it wrongly                    | src/store/container.ts:98 (markPopulating)                                                       |    30 |     1 | medium   |
+| D147 | A nested transaction can report focus transitions in reverse order                                                                               | src/store/core.ts:219 (transact)                                                                 |    30 |     3 | medium   |
+| D148 | A container-state write can survive after the container switches to a different strategy and back                                                | src/store/container.ts:150 (setContainerState)                                                   |    30 |     5 | medium   |
+| D149 | Rehoming can destroy some children before a callback invalidates the destination, leaving a partial unregister                                   | src/store/lifecycle.ts:160 (unregisterNode)                                                      |    30 |     4 | medium   |
+| D150 | A wrapper destroyed on show survives when the stack or split operation fails                                                                     | src/store/lifecycle.ts:207 (registerVisibleWrapper)                                              |    30 |     4 | medium   |
+| D151 | Reopening a tab during blur can make focus succession put focus on a withheld (not shown) tab                                                    | src/store/focus/succession.ts:38 (succeedFocusLeaving)                                           |    30 |     2 | medium   |
+| D152 | A stale activeId disables fallback for the tab the stack actually shows                                                                          | src/store/fallback.ts:12 (stackFallback)                                                         |    30 |     5 | medium   |
+| D153 | A registration listener can suppress the event for a tab activation                                                                              | src/store/container.ts:90 (stageContainerConfig)                                                 |    31 |     1 | medium   |
+| D154 | Losing the chosen successor at transaction begin can strand focus                                                                                | src/store/focus/succession.ts:102 (succeedFocus)                                                 |    31 |     3 | medium   |
+| D155 | Removing a container can silently clear accept and drag-out locks                                                                                | src/store/container.ts:271 (removeContainer)                                                     |    31 |     1 | low      |
+| D156 | Removing a pane can throw after deletion when auto-unsplit would promote into a destroyed parent                                                 | src/store/lifecycle.ts:201 (unregisterNode)                                                      |    31 |     1 | medium   |
+| D157 | Nested strategy switches can deliver strategy change events in reverse order                                                                     | src/store/container.ts:214 (setStrategy)                                                         |    32 |     1 | medium   |
+| D158 | Hiding a tab can apply stack fallback to its new stack even though the tab was never shown there                                                 | src/store/lifecycle.ts:112 (registerSnapshotNode lifecycle observer)                             |    32 |     1 | medium   |
+| D159 | Adding a container through ensureContainer bypasses the structural listener guard                                                                | src/store/container.ts:221 (ensureContainer)                                                     |    33 |     1 | low      |
+| D160 | A later transaction can reach a history listener before the previous transaction has ended                                                       | src/store/core.ts:237 (transact)                                                                 |    33 |     2 | medium   |
+| D161 | Ordinary focus changes emit a raise transaction even when the child order is unchanged                                                           | src/store/focus/focus.ts:36 (focusNode)                                                          |    33 |     1 | low      |
+| D162 | A pane that its blur listener moves out of a hiding group still loses focus when the group hides                                                 | src/store/focus/succession.ts:92 (succeedFocus)                                                  |    33 |     1 | medium   |
+| D163 | When an active group auto-prunes during unregister, focus succession projects the wrong tab as the successor                                     | src/store/lifecycle.ts:293 (unregisterSubtree)                                                   |    34 |     1 | medium   |
+| D164 | A rejected wrapper registration can discard the destination stack's selected (active) tab                                                        | src/store/lifecycle.ts:207 (registerVisibleWrapper)                                              |    34 |     1 | medium   |
+| D165 | Raising triggered by focus can hide the pane that was just focused                                                                               | src/store/focus/focus.ts:110 (raiseIn)                                                           |    34 |     1 | medium   |
