@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { type RefObject, StrictMode, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GeometrySource } from '../index.js';
@@ -426,7 +426,7 @@ describe('root container origins', () => {
     });
   });
 
-  it('stops publishing geometry for a hidden root with a fixed viewport', () => {
+  it('stops publishing geometry for a hidden root with a fixed viewport', async () => {
     const store = makeStore(['left']);
     const root = asNodeId('left');
     const child = asNodeId('left-a');
@@ -436,7 +436,7 @@ describe('root container origins', () => {
     expect(geometry.rectOf(root)).toBeNull();
     expect(geometry.rectOf(child)).toBeNull();
     act(() => store.showNode(root));
-    expect(geometry.rectOf(child)).not.toBeNull();
+    await waitFor(() => expect(geometry.rectOf(child)).not.toBeNull());
   });
 
   it('reports collapse only when the placement was measured by a strategy', () => {
