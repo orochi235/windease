@@ -243,6 +243,24 @@ describe('desktop window depth', () => {
     expect(host.layout().placements.get(a)).toMatchObject({ x: 0, y: 0, z: 2 });
     host.destroy();
   });
+
+  it('raises implicit desktop windows without moving their cascade slots', () => {
+    const { strategy } = harness();
+    const s = desktop({ raise: 'click', drag: true }, [{ id: 'a' }, { id: 'b' }]);
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport(CONTAINER);
+    const before = host.layout().placements;
+
+    s.raise(a);
+
+    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual([b, a]);
+    const after = host.layout().placements;
+    expect(after.get(a)).toEqual({ ...before.get(a), z: 2 });
+    expect(after.get(b)).toEqual({ ...before.get(b), z: 1 });
+    host.destroy();
+  });
 });
 
 describe('desktop gesture placement', () => {

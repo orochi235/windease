@@ -1,6 +1,10 @@
 import { projectDeparture } from '../drop-departure.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
-import { insertionDissolvesTarget, projectContainerChildren } from '../layout-node-adapter.js';
+import {
+  insertionDissolvesTarget,
+  previewIncomingPin,
+  projectContainerChildren,
+} from '../layout-node-adapter.js';
 import type { Affordance, LayoutStrategy, PlacedRect, StickyInset } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
@@ -74,9 +78,22 @@ export function compute(s: HostState): ContainerLayout {
   checkConfig(s, strategy, container.config);
 
   const projected = s.preview;
+  const sourceId = projected?.insertId as NodeId | undefined;
+  const source = sourceId === undefined ? undefined : s.store.getNodeTruth(sourceId);
+  const departure =
+    sourceId !== undefined && source?.membership && source.membership.parentId !== s.parentId
+      ? projectDeparture(s.store, sourceId, s.parentId)
+      : undefined;
+  const changesChildren =
+    departure &&
+    (departure.replacement?.group.membership?.parentId === s.parentId ||
+      container.childOrder.some((id) => departure.removed.has(id)));
   const incoming =
     projected && !projected.split
-      ? (projected.insertItem ?? incomingLayoutItem(s, projected.insertId as NodeId))
+      ? (projected.insertItem ??
+        (source && source.lifecycle.state !== 'destroyed'
+          ? incomingLayoutItem(s, source.id)
+          : undefined))
       : undefined;
   const preview = projected && incoming ? { ...projected, insertItem: incoming } : projected;
   const { items, hidden } = projectContainerChildren(
@@ -88,51 +105,49 @@ export function compute(s: HostState): ContainerLayout {
   const options = (container.config ?? {}) as Record<string, unknown>;
   const state =
     container.state === undefined ? strategy.initialState?.(items, options) : container.state;
-  if (preview && !preview.split && !preview.insertOrder && strategy.getDropPreview) {
-    const sourceId = preview.insertId as NodeId;
-    const source = s.store.getNodeTruth(sourceId);
-    const departure =
-      source?.membership && source.membership.parentId !== s.parentId
-        ? projectDeparture(s.store, sourceId, s.parentId)
-        : undefined;
-    const changesChildren =
-      departure &&
-      (departure.replacement?.group.membership?.parentId === s.parentId ||
-        container.childOrder.some((id) => departure.removed.has(id)));
-    if (!changesChildren && !insertionDissolvesTarget(s.store, s.parentId, sourceId)) {
-      // A cell drop patches an existing child in place and appends an arrival.
-      const from = preview.cell ? items.findIndex((item) => item.id === preview.insertId) : -1;
-      const insertIndex = preview.cell ? (from < 0 ? undefined : from) : preview.insertIndex;
-      const fast = strategy.getDropPreview({
-        items,
-        ...(hidden.length ? { hidden } : {}),
-        container: viewport,
-        options,
-        insertId: preview.insertId,
-        insertIndex,
-        cursor: preview.cursor,
-        state,
-        ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
-        ...(preview.insertItem ? { insertItem: preview.insertItem } : {}),
-        ...(preview.cell ? { cell: preview.cell } : {}),
-        ...(s.pointer ? { pointer: s.pointer } : {}),
-      });
-      if (fast) {
-        const out: ContainerLayout = {
-          placements: fast.placements as Map<NodeId, PlacedRect>,
-          affordances: permitted(s, fast.affordances ?? []),
-          unplaced: (fast.unplaced ?? []) as NodeId[],
-          viewport,
-          isPreview: fast.accepted,
-          mode: 'placed',
-          scroll: s.scroll,
-          view: s.view,
-        };
-        if (fast.overflow) out.overflow = fast.overflow;
-        if (fast.channels) out.channels = fast.channels as Map<NodeId, Record<string, number>>;
-        if (fast.sticky) out.sticky = fast.sticky as Map<NodeId, StickyInset>;
-        return out;
-      }
+  if (
+    preview &&
+    !preview.split &&
+    !preview.insertOrder &&
+    (preview.insertItem !== undefined || (source && source.lifecycle.state !== 'destroyed')) &&
+    !changesChildren &&
+    strategy.getDropPreview &&
+    !insertionDissolvesTarget(s.store, s.parentId, preview.insertId as NodeId)
+  ) {
+    // A cell drop patches an existing child in place and appends an arrival.
+    const from = preview.cell ? items.findIndex((item) => item.id === preview.insertId) : -1;
+    const insertIndex = preview.cell ? (from < 0 ? undefined : from) : preview.insertIndex;
+    const insertItem =
+      preview.insertItem && previewIncomingPin(s.store, s.parentId, preview, preview.insertItem);
+    const fast = strategy.getDropPreview({
+      items,
+      ...(hidden.length ? { hidden } : {}),
+      container: viewport,
+      options,
+      insertId: preview.insertId,
+      insertIndex,
+      cursor: preview.cursor,
+      state,
+      ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
+      ...(insertItem ? { insertItem } : {}),
+      ...(preview.cell ? { cell: preview.cell } : {}),
+      ...(s.pointer ? { pointer: s.pointer } : {}),
+    });
+    if (fast) {
+      const out: ContainerLayout = {
+        placements: fast.placements as Map<NodeId, PlacedRect>,
+        affordances: permitted(s, fast.affordances ?? []),
+        unplaced: (fast.unplaced ?? []) as NodeId[],
+        viewport,
+        isPreview: fast.accepted,
+        mode: 'placed',
+        scroll: s.scroll,
+        view: s.view,
+      };
+      if (fast.overflow) out.overflow = fast.overflow;
+      if (fast.channels) out.channels = fast.channels as Map<NodeId, Record<string, number>>;
+      if (fast.sticky) out.sticky = fast.sticky as Map<NodeId, StickyInset>;
+      return out;
     }
   }
 

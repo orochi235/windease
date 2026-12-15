@@ -132,6 +132,11 @@ section below.
 - Focus succession skips unplaced grid panes and collapsed strip rails.
   Keyboard navigation honors CSS flow and pending visibility changes.
   Move announcements skip round trips and count newly placed siblings.
+- Raising a cascading Desktop pane keeps existing window positions.
+  Workspace seams resize scaled roots in layout units. Overlapping reveal
+  handles keep a pointer target, and keyboard reveal focuses the active tab.
+- Grid previews and drops share the same pin and hidden-gap rules. Gesture
+  delivery drops stale previews and preserves equivalent reentrant offers.
 - Strict splits validate each pane's constraints against its actual slot and
   recheck after transaction-begin listeners run.
 - Nested lifecycle transitions update the Store within the transaction that

@@ -206,7 +206,12 @@ describe('ContainerHost split preview', () => {
 
   it('still splices the source in for an ordinary insert preview', () => {
     const h = host(build());
-    h.setPreview({ insertId: 'd', insertIndex: 0, cursor: { x: 0, y: 0 } });
+    h.setPreview({
+      insertId: 'd',
+      insertItem: { id: 'd' },
+      insertIndex: 0,
+      cursor: { x: 0, y: 0 },
+    });
     const { placements } = h.layout();
     expect(placements.get(asNodeId('d'))).toEqual({
       x: 0,

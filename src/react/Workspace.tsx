@@ -38,6 +38,7 @@ import { ResizeGestureContext } from './resize-gesture.js';
 
 type Register = (id: NodeId, el: HTMLElement | null) => void;
 type ZoomFrame = { id: NodeId; x: number; y: number; w: number; h: number };
+type MeasuredRoot = Rect & { scaleX: number; scaleY: number };
 
 const RegisterContext = createContext<Register | null>(null);
 const LayoutContext = createContext<{
@@ -45,6 +46,7 @@ const LayoutContext = createContext<{
   armedId: NodeId | null;
   zoomHeight: number | undefined;
   zoomFrame: ZoomFrame | undefined;
+  rects: ReadonlyMap<NodeId, MeasuredRoot>;
 } | null>(null);
 
 const NO_SEAMS: readonly WorkspaceSeam[] = [];
@@ -162,8 +164,15 @@ export interface WorkspaceProps {
 function measure(
   wrapper: HTMLElement,
   els: ReadonlyMap<NodeId, HTMLElement>,
-): ReadonlyMap<NodeId, Rect> {
+): ReadonlyMap<NodeId, MeasuredRoot> {
   const mapRect = contentRectMapper(wrapper);
+  const workspaceScale = elementScale(wrapper);
+  const relativeScale = (pixelsPerCssPixel: number, workspacePixelsPerCssPixel: number): number => {
+    const scale = Math.abs(pixelsPerCssPixel / workspacePixelsPerCssPixel);
+    // Computed CSS and client boxes have slightly different decimal precision.
+    // Preserve ordinary unscaled sizes rather than feeding that noise back.
+    return Math.abs(scale - 1) < 1e-4 ? 1 : scale;
+  };
   const parents = new Map<
     HTMLElement,
     { content: Omit<Rect, 'z'>; padding: Omit<Rect, 'z'>; clipX: boolean; clipY: boolean }
@@ -202,12 +211,17 @@ function measure(
     parents.set(parent, bounds);
     return bounds;
   };
-  const out = new Map<NodeId, Rect>();
+  const out = new Map<NodeId, MeasuredRoot>();
   for (const [id, el] of els) {
     const r = el.getBoundingClientRect();
     // A root out of view has no box; a seam must not be drawn against one.
     if (r.width === 0 && r.height === 0) continue;
     let rect = mapRect(r);
+    // Compare the uncut border boxes at CSS precision. Rounded offsets make
+    // the same unscaled pane report different scales during a subpixel drag.
+    const scale = elementScale(el);
+    const scaleX = relativeScale(scale.x, workspaceScale.x);
+    const scaleY = relativeScale(scale.y, workspaceScale.y);
     const directParent = el.parentElement;
     for (let parent = directParent; parent; parent = parent.parentElement) {
       const bounds = contentOf(parent);
@@ -227,16 +241,28 @@ function measure(
       };
       if (parent === wrapper) break;
     }
-    out.set(id, { ...rect, z: 0 });
+    out.set(id, { ...rect, z: 0, scaleX, scaleY });
   }
   return out;
 }
 
-function sameRects(a: ReadonlyMap<NodeId, Rect>, b: ReadonlyMap<NodeId, Rect>): boolean {
+function sameRects(
+  a: ReadonlyMap<NodeId, MeasuredRoot>,
+  b: ReadonlyMap<NodeId, MeasuredRoot>,
+): boolean {
   if (a.size !== b.size) return false;
   for (const [id, r] of a) {
     const o = b.get(id);
-    if (!o || o.x !== r.x || o.y !== r.y || o.w !== r.w || o.h !== r.h) return false;
+    if (
+      !o ||
+      o.x !== r.x ||
+      o.y !== r.y ||
+      o.w !== r.w ||
+      o.h !== r.h ||
+      o.scaleX !== r.scaleX ||
+      o.scaleY !== r.scaleY
+    )
+      return false;
   }
   return true;
 }
@@ -291,7 +317,7 @@ export function Workspace({
   const parentResizing = useContext(ResizeGestureContext);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [els, setEls] = useState<ReadonlyMap<NodeId, HTMLElement>>(() => new Map());
-  const [rects, setRects] = useState<ReadonlyMap<NodeId, Rect>>(() => new Map());
+  const [rects, setRects] = useState<ReadonlyMap<NodeId, MeasuredRoot>>(() => new Map());
   const [dragging, setDragging] = useState(false);
   const [zoomHeight, setZoomHeight] = useState<number>();
   const [zoomFrame, setZoomFrame] = useState<ZoomFrame>();
@@ -444,8 +470,8 @@ export function Workspace({
     );
   }, []);
   const shared = useMemo(
-    () => ({ layout, armedId, zoomHeight, zoomFrame }),
-    [layout, armedId, zoomHeight, zoomFrame],
+    () => ({ layout, armedId, zoomHeight, zoomFrame, rects }),
+    [layout, armedId, zoomHeight, zoomFrame, rects],
   );
   const held = zoomed ? unzoomedSize.current : null;
   // The absolute zoomed root has no intrinsic footprint. Keep the last one
@@ -554,8 +580,9 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
           boxSizing: 'border-box',
         }
       : { ...style };
-  if (size?.w !== undefined) sized.width = size.w;
-  if (size?.h !== undefined) sized.height = size.h;
+  const measured = shared.rects.get(id);
+  if (size?.w !== undefined) sized.width = size.w / (measured?.scaleX ?? 1);
+  if (size?.h !== undefined) sized.height = size.h / (measured?.scaleY ?? 1);
   if (size?.w !== undefined || size?.h !== undefined) sized.boxSizing = 'border-box';
   if (state === 'hidden' || state === 'withheld') sized.display = 'none';
   const fill = state === 'placed' ? arranged?.fill : undefined;
