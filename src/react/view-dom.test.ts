@@ -45,6 +45,8 @@ describe('DOM view measurements', () => {
   it('projects a CSS-collapsed axis at zero width and keeps the inverse fallback finite', () => {
     const shell = document.createElement('div');
     shell.style.cssText = 'width: 80px; height: 40px; scale: 0 2';
+    vi.spyOn(shell, 'offsetWidth', 'get').mockReturnValue(80);
+    vi.spyOn(shell, 'offsetHeight', 'get').mockReturnValue(40);
     vi.spyOn(shell, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 0, 80));
     const matrix = elementTransform(shell);
     expect(matrix).toEqual({ a: 0, b: 0, c: 0, d: 2, x: 10, y: 20 });
