@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { affectsResizeLocked } from '../container-host/placement.js';
 import { cancelOnEscape, watchRelease } from '../gesture-dom.js';
 import {
   type Affordance,
@@ -124,6 +125,7 @@ export function AffordanceHandle({
     (parentId === undefined ||
       (store.getNodeTruth(id)?.membership?.parentId === parentId &&
         !store.isLocked(parentId, 'arrange'))) &&
+    !affectsResizeLocked(store, affordance.affects) &&
     (hides ? !store.isLocked(id, 'hide') : destroyBlockedBy(store, id) === null) &&
     (canBury?.(affordance, id) ?? true);
   const [gesture, { armed: armedId, message }] = useGesture<NodeId>({

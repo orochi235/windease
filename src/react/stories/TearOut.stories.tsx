@@ -3,6 +3,7 @@ export default { title: 'Tear out' };
 import type { Story } from '@ladle/react';
 import {
   type KeyboardEvent,
+  type RefObject,
   useCallback,
   useEffect,
   useId,
@@ -10,6 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
   asNodeId,
   createNode,
@@ -143,27 +145,68 @@ function Tab({
 
 /** The stack's chrome: a tab strip over the body, which the stack's own `headerSize` leaves room for. */
 function PanelStack({ node }: { node: Node }) {
-  const { tabs, activeId, activate } = useStack(node.id);
   const stackId = useId();
-  const panelId = `${stackId}-panel`;
   const tabChrome: ChromeMap = useMemo(
     () => ({
       tab: ({ node: tab }) => (
         <div
           className="to-page"
           data-testid={`page-${tab.id}`}
-          id={panelId}
+          id={`${stackId}-panel-${tab.id}`}
           role="tabpanel"
           aria-labelledby={`${stackId}-${tab.id}`}
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: A text-only tab panel is the next keyboard stop.
+          tabIndex={0}
         >
           {titleOf(tab)}
         </div>
       ),
     }),
-    [panelId, stackId],
+    [stackId],
   );
   const stripRef = useRef<HTMLDivElement | null>(null);
+  const [stripHost, setStripHost] = useState<HTMLDivElement | null>(null);
 
+  // Only the active tab has a body to measure, so drop between the tab labels instead.
+  const dropIntent = useCallback(({ point, sourceId }: DropIntentContext): DropIntent => {
+    const labels = [...(stripRef.current?.querySelectorAll<HTMLElement>('[data-tab]') ?? [])];
+    const others = labels.filter((el) => el.dataset.tab !== sourceId);
+    const index = others.filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.left + r.width / 2 < point.x;
+    }).length;
+    return { kind: 'insert', index };
+  }, []);
+  return (
+    <div className="to-stack" data-testid="stack">
+      <div ref={setStripHost} />
+      <Container
+        parentId={node.id}
+        chrome={tabChrome}
+        dropIntent={dropIntent}
+        settleMs={0}
+        overlay={
+          stripHost &&
+          createPortal(
+            <PanelStackTabs id={node.id} stackId={stackId} stripRef={stripRef} />,
+            stripHost,
+          )
+        }
+      />
+    </div>
+  );
+}
+
+function PanelStackTabs({
+  id,
+  stackId,
+  stripRef,
+}: {
+  id: NodeId;
+  stackId: string;
+  stripRef: RefObject<HTMLDivElement | null>;
+}) {
+  const { tabs, activeId, activate } = useStack(id);
   const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const source = (event.target as HTMLElement).closest<HTMLElement>('[data-tab]');
     const at = tabs.findIndex((tab) => tab.id === source?.dataset.tab);
@@ -192,34 +235,33 @@ function PanelStack({ node }: { node: Node }) {
     event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-tab]')[index]?.focus();
   };
 
-  // Only the active tab has a body to measure, so drop between the tab labels instead.
-  const dropIntent = useCallback(({ point, sourceId }: DropIntentContext): DropIntent => {
-    const labels = [...(stripRef.current?.querySelectorAll<HTMLElement>('[data-tab]') ?? [])];
-    const others = labels.filter((el) => el.dataset.tab !== sourceId);
-    const index = others.filter((el) => {
-      const r = el.getBoundingClientRect();
-      return r.left + r.width / 2 < point.x;
-    }).length;
-    return { kind: 'insert', index };
-  }, []);
-
   return (
-    <div className="to-stack" data-testid="stack">
+    <>
       <div className="to-tabs" role="tablist" ref={stripRef} onKeyDown={onTabKeyDown}>
         {tabs.map((tab) => (
           <Tab
             key={tab.id}
             id={tab.id}
             tabId={`${stackId}-${tab.id}`}
-            panelId={panelId}
+            panelId={`${stackId}-panel-${tab.id}`}
             title={tab.title}
             active={tab.id === activeId}
             onPick={() => activate(tab.id)}
           />
         ))}
       </div>
-      <Container parentId={node.id} chrome={tabChrome} dropIntent={dropIntent} settleMs={0} />
-    </div>
+      {tabs.map((tab) =>
+        tab.id === activeId ? null : (
+          <div
+            key={tab.id}
+            id={`${stackId}-panel-${tab.id}`}
+            role="tabpanel"
+            aria-labelledby={`${stackId}-${tab.id}`}
+            hidden
+          />
+        ),
+      )}
+    </>
   );
 }
 

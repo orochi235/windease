@@ -31,7 +31,7 @@ export function settle(
     removedFrom: readonly NodeId[];
     addedTo: readonly NodeId[];
     moved: readonly NodeId[];
-    keepSource?: NodeId | undefined;
+    keepSource?: ReadonlySet<NodeId> | undefined;
   },
 ): void {
   const sources = [...new Set(scope.removedFrom)];
@@ -56,7 +56,7 @@ export function settle(
     for (const node of c.store.getAncestorsTruth(p)) ancestorsFirst.add(node.id);
   }
   for (const p of [...ancestorsFirst].reverse()) {
-    if (p !== scope.keepSource && needsCoalescing.has(p)) {
+    if (!scope.keepSource?.has(p) && needsCoalescing.has(p)) {
       coalesceParent(c, p, (parent) => needsCoalescing.add(parent));
     }
   }

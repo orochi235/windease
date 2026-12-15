@@ -55,6 +55,13 @@ test.describe('tear-out', () => {
     const panelId = await panel.getAttribute('id');
     expect(panelId).toBeTruthy();
     await expect(channels).toHaveAttribute('aria-controls', panelId!);
+    const panelIds = await page
+      .getByRole('tab')
+      .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute('aria-controls')));
+    expect(new Set(panelIds).size).toBe(3);
+    await page.keyboard.press('Tab');
+    await expect(panel).toBeFocused();
+    await channels.focus();
     await page.keyboard.press('End');
     await expect(paths).toBeFocused();
     await page.keyboard.press('ArrowRight');
@@ -116,10 +123,13 @@ test.describe('tear-out', () => {
   test('a drag that stays in the strip reorders instead of tearing', async ({ page }) => {
     await openStory(page, STORY);
     const paths = await settledBox(page.getByTestId('tab-paths'));
-    await drag(page, centerOf(await settledBox(page.getByTestId('tab-layers'))), {
-      x: paths.x + paths.w * 0.9,
-      y: paths.y + paths.h / 2,
-    });
+    const from = centerOf(await settledBox(page.getByTestId('tab-layers')));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(paths.x + paths.w * 0.9, paths.y + paths.h / 2, { steps: 12 });
+    await expect(page.getByTestId('page-channels')).toBeVisible();
+    await expect(page.getByTestId('tab-channels')).toHaveAttribute('aria-selected', 'true');
+    await page.mouse.up();
     await expect(floating(page)).toHaveText('');
     await expect(docked(page)).toHaveText('channels paths layers');
   });

@@ -173,6 +173,61 @@
    "at": "2026-12-14T21:19:27.129Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.5654035000000001,
+   "minutes": 2.8690166666666665,
+   "at": "2026-12-15T00:15:04.017Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.4613958,
+   "minutes": 2.573116666666667,
+   "at": "2026-12-15T00:17:38.675Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5759258,
+   "minutes": 3.6184833333333337,
+   "at": "2026-12-15T00:21:15.990Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.4270729,
+   "minutes": 2.239183333333333,
+   "at": "2026-12-15T00:23:30.557Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.5282115000000001,
+   "minutes": 3.1616666666666666,
+   "at": "2026-12-15T00:26:40.445Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -435,7 +490,12 @@
     12,
     13,
     14,
-    15
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
    ],
    "sources": {
     "codex": [
@@ -453,7 +513,12 @@
      12,
      13,
      14,
-     15
+     15,
+     16,
+     17,
+     18,
+     19,
+     20
     ]
    }
   },
@@ -678,12 +743,16 @@
    "firstOccasion": 2,
    "sightings": [
     2,
-    9
+    9,
+    16,
+    18
    ],
    "sources": {
     "codex": [
      2,
-     9
+     9,
+     16,
+     18
     ]
    }
   },
@@ -1159,7 +1228,12 @@
     9,
     13,
     14,
-    15
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
    ],
    "sources": {
     "codex": [
@@ -1167,7 +1241,12 @@
      9,
      13,
      14,
-     15
+     15,
+     16,
+     17,
+     18,
+     19,
+     20
     ]
    }
   },
@@ -1483,11 +1562,13 @@
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11
+    11,
+    17
    ],
    "sources": {
     "codex": [
-     11
+     11,
+     17
     ]
    }
   },
@@ -1702,12 +1783,196 @@
      15
     ]
    }
+  },
+  {
+   "id": "D67",
+   "claim": "A resize lock refuses the seam drag, but releasing the seam still buries or destroys the pane",
+   "where": "src/react/AffordanceHandle.tsx:115 (AffordanceHandle permitsBury)",
+   "severity": "medium",
+   "scenario": "Arm a strip seam configured to destroy on overshoot. An application-level pointerup capture handler commits lock.resize on an affected pane, then pointerup reaches the still-mounted handle before React removes it. Dispatch checks truth and refuses any final resize. Bury checks the parent arrange lock and the victim's destroy locks, so pointerup can still unregister the victim through the newly disabled seam.",
+   "size": "function",
+   "cause": "bury permission omits affected panes' live resize locks",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    18,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "Reordering a flow pane after a raise reshuffles unrelated panes",
+   "where": "src/react/Container.tsx:448 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "In a reorderable CSS-flow Container, raise A in the displayed A,B,C row. The render preserves A,B,C while the store becomes B,C,A. Drag C between A and B. The insertion is mapped to the slot before B in the store, then the reorder listener copies that whole store order to the visual slots. The user sees C,B,A after dropping at the A,C,B seam.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/dnd/seamIndex.ts",
+    "src/dnd/DragEngine/commit/drop.ts"
+   ],
+   "size": "design",
+   "cause": "visual slot order and reorder commit order diverge after a raise",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    18,
+    20
+   ],
+   "sources": {
+    "codex": [
+     16,
+     18,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "The flow split preview paints behind the pane it previews",
+   "where": "src/react/Container.tsx:335 (FlowSplitPreview)",
+   "severity": "medium",
+   "scenario": "Use a flex or grid flow Container with raise and split-on-drop enabled. Hover a split edge of an opaque pane whose flow stacking rank is 1 or higher. Its wrapper paints above the preview, whose depth is hardcoded to 0, so the shaded half can disappear even though the drop will split.",
+   "size": "function",
+   "cause": "measured preview geometry drops the target pane's stacking depth",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     16,
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Overlay implementations that use hooks are called inline, so switching between them throws or reuses unrelated hook state",
+   "where": "src/react/Container.tsx:75 (OverlaySlot)",
+   "severity": "medium",
+   "scenario": "Switch the overlay prop between two renderer functions while leaving the Container mounted, for example from a stateful drop overlay to a measurement overlay with an extra effect. React invokes both in the same OverlaySlot hook sequence, causing a hook-order error or inheriting state from the previous renderer.",
+   "size": "design",
+   "cause": "replacing an overlay renderer preserves the old renderer's hooks",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    20
+   ],
+   "sources": {
+    "codex": [
+     16,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "With raise configured, a flow pane that is shown again is drawn in the last flow slot instead of at its childOrder position",
+   "where": "src/react/Container.tsx:580 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Render flow panes A then B with `raise: 'focus'`. Hide A and show it again without focusing or reordering anything. The Store still has A, B, but hiding prunes A from the slot cache and showing appends it after B, moving both CSS flow slots.",
+   "size": "function",
+   "cause": "flow slots retained only while children are visible",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "The imperative README example renders an empty container",
+   "where": "src/react/Container.tsx:394 (StoreContainer)",
+   "severity": "low",
+   "scenario": "Copy the README's Imperative API example. It registers and shows p1 but passes no chrome to Container, so chromeChildren is empty and the visible pane gets no DOM wrapper or contents. The example needs a chrome handler to demonstrate rendering the pane it creates.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "example omits the chrome handler needed to render the pane",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Click-raise has no visual effect on ordinary block-flow panes",
+   "where": "src/react/Container.tsx:604 (StoreContainer)",
+   "severity": "low",
+   "scenario": "A CSS-flow Container uses ordinary block children with overlapping negative margins and raise set to click. Clicking the exposed portion of the earlier pane raises it in the store, but the wrapper is statically positioned and is neither a flex nor grid item. Its z-index is ignored and the later pane still paints over it.",
+   "size": "line",
+   "cause": "the renderer sets depth on boxes that do not honor z-index",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "NodeRenderer renders nodes that are registered in the store but have not been shown yet",
+   "where": "src/react/NodeRenderer.tsx:77 (NodeRenderer)",
+   "severity": "low",
+   "scenario": "Register a root and a child for an editor session, then call showNode when each is ready. Root invokes their chrome immediately after registration while their lifecycle is still mounted. Container's child renderer and the layout host wait for visible, so switching between these entry points exposes pre-show content on the NodeRenderer path.",
+   "size": "line",
+   "cause": "lifecycle allowlist expressed as two exclusions",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1347,
- "reviewAt": "ef328f070e318cfea0a9b051823e859df7092820",
+ "reviewAt": "941fbfd3a82dc733c36fb6f1946decef12708764",
  "fixMoves": [
   {
    "run": 11,
@@ -1742,6 +2007,13 @@
    "after": 12,
    "from": "56c87e1de73a0184f04f11a93c81706856ee9d56",
    "to": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
+   "changed": true
+  },
+  {
+   "run": 123,
+   "after": 15,
+   "from": "ef328f070e318cfea0a9b051823e859df7092820",
+   "to": "81fc30ff4fd05d89227511aabe86ed9de5eacc1c",
    "changed": true
   }
  ],
@@ -1789,6 +2061,24 @@
    "after": 15,
    "from": "ef328f070e318cfea0a9b051823e859df7092820",
    "to": "ef328f070e318cfea0a9b051823e859df7092820",
+   "changed": false
+  },
+  {
+   "id": "D11",
+   "run": null,
+   "verdict": "fixed",
+   "after": 20,
+   "from": "81fc30ff4fd05d89227511aabe86ed9de5eacc1c",
+   "to": "941fbfd3a82dc733c36fb6f1946decef12708764",
+   "changed": true
+  },
+  {
+   "id": "D42",
+   "run": null,
+   "verdict": "fixed",
+   "after": 20,
+   "from": "941fbfd3a82dc733c36fb6f1946decef12708764",
+   "to": "941fbfd3a82dc733c36fb6f1946decef12708764",
    "changed": false
   }
  ]

@@ -20,9 +20,9 @@ export type CreateNodeInput = {
         strategyId: string;
         config: unknown;
         allowsPinning?: boolean | undefined;
-        /** Collapse into the parent when a removal leaves one child. */
+        /** Collapse into the parent when a removal leaves one child. Never applied to roots. */
         autoUnsplit?: boolean | undefined;
-        /** Remove it when a removal leaves no children. */
+        /** Remove it when a removal leaves no children. Never applied to roots. */
         autoPrune?: boolean | undefined;
       }
     | undefined;

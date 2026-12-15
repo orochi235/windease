@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { asNodeId, deserialize } from '../src/index.js';
-import { openStory } from './fixtures.js';
+import { boxOf, openStory } from './fixtures.js';
 
 const STORY = 'playground--playground';
 
@@ -29,4 +29,42 @@ test('Playground switches grid capacity and exports a restorable snapshot', asyn
   await page.getByRole('button', { name: 'Snapshot' }).click();
   const restored = deserialize(JSON.parse(await page.locator('.pg-snap').inputValue()));
   expect(restored.getNode(asNodeId('main'))?.container?.config).toMatchObject({ maxItems: 4 });
+  const root = asNodeId('root');
+  expect(restored.getNode(root)?.lifecycle.state).toBe('visible');
+  restored.hideNode(root);
+  expect(restored.getNodeTruth(root)?.lifecycle.state).toBe('hidden');
+});
+
+test('Playground keeps Main usable at the gutter minimum and names its panel controls', async ({
+  page,
+}) => {
+  await openStory(page, STORY);
+  await page.locator('[data-affordance-hit="resize-y-main"]').press('Home');
+  const area = page.locator('[data-node-container="main"].pg-zone-inner');
+  await expect.poll(async () => (await boxOf(area)).h).toBeGreaterThan(40);
+  const panel = page.locator('[data-node="panel-1"]');
+  await expect(panel.getByRole('button', { name: 'Close' })).toBeVisible();
+  const pin = panel.getByRole('button', { name: 'Pin' });
+  await expect(pin).toHaveAttribute('aria-pressed', 'false');
+  await pin.click();
+  await expect(panel.getByRole('button', { name: 'Unpin' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+test('a full Playground sidebar disables adding a widget until space opens', async ({ page }) => {
+  await openStory(page, STORY);
+  const capacity = page
+    .locator('.pg-zone-controls')
+    .filter({ hasText: 'Sidebar' })
+    .getByLabel('maxItems');
+  const add = page.getByRole('button', { name: '+ Widget → Sidebar' });
+  await capacity.fill('2');
+  await expect(add).toBeDisabled();
+  await capacity.fill('3');
+  await expect(add).toBeEnabled();
+  await add.click();
+  await expect(page.locator('[data-node="widget-3"]')).toBeVisible();
+  await expect(add).toBeDisabled();
 });

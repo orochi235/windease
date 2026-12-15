@@ -150,6 +150,17 @@ describe('seam bury — arming', () => {
     expect(store.getNodeTruth(asNodeId('b'))).toBeDefined();
   });
 
+  it('does not bury a pane after either side of the seam becomes resize-locked', () => {
+    const { container, seam } = mount(store);
+    const lock = () => store.setLock(asNodeId('a'), { resize: true });
+    window.addEventListener('pointerup', lock, { capture: true, once: true });
+    down(seam);
+    const x = move(seam, TO_CLAMP + 30);
+    expect(armedPane(container)).toBe('b');
+    up(seam, x);
+    expect(store.getNodeTruth(asNodeId('b'))?.lifecycle.state).toBe('visible');
+  });
+
   it('does not destroy an armed pane that moves before release while the old seam is mounted', () => {
     const { container, seam } = mount(store);
     const victim = asNodeId('b');
