@@ -19,6 +19,7 @@ export interface DomBindings {
   readonly naturalTargets: Map<Element, NaturalTarget>;
   scrollTeardown: (() => void) | null;
   pointerTeardown: (() => void) | null;
+  readPointer: (() => void) | null;
 }
 
 export function createDomBindings(): DomBindings {
@@ -28,6 +29,7 @@ export function createDomBindings(): DomBindings {
     naturalTargets: new Map(),
     scrollTeardown: null,
     pointerTeardown: null,
+    readPointer: null,
   };
 }
 
@@ -107,7 +109,7 @@ export function observeNatural(
       if (dom.naturalTargets.get(el) === owner) reportNatural(s, owner);
     };
     const resize = new ResizeObserver(reportChrome);
-    resize.observe(chrome);
+    resize.observe(chrome, { box: 'border-box' });
     const win = chrome.ownerDocument.defaultView;
     const mutation = win?.MutationObserver ? new win.MutationObserver(reportChrome) : undefined;
     mutation?.observe(chrome, { attributes: true, attributeFilter: ['class', 'style'] });
@@ -127,7 +129,11 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   const previous = dom.scrollTeardown;
   dom.scrollTeardown = null;
   previous?.();
-  const read = () => setScroll(s, { x: el.scrollLeft, y: el.scrollTop });
+  const read = () => {
+    setScroll(s, { x: el.scrollLeft, y: el.scrollTop });
+    // A scroll wrapper moves the layout element under a stationary pointer.
+    dom.readPointer?.();
+  };
   el.addEventListener('scroll', read, { passive: true });
   const off = () => {
     el.removeEventListener('scroll', read);
@@ -143,6 +149,7 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
 export function observePointer(s: HostState, dom: DomBindings, el: Element): () => void {
   const previous = dom.pointerTeardown;
   dom.pointerTeardown = null;
+  dom.readPointer = null;
   previous?.();
   let pointer: { x: number; y: number } | null = null;
   const read = () => {
@@ -168,9 +175,11 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
     el.removeEventListener('pointercancel', leave);
     if (dom.pointerTeardown !== off) return;
     dom.pointerTeardown = null;
+    dom.readPointer = null;
     setPointer(s, null);
   };
   dom.pointerTeardown = off;
+  dom.readPointer = read;
   setPointer(s, null);
   return off;
 }

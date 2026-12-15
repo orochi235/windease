@@ -35,6 +35,10 @@ section below.
 - Bounded justified galleries preserve the row height band when it fits and
   apply the ragged-row rule to the final visible row. Pocketed packers retain
   rotation channels when empty, and nested wrappers report ignored flat options.
+- Container hosts refresh pointer and turn geometry during scrolling and
+  animation, use live page membership for commands and published geometry
+  for cell targeting, and clear drag previews on teardown. Content sizing
+  tracks changes to pane chrome.
 
 - The `dnd` trace logs each drop refusal (`checkAccept …: REJECT`) once per
   drag for each target and reason, rather than on every pointer sample.
