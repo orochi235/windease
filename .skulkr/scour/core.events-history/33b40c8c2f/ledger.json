@@ -13,6 +13,7 @@
   "src/guide/draft.css",
   "src/history.ts",
   "src/index.ts",
+  "src/internal-snapshot-registration.ts",
   "src/layout-node-adapter.ts"
  ],
  "occasions": [
@@ -377,6 +378,61 @@
    "at": "2026-12-15T11:14:40.644Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.5719426999999999,
+   "minutes": 3.8457333333333334,
+   "at": "2026-12-15T15:06:25.061Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.7784452000000002,
+   "minutes": 4.561216666666667,
+   "at": "2026-12-15T15:10:59.443Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.6260426,
+   "minutes": 3.77385,
+   "at": "2026-12-15T15:14:46.481Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.6316905,
+   "minutes": 3.5787666666666667,
+   "at": "2026-12-15T15:18:22.009Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.6883274,
+   "minutes": 3.524116666666667,
+   "at": "2026-12-15T15:21:53.936Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -2268,7 +2324,12 @@
     30,
     31,
     32,
-    33
+    33,
+    34,
+    35,
+    36,
+    37,
+    38
    ],
    "sources": {
     "codex": [
@@ -2284,7 +2345,12 @@
      30,
      31,
      32,
-     33
+     33,
+     34,
+     35,
+     36,
+     37,
+     38
     ]
    },
    "fix": [
@@ -3382,13 +3448,362 @@
      33
     ]
    }
+  },
+  {
+   "id": "D125",
+   "claim": "A pointer release whose propagation a descendant stopped never reaches the window-level release fallback, so the gesture never releases",
+   "where": "src/gesture-dom.ts:50 (watchRelease)",
+   "severity": "medium",
+   "scenario": "A host calls the exported helper with its default options as a fallback for lost capture. The pointer is released over an embedded widget that stops pointerup propagation. The event never bubbles to the window, so the gesture stays active and the host's release cleanup never runs. The fallback needs to see the event in capture, as the library's own gesture hosts request explicitly.",
+   "size": "line",
+   "cause": "release fallback defaults to the bubble phase",
+   "confidence": "sure",
+   "recurs": "D8",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    38
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "An async undo transaction adapter lets the gesture close before the drop is applied, so the drop is lost",
+   "where": "src/gesture.ts:24 (GestureOptions.undo.transact)",
+   "severity": "low",
+   "scenario": "A host passes an async transaction wrapper that awaits opening its undo batch and then calls the supplied function. The type accepts it, but release throws and cancels. Once the batch opens, apply sees the inactive generation and silently does nothing. The type should require a synchronous adapter so this wiring fails at compile time.",
+   "fix": [
+    "src/react/useGesture.ts"
+   ],
+   "size": "design",
+   "cause": "void transaction return permits async implementations",
+   "confidence": "sure",
+   "recurs": "D66",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "A same-parent insert preview can lay out a child the host excluded from layout",
+   "where": "src/layout-node-adapter.ts:449 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A filtered ContainerHost shows only some children of a strip, while a second host for the same store and parent still shows the excluded pane. Drag the excluded pane to a new position in its own parent. The filtered host omits it from drop.items, then treats its absence as an arrival and inserts it again. It temporarily reserves a strip slot for the excluded pane, then loses that slot on commit. The host's child filter should continue to apply to the existing child throughout the preview.",
+   "size": "function",
+   "cause": "filtered visibility is used to infer parent membership",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    37
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     37
+    ]
+   },
+   "fix": [
+    "src/container-host/compute.ts"
+   ]
+  },
+  {
+   "id": "D128",
+   "claim": "An auto-unsplit preview drops the promoted survivor pane's measured size",
+   "where": "src/layout-node-adapter.ts:290 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "Drag one of two panes from an auto-unsplit group into its parent. The sibling that will be promoted asks for content width and its measurement is registered on the group's host. The projected survivor already names the grandparent as its parent, so measuredPreviewSize sees no cross-parent move and never looks in the group's host. The outer strip computes the old group's preview slot using fallback width instead of the measured width of the promoted content.",
+   "size": "function",
+   "cause": "projected membership overwrites the measurement's source parent",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    36,
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     34,
+     36,
+     37,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "A split preview drops the target pane's measured extent from the outer slot",
+   "where": "src/layout-node-adapter.ts:278 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "In a horizontal strip, a target pane requests content width and measures 100 px, and a sibling takes the remaining space. Hover a vertical split over that pane. The projected outer wrapper retains the sizing hint but loses the measured width, so the strategy distributes width as though the target were unmeasured. The preview moves the outer seam and draws the vertical split across the wrong width despite having the measured target width in the same call.",
+   "size": "function",
+   "cause": "split wrapper projection drops natural size",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    36,
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     36,
+     37,
+     38
+    ]
+   },
+   "fix": [
+    "src/tear.ts"
+   ]
+  },
+  {
+   "id": "D130",
+   "claim": "Splitting onto a floated target previews the target's old tear size inside the new group",
+   "where": "src/layout-node-adapter.ts:582 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A tab with a preferred width of 90 px tears into a floating strategy at 240 px, then another pane is dragged onto it for an x split. The inner preview lays out the target with the 240 px preferred width. On commit prepareFloatWrap transfers the 240 px footprint to the outer wrapper and restores the target's 90 px hint inside it. The seam in the split preview therefore differs from the committed seam.",
+   "fix": [
+    "src/tear.ts",
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "inner split preview bypasses the floated target's dock metadata",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    36,
+    38
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     36,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "A split preview keeps obsolete pin indices on the surviving siblings",
+   "where": "src/layout-node-adapter.ts:290 (projectDropChildren)",
+   "severity": "low",
+   "scenario": "Split source S onto T in a row ordered S, A, T, B with B pinned to index 3. After removing S the preview has three slots and B lands at index 2, but the strategy still receives B's pinned value of 3. After commit the store clamps B's pin to 2. A custom strategy that uses the documented pin index sees different inputs for the same slot before and after commit.",
+   "size": "function",
+   "cause": "split preview rewrites pin metadata only for the target slot",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34,
+    35,
+    37,
+    38
+   ],
+   "sources": {
+    "codex": [
+     34,
+     35,
+     37,
+     38
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "A split preview puts an unpinned wrapper on the wrong side of a pinned (held) slot",
+   "where": "src/layout-node-adapter.ts:263 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "A strip has order [source, pinned, target, other], with pinned held at index 1. Split source into target along the strip's cross axis. The preview removes source and restores the pin, giving [target-as-wrapper, pinned, other]. The commit's restoreWrappedSlot counts the surviving pinned child before target, requests index 1, and routes the wrapper forward around the occupied slot, giving [other, pinned, wrapper]. The split indicator and the neighboring pane jump when the drop commits.",
+   "size": "function",
+   "cause": "preview preserves surviving pins without routing the replacement through the committed slot calculation",
+   "confidence": "sure",
+   "recurs": "D44",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "An auto-unsplit preview gives the promoted pane the placement keys its old parent owned",
+   "where": "src/layout-node-adapter.ts:253 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "A scrolling strip contains a two-child autoUnsplit group. The group's placement has no sticky key, but its surviving child has sticky: true in the inner strip. Drag the other child out into the outer strip. The preview lays out the group's slot using the promoted survivor and reports it as sticky. When the move commits, unsplitNode replaces the survivor's placement with the group's placement, so the pane stops sticking.",
+   "fix": [
+    "src/drop-departure.ts",
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "projected promotion merges placements while committed promotion replaces them",
+   "confidence": "sure",
+   "recurs": "D69",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    36
+   ],
+   "sources": {
+    "codex": [
+     35,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "An equality callback that opens a history transaction during commit lets the commit write its snapshot inside that new transaction",
+   "where": "src/history.ts:148 (HistoryController.commit)",
+   "severity": "low",
+   "scenario": "An equality callback starts a history transaction when it sees snapshot B and returns false. With A already recorded, push(B) immediately inserts B because the callback changed neither the stack nor the cursor nor the commit revision. endTransaction(C) inserts C as well, so undo lands on B even though B was committed while the transaction was open.",
+   "size": "function",
+   "cause": "reentrancy check omits transaction state",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "The window-level release watcher can miss the release after pointer capture is lost, so the gesture never ends",
+   "where": "src/gesture-dom.ts:50 (watchRelease)",
+   "severity": "medium",
+   "scenario": "A host uses watchRelease with its default options to finish a drag. Capture is lost when the source element unmounts and the user releases over a widget whose pointerup handler stops propagation. The event never bubbles to the window, leaving the gesture and its release listeners installed. A capture-phase watcher sees the release before the widget handles it.",
+   "size": "line",
+   "cause": "release safety net defaults to bubble phase",
+   "confidence": "sure",
+   "recurs": "D20",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    37
+   ],
+   "sources": {
+    "codex": [
+     36,
+     37
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "A stack insertion preview skips the active-tab fallback when the group's active pane is implicit, so the preview shows the wrong active pane",
+   "where": "src/layout-node-adapter.ts:493 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A stack with fallback: 'next' and no activeId contains a visible auto-pruning group followed by tab B. Drag the group's sole child to insert before the group. The preview removes the pruned group and displays the arrival as the first child. The commit treats the group as implicitly active, finds B after it in the pre-prune order and selects B.",
+   "size": "function",
+   "cause": "fallback projection only considers an explicit activeId",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "A split preview asks the collapse policy about the outer parent instead of the new split group",
+   "where": "src/layout-node-adapter.ts:584 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A collapse policy reduces an empty tool group to 24px only when it is directly under the workspace root. Drag that group from elsewhere to split a root child. The preview tells the policy the tool group's prospective parent is the root, so it allocates 24px inside the split. After the drop the group's direct parent is the new strip wrapper, so the collapse policy leaves it open.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/dnd/structuralDrop.ts"
+   ],
+   "size": "design",
+   "cause": "inner preview uses the outer slot's parent identity",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "A split preview that is rejected can lose the explicit fallback flag",
+   "where": "src/layout-node-adapter.ts:596 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "Call the exported helper with stripStrategy as the parent layout and propose a split onto a visible child the parent does not place, for example a child withheld by zoom. The missing slot triggers the recursive ordinary-layout call, which returns without isPreview, whereas the earlier rejection path explicitly returns isPreview: false. A host reading the public result cannot distinguish this rejected attempt from a layout that never received a preview.",
+   "size": "line",
+   "cause": "recursive fallback discards the preview outcome",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "A refused gesture release still opens an undo step that clears the redo stack without making an edit",
+   "where": "src/gesture.ts:185 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "Wire a default HistoryController to Store transaction.begin and transaction.end as in docs/concepts.md, make two edits, and undo one. Arm a gesture with a transaction label, then revoke a host permission without changing the store before releasing. Release opens the transaction before checking permits, cancels without writing, and still emits transaction.end. History pushes the unchanged snapshot and truncates the redo tail. The release that was already forbidden should leave redo available.",
+   "size": "function",
+   "cause": "undo transaction opens before an already-refused target is screened out",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38
+   ],
+   "sources": {
+    "codex": [
+     38
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1359,
  "firstArea": "core_2",
- "reviewAt": "8dd3e82af8511b40873fb344a1f6974aa7411e57",
+ "reviewAt": "13aa00dc29b51623b19449b4c83694dfaf01e768",
  "fixMoves": [
   {
    "run": 19,
@@ -3458,6 +3873,13 @@
    "after": 28,
    "from": "cabb4b302196febbe9f9045a7c4865f80454ef25",
    "to": "5b405059cd601191185cdba5e2dfe98d2d5356d9",
+   "changed": true
+  },
+  {
+   "run": 200,
+   "after": 33,
+   "from": "8dd3e82af8511b40873fb344a1f6974aa7411e57",
+   "to": "106ea16104de301078844ccea80c2cc3325facc9",
    "changed": true
   }
  ],
@@ -3605,6 +4027,24 @@
    "from": "5b405059cd601191185cdba5e2dfe98d2d5356d9",
    "to": "8dd3e82af8511b40873fb344a1f6974aa7411e57",
    "changed": true
+  },
+  {
+   "id": "D110",
+   "run": null,
+   "verdict": "fixed",
+   "after": 33,
+   "from": "106ea16104de301078844ccea80c2cc3325facc9",
+   "to": "12f920bdbb95430ca0d52907400293719003b3a3",
+   "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 33,
+   "from": "12f920bdbb95430ca0d52907400293719003b3a3",
+   "to": "13aa00dc29b51623b19449b4c83694dfaf01e768",
+   "kept": 1,
+   "gained": 1
   }
  ]
 }

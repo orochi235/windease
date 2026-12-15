@@ -1,11 +1,11 @@
 # core.events-history: saturation
 
-Repeated blind reviews of the area `core.events-history` (12 files, 1359 lines) at the frozen commit
+Repeated blind reviews of the area `core.events-history` (13 files, 1359 lines) at the frozen commit
 `33b40c8c2f`, with no fixes between them, from `claude`, `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Stopped: D110 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.22. `skulkr scour report core.events-history` rewrites this file from the ledger.
+Stopped: D129 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.23. `skulkr scour report core.events-history` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -48,6 +48,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  31 | codex  |        6 |   2 |      120 |  67 |  26 |      203.5 |   83.5 |    25.8% | $0.65 |    $0.14 |     3.5 |
 |  32 | codex  |       10 |   3 |      123 |  66 |  29 |      195.8 |   72.8 |    24.3% | $0.77 |    $0.14 |     4.5 |
 |  33 | codex  |        5 |   1 |      124 |  67 |  27 |      204.6 |   80.6 |    24.2% | $0.54 |    $0.15 |     2.8 |
+|  34 | codex  |        8 |   7 |      131 |  74 |  27 |      229.4 |   98.4 |    26.0% | $0.57 |    $0.14 |     3.8 |
+|  35 | codex  |        8 |   2 |      133 |  71 |  32 |      209.5 |   76.5 |    24.2% | $0.78 |    $0.15 |     4.6 |
+|  36 | codex  |        9 |   4 |      137 |  73 |  32 |      218.0 |   81.0 |    24.1% | $0.63 |    $0.15 |     3.8 |
+|  37 | codex  |        7 |   1 |      138 |  73 |  30 |      224.4 |   86.4 |    23.6% | $0.63 |    $0.15 |     3.6 |
+|  38 | codex  |        7 |   1 |      139 |  74 |  29 |      230.9 |   91.9 |    23.5% | $0.69 |    $0.15 |     3.5 |
 
 ## Estimates
 
@@ -56,8 +61,9 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over           | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |----------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources    | Chao2     |        33 |      124 |       33.0 |   80.6 |    24.2% |       – |
-| claude × codex | Chapman   |         – |      124 |      185.0 |   61.0 |        – |       1 |
+| codex          | Chao2     |         5 |       16 |       25.8 |    9.8 |    15.7% |       – |
+| all sources    | Chao2     |        38 |      139 |       38.0 |   91.9 |    23.5% |       – |
+| claude × codex | Chapman   |         – |      139 |      207.5 |   68.5 |        – |       1 |
 
 ## Defects
 
@@ -140,7 +146,7 @@ Each source's column counts the occasions that found the defect.
 | D73  | Canceling a gesture inside a nested notification can deliver an outdated idle notification to subscribers                                                   | src/gesture.ts:232 (Gesture.notify)                                                                            |    14 |      0 |     1 | low      |
 | D74  | Clearing history from inside the equality callback during commit lets the commit bring back an entry that was just cleared                                  | src/history.ts:131 (HistoryController.commit)                                                                  |    15 |      0 |     1 | low      |
 | D75  | An async undo wrapper around the gesture's release can reject, and nothing handles that rejection                                                           | src/gesture.ts:161 (Gesture.release)                                                                           |    15 |      0 |     2 | medium   |
-| D76  | An async gesture commit can still write its change after release has already reported the gesture as canceled                                               | src/gesture.ts:19 (GestureOptions.commit)                                                                      |    15 |      0 |    13 | medium   |
+| D76  | An async gesture commit can still write its change after release has already reported the gesture as canceled                                               | src/gesture.ts:19 (GestureOptions.commit)                                                                      |    15 |      0 |    18 | medium   |
 | D77  | Release checks the target's permission twice before a normal commit                                                                                         | src/gesture.ts:156 (Gesture.release)                                                                           |    16 |      0 |     1 | medium   |
 | D78  | The first-tree demo overflows narrow guide viewports                                                                                                        | src/guide/demos.tsx:17 (FirstTree)                                                                             |    16 |      0 |     1 | low      |
 | D79  | A subscriber can commit an armed target before that target's arm callback has fired                                                                         | src/gesture.ts:119 (Gesture.offer)                                                                             |    17 |      0 |     1 | low      |
@@ -189,3 +195,18 @@ Each source's column counts the occasions that found the defect.
 | D122 | A synchronous placement restore can discard the remaining redo history on the next microtask                                                                | src/history.ts:79 (HistoryController.visit)                                                                    |    32 |      0 |     1 | medium   |
 | D123 | History restores go through the normal store setters and so fail on locked nodes                                                                            | src/history.ts:88 (HistoryController.visit)                                                                    |    32 |      0 |     1 | low      |
 | D124 | Reorder preview inference ignores a change confined to sticky insets, so a preview that changes the layout is not recognized as one                         | src/layout-node-adapter.ts:469 (runStrategyForContainer)                                                       |    33 |      0 |     1 | low      |
+| D125 | A pointer release whose propagation a descendant stopped never reaches the window-level release fallback, so the gesture never releases                     | src/gesture-dom.ts:50 (watchRelease)                                                                           |    34 |      0 |     3 | medium   |
+| D126 | An async undo transaction adapter lets the gesture close before the drop is applied, so the drop is lost                                                    | src/gesture.ts:24 (GestureOptions.undo.transact)                                                               |    34 |      0 |     1 | low      |
+| D127 | A same-parent insert preview can lay out a child the host excluded from layout                                                                              | src/layout-node-adapter.ts:449 (runStrategyForContainer)                                                       |    34 |      0 |     3 | medium   |
+| D128 | An auto-unsplit preview drops the promoted survivor pane's measured size                                                                                    | src/layout-node-adapter.ts:290 (projectDropChildren)                                                           |    34 |      0 |     4 | medium   |
+| D129 | A split preview drops the target pane's measured extent from the outer slot                                                                                 | src/layout-node-adapter.ts:278 (projectDropChildren)                                                           |    34 |      0 |     5 | medium   |
+| D130 | Splitting onto a floated target previews the target's old tear size inside the new group                                                                    | src/layout-node-adapter.ts:582 (runStrategyForContainer)                                                       |    34 |      0 |     4 | medium   |
+| D131 | A split preview keeps obsolete pin indices on the surviving siblings                                                                                        | src/layout-node-adapter.ts:290 (projectDropChildren)                                                           |    34 |      0 |     4 | low      |
+| D132 | A split preview puts an unpinned wrapper on the wrong side of a pinned (held) slot                                                                          | src/layout-node-adapter.ts:263 (projectDropChildren)                                                           |    35 |      0 |     1 | medium   |
+| D133 | An auto-unsplit preview gives the promoted pane the placement keys its old parent owned                                                                     | src/layout-node-adapter.ts:253 (projectDropChildren)                                                           |    35 |      0 |     2 | medium   |
+| D134 | An equality callback that opens a history transaction during commit lets the commit write its snapshot inside that new transaction                          | src/history.ts:148 (HistoryController.commit)                                                                  |    36 |      0 |     1 | low      |
+| D135 | The window-level release watcher can miss the release after pointer capture is lost, so the gesture never ends                                              | src/gesture-dom.ts:50 (watchRelease)                                                                           |    36 |      0 |     2 | medium   |
+| D136 | A stack insertion preview skips the active-tab fallback when the group's active pane is implicit, so the preview shows the wrong active pane                | src/layout-node-adapter.ts:493 (runStrategyForContainer)                                                       |    36 |      0 |     1 | medium   |
+| D137 | A split preview asks the collapse policy about the outer parent instead of the new split group                                                              | src/layout-node-adapter.ts:584 (runStrategyForContainer)                                                       |    36 |      0 |     1 | medium   |
+| D138 | A split preview that is rejected can lose the explicit fallback flag                                                                                        | src/layout-node-adapter.ts:596 (runStrategyForContainer)                                                       |    37 |      0 |     1 | low      |
+| D139 | A refused gesture release still opens an undo step that clears the redo stack without making an edit                                                        | src/gesture.ts:185 (Gesture.release)                                                                           |    38 |      0 |     1 | medium   |
