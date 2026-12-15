@@ -18,6 +18,7 @@ import type {
   DragState,
   DropCandidate,
   DropTarget,
+  DropTargetRegistration,
   DropWorld,
   Listener,
   Point,
@@ -45,6 +46,7 @@ export class DragEngine {
   private lastSample: Point | null = null;
   private scrollTargetId: NodeId | undefined;
   private emission = 0;
+  private refreshGeometry = false;
   private readTearSize: (() => Size | undefined) | undefined;
   private unbindSource: (() => void) | undefined;
 
@@ -54,8 +56,16 @@ export class DragEngine {
   ) {
     this.samples = new SampleQueue(options.schedule ?? immediate, (p) => {
       const gesture = this.gesture;
+      const before = this.emission;
+      const refresh = this.refreshGeometry;
+      this.refreshGeometry = false;
       try {
         this.sample(p.x, p.y);
+        if (refresh && gesture === this.gesture && before === this.emission && this.active?.hover) {
+          // The same screen-space offer can map to a new layout-space point.
+          this.active = { ...this.active };
+          this.emit();
+        }
       } catch (error) {
         if (this.gesture === gesture) this.cancel('rejected');
         trace('dnd', `drag hover sample failed: ${error}`);
@@ -106,7 +116,7 @@ export class DragEngine {
    * `getDropIntent` go together: giving either replaces both. Removing a
    * registration leaves the rest.
    */
-  addDropTarget(id: NodeId, target: DropTarget): () => void {
+  addDropTarget(id: NodeId, target: DropTarget): DropTargetRegistration<DropTarget> {
     const layers = this.targetLayers.get(id) ?? [];
     this.targetLayers.set(id, layers);
     const registration = { target };
@@ -117,7 +127,7 @@ export class DragEngine {
       `registerDropTarget: ${id}${layers.length > 1 ? ` (over ${layers.length - 1} earlier)` : ''} (total: ${this.dropTargets.size})`,
     );
     this.resample();
-    return () => {
+    const dispose = () => {
       const at = layers.indexOf(registration);
       if (at === -1) return;
       layers.splice(at, 1);
@@ -125,6 +135,14 @@ export class DragEngine {
       trace('dnd', `unregisterDropTarget: ${id} (total: ${this.dropTargets.size})`);
       this.resample();
     };
+    return Object.assign(dispose, {
+      update: (next: DropTarget) => {
+        if (!layers.includes(registration)) return;
+        registration.target = next;
+        this.mergeTarget(id);
+        this.resample();
+      },
+    });
   }
 
   private mergeTarget(id: NodeId): void {
@@ -258,6 +276,13 @@ export class DragEngine {
   updateHoverByPoint(x: number, y: number): void {
     if (!this.active) return;
     this.samples.push({ x, y });
+  }
+
+  /** Refresh the existing offer when its host geometry moves under a stationary pointer. */
+  refreshHoverGeometry(): void {
+    if (!this.active || !this.lastSample) return;
+    this.refreshGeometry = true;
+    this.resample();
   }
 
   /** Sample again where the cursor last was, unless a newer point is queued.
@@ -414,6 +439,7 @@ export class DragEngine {
 
   private clear(): void {
     this.samples.clear();
+    this.refreshGeometry = false;
     this.unbindSource?.();
     this.unbindSource = undefined;
     this.active = null;

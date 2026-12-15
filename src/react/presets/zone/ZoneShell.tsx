@@ -83,6 +83,7 @@ export function ZoneShell(props: ZoneShellProps) {
   // Sticky children hold against the scroll in layout pixels, inside the view.
   const layoutScroll = toLayoutScroll(layout.scroll, layout.view);
   const layoutInfo: LayoutInfo = {
+    containerId: props.id,
     placements: layout.placements,
     unplaced: layout.unplaced,
     viewport: layout.viewport,

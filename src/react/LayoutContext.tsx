@@ -7,6 +7,8 @@ export type { Rect };
 /** What a container publishes to its children: their placements, which of
  *  them went unplaced, and the settle duration for moves between them. */
 export interface LayoutInfo {
+  /** The container whose strategy produced this layout. */
+  containerId?: NodeId;
   placements: ReadonlyMap<NodeId, Rect>;
   /** Per-placement values the strategy attached and the core never read; see
    *  `LayoutResult.channels`. Absent unless the strategy emitted some. */

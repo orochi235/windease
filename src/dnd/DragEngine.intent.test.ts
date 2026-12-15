@@ -846,6 +846,13 @@ describe('DragEngine — an inner target ceding to an enclosing split', () => {
     expect(hover?.intent).toEqual(intent);
   });
 
+  it('keeps an effective inner split even when the target offers a handoff', () => {
+    const intent: DropIntent = { ...SPLIT, axis: 'x' };
+    const hover = setup({ cedes: () => true, getDropIntent: () => intent });
+    expect(hover?.targetId).toBe('inner');
+    expect(hover?.intent).toEqual(intent);
+  });
+
   it('leaves the hover inside when the enclosing target asks for no split there', () => {
     const hover = setup(
       { cedes: () => true },

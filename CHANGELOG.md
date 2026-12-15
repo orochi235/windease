@@ -96,6 +96,16 @@ section below.
   can claim touch drags, and the last resize sample paints without a transition.
 - Unmounted presets cascade when their rehome destination is destroyed, and
   waiting children mount after their parent is promoted through the Store.
+- Nested presets rehome surviving panes during ancestor teardown. An explicit
+  child can keep its component when its old parent unmounts, and child removal
+  and automatic unsplitting share one undo step.
+- Layout hooks accept viewport and pointer elements from callback refs after
+  mount. Zoomed scroll frames include CSS margins, and drop previews follow
+  the pointer when an ancestor scrolls during a drag.
+- Drop targets follow replacement elements and preserve registration priority
+  as callbacks change. Imperative iframe drags render their overlay in the
+  correct document, and nested stacks keep the selected tab during an outer
+  preview.
 
 - Strip seam drags stop when the next panes cannot give up width, snap to
   the nearest stepped position in overlap rows, and preserve content-sized

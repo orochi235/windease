@@ -312,7 +312,7 @@ function DeclarativeContainer({
     : { ...CONTAINER_BASE, width: '100%', height: '100%', ...style };
   return (
     <div className={className} style={containerStyle} data-node-container={parentId}>
-      <LayoutScope value={DECLARATIVE_LAYOUT}>
+      <LayoutScope value={{ ...DECLARATIVE_LAYOUT, containerId: parentId }}>
         <ParentScope parentId={parentId}>{childrenProp}</ParentScope>
       </LayoutScope>
     </div>
@@ -570,6 +570,7 @@ function StoreContainer({
   // container's last layout pass", which only the presets used to publish.
   // A child rendered by chrome is inside a container too.
   const layoutInfo: LayoutInfo = {
+    containerId: parentId,
     placements: layout.placements,
     unplaced: layout.unplaced,
     viewport: layout.viewport,

@@ -1,3 +1,4 @@
+import { projectDeparture } from '../drop-departure.js';
 import type { Node, NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { type FocusDeparture, shownChildren } from './strategy-visibility.js';
@@ -37,14 +38,40 @@ export function isWithin(store: Store, id: NodeId, root: NodeId): boolean {
   return false;
 }
 
+function projectedPromotion(store: Store, departure: FocusDeparture | undefined) {
+  if (!departure?.removeSlot) return undefined;
+  const replacement = projectDeparture(store, departure.departing).replacement;
+  if (
+    !replacement ||
+    replacement.group.id !== store.getNodeTruth(departure.departing)?.membership?.parentId
+  )
+    return undefined;
+  return replacement;
+}
+
 /** Whether each ancestor keeps this branch in its projected layout. */
 export function isShownInAncestors(store: Store, id: NodeId, departure?: FocusDeparture): boolean {
   let child = store.getNodeTruth(id);
   if (!child || !rendersSubtree(child)) return false;
+  const promotion = projectedPromotion(store, departure);
   while (child.membership) {
-    const parent = store.getNodeTruth(child.membership.parentId);
+    const promoted = child.id === promotion?.survivor.id ? promotion : undefined;
+    const membership = promoted?.survivor.membership;
+    const parent = store.getNodeTruth((membership ?? child.membership).parentId);
     if (!parent || !rendersSubtree(parent)) return false;
-    const shown = shownChildren(store, parent, departure);
+    const shown = shownChildren(
+      store,
+      parent,
+      promoted && membership && parent.container
+        ? {
+            ...departure,
+            order: parent.container.childOrder.map((id) =>
+              id === promoted.group.id ? promoted.survivor.id : id,
+            ),
+            placements: new Map([[child.id, membership.placement]]),
+          }
+        : departure,
+    );
     if (shown && !shown.has(child.id)) return false;
     child = parent;
   }
@@ -116,6 +143,12 @@ export function chooseSuccessor(
   if (parentId !== undefined) {
     const parent = store.getNodeTruth(parentId);
     if (parent?.container) {
+      const survivor = projectedPromotion(store, departure)?.survivor.id;
+      if (survivor !== undefined) {
+        if (isShownSuccessor(store, survivor, departure)) return survivor;
+        const leaf = firstLeafDepthFirst(store, [survivor], departure);
+        if (leaf !== null) return leaf;
+      }
       const sibling = successorAmong(
         store,
         parent.container.childOrder,

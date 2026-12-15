@@ -422,6 +422,101 @@ it('cascades unmount when its rehome destination is destroyed but still register
   expect(store.getNodeTruth(child)).toBeUndefined();
 });
 
+it('records JSX child removal and its mounted parent unsplit in a single transaction', async () => {
+  const store = setupStore();
+  const root = asNodeId('root');
+  const nested = asNodeId('nested');
+  const destination = asNodeId('destination');
+  const removed = asNodeId('removed');
+  const survivor = asNodeId('survivor');
+  store.registerNode(
+    createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+  );
+  const tree = (show: boolean) => (
+    <Provider store={store}>
+      <Zone id={nested} parentId={root} strategyId="strip" autoUnsplit rehome={destination}>
+        {show && <Panel id={removed} />}
+      </Zone>
+    </Provider>
+  );
+  const { rerender } = render(tree(true));
+  store.registerNode(createNode({ id: survivor, parentId: nested }));
+  const snapshots: (string | undefined)[] = [];
+  const off = store.events.on('transaction.end', () => {
+    snapshots.push(store.getNodeTruth(survivor)?.membership?.parentId);
+  });
+  await act(async () => rerender(tree(false)));
+  off();
+  expect(store.getNodeTruth(removed)).toBeUndefined();
+  expect(store.getNodeTruth(nested)).toBeUndefined();
+  expect(snapshots).toEqual([root]);
+});
+
+it('rehomes only the inner binding’s surviving panes when an outer preset unmounts', async () => {
+  const store = setupStore();
+  const outer = asNodeId('outer');
+  const inner = asNodeId('inner');
+  const owned = asNodeId('owned');
+  const window = asNodeId('window');
+  const side = asNodeId('side');
+  const destination = asNodeId('destination');
+  store.registerNode(
+    createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+  );
+  const tree = (show: boolean) => (
+    <Provider store={store}>
+      {show && (
+        <Zone id={outer} strategyId="strip" parentId={asNodeId('root')} autoUnsplit>
+          <Zone id={inner} strategyId="strip" autoUnsplit rehome={destination}>
+            <Panel id={owned} />
+          </Zone>
+        </Zone>
+      )}
+    </Provider>
+  );
+  const { rerender } = render(tree(true));
+  store.registerNode(createNode({ id: window, parentId: inner }));
+  store.registerNode(createNode({ id: side, parentId: outer }));
+  const ends = vi.fn();
+  const off = store.events.on('transaction.end', ends);
+  await act(async () => rerender(tree(false)));
+  off();
+  expect(store.getNodeTruth(outer)).toBeUndefined();
+  expect(store.getNodeTruth(inner)).toBeUndefined();
+  expect(store.getNodeTruth(owned)).toBeUndefined();
+  expect(store.getNodeTruth(side)).toBeUndefined();
+  expect(store.getContainerView(destination)?.childOrder).toEqual([window]);
+  expect(ends).toHaveBeenCalledTimes(1);
+});
+
+it.each([true, false])(
+  'recovers an explicit child pointed elsewhere during parent teardown (child first = %s)',
+  async (childFirst) => {
+    const store = setupStore();
+    const source = asNodeId('source');
+    const target = asNodeId('target');
+    const editor = asNodeId('editor');
+    store.registerNode(createNode({ id: target, container: { strategyId: 'strip', config: {} } }));
+    const tree = (initial: boolean) => {
+      const child = (
+        <Panel key="editor" id={editor} parentId={initial ? source : target}>
+          <input aria-label="Editor" />
+        </Panel>
+      );
+      const zone = initial && (
+        <Zone key="source" id={source} parentId={asNodeId('root')} strategyId="strip" />
+      );
+      return <Provider store={store}>{childFirst ? [child, zone] : [zone, child]}</Provider>;
+    };
+    const { rerender, getByRole } = render(tree(true));
+    const input = getByRole('textbox', { name: 'Editor' });
+    await act(async () => rerender(tree(false)));
+    expect(store.getNodeTruth(source)).toBeUndefined();
+    expect(store.getNodeTruth(editor)?.membership?.parentId).toBe(target);
+    expect(getByRole('textbox', { name: 'Editor' })).toBe(input);
+  },
+);
+
 it('keeps memoized siblings in their slots while reordering observed children', () => {
   const a = asNodeId('a');
   const b = asNodeId('b');
