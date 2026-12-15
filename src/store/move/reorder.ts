@@ -6,7 +6,6 @@ import {
   assertUnlocked,
   clampIndex,
   holdPublication,
-  replaceContainer,
   requireNode,
   type StoreCore,
   scheduleNotify,
@@ -16,6 +15,7 @@ import type { MoveOptions, MutateOptions } from '../options.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { changePin } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
+import { emitOrderChanges, stageChildOrder } from './order.js';
 import { clampPins } from './settle.js';
 
 export function reorderInParent(
@@ -65,6 +65,7 @@ function applyReorder(
     return live?.lifecycle === node.lifecycle && live.membership?.parentId === parentId;
   };
   const keepCell = preserveCell || (arrival !== undefined && 'cell' in arrival);
+  const oldCell = node.membership.placement.cell;
   const targetIndex = clampIndex(at, parent.container.childOrder.length - 1);
   if (targetIndex === fromIndex && getPinnedIndex(c, id) === null) {
     if (!keepCell && opts?.clearCell && 'cell' in node.membership.placement) {
@@ -74,16 +75,19 @@ function applyReorder(
     if (arrival && stillHere()) applyPlacementPatch(c, id, arrival);
     return;
   }
-  replaceContainer(c, parentId, (cap) => ({
-    ...cap,
-    childOrder: placeRespectingPins(cap.childOrder, id, targetIndex, c.pinnedIndexOf),
-  }));
-  c.publisher.markDirty(parentId, { bypass: true });
-  const order = c.nodes.get(parentId)?.container?.childOrder;
-  const finalIndex = order?.indexOf(id) ?? -1;
+  const order = placeRespectingPins(parent.container.childOrder, id, targetIndex, c.pinnedIndexOf);
+  const reportPending = stageChildOrder(c, parentId, order);
+  const finalIndex = order.indexOf(id);
   if (finalIndex < 0 || !stillHere()) return;
   if (getPinnedIndex(c, id) !== null) changePin(c, id, finalIndex);
-  if (stillHere() && !keepCell && (opts?.clearCell || finalIndex !== fromIndex)) releaseCell(c, id);
+  reportPending();
+  if (
+    stillHere() &&
+    !keepCell &&
+    (opts?.clearCell || finalIndex !== fromIndex) &&
+    c.nodes.get(id)?.membership?.placement.cell === oldCell
+  )
+    releaseCell(c, id);
   if (arrival && stillHere()) applyPlacementPatch(c, id, arrival);
   if (
     finalIndex !== fromIndex &&
@@ -160,15 +164,11 @@ function applyChildOrder(
   }
   if (same) return;
 
-  replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: [...orderedIds] }));
-  c.publisher.markDirty(parentId, { bypass: true });
+  const order = [...orderedIds];
+  const reportPending = stageChildOrder(c, parentId, order);
   clampPins(c, parentId);
-  orderedIds.forEach((id, toIndex) => {
-    const fromIndex = previousIndices.get(id);
-    if (fromIndex !== undefined && fromIndex !== toIndex) {
-      emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, current);
-    }
-  });
+  reportPending();
+  emitOrderChanges(c, parentId, current, order);
   trace('store', `setChildOrder: ${parentId} → [${orderedIds.join(', ')}]`);
   scheduleNotify(c);
 }

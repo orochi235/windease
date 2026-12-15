@@ -31,6 +31,7 @@ import {
   type SplitSpacing,
 } from './split-fit.js';
 import type { SplitInput, SplitStrict } from './split-types.js';
+import { assertStructuralChange, runStructuralChange, type StoreCore } from './store/core.js';
 import { type MutateOptions, STACK_STRATEGY_ID, type Store } from './store/index.js';
 import { RESTORE_REPLACEMENT_SLOT } from './store-structure.js';
 import { trace } from './trace.js';
@@ -919,9 +920,11 @@ function planUnsplit(store: Store, groupId: NodeId, opts?: MutateOptions) {
 }
 
 /** Dissolve `groupId` into its parent, keeping the slot for a sole surviving child. */
-export function unsplitNode(store: Store, groupId: NodeId, opts?: MutateOptions): void {
+export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions): void {
+  const store = c.store;
+  assertStructuralChange(c, 'unsplit');
   const initial = planUnsplit(store, groupId, opts);
-  store.transact(() => {
+  const perform = () => {
     const plan = planUnsplit(store, groupId, opts);
     const { group, parentId, children, order, at, groupPlacement, groupPinnedIndex, selection } =
       plan;
@@ -961,5 +964,6 @@ export function unsplitNode(store: Store, groupId: NodeId, opts?: MutateOptions)
       }
     });
     trace('store', `unsplit: ${groupId} → ${parentId}@${at} (${children.length} children)`);
-  }, 'unsplit');
+  };
+  store.transact(() => runStructuralChange(c, 'unsplit', perform), 'unsplit');
 }

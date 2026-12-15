@@ -1285,6 +1285,71 @@ describe('Store.split — geometry', () => {
 });
 
 describe('Store.unsplit', () => {
+  function slotted(pinned: boolean) {
+    const store = new Store({ throttle: { notifyMs: 250 } });
+    const root = asNodeId('root');
+    const group = asNodeId('group');
+    const survivor = asNodeId('survivor');
+    const cell = { col: 2, row: 1 };
+    store.registerNode(createNode({ id: root, container: { strategyId: 'grid', config: {} } }));
+    store.registerNode(
+      createNode({
+        id: group,
+        parentId: root,
+        placement: { cell },
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.registerNode(createNode({ id: asNodeId('peer'), parentId: root }));
+    store.registerNode(createNode({ id: survivor, parentId: group }));
+    store.setPinned(survivor, 0);
+    if (pinned) store.setPinned(group, 0);
+    store.flushNow();
+    return { store, root, group, survivor, cell };
+  }
+
+  it('protects the survivor while restoring a pinned group slot', () => {
+    const { store, root, group, survivor, cell } = slotted(true);
+    let refused: unknown;
+    store.events.on('node.reordered', ({ id }) => {
+      if (id !== survivor) return;
+      try {
+        store.unregisterNode(survivor);
+      } catch (error) {
+        refused = error;
+      }
+    });
+    store.unsplit(group);
+    expect(refused).toMatchObject({ code: 'structural-reentrancy' });
+    expect(store.getContainerView(root)?.childOrder[0]).toBe(survivor);
+    expect(store.getNodeTruth(survivor)?.membership?.placement.cell).toEqual(cell);
+    expect(store.getPinnedIndex(survivor)).toBe(0);
+  });
+
+  it('clears the survivor’s inner pin when its inherited slot is unpinned', () => {
+    const { store, group, survivor } = slotted(false);
+    store.unsplit(group);
+    expect(store.getPinnedIndex(survivor)).toBeNull();
+  });
+
+  it('publishes only the completed inherited slot when a move observer flushes', () => {
+    const { store, root, group, survivor, cell } = slotted(false);
+    const published = vi.fn();
+    store.subscribe(() => {
+      published(
+        store.getNode(group),
+        store.getParent(survivor)?.id,
+        store.getNode(survivor)?.membership?.placement.cell,
+      );
+    });
+    store.events.on('node.moved', ({ id }) => {
+      if (id === survivor) store.flushNow();
+    });
+    store.unsplit(group);
+    expect(published).toHaveBeenCalled();
+    for (const args of published.mock.calls) expect(args).toEqual([undefined, root, cell]);
+  });
+
   it('leaves a pane that a begin listener docks in another container', () => {
     const store = seeded();
     const root = asNodeId('z');

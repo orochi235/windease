@@ -62,23 +62,46 @@ function applyPin(c: StoreCore, id: NodeId, at?: number, opts?: MutateOptions): 
 }
 
 export function unpin(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
-  const node = requireNode(c, id);
-  const parentId = node.membership?.parentId;
-  if (parentId) assertUnlocked(c, parentId, 'arrange', 'unpin', opts);
-  const from = getPinnedIndex(c, id);
-  if (from === null) return;
-  writePin(c, id, null);
-  c.store.events.emit('node.pinnedChanged', { id, from, to: null });
-  scheduleNotify(c);
+  holdPublication(c, () => {
+    const parentId = requireNode(c, id).membership?.parentId;
+    if (parentId !== undefined) assertUnlocked(c, parentId, 'arrange', 'unpin', opts);
+    if (changePin(c, id, null)) scheduleNotify(c);
+  });
 }
 
-export function changePin(c: StoreCore, id: NodeId, to: number | null): void {
-  const from = getPinnedIndex(c, id);
-  if (from === to) return;
-  writePin(c, id, to);
+export function changePin(c: StoreCore, id: NodeId, to: number | null): boolean {
   const parentId = c.nodes.get(id)?.membership?.parentId;
-  if (parentId !== undefined) c.publisher.joinStructuralChanges([parentId, id]);
-  c.store.events.emit('node.pinnedChanged', { id, from, to });
+  return parentId !== undefined && changePins(c, parentId, [{ id, to }]);
+}
+
+/** Install every dependent pin before any pin or pending observer can run. */
+export function changePins(
+  c: StoreCore,
+  parentId: NodeId,
+  writes: readonly { id: NodeId; to: number | null }[],
+): boolean {
+  const changes = writes.flatMap(({ id, to }) => {
+    const node = c.nodes.get(id);
+    if (!node?.membership || node.membership.parentId !== parentId) return [];
+    const from = getPinnedIndex(c, id);
+    if (from === to) return [];
+    writePin(c, id, to);
+    return [{ id, from, to, lifecycle: node.lifecycle, reportPending: c.publisher.stageDirty(id) }];
+  });
+  if (changes.length === 0) return false;
+  c.publisher.joinStructuralChanges([parentId, ...changes.map(({ id }) => id)]);
+  for (const { id, from, to, lifecycle } of changes) {
+    const live = c.nodes.get(id);
+    if (
+      live?.lifecycle === lifecycle &&
+      live.membership?.parentId === parentId &&
+      getPinnedIndex(c, id) === to
+    ) {
+      c.store.events.emit('node.pinnedChanged', { id, from, to });
+    }
+  }
+  for (const { reportPending } of changes) reportPending();
+  return true;
 }
 
 /** Clear the truth records together. The container publishes and notifies
@@ -91,18 +114,17 @@ export function clearChildPins(
   for (const id of childOrder) {
     const from = getPinnedIndex(c, id);
     if (from === null) continue;
-    writePin(c, id, null, false);
+    writePin(c, id, null);
     cleared.push({ id, from, to: null });
   }
   return cleared;
 }
 
-function writePin(c: StoreCore, id: NodeId, at: number | null, mark = true): void {
+function writePin(c: StoreCore, id: NodeId, at: number | null): void {
   const node = c.nodes.get(id);
   if (!node?.membership) return;
   const placement = { ...node.membership.placement };
   if (at === null) delete placement.pinned;
   else placement.pinned = at;
   c.nodes.set(id, { ...node, membership: { ...node.membership, placement } });
-  if (mark) c.publisher.markDirty(id);
 }

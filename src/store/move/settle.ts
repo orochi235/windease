@@ -2,19 +2,13 @@ import { LockedError } from '../../errors.js';
 import type { NodeId } from '../../node.js';
 import { preservePinsAfterRemoval } from '../../pinning.js';
 import { trace } from '../../trace.js';
-import {
-  configKey,
-  isDescendantOf,
-  replaceContainer,
-  type StoreCore,
-  scheduleNotify,
-} from '../core.js';
-import { emitReordered } from '../events.js';
+import { configKey, isDescendantOf, type StoreCore, scheduleNotify } from '../core.js';
 import { stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus } from '../focus/succession.js';
-import { changePin } from '../pins.js';
+import { changePins } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
 import { arrivalConfig } from './arrival-config.js';
+import { emitOrderChanges, stageChildOrder } from './order.js';
 
 /**
  * Repair what a structural change disturbed, once, after the last node has
@@ -148,39 +142,34 @@ function prune(
 
 /** After a removal, keep held slots as long as they fit in pin order. If a
  *  caller deliberately arranged the whole list, pins follow their children. */
-export function clampPins(c: StoreCore, parentId: NodeId, preserveSlots = false): void {
+export function clampPins(
+  c: StoreCore,
+  parentId: NodeId,
+  preserveSlots = false,
+  replacement?: { id: NodeId; pinned: boolean },
+): void {
   const parent = c.nodes.get(parentId);
   if (!parent?.container) return;
   const { allowsPinning, childOrder } = parent.container;
   let order = childOrder;
+  let reportPending: (() => void) | undefined;
   if (allowsPinning && preserveSlots) {
     const next = preservePinsAfterRemoval(childOrder, (id) => getPinnedIndex(c, id));
     if (next.some((id, index) => id !== childOrder[index])) {
       order = next;
-      replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: order }));
+      reportPending = stageChildOrder(c, parentId, next);
     }
   }
-  const changedPins: NodeId[] = [];
-  for (const [index, id] of order.entries()) {
-    const current = c.nodes.get(parentId)?.container;
-    // A nested reorder clamps its own order. Stop before applying old slots.
-    if (current?.childOrder !== order || current.allowsPinning !== allowsPinning) break;
-    const from = getPinnedIndex(c, id);
-    const to = allowsPinning ? index : null;
-    if (from === null || from === to) continue;
-    changePin(c, id, to);
-    changedPins.push(id);
-  }
-  if (changedPins.length > 0) c.publisher.joinStructuralChanges([parentId, ...changedPins]);
-  if (order !== childOrder && c.nodes.get(parentId)?.container?.childOrder === order) {
-    const oldIndices = new Map(childOrder.map((id, index) => [id, index]));
-    order.forEach((id, toIndex) => {
-      const fromIndex = oldIndices.get(id);
-      if (fromIndex !== undefined && fromIndex !== toIndex) {
-        emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, childOrder);
-      }
-    });
-  }
+  changePins(
+    c,
+    parentId,
+    order.map((id, index) => {
+      const pinned = replacement?.id === id ? replacement.pinned : getPinnedIndex(c, id) !== null;
+      return { id, to: allowsPinning && pinned ? index : null };
+    }),
+  );
+  if (order !== childOrder) emitOrderChanges(c, parentId, childOrder, order);
+  reportPending?.();
 }
 
 /**
@@ -223,6 +212,8 @@ export function showArrival(
   id: NodeId,
   how: 'moved' | 'registered' = 'moved',
 ): void {
+  const child = c.nodes.get(id);
+  if (child?.membership?.parentId !== parentId || child.lifecycle.state === 'hidden') return;
   const container = c.nodes.get(parentId)?.container;
   const config = container && arrivalConfig(container, id);
   if (!config) return;
@@ -230,7 +221,6 @@ export function showArrival(
     trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);
     return;
   }
-  if (how === 'registered' && c.nodes.get(id)?.lifecycle.state === 'hidden') return;
   c.store.updateContainerConfig(parentId, config, { force: true });
   trace('store', `show: ${id} in ${parentId} (dropped)`);
 }
