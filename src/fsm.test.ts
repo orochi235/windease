@@ -140,7 +140,11 @@ describe('Machine', () => {
     expect(s.getContainerView(source)?.childOrder).toEqual([]);
     expect(s.getContainerView(target)?.childOrder).toEqual([pane]);
     expect(s.getNodeTruth(pane)?.membership?.parentId).toBe(target);
-    expect(next).toHaveBeenCalledWith('claiming', 'idle', 'beginClaim');
+    expect(next.mock.calls).toEqual([
+      ['releasing', 'idle', 'beginRelease'],
+      ['claiming', 'releasing', 'beginClaim'],
+      ['idle', 'claiming', 'settle'],
+    ]);
   });
 
   it('notifies subscribers with (next, prev, event)', () => {

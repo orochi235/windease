@@ -142,9 +142,9 @@ function shownWithSource(
     readCount(cfg.pages) ?? 1,
   );
   const shown = clampPage(page ?? 0, count);
-  const onPage = indexed.filter((entry) => entry.page === shown).map((entry) => entry.item);
-  const source = indexed.find((entry) => entry.page === undefined)?.item;
-  return source ? [...onPage, source] : onPage;
+  return indexed
+    .filter((entry) => entry.page === shown || entry.page === undefined)
+    .map((entry) => entry.item);
 }
 
 function paginate<TInner>(
@@ -213,29 +213,34 @@ function paginate<TInner>(
             ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
           }
         : undefined;
-    const result = run({
+    const flowInput = {
       items: onPage,
       container: size,
       state: state.inner,
       options: innerOpts,
-      ...(flowPreview ? { preview: flowPreview } : {}),
       ...(pointer ? { pointer } : {}),
       ...(localHidden?.length ? { hidden: localHidden } : {}),
-    });
+    };
+    const result = run(flowPreview ? { ...flowInput, preview: flowPreview } : flowInput);
     if (preview && !preview.split) {
-      return { pages, shown, result: { ...result, isPreview: result.isPreview ?? true } };
+      // Flowed drops add to the ordered page sequence, including items that
+      // need a singleton page. An inner refusal only describes that page.
+      const laid = flowPreview && result.isPreview === false ? inner.layout(flowInput) : result;
+      return { pages, shown, result: { ...laid, isPreview: true } };
     }
     return { pages, shown, result };
   }
 
-  // The dragged child previews on the page shown, where `land` will pin it.
+  // Arrivals preview on the page where `land` will pin them. Reordering an
+  // incumbent changes order without writing its page.
   const ghost = preview?.insertId;
+  const reorder = preview?.reorder === true && !preview.split;
   const pages = assignedPages(
     preview?.reorder === false ? items.filter((item) => item.id !== ghost) : items,
     cfg,
   );
   const shown = clampPage(state.page, pages.length);
-  if (ghost !== undefined) {
+  if (ghost !== undefined && !reorder) {
     const source = items.find((item) => item.id === ghost);
     const former = source ? assignedPage(source) : shown;
     if (former !== shown && preview?.reorder !== false)
@@ -260,6 +265,7 @@ function paginate<TInner>(
       ? { ...input, preview: { ...preview, insertIndex: localIndex } }
       : input,
   );
+  if (reorder && localIndex < 0) return { pages, shown, result: { ...result, isPreview: true } };
   return { pages, shown, result };
 }
 
@@ -372,8 +378,13 @@ export function pageStrategy<TInner>(
     items: LayoutItem[],
     state: PageState<TInner>,
     options: Record<string, unknown>,
-    container: Size,
+    container: Size | undefined,
   ) => {
+    const cfg = options as PageConfig;
+    if (cfg.mode !== 'flowed') return shownWithSource(items, cfg, state.page, undefined);
+    // The wrapped arrival hook can run before the host measures its viewport.
+    // Until then there is no flowed page to select.
+    if (!container) return items;
     const { pages, shown } = paginate(
       inner,
       items,
@@ -416,7 +427,7 @@ export function pageStrategy<TInner>(
           items,
           state ?? { page: 0, inner: initialInner(items, options) },
           options,
-          container ?? { w: 0, h: 0 },
+          container,
         ),
       options: innerOptions,
       writeOptions: (patch, options) => innerConfigPatch(patch, options, false),
@@ -467,6 +478,7 @@ export function pageStrategy<TInner>(
     // withheld by the wrapped strategy.
     if (
       preview?.reorder === false &&
+      cfg.mode !== 'flowed' &&
       !preview.split &&
       (result.isPreview === false ||
         (!result.placements.has(preview.insertId) &&
@@ -520,9 +532,11 @@ export function pageStrategy<TInner>(
         Array.from(result.sticky, ([id, inset]) => [id, shiftInset(inset, dy, trailing)]),
       );
     }
-    if (dy !== 0 && result.overflow?.top !== undefined) {
+    if (result.overflow && (dy !== 0 || trailing !== 0)) {
       const { top, ...overflow } = result.overflow;
-      if (top > dy) out.overflow = { ...overflow, top: top - dy };
+      const remainingTop = Math.max(0, (top ?? 0) - dy);
+      overflow.h = Math.max(0, overflow.h - trailing);
+      if (remainingTop > 0) out.overflow = { ...overflow, top: remainingTop };
       else if (overflow.w || overflow.h || overflow.left) out.overflow = overflow;
       else delete out.overflow;
     }

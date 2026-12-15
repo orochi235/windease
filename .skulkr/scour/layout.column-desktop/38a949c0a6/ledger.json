@@ -151,6 +151,61 @@
    "at": "2026-12-14T21:00:35.238Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.4478274,
+   "minutes": 2.26565,
+   "at": "2026-12-14T22:48:28.971Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.36695769999999994,
+   "minutes": 1.9293666666666667,
+   "at": "2026-12-14T23:43:21.325Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.3079055,
+   "minutes": 1.2868166666666667,
+   "at": "2026-12-14T23:44:38.932Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.3859055,
+   "minutes": 1.94935,
+   "at": "2026-12-14T23:46:36.409Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.3672244,
+   "minutes": 1.73655,
+   "at": "2026-12-14T23:48:21.205Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -249,7 +304,9 @@
     2,
     4,
     6,
-    12
+    12,
+    14,
+    18
    ],
    "sources": {
     "codex": [
@@ -257,7 +314,9 @@
      2,
      4,
      6,
-     12
+     12,
+     14,
+     18
     ]
    },
    "fix": [
@@ -1070,14 +1129,16 @@
     6,
     9,
     10,
-    12
+    12,
+    14
    ],
    "sources": {
     "codex": [
      6,
      9,
      10,
-     12
+     12,
+     14
     ]
    }
   },
@@ -1231,7 +1292,8 @@
     10,
     11,
     12,
-    13
+    13,
+    15
    ],
    "sources": {
     "codex": [
@@ -1239,7 +1301,8 @@
      10,
      11,
      12,
-     13
+     13,
+     15
     ]
    }
   },
@@ -1250,18 +1313,21 @@
    "severity": "low",
    "scenario": "Configure `pocket: { w: 40, height: 40 }` with ordinary 20×20 items. The config checker accepts the object as valid, then `packPocketSize` rejects it because it has no `h`, leaving the small items in the main flow. The checker should diagnose the unknown `pocket.height` key and suggest `pocket.h`.",
    "fix": [
-    "src/layout/column.ts"
+    "src/layout/column.ts",
+    "src/layout/config-check.ts"
    ],
-   "size": "line",
+   "size": "design",
    "cause": "the spec checks the pocket bag without checking its keys",
    "confidence": "sure",
    "firstOccasion": 9,
    "sightings": [
-    9
+    9,
+    16
    ],
    "sources": {
     "codex": [
-     9
+     9,
+     16
     ]
    }
   },
@@ -1357,18 +1423,23 @@
    "where": "src/layout/config-check.ts:156 (hasValidValue)",
    "severity": "low",
    "scenario": "Call the exported checker with column's spec and a class instance with enumerable `cols = 3` and `columnWidth = 100` fields. The checker reads and validates both fields in its main loop, then skips their exclusivity check because the bag has a class prototype. Column reads the same properties when laying out and silently ignores `columnWidth`. The checker should flag the conflict just as it does for the same fields in an object literal.",
-   "size": "function",
+   "size": "design",
    "cause": "top-level field validation and conflict checks use different object predicates",
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11
+    11,
+    17
    ],
    "sources": {
     "codex": [
-     11
+     11,
+     17
     ]
-   }
+   },
+   "fix": [
+    "src/layout/inner-config.ts"
+   ]
   },
   {
    "id": "D50",
@@ -1499,12 +1570,154 @@
      13
     ]
    }
+  },
+  {
+   "id": "D56",
+   "claim": "Title controls cover a configured side resize strip, so that side edge can no longer be used to resize",
+   "where": "src/layout/desktop-controls.ts:184 (controlAffordances)",
+   "severity": "medium",
+   "scenario": "With `resizable: ['e']`, `controls: ['close']`, and a 200×100 window, the default end control occupies the last 22 pixels of the title band, overlapping the 6-pixel east resize strip. The control should leave that strip available for resize. Start controls have the same issue with a west-only resize strip.",
+   "size": "function",
+   "cause": "the between-corners candidate defaults to zero inset when a side strip exists without a top corner",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   },
+   "fix": [
+    "src/layout/desktop-controls.ts"
+   ]
+  },
+  {
+   "id": "D57",
+   "claim": "On short windows, title controls cover the bottom (south) resize edge",
+   "where": "src/layout/desktop-controls.ts:176 (controlAffordances)",
+   "severity": "medium",
+   "scenario": "A 100×20 window configured with `resizable: ['s']` and `controls: ['close']` gets a 20×20 button against its right edge. The button covers the rightmost 20 pixels of the south resize strip. The control geometry should keep the live strip clear when the title band reaches the bottom of the window.",
+   "fix": [
+    "src/layout/desktop/layout.ts",
+    "src/layout/desktop-controls.ts"
+   ],
+   "size": "function",
+   "cause": "candidate height is bounded by the title band but has no input for bottom resize affordances",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "When a nested config bag is ignored, its options still raise conflict warnings",
+   "where": "src/layout/config-check.ts:334 (checkKeys)",
+   "severity": "low",
+   "scenario": "A custom layout declares `pane` ignored when `preset` is set and declares `pane.width` and `pane.cols` exclusive. With `{ preset: 'compact', pane: { width: 120, cols: 3 } }`, the checker correctly says the pane bag is ignored, then reports a conflict within the unused bag. Both child keys should be inactive with their parent.",
+   "size": "function",
+   "cause": "conflict activity follows exact key strings and ignores parent paths",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "isPlainObject rejects ordinary objects from another realm, so config validation skips their nested keys",
+   "where": "src/layout/config-check.ts:141 (isPlainObject)",
+   "severity": "low",
+   "scenario": "An app uses a same-origin iframe to supply a plain desktop icon-grid config such as `inner: { cols: 3, gpa: 8 }`. The nested config is passed through to grid by `innerConfig`, but the checker calls it a non-plain object because its prototype is the iframe's Object.prototype. It should accept the object and diagnose the misspelled `inner.gpa` key.",
+   "size": "function",
+   "cause": "plain-object test compares against only the current realm's Object.prototype",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "Exclusive-conflict diagnostics fire against a key that is already ignored for an unrelated reason",
+   "where": "src/layout/config-check.ts:340 (checkKeys)",
+   "severity": "low",
+   "scenario": "A custom strategy declares `cols` and `columnWidth` exclusive and ignores `columnWidth` when `preset` supplies the width. Checking `{ cols: 3, columnWidth: 100, preset: 'compact' }` correctly reports that the preset overrides `columnWidth`, then asks the host to choose between `cols` and `columnWidth`. In this configuration the strategy reads `cols` and the preset, so the second diagnostic incorrectly asks the host to change a working configuration.",
+   "size": "line",
+   "cause": "exclusive test counts inactive members",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Unzooming a shaded zoomed window for a drag loses the pointer's vertical grip offset",
+   "where": "src/layout/desktop-controls.ts:325 (unzoomForDrag)",
+   "severity": "medium",
+   "scenario": "Zoom a window, minimize it to a 16px shade, then start a title drag 12px below its top with `handleSize: 32` and an original window height over 32px. The drag restores the original size but leaves `minimized` set, so the actual band stays 16px high. The restored offset is calculated as 24px, putting the pointer 8px below the shade instead of keeping the 12px grip.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "restored grip uses unshaded band height",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1642,
- "reviewAt": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
+ "reviewAt": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
  "fixMoves": [
   {
    "run": 10,
@@ -1532,6 +1745,13 @@
    "after": 12,
    "from": "7fb0bc910026f9918845105e086a3c0d5d69a61a",
    "to": "969181d067caa69cb6b713f20f014d8d5827cd22",
+   "changed": true
+  },
+  {
+   "run": 119,
+   "after": 13,
+   "from": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
+   "to": "c370d59e14403b0ddf57b42aaed003189a138cb1",
    "changed": true
   }
  ],
@@ -1570,6 +1790,15 @@
    "after": 13,
    "from": "969181d067caa69cb6b713f20f014d8d5827cd22",
    "to": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
+   "changed": false
+  },
+  {
+   "id": "D36",
+   "run": null,
+   "verdict": "fixed",
+   "after": 14,
+   "from": "c370d59e14403b0ddf57b42aaed003189a138cb1",
+   "to": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
    "changed": false
   }
  ]

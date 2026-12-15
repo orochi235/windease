@@ -129,28 +129,19 @@
   pointer-events: none;
 }
 
-/* Handle markers belong to their nearest reorder source. A nested source
- * starts its own touch policy. */
-@scope ([data-windease-reorder="handle"]:not([data-windease-touch-scroll])) to (
-  [data-windease-reorder]
-) {
-  [data-windease-handle] {
-    touch-action: none;
-  }
-
-  :where(span)[data-windease-handle] {
-    display: inline-block;
-  }
+/* Reorder sources mark their own handles so nested sources keep separate policies. */
+[data-windease-grip-policy="claim"][data-windease-handle] {
+  touch-action: none;
 }
 
-@scope ([data-windease-reorder="handle"][data-windease-touch-scroll="hold"]) to (
-  [data-windease-reorder]
-) {
-  [data-windease-handle] {
-    -webkit-touch-callout: none;
-    -webkit-user-select: none;
-    user-select: none;
-  }
+:where(span)[data-windease-grip-policy="claim"][data-windease-handle] {
+  display: inline-block;
+}
+
+[data-windease-grip-policy="hold"][data-windease-handle] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 [data-windease-reorder="true"][data-windease-touch-scroll="hold"],

@@ -4,6 +4,10 @@ import { trace } from '../../trace.js';
 import { isDescendantOf, replaceContainer, runStoreCallback, type StoreCore } from '../core.js';
 import { focusNode } from './focus.js';
 
+export function isDepartingFocus(c: StoreCore, id: NodeId): boolean {
+  return c.focusDepartures.some((root) => isWithin(c.store, id, root));
+}
+
 /** Move focus out of `root`'s subtree when it holds it, choosing from outside. */
 export function succeedFocusLeaving(
   c: StoreCore,
@@ -65,7 +69,7 @@ function succeedFocus(
 
 export function rememberFocus(c: StoreCore, id: NodeId): void {
   let cursor = c.nodes.get(id)?.membership?.parentId;
-  while (cursor !== undefined) {
+  while (cursor !== undefined && c.focusedId === id) {
     const parent = c.nodes.get(cursor);
     if (!parent?.container) break;
     replaceContainer(c, cursor, (cap) => ({ ...cap, lastFocusedId: id }));

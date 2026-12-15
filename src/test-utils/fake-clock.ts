@@ -8,6 +8,8 @@ interface Entry {
 
 /** Runaway guard for `advance()`. See class doc. */
 const MAX_SAME_TIME_FIRES = 10_000;
+// Nested callbacks use the native stack even while their time budget is shared.
+const MAX_NESTED_ADVANCES = 256;
 
 /**
  * Deterministic `Clock` for tests. `advance(ms)` fires every timer due in
@@ -22,6 +24,9 @@ const MAX_SAME_TIME_FIRES = 10_000;
 export class FakeClock implements Clock {
   private t = 0;
   private seq = 0;
+  private advanceDepth = 0;
+  private fires = 0;
+  private lastFired: number | undefined;
   private readonly timers = new Map<number, Entry>();
 
   now(): number {
@@ -45,31 +50,43 @@ export class FakeClock implements Clock {
 
   advance(ms: number): void {
     const target = this.t + ms;
-    let fires = 0;
-    let lastFired: number | undefined;
-    for (;;) {
-      let nextHandle = -1;
-      let next: Entry | undefined;
-      for (const [handle, entry] of this.timers) {
-        if (entry.at > target) continue;
-        if (!next || entry.at < next.at || (entry.at === next.at && entry.seq < next.seq)) {
-          next = entry;
-          nextHandle = handle;
-        }
-      }
-      if (!next) break;
-      const due = Math.max(this.t, next.at);
-      fires = due === lastFired ? fires + 1 : 1;
-      lastFired = due;
-      if (fires > MAX_SAME_TIME_FIRES) {
-        throw new Error(
-          `FakeClock.advance(${ms}) exceeded ${MAX_SAME_TIME_FIRES} timer fires at t=${due}. Check for a callback that keeps scheduling timers without advancing time.`,
-        );
-      }
-      this.timers.delete(nextHandle);
-      this.t = due;
-      next.fn();
+    if (this.advanceDepth >= MAX_NESTED_ADVANCES) {
+      throw new Error(
+        `FakeClock.advance(${ms}) exceeded ${MAX_NESTED_ADVANCES} nested advances while firing timers at t=${this.t}.`,
+      );
     }
-    this.t = Math.max(this.t, target);
+    if (this.advanceDepth === 0) {
+      this.fires = 0;
+      this.lastFired = undefined;
+    }
+    this.advanceDepth++;
+    try {
+      for (;;) {
+        let nextHandle = -1;
+        let next: Entry | undefined;
+        for (const [handle, entry] of this.timers) {
+          if (entry.at > target) continue;
+          if (!next || entry.at < next.at || (entry.at === next.at && entry.seq < next.seq)) {
+            next = entry;
+            nextHandle = handle;
+          }
+        }
+        if (!next) break;
+        const due = Math.max(this.t, next.at);
+        this.fires = due === this.lastFired ? this.fires + 1 : 1;
+        this.lastFired = due;
+        if (this.fires > MAX_SAME_TIME_FIRES) {
+          throw new Error(
+            `FakeClock.advance(${ms}) exceeded ${MAX_SAME_TIME_FIRES} timer fires at t=${due}. Check for a callback that keeps scheduling timers without advancing time.`,
+          );
+        }
+        this.timers.delete(nextHandle);
+        this.t = due;
+        next.fn();
+      }
+      this.t = Math.max(this.t, target);
+    } finally {
+      this.advanceDepth--;
+    }
   }
 }

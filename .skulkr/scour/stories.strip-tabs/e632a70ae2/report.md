@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.strip-tabs` (4 files, 1506 lines) at
 `e632a70ae2`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.46, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (17.4%). The next defect should cost about $0.34. `skulkr scour report stories.strip-tabs` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
+Stopped: the next occasion's chance of a new finding is under 20% (14.6%). The next defect should cost about $0.26. `skulkr scour report stories.strip-tabs` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -18,6 +18,9 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   1 | codex  |        8 |   8 |        8 |   8 |   0 |          – |      – |        – | $0.33 |    $0.04 |     2.1 |
 |   2 | codex  |        9 |   2 |       10 |   4 |   6 |       10.7 |    0.7 |     6.3% | $0.53 |    $0.09 |     2.1 |
 |   3 | codex  |        7 |   1 |       11 |   5 |   0 |       17.7 |    6.7 |    17.4% | $0.51 |    $0.12 |     2.0 |
+|   4 | codex  |        7 |   4 |       15 |   7 |   2 |       24.2 |    9.2 |    19.6% | $0.39 |    $0.12 |     2.3 |
+|   5 | codex  |        7 |   3 |       18 |   8 |   2 |       30.8 |   12.8 |    19.2% | $0.36 |    $0.12 |     1.5 |
+|   6 | codex  |        6 |   1 |       19 |   7 |   2 |       29.2 |   10.2 |    14.6% | $0.39 |    $0.13 |     2.0 |
 
 ## Estimates
 
@@ -26,8 +29,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |       11 |       17.7 |    6.7 |    17.4% |       – |
-| all sources | Chao2     |         3 |       11 |        3.0 |    6.7 |    17.4% |       – |
+| codex       | Chao2     |         3 |       11 |       13.8 |    2.8 |    15.6% |       – |
+| all sources | Chao2     |         6 |       19 |        6.0 |   10.2 |    14.6% |       – |
 
 ## Defects
 
@@ -41,8 +44,16 @@ Each source's column counts the occasions that found the defect.
 | D4  | The Shares story promises proportions even when pane floors change them                                           | src/react/stories/Strip.stories.tsx:188 (Shares)                                                            |     1 |     3 | low      |
 | D5  | The Steps readout counts the remainder as a fractional cell                                                       | src/react/stories/Strip.stories.tsx:350 (stepChrome)                                                        |     1 |     3 | low      |
 | D6  | Hidden tabs can be selected and acted on while another pane is showing                                            | src/react/stories/TabStack.stories.tsx:74 (TabStrip)                                                        |     1 |     3 | medium   |
-| D7  | Adding tabs can create controls clipped outside the stack                                                         | src/react/stories/TabStack.stories.tsx:411 (BandTabs)                                                       |     1 |     3 | medium   |
+| D7  | Adding tabs can create controls clipped outside the stack                                                         | src/react/stories/TabStack.stories.tsx:411 (BandTabs)                                                       |     1 |     4 | medium   |
 | D8  | Tabs and Side has no arrow-key navigation in either tab layout                                                    | src/react/stories/TabStack.stories.tsx:395 (BandTabs)                                                       |     1 |     3 | medium   |
-| D9  | Tabs give keyboard users no usable link from a tab to the panel it controls                                       | src/react/stories/TabStack.stories.tsx:98 (TabStrip), src/react/stories/TabStack.stories.tsx:399 (BandTabs) |     2 |     1 | low      |
-| D10 | The custom successor policy nominates Home as the focus successor even when Home is hidden                        | src/react/stories/SuccessorPolicy.stories.tsx:64 (homeOnDestroy)                                            |     2 |     1 | low      |
+| D9  | Tabs give keyboard users no usable link from a tab to the panel it controls                                       | src/react/stories/TabStack.stories.tsx:98 (TabStrip), src/react/stories/TabStack.stories.tsx:399 (BandTabs) |     2 |     4 | low      |
+| D10 | The custom successor policy nominates Home as the focus successor even when Home is hidden                        | src/react/stories/SuccessorPolicy.stories.tsx:64 (homeOnDestroy)                                            |     2 |     3 | low      |
 | D11 | The focus-successor boards draw the focus indicator on a different element from the one that actually holds focus | src/react/stories/SuccessorPolicy.stories.tsx:79 (Pane)                                                     |     3 |     1 | low      |
+| D12 | The Properties map lays out responsive trees at their preset dimensions rather than the live ones                 | src/react/stories/StrategyMap.tsx:89 (StrategyMap)                                                          |     4 |     3 | medium   |
+| D13 | In Firefox the overflow map clips its strategy label                                                              | src/react/stories/StrategyMap.tsx:117 (StrategyMap)                                                         |     4 |     1 | low      |
+| D14 | Stack on Drop tells users to drag a tab that has no drag handle                                                   | src/react/stories/TabStack.stories.tsx:193 (StackOnDrop)                                                    |     4 |     2 | low      |
+| D15 | Stacked tabs respond to arrow keys on the axis perpendicular to the order the tabs are laid out in                | src/react/stories/TabStack.stories.tsx:419 (BandTabs)                                                       |     4 |     3 | medium   |
+| D16 | The Zoom story has no tab strip to show or operate in stack mode                                                  | src/react/stories/Strip.stories.tsx:477 (Zoom)                                                              |     5 |     1 | low      |
+| D17 | Changing the fallback radio does not update the stack's successor policy, which stays on its original setting     | src/react/stories/TabStack.stories.tsx:321 (ShowAndFallback)                                                |     5 |     1 | medium   |
+| D18 | Left- and right-docked stacked title bars are too narrow to contain their own labels                              | src/react/stories/TabStack.stories.tsx:437 (BandTabs)                                                       |     5 |     2 | medium   |
+| D19 | Hiding a pane moves focus without consulting the focus successor policy                                           | src/react/stories/SuccessorPolicy.stories.tsx:88 (Pane)                                                     |     6 |     1 | low      |

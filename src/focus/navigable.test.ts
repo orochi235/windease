@@ -116,6 +116,18 @@ describe('navigableLeaves', () => {
     ).toEqual([]);
   });
 
+  it('skips stale descendant geometry under a collapsed rail', () => {
+    const store = row(['a', 'b']);
+    store.ensureContainer(id('a'), 'strip', {});
+    store.registerNode(createNode({ id: id('child'), parentId: id('a'), focus: true }));
+    store.showNode(id('child'));
+    const geometry = {
+      ...rects({ a: [0, 0, 24, 100], b: [30, 0, 100, 100], child: [0, 0, 10, 100] }),
+      isCollapsed: (nodeId: NodeId) => nodeId === id('a'),
+    };
+    expect(navigableLeaves(store, geometry)).toEqual([id('b')]);
+  });
+
   it('includes a childless focusable container', () => {
     const s = new Store();
     s.registerNode(

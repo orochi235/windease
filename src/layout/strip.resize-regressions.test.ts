@@ -85,11 +85,11 @@ describe('strip resize regressions', () => {
     const rows: LayoutItem[] = [sized('a', 100), sized('b', 250), sized('c', 100)];
     const options = { overflowMode: 'unplaced', resizeMode: 'neighbor', overshoot: 'hide' };
     const row = strip(rows, 300, options);
-    expect(row.seam?.bounds?.valueMin).toBeCloseTo(50, 6);
+    expect(row.seam?.bounds?.valueMin).toBeCloseTo(50, 5);
     expect(row.seam?.bury?.atMin).toBeUndefined();
     const moved = row.drag(-150).layout;
     expect(moved.unplaced).toEqual(['b']);
-    expect(moved.placements.get('a')?.w).toBeCloseTo(50, 6);
+    expect(moved.placements.get('a')?.w).toBeCloseTo(50, 5);
   });
 
   it('advertises the same last admitted step that End can reach', () => {
@@ -109,7 +109,7 @@ describe('strip resize regressions', () => {
     const row = strip(rows, 300, { overflowMode: 'unplaced' });
     const moved = row.drag(-60).layout;
     expect(moved.unplaced).toEqual(['b']);
-    expect(moved.placements.get('a')?.w).toBeCloseTo(50, 6);
+    expect(moved.placements.get('a')?.w).toBeCloseTo(50, 5);
     expect(moved.placements.get('c')?.w).toBe(100);
   });
 

@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useSyncExternalStore,
 } from 'react';
@@ -50,6 +51,54 @@ function ownHandle(target: Element, wrapper: Element): boolean {
     wrapper.contains(handle) &&
     handle.closest('[data-node]') === wrapper.closest('[data-node]')
   );
+}
+
+const gripPolicyOwners = new WeakMap<Element, Element>();
+const GRIP_POLICY = 'data-windease-grip-policy';
+
+function bindHandlePolicy(
+  source: Element | null,
+  policy: 'claim' | 'hold',
+): (() => void) | undefined {
+  if (!source) return;
+  let marked = new Set<Element>();
+  const update = () => {
+    const next = new Set<Element>();
+    for (const handle of source.querySelectorAll('[data-windease-handle]')) {
+      if (handle.closest('[data-windease-reorder]') !== source || !ownHandle(handle, source))
+        continue;
+      gripPolicyOwners.set(handle, source);
+      handle.setAttribute(GRIP_POLICY, policy);
+      next.add(handle);
+    }
+    for (const handle of marked) {
+      if (!next.has(handle) && gripPolicyOwners.get(handle) === source) {
+        handle.removeAttribute(GRIP_POLICY);
+        gripPolicyOwners.delete(handle);
+      }
+    }
+    marked = next;
+  };
+  update();
+  const observerClass = source.ownerDocument.defaultView?.MutationObserver;
+  const observer = observerClass && new observerClass(update);
+  observer?.observe(source, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['data-windease-handle', 'data-windease-reorder', 'data-node'],
+  });
+  const releaseHold = policy === 'hold' ? retainGripTouchGuard(source) : undefined;
+  return () => {
+    observer?.disconnect();
+    releaseHold?.();
+    for (const handle of marked) {
+      if (gripPolicyOwners.get(handle) === source) {
+        handle.removeAttribute(GRIP_POLICY);
+        gripPolicyOwners.delete(handle);
+      }
+    }
+  };
 }
 
 function isReorderGrip(
@@ -155,6 +204,14 @@ export function useReorderSources(
     [controller, threshold, touchHold, mode, touchScroll, store, parentId],
   );
 
+  const bindSource = useMemo(() => {
+    if (mode === 'handle' && touchScroll !== true) {
+      return (source: Element | null) =>
+        bindHandlePolicy(source, touchScroll === 'hold' ? 'hold' : 'claim');
+    }
+    return touchScroll === 'hold' ? retainGripTouchGuard : undefined;
+  }, [mode, touchScroll]);
+
   return useCallback(
     (childId: NodeId) =>
       mode && controller
@@ -165,7 +222,7 @@ export function useReorderSources(
               if (isReorderGrip(event.target, event.currentTarget, mode)) preventNativeDrag(event);
             },
             'data-windease-reorder': mode === true ? 'true' : 'handle',
-            ...(touchScroll === 'hold' ? { ref: retainGripTouchGuard } : {}),
+            ...(bindSource ? { ref: bindSource } : {}),
             ...(touchScroll
               ? { 'data-windease-touch-scroll': touchScroll === true ? 'true' : 'hold' }
               : mode === true
@@ -173,6 +230,6 @@ export function useReorderSources(
                 : {}),
           }
         : NONE,
-    [mode, controller, onPress, touchScroll],
+    [mode, controller, onPress, touchScroll, bindSource],
   );
 }

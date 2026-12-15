@@ -17,7 +17,7 @@ import {
 import { emitReordered } from '../events.js';
 import type { MoveOptions } from '../options.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
-import { fallback, settle, showArrival } from './settle.js';
+import { clampPins, fallback, settle, showArrival } from './settle.js';
 
 /** See `Store.moveNodes`. */
 export function moveNodes(
@@ -79,26 +79,24 @@ export function moveNodes(
   assertMoveAllowed();
 
   const sources = new Set(sourceOf.values());
-  let ordered = run;
-  if (sources.size === 1) {
-    const [only] = sources;
-    const order = c.nodes.get(only as NodeId)?.container?.childOrder ?? [];
-    ordered = [...run].sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  }
-  const moving = new Set(ordered);
-  const crossing = ordered.filter((id) => sourceOf.get(id) !== toParentId);
-  const insertAt = clampIndex(at, target.container.childOrder.length);
-  const sourceOrders = new Map<NodeId, readonly NodeId[]>();
-  for (const p of sources) sourceOrders.set(p, c.nodes.get(p)?.container?.childOrder ?? []);
-  const fromIndexOf = new Map<NodeId, number>();
-  for (const id of ordered) {
-    const from = sourceOf.get(id) as NodeId;
-    fromIndexOf.set(id, c.nodes.get(from)?.container?.childOrder.indexOf(id) ?? -1);
-  }
   const events = c.store.events;
 
   c.store.transact(() => {
     assertMoveAllowed();
+    const sourceOrders = new Map<NodeId, readonly NodeId[]>();
+    for (const p of sources) sourceOrders.set(p, c.nodes.get(p)?.container?.childOrder ?? []);
+    const fromIndexOf = new Map<NodeId, number>();
+    for (const id of run) {
+      const from = sourceOf.get(id) as NodeId;
+      fromIndexOf.set(id, sourceOrders.get(from)?.indexOf(id) ?? -1);
+    }
+    const ordered =
+      sources.size === 1
+        ? [...run].sort((a, b) => (fromIndexOf.get(a) ?? -1) - (fromIndexOf.get(b) ?? -1))
+        : run;
+    const moving = new Set(ordered);
+    const crossing = ordered.filter((id) => sourceOf.get(id) !== toParentId);
+    const insertAt = clampIndex(at, c.nodes.get(toParentId)?.container?.childOrder.length ?? 0);
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;
       if (!transit) continue;
@@ -124,7 +122,6 @@ export function moveNodes(
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;
       if (transit) {
-        runStoreCallback(c, () => transit.send('settle'));
         runStoreCallback(c, () => transit.send('beginClaim'));
         replaceNode(c, id);
         events.emit('node.transitioned', {
@@ -161,6 +158,7 @@ export function moveNodes(
       }
       if (arrival) applyPlacementPatch(c, id, arrival);
     }
+    clampPins(c, toParentId);
     for (const id of ordered) {
       const from = sourceOf.get(id) as NodeId;
       const fromIndex = fromIndexOf.get(id) ?? -1;

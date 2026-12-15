@@ -257,7 +257,9 @@ export function packPocketPass(
 
   const placed = new Map<string, Rect>(main.placements);
   const hasRotation = (result: LayoutResult<string>) =>
-    Array.from(result.channels?.values() ?? []).some((channels) => channels.rotation !== undefined);
+    result.channels !== undefined &&
+    (result.channels.size === 0 ||
+      Array.from(result.channels.values()).some((channels) => channels.rotation !== undefined));
   let rotate = hasRotation(main);
   const turned = new Set<string>(turnedIn(main));
   const inPocket = new Set<string>();

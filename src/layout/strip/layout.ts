@@ -46,7 +46,7 @@ export function layoutStrip({
   if (items.length === 0) {
     affordances.push(...revealHandles(cfg, axis, container, hidden, items, [], [], padding));
     const empty: LayoutResult<string> = { placements, affordances };
-    if (preview) empty.isPreview = true;
+    if (preview) empty.isPreview = false;
     return empty;
   }
 
@@ -55,7 +55,7 @@ export function layoutStrip({
     const result = zoomLayout(items, zoomed, container, padding, (rect) =>
       zoomedStripRect(zoomed, rect),
     );
-    if (preview) result.isPreview = true;
+    if (preview) result.isPreview = result.placements.has(preview.insertId);
     return result;
   }
 
@@ -194,10 +194,17 @@ export function layoutStrip({
   // rather than crushing them; say so instead of leaving it to be noticed.
   const consumed =
     starts.reduce((end, at, index) => Math.max(end, at + sizes[index]!), padding) + padding;
-  const excess = consumed - main;
-  if (excess > PACK_EPSILON)
-    result.overflow = axis === 'x' ? { w: excess, h: 0 } : { w: 0, h: excess };
+  const trailingExcess = consumed - main;
+  const leadingExcess = -starts.reduce((leading, at) => Math.min(leading, at), 0);
+  if (trailingExcess > PACK_EPSILON || leadingExcess > PACK_EPSILON) {
+    const excess = Math.max(0, trailingExcess);
+    const leading = leadingExcess > PACK_EPSILON ? leadingExcess : undefined;
+    result.overflow =
+      axis === 'x'
+        ? { w: excess, h: 0, ...(leading === undefined ? {} : { left: leading }) }
+        : { w: 0, h: excess, ...(leading === undefined ? {} : { top: leading }) };
+  }
   if (unplaced.length > 0) result.unplaced = unplaced;
-  if (preview) result.isPreview = true;
+  if (preview) result.isPreview = result.placements.has(preview.insertId);
   return result;
 }

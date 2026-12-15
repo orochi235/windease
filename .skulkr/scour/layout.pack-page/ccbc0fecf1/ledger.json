@@ -111,6 +111,72 @@
    "at": "2026-12-14T20:46:56.391Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.5846813,
+   "minutes": 3.5058999999999996,
+   "at": "2026-12-14T23:45:17.800Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5338620000000001,
+   "minutes": 3.3267333333333333,
+   "at": "2026-12-14T23:48:37.990Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5004694000000001,
+   "minutes": 2.9881333333333333,
+   "at": "2026-12-14T23:51:37.553Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.6446609000000001,
+   "minutes": 3.6952333333333334,
+   "at": "2026-12-14T23:55:19.487Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.5628522,
+   "minutes": 3.4823,
+   "at": "2026-12-14T23:58:48.658Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5927249000000001,
+   "minutes": 3.4522166666666667,
+   "at": "2026-12-15T00:02:16.109Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -155,7 +221,12 @@
     2,
     7,
     8,
-    9
+    9,
+    11,
+    12,
+    13,
+    14,
+    15
    ],
    "sources": {
     "codex": [
@@ -163,12 +234,18 @@
      2,
      7,
      8,
-     9
+     9,
+     11,
+     12,
+     13,
+     14,
+     15
     ]
    },
    "fix": [
     "src/layout-types.ts",
-    "src/dnd/DragEngine/accept/check.ts"
+    "src/dnd/DragEngine/accept/check.ts",
+    "src/layout/page.ts"
    ]
   },
   {
@@ -589,13 +666,18 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2
+    2,
+    14
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     14
     ]
-   }
+   },
+   "fix": [
+    "src/layout/page.ts"
+   ]
   },
   {
    "id": "D21",
@@ -875,13 +957,15 @@
    "sightings": [
     4,
     5,
-    6
+    6,
+    15
    ],
    "sources": {
     "codex": [
      4,
      5,
-     6
+     6,
+     15
     ]
    },
    "fix": [
@@ -1035,13 +1119,23 @@
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6
+    6,
+    10,
+    13,
+    14
    ],
    "sources": {
     "codex": [
-     6
+     6,
+     10,
+     13,
+     14
     ]
-   }
+   },
+   "fix": [
+    "src/layout/config-check.ts",
+    "src/layout/inner-config.ts"
+   ]
   },
   {
    "id": "D40",
@@ -1326,13 +1420,20 @@
    "confidence": "sure",
    "firstOccasion": 8,
    "sightings": [
-    8
+    8,
+    11,
+    12
    ],
    "sources": {
     "codex": [
-     8
+     8,
+     11,
+     12
     ]
-   }
+   },
+   "fix": [
+    "src/layout/config-check.ts"
+   ]
   },
   {
    "id": "D54",
@@ -1371,12 +1472,320 @@
      9
     ]
    }
+  },
+  {
+   "id": "D56",
+   "claim": "A truncated justified gallery loses its ragged last-row rule",
+   "where": "src/layout/justified.ts:206 (layout)",
+   "severity": "low",
+   "scenario": "A 300×150 bounded gallery with a 100px target, a 160px gap and aspects 0.5, 0.5 and 2.5 chooses the first two photos for row one and cannot fit row two. The final visible row stays at the 140px fill height, although those two photos fit at the 100px target and justifyLast is off. The bounded search finds that 100px row but its result is discarded because it places the same number of photos.",
+   "size": "function",
+   "cause": "last-row marker changes only when more items fit",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    13,
+    15
+   ],
+   "sources": {
+    "codex": [
+     10,
+     13,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "Nested assigned pagers overwrite the outer page's assignment when a child arrives",
+   "where": "src/layout/page.ts:604 (land)",
+   "severity": "medium",
+   "scenario": "Attach a host for page(page(grid)), with both wrappers in assigned mode, outer page 1 selected and inner page 0 selected. Move a child from another container. The outer land hook writes page 1 and the forwarded inner land hook writes page 0 into the same placement key. The arrival disappears from the displayed outer page instead of appearing there.",
+   "size": "design",
+   "cause": "wrappers share one persistent page key",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "The bottom page bar creates overflow inside the viewport",
+   "where": "src/layout/page.ts:522 (compose)",
+   "severity": "medium",
+   "scenario": "On a 100px-tall assigned desktop with a 20px bottom bar, a window from y=70 to y=90 is 10px past the inner body's edge but still inside the viewport. Page raises the switcher above the window yet forwards the 10px as bottom overflow, so scroll styles grow the canvas to 110px even though no placement passes the viewport edge.",
+   "size": "function",
+   "cause": "bottom overflow stays relative to the inner body",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "A same-parent reorder can preview a page change that the commit never makes",
+   "where": "src/layout/page.ts:241 (paginate)",
+   "severity": "medium",
+   "scenario": "Start dragging a child from assigned page 0, then switch to page 1 with a keyboard command and drop it back in the same container. The preview removes the child from page 0 and displays it on page 1. The commit only reorders the child, since the parent did not change, so the child stays on page 0 and disappears from the page that showed the preview.",
+   "size": "function",
+   "cause": "reorder preview treated as a cross-parent arrival",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    14
+   ],
+   "sources": {
+    "codex": [
+     10,
+     14
+    ]
+   },
+   "fix": [
+    "src/layout/page.ts"
+   ]
+  },
+  {
+   "id": "D60",
+   "claim": "An inner wrapper's config suppresses warnings that flat options are ignored",
+   "where": "src/layout/inner-config.ts:65 (compositeSpec)",
+   "severity": "low",
+   "scenario": "Configure floating(page(grid)) with pages: 4 alongside inner: { pages: 2 }. Floating uses only the nested bag, so the effective count is two. The composite should warn that flat pages is ignored. Because the wrapped page strategy also declares an inner key, the generated conflicts say that inner is ignored when inner is set. The resulting dependency cycle keeps inner from acting as the blocker for pages, so the warning never appears.",
+   "size": "line",
+   "cause": "reserved inner key included in the flat-key conflicts",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Insert previews displace siblings whose childOrder slots are pinned, unlike the committed insert",
+   "where": "src/layout/preview-items.ts:22 (withPreviewItem)",
+   "severity": "medium",
+   "scenario": "In a one-row grid with order A, P, B, pin P to slot 1 and drag a new tile into slot 0. The engine correctly reports the incoming tile's final index as 0. The grid's fast preview splices it before A, drawing New, A, P, B. The committed move reserves P's slot and draws New, P, A, B instead.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/layout-node-adapter.ts",
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "a projected insertion index carries no incumbent pin routing",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "Focus succession can select a tile that sits on a withheld flowed page",
+   "where": "src/layout/page.ts:549 (pageStrategy.shownChildren)",
+   "severity": "medium",
+   "scenario": "Mount a flowed grid with maxItems: 2, focusable children A, B, C and a nonfocusable child D, in that order. Show page 1, focus C, then hide C. After C leaves, page 1 still exists and shows D. Succession checks backward and selects B on page 0 because the page strategy supplies no visibility filter. Keyboard focus should stay on a rendered child or leave the container.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/container-host/host.ts",
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "flowed pagination supplies no visibility information to focus succession",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Checking whether an assigned page accepts a drop changes the child order the drop would produce",
+   "where": "src/layout/page.ts:146 (shownWithSource)",
+   "severity": "medium",
+   "scenario": "An app wraps a custom strategy whose canAccept requires a header item to precede the body items. Dropping the header at index zero on an assigned page passes the prospective list in header-first order to page.canAccept. Page strips the header out and appends it after the body before asking inner.canAccept, so the valid drop is refused.",
+   "size": "function",
+   "cause": "source appended after filtering",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "Bounded justified rows ignore the height band even when every item could fit inside it",
+   "where": "src/layout/justified.ts:35 (fittingRows)",
+   "severity": "medium",
+   "scenario": "Lay out four square photos in a 300×260 bin with rowHeight 150, minRowHeight 100, and overflowMode 'unplaced'. The preferred two rows of height 150 do not fit, so the fallback chooses a single 75px row. Three photos in a 100px row and one in a ragged 150px row fit all four and honor the minimum. The fallback prefers the shortest result for a given item count regardless of the configured band.",
+   "size": "function",
+   "cause": "bounded fallback ranks equal-length layouts by height alone",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14
+    ]
+   },
+   "fix": [
+    "src/layout/justified.ts"
+   ]
+  },
+  {
+   "id": "D65",
+   "claim": "A flowed page skips the wrapped strategy's arrival hook when its host has no viewport yet",
+   "where": "src/layout/page.ts:413 (pageStrategy)",
+   "severity": "low",
+   "scenario": "Attach a ContainerHost for a flowed page before its first setViewport call. Use an inner strategy that needs positive dimensions in layout, as in the requires-viewport strategy in src/container-host.pages.test.ts, and implements land to initialize an arriving child without geometry. Leave one incumbent in the page and move in a child. The wrapper substitutes a 0×0 viewport and probes the incumbent before forwarding land. The probe throws, the event emitter logs it, and the move completes without the arrival hook running, even though land explicitly accepts a null viewport.",
+   "size": "function",
+   "cause": "missing viewport is passed to the pagination probe as a zero-sized viewport",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Pocketing into an empty bin drops the rotation channel from the result",
+   "where": "src/layout/pack.ts:259 (packPocketPass)",
+   "severity": "low",
+   "scenario": "Run shelf with rotate true and an empty item list, or in bounded mode with only an oversized item that cannot fit in either orientation. The normal pass reports an empty rotation channel map. Add a valid pocket threshold and the result has no channels map even though the packer still supports rotation, since capability is inferred from an existing placement.",
+   "fix": [
+    "src/layout/pack.ts"
+   ],
+   "size": "function",
+   "cause": "rotation capability inferred from channel entries",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "Flowed pagination loses its bin constraint when the wrapper config is explicitly nested",
+   "where": "src/layout/page.ts:66 (innerOptions)",
+   "severity": "medium",
+   "scenario": "Wrap floatingStrategy(shelfStrategy) in a flowed page and configure the shelf under the floating layer's documented inner key, for example with gap 8. Two tiled 200×200 cards in a 300×300 body should take two pages. Page adds overflowMode 'unplaced' to the floating config, floating hands the shelf only its nested bag, and the shelf uses scroll mode. The children stay on one overflowing page. Moving gap to the supported flat form changes pagination.",
+   "fix": [
+    "src/layout/page.ts",
+    "src/layout/floating.ts"
+   ],
+   "size": "design",
+   "cause": "a required layout constraint is injected into one config bag and discarded at the next wrapper",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "A top page bar adds its full height to a vertical grid resize",
+   "where": "src/layout/page.ts:423 (pageStrategy)",
+   "severity": "medium",
+   "scenario": "Wrap a resizable grid with two 80-pixel rows in a page with a 40-pixel top bar and a 300-pixel viewport. Drag the first row seam down 1 pixel from its visible y of 120. The grid receives the pointer at 121 but computes against its local seam at 80, so it writes 121 pixels instead of 81. The wrapper shifts the affordance and cell hit-test point but forwards drag-event points in the outer coordinate system.",
+   "fix": [
+    "src/layout/page.ts"
+   ],
+   "size": "function",
+   "cause": "inner affordance events are missing the page-body coordinate transform",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "Flowed previews accept or reject the same drop depending on which page is shown",
+   "where": "src/layout/page.ts:466 (compose)",
+   "severity": "medium",
+   "scenario": "In a 100×100 flowed shelf containing two 80×80 items on separate pages, preview inserting a 120×60 item between them. On page 0 the preview reports success because the oversized item gets a singleton page offscreen. On page 1 the same insertion is marked rejected because the shelf reports the oversized item unplaced on that page. The flowed drop policy accepts the insertion from either page, so its preview should give the same answer and show the page count the commit will produce.",
+   "size": "function",
+   "cause": "assigned-page rejection logic also applies to flowed previews",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1408,
- "reviewAt": "28fd0ed336e2ac665baf2261155dea314aa37ff8",
+ "reviewAt": "109a39dffd56d0be531d03f9fa1b221fa5534bcb",
  "fixMoves": [
   {
    "run": 5,
@@ -1398,6 +1807,13 @@
    "from": "d294e2e87bfd97732d49398ae40c5adb563b48d3",
    "to": "28fd0ed336e2ac665baf2261155dea314aa37ff8",
    "changed": true
+  },
+  {
+   "run": 124,
+   "after": 9,
+   "from": "28fd0ed336e2ac665baf2261155dea314aa37ff8",
+   "to": "5f50291082549277a2880c1c3345436e08ff98c4",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1408,6 +1824,15 @@
    "after": 9,
    "from": "ae5146bb5d230424aa5087cf32a5926a2023b637",
    "to": "d294e2e87bfd97732d49398ae40c5adb563b48d3",
+   "changed": true
+  },
+  {
+   "id": "D2",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "5f50291082549277a2880c1c3345436e08ff98c4",
+   "to": "109a39dffd56d0be531d03f9fa1b221fa5534bcb",
    "changed": true
   }
  ]

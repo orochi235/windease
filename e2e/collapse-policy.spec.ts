@@ -80,6 +80,21 @@ test.describe('collapsePolicy', () => {
     await expect.poll(() => widthOf(page, 'sidebar')).toBe(72);
     await expect(handle(page, 'files')).toBeVisible();
   });
+
+  test('paints the seam and keeps the occupied main drop target reachable', async ({ page }) => {
+    await openStory(page, STORY);
+    await expect(page.locator('[data-affordance-kind="resize-x"]')).toHaveCSS(
+      'background-color',
+      'rgb(100, 116, 139)',
+    );
+    await page.getByRole('separator').first().press('End');
+    await expect.poll(() => widthOf(page, 'main')).toBe(72);
+    await expect(handle(page, 'editor')).toBeVisible();
+    await pickUp(page, 'files');
+    await dropOn(page, 'main');
+    await expect.poll(() => parentOf(page, 'files')).toBe('main');
+  });
+
   test('a sidebar shuts when its last pane leaves, and keeps its stored width', async ({
     page,
   }) => {

@@ -105,6 +105,15 @@ describe('reconcile decisions, with no binding present', () => {
       expect(config(s)).toEqual({ tracks: { cols: [120, 80], rows: [90] } });
     });
 
+    it('removes only declared axes when the entire tracks declaration is removed', () => {
+      const s = build();
+      const declaration = { tracks: { rows: [80] } };
+      reconcileContainerConfig(s, Z, declaration, {});
+      s.updateContainerConfig(Z, { tracks: { cols: [120, 80], rows: [80] } });
+      reconcileContainerConfig(s, Z, {}, declaration);
+      expect(config(s)).toEqual({ tracks: { cols: [120, 80] } });
+    });
+
     it('reconciles dates by value through both declarations and direct updates', () => {
       const s = build();
       const monday = new Date('2026-12-14');
@@ -213,6 +222,18 @@ describe('reconcile decisions, with no binding present', () => {
       const s = build();
       reconcilePinned(s, asNodeId('c'), 0);
       expect(s.getPinnedIndex(asNodeId('c'))).toBe(0);
+    });
+
+    it('holds the last available slot until the declared pin fits again', () => {
+      const s = build();
+      const pane = asNodeId('c');
+      reconcilePinned(s, pane, 2);
+      s.unregisterNode(asNodeId('a'));
+      expect(() => reconcilePinned(s, pane, 2)).not.toThrow();
+      expect(s.getPinnedIndex(pane)).toBe(1);
+      s.registerNode(createNode({ id: asNodeId('a'), parentId: Z }));
+      reconcilePinned(s, pane, 2);
+      expect(s.getPinnedIndex(pane)).toBe(2);
     });
 
     it('refuses while the parent is arrange-locked', () => {

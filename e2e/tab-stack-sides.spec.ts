@@ -13,6 +13,33 @@ const body = (page: Page, id: string) => page.locator(`[data-testid="body-${id}"
 const stack = (page: Page) => page.locator('[data-testid="stack-sided"]');
 
 test.describe('stack tab band', () => {
+  for (const [side, orientation, key] of [
+    ['top', 'vertical', 'ArrowDown'],
+    ['left', 'horizontal', 'ArrowRight'],
+    ['right', 'horizontal', 'ArrowRight'],
+  ] as const) {
+    test(`stacked ${side} tabs navigate along their visual order`, async ({ page }) => {
+      await open(page, 'stacked', side);
+      await expect(page.getByRole('tablist')).toHaveAttribute('aria-orientation', orientation);
+      await tab(page, 'editor').press(key);
+      const preview = tab(page, 'preview');
+      await expect(preview).toBeFocused();
+      await expect(preview).toHaveAttribute('aria-selected', 'true');
+      if (orientation === 'horizontal') {
+        await expect(preview).toHaveCSS('writing-mode', 'vertical-rl');
+        expect(
+          await preview.evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const text = range.getBoundingClientRect();
+            const button = el.getBoundingClientRect();
+            return text.left >= button.left && text.right <= button.right;
+          }),
+        ).toBe(true);
+      }
+    });
+  }
+
   test('stacked title bars push the body down one bar per pane', async ({ page }) => {
     await open(page, 'stacked', 'top');
     const frame = await settledBox(stack(page));

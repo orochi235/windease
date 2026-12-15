@@ -296,7 +296,7 @@ export function useDropIntentTarget(
             y: origin.y - (el.scrollTop ?? 0) * scale.y,
           };
           const members = store
-            .getChildren(parentId)
+            .getChildrenTruth(parentId)
             .filter((child) => child.lifecycle.state === 'visible')
             .map(({ id }) => id);
           const liveIds = new Set<string>(members);

@@ -6,6 +6,7 @@ import { pageStrategy } from '../layout/page.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { recordEvents } from '../test-utils/record-events.js';
 import { chooseSuccessor } from './successor.js';
 
@@ -100,6 +101,52 @@ describe('focus successor', () => {
     s.hideNode(id('a'));
 
     expect(s.focusedIdTruth).toBe(id('b'));
+  });
+
+  it('uses pending truth to bypass a group that will collapse after its last child hides', () => {
+    const store = row(['survivor'], {
+      clock: new FakeClock(),
+      collapsePolicy: collapse(),
+      throttle: { dwell: { lifecycle: 100 } },
+    });
+    store.registerNode(
+      createNode({
+        id: id('group'),
+        parentId: id('z'),
+        focus: true,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.showNode(id('group'));
+    store.reorderInParent(id('group'), 0);
+    for (const name of ['a', 'b']) {
+      store.registerNode(createNode({ id: id(name), parentId: id('group'), focus: true }));
+      store.showNode(id(name));
+    }
+    store.focusNode(id('a'));
+    store.flushNow();
+    store.hideNode(id('b'));
+    expect(store.getNode(id('b'))?.lifecycle.state).toBe('visible');
+    store.hideNode(id('a'));
+    expect(store.focusedIdTruth).toBe(id('survivor'));
+  });
+
+  it('falls back to a focusable root whose visible child cannot be focused', () => {
+    const store = new Store();
+    const departing = id('departing');
+    const tray = id('tray');
+    const decoration = id('decoration');
+    store.registerNode(createNode({ id: departing, focus: true }));
+    store.showNode(departing);
+    store.registerNode(
+      createNode({ id: tray, focus: true, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(tray);
+    store.registerNode(createNode({ id: decoration, parentId: tray }));
+    store.showNode(decoration);
+    store.focusNode(departing);
+    store.hideNode(departing);
+    expect(store.focusedIdTruth).toBe(tray);
   });
 
   it('enters descendants of an ordinary shown sibling before falling back to the parent', () => {

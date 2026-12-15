@@ -180,10 +180,10 @@ export const SplitOnDrop: Story = () => {
               Aim near the middle of a split edge. A corner counts as an insertion.
             </p>
             <p>
-              The shaded band shows which half the drop would take. Under <code>layout</code>, the
-              default, the target pane also shrinks to the half it will actually get, so the hover
-              shows the real post-drop geometry; <code>element</code> only shades, and{' '}
-              <code>none</code> leaves the drawing to you.
+              The shaded band shows which half the drop would take. In a placed layout,{' '}
+              <code>layout</code> also shrinks the target pane to show its post-drop size. When CSS
+              flow controls the pane sizes, <code>layout</code> shades the half just like{' '}
+              <code>element</code>. <code>none</code> leaves the drawing to you.
             </p>
             <p>
               The new seam drags. Drag either pane back out and the pair dissolves, lifting the

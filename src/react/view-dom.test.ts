@@ -30,6 +30,27 @@ describe('DOM view measurements', () => {
     expect(elementScale(bar)).toEqual({ x: 1, y: 1 });
   });
 
+  it('measures an inline span from the rendered inline box', () => {
+    const span = document.createElement('span');
+    span.style.cssText = 'display: inline; width: 100px; height: 100px';
+    vi.spyOn(span, 'offsetWidth', 'get').mockReturnValue(40);
+    vi.spyOn(span, 'offsetHeight', 'get').mockReturnValue(20);
+    vi.spyOn(span, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 40, 20));
+    expect(elementScale(span)).toEqual({ x: 1, y: 1 });
+  });
+
+  it('maps an ancestor CSS rotate after scaling along the layout axes', () => {
+    const parent = document.createElement('div');
+    const layout = document.createElement('div');
+    parent.style.cssText = 'rotate: 90deg; scale: 2 3';
+    parent.append(layout);
+    vi.spyOn(layout, 'offsetWidth', 'get').mockReturnValue(80);
+    vi.spyOn(layout, 'offsetHeight', 'get').mockReturnValue(30);
+    vi.spyOn(layout, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 90, 160));
+
+    expect(elementTransform(layout)).toEqual({ a: 0, b: 2, c: -3, d: 0, x: 100, y: 20 });
+  });
+
   it('measures an SVG handle through its nearest HTML ancestor', () => {
     const frame = document.createElement('div');
     frame.style.cssText = 'width: 40px; height: 20px;';

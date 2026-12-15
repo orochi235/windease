@@ -40,7 +40,7 @@ function focusRevealed(store: Store, id: NodeId): boolean {
     store.focusNode(id);
     return true;
   }
-  return store.getChildren(id).some((child) => focusRevealed(store, child.id));
+  return store.getChildrenTruth(id).some((child) => focusRevealed(store, child.id));
 }
 
 /**

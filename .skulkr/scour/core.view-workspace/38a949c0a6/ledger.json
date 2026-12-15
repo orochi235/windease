@@ -130,6 +130,50 @@
    "at": "2026-12-14T21:25:01.005Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.3777692,
+   "minutes": 1.9864166666666667,
+   "at": "2026-12-14T23:35:17.018Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.2963267,
+   "minutes": 1.5589666666666668,
+   "at": "2026-12-14T23:36:51.008Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.3764618,
+   "minutes": 2.5003,
+   "at": "2026-12-14T23:39:21.436Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.3126896,
+   "minutes": 1.7718166666666666,
+   "at": "2026-12-14T23:41:08.011Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -143,7 +187,8 @@
     "src/trace.ts",
     "CLAUDE.md",
     "src/trace-dom.ts",
-    "src/index.ts"
+    "src/index.ts",
+    "package.json"
    ],
    "size": "design",
    "cause": "browser storage lookup during core module initialization",
@@ -159,7 +204,11 @@
     7,
     8,
     9,
-    10
+    10,
+    12,
+    13,
+    14,
+    15
    ],
    "sources": {
     "codex": [
@@ -172,7 +221,11 @@
      7,
      8,
      9,
-     10
+     10,
+     12,
+     13,
+     14,
+     15
     ]
    }
   },
@@ -365,7 +418,8 @@
     3,
     6,
     7,
-    10
+    10,
+    12
    ],
    "sources": {
     "codex": [
@@ -373,7 +427,8 @@
      3,
      6,
      7,
-     10
+     10,
+     12
     ]
    },
    "fix": [
@@ -652,20 +707,24 @@
    "where": "src/view-dom.ts:53 (observeFit)",
    "severity": "medium",
    "scenario": "Observe a frame with a 300×200 px content box and 20 px padding on all sides, fitting a 300×200 viewport. The synchronous callback fits to 340×240 through clientWidth and clientHeight. The first observer callback then fits to 300×200 through contentRect without a resize. The fitted transform jumps on initial delivery, and environments without ResizeObserver keep the first result.",
-   "size": "function",
+   "size": "design",
    "cause": "the initial measurement includes padding and the observer measurement excludes it",
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
     1,
     2,
-    3
+    3,
+    12,
+    15
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     12,
+     15
     ]
    },
    "fix": [
@@ -919,13 +978,17 @@
    "sightings": [
     5,
     9,
-    10
+    10,
+    14,
+    15
    ],
    "sources": {
     "codex": [
      5,
      9,
-     10
+     10,
+     14,
+     15
     ]
    }
   },
@@ -1014,7 +1077,11 @@
     8,
     9,
     10,
-    11
+    11,
+    12,
+    13,
+    14,
+    15
    ],
    "sources": {
     "codex": [
@@ -1022,12 +1089,17 @@
      8,
      9,
      10,
-     11
+     11,
+     12,
+     13,
+     14,
+     15
     ]
    },
    "fix": [
     "src/workspace.ts",
-    "src/workspace.test.ts"
+    "src/workspace.test.ts",
+    "src/react/Workspace.test.tsx"
    ]
   },
   {
@@ -1406,18 +1478,21 @@
    "severity": "medium",
    "scenario": "Use the README's flex row with a fixed-width sidebar and a flexible main area. Drag the sidebar to 320px, then narrow the row to 250px. Once main shrinks to zero, the measured sidebar is still 320px because its inline width cannot flex. The two root widths sum to 320px, so the saved width remains 320px and the sidebar keeps overflowing. The documented behavior holds the applied size to the available room and restores the saved width when space returns.",
    "fix": [
-    "src/react/Workspace.tsx"
+    "src/react/Workspace.tsx",
+    "src/workspace.ts"
    ],
    "size": "design",
    "cause": "the sum of the root boxes is treated as available space even when they overflow",
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11
+    11,
+    13
    ],
    "sources": {
     "codex": [
-     11
+     11,
+     13
     ]
    }
   },
@@ -1473,11 +1548,157 @@
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11
+    11,
+    13
    ],
    "sources": {
     "codex": [
-     11
+     11,
+     13
+    ]
+   },
+   "fix": [
+    "src/workspace.ts"
+   ]
+  },
+  {
+   "id": "D58",
+   "claim": "The individual CSS rotate property is ignored by the transform walk, so mapped pane geometry is rotated the wrong way",
+   "where": "src/view-dom.ts:127 (linearTransform)",
+   "severity": "medium",
+   "scenario": "Put a container's layout element inside a wrapper styled with `rotate: 90deg`. The measured bounding box swaps width and height, but the matrix stays diagonal because the CSS rotate longhand is skipped. A pane on the left projects as if it remained on the left instead of moving to the top in focus navigation and drop-intent geometry.",
+   "size": "function",
+   "cause": "individual CSS rotation omitted from transform composition",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14,
+     15
+    ]
+   },
+   "fix": [
+    "src/view-dom.ts"
+   ]
+  },
+  {
+   "id": "D59",
+   "claim": "Before measurement, a stored workspace size is applied without clamping to the root's own ceiling",
+   "where": "src/workspace.ts:440 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "A sidebar saved at 500px is restored with maxSize.w of 300px. Before the neighbor has a measurement, the seam contributes no geometry, leaving the axis maximum at Infinity. The arrangement hands the host 500px, then clamps to 300px only after measurement. The root's own ceiling is available on both passes.",
+   "size": "function",
+   "cause": "upper bound seeded only from measured seams",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15
+    ]
+   },
+   "fix": [
+    "src/workspace.ts"
+   ]
+  },
+  {
+   "id": "D60",
+   "claim": "A hide armed before a resize lock was added can still commit through that lock",
+   "where": "src/workspace.ts:285 (buryFor)",
+   "severity": "medium",
+   "scenario": "In a throttled workspace whose seam sizes the left root, drag right until the right root's hide is armed. Set lock.resize on that right root and release before the lock publishes. Further drag deltas are refused, but AffordanceHandle only checks the right root's hide lock and commitBury checks the resize lock on the left root whose size it restores. The right root still hides even though the seam is now frozen.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/react/affordances.tsx",
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "no live workspace seam validation at bury commit",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Inline elements report a non-unit scale even though no transform applies",
+   "where": "src/view-dom.ts:22 (borderBoxSize)",
+   "severity": "low",
+   "scenario": "Call the public elementScale helper on an ordinary inline span whose shared CSS sets width to 100px and whose text occupies about 40px → CSS ignores the width for layout, while getComputedStyle still returns 100px. The function reports about 0.4 on x at identity scale, so a caller dividing a drag delta by that scale gets more than twice the motion.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "computed width treated as a used size for inline boxes",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "A root that has been removed from the workspace is still counted in sizing, resize locks and hidden-endpoint checks, so it keeps affecting the remaining seams",
+   "where": "src/workspace.ts:232 (workspaceSizing), src/workspace.ts:112 (resizeLocked), src/workspace.ts:135 (hiddenEndpoint)",
+   "severity": "medium",
+   "scenario": "Conditionally unmount one WorkspaceRoot while retaining its store node and seam declaration, as when switching views without discarding a panel tree. The binding drops that ID from roots and rects. A resize-locked node still blocks a remaining seam on the same sized root and axis because the missing rect counts as an unmeasured neighbor. A hidden node can mark its surviving neighbor as fill, overriding its saved size, or place a reveal handle there that changes the detached node's lifecycle. Seams involving an endpoint outside this workspace should have no effect.",
+   "size": "function",
+   "cause": "seam validation checks the store without checking workspace membership",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   },
+   "fix": [
+    "src/workspace.ts"
+   ]
+  },
+  {
+   "id": "D63",
+   "claim": "If an event recorder is stopped before an emit spy is restored, the recorder's wrapper stays installed on emit",
+   "where": "src/test-utils/record-events.ts:42 (recordEvents)",
+   "severity": "low",
+   "scenario": "Start a recorder on a shared test store, wrap store.events.emit with a call-through spy, call recorder.stop(), then restore the spy in test cleanup. Stop drops the binding because emit is currently the spy. Restoring the spy puts back the stopped recorder's wrapper. Repeating that sequence on the same store adds one forwarding wrapper per test, so emission cost and retained closures grow with teardown count. Cleanup should release the capture without leaving an accumulating method chain.",
+   "size": "design",
+   "cause": "recorder teardown depends on owning the current emit method",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
     ]
    }
   }
@@ -1485,7 +1706,7 @@
  "target": 1600,
  "parent": "core",
  "lines": 1450,
- "reviewAt": "901abb43d6c674b4184e196cc54da3bf32509563",
+ "reviewAt": "985a6b3b7a7e5050f566bd1e086ec6716cc228ce",
  "fixMoves": [
   {
    "run": 14,
@@ -1513,6 +1734,13 @@
    "after": 10,
    "from": "0eeeff528a217c14cd950529a49f0ef0c8e2fb3b",
    "to": "901abb43d6c674b4184e196cc54da3bf32509563",
+   "changed": true
+  },
+  {
+   "run": 126,
+   "after": 11,
+   "from": "901abb43d6c674b4184e196cc54da3bf32509563",
+   "to": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
    "changed": true
   }
  ],
@@ -1551,6 +1779,24 @@
    "after": 11,
    "from": "901abb43d6c674b4184e196cc54da3bf32509563",
    "to": "901abb43d6c674b4184e196cc54da3bf32509563",
+   "changed": false
+  },
+  {
+   "id": "D20",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
+   "to": "985a6b3b7a7e5050f566bd1e086ec6716cc228ce",
+   "changed": false
+  },
+  {
+   "id": "D31",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "985a6b3b7a7e5050f566bd1e086ec6716cc228ce",
+   "to": "985a6b3b7a7e5050f566bd1e086ec6716cc228ce",
    "changed": false
   }
  ]

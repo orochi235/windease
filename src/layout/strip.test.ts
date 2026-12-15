@@ -72,6 +72,22 @@ describe('stripStrategy', () => {
 });
 
 describe('stripStrategy — preview', () => {
+  it.each([{ overflowMode: 'unplaced' }, { zoom: 'a' }])(
+    'refuses a preview whose source the strip withholds with %j',
+    (options) => {
+      const result = stripStrategy.layout({
+        items: ['a', 'b', 'ghost'].map((id) => ({ id, placement: { size: { w: 100 } } })),
+        container: { w: 200, h: 100 },
+        state: undefined,
+        options,
+        preview: { insertId: 'ghost', insertIndex: 2, cursor: { x: 180, y: 50 } },
+      });
+      expect(result.unplaced).toContain('ghost');
+      expect(result.placements.has('ghost')).toBe(false);
+      expect(result.isPreview).toBe(false);
+    },
+  );
+
   it('places the ghost between siblings on the x axis (insertIndex=1 of 3)', () => {
     const result = stripStrategy.layout({
       items: [{ id: 'a' }, { id: 'ghost' }, { id: 'b' }],
