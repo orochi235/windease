@@ -1,0 +1,282 @@
+{
+ "run": 189,
+ "areas": [
+  {
+   "area": "stories.desktop-board",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 13,
+   "batches": [
+    {
+     "n": 1,
+     "on": "90031be13f822965ef624037b1d6115fbb6f8970",
+     "defects": [
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticBoard.stories.tsx"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DesktopControls.stories.tsx"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/exotic-board.css"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/exotic-board.css"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/exotic-board.css"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": true,
+       "files": [
+        "src/react/stories/desktop-controls.css"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/DropOnEdge.stories.tsx"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/drop-on-edge.css"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] (scour): fixed c1d589b8de (guided)",
+       "sha": "c1d589b8de"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] (scour): fixed c1d589b8de (guided)",
+       "sha": "c1d589b8de"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] (scour): fixed c1d589b8de (guided)",
+       "sha": "c1d589b8de"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] (scour): fixed c1d589b8de (guided)",
+       "sha": "c1d589b8de"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] (scour): fixed 25812e600b (guided)",
+       "sha": "25812e600b"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] (scour): fixed 25812e600b (guided)",
+       "sha": "25812e600b"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] (scour): fixed 25812e600b (guided)",
+       "sha": "25812e600b"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] (scour): fixed c1d589b8de (guided)",
+       "sha": "c1d589b8de"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] (scour): fixed c1d589b8de (guided)",
+       "sha": "c1d589b8de"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] (scour): fixed c1d589b8de (guided)",
+       "sha": "c1d589b8de"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] (scour): fixed 25812e600b (guided)",
+       "sha": "25812e600b"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] (scour): fixed ad3f002ff9 (guided)",
+       "sha": "ad3f002ff9"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] (scour): fixed ad3f002ff9 (guided)",
+       "sha": "ad3f002ff9"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour189-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 1,
+       "total": 1
+      },
+      "tip": "3f97cd013f9cc9e1e3a0865c88f03358af98c0d8"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 10.8794,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "stories.pack-split",
+   "ledgerCommit": "e632a70ae260096e6282c994765c784805fd115e",
+   "size": 3,
+   "batches": [
+    {
+     "n": 1,
+     "on": "90031be13f822965ef624037b1d6115fbb6f8970",
+     "defects": [
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.test.tsx"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.test.tsx"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/presetCode.test.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] (scour): fixed 47839aa5ee (guided)",
+       "sha": "47839aa5ee"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] (scour): fixed 47839aa5ee (guided)",
+       "sha": "47839aa5ee"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] (scour): fixed 47839aa5ee (guided)",
+       "sha": "47839aa5ee"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour189-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 1,
+       "total": 1
+      },
+      "tip": "3f97cd013f9cc9e1e3a0865c88f03358af98c0d8"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 10.879716666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "90031be13f822965ef624037b1d6115fbb6f8970",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-15T10:44:43.540Z"
+}

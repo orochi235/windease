@@ -126,6 +126,61 @@
    "at": "2026-12-14T23:28:28.750Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.43813500000000005,
+   "minutes": 2.3899666666666666,
+   "at": "2026-12-15T06:01:01.274Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.44992869999999996,
+   "minutes": 2.444,
+   "at": "2026-12-15T06:03:28.334Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.47916650000000005,
+   "minutes": 4.7446,
+   "at": "2026-12-15T06:08:21.057Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5406794,
+   "minutes": 4.475966666666666,
+   "at": "2026-12-15T06:13:02.472Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.4053547,
+   "minutes": 2.9007333333333336,
+   "at": "2026-12-15T06:15:56.862Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -750,7 +805,7 @@
    "id": "D27",
    "claim": "Existing aura tabs stretch to their host's full height while another aura is being dragged",
    "where": "src/react/stories/ExoticBoard.stories.tsx:659 (AuraSlot)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Attach an aura to a unit, then pick up a second affordable aura. The existing bottom-edge tab remounts inside a full-card Container. The unit's strip uses the default stretch alignment, so the 26px preferred chip height becomes the full available cross-axis height and its button covers a vertical slice of the host's art and text. The full-card drop hit area should coexist with the existing compact bottom-edge tabs.",
    "size": "function",
    "cause": "full-card hit area doubles as the chip layout viewport",
@@ -759,13 +814,17 @@
    "sightings": [
     8,
     10,
-    11
+    11,
+    12,
+    16
    ],
    "sources": {
     "codex": [
      8,
      10,
-     11
+     11,
+     12,
+     16
     ]
    },
    "fix": [
@@ -855,18 +914,22 @@
    "id": "D32",
    "claim": "Closing and then reopening a window from the keyboard loses keyboard focus",
    "where": "src/react/stories/DesktopControls.stories.tsx:139 (ControlsDesktop)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Tab to Close Notes and press Enter under the default Hide action. The focused affordance disappears, and focus falls back to the page instead of moving to Reopen Notes or another relevant control. Activating Reopen Notes by keyboard removes that focused button with no transfer back to the restored window. Confirm has the same problem when either answer removes the focused confirmation button.",
    "size": "function",
    "cause": "removing the focused control without handing off focus",
    "confidence": "sure",
    "firstOccasion": 9,
    "sightings": [
-    9
+    9,
+    12,
+    13
    ],
    "sources": {
     "codex": [
-     9
+     9,
+     12,
+     13
     ]
    }
   },
@@ -945,12 +1008,330 @@
      11
     ]
    }
+  },
+  {
+   "id": "D37",
+   "claim": "Desktop window lights are drawn outside the areas that respond to clicks",
+   "where": "src/react/stories/DesktopControls.stories.tsx:130 (chrome)",
+   "severity": "medium",
+   "scenario": "Leave the three controls on the start side and click the center of the green light on Notes. The decorative boxes are 26px wide, so the center is about 78px from the window's left edge. With north resize enabled, the 26px title band only has room for 20px control squares below the 6px edge. Zoom's hit box spans 52–72px, so clicking the green center misses Zoom. The chrome should put the light inside its corresponding hit box.",
+   "fix": [
+    "src/react/stories/desktop-controls.css"
+   ],
+   "size": "function",
+   "cause": "fixed visual dimensions duplicate adaptive control geometry",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "After a split, CSS flow leaves a blank third of the workbench",
+   "where": "src/react/stories/DropOnEdge.stories.tsx:142 (SplitOnDrop)",
+   "severity": "medium",
+   "scenario": "Enable CSS flow and split Bravo by dropping Alpha on its top edge. The root now has two children, the split group and Charlie, yet the flow class assigns three explicit equal columns, leaving a third of the row empty. The group and Charlie should fill the workbench as they do in the placed layout and the initial flow layout.",
+   "fix": [
+    "src/react/stories/drop-on-edge.css"
+   ],
+   "size": "line",
+   "cause": "fixed CSS column count despite changes to root child count",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "A land shows it will give mana in a row where tapping it gives none",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:825 (Band)",
+   "severity": "medium",
+   "scenario": "Drop the opening hand's land into Your units and click it. The row accepts it, the card still displays the generated “Turn for one” text, and the card rotates, but the mana pool stays at zero because the credit path only recognizes Your lands. Route the land to an eligible row or show the condition on the card.",
+   "size": "function",
+   "cause": "drop eligibility and mana eligibility use different row rules",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Opponent cards can still start a pointer drag, but there is nowhere the drag can land",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:380 (makeStore)",
+   "severity": "low",
+   "scenario": "Press and move on a face-up opponent land or unit. Its band inherits reorder: true, and the arrange lock does not prevent a pointer drag from starting. Every story destination then rejects that source, so the card enters a drag that can only snap back. On touch the wrapper also claims the swipe, preventing ordinary page scrolling over those cards.",
+   "size": "line",
+   "cause": "opponent rows inherit the player drag-source configuration",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "A magnified hand card comes apart from its layout box and from its attached aura tabs",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:93 (STRATEGIES.hand)",
+   "severity": "medium",
+   "scenario": "Attach an aura to a unit, return the unit to hand, and move the pointer across the unit. Swell computes height from the magnification at the card center and width from the average magnification across the card. The printed face derives its height from width, so it ends above the bottom of the taller layout box and the aura strip, which is positioned at that box's bottom, hangs below the face. The face and its attachments should move together at the printed aspect ratio.",
+   "fix": [
+    "src/react/stories/exotic-board.css"
+   ],
+   "size": "function",
+   "cause": "layout and face use different heights during magnification",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Reopening a window from the keyboard drops focus when the Close control is disabled",
+   "where": "src/react/stories/DesktopControls.stories.tsx:228 (ControlsDesktop)",
+   "severity": "low",
+   "scenario": "Close Notes, turn off Close in the story controls, then Tab to Reopen notes and press Enter. The button disappears and the story skips its entire focus handoff, even though the restored window still has a title drag affordance. Focus should transfer to an available control or to the restored window.",
+   "size": "function",
+   "cause": "reopen focus restoration requires an enabled Close button",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A zoomed window leaves the controls it covers in the keyboard tab order, and focusing them does not reveal them",
+   "where": "src/react/stories/DesktopControls.stories.tsx:23 (STRATEGIES.layout)",
+   "severity": "medium",
+   "scenario": "Zoom Mail to fill the desktop, then Tab to a Notes control. Notes is behind Mail, but its controls still pass the viewport test and remain tabbable. The focus outline is covered, and Enter can act on the unseen window. Focusing a covered control should reveal its window or skip that control until it is visible.",
+   "size": "design",
+   "cause": "visibility filter checks the viewport but ignores window stacking",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "Attached auras lose their overlap layout as soon as a drag ends",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:673 (AuraSlot)",
+   "severity": "low",
+   "scenario": "Draw and attach several auras to the same unit. During the drag the host uses the strip strategy's overlap and peek rules. After release it switches to a single flex row of buttons, with no overlap or wrapping. Once the tabs exceed the unit's width, their labels are squeezed or the tabs spill onto neighboring cards. The settled view should keep the attached auras inside the host with each tab still reachable.",
+   "fix": [
+    "src/react/stories/exotic-board.css"
+   ],
+   "size": "function",
+   "cause": "idle and live aura views use different placement rules",
+   "confidence": "likely",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "A tapped land moved out of its row loses its unspent mana and adds nothing when it comes back",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:984 (useGameState)",
+   "severity": "low",
+   "scenario": "Tap a land in Your lands, move it to Your units, and move it back without spending any mana. It still shows as tapped, but the pool has lost its contribution. The same inconsistency occurs when tapping a land in hand before playing it into Your lands. A land that arrives tapped should contribute if its current tap has not already been spent, or the move should reset its tapped status.",
+   "size": "function",
+   "cause": "move listener debits on departure without reconciling tapped status on arrival",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "A pending keyboard focus handoff can fire later and steal focus when Close is re-enabled",
+   "where": "src/react/stories/DesktopControls.stories.tsx:196 (ControlsDesktop)",
+   "severity": "low",
+   "scenario": "With confirmation enabled, open the confirmation and disable Close through the live story args while the dialog is open. Cancel the dialog. Its Close target is gone, so the immediate lookup and frame retry leave the handoff stored. Reenable Close later. The render restores the affordance and the old handoff takes focus away from the current control. A dismissed dialog's focus handoff should expire if its destination disappears.",
+   "size": "function",
+   "cause": "unresolved focus handoffs persist across unrelated renders",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Attached auras can grow past the bottom edge of their host unit",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:676 (AuraSlot)",
+   "severity": "low",
+   "scenario": "Draw and pay for several auras and attach them to the same unit. The active slot uses a strip configured to overlap, but after release the story replaces that strip with one nonwrapping flex row. As attachments accumulate, the tabs shrink around their glyph buttons or spill off the host onto adjacent cards. Each attachment should retain a reachable tab within the host's slot.",
+   "fix": [
+    "src/react/stories/exotic-board.css"
+   ],
+   "size": "function",
+   "cause": "the resting aura row drops the live strip's overflow behavior",
+   "confidence": "likely",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Aura drop previews reserve space for a full card instead of an aura tab",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:660 (AuraSlot)",
+   "severity": "low",
+   "scenario": "Drag a second aura from the hand over a unit that already has one attached. The live strip previews the incoming aura using its hand hints, so it asks for a 107-by-150 card inside the 107px-wide unit and crowds the first attachment. The move listener switches it to a 20-by-26 tab only after release. The preview should make room for the tab that will actually land.",
+   "size": "design",
+   "cause": "destination-dependent sizing is applied only after commit",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "The visible workbench hints leave out the edges that reorder a pane",
+   "where": "src/react/stories/DropOnEdge.stories.tsx:103 (SplitOnDrop)",
+   "severity": "low",
+   "scenario": "After splitting the three opening panes into a column of two and one outside pane, drag the outside pane to the top or bottom of one of the column's children. That is the column's supported insertion gesture, but both child panes tell the user only to drop at their left or right edges. The pane-local instruction should distinguish the two valid edge operations so the user can choose between inserting and splitting.",
+   "size": "line",
+   "cause": "pane instructions only describe splitting",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Reopening a hidden window can leave it completely covered by other windows",
+   "where": "src/react/stories/DesktopControls.stories.tsx:228 (reopen)",
+   "severity": "medium",
+   "scenario": "Close Notes in Hide mode, zoom Mail to fill the desktop, then click Reopen Notes. The hide path only calls showNode, preserving Notes' position below Mail in childOrder. The Reopen button disappears even though the whole restored window is hidden behind Mail. Bring the restored window to the front when reopening it.",
+   "size": "line",
+   "cause": "hide-mode reopen preserves the previous stacking rank",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Dismissing the card lightbox can lose focus instead of returning it to its opener",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:1101 (Lightbox)",
+   "severity": "low",
+   "scenario": "Focus an Inspect button or aura tab, press Enter, then press Escape. The cancel handler prevents native close and clears zoomed, which removes the focused dialog and scrim from the document before the passive cleanup calls close(). The browser's normal focus restoration cannot be relied on after removal, and the story never focuses the opener. Escape and scrim dismissal should return keyboard focus to the originating control.",
+   "size": "function",
+   "cause": "dialog removed before native close",
+   "confidence": "likely",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1521,
- "reviewAt": "56c87e1de73a0184f04f11a93c81706856ee9d56",
+ "reviewAt": "33433ea426ec12c1566055da831c22b9f63b2289",
  "fixMoves": [
   {
    "run": 25,
@@ -964,6 +1345,33 @@
    "after": 6,
    "from": "1c250f129358eb0b17fd24f06c8ebd672aa6dd18",
    "to": "56c87e1de73a0184f04f11a93c81706856ee9d56",
+   "changed": true
+  },
+  {
+   "run": 149,
+   "after": 11,
+   "from": "56c87e1de73a0184f04f11a93c81706856ee9d56",
+   "to": "a63e0ffd7c54ea2528570565ee9c2ff67928fe51",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D23",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "a63e0ffd7c54ea2528570565ee9c2ff67928fe51",
+   "to": "2663e9e5eb90fa9ea73e3a60fd50ea82c9ac7bf7",
+   "changed": false
+  },
+  {
+   "id": "D27",
+   "run": null,
+   "verdict": "fixed",
+   "after": 16,
+   "from": "2663e9e5eb90fa9ea73e3a60fd50ea82c9ac7bf7",
+   "to": "33433ea426ec12c1566055da831c22b9f63b2289",
    "changed": true
   }
  ]

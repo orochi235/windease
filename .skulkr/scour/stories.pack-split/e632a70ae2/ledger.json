@@ -71,6 +71,17 @@
    "at": "2026-12-14T23:24:54.301Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.3266837,
+   "minutes": 1.9272666666666667,
+   "at": "2026-12-15T06:33:18.432Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -369,7 +380,7 @@
    "id": "D13",
    "claim": "Rebuilding a Golden Layout preset that holds a single component as JSX throws",
    "where": "src/react/stories/presetCode.tsx:54 (presetElement)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Call fromGoldenLayout with a root component and render presetElement inside a Provider. The converter returns a root leaf, which presetToStore can register without a parent. presetElement renders a Panel with no parent context or prop, so Panel throws during registration. The generated JSX has the same problem.",
    "size": "design",
    "cause": "leaf conversion assumes every leaf has a parent",
@@ -379,16 +390,21 @@
     3,
     4,
     5,
-    6
+    6,
+    7
    ],
    "sources": {
     "codex": [
      3,
      4,
      5,
-     6
+     6,
+     7
     ]
-   }
+   },
+   "fix": [
+    "src/react/stories/presetCode.test.tsx"
+   ]
   },
   {
    "id": "D14",
@@ -645,10 +661,11 @@
    "id": "D24",
    "claim": "Rendering a preset whose root is a leaf as an element throws",
    "where": "src/react/stories/presetCode.tsx:54 (presetElement)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Build a Golden Layout preset whose root is a single component with no surrounding row or stack → fromGoldenLayout returns a leaf, and presetToStore creates the root node. Rendering presetElement instead creates a parentless Panel, whose factory throws. The JSX tab emits the same parentless Panel.",
    "fix": [
-    "src/react/presets.tsx"
+    "src/react/presets.tsx",
+    "src/react/stories/presetCode.test.tsx"
    ],
    "size": "design",
    "cause": "root leaves mapped to a component that requires membership",
@@ -656,13 +673,15 @@
    "sightings": [
     4,
     5,
-    6
+    6,
+    7
    ],
    "sources": {
     "codex": [
      4,
      5,
-     6
+     6,
+     7
     ]
    },
    "carried": {
@@ -849,13 +868,18 @@
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5
+    5,
+    7
    ],
    "sources": {
     "codex": [
-     5
+     5,
+     7
     ]
-   }
+   },
+   "fix": [
+    "src/react/stories/presetCode.test.tsx"
+   ]
   },
   {
    "id": "D33",
@@ -913,12 +937,166 @@
      6
     ]
    }
+  },
+  {
+   "id": "D36",
+   "claim": "Generated JSX does not carry over Dockview's initial focus, so the declarative preset starts with a different focused pane",
+   "where": "src/react/stories/presetCode.tsx:57 (presetElement), src/react/stories/presetCode.tsx:77 (presetJsx)",
+   "severity": "medium",
+   "scenario": "Build or copy the JSX for `dockview-vscode` into a fresh store. Its active tab is configured as `util.ts`, but the store has no focused pane. Building the same preset with `presetToStore` focuses `util.ts` from `data.initialFocus`. The JSX needs to include the focus initialization to reproduce that state.",
+   "fix": [
+    "src/react/stories/presetCode.test.tsx"
+   ],
+   "size": "design",
+   "cause": "tree conversion ignores preset-level focus",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "An arrange-locked container's saved strategy state is lost in the generated JSX",
+   "where": "src/react/stories/presetCode.tsx:35 (nodeProps)",
+   "severity": "medium",
+   "scenario": "Add `lock: { arrange: true }` to a paged-grid preset with saved `state: { page: 1 }` to freeze the restored arrangement. `presetToStore` forces the saved state onto the node, so page 1 opens. In the JSX paths, Zone applies the lock before reconciling the state prop, so state initialization is skipped and the grid opens on page 0.",
+   "fix": [
+    "src/react/stories/presetCode.test.tsx"
+   ],
+   "size": "design",
+   "cause": "runtime arrange guard blocks initial state",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Abbreviated JSX rewrites explicit pin indices even when the pinned slot survives the shortening",
+   "where": "src/react/stories/presetCode.tsx:45 (nodeProps), src/react/stories/presetCode.tsx:111 (presetJsx)",
+   "severity": "low",
+   "scenario": "In a ten-pane strip declare A first with `placement: { pinned: 2 }`. The full preset moves A to index 2. The default listing retains all the panes involved in that move, but prints `pinned={0}` for A, so pasting the listing changes the first three panes' order and pins A in the wrong slot.",
+   "fix": [
+    "src/react/stories/presetCode.test.tsx"
+   ],
+   "size": "function",
+   "cause": "pin remapped from declaration index instead of resolved order",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Abbreviated JSX can drop a stack's selected tab while keeping its ID as the active ID",
+   "where": "src/react/stories/presetCode.tsx:103 (presetJsx)",
+   "severity": "low",
+   "scenario": "In a ten-tab stack with the ninth tab active, the JSX listing prints the first seven tabs and the last while retaining the ninth tab's `activeId`. Mounting the example falls back to the first tab. A selected tab declared by the preset needs to survive abbreviation for the example to reproduce its initial selection.",
+   "fix": [
+    "src/react/stories/presetCode.test.tsx"
+   ],
+   "size": "function",
+   "cause": "abbreviation ignores stack selection",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "The Data listing shortens track arrays inside the sample nodes it keeps, so the listed layout data is incomplete",
+   "where": "src/react/stories/presetCode.tsx:281 (PresetDataListing)",
+   "severity": "low",
+   "scenario": "Supply a nested grid through `data.children` with ten explicit column tracks in its config, as allowed by `PresetData.children`. The Data tab shortens the tracks array to eight values even when the grid is the only data child. Copying the data changes the grid's track widths, while the JSX and Mechanics serializers preserve config arrays. The eight-item limit is for child lists.",
+   "fix": [
+    "src/react/stories/presetCode.test.tsx"
+   ],
+   "size": "function",
+   "cause": "Data serializer applies child limit to every array",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Generated JSX skips initial pins for children of an arrange-locked parent",
+   "where": "src/react/stories/presetCode.tsx:45 (nodeProps), src/react/stories/presetCode.tsx:49 (nodeProps)",
+   "severity": "medium",
+   "scenario": "Set `lock: { arrange: true }` on a strip whose first pane declares `pinned: 2` to freeze a saved arrangement. The store builder applies the pin with force and moves the pane to slot 2. Generated JSX installs the parent's lock before its children's pin reconciliation, which skips the pin and leaves the pane in slot 0.",
+   "fix": [
+    "src/react/stories/presetCode.test.tsx"
+   ],
+   "size": "design",
+   "cause": "runtime arrange guard blocks initial pin",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Applying an explicit pin in generated JSX can clear a grid cell",
+   "where": "src/react/stories/presetCode.tsx:42 (nodeProps), src/react/stories/presetCode.tsx:45 (nodeProps)",
+   "severity": "low",
+   "scenario": "Declare the first child of a three-child grid with `placement: { cell: { col: 1, row: 1 }, pinned: 2 }`. The store builder passes the cell as arrival placement when reordering, preserving it while pinning the child. The generated JSX applies the placement and then reconciles the pin. Since the pin moves the child, its reorder clears the previously applied cell and the grid can place it in a different position.",
+   "fix": [
+    "src/react/stories/presetCode.test.tsx"
+   ],
+   "size": "design",
+   "cause": "pin reconciliation runs after cell placement",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1246,
- "reviewAt": "629a9f09e6fef0fccc7a5e1d5683c54ce97f0f38",
+ "reviewAt": "b27f2f6e041b07d7673e9bb0eabfebb08ae1333c",
  "fixMoves": [
   {
    "run": 12,
@@ -926,6 +1104,24 @@
    "from": "e632a70ae260096e6282c994765c784805fd115e",
    "to": "629a9f09e6fef0fccc7a5e1d5683c54ce97f0f38",
    "changed": true
+  },
+  {
+   "run": 147,
+   "after": 6,
+   "from": "629a9f09e6fef0fccc7a5e1d5683c54ce97f0f38",
+   "to": "b27f2f6e041b07d7673e9bb0eabfebb08ae1333c",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D13",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 7,
+   "from": "b27f2f6e041b07d7673e9bb0eabfebb08ae1333c",
+   "to": "b27f2f6e041b07d7673e9bb0eabfebb08ae1333c",
+   "changed": false
   }
  ]
 }
