@@ -63,7 +63,7 @@ function seamAt(
     let changing = i;
     let shift = 0;
     const slack = usable - along.length(0, used);
-    if (alignment === 'end' && shareCount === 0 && slack > 0) {
+    if (alignment === 'end' && shareCount === 0 && slack >= -1e-9) {
       // The leading edge moves with the width; the next track's far edge stays put.
       const next = tracks[i + 1];
       if (i + 1 >= used || !next || !('px' in next) || held?.[i + 1] !== undefined) {
@@ -76,7 +76,7 @@ function seamAt(
     const min = Math.min(MIN_TRACK, width);
     const room =
       shift < 0
-        ? width + slack
+        ? width + Math.max(0, slack)
         : cfg.overflowMode === 'scroll'
           ? usable
           : usable -
