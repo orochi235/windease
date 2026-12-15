@@ -228,6 +228,17 @@
    "at": "2026-12-15T00:26:40.445Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.4721654,
+   "minutes": 2.2953333333333332,
+   "at": "2026-12-15T04:52:51.146Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -495,7 +506,8 @@
     17,
     18,
     19,
-    20
+    20,
+    21
    ],
    "sources": {
     "codex": [
@@ -518,7 +530,8 @@
      17,
      18,
      19,
-     20
+     20,
+     21
     ]
    }
   },
@@ -737,7 +750,7 @@
    "fix": [
     "src/react/dnd/useDropIntentTarget.ts"
    ],
-   "size": "function",
+   "size": "design",
    "cause": "drop hit-test assumes DOM order follows layout order",
    "confidence": "sure",
    "firstOccasion": 2,
@@ -745,14 +758,16 @@
     2,
     9,
     16,
-    18
+    18,
+    21
    ],
    "sources": {
     "codex": [
      2,
      9,
      16,
-     18
+     18,
+     21
     ]
    }
   },
@@ -1233,7 +1248,8 @@
     17,
     18,
     19,
-    20
+    20,
+    21
    ],
    "sources": {
     "codex": [
@@ -1246,7 +1262,8 @@
      17,
      18,
      19,
-     20
+     20,
+     21
     ]
    }
   },
@@ -1829,13 +1846,15 @@
    "sightings": [
     16,
     18,
-    20
+    20,
+    21
    ],
    "sources": {
     "codex": [
      16,
      18,
-     20
+     20,
+     21
     ]
    }
   },
@@ -1897,14 +1916,16 @@
     17,
     18,
     19,
-    20
+    20,
+    21
    ],
    "sources": {
     "codex": [
      17,
      18,
      19,
-     20
+     20,
+     21
     ]
    }
   },
@@ -1967,12 +1988,56 @@
      20
     ]
    }
+  },
+  {
+   "id": "D75",
+   "claim": "Dragging a floating window off a sticky fill pane makes the window drift away from the point where the pointer grabbed it",
+   "where": "src/react/AffordanceHandle.tsx:305 (AffordanceHandle.onPointerDown)",
+   "severity": "medium",
+   "scenario": "Use `floatingStrategy(gridStrategy)` with `snap: 'fill'` and a sticky grid column. Fill a window into the column, scroll it 80px past its original position, then grab the middle of the displayed window and drag it clear of the pane → the grab ratio includes the 80px sticky displacement because the pointer uses the displayed handle and childRect uses the original placement. The free window jumps away from the point held by the pointer as it shrinks.",
+   "fix": [
+    "src/react/affordances.tsx"
+   ],
+   "size": "line",
+   "cause": "grab ratio mixes displayed and unscrolled coordinates",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "Bury overshoot loses pixels across pointer events that arrive before React commits the new bounds",
+   "where": "src/react/AffordanceHandle.tsx:186 (AffordanceHandle.advanceBury)",
+   "severity": "medium",
+   "scenario": "Drag a strip seam with a 24px bury threshold and 10px of travel left. Deliver moves of 25px and 15px before React commits an updated handle → the store reaches the clamp on the first move, but both moves subtract the same 10px of available travel. The gesture counts 20px of overshoot and misses the bury even though the pointer traveled 30px past the clamp.",
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "overshoot uses rendered bounds while resize dispatch reads live layout",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1347,
- "reviewAt": "941fbfd3a82dc733c36fb6f1946decef12708764",
+ "reviewAt": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
  "fixMoves": [
   {
    "run": 11,
@@ -2014,6 +2079,13 @@
    "after": 15,
    "from": "ef328f070e318cfea0a9b051823e859df7092820",
    "to": "81fc30ff4fd05d89227511aabe86ed9de5eacc1c",
+   "changed": true
+  },
+  {
+   "run": 159,
+   "after": 20,
+   "from": "941fbfd3a82dc733c36fb6f1946decef12708764",
+   "to": "9a788eedaf92073994b336efa7374e795af0a06a",
    "changed": true
   }
  ],
@@ -2079,6 +2151,33 @@
    "after": 20,
    "from": "941fbfd3a82dc733c36fb6f1946decef12708764",
    "to": "941fbfd3a82dc733c36fb6f1946decef12708764",
+   "changed": false
+  },
+  {
+   "id": "D67",
+   "run": null,
+   "verdict": "fixed",
+   "after": 20,
+   "from": "9a788eedaf92073994b336efa7374e795af0a06a",
+   "to": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
+   "changed": false
+  },
+  {
+   "id": "D21",
+   "run": null,
+   "verdict": "fixed",
+   "after": 21,
+   "from": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
+   "to": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
+   "changed": true
+  },
+  {
+   "id": "D71",
+   "run": null,
+   "verdict": "fixed",
+   "after": 21,
+   "from": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
+   "to": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
    "changed": false
   }
  ]

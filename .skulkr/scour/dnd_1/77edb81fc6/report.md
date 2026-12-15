@@ -4,8 +4,8 @@ Repeated blind reviews of the area `dnd_1` (8 files, 1171 lines) at the frozen c
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.16. `skulkr scour report dnd_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.14. `skulkr scour report dnd_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -29,6 +29,7 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  12 | codex  |       13 |   5 |       75 |  39 |  19 |      111.7 |   36.7 |    26.2% | $0.67 |    $0.09 |     4.2 |
 |  13 | codex  |       12 |   8 |       83 |  45 |  19 |      132.2 |   49.2 |    28.2% | $0.65 |    $0.09 |     3.8 |
 |  14 | codex  |       13 |   5 |       88 |  48 |  19 |      144.3 |   56.3 |    27.9% | $0.68 |    $0.09 |     3.2 |
+|  15 | codex  |       16 |  11 |       99 |  58 |  18 |      186.2 |   87.2 |    31.2% | $0.67 |    $0.09 |     4.1 |
 
 ## Estimates
 
@@ -37,8 +38,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         4 |       35 |       74.1 |   39.1 |    43.1% |       – |
-| all sources | Chao2     |        17 |      110 |       14.0 |   47.1 |    22.5% |       – |
+| codex       | Chao2     |         1 |       16 |          – |      – |        – |       – |
+| all sources | Chao2     |        18 |      121 |       15.0 |   69.8 |    25.4% |       – |
 
 ## Defects
 
@@ -126,14 +127,14 @@ Each source's column counts the occasions that found the defect.
 | D78  | A subscriber that mutates the published cell hover object also changes the intent the drop will commit                                                  | src/dnd/DragEngine/hover.ts:48 (withHover)                     |     9 |     1 | low      |
 | D79  | A controlled hover surface blocks drops that change only a nested stack                                                                                 | src/dnd/DragEngine/accept/intent.ts:64 (checkIntent)           |    10 |     1 | medium   |
 | D80  | Acceptance sees a group that will dissolve instead of the child that replaces it                                                                        | src/dnd/DragEngine/accept/prospective.ts:45 (prospectiveItems) |    10 |     2 | medium   |
-| D81  | A lock set when the tear transaction begins leaves the tab partially floated                                                                            | src/dnd/DragEngine/commit/tear.ts:24 (dropTear)                |    10 |     3 | medium   |
+| D81  | A lock set when the tear transaction begins leaves the tab partially floated                                                                            | src/dnd/DragEngine/commit/tear.ts:24 (dropTear)                |    10 |     4 | medium   |
 | D82  | Acceptance is shown the wrong order after pruning shifts a pinned sibling                                                                               | src/dnd/DragEngine/accept/prospective.ts:41 (prospectiveItems) |    10 |     1 | medium   |
 | D83  | A drop target inside a shadow root can lose to an enclosing target because depth is miscounted                                                          | src/dnd/DragController.ts:106 (ancestorDepth)                  |    10 |     1 | low      |
-| D84  | Cached tear sizing still scans the source tab list on every pointer sample                                                                              | src/dnd/DragEngine/commit/tear.ts:104 (tearSizeReader)         |    10 |     2 | medium   |
+| D84  | Cached tear sizing still scans the source tab list on every pointer sample                                                                              | src/dnd/DragEngine/commit/tear.ts:104 (tearSizeReader)         |    10 |     3 | medium   |
 | D85  | When a split replaces a pane with a new group, acceptance checks the group using the old pane's measured sizes                                          | src/dnd/DragEngine/accept/prospective.ts:62 (prospectiveItems) |    11 |     2 | medium   |
 | D86  | Acceptance can be shown a pin index past the end of the child order a split produces                                                                    | src/dnd/DragEngine/accept/prospective.ts:62 (prospectiveItems) |    11 |     1 | low      |
 | D87  | If a listener changes permissions partway through a split, only the split's first stage is committed and nothing rolls it back                          | src/dnd/DragEngine/commit/drop.ts:72 (commitDrop)              |    11 |     3 | medium   |
-| D88  | A dock can commit against a stack that changed after hover and before the transaction began                                                             | src/dnd/DragEngine/commit/drop.ts:55 (commitDrop)              |    11 |     4 | medium   |
+| D88  | A dock can commit against a stack that changed after hover and before the transaction began                                                             | src/dnd/DragEngine/commit/drop.ts:55 (commitDrop)              |    11 |     5 | medium   |
 | D89  | Removing an inner drop target leaves the outer target's ceded split preview armed                                                                       | src/dnd/DragEngine/engine.ts:118 (addDropTarget)               |    11 |     1 | medium   |
 | D90  | Slow edge scrolling can stop even though the viewport still has room to scroll                                                                          | src/dnd/DragController.ts:272 (registerDropTarget)             |    11 |     1 | low      |
 | D91  | Acceptance scans unrelated siblings of the source on every pointer sample                                                                               | src/dnd/DragEngine/accept/prospective.ts:45 (prospectiveItems) |    11 |     3 | medium   |
@@ -142,7 +143,7 @@ Each source's column counts the occasions that found the defect.
 | D94  | A split of siblings shows acceptance the wrong child order around a held pin                                                                            | src/dnd/DragEngine/accept/prospective.ts:50 (prospectiveItems) |    12 |     2 | medium   |
 | D95  | Creating a stack can turn a fixed grid cell into a flow item, and acceptance is not shown that change                                                   | src/dnd/DragEngine/accept/prospective.ts:65 (prospectiveItems) |    12 |     1 | medium   |
 | D96  | An acceptance error thrown during a move leaves the previous hover armed and visible                                                                    | src/dnd/DragEngine/engine.ts:55 (DragEngine constructor)       |    12 |     1 | medium   |
-| D97  | Auto-unsplit can rewrite a controlled ancestor without calling its callback                                                                             | src/dnd/DragEngine/commit/drop.ts:104 (commitDrop)             |    12 |     2 | medium   |
+| D97  | Auto-unsplit can rewrite a controlled ancestor without calling its callback                                                                             | src/dnd/DragEngine/commit/drop.ts:104 (commitDrop)             |    12 |     3 | medium   |
 | D98  | A hover sample keeps running after a target callback replaces or ends its drag                                                                          | src/dnd/DragEngine/engine.ts:255 (sample)                      |    13 |     1 | low      |
 | D99  | A dock can leave a controlled source with stale floating state                                                                                          | src/dnd/DragEngine/accept/check.ts:79 (checkAccept)            |    13 |     1 | medium   |
 | D100 | A nested drop target can claim points where an outer scroller clips it                                                                                  | src/dnd/DragController.ts:84 (targetBounds)                    |    13 |     2 | medium   |
@@ -152,7 +153,18 @@ Each source's column counts the occasions that found the defect.
 | D104 | If a source ID is reused during a drag, release moves the replacement node                                                                              | src/dnd/DragEngine/engine.ts:176 (tryBegin)                    |    13 |     1 | medium   |
 | D105 | A missing frame can be treated as measured geometry during a tear                                                                                       | src/dnd/DragEngine/commit/tear.ts:69 (layoutFrame)             |    13 |     1 | low      |
 | D106 | Hover accepts a reorder within an arrange-locked parent although the commit refuses it                                                                  | src/dnd/DragEngine/accept/check.ts:42 (checkAccept)            |    14 |     1 | medium   |
-| D107 | Acceptance policies see the incoming child's assigned page from its old container instead of the destination's                                          | src/dnd/DragEngine/accept/prospective.ts:73 (prospectiveItems) |    14 |     1 | medium   |
+| D107 | Acceptance policies see the incoming child's assigned page from its old container instead of the destination's                                          | src/dnd/DragEngine/accept/prospective.ts:73 (prospectiveItems) |    14 |     2 | medium   |
 | D108 | A policy that sorts its input array in place changes the items the strategy's acceptance check sees next                                                | src/dnd/DragEngine/accept/check.ts:174 (checkTargetPolicy)     |    14 |     1 | medium   |
 | D109 | A nested drop target with no scroller stops edge scrolling of the outer container that does scroll                                                      | src/dnd/DragEngine/engine.ts:245 (sample)                      |    14 |     1 | medium   |
 | D110 | Acceptance leaves out the collapse extent that layout uses for empty child containers                                                                   | src/dnd/DragEngine/accept/prospective.ts:65 (prospectiveItems) |    14 |     1 | low      |
+| D111 | When a drop is redirected, an accept verdict from the hovered target's acceptance override is ignored                                                   | src/dnd/DragEngine/accept/check.ts:104 (checkAccept)           |    15 |     1 | medium   |
+| D112 | Wraps within the same parent skip the destination strategy's acceptance check                                                                           | src/dnd/DragEngine/accept/check.ts:185 (checkTargetPolicy)     |    15 |     1 | medium   |
+| D113 | A nested destination's hard acceptance rule is checked after the hovered target's policy, not before it                                                 | src/dnd/DragEngine/accept/check.ts:98 (checkAccept)            |    15 |     1 | low      |
+| D114 | A split can commit its first stage before the drop finds that the new wrapper's ID is already taken                                                     | src/dnd/DragEngine/commit/drop.ts:72 (commitDrop)              |    15 |     1 | medium   |
+| D115 | If a transaction listener changes the source during a dock, the dock applies the old floating strategy                                                  | src/dnd/DragEngine/commit/drop.ts:58 (commitDrop)              |    15 |     1 | medium   |
+| D116 | Tear sizing leaves out the collapse input that the layout host uses                                                                                     | src/dnd/DragEngine/commit/tear.ts:124 (tearSizeReader)         |    15 |     1 | low      |
+| D117 | A drop registration that survives keeps an inherited scroller that has been unmounted                                                                   | src/dnd/DragController.ts:325 (registerDropTarget)             |    15 |     1 | low      |
+| D118 | A hidden source can still be moved when the drag is released                                                                                            | src/dnd/DragEngine/accept/check.ts:26 (checkAccept)            |    15 |     1 | medium   |
+| D119 | When a grid's child order is controlled, moves that only change a cell are refused                                                                      | src/dnd/DragEngine/accept/check.ts:34 (checkAccept)            |    15 |     1 | medium   |
+| D120 | A change to order control while the cursor is stationary leaves the drag's hover stale                                                                  | src/dnd/DragEngine/engine.ts:147 (registerOrderControl)        |    15 |     1 | low      |
+| D121 | An exception from a resolver at release escapes through the pointerup handler                                                                           | src/dnd/DragEngine/engine.ts:348 (drop)                        |    15 |     1 | low      |

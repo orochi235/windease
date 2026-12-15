@@ -165,6 +165,17 @@
    "at": "2026-12-15T03:56:00.259Z",
    "matcher": "claude-opus-5-5",
    "findings": 13
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.6656896,
+   "minutes": 4.14265,
+   "at": "2026-12-15T05:01:54.974Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 16
   }
  ],
  "defects": [
@@ -2102,13 +2113,15 @@
    "sightings": [
     10,
     11,
-    14
+    14,
+    15
    ],
    "sources": {
     "codex": [
      10,
      11,
-     14
+     14,
+     15
     ]
    }
   },
@@ -2165,12 +2178,14 @@
    "firstOccasion": 10,
    "sightings": [
     10,
-    12
+    12,
+    15
    ],
    "sources": {
     "codex": [
      10,
-     12
+     12,
+     15
     ]
    }
   },
@@ -2265,14 +2280,16 @@
     11,
     12,
     13,
-    14
+    14,
+    15
    ],
    "sources": {
     "codex": [
      11,
      12,
      13,
-     14
+     14,
+     15
     ]
    }
   },
@@ -2471,12 +2488,14 @@
    "firstOccasion": 12,
    "sightings": [
     12,
-    13
+    13,
+    15
    ],
    "sources": {
     "codex": [
      12,
-     13
+     13,
+     15
     ]
    }
   },
@@ -2695,11 +2714,13 @@
    "confidence": "sure",
    "firstOccasion": 14,
    "sightings": [
-    14
+    14,
+    15
    ],
    "sources": {
     "codex": [
-     14
+     14,
+     15
     ]
    }
   },
@@ -2766,6 +2787,224 @@
      14
     ]
    }
+  },
+  {
+   "id": "D111",
+   "claim": "When a drop is redirected, an accept verdict from the hovered target's acceptance override is ignored",
+   "where": "src/dnd/DragEngine/accept/check.ts:104 (checkAccept)",
+   "severity": "medium",
+   "scenario": "Register a drop surface whose resolver returns a split onto a child of another container, and whose acceptPolicy returns true. The actual destination's canAccept returns false, with no destination policy registered. The hovered policy is consulted but its true is discarded, so the drop rejects despite the registration's documented strategy override.",
+   "size": "function",
+   "cause": "redirected policy verdict used only as a veto",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "Wraps within the same parent skip the destination strategy's acceptance check",
+   "where": "src/dnd/DragEngine/accept/check.ts:185 (checkTargetPolicy)",
+   "severity": "medium",
+   "scenario": "Use a custom layout strategy that requires at least two children. Split one of two sibling panes onto the other. The prospective child list contains just the new wrapper's placeholder, which the strategy would reject. Because the source is already a child, the engine skips canAccept as it would for a pure reorder and commits the one-child layout.",
+   "size": "line",
+   "cause": "same-parent shortcut also covers structural intents",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "A nested destination's hard acceptance rule is checked after the hovered target's policy, not before it",
+   "where": "src/dnd/DragEngine/accept/check.ts:98 (checkAccept)",
+   "severity": "low",
+   "scenario": "An outer target resolves a stack intent into an inner stack configured with accepts: false. The outer acceptPolicy still runs on every hover sample before the inner configuration rejects the drop. The documented policy order short-circuits callbacks on a hard rejection, including callbacks that record whether a drop reached application policy.",
+   "size": "function",
+   "cause": "redirected policy runs before destination config validation",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "A split can commit its first stage before the drop finds that the new wrapper's ID is already taken",
+   "where": "src/dnd/DragEngine/commit/drop.ts:72 (commitDrop)",
+   "severity": "medium",
+   "scenario": "Use drop.wrap and a host ID maker. A transaction.begin listener for splitDrop registers a node using the proposed incoming wrapper ID after the preflight collision check. splitInto still succeeds with its separate ID, then wrapping the incoming pane throws on the duplicate. The split remains in the store even though the requested wrapped split could have been refused before either write.",
+   "fix": [
+    "src/dnd/structuralDrop.ts"
+   ],
+   "size": "line",
+   "cause": "wrapper ID validation precedes synchronous transaction observers",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "If a transaction listener changes the source during a dock, the dock applies the old floating strategy",
+   "where": "src/dnd/DragEngine/commit/drop.ts:58 (commitDrop)",
+   "severity": "medium",
+   "scenario": "Dock a desktop pane onto a tab in an existing tear-enabled stack. A dockStack transaction.begin listener changes the source parent's strategy from desktop to floating. The recheck sees that it still has a float hook, then passes the original desktop strategy to dockNode. Docking uses the old strategy's cleanup keys and release hook against the new strategy's placement and state.",
+   "size": "function",
+   "cause": "revalidated strategy discarded in favor of captured strategy",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Tear sizing leaves out the collapse input that the layout host uses",
+   "where": "src/dnd/DragEngine/commit/tear.ts:124 (tearSizeReader)",
+   "severity": "low",
+   "scenario": "Register a custom stack strategy under the stack strategy ID that honors LayoutItem.collapse. Tear a tab that is an empty container held at a fixed extent by the collapse policy. The host supplies that extent through childToLayoutItem, while tear sizing builds items without it and can float the tab at the wrong size.",
+   "size": "function",
+   "cause": "tear layout bypasses the normal container projection",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "A drop registration that survives keeps an inherited scroller that has been unmounted",
+   "where": "src/dnd/DragController.ts:325 (registerDropTarget)",
+   "severity": "low",
+   "scenario": "Register one layer with a scroller and another for the same node on a target it contains. Edge-scroll once through the top registration, then unregister the scroller layer and detach its scroller while keeping the top registration. The surviving closure retains lastScroll for the detached element. With no replacement scroller, its scroll callback is never reached to clear the reference.",
+   "size": "function",
+   "cause": "cached scroll element invalidated only on a later scroll step",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "A hidden source can still be moved when the drag is released",
+   "where": "src/dnd/DragEngine/accept/check.ts:26 (checkAccept)",
+   "severity": "medium",
+   "scenario": "Begin dragging a visible panel, then hide it with store.hideNode during the gesture while it remains registered, such as a host hiding a pane on a keyboard shortcut. Releasing over another container still moves the hidden panel because the source membership and locks pass, while the prospective list omits it as invisible. The gesture can silently reparent a panel the user can no longer drag.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "function",
+   "cause": "source lifecycle ignored during drag validation",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "When a grid's child order is controlled, moves that only change a cell are refused",
+   "where": "src/dnd/DragEngine/accept/check.ts:34 (checkAccept)",
+   "severity": "medium",
+   "scenario": "A controlled grid already contains the dragged tile. Drop it on another vacant cell in the same grid. Acceptance rejects it under the order control, although commitDrop's same-parent cell branch only patches placement.cell and leaves childOrder untouched. The concern about a deferred host move clearing the cell applies to a cross-parent move.",
+   "fix": [
+    "src/dnd/DragEngine/accept/intent.ts"
+   ],
+   "size": "function",
+   "cause": "cell placement treated as a structural change on both paths",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "A change to order control while the cursor is stationary leaves the drag's hover stale",
+   "where": "src/dnd/DragEngine/engine.ts:147 (registerOrderControl)",
+   "severity": "low",
+   "scenario": "Hover an accepted split seam while the host switches the destination to controlled child order. The registration updates the registry but does not resample, so the accepted split preview stays visible until the pointer moves. Release recomputes acceptance and rejects the drop. Removing the control can likewise leave the corresponding rejected preview on screen.",
+   "size": "line",
+   "cause": "order-control registration changes do not invalidate hover",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "An exception from a resolver at release escapes through the pointerup handler",
+   "where": "src/dnd/DragEngine/engine.ts:348 (drop)",
+   "severity": "low",
+   "scenario": "A custom getDropIntent resolver throws when the target's host invalidates its geometry between the last pointermove and pointerup. A pointermove through that same resolver would cancel and trace the failure. The release re-sample cancels and rethrows, so DragController's window pointerup callback surfaces an uncaught exception from a refused drop.",
+   "size": "line",
+   "cause": "inconsistent error handling for hover and release sampling",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2811,7 +3050,7 @@
   "lines": 1914
  },
  "lines": 1171,
- "reviewAt": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
+ "reviewAt": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
  "fixMoves": [
   {
    "run": 38,
@@ -2854,6 +3093,13 @@
    "from": "57a9614863fdd98cc1cb6deb0bf1038153561572",
    "to": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
    "changed": true
+  },
+  {
+   "run": 166,
+   "after": 14,
+   "from": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
+   "to": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2882,6 +3128,15 @@
    "after": 14,
    "from": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
    "to": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
+   "changed": false
+  },
+  {
+   "id": "D88",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
+   "to": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
    "changed": false
   }
  ]

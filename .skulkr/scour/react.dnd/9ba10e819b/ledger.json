@@ -157,6 +157,17 @@
    "at": "2026-12-15T03:49:18.937Z",
    "matcher": "claude-opus-5-5",
    "findings": 15
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.4588631,
+   "minutes": 2.6054666666666666,
+   "at": "2026-12-15T05:00:53.592Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -519,7 +530,8 @@
     10,
     11,
     12,
-    13
+    13,
+    14
    ],
    "sources": {
     "codex": [
@@ -535,7 +547,8 @@
      10,
      11,
      12,
-     13
+     13,
+     14
     ]
    }
   },
@@ -773,12 +786,14 @@
    "firstOccasion": 2,
    "sightings": [
     2,
-    13
+    13,
+    14
    ],
    "sources": {
     "codex": [
      2,
-     13
+     13,
+     14
     ]
    },
    "fix": [
@@ -936,14 +951,16 @@
     4,
     5,
     6,
-    7
+    7,
+    14
    ],
    "sources": {
     "codex": [
      4,
      5,
      6,
-     7
+     7,
+     14
     ]
    }
   },
@@ -1051,7 +1068,8 @@
     10,
     11,
     12,
-    13
+    13,
+    14
    ],
    "sources": {
     "codex": [
@@ -1064,7 +1082,8 @@
      10,
      11,
      12,
-     13
+     13,
+     14
     ]
    }
   },
@@ -1539,7 +1558,8 @@
     9,
     11,
     12,
-    13
+    13,
+    14
    ],
    "sources": {
     "codex": [
@@ -1549,7 +1569,8 @@
      9,
      11,
      12,
-     13
+     13,
+     14
     ]
    }
   },
@@ -1860,12 +1881,14 @@
    "firstOccasion": 9,
    "sightings": [
     9,
-    13
+    13,
+    14
    ],
    "sources": {
     "codex": [
      9,
-     13
+     13,
+     14
     ]
    }
   },
@@ -2356,11 +2379,72 @@
      13
     ]
    }
+  },
+  {
+   "id": "D96",
+   "claim": "In a non-wrapping flex drop target, padding turns a drop inside the row into a prepend or append",
+   "where": "src/react/dnd/useDropIntentTarget.ts:191 (flowDropIntent)",
+   "severity": "medium",
+   "scenario": "A horizontal flex Zone has one row of cards and vertical padding. Drop in the bottom padding with the cursor horizontally between the first two cards. The cursor remains inside the target but lies below the only track's measured children, so the fallback appends after the last card. The horizontal midpoint should still select the seam within that single row.",
+   "size": "function",
+   "cause": "track envelopes used to reject the only row on the cross axis",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Reorder sources that are locked still suppress native drags",
+   "where": "src/react/dnd/useReorderSources.ts:234 (useReorderSources)",
+   "severity": "low",
+   "scenario": "A pane in a `reorder: true` container contains an image or link that was natively draggable. Lock the pane's move axis or the parent's dragOut axis. Pointerdown declines to start windease DnD, but the wrapper still prevents the native dragstart, leaving neither drag available. The explicit DragHandle path drops its native drag suppression when locked.",
+   "size": "function",
+   "cause": "native drag guard omits the reorder permission check",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "After a view change, the preview cursor can stay in the previous layout's coordinate space",
+   "where": "src/react/dnd/useDropPreview.ts:84 (useDropPreview)",
+   "severity": "medium",
+   "scenario": "While hovering over a custom strategy that positions its insert preview at the supplied cursor, change the target Container's view scale from 1 to 2 with the mouse held still. The render that applies the new transform reads the previous committed transform from the DOM when producing the preview input. A transform-only commit does not itself produce a pointer sample or resize the layout box, so the preview can continue using coordinates for the old zoom until another sample arrives.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "design",
+   "cause": "preview input samples the DOM before its transform commits",
+   "confidence": "likely",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 1096,
- "reviewAt": "0cc646134186125411884cf312936cfeefe5271e",
+ "reviewAt": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
  "fixMoves": [
   {
    "run": 7,
@@ -2409,6 +2493,13 @@
    "after": 11,
    "from": "109a39dffd56d0be531d03f9fa1b221fa5534bcb",
    "to": "57a9614863fdd98cc1cb6deb0bf1038153561572",
+   "changed": true
+  },
+  {
+   "run": 167,
+   "after": 13,
+   "from": "0cc646134186125411884cf312936cfeefe5271e",
+   "to": "cabb4b302196febbe9f9045a7c4865f80454ef25",
    "changed": true
   }
  ],
@@ -2466,6 +2557,15 @@
    "from": "57a9614863fdd98cc1cb6deb0bf1038153561572",
    "to": "0cc646134186125411884cf312936cfeefe5271e",
    "changed": true
+  },
+  {
+   "id": "D31",
+   "run": null,
+   "verdict": "fixed",
+   "after": 14,
+   "from": "cabb4b302196febbe9f9045a7c4865f80454ef25",
+   "to": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
+   "changed": false
   }
  ]
 }
