@@ -5,7 +5,7 @@ Repeated blind reviews of the area `layout.strip-zoom` (4 files, 2167 lines) at 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.17. `skulkr scour report layout.strip-zoom` rewrites this file from the ledger.
+Stopped: the next occasion's chance of a new finding is under 20% (18.2%). The next defect should cost about $0.20. `skulkr scour report layout.strip-zoom` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -33,6 +33,9 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  16 | codex  |        6 |   2 |       66 |  31 |  16 |       94.2 |   28.2 |    20.7% | $0.40 |    $0.10 |     2.3 |
 |  17 | codex  |        6 |   2 |       68 |  32 |  16 |       98.1 |   30.1 |    20.6% | $0.43 |    $0.11 |     2.6 |
 |  18 | codex  |        5 |   0 |       68 |  29 |  19 |       88.9 |   20.9 |    17.8% | $0.51 |    $0.11 |     3.1 |
+|  19 | codex  |        7 |   4 |       72 |  33 |  18 |      100.7 |   28.7 |    19.7% | $0.48 |    $0.11 |     3.6 |
+|  20 | codex  |        6 |   1 |       73 |  32 |  20 |       97.3 |   24.3 |    18.3% | $0.49 |    $0.12 |     3.0 |
+|  21 | codex  |        7 |   2 |       75 |  33 |  20 |      100.9 |   25.9 |    18.2% | $0.49 |    $0.12 |     3.2 |
 
 ## Estimates
 
@@ -41,8 +44,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         2 |        8 |       10.1 |    2.1 |    20.7% |       – |
-| all sources | Chao2     |        18 |       68 |       18.0 |   20.9 |    17.8% |       – |
+| codex       | Chao2     |         3 |       11 |       16.0 |    5.0 |    25.7% |       – |
+| all sources | Chao2     |        21 |       75 |       21.0 |   25.9 |    18.2% |       – |
 
 ## Defects
 
@@ -63,7 +66,7 @@ Each source's column counts the occasions that found the defect.
 | D11 | A stepped strip can shrink its last pane below its minimum and create overflow                                           | src/layout/strip.ts:278 (stepped)                                                    |     1 |     2 | medium   |
 | D12 | A small shrink jumps an oversized scrolling pane straight to the viewport width                                          | src/layout/strip.ts:1394 (dispatchAffordance)                                        |     1 |     3 | medium   |
 | D13 | Tilt can turn ordinary vertical scroll overflow into a hundreds-of-millions-pixel placement                              | src/layout/warp.ts:189 (scaleAt)                                                     |     1 |     3 | medium   |
-| D14 | Tearing a tab into a warped desktop places it away from the drop point                                                   | src/layout/warp.ts:634 (warp)                                                        |     1 |    15 | medium   |
+| D14 | Tearing a tab into a warped desktop places it away from the drop point                                                   | src/layout/warp.ts:634 (warp)                                                        |     1 |    18 | medium   |
 | D15 | Swell's resized pane edges and mapped seam can diverge                                                                   | src/layout/warp.ts:376 (swell)                                                       |     1 |     3 | medium   |
 | D16 | A single horizontal nudge can lose the induced vertical part of a warped drag                                            | src/layout/warp.ts:512 (invertEvent)                                                 |     1 |     2 | low      |
 | D17 | Warped sticky seams drift away from their panes when scrolled                                                            | src/layout/warp.ts:138 (mapResult)                                                   |     1 |     8 | medium   |
@@ -101,7 +104,7 @@ Each source's column counts the occasions that found the defect.
 | D49 | Swell can move the child under the cursor away from the cursor                                                           | src/layout/warp.ts:476 (swell)                                                       |    10 |     3 | medium   |
 | D50 | A tilted grid draws its column resize handles away from the track edges                                                  | src/layout/warp.ts:169 (mapResult)                                                   |    10 |     3 | medium   |
 | D51 | Tilt makes stacked tab bars overlap each other and disagree with their header band                                       | src/layout/warp.ts:186 (mapResult)                                                   |    10 |     1 | medium   |
-| D52 | With nested warps, a tilt meant only for the viewport changes swell's scroll extent                                      | src/layout/warp.ts:788 (warp)                                                        |    10 |     6 | medium   |
+| D52 | With nested warps, a tilt meant only for the viewport changes swell's scroll extent                                      | src/layout/warp.ts:788 (warp)                                                        |    10 |     9 | medium   |
 | D53 | Under swell, a mirrored sticky pane's seam loses its trailing-edge anchor                                                | src/layout/warp.ts:181 (mapResult)                                                   |    10 |     2 | medium   |
 | D54 | Where warped grid cells overlap, hit-testing picks the cell behind the one React draws on top                            | src/layout/warp.ts:861 (pointOnCell)                                                 |    11 |     1 | medium   |
 | D55 | Zooming a strip pane clears the rotation it is drawn with                                                                | src/layout/zoom.ts:19 (zoomLayout)                                                   |    11 |     1 | medium   |
@@ -114,7 +117,14 @@ Each source's column counts the occasions that found the defect.
 | D62 | A tilted grid's divider is drawn through a pane that spans two rows instead of stopping at its edge                      | src/layout/warp.ts:304 (splitGridSeams)                                              |    14 |     1 | medium   |
 | D63 | Resizing a swelled column divider moves the divider past the pointer                                                     | src/layout/warp.ts:606 (swell, invertAffordance)                                     |    14 |     2 | medium   |
 | D64 | When a vertical swell is nested inside a tilt, the outer tilt maps divider bands from before the swell ran               | src/layout/warp.ts:152 (mapResult)                                                   |    14 |     3 | medium   |
-| D65 | Swell maps a grid resize handle away from the divider it controls                                                        | src/layout/warp.ts:177 (mapResult)                                                   |    16 |     1 | medium   |
+| D65 | Swell maps a grid resize handle away from the divider it controls                                                        | src/layout/warp.ts:177 (mapResult)                                                   |    16 |     2 | medium   |
 | D66 | Under tilt, a purely vertical title-bar drag moves the desktop window sideways                                           | src/layout/warp.ts:450 (tilt.invertAffordance)                                       |    16 |     1 | medium   |
-| D67 | Under tilt, resizing a desktop window from a corner moves the window edge farther than the pointer                       | src/layout/warp.ts:507 (tilt.invertAffordance)                                       |    17 |     2 | medium   |
+| D67 | Under tilt, resizing a desktop window from a corner moves the window edge farther than the pointer                       | src/layout/warp.ts:507 (tilt.invertAffordance)                                       |    17 |     5 | medium   |
 | D68 | Under swell, dragging a desktop window by its title bar lets the window fall behind the pointer                          | src/layout/warp.ts:665 (swell.invertAffordance)                                      |    17 |     2 | medium   |
+| D69 | Warping a zoomed strip drops the visibility filter that focus relies on                                                  | src/layout/warp.ts:1078 (warp)                                                       |    19 |     3 | medium   |
+| D70 | Under tilt, a vertical drag on a desktop window's resize corner slides the window sideways                               | src/layout/warp.ts:513 (tilt.invertAffordance)                                       |    19 |     1 | medium   |
+| D71 | Under swell, a strip divider falls behind the pointer during a drag that starts under the pointer                        | src/layout/warp.ts:898 (invertEvent)                                                 |    19 |     2 | medium   |
+| D72 | A tilted seam can reach and pass its bury threshold without the bury arming                                              | src/layout/warp.ts:152 (mapResult)                                                   |    19 |     1 | medium   |
+| D73 | Warping a custom strategy that has no config checking reports that strategy's valid options as unknown keys              | src/layout/warp.ts:983 (warp)                                                        |    20 |     1 | low      |
+| D74 | Swell makes a stack's reserved header band overlap the stack's body                                                      | src/layout/warp.ts:225 (mapResult)                                                   |    21 |     1 | medium   |
+| D75 | Pulling a tilted window just above the desktop makes unproject send it thousands of pixels away                          | src/layout/warp.ts:435 (unproject)                                                   |    21 |     1 | medium   |

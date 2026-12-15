@@ -206,6 +206,50 @@
    "at": "2026-12-14T23:48:21.205Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.4007795,
+   "minutes": 2.6921,
+   "at": "2026-12-15T01:50:26.278Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.42477980000000004,
+   "minutes": 2.9124499999999998,
+   "at": "2026-12-15T01:53:22.074Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.4823592,
+   "minutes": 2.8200833333333333,
+   "at": "2026-12-15T01:56:11.922Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.41074830000000007,
+   "minutes": 2.3110999999999997,
+   "at": "2026-12-15T01:58:31.458Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -306,7 +350,10 @@
     6,
     12,
     14,
-    18
+    18,
+    19,
+    20,
+    22
    ],
    "sources": {
     "codex": [
@@ -316,7 +363,10 @@
      6,
      12,
      14,
-     18
+     18,
+     19,
+     20,
+     22
     ]
    },
    "fix": [
@@ -962,7 +1012,8 @@
     6,
     7,
     8,
-    10
+    10,
+    19
    ],
    "sources": {
     "codex": [
@@ -970,9 +1021,13 @@
      6,
      7,
      8,
-     10
+     10,
+     19
     ]
-   }
+   },
+   "fix": [
+    "src/layout/config-check.ts"
+   ]
   },
   {
    "id": "D30",
@@ -1233,7 +1288,8 @@
    "severity": "medium",
    "scenario": "Start with two windows A and B with no explicit positions and the default 24px cascade. They show at (0,0) and (24,24). Zoom A and restore it. The restore writes explicit coordinates to A. Since explicit windows do not consume cascade slots, B stays at (0,0) underneath A even after the round trip. Restoring A's participation in the cascade would return B to its original slot.",
    "fix": [
-    "src/layout/desktop/place.ts"
+    "src/layout/desktop/place.ts",
+    "src/layout/desktop/dispatch.ts"
    ],
    "size": "design",
    "cause": "zoom restore preserves displayed coordinates but loses the window's cascade slot",
@@ -1241,12 +1297,14 @@
    "firstOccasion": 7,
    "sightings": [
     7,
-    9
+    9,
+    22
    ],
    "sources": {
     "codex": [
      7,
-     9
+     9,
+     22
     ]
    }
   },
@@ -1314,7 +1372,8 @@
    "scenario": "Configure `pocket: { w: 40, height: 40 }` with ordinary 20×20 items. The config checker accepts the object as valid, then `packPocketSize` rejects it because it has no `h`, leaving the small items in the main flow. The checker should diagnose the unknown `pocket.height` key and suggest `pocket.h`.",
    "fix": [
     "src/layout/column.ts",
-    "src/layout/config-check.ts"
+    "src/layout/config-check.ts",
+    "src/layout/pack.ts"
    ],
    "size": "design",
    "cause": "the spec checks the pocket bag without checking its keys",
@@ -1322,12 +1381,18 @@
    "firstOccasion": 9,
    "sightings": [
     9,
-    16
+    16,
+    19,
+    20,
+    22
    ],
    "sources": {
     "codex": [
      9,
-     16
+     16,
+     19,
+     20,
+     22
     ]
    }
   },
@@ -1712,12 +1777,137 @@
      18
     ]
    }
+  },
+  {
+   "id": "D62",
+   "claim": "Config conflict checking can approve a grid config that makes the grid layout throw",
+   "where": "src/layout/config-check.ts:387 (checkKeys)",
+   "severity": "medium",
+   "scenario": "Configure a grid with `{ cols: 3, maxCols: 4, maxItems: 6 }`. The checker marks `maxCols` inactive because `cols` is present, then filters it out of the `maxItems`/ `maxCols` exclusivity check. It reports only that `maxCols` is ignored. Both layout and drag acceptance call `readDims`, which rejects the combination before checking which column limit applies. The checker needs to surface the rejected combination, or grid must actually ignore `maxCols` in this case.",
+   "fix": [
+    "src/layout/config-check.ts",
+    "src/layout/grid/strategy.ts",
+    "src/layout/grid/dims.ts"
+   ],
+   "size": "design",
+   "cause": "exclusivity is checked only for active options, while grid rejects based on presence",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    22
+   ],
+   "sources": {
+    "codex": [
+     19,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "A bottom resize corner can suppress every title control even when there is room beside it",
+   "where": "src/layout/desktop-controls.ts:177 (controlAffordances)",
+   "severity": "medium",
+   "scenario": "Render a 200×20 desktop window with `handleSize: 22`, `edgeSize: 10`, `resizable: ['n', 'sw']`, and close and minimize controls. The top resize strip takes the top 10 pixels and the bottom-left resize corner takes only the leftmost 10 pixels of the bottom half. The remaining 190×10 band could hold both controls. The code subtracts the bottom corner's height across the entire window, leaving both candidates zero height and returning no controls.",
+   "fix": [
+    "src/layout/desktop-controls.ts",
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "function",
+   "cause": "bottom corners are treated as full-width resize strips",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "A class-backed inner config is not recognized, so the checker reports conflicts among flat options the inner config makes unused",
+   "where": "src/layout/config-check.ts:214 (hasValidValue)",
+   "severity": "low",
+   "scenario": "Wrap column in desktop and supply flat `cols: 3` and `columnWidth: 100` with `inner: new ColumnOptions()`, where the class initializes its own `cols = 2`. The desktop reads the nested bag and ignores both flat fields. The checker rejects the nested bag and then reports the two unused flat fields as mutually exclusive. Diagnostics should agree with the bag the strategy uses.",
+   "fix": [
+    "src/layout/inner-config.ts"
+   ],
+   "size": "function",
+   "cause": "the checker and the composite use different predicates for a nested options bag",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "Column reorders items that tie on both ordering criteria the README describes, instead of keeping their order",
+   "where": "src/layout/column.ts:167 (columnStrategy.layout)",
+   "severity": "low",
+   "scenario": "Pack a 300×300 square followed by a 40×80 item into a 600px-wide container with three fixed columns and `rotate: true`. The second item fits in the empty third column in either orientation and neither changes the tallest column. The README says ties stay upright, but the extra bottom-edge comparison turns it to 80×40. The strategy's own comment documents that extra comparison, so the public rotation rule needs to describe it.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "the public rotation rule omits the final comparison",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Resize hit padding can cover the entire title-band drag slot, leaving no part of the band to drag",
+   "where": "src/layout/desktop-controls.ts:178 (controlAffordances)",
+   "severity": "low",
+   "scenario": "A 40-pixel-wide desktop window has drag enabled, four controls at the end, and west and east resize handles with edgeSize 12. The controls take four of the five 3.2-pixel slots between the edges. The remaining title-band strip spans x=12 to x=15.2. With the default 4-pixel hit padding, the west resize handle catches pointer presses up to x=16. A press anywhere inside the title band therefore starts resizing or hits a button, leaving the window without a pointer drag target in its band.",
+   "fix": [
+    "src/layout/desktop/layout.ts",
+    "src/react/affordance-hit.ts",
+    "src/react/affordances.tsx"
+   ],
+   "size": "design",
+   "cause": "the drag slot accounts for visual edges only",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1642,
- "reviewAt": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+ "reviewAt": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
  "fixMoves": [
   {
    "run": 10,
@@ -1752,6 +1942,13 @@
    "after": 13,
    "from": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
    "to": "c370d59e14403b0ddf57b42aaed003189a138cb1",
+   "changed": true
+  },
+  {
+   "run": 149,
+   "after": 18,
+   "from": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+   "to": "a63e0ffd7c54ea2528570565ee9c2ff67928fe51",
    "changed": true
   }
  ],
@@ -1799,6 +1996,24 @@
    "after": 14,
    "from": "c370d59e14403b0ddf57b42aaed003189a138cb1",
    "to": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+   "changed": false
+  },
+  {
+   "id": "D56",
+   "run": null,
+   "verdict": "fixed",
+   "after": 18,
+   "from": "a63e0ffd7c54ea2528570565ee9c2ff67928fe51",
+   "to": "2663e9e5eb90fa9ea73e3a60fd50ea82c9ac7bf7",
+   "changed": false
+  },
+  {
+   "id": "D44",
+   "run": null,
+   "verdict": "fixed",
+   "after": 22,
+   "from": "2663e9e5eb90fa9ea73e3a60fd50ea82c9ac7bf7",
+   "to": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
    "changed": false
   }
  ]

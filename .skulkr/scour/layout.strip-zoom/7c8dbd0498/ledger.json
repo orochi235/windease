@@ -204,6 +204,39 @@
    "at": "2026-12-14T22:52:01.855Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.4761852,
+   "minutes": 3.617033333333333,
+   "at": "2026-12-15T01:54:28.375Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.489247,
+   "minutes": 2.95005,
+   "at": "2026-12-15T01:57:27.289Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.4893358,
+   "minutes": 3.1677000000000004,
+   "at": "2026-12-15T02:00:38.573Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -570,7 +603,10 @@
     15,
     16,
     17,
-    18
+    18,
+    19,
+    20,
+    21
    ],
    "sources": {
     "codex": [
@@ -588,7 +624,10 @@
      15,
      16,
      17,
-     18
+     18,
+     19,
+     20,
+     21
     ]
    }
   },
@@ -1499,7 +1538,10 @@
     14,
     15,
     16,
-    18
+    18,
+    19,
+    20,
+    21
    ],
    "sources": {
     "codex": [
@@ -1508,7 +1550,10 @@
      14,
      15,
      16,
-     18
+     18,
+     19,
+     20,
+     21
     ]
    },
    "fix": [
@@ -1788,11 +1833,13 @@
    "confidence": "sure",
    "firstOccasion": 16,
    "sightings": [
-    16
+    16,
+    21
    ],
    "sources": {
     "codex": [
-     16
+     16,
+     21
     ]
    }
   },
@@ -1827,12 +1874,18 @@
    "firstOccasion": 17,
    "sightings": [
     17,
-    18
+    18,
+    19,
+    20,
+    21
    ],
    "sources": {
     "codex": [
      17,
-     18
+     18,
+     19,
+     20,
+     21
     ]
    },
    "fix": [
@@ -1863,12 +1916,164 @@
    "fix": [
     "src/layout/warp.ts"
    ]
+  },
+  {
+   "id": "D69",
+   "claim": "Warping a zoomed strip drops the visibility filter that focus relies on",
+   "where": "src/layout/warp.ts:1078 (warp)",
+   "severity": "medium",
+   "scenario": "Register a warped strip with visible, focusable children A, B and C and zoom B. After the focused B is hidden, keep C visible but exclude it via maxItems: 1. The flat strip's shownChildren selects A, while the warped strategy supplies no visibility filter and focus succession can select withheld C instead.",
+   "size": "function",
+   "cause": "shownChildren omitted from the composed strategy",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21
+    ]
+   },
+   "fix": [
+    "src/layout/forward.ts"
+   ]
+  },
+  {
+   "id": "D70",
+   "claim": "Under tilt, a vertical drag on a desktop window's resize corner slides the window sideways",
+   "where": "src/layout/warp.ts:513 (tilt.invertAffordance)",
+   "severity": "medium",
+   "scenario": "In a 400×400 desktop at tilt: 1, take a window at (0,100) with size 100×100. Its shown southeast corner is near (133,167). Drag the southeast handle straight down with a stationary pointer x. Warp forwards zero horizontal delta, but lowering the near edge increases the scale and shifts the shown right edge left. The corner should follow the pointer on both axes.",
+   "size": "function",
+   "cause": "corner inverse handles x independently of the changing projection depth",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "Under swell, a strip divider falls behind the pointer during a drag that starts under the pointer",
+   "where": "src/layout/warp.ts:898 (invertEvent)",
+   "severity": "medium",
+   "scenario": "Start a horizontal drag at the center of an unstepped strip divider at x=100, with a hover-driven swell of gain 2 and reach 100. Move to x=120. The swell map fixes the cursor, so the divider must move to flat x=120 to stay under it. The previous pointer x=100 is inverted through the new field centered at x=120, giving about x=109.7, and strip receives only about 10.3px of movement. The divider ends up behind the pointer even though there is room to resize.",
+   "size": "function",
+   "cause": "both ends of the drag delta use the new pointer-dependent field",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20
+    ]
+   },
+   "fix": [
+    "src/layout/strip/drag/dispatch.ts"
+   ]
+  },
+  {
+   "id": "D72",
+   "claim": "A tilted seam can reach and pass its bury threshold without the bury arming",
+   "where": "src/layout/warp.ts:152 (mapResult)",
+   "severity": "medium",
+   "scenario": "Use a neighbor-resize strip with overshoot: 'hide', a 24px bury threshold and 60 flat pixels of travel to a pane's floor. Tilt the strip so its horizontal divider is drawn at half scale. One pointer move of 56px takes the divider to its floor after 30 drawn pixels and pushes it 26 drawn pixels beyond, so releasing should hide the pane. Warp maps the divider rect and inverts the resize event, but leaves the bury tracker to subtract 60 flat pixels from 56 drawn pixels. The tracker sees no overshoot, and releasing leaves the pane visible.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "design",
+   "cause": "warped gesture delta and remaining travel use different coordinate spaces",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Warping a custom strategy that has no config checking reports that strategy's valid options as unknown keys",
+   "where": "src/layout/warp.ts:983 (warp)",
+   "severity": "low",
+   "scenario": "Register a custom strategy which reads `columns` from its options and omits the optional `configSpec`. Its config is valid without diagnostics. Wrap it in `warp(custom, [bow(0.4)])` and the host warns that `columns` is unknown whenever it checks the same configured container, even though the wrapped layout still uses it.",
+   "size": "design",
+   "cause": "missing base spec treated as an exhaustive empty spec",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "Swell makes a stack's reserved header band overlap the stack's body",
+   "where": "src/layout/warp.ts:225 (mapResult)",
+   "severity": "medium",
+   "scenario": "Render a stack in a 200×200 container with a 40px top header and draw tabs using its reported band. Apply horizontal swell with gain 2, no lift, and pointer x=100. The header and body have the same center x, so both double in height about their separate y centers. The reported tab band becomes y=-20 to 60 while the active body starts at y=-40. The tab band is entirely inside the pane instead of occupying the reserved space beside it.",
+   "fix": [
+    "src/layout/stack.ts",
+    "src/layout/channel-rects.ts"
+   ],
+   "size": "design",
+   "cause": "independent transforms for a reserved band and the body beside it",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "Pulling a tilted window just above the desktop makes unproject send it thousands of pixels away",
+   "where": "src/layout/warp.ts:435 (unproject)",
+   "severity": "medium",
+   "scenario": "Use an unclamped desktop with a 200px-high viewport, tilt 2, and title dragging. With the pointer captured near the top edge of a window and about 80 layout pixels above its bottom, pull it up to screen y=-49 relative to the desktop. This is reachable with a desktop below a toolbar or other content. The inverse yields table y around -16,780, shrinking the window to almost nothing. At y=-50 the denominator reaches zero and the fallback abruptly returns screen y as a layout coordinate. Continued motion through this boundary should keep the window recoverable and avoid the discontinuous jump.",
+   "size": "function",
+   "cause": "singular inverse followed by identity fallback",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 2167,
- "reviewAt": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+ "reviewAt": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
  "fixMoves": [
   {
    "run": 9,
@@ -1910,6 +2115,13 @@
    "after": 16,
    "from": "c370d59e14403b0ddf57b42aaed003189a138cb1",
    "to": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+   "changed": true
+  },
+  {
+   "run": 143,
+   "after": 18,
+   "from": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+   "to": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
    "changed": true
   }
  ],
@@ -1966,6 +2178,15 @@
    "after": 18,
    "from": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
    "to": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+   "changed": false
+  },
+  {
+   "id": "D67",
+   "run": null,
+   "verdict": "fixed",
+   "after": 21,
+   "from": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
+   "to": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
    "changed": false
   }
  ]
