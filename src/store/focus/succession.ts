@@ -29,14 +29,14 @@ export function succeedFocusLeaving(
   if (focused !== root)
     trace('store', `focus successor: ${root} (${reason}) holds focused ${focused}`);
   c.focusDepartures.push({ departing: root, removeSlot });
-  let reopened = false;
+  let restorePrevious = false;
   try {
-    reopened = succeedFocus(c, focused, reason, root, removeSlot);
+    restorePrevious = succeedFocus(c, focused, reason, root, removeSlot);
   } finally {
     c.focusDepartures.pop();
   }
   if (
-    reopened &&
+    restorePrevious &&
     c.focusedId === null &&
     c.nodes.get(focused)?.focus &&
     !isDepartingFocus(c, focused)
