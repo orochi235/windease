@@ -149,6 +149,116 @@
    "at": "2026-12-14T23:38:29.855Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.4842955,
+   "minutes": 2.3679333333333332,
+   "at": "2026-12-15T06:02:37.058Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5578125,
+   "minutes": 4.336966666666666,
+   "at": "2026-12-15T06:07:03.105Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.4786645,
+   "minutes": 5.005233333333333,
+   "at": "2026-12-15T06:12:14.508Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.5375654000000001,
+   "minutes": 2.7554666666666665,
+   "at": "2026-12-15T06:15:00.499Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.4447451,
+   "minutes": 1.8889833333333332,
+   "at": "2026-12-15T06:16:54.221Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.5143255,
+   "minutes": 2.6037666666666666,
+   "at": "2026-12-15T06:19:30.630Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.6917747999999999,
+   "minutes": 3.92875,
+   "at": "2026-12-15T06:23:26.620Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.5296161,
+   "minutes": 2.63625,
+   "at": "2026-12-15T06:26:05.186Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.5170592,
+   "minutes": 2.6436166666666665,
+   "at": "2026-12-15T06:28:44.010Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.506733,
+   "minutes": 2.335166666666667,
+   "at": "2026-12-15T06:31:04.570Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
   }
  ],
  "defects": [
@@ -503,14 +613,19 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    6
+    6,
+    17
    ],
    "sources": {
     "codex": [
      4,
-     6
+     6,
+     17
     ]
-   }
+   },
+   "fix": [
+    "src/react/stories/Workspace.stories.tsx"
+   ]
   },
   {
    "id": "D16",
@@ -888,18 +1003,25 @@
    "where": "src/react/stories/TearOut.stories.tsx:146 (PanelStack)",
    "severity": "low",
    "scenario": "In a fresh story, drag Layers past Paths within the tab strip and hold before releasing. The stack has no explicit activeId, so the live preview chooses Channels as the first item in the tentative order and shows its body. The tab strip still marks Layers selected because its useStack call sees the studio layout and falls back to the committed child order. The selected tab should match the body shown during the preview.",
-   "size": "function",
+   "size": "design",
    "cause": "tab strip reads selection outside the stack layout scope",
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11
+    11,
+    15,
+    19
    ],
    "sources": {
     "codex": [
-     11
+     11,
+     15,
+     19
     ]
-   }
+   },
+   "fix": [
+    "src/react/stories/TearOut.stories.tsx"
+   ]
   },
   {
    "id": "D34",
@@ -957,12 +1079,494 @@
      13
     ]
    }
+  },
+  {
+   "id": "D37",
+   "claim": "The tear-out tab list has no accessible name",
+   "where": "src/react/stories/TearOut.stories.tsx:240 (PanelStackTabs)",
+   "severity": "low",
+   "scenario": "Navigate to the panel stack with a screen reader. The tab list exposes individual names such as Layers and Channels, but the list itself has no visible label association or accessible name to identify the group.",
+   "fix": [
+    "src/react/stories/TearOut.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "unlabeled tablist",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    19
+   ],
+   "sources": {
+    "codex": [
+     14,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "A torn-out palette has no keyboard action to dock it",
+   "where": "src/react/stories/TearOut.stories.tsx:274 (Palette)",
+   "severity": "medium",
+   "scenario": "Tear out Channels and then use the keyboard to put it back. The only docking control is a DragHandle rendered as a div with pointer listeners. It cannot be reached or activated with Tab and Enter, and the tab strip has no equivalent docking action.",
+   "fix": [
+    "src/react/stories/TearOut.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "docking offered only through a pointer grip",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    19
+   ],
+   "sources": {
+    "codex": [
+     14,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Keyboard navigation skips worktree panels",
+   "where": "src/react/stories/Workspace.stories.tsx:386 (WorktreeZones)",
+   "severity": "medium",
+   "scenario": "Open Worktree Zones, add a worktree, then Tab past its Remove button. Neither Editor nor Notes gets a tab stop. This story mounts no FocusProvider, starts with no focused node, and uses Container wrappers with tabIndex -1 and DragHandle divs for the panel content. A keyboard user cannot enter the panel area as they can in Roots in the Host's Layout.",
+   "fix": [
+    "src/react/stories/Workspace.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "missing focus and geometry providers",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    19
+   ],
+   "sources": {
+    "codex": [
+     14,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Removing a worktree sends keyboard focus back to the document",
+   "where": "src/react/stories/Workspace.stories.tsx:325 (WorktreeColumn)",
+   "severity": "low",
+   "scenario": "Add two worktrees, Tab to Remove worktree 1, and press Enter. The callback unregisters the column and React removes the focused button without focusing any surviving control. Focus falls back to the document instead of staying in the worktree controls.",
+   "fix": [
+    "src/react/stories/Workspace.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "no focus handoff when deleting the focused control",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "The coat-hook and shoe-horn silhouette ends above the declared ground line",
+   "where": "src/react/stories/board-art.ts:65 (MOTIFS.hook)",
+   "severity": "low",
+   "scenario": "Draw a generated Coat Hook or Shoe Horn card. Its motif ends at y = 80, leaving the bottom fifth of the motif box empty even though the art renderer anchors the box at y = 100 and the motif contract says the silhouette sits on that line.",
+   "fix": [
+    "src/react/stories/board-art.ts"
+   ],
+   "size": "line",
+   "cause": "path coordinates omit the ground offset",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    21
+   ],
+   "sources": {
+    "codex": [
+     14,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Rehoming worktrees squeezes the panels it keeps until their controls can no longer be used",
+   "where": "src/react/stories/Workspace.stories.tsx:279 (zoneNode)",
+   "severity": "low",
+   "scenario": "Leave Keep its panels checked and add and remove worktrees repeatedly. With 24 Notes panels plus Editor rehomed into main, the fixed-height row gives each panel under 7px after the 6px gaps, less than the 13px label font. Labels overlap the layout slots and panels become difficult to identify and drag. The preserved panels need usable space and vertical scrolling when they outgrow the column.",
+   "fix": [
+    "src/react/stories/Workspace.stories.tsx",
+    "src/react/stories/workspace.css"
+   ],
+   "size": "design",
+   "cause": "unbounded rehome into a fixed-height strip with no panel floor",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Tab key handling ignores modifier keys, so modified browser navigation shortcuts activate a tab and the browser navigation is cancelled",
+   "where": "src/react/stories/TearOut.stories.tsx:210 (PanelStackTabs)",
+   "severity": "low",
+   "scenario": "Focus Channels and press Ctrl+Home in a browser where that chord scrolls to the top of the document. The tab strip checks only event.key, prevents the default action, and selects Layers. Unmodified Home should select Layers while Ctrl+Home keeps its document navigation behavior.",
+   "fix": [
+    "src/react/stories/TearOut.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "navigation key handler ignores modifiers",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "Tearing out the tab that has keyboard focus loses keyboard focus",
+   "where": "src/react/stories/TearOut.stories.tsx:208 (PanelStackTabs)",
+   "severity": "low",
+   "scenario": "Focus Layers with Tab, then drag Layers out while its button has focus. The keyed button unmounts when the tab leaves the stack. The fallback selects Channels and changes its tabIndex, but no code transfers focus to it. Keyboard focus falls out of the widget instead of following the remaining active tab, so an immediate ArrowRight no longer reaches the tab strip.",
+   "size": "function",
+   "cause": "no focus handoff when a tab leaves",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    20
+   ],
+   "sources": {
+    "codex": [
+     16,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Flood story still says publication is staged when throttling is switched off",
+   "where": "src/react/stories/Throttling.stories.tsx:402 (FloodDemo)",
+   "severity": "low",
+   "scenario": "Leave the batch at 4, switch throttled off, and click Register 24 panels. The explanation says a small batch makes the published counter climb in visible steps, even though the passthrough store exposes all 24 synchronous registrations in one notification. The explanation should describe the active mode so the observed jump to 24 agrees with it.",
+   "size": "function",
+   "cause": "caption ignores the throttle control",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    21
+   ],
+   "sources": {
+    "codex": [
+     16,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Starting Bounce drops keyboard focus before a replay is possible",
+   "where": "src/react/stories/Throttling.stories.tsx:246 (BounceDemo)",
+   "severity": "low",
+   "scenario": "Tab to Bounce and press Enter. The render triggered by setRunning disables the focused button, so the browser drops focus. Once the final publication re-enables Bounce, pressing Enter again no longer invokes it. The same control should retain keyboard focus while its handler refuses additional activations during the run and dwell.",
+   "fix": [
+    "src/react/stories/Throttling.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "native disabled state on the focused control during an asynchronous operation",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Themed cards whose generated names contain nouns with existing motifs are not mapped to those motifs in NOUN_ART",
+   "where": "src/react/stories/board-art.ts:592 (NOUN_ART)",
+   "severity": "low",
+   "scenario": "The Under the Sink theme generates “The Unlabeled Bottle” and “Half A Bottle Of Something,” and the Damp theme generates “A Bucket Under The Leak.” These names all fall back to the generic sigil because the vocabulary contains Hot Water Bottle, Mop Bucket, and Trash Can but no standalone Bottle or Bucket. The renderer already has a bottle and a bucket motif, and the name lookup is supposed to choose the motif when the generated name carries the noun.",
+   "fix": [
+    "src/react/stories/board-art.ts"
+   ],
+   "size": "line",
+   "cause": "motif lookup covers specific compound nouns but misses the bare nouns generated by themed runs",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18,
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "A docking preview over the tab stack leaves a tab marked selected with no panel body shown for it",
+   "where": "src/react/stories/TearOut.stories.tsx:247 (PanelStackTabs)",
+   "severity": "medium",
+   "scenario": "Tear Layers out, then hold its chip over the stack before releasing. The stack previews the incoming Layers as its sole placed body because `show` is `dropped`. Container draws an empty preview box for that external node, while the tab strip only lists actual children and falls back to selecting a docked tab. Its hidden panel stub is omitted even though its real panel is also unplaced. The selected tab should retain a corresponding panel during the preview.",
+   "size": "design",
+   "cause": "selected-tab placeholders assume selection implies rendered chrome",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    20,
+    21,
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     18,
+     20,
+     21,
+     22,
+     23
+    ]
+   },
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/stories/TearOut.stories.tsx"
+   ]
+  },
+  {
+   "id": "D49",
+   "claim": "Bounce's caption still describes transitions being suppressed when throttling is switched off",
+   "where": "src/react/stories/Throttling.stories.tsx:230 (BounceDemo)",
+   "severity": "low",
+   "scenario": "Leave dwellMs at 150, turn throttled off, then click Bounce. The caption promises that just the final visible transition publishes, but the passthrough store publishes all three. The explanation of what the selected settings do should account for the throttled toggle.",
+   "size": "line",
+   "cause": "static caption ignores throttled mode",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    21
+   ],
+   "sources": {
+    "codex": [
+     18,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "A swipe that starts on a worktree panel cannot scroll the row to worktrees that are offscreen",
+   "where": "src/react/stories/Workspace.stories.tsx:105 (CHROME)",
+   "severity": "medium",
+   "scenario": "Add enough worktrees on a touchscreen to overflow the row. A horizontal swipe starting over a panel starts dragging the panel instead of scrolling because the full-size DragHandle claims touch movement. Users should be able to scroll the row from the panel area and still have a way to drag panels, such as a hold gesture.",
+   "size": "function",
+   "cause": "the drag grip fills the horizontally scrolling content and claims touch swipes",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    21
+   ],
+   "sources": {
+    "codex": [
+     18,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Keyboard users have no way to tear a tab out of the tab stack into a palette",
+   "where": "src/react/stories/TearOut.stories.tsx:274 (Palette)",
+   "severity": "medium",
+   "scenario": "Tab to Layers and use Enter or the arrow keys. The tab can be selected, but there is no keyboard action to float it. After a pointer user floats it and switches to the keyboard, the chip is a plain DragHandle div with no tab stop or keyboard action, so it cannot dock the palette.",
+   "size": "design",
+   "cause": "tear and dock are exposed only as pointer gestures",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Changing throttle controls that have no effect while throttling is off still resets the unthrottled demonstrations",
+   "where": "src/react/stories/Throttling.stories.tsx:303 (Bounce)",
+   "severity": "low",
+   "scenario": "Turn throttling off, run Bounce, then change dwellMs. The store builder ignores dwellMs in this mode, but the memo and Provider key still depend on it, so the visible panel and its log reset. ColdStartFlood has the same issue with notifyMs and the stagger controls after a flood, and TruthVsPublished with notifyMs or dwellMs during churn. Editing an inactive timing setting should preserve the passthrough run.",
+   "size": "function",
+   "cause": "inactive settings are included in store and subtree identity",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Sidebar readout shows its saved width while the sidebar actually fills the row",
+   "where": "src/react/stories/Workspace.stories.tsx:177 (Readout)",
+   "severity": "low",
+   "scenario": "In A Sized Root Left Alone, drag the sidebar to 250px and hide main. The sidebar fills the 800px row as described, while its readout still says `Sidebar w 250`. The readout should identify that width as saved or report that the sidebar is filling the row.",
+   "fix": [
+    "e2e/workspace.spec.ts",
+    "src/react/stories/Workspace.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "readout treats the saved size hint as the applied workspace size",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    22
+   ],
+   "sources": {
+    "codex": [
+     20,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "A right-to-left tab strip inserts dropped tabs at the opposite end",
+   "where": "src/react/stories/TearOut.stories.tsx:171 (PanelStack)",
+   "severity": "low",
+   "scenario": "Render the story under an Arabic or Hebrew host with `dir=\"rtl\"`. Flex lays the tab labels from right to left. Drag Paths just to the right of Layers, the visual start of the strip. Both remaining midpoints are left of the pointer, so the resolver returns index 2 and puts Paths at the visual end. Count slots in the direction of the rendered tab order.",
+   "size": "function",
+   "cause": "midpoint comparison hard-codes left-to-right order",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "The turnip motif draws its leaves disconnected from the root",
+   "where": "src/react/stories/board-art.ts:559 (MOTIFS.turnip)",
+   "severity": "low",
+   "scenario": "A generated Turnip Field land draws the stem down to y=44 and starts the root at y=46. No silhouette path bridges those coordinates, so a visible strip of background separates the leaves and stem from the vegetable. The stem should meet the root.",
+   "size": "line",
+   "cause": "stem and root paths stop short of one another",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "On narrow screens the tear-out controls start outside the initial viewport",
+   "where": "src/react/stories/TearOut.stories.tsx:332 (TearOut)",
+   "severity": "medium",
+   "scenario": "Open the story on a 390px-wide touch device. The story makes a 900px canvas area with the tab stack starting about 620px from the studio's left edge. The tab buttons are off-screen until the user pans the page horizontally, and the opening view offers no visible drag source. Fit the designed viewport to the story frame so both the source and target are available at ordinary mobile widths.",
+   "fix": [
+    "src/react/stories/TearOut.stories.tsx",
+    "src/react/stories/tear-out.css"
+   ],
+   "size": "function",
+   "cause": "fixed unscaled studio width",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "The flood wave guidance doesn't say that the parent record takes up one batch slot, so its wave count is wrong",
+   "where": "src/react/stories/Throttling.stories.tsx:400 (FloodDemo)",
+   "severity": "low",
+   "scenario": "Configure staggerBatch to 24 and register 24 panels. The first wave publishes 23 panels because the changed zone record consumes the remaining slot, so the final panel waits staggerMs. The story presents the control beside a count of 24 without explaining why a batch of 24 needs a second wave or why 25 is needed to show all 24 at once.",
+   "fix": [
+    "src/react/stories/Throttling.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "control guidance describes visible panels while the budget counts records",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1976,
- "reviewAt": "cc3ce475e5c15a1e8bd0fd6e09ad6417cb36e4b1",
+ "reviewAt": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
  "fixMoves": [
   {
    "run": 33,
@@ -977,6 +1581,13 @@
    "from": "2e21e96b796c43a990ca4a87ac3ca34bb7f1a244",
    "to": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
    "changed": true
+  },
+  {
+   "run": 154,
+   "after": 13,
+   "from": "cc3ce475e5c15a1e8bd0fd6e09ad6417cb36e4b1",
+   "to": "15dc0c9f9a8887f1b26db839cfeea921a2e67eb8",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -987,6 +1598,15 @@
    "after": 8,
    "from": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
    "to": "cc3ce475e5c15a1e8bd0fd6e09ad6417cb36e4b1",
+   "changed": false
+  },
+  {
+   "id": "D27",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "15dc0c9f9a8887f1b26db839cfeea921a2e67eb8",
+   "to": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
    "changed": false
   }
  ]

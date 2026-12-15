@@ -4,7 +4,7 @@ Repeated blind reviews of the area `react.workspace-focus` (8 files, 1161 lines)
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
+finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
 Not stopped yet. The next defect should cost about $0.16. `skulkr scour report react.workspace-focus` rewrites this file from the ledger.
 
 ## Yield by occasion
@@ -41,7 +41,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         2 |       10 |       12.3 |    2.3 |    18.4% |       – |
 | all sources | Chao2     |        18 |       73 |       18.0 |   48.7 |    23.7% |       – |
 
 ## Defects
