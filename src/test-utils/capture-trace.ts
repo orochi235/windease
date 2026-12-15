@@ -1,10 +1,5 @@
 import { onTestFinished } from 'vitest';
-import {
-  configureTrace,
-  saveTraceConfiguration,
-  setTraceSink,
-  type TraceCategory,
-} from '../trace.js';
+import { saveTraceSink, setTraceSink, type TraceCategory } from '../trace.js';
 
 export interface TraceCapture {
   /** Rendered trace lines, in emission order: `"[windease:cat] message"`,
@@ -44,8 +39,7 @@ function refreshCapture(): void {
       active.lines.push(
         data === undefined ? `${tag} ${message}` : `${tag} ${message} ${renderData(data)}`,
       );
-    });
-    configureTrace(active.categories);
+    }, active.categories);
   } else {
     restore?.();
     restore = undefined;
@@ -63,7 +57,7 @@ export function captureTrace(...categories: TraceCategory[]): TraceCapture {
     refreshCapture();
   };
   onTestFinished(stop);
-  restore ??= saveTraceConfiguration();
+  restore ??= saveTraceSink();
   captures.push(capture);
   refreshCapture();
 

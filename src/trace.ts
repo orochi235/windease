@@ -25,19 +25,19 @@ export const TRACE_CATEGORIES = [
 export type TraceCategory = (typeof TRACE_CATEGORIES)[number];
 
 let enabled: Set<TraceCategory> = new Set();
-let traceSink: ((tag: string, message: string, data?: unknown) => void) | undefined;
 
-/** Internal test capture, independent of the application's console output. */
-export function setTraceSink(sink?: typeof traceSink): void {
-  traceSink = sink;
+type TraceSink = (tag: string, message: string, data?: unknown) => void;
+let traceSink: { write: TraceSink; filter: ReadonlySet<TraceCategory> | undefined } | undefined;
+
+/** Internal test capture with an optional filter independent of runtime tracing. */
+export function setTraceSink(sink?: TraceSink, categories?: readonly TraceCategory[]): void {
+  traceSink = sink ? { write: sink, filter: categories && new Set(categories) } : undefined;
 }
 
-/** @internal Save the exact filter and sink while a test captures trace output. */
-export function saveTraceConfiguration(): () => void {
-  const categories = enabled;
+/** @internal Save the current sink without rolling back runtime configuration. */
+export function saveTraceSink(): () => void {
   const sink = traceSink;
   return () => {
-    enabled = categories;
     traceSink = sink;
   };
 }
@@ -78,10 +78,11 @@ export function configureTrace(spec: string | readonly TraceCategory[] | '*' | n
  * expensive trace payload; the `trace` call itself is already cheap when off.
  */
 export function isTraceEnabled(category: TraceCategory): boolean {
+  const filter = traceSink?.filter ?? enabled;
   return (
-    enabled.has(category) ||
-    (category === 'container' && enabled.has('zone')) ||
-    (category === 'zone' && enabled.has('container'))
+    filter.has(category) ||
+    (category === 'container' && filter.has('zone')) ||
+    (category === 'zone' && filter.has('container'))
   );
 }
 
@@ -96,7 +97,7 @@ export function trace(category: TraceCategory, message: string, data?: unknown):
   if (!isTraceEnabled(category)) return;
   const tag = `[windease:${category}]`;
   if (traceSink) {
-    traceSink(tag, message, data);
+    traceSink.write(tag, message, data);
     return;
   }
   // Use console.log (not console.debug) so traces show at the default

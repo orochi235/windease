@@ -170,6 +170,8 @@ section below.
 - Split docks size a new tab wrapper from the pane's restored docked hints.
 - Floating and docking recheck current container state and use measured items
   when seeding placement. Docking carries a newer explicit resize with the pane.
+- A float completes when its observers add locks during that move. Docking
+  clears saved positions even when the source is arrange-locked.
 
 - Desktop windows sit above the icon layer's resize handles. Window
   `rect.z` starts at 2 or higher when the desktop passes through icon handles.

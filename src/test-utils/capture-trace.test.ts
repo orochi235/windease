@@ -15,6 +15,26 @@ describe('captureTrace', () => {
     expect(cap.lines[0]).toBe('[windease:layout] grid: 2 items {"unplaced":1}');
   });
 
+  it('keeps its filter when code changes the runtime trace configuration', () => {
+    configureTrace('history');
+    try {
+      const cap = captureTrace('store');
+      trace('store', 'before');
+      configureTrace('layout');
+      expect(isTraceEnabled('store')).toBe(true);
+      expect(isTraceEnabled('layout')).toBe(false);
+      trace('layout', 'runtime only');
+      trace('store', 'after');
+      expect(cap.lines).toEqual(['[windease:store] before', '[windease:store] after']);
+
+      cap.stop();
+      expect(isTraceEnabled('store')).toBe(false);
+      expect(isTraceEnabled('layout')).toBe(true);
+    } finally {
+      configureTrace(null);
+    }
+  });
+
   it('ignores categories it was not asked for', () => {
     const cap = captureTrace('throttle');
     trace('layout', 'grid: 2 items');
