@@ -13,7 +13,11 @@ import {
 } from '../index.js';
 import { Container } from './Container.js';
 import { FocusProvider } from './focus/FocusProvider.js';
-import { GeometryProvider } from './focus/useGeometrySource.js';
+import {
+  GeometryProvider,
+  type GeometryRegistry,
+  useGeometryRegistry,
+} from './focus/useGeometrySource.js';
 import { Provider } from './Provider.js';
 import { Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -721,6 +725,58 @@ describe('<Workspace>', () => {
     rerender(tree);
     act(() => store.flushNow());
     expect(store.getNode(SIDE)?.hints).toEqual({ minSize: { w: 120, h: 0 }, size: { w: 208 } });
+  });
+
+  it('clears the focus geometry of mounted roots while a different root is zoomed', async () => {
+    const store = build();
+    const other = asNodeId('alternate');
+    store.registerNode(
+      createNode({ id: other, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(other);
+    const roots = [SIDE, MAIN, other];
+    const panes = roots.map((root) => asNodeId(`${root}-pane`));
+    for (const [index, parentId] of roots.entries()) {
+      store.registerNode(createNode({ id: panes[index]!, parentId, focus: true }));
+      store.showNode(panes[index]!);
+    }
+    let registry: GeometryRegistry | null = null;
+    function Probe() {
+      registry = useGeometryRegistry();
+      return null;
+    }
+    const view = (zoom: NodeId | null) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <GeometryProvider>
+            <Workspace zoom={zoom}>
+              {roots.map((root) => (
+                <WorkspaceRoot key={root} id={root}>
+                  <Container parentId={root} viewport={{ w: 200, h: 120 }} chrome={() => null} />
+                </WorkspaceRoot>
+              ))}
+            </Workspace>
+            <Probe />
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    stubRects();
+    const { rerender, container } = render(view(null));
+    const renderedMain = container.querySelector('[data-node-container="main"]');
+    for (const id of [...roots, ...panes]) expect(registry!.rects.has(id)).toBe(true);
+
+    rerender(view(SIDE));
+    await act(async () => registry!.refreshFlowGeometry());
+    expect(container.querySelector('[data-node-container="main"]')).toBe(renderedMain);
+    expect(store.getNodeTruth(MAIN)?.lifecycle.state).toBe('visible');
+    expect(registry!.rects.has(panes[0]!)).toBe(true);
+    for (const id of [MAIN, other, panes[1]!, panes[2]!])
+      expect(registry!.rects.has(id)).toBe(false);
+    expect(registry!.unplaced.has(MAIN)).toBe(false);
+
+    rerender(view(null));
+    for (const id of [...roots, ...panes]) expect(registry!.rects.has(id)).toBe(true);
   });
 
   it('lays a zoomed root over the rest and draws no seams', () => {

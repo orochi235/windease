@@ -382,7 +382,7 @@ export function PresetShell({
       parentId={parentId}
       previewSource={isPreviewSource}
       hidden={concealed && !measureUnplaced}
-      measureUnplaced={measureUnplaced}
+      measureUnplaced={measureUnplaced ? (measure?.widthByContent ? 'width' : 'height') : undefined}
     >
       {shell}
     </AbsoluteWrapper>

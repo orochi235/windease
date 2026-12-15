@@ -1,10 +1,11 @@
-import { act, render } from '@testing-library/react';
-import { type ReactNode, useRef } from 'react';
+import { act, fireEvent, render } from '@testing-library/react';
+import { type ReactNode, useRef, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import {
   asNodeId,
   createNode,
   type GeometrySource,
+  gridStrategy,
   type NodeId,
   Store,
   stripStrategy,
@@ -105,6 +106,62 @@ function mount(store = makeStore(), strategy = stripStrategy) {
 }
 
 describe('useGeometrySource', () => {
+  it('keeps the owning root renderer’s placement status after another renderer commits', () => {
+    const store = makeStore();
+    const root = asNodeId('z');
+    const child = asNodeId('b');
+    store.setStrategy(root, 'grid');
+    store.updateContainerConfig(root, {
+      cols: 1,
+      cell: { w: 60, h: 40 },
+      overflowMode: 'unplaced',
+    });
+    let geometry: GeometrySource | undefined;
+    function Narrow() {
+      const [revision, update] = useState(0);
+      return (
+        <>
+          <button type="button" onClick={() => update(revision + 1)}>
+            Refresh narrow
+          </button>
+          <Container
+            parentId={root}
+            chrome={() => null}
+            viewport={{ w: 60, h: 40 }}
+            className={`narrow-${revision}`}
+          />
+        </>
+      );
+    }
+    const { getByRole, container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ grid: gridStrategy as never }}>
+          <GeometryProvider>
+            <Narrow />
+            <Container
+              parentId={root}
+              chrome={() => null}
+              viewport={{ w: 120, h: 120 }}
+              className="wide"
+            />
+            <Probe
+              onSource={(source) => {
+                geometry = source;
+              }}
+            />
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    expect(container.querySelector('.narrow-0 [data-node="b"]')).toBeNull();
+    expect(container.querySelector('.wide [data-node="b"]')).not.toBeNull();
+    expect(geometry!.isPlaced?.(child)).toBe(true);
+    fireEvent.click(getByRole('button', { name: 'Refresh narrow' }));
+    expect(container.querySelector('.narrow-1')).not.toBeNull();
+    expect(geometry!.rectOf(child)).not.toBeNull();
+    expect(geometry!.isPlaced?.(child)).toBe(true);
+  });
+
   it('moves flow children with a scroller inside a placed parent', () => {
     const store = makeStore();
     const parent = asNodeId('z');

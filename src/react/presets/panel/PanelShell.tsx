@@ -94,6 +94,7 @@ export function PanelShell(props: PanelShellProps) {
   const layoutInfo: LayoutInfo = {
     placements: layout.placements,
     unplaced: layout.unplaced,
+    viewport: layout.viewport,
     settleMs,
     registerPlacementControl: layout.registerPlacementControl,
     mode: layout.mode,
@@ -108,7 +109,6 @@ export function PanelShell(props: PanelShellProps) {
   if (layout.sticky) {
     layoutInfo.sticky = layout.sticky;
     layoutInfo.scroll = layoutScroll;
-    layoutInfo.viewport = layout.viewport;
   }
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
 

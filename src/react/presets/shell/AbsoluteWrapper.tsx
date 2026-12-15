@@ -1,9 +1,9 @@
-import type { CSSProperties, ReactNode } from 'react';
-import type { NodeId } from '../../../index.js';
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef } from 'react';
+import type { NodeId, PlacedRect } from '../../../index.js';
 import { stuckRect } from '../../../index.js';
 import { buryArmed } from '../../affordance-hit.js';
 import { useReorderSources } from '../../dnd/useReorderSources.js';
-import { type Rect, useLayoutContext } from '../../LayoutContext.js';
+import { useLayoutContext } from '../../LayoutContext.js';
 import { placedPaneStyle, settleTransition } from '../../useContainerLayout.js';
 
 /** Absolute-positioned box that places its child at the strategy-computed
@@ -27,7 +27,7 @@ export function AbsoluteWrapper({
   armed,
   children,
 }: {
-  rect?: Rect | undefined;
+  rect?: PlacedRect | undefined;
   /** The node this box places, for looking up a sticky inset. */
   selfId: NodeId;
   parentId?: NodeId | undefined;
@@ -43,8 +43,8 @@ export function AbsoluteWrapper({
   previewSource?: boolean | undefined;
   /** Hidden or withheld by the strategy: kept mounted, not displayed. */
   hidden?: boolean | undefined;
-  /** Give an unplaced content-sized pane a measurable, noninteractive box. */
-  measureUnplaced?: boolean | undefined;
+  /** Which sizing axis determines the offscreen probe box's width. */
+  measureUnplaced?: 'width' | 'height' | undefined;
   name?: string | undefined;
   tabIndex?: number | undefined;
   clickRaise?: (() => void) | undefined;
@@ -52,6 +52,11 @@ export function AbsoluteWrapper({
   children: ReactNode;
 }) {
   const { settleMs, sticky, scroll, viewport } = useLayoutContext();
+  const lastWidth = useRef<{ parent: NodeId | undefined; width: number } | undefined>(undefined);
+  const placedWidth = placed?.turn?.w ?? placed?.w;
+  useLayoutEffect(() => {
+    if (placedWidth !== undefined) lastWidth.current = { parent: parentId, width: placedWidth };
+  }, [parentId, placedWidth]);
   // Only an imperative child's box is its chrome; a preset's shell is its own source.
   const reorderSource = useReorderSources(nodeId !== undefined ? parentId : undefined)(selfId);
   const stick = sticky?.get(selfId);
@@ -61,11 +66,16 @@ export function AbsoluteWrapper({
   // loaded the stylesheet.
   if (hidden) return <div style={{ display: 'none' }}>{children}</div>;
   if (!rect && measureUnplaced) {
+    const prior = lastWidth.current;
+    const width =
+      measureUnplaced === 'width'
+        ? 'auto'
+        : ((prior?.parent === parentId ? prior?.width : undefined) ?? viewport?.w);
     return (
       <div
         inert
         aria-hidden="true"
-        style={{ position: 'absolute', left: -100000, top: 0, visibility: 'hidden' }}
+        style={{ position: 'absolute', left: -100000, top: 0, width, visibility: 'hidden' }}
       >
         {children}
       </div>

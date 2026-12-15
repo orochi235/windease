@@ -15,6 +15,7 @@ export interface LayoutInfo {
    *  strategy emitted some. */
   sticky?: ReadonlyMap<NodeId, StickyInset>;
   scroll?: { x: number; y: number };
+  /** The viewport used by the strategy, also used to size unplaced measurement probes. */
   viewport?: Size | null;
   /** Children a strategy ran and deliberately withheld. Empty whenever no
    *  strategy ran — flow mode, and a zone whose strategy isn't registered —
