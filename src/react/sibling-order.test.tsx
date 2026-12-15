@@ -2,7 +2,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { memo, Suspense, startTransition, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type ChildSort, defaultChildSort } from '../child-sort.js';
+import { type ChildSort, defaultChildSort, preserveStoreOrder } from '../child-sort.js';
 import { asNodeId, createNode, Store } from '../index.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
@@ -223,6 +223,110 @@ describe('sibling order reconciliation', () => {
     expect(store.getNodeTruth(z)?.container?.childOrder).toEqual([b, a]);
     expect(paneA.style.order).toBe('1');
     expect(paneB.style.order).toBe('0');
+  });
+
+  it('keeps raised flow slots through removals, ID reuse, and JSX additions', async () => {
+    const store = new Store();
+    const [z, a, b, c, d] = [
+      asNodeId('z'),
+      asNodeId('a'),
+      asNodeId('b'),
+      asNodeId('c'),
+      asNodeId('d'),
+    ];
+    const tree = (includeD: boolean) => (
+      <Provider store={store}>
+        <Zone
+          id={z}
+          strategyId="grid"
+          hints={{ render: 'flow' }}
+          config={{ raise: 'focus' }}
+          sort={preserveStoreOrder}
+          renderImperative={(node) => node.id}
+          style={{ display: 'flex' }}
+        >
+          <Panel id={a} key={a} />
+          <Panel id={c} key={c} />
+          {includeD && <Panel id={d} key={d} />}
+        </Zone>
+      </Provider>
+    );
+    const { container, rerender } = render(tree(false));
+    const slot = (id: string) =>
+      container.querySelector<HTMLElement>(`[data-node="${id}"]`)?.style.order;
+    const addB = () => {
+      store.registerNode(createNode({ id: b, parentId: z, kind: 'panel', focus: true }));
+      store.showNode(b);
+    };
+    await act(async () => addB());
+    await act(async () => store.setChildOrder(z, [a, b, c]));
+    expect([slot(a), slot(b), slot(c)]).toEqual(['0', '1', '2']);
+    await act(async () => store.focusNode(a));
+    expect(store.getContainerView(z)?.childOrder).toEqual([b, c, a]);
+    expect([slot(a), slot(b), slot(c)]).toEqual(['0', '1', '2']);
+    await act(async () => {
+      store.unregisterNode(b);
+      addB();
+    });
+    expect([slot(a), slot(c), slot(b)]).toEqual(['0', '1', '2']);
+    rerender(tree(true));
+    expect([slot(a), slot(c), slot(b), slot(d)]).toEqual(['0', '1', '2', '3']);
+
+    await act(async () => store.setChildOrder(z, [a, d, b, c]));
+    expect([slot(a), slot(d), slot(b), slot(c)]).toEqual(['0', '1', '2', '3']);
+  });
+
+  it('renders plain flow imperative children in the Store order', async () => {
+    const store = new Store();
+    const [z, a, b] = [asNodeId('z'), asNodeId('a'), asNodeId('b')];
+    const { container } = render(
+      <Provider store={store}>
+        <Zone
+          id={z}
+          hints={{ render: 'flow' }}
+          style={{ display: 'flex' }}
+          renderImperative={(node) => node.id}
+        />
+      </Provider>,
+    );
+    const order = () =>
+      [...container.querySelectorAll('[data-node="z"] [data-node]')].map((element) =>
+        element.getAttribute('data-node'),
+      );
+    await act(async () => {
+      for (const id of [a, b]) {
+        store.registerNode(createNode({ id, parentId: z, kind: 'panel', focus: true }));
+        store.showNode(id);
+      }
+    });
+    expect(order()).toEqual([a, b]);
+    await act(async () => store.reorderInParent(b, 0));
+    expect(order()).toEqual([b, a]);
+  });
+
+  it('reruns a stable sort when an imperative child arrives or a JSX child is pinned', async () => {
+    const store = new Store();
+    const [z, a, b, inbox] = [asNodeId('z'), asNodeId('a'), asNodeId('b'), asNodeId('inbox')];
+    const sort = vi.fn<ChildSort>((observed, current) => {
+      const declared = observed.map((entry) => entry.id);
+      return current.includes(inbox) ? [inbox, ...declared] : declared;
+    });
+    render(
+      <Provider store={store}>
+        <Zone id={z} strategyId="grid" sort={sort}>
+          <Panel id={a} />
+          <Panel id={b} />
+        </Zone>
+      </Provider>,
+    );
+    await act(async () => {
+      store.registerNode(createNode({ id: inbox, parentId: z, kind: 'panel', focus: true }));
+      store.showNode(inbox);
+    });
+    expect(store.getContainerView(z)?.childOrder).toEqual([inbox, a, b]);
+    await act(async () => store.setPinned(a, 1));
+    expect(sort.mock.lastCall?.[0].map((entry) => entry.id)).toEqual([b]);
+    expect(store.getContainerView(z)?.childOrder).toEqual([inbox, a, b]);
   });
 
   it('mixed JSX + imperative children: JSX first (sorted by order), imperative tail in store order', () => {

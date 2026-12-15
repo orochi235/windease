@@ -449,22 +449,26 @@ describe('declarative presets', () => {
           >
             {promoted && (
               <Zone id={zone} strategyId="grid">
-                <Panel id={child} />
+                <Panel id={child}>
+                  <input aria-label="Waiting pane" />
+                </Panel>
               </Zone>
             )}
           </Panel>
         </Zone>
       </Provider>
     );
-    const { rerender } = render(tree(false, true));
+    const { rerender, queryByRole, getByRole } = render(tree(false, true));
     rerender(tree(true, true));
     expect(store.getNodeTruth(zone)).toBeUndefined();
     expect(store.getNodeTruth(child)).toBeUndefined();
+    expect(queryByRole('textbox', { name: 'Waiting pane' })).toBeNull();
 
     rerender(tree(true, false));
 
     expect(store.getNodeTruth(zone)?.membership?.parentId).toBe(tray);
     expect(store.getNodeTruth(child)?.membership?.parentId).toBe(zone);
+    expect(getByRole('textbox', { name: 'Waiting pane' })).toBeTruthy();
   });
 
   it('demotes a Panel after its declared children unmount', () => {

@@ -1,7 +1,11 @@
 import { useCallback, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 import { readRaiseConfig, readReorderConfig } from '../../container-config.js';
 import type { Node, NodeId, PlacementCommit } from '../../index.js';
-import { previousOrderOfReorder, reorderWasRaise } from '../../store/events.js';
+import {
+  explicitOrderOfReorder,
+  previousOrderOfReorder,
+  reorderWasRaise,
+} from '../../store/events.js';
 import { useNodeSelector } from '../hooks.js';
 import { type LayoutInfo, useLayoutContext } from '../LayoutContext.js';
 import { type ChildRegistryAPI, useParentId } from '../ParentContext.js';
@@ -60,6 +64,13 @@ export function usePresetFlowLayout(
     if (!isFlow || !raises) return;
     const offReorder = store.events.on('node.reordered', (event) => {
       if (event.parentId !== id) return;
+      const explicit = explicitOrderOfReorder(event);
+      if (explicit) {
+        if (store.getNodeTruth(id)?.container?.childOrder === explicit) {
+          held.current = { parent: id, order: explicit };
+        }
+        return;
+      }
       if (reorderWasRaise(event)) {
         const previous = previousOrderOfReorder(event);
         if (previous && held.current === null) held.current = { parent: id, order: previous };
@@ -93,9 +104,15 @@ export function usePresetFlowLayout(
       }
       held.current = { parent: id, order: visual };
     });
+    const offUnregister = store.events.on('node.unregistered', ({ id: child }) => {
+      if (held.current?.order.includes(child)) {
+        held.current = { parent: id, order: held.current.order.filter((id) => id !== child) };
+      }
+    });
     return () => {
       offReorder();
       offMove();
+      offUnregister();
       held.current = null;
     };
   }, [store, id, isFlow, raises]);

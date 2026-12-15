@@ -93,7 +93,7 @@ export function PresetShell({
   }, [id, isFlowContainer, allowsSiblingReorder, geometryRegistry]);
   useDropIntentTarget(id, wrapperRef, {
     enabled: acceptsDrops === true && ownContainer !== undefined,
-    ...(ownAxis === 'x' || ownAxis === 'y' ? { axis: ownAxis } : {}),
+    ...(drop?.hostsLayout && (ownAxis === 'x' || ownAxis === 'y') ? { axis: ownAxis } : {}),
     ...(drop?.hostsLayout && ownContainer?.strategyId
       ? { strategyId: ownContainer.strategyId }
       : {}),
@@ -157,7 +157,6 @@ export function PresetShell({
     if (lifecycle !== undefined || store.getNodeTruth(id)) wasRegistered.current = true;
   }, [id, lifecycle, store]);
   const removed = wasRegistered.current && lifecycle === undefined && !store.getNodeTruth(id);
-  const hidden = removed || lifecycle === 'hidden' || lifecycle === 'destroyed';
   const isPreviewSource = parentLayout.previewSourceId === id;
   const armedByParent = useContext(BuryArmContext);
   const publishedParentId = useNodeSelector(id, (node) => node.membership?.parentId ?? null);
@@ -171,6 +170,13 @@ export function PresetShell({
         ? node.membership?.parentId
         : (initialParentId ?? contextParent ?? undefined)
       : (publishedParentId ?? undefined);
+  const parentHostsChildren = useNodeSelector(
+    parentId ?? id,
+    (parent) => parent.container !== undefined,
+  );
+  const waitingForParent =
+    parentId !== undefined && lifecycle === undefined && !node && parentHostsChildren === false;
+  const hidden = waitingForParent || removed || lifecycle === 'hidden' || lifecycle === 'destroyed';
   const reorderSource = useReorderSources(parentId)(id);
   const holdRef = grip ? undefined : reorderSource.ref;
   const bindWrapper = useCallback(
@@ -189,9 +195,12 @@ export function PresetShell({
   const onClick = clickRaiseHandler(store, parentId, id);
 
   // After children render and self-report, reconcile sibling order.
-  const appliedSort = useRef<{ parentId: NodeId; sort: ChildSort; children: ChildEntry[] } | null>(
-    null,
-  );
+  const appliedSort = useRef<{
+    parentId: NodeId;
+    sort: ChildSort;
+    children: ChildEntry[];
+    membershipPins: ReadonlyMap<NodeId, number | null>;
+  } | null>(null);
   useLayoutEffect(() => {
     const view = store.getContainerView(id);
     if (!view) {
@@ -211,24 +220,29 @@ export function PresetShell({
     // A pending declaration is retried after an arrange lock is removed.
     if (sort) {
       const prior = appliedSort.current;
+      const membershipPins = new Map(
+        view.childOrder.map((child) => [child, store.getPinnedIndex(child)]),
+      );
       if (
         prior?.parentId === id &&
         prior.sort === sort &&
         prior.children.length === observed.length &&
+        prior.membershipPins.size === membershipPins.size &&
+        [...membershipPins].every(([child, pin]) => prior.membershipPins.get(child) === pin) &&
         prior.children.every(
           (child, i) => child.id === observed[i]?.id && Object.is(child.order, observed[i]?.order),
         )
       )
         return;
       if (!store.isLocked(id, 'arrange')) {
-        appliedSort.current = { parentId: id, sort, children: observed };
+        appliedSort.current = { parentId: id, sort, children: observed, membershipPins };
       }
     } else appliedSort.current = null;
     // A container whose children the user reorders or raises owns their
     // arrangement, so declared JSX order would revert it on the next render.
     const effectiveSort = sort ?? (userArranged ? preserveStoreOrder : undefined);
     reconcileChildOrder(store, id, observed, effectiveSort ? { sort: effectiveSort } : undefined);
-    if (sort && !store.isLocked(id, 'arrange')) {
+    if (sort && sort !== preserveStoreOrder && !store.isLocked(id, 'arrange')) {
       const order = store.getNodeTruth(id)?.container?.childOrder;
       if (order) updateDeclaredFlowOrder?.(order);
     }

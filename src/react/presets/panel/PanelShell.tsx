@@ -1,5 +1,5 @@
-import { type CSSProperties, useCallback, useRef, useState } from 'react';
-import type { Node, NodeId } from '../../../index.js';
+import { type CSSProperties, useRef, useState } from 'react';
+import type { NodeId } from '../../../index.js';
 import { toLayoutScroll } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
 import { useDragHandle } from '../../dnd/useDragHandle.js';
@@ -50,7 +50,6 @@ export function PanelShell(props: PanelShellProps) {
   const grip = useDragHandle(props.id, { enabled: props.draggable === true });
   const measuresOwnBox = props.scrollRef === undefined;
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');
-  const declaredChild = useCallback((node: Node) => hasJSXOwner(store, node), [store]);
   const renderImperative = props.renderImperative;
   const { layout, readBaseLayout, permitsBuryCommit, permitsReveal } = useDropContainerLayout(
     props.id,
@@ -60,11 +59,12 @@ export function PanelShell(props: PanelShellProps) {
     undefined,
     hostsLayout,
     ref,
-    renderImperative ? undefined : declaredChild,
   );
   const children = useChildren(props.id);
   const imperative = new Set(
-    renderImperative ? children.filter((node) => !declaredChild(node)).map(({ id }) => id) : [],
+    renderImperative
+      ? children.filter((node) => !hasJSXOwner(store, node)).map(({ id }) => id)
+      : [],
   );
   const geometry = renderedPresetLayout(layout, childrenRegistry, imperative);
   const undrawn = children
@@ -78,7 +78,7 @@ export function PanelShell(props: PanelShellProps) {
     props.id,
     ref,
     undrawn.length
-      ? { ...geometry, unplaced: [...new Set([...layout.unplaced, ...undrawn])] }
+      ? { ...geometry, unplaced: [...new Set([...geometry.unplaced, ...undrawn])] }
       : geometry,
     props.scrollRef,
     hostsLayout,
