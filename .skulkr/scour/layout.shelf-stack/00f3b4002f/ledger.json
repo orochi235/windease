@@ -134,7 +134,21 @@
    "sightings": [
     1,
     2,
-    3,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/layout/seam-bury.ts",
+    "src/container-host/placement.ts",
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "late": [
     4,
     5,
     6,
@@ -142,25 +156,6 @@
     8,
     9,
     10
-   ],
-   "sources": {
-    "codex": [
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     7,
-     8,
-     9,
-     10
-    ]
-   },
-   "fix": [
-    "src/layout/seam-bury.ts",
-    "src/container-host/placement.ts",
-    "src/react/AffordanceHandle.tsx"
    ]
   },
   {
@@ -325,27 +320,23 @@
    "sightings": [
     1,
     2,
-    3,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "late": [
     4,
     6,
     7,
     8,
     9,
     10
-   ],
-   "sources": {
-    "codex": [
-     1,
-     2,
-     3,
-     4,
-     6,
-     7,
-     8,
-     9,
-     10
-    ]
-   }
+   ]
   },
   {
    "id": "D9",
@@ -360,23 +351,23 @@
    "sightings": [
     1,
     2,
-    3,
-    4,
-    6
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     4,
-     6
+     3
     ]
    },
    "fix": [
     "src/container-host.ts",
     "src/react/AffordanceHandle.tsx",
     "src/container-host/placement.ts"
+   ],
+   "late": [
+    4,
+    6
    ]
   },
   {
@@ -462,16 +453,17 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    5,
-    6
+    5
    ],
    "sources": {
     "codex": [
      4,
-     5,
-     6
+     5
     ]
-   }
+   },
+   "late": [
+    6
+   ]
   },
   {
    "id": "D14",
@@ -681,7 +673,7 @@
  "target": 1600,
  "parent": "layout",
  "lines": 768,
- "reviewAt": "e3a8c2d4fe6197ce3222cabc05d7034f44783120",
+ "reviewAt": "90031be13f822965ef624037b1d6115fbb6f8970",
  "fixMoves": [
   {
    "run": 31,
@@ -710,6 +702,13 @@
    "from": "540c54587254d24119d859a29f56ef001d90326e",
    "to": "ed5c61ec1bf2593fe154574eb3e4d1a35e20e7b2",
    "changed": false
+  },
+  {
+   "run": 183,
+   "after": 10,
+   "from": "e3a8c2d4fe6197ce3222cabc05d7034f44783120",
+   "to": "90031be13f822965ef624037b1d6115fbb6f8970",
+   "changed": true
   }
  ],
  "spotFixes": [

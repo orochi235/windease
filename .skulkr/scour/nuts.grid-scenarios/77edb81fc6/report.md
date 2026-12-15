@@ -5,7 +5,7 @@ Repeated blind reviews of the area `nuts.grid-scenarios` (12 files, 1222 lines) 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Stopped: D28 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.29. `skulkr scour report nuts.grid-scenarios` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.29. `skulkr scour report nuts.grid-scenarios` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -39,7 +39,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         7 |       16 |       24.7 |    8.7 |    27.0% |       – |
 | all sources | Chao2     |        19 |       43 |       16.0 |   15.8 |    23.1% |       – |
 
 ## Defects

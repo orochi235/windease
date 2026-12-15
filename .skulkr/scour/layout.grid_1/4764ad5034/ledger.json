@@ -267,15 +267,11 @@
    "cause": "gap count includes the final shut track",
    "confidence": "sure",
    "sightings": [
-    1,
-    4,
-    5
+    1
    ],
    "sources": {
     "codex": [
-     1,
-     4,
-     5
+     1
     ]
    },
    "carried": {
@@ -288,7 +284,11 @@
      5
     ]
    },
-   "firstOccasion": 1
+   "firstOccasion": 1,
+   "late": [
+    4,
+    5
+   ]
   },
   {
    "id": "D9",
@@ -629,19 +629,11 @@
    "cause": "gravity order doubles as admission priority",
    "confidence": "sure",
    "sightings": [
-    1,
-    2,
-    3,
-    4,
-    5
+    1
    ],
    "sources": {
     "codex": [
-     1,
-     2,
-     3,
-     4,
-     5
+     1
     ]
    },
    "carried": {
@@ -658,6 +650,12 @@
    "firstOccasion": 1,
    "fix": [
     "src/layout/grid/compact.test.ts"
+   ],
+   "late": [
+    2,
+    3,
+    4,
+    5
    ]
   },
   {
@@ -1192,13 +1190,20 @@
   "lines": 1386
  },
  "lines": 987,
- "reviewAt": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
+ "reviewAt": "f360fa51c9b75f5abb70960502ab68a2c1f8efa2",
  "fixMoves": [
   {
    "run": 70,
    "after": 0,
    "from": "4764ad5034fe92edbd891a6723ac1e042cec4724",
    "to": "088f76e6989076b6db8f9b9e749fa9f8e6fad05e",
+   "changed": true
+  },
+  {
+   "run": 180,
+   "after": 5,
+   "from": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
+   "to": "f360fa51c9b75f5abb70960502ab68a2c1f8efa2",
    "changed": true
   }
  ],

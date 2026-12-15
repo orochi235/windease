@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.column-desktop` (6 files, 1642 lines)
 `38a949c0a6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
-Stopped: D67 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.21. `skulkr scour report layout.column-desktop` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.21. `skulkr scour report layout.column-desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -25,23 +25,23 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   8 | codex  |        4 |   2 |       43 |  24 |   9 |       71.0 |   28.0 |    26.8% | $0.46 |    $0.09 |     1.9 |
 |   9 | codex  |        4 |   1 |       44 |  22 |  12 |       61.9 |   17.9 |    22.8% | $0.40 |    $0.09 |     1.7 |
 |  10 | codex  |        6 |   2 |       46 |  23 |  12 |       65.8 |   19.8 |    22.6% | $0.46 |    $0.10 |     1.8 |
-|  11 | codex  |        4 |   3 |       49 |  26 |  11 |       76.9 |   27.9 |    25.2% | $0.35 |    $0.10 |     1.9 |
-|  12 | codex  |        7 |   2 |       51 |  26 |  13 |       74.8 |   23.8 |    23.4% | $0.44 |    $0.10 |     2.1 |
-|  13 | codex  |        5 |   4 |       55 |  30 |  13 |       87.0 |   32.0 |    26.1% | $0.49 |    $0.11 |     2.7 |
-|  14 | codex  |        5 |   3 |       58 |  33 |  13 |       96.9 |   38.9 |    27.8% | $0.45 |    $0.11 |     2.3 |
-|  15 | codex  |        4 |   1 |       59 |  32 |  15 |       90.9 |   31.9 |    25.9% | $0.37 |    $0.11 |     1.9 |
-|  16 | codex  |        3 |   0 |       59 |  31 |  14 |       91.2 |   32.2 |    24.6% | $0.31 |    $0.12 |     1.3 |
-|  17 | codex  |        5 |   2 |       61 |  32 |  15 |       93.1 |   32.1 |    24.4% | $0.39 |    $0.12 |     1.9 |
-|  18 | codex  |        4 |   0 |       61 |  30 |  17 |       86.0 |   25.0 |    22.0% | $0.37 |    $0.13 |     1.7 |
-|  19 | codex  |        5 |   2 |       63 |  32 |  16 |       93.3 |   30.3 |    22.8% | $0.40 |    $0.13 |     2.7 |
-|  20 | codex  |        5 |   2 |       65 |  33 |  17 |       95.4 |   30.4 |    22.7% | $0.42 |    $0.13 |     2.9 |
-|  21 | codex  |        3 |   1 |       66 |  33 |  17 |       96.5 |   30.5 |    22.3% | $0.48 |    $0.14 |     2.8 |
-|  22 | codex  |        5 |   0 |       66 |  32 |  17 |       94.7 |   28.7 |    20.9% | $0.41 |    $0.14 |     2.3 |
-|  23 | codex  |        3 |   2 |       68 |  34 |  17 |      100.5 |   32.5 |    21.8% | $0.45 |    $0.14 |     2.9 |
-|  24 | codex  |        3 |   1 |       69 |  34 |  18 |       99.8 |   30.8 |    21.4% | $0.38 |    $0.15 |     2.1 |
-|  25 | codex  |        4 |   0 |       69 |  34 |  16 |      103.7 |   34.7 |    21.0% | $0.49 |    $0.16 |     3.5 |
-|  26 | codex  |        4 |   2 |       71 |  36 |  16 |      109.9 |   38.9 |    21.7% | $0.41 |    $0.16 |     2.3 |
-|  27 | codex  |        4 |   1 |       72 |  36 |  17 |      108.7 |   36.7 |    21.2% | $0.41 |    $0.16 |     2.6 |
+|  11 | codex  |        4 |   3 |       49 |  26 |  12 |       74.6 |   25.6 |    25.3% | $0.35 |    $0.10 |     1.9 |
+|  12 | codex  |        7 |   2 |       51 |  26 |  14 |       73.1 |   22.1 |    23.7% | $0.44 |    $0.10 |     2.1 |
+|  13 | codex  |        5 |   4 |       55 |  30 |  14 |       84.7 |   29.7 |    26.8% | $0.49 |    $0.11 |     2.7 |
+|  14 | codex  |        5 |   3 |       58 |  33 |  14 |       94.1 |   36.1 |    28.4% | $0.45 |    $0.11 |     2.3 |
+|  15 | codex  |        4 |   1 |       59 |  32 |  16 |       88.9 |   29.9 |    26.7% | $0.37 |    $0.11 |     1.9 |
+|  16 | codex  |        3 |   0 |       59 |  32 |  14 |       93.3 |   34.3 |    26.5% | $0.31 |    $0.12 |     1.3 |
+|  17 | codex  |        5 |   2 |       61 |  34 |  14 |       99.9 |   38.9 |    27.4% | $0.39 |    $0.12 |     1.9 |
+|  18 | codex  |        4 |   0 |       61 |  32 |  16 |       91.2 |   30.2 |    24.8% | $0.37 |    $0.13 |     1.7 |
+|  19 | codex  |        5 |   2 |       63 |  34 |  16 |       97.2 |   34.2 |    25.8% | $0.40 |    $0.13 |     2.7 |
+|  20 | codex  |        5 |   2 |       65 |  35 |  17 |       99.2 |   34.2 |    25.8% | $0.42 |    $0.13 |     2.9 |
+|  21 | codex  |        3 |   1 |       66 |  35 |  17 |      100.3 |   34.3 |    25.3% | $0.48 |    $0.14 |     2.8 |
+|  22 | codex  |        5 |   0 |       66 |  34 |  18 |       96.7 |   30.7 |    24.0% | $0.41 |    $0.14 |     2.3 |
+|  23 | codex  |        3 |   2 |       68 |  36 |  18 |      102.4 |   34.4 |    25.1% | $0.45 |    $0.14 |     2.9 |
+|  24 | codex  |        3 |   1 |       69 |  36 |  19 |      101.7 |   32.7 |    24.6% | $0.38 |    $0.15 |     2.1 |
+|  25 | codex  |        4 |   0 |       69 |  36 |  18 |      103.6 |   34.6 |    24.3% | $0.49 |    $0.16 |     3.5 |
+|  26 | codex  |        4 |   2 |       71 |  38 |  18 |      109.6 |   38.6 |    25.3% | $0.41 |    $0.16 |     2.3 |
+|  27 | codex  |        4 |   1 |       72 |  38 |  19 |      108.6 |   36.6 |    24.7% | $0.41 |    $0.16 |     2.6 |
 
 ## Estimates
 
@@ -50,8 +50,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       10 |       12.5 |    2.5 |    19.8% |       – |
-| all sources | Chao2     |        27 |       72 |       27.0 |   36.7 |    21.2% |       – |
+| all sources | Chao2     |        27 |       72 |       27.0 |   36.6 |    24.7% |       – |
 
 ## Defects
 
@@ -87,7 +86,7 @@ Each source's column counts the occasions that found the defect.
 | D26 | An icon strip can hide an icon without drawing its reveal handle                                                                                       | src/layout/desktop.ts:560 (compose)                            |     4 |     1 | medium   |
 | D27 | A flat icon overflow option works but is diagnosed as invalid                                                                                          | src/layout/desktop.ts:657 (desktopStrategy)                    |     4 |     1 | low      |
 | D28 | Column diagnostics report justification as ignored even though the layout still applies it                                                             | src/layout/column.ts:81 (columnStrategy)                       |     5 |     4 | low      |
-| D29 | Config conflict checks miss declared keys whose names contain a period                                                                                 | src/layout/config-check.ts:141 (hasValidValue)                 |     5 |     8 | low      |
+| D29 | Config conflict checks miss declared keys whose names contain a period                                                                                 | src/layout/config-check.ts:141 (hasValidValue)                 |     5 |     5 | low      |
 | D30 | Mirrored icon seams lose the pointer's grab offset                                                                                                     | src/layout/desktop.ts:375 (flipEvent)                          |     5 |     1 | medium   |
 | D31 | Mirrored icon strategies get different layout pointer coordinates during dispatch                                                                      | src/layout/desktop.ts:375 (flipEvent)                          |     5 |     1 | medium   |
 | D32 | Mirroring a stack icon layer leaves its advertised tab rectangles unmirrored                                                                           | src/layout/desktop.ts:354 (flipResult)                         |     5 |     1 | medium   |
@@ -99,15 +98,15 @@ Each source's column counts the occasions that found the defect.
 | D38 | Moving a window back to its zoom rectangle revives a stale restore record                                                                              | src/layout/desktop-controls.ts:107 (zoomOf)                    |     6 |     1 | low      |
 | D39 | Strategy config accepts non-plain objects (e.g. class instances, arrays) as nested option bags                                                         | src/layout/config-check.ts:134 (isPlainObject)                 |     7 |     1 | low      |
 | D40 | Zoom and restore discard a window's saved position while the window is clamped                                                                         | src/layout/desktop-controls.ts:219 (dispatchControl)           |     7 |     1 | medium   |
-| D41 | A zoom-then-restore round trip permanently moves a cascaded sibling window                                                                             | src/layout/desktop-controls.ts:206 (dispatchControl)           |     7 |     3 | medium   |
+| D41 | A zoom-then-restore round trip permanently moves a cascaded sibling window                                                                             | src/layout/desktop-controls.ts:206 (dispatchControl)           |     7 |     2 | medium   |
 | D42 | Column's conflict check warns that a count overrides the active options even though the column layout ignores that count                               | src/layout/column.ts:81 (columnStrategy.configConflicts)       |     8 |     2 | low      |
-| D43 | When a short zoomed window is dragged, it is restored with its title band above the pointer instead of under it                                        | src/layout/desktop-controls.ts:257 (unzoomForDrag)             |     8 |     6 | medium   |
-| D44 | A misspelled pocket dimension is accepted without a diagnostic and silently turns off column pocketing                                                 | src/layout/column.ts:79 (columnStrategy.configSpec)            |     9 |     7 | low      |
+| D43 | When a short zoomed window is dragged, it is restored with its title band above the pointer instead of under it                                        | src/layout/desktop-controls.ts:257 (unzoomForDrag)             |     8 |     2 | medium   |
+| D44 | A misspelled pocket dimension is accepted without a diagnostic and silently turns off column pocketing                                                 | src/layout/column.ts:79 (columnStrategy.configSpec)            |     9 |     1 | low      |
 | D45 | The published ignored-conflict example uses an API shape that does not match ConfigConflict                                                            | src/layout/config-check.ts:75 (ConfigConflict)                 |    10 |     1 | low      |
 | D46 | Restoring a window that is both zoomed and shaded leaves it shaded                                                                                     | src/layout/desktop-controls.ts:200 (dispatchControl)           |    10 |     1 | low      |
 | D47 | Config validation reports an active grid row cap as ignored                                                                                            | src/layout/config-check.ts:307 (checkKeys)                     |    11 |     2 | medium   |
 | D48 | Zoom and restore throw away a window's individually stored coordinate                                                                                  | src/layout/desktop-controls.ts:236 (dispatchControl)           |    11 |     2 | low      |
-| D49 | Config validation skips conflict checks when the options bag is class-backed                                                                           | src/layout/config-check.ts:156 (hasValidValue)                 |    11 |     2 | low      |
+| D49 | Config validation skips conflict checks when the options bag is class-backed                                                                           | src/layout/config-check.ts:156 (hasValidValue)                 |    11 |     1 | low      |
 | D50 | Column width validation accepts a width of zero, and the layout then silently switches to auto sizing                                                  | src/layout/column.ts:76 (columnStrategy)                       |    12 |     1 | low      |
 | D51 | A desktop title button can cover a whole resize corner, so that corner can no longer be used to resize                                                 | src/layout/desktop-controls.ts:168 (controlAffordances)        |    12 |     1 | medium   |
 | D52 | On a narrow window with both top resize corners active, every title control is dropped                                                                 | src/layout/desktop-controls.ts:173 (controlAffordances)        |    13 |     1 | low      |
@@ -118,7 +117,7 @@ Each source's column counts the occasions that found the defect.
 | D57 | On short windows, title controls cover the bottom (south) resize edge                                                                                  | src/layout/desktop-controls.ts:176 (controlAffordances)        |    14 |     4 | medium   |
 | D58 | When a nested config bag is ignored, its options still raise conflict warnings                                                                         | src/layout/config-check.ts:334 (checkKeys)                     |    14 |     1 | low      |
 | D59 | isPlainObject rejects ordinary objects from another realm, so config validation skips their nested keys                                                | src/layout/config-check.ts:141 (isPlainObject)                 |    15 |     1 | low      |
-| D60 | Exclusive-conflict diagnostics fire against a key that is already ignored for an unrelated reason                                                      | src/layout/config-check.ts:340 (checkKeys)                     |    17 |     3 | low      |
+| D60 | Exclusive-conflict diagnostics fire against a key that is already ignored for an unrelated reason                                                      | src/layout/config-check.ts:340 (checkKeys)                     |    17 |     2 | low      |
 | D61 | Unzooming a shaded zoomed window for a drag loses the pointer's vertical grip offset                                                                   | src/layout/desktop-controls.ts:325 (unzoomForDrag)             |    17 |     2 | medium   |
 | D62 | Config conflict checking can approve a grid config that makes the grid layout throw                                                                    | src/layout/config-check.ts:387 (checkKeys)                     |    19 |     2 | medium   |
 | D63 | A bottom resize corner can suppress every title control even when there is room beside it                                                              | src/layout/desktop-controls.ts:177 (controlAffordances)        |    19 |     4 | medium   |

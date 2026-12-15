@@ -821,7 +821,14 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2,
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   },
+   "late": [
     4,
     5,
     7,
@@ -831,21 +838,7 @@
     11,
     12,
     13
-   ],
-   "sources": {
-    "codex": [
-     2,
-     4,
-     5,
-     7,
-     8,
-     9,
-     10,
-     11,
-     12,
-     13
-    ]
-   }
+   ]
   },
   {
    "id": "D28",
@@ -1161,17 +1154,18 @@
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
-    4,
-    7
+    4
    ],
    "sources": {
     "codex": [
-     4,
-     7
+     4
     ]
    },
    "fix": [
     "src/layout/desktop/dispatch.ts"
+   ],
+   "late": [
+    7
    ]
   },
   {
@@ -1273,17 +1267,17 @@
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6,
-    10,
-    12
+    6
    ],
    "sources": {
     "codex": [
-     6,
-     10,
-     12
+     6
     ]
-   }
+   },
+   "late": [
+    10,
+    12
+   ]
   },
   {
    "id": "D48",
@@ -1654,16 +1648,17 @@
    "firstOccasion": 10,
    "sightings": [
     10,
-    11,
-    13
+    11
    ],
    "sources": {
     "codex": [
      10,
-     11,
-     13
+     11
     ]
-   }
+   },
+   "late": [
+    13
+   ]
   },
   {
    "id": "D64",
@@ -2005,7 +2000,7 @@
   "lines": 1642
  },
  "lines": 952,
- "reviewAt": "302adc7e49a4702c505e7e01affabe838bfe150f",
+ "reviewAt": "33433ea426ec12c1566055da831c22b9f63b2289",
  "fixMoves": [
   {
    "run": 47,
@@ -2054,6 +2049,13 @@
    "after": 11,
    "from": "57a9614863fdd98cc1cb6deb0bf1038153561572",
    "to": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
+   "changed": true
+  },
+  {
+   "run": 181,
+   "after": 13,
+   "from": "302adc7e49a4702c505e7e01affabe838bfe150f",
+   "to": "33433ea426ec12c1566055da831c22b9f63b2289",
    "changed": true
   }
  ],

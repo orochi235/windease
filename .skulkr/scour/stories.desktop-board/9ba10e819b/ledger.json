@@ -1331,7 +1331,7 @@
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1521,
- "reviewAt": "33433ea426ec12c1566055da831c22b9f63b2289",
+ "reviewAt": "1503169f41061b8c0490fba972eb979404a538d4",
  "fixMoves": [
   {
    "run": 25,
@@ -1353,6 +1353,13 @@
    "from": "56c87e1de73a0184f04f11a93c81706856ee9d56",
    "to": "a63e0ffd7c54ea2528570565ee9c2ff67928fe51",
    "changed": true
+  },
+  {
+   "run": 189,
+   "after": 16,
+   "from": "33433ea426ec12c1566055da831c22b9f63b2289",
+   "to": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1373,6 +1380,15 @@
    "from": "2663e9e5eb90fa9ea73e3a60fd50ea82c9ac7bf7",
    "to": "33433ea426ec12c1566055da831c22b9f63b2289",
    "changed": true
+  },
+  {
+   "id": "D37",
+   "run": null,
+   "verdict": "fixed",
+   "after": 16,
+   "from": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
+   "to": "1503169f41061b8c0490fba972eb979404a538d4",
+   "changed": false
   }
  ]
 }

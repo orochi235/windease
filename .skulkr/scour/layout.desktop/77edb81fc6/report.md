@@ -4,7 +4,7 @@ Repeated blind reviews of the area `layout.desktop` (8 files, 952 lines) at the 
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
+finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
 Not stopped yet. The next defect should cost about $0.23. `skulkr scour report layout.desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
@@ -18,16 +18,16 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   1 | codex  |       10 |   9 |       10 |  10 |   0 |          – |      – |        – | $0.61 |    $0.06 |     3.0 |
 |   2 | codex  |        9 |   2 |       12 |   5 |   7 |       12.9 |    0.9 |     6.9% | $0.47 |    $0.09 |     1.9 |
 |   3 | codex  |        7 |   1 |       13 |   5 |   3 |       15.8 |    2.8 |    12.0% | $0.47 |    $0.12 |     2.3 |
-|   4 | codex  |        9 |   7 |       21 |  12 |   4 |       34.5 |   13.5 |    28.1% | $0.50 |    $0.10 |     3.0 |
-|   5 | codex  |        9 |   3 |       24 |  10 |   8 |       29.0 |    5.0 |    16.2% | $0.43 |    $0.10 |     2.2 |
-|   6 | codex  |        8 |   3 |       27 |  11 |   7 |       34.2 |    7.2 |    16.9% | $0.44 |    $0.11 |     2.3 |
-|   7 | codex  |       10 |   8 |       35 |  18 |   8 |       52.4 |   17.4 |    25.3% | $0.54 |    $0.10 |     3.5 |
-|   8 | codex  |       10 |   3 |       39 |  17 |  13 |       48.7 |    9.7 |    19.4% | $0.49 |    $0.10 |     3.1 |
-|   9 | codex  |        5 |   3 |       43 |  21 |  13 |       58.1 |   15.1 |    23.6% | $0.66 |    $0.11 |     3.4 |
-|  10 | codex  |        8 |   3 |       46 |  20 |  17 |       56.6 |   10.6 |    19.8% | $0.59 |    $0.11 |     3.6 |
-|  11 | codex  |        8 |   3 |       49 |  21 |  17 |       60.8 |   11.8 |    19.4% | $0.64 |    $0.12 |     3.8 |
-|  12 | codex  |        8 |   5 |       54 |  24 |  18 |       68.7 |   14.7 |    20.7% | $0.61 |    $0.12 |     3.3 |
-|  13 | codex  |        7 |   3 |       57 |  26 |  18 |       74.3 |   17.3 |    21.6% | $0.52 |    $0.12 |     3.1 |
+|   4 | codex  |        9 |   7 |       21 |  13 |   3 |       42.1 |   21.1 |    33.1% | $0.50 |    $0.10 |     3.0 |
+|   5 | codex  |        9 |   3 |       24 |  11 |   8 |       30.1 |    6.1 |    19.2% | $0.43 |    $0.10 |     2.2 |
+|   6 | codex  |        8 |   3 |       27 |  12 |   7 |       35.6 |    8.6 |    19.5% | $0.44 |    $0.11 |     2.3 |
+|   7 | codex  |       10 |   8 |       35 |  20 |   7 |       59.5 |   24.5 |    30.9% | $0.54 |    $0.10 |     3.5 |
+|   8 | codex  |       10 |   3 |       39 |  19 |  12 |       52.2 |   13.2 |    24.0% | $0.49 |    $0.10 |     3.1 |
+|   9 | codex  |        5 |   3 |       43 |  23 |  12 |       62.6 |   19.6 |    28.7% | $0.66 |    $0.11 |     3.4 |
+|  10 | codex  |        8 |   3 |       46 |  23 |  15 |       61.9 |   15.9 |    26.1% | $0.59 |    $0.11 |     3.6 |
+|  11 | codex  |        8 |   3 |       49 |  24 |  15 |       66.5 |   17.5 |    25.4% | $0.64 |    $0.12 |     3.8 |
+|  12 | codex  |        8 |   5 |       54 |  27 |  17 |       73.7 |   19.7 |    26.6% | $0.61 |    $0.12 |     3.3 |
+|  13 | codex  |        7 |   3 |       57 |  29 |  18 |       78.6 |   21.6 |    27.7% | $0.52 |    $0.12 |     3.1 |
 
 ## Estimates
 
@@ -36,8 +36,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         2 |       13 |       28.1 |   15.1 |    53.8% |       – |
-| all sources | Chao2     |        17 |       70 |       13.0 |   19.3 |    19.8% |       – |
+| all sources | Chao2     |        17 |       70 |       13.0 |   23.3 |    24.2% |       – |
 
 ## Defects
 
@@ -71,7 +70,7 @@ Each source's column counts the occasions that found the defect.
 | D24 | Mirroring a stack moves its body but leaves its tab coordinates unmirrored                                                       | src/layout/desktop/mirror.ts:82 (flipResult)                                                           |     1 |     3 | medium   |
 | D25 | A west-edge resize can move the east edge of an oversized clamped window                                                         | src/layout/desktop/resize.ts:42 (edgeRange)                                                            |     1 |     2 | medium   |
 | D26 | Under the default strip, a minimized window becomes a zero-width icon and disappears                                             | src/layout/desktop/place.ts:59 (layers), src/layout/desktop/layout.ts:93 (composeDesktop)              |     1 |     1 | medium   |
-| D27 | Resizing a window that has lock.move can still move the window                                                                   | src/layout/desktop/dispatch.ts:80 (resizeWindow)                                                       |     2 |    10 | medium   |
+| D27 | Resizing a window that has lock.move can still move the window                                                                   | src/layout/desktop/dispatch.ts:80 (resizeWindow)                                                       |     2 |     1 | medium   |
 | D28 | A cell drop on the minimized-icon layer shows the target cell in the preview but loses it once the drop commits                  | src/layout/desktop/place.ts:66 (layers)                                                                |     2 |     2 | medium   |
 | D29 | Resizing from the north edge moves the opposite (south) edge when the title band clamps the window                               | src/layout/desktop/resize.ts:62 (edgeRange)                                                            |     3 |     1 | medium   |
 | D30 | Mirrored icon seams lose the pointer's grab offset                                                                               | src/layout/desktop.ts:375 (flipEvent)                                                                  |     – |     0 | medium   |
@@ -86,12 +85,12 @@ Each source's column counts the occasions that found the defect.
 | D39 | Mirrored diagonal resize handles show the cursor for the opposite diagonal                                                       | src/layout/desktop/mirror.ts:50 (flipAffordance)                                                       |     4 |     2 | low      |
 | D40 | Icon previews forward the desktop's item index into the filtered icon item list                                                  | src/layout/desktop/layout.ts:57 (desktopGeometry)                                                      |     4 |     1 | low      |
 | D41 | The public DesktopConfig type rejects the documented nested icon options                                                         | src/layout/desktop/config.ts:20 (DesktopConfig)                                                        |     4 |     3 | low      |
-| D42 | Dragging on one axis overwrites the saved coordinate on the other axis                                                           | src/layout/desktop/dispatch.ts:164 (dispatchDesktop)                                                   |     4 |     2 | medium   |
+| D42 | Dragging on one axis overwrites the saved coordinate on the other axis                                                           | src/layout/desktop/dispatch.ts:164 (dispatchDesktop)                                                   |     4 |     1 | medium   |
 | D43 | A scoped depth button raises its window before deciding which way to toggle, so the toggle direction is decided wrongly          | src/layout/desktop/layout.ts:107 (composeDesktop)                                                      |     5 |     2 | medium   |
 | D44 | A window with no rendered rectangle can block a depth toggle on a visible window                                                 | src/layout/desktop/dispatch.ts:118 (dispatchDesktop)                                                   |     5 |     1 | medium   |
 | D45 | The depth control treats a window's move lock as if it were a stacking lock                                                      | src/layout/desktop/dispatch.ts:114 (dispatchDesktop)                                                   |     5 |     2 | medium   |
 | D46 | A single shaded-fallback window makes desktop layout quadratic in the number of open windows                                     | src/layout/desktop/layout.ts:76 (desktopGeometry)                                                      |     6 |     1 | low      |
-| D47 | The front window cannot be sent behind a pinned peer even when a free slot exists                                                | src/layout/desktop/dispatch.ts:122 (dispatchDesktop)                                                   |     6 |     3 | medium   |
+| D47 | The front window cannot be sent behind a pinned peer even when a free slot exists                                                | src/layout/desktop/dispatch.ts:122 (dispatchDesktop)                                                   |     6 |     1 | medium   |
 | D48 | Resizing on one axis erases the window's saved position on the other axis                                                        | src/layout/desktop/dispatch.ts:76 (resizeWindow)                                                       |     6 |     1 | medium   |
 | D49 | A grid-backed desktop rejects the drop preview of an ordinary window that it would accept on drop                                | src/layout/desktop/layout.ts:58 (desktopGeometry)                                                      |     7 |     2 | medium   |
 | D50 | A depth toggle moves windows with implicit positions on both axes                                                                | src/layout/desktop/dispatch.ts:123 (dispatchDesktop)                                                   |     7 |     2 | medium   |
@@ -107,7 +106,7 @@ Each source's column counts the occasions that found the defect.
 | D60 | A title control can sit over the whole of a configured resize edge, so that edge cannot be grabbed                               | src/layout/desktop/layout.ts:166 (composeDesktop)                                                      |     9 |     2 | medium   |
 | D61 | A depth click can turn a shaded minimized window into an icon                                                                    | src/layout/desktop/dispatch.ts:156 (dispatchDesktop)                                                   |     9 |     3 | medium   |
 | D62 | A synchronous placement listener can leave a depth operation half applied                                                        | src/layout/desktop/dispatch.ts:165 (dispatchDesktop)                                                   |     9 |     3 | medium   |
-| D63 | Dragging one window in a cascade also moves other windows that have a move lock                                                  | src/layout/desktop/dispatch.ts:227 (dispatchDesktop)                                                   |    10 |     3 | medium   |
+| D63 | Dragging one window in a cascade also moves other windows that have a move lock                                                  | src/layout/desktop/dispatch.ts:227 (dispatchDesktop)                                                   |    10 |     2 | medium   |
 | D64 | Desktop affordance dispatch decides which icons fit without the hidden slots that layout counts, so controls and layout disagree | src/layout/desktop/strategy.ts:123 (desktopStrategy.dispatchAffordance)                                |    10 |     1 | low      |
 | D65 | Projecting a minimized window to an icon drops the supported placement alias key                                                 | src/layout/desktop/place.ts:67 (layers)                                                                |    10 |     2 | low      |
 | D66 | A focus or click raise changes the position of move-locked windows in a cascade                                                  | src/layout/desktop/place.ts:103 (placeWindows)                                                         |    11 |     1 | medium   |

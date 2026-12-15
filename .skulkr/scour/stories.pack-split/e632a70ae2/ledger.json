@@ -1096,7 +1096,7 @@
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1246,
- "reviewAt": "b27f2f6e041b07d7673e9bb0eabfebb08ae1333c",
+ "reviewAt": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
  "fixMoves": [
   {
    "run": 12,
@@ -1110,6 +1110,13 @@
    "after": 6,
    "from": "629a9f09e6fef0fccc7a5e1d5683c54ce97f0f38",
    "to": "b27f2f6e041b07d7673e9bb0eabfebb08ae1333c",
+   "changed": true
+  },
+  {
+   "run": 189,
+   "after": 7,
+   "from": "b27f2f6e041b07d7673e9bb0eabfebb08ae1333c",
+   "to": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
    "changed": true
   }
  ],

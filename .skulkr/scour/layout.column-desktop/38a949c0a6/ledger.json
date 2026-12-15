@@ -1071,10 +1071,7 @@
     6,
     7,
     8,
-    10,
-    19,
-    25,
-    27
+    10
    ],
    "sources": {
     "codex": [
@@ -1082,15 +1079,17 @@
      6,
      7,
      8,
-     10,
-     19,
-     25,
-     27
+     10
     ]
    },
    "fix": [
     "src/layout/config-check.ts",
     "src/layout/inner-config.ts"
+   ],
+   "late": [
+    19,
+    25,
+    27
    ]
   },
   {
@@ -1361,16 +1360,17 @@
    "firstOccasion": 7,
    "sightings": [
     7,
-    9,
-    22
+    9
    ],
    "sources": {
     "codex": [
      7,
-     9,
-     22
+     9
     ]
-   }
+   },
+   "late": [
+    22
+   ]
   },
   {
    "id": "D42",
@@ -1411,22 +1411,20 @@
    "firstOccasion": 8,
    "sightings": [
     8,
-    10,
-    11,
-    12,
-    13,
-    15
+    10
    ],
    "sources": {
     "codex": [
      8,
-     10,
-     11,
-     12,
-     13,
-     15
+     10
     ]
-   }
+   },
+   "late": [
+    11,
+    12,
+    13,
+    15
+   ]
   },
   {
    "id": "D44",
@@ -1444,25 +1442,21 @@
    "confidence": "sure",
    "firstOccasion": 9,
    "sightings": [
-    9,
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   },
+   "late": [
     16,
     19,
     20,
     22,
     23,
     26
-   ],
-   "sources": {
-    "codex": [
-     9,
-     16,
-     19,
-     20,
-     22,
-     23,
-     26
-    ]
-   }
+   ]
   },
   {
    "id": "D45",
@@ -1561,17 +1555,18 @@
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11,
-    17
+    11
    ],
    "sources": {
     "codex": [
-     11,
-     17
+     11
     ]
    },
    "fix": [
     "src/layout/inner-config.ts"
+   ],
+   "late": [
+    17
    ]
   },
   {
@@ -1813,19 +1808,20 @@
    "firstOccasion": 17,
    "sightings": [
     17,
-    18,
-    25
+    18
    ],
    "sources": {
     "codex": [
      17,
-     18,
-     25
+     18
     ]
    },
    "fix": [
     "src/layout/grid/strategy.ts",
     "src/layout/grid/dims.ts"
+   ],
+   "late": [
+    25
    ]
   },
   {
@@ -2121,7 +2117,7 @@
  "target": 1600,
  "parent": "layout",
  "lines": 1642,
- "reviewAt": "ce970170cc69d10ff499e9dd4aff738304b41268",
+ "reviewAt": "4c20232d00e6bdbbcf0d5ed6b1d947b0ef65bd73",
  "fixMoves": [
   {
    "run": 10,
@@ -2178,6 +2174,13 @@
    "from": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
    "to": "ce970170cc69d10ff499e9dd4aff738304b41268",
    "changed": false
+  },
+  {
+   "run": 179,
+   "after": 27,
+   "from": "ce970170cc69d10ff499e9dd4aff738304b41268",
+   "to": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2242,6 +2245,15 @@
    "after": 22,
    "from": "2663e9e5eb90fa9ea73e3a60fd50ea82c9ac7bf7",
    "to": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
+   "changed": false
+  },
+  {
+   "id": "D67",
+   "run": null,
+   "verdict": "fixed",
+   "after": 27,
+   "from": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
+   "to": "4c20232d00e6bdbbcf0d5ed6b1d947b0ef65bd73",
    "changed": false
   }
  ]

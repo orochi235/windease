@@ -286,15 +286,11 @@
    "cause": "trailing resize is selected only after free space exists",
    "confidence": "sure",
    "sightings": [
-    1,
-    2,
-    3
+    1
    ],
    "sources": {
     "codex": [
-     1,
-     2,
-     3
+     1
     ]
    },
    "carried": {
@@ -306,7 +302,11 @@
      8
     ]
    },
-   "firstOccasion": 1
+   "firstOccasion": 1,
+   "late": [
+    2,
+    3
+   ]
   },
   {
    "id": "D7",
@@ -716,13 +716,11 @@
    "cause": "admission clamp is applied only at dispatch",
    "confidence": "sure",
    "sightings": [
-    3,
-    5
+    3
    ],
    "sources": {
     "codex": [
-     3,
-     5
+     3
     ]
    },
    "carried": {
@@ -735,7 +733,10 @@
      13
     ]
    },
-   "firstOccasion": 3
+   "firstOccasion": 3,
+   "late": [
+    5
+   ]
   },
   {
    "id": "D24",
@@ -767,13 +768,11 @@
    "cause": "reveal packing reserves space for reveals only",
    "confidence": "sure",
    "sightings": [
-    7,
-    11
+    7
    ],
    "sources": {
     "codex": [
-     7,
-     11
+     7
     ]
    },
    "carried": {
@@ -788,6 +787,9 @@
    "fix": [
     "src/react/affordances.tsx",
     "src/layout/strip/handles.ts"
+   ],
+   "late": [
+    11
    ]
   },
   {
@@ -1445,17 +1447,18 @@
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
-    1,
-    11
+    1
    ],
    "sources": {
     "codex": [
-     1,
-     11
+     1
     ]
    },
    "fix": [
     "src/layout/strip/placed.ts"
+   ],
+   "late": [
+    11
    ]
   },
   {
@@ -1610,17 +1613,17 @@
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6,
-    8,
-    10
+    6
    ],
    "sources": {
     "codex": [
-     6,
-     8,
-     10
+     6
     ]
-   }
+   },
+   "late": [
+    8,
+    10
+   ]
   },
   {
    "id": "D54",
@@ -2046,7 +2049,7 @@
   "lines": 1600
  },
  "lines": 1022,
- "reviewAt": "1c8424a9ea3cc184c59b3b06d5420556424b5684",
+ "reviewAt": "6e224128c7f00fd3637987ba75044389b4e1ea30",
  "fixMoves": [
   {
    "run": 153,
@@ -2061,6 +2064,13 @@
    "from": "6653678d6966033075c2cbec92391ffc15f548d7",
    "to": "1c8424a9ea3cc184c59b3b06d5420556424b5684",
    "changed": true
+  },
+  {
+   "run": 184,
+   "after": 11,
+   "from": "1c8424a9ea3cc184c59b3b06d5420556424b5684",
+   "to": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2071,6 +2081,15 @@
    "after": 6,
    "from": "6aca0dc4bc46d70072e2e7df3f15fe29f334ed67",
    "to": "6653678d6966033075c2cbec92391ffc15f548d7",
+   "changed": false
+  },
+  {
+   "id": "D56",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
+   "to": "6e224128c7f00fd3637987ba75044389b4e1ea30",
    "changed": false
   }
  ]

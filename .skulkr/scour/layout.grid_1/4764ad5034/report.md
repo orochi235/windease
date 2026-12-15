@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.grid_1` (8 files, 987 lines) at the f
 `4764ad5034`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.29. `skulkr scour report layout.grid_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.30. `skulkr scour report layout.grid_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -16,10 +16,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
 |----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
 |   1 | codex  |        8 |   6 |        8 |   8 |   0 |          – |      – |        – | $0.35 |    $0.04 |     2.1 |
-|   2 | codex  |       10 |   5 |       14 |  10 |   4 |       20.3 |    6.3 |    30.9% | $0.40 |    $0.05 |     3.8 |
-|   3 | codex  |        9 |   3 |       19 |  12 |   6 |       27.0 |    8.0 |    29.6% | $0.37 |    $0.06 |     3.0 |
-|   4 | codex  |        7 |   0 |       19 |   8 |   8 |       22.0 |    3.0 |    14.1% | $0.38 |    $0.08 |     2.4 |
-|   5 | codex  |        8 |   2 |       21 |   8 |   8 |       24.2 |    3.2 |    12.7% | $0.48 |    $0.09 |     3.1 |
+|   2 | codex  |       10 |   5 |       14 |  11 |   3 |       24.1 |   10.1 |    41.9% | $0.40 |    $0.05 |     3.8 |
+|   3 | codex  |        9 |   3 |       19 |  13 |   6 |       28.4 |    9.4 |    35.6% | $0.37 |    $0.06 |     3.0 |
+|   4 | codex  |        7 |   0 |       19 |  10 |   7 |       24.4 |    5.4 |    22.7% | $0.38 |    $0.08 |     2.4 |
+|   5 | codex  |        8 |   2 |       21 |  10 |   8 |       26.0 |    5.0 |    19.8% | $0.48 |    $0.09 |     3.1 |
 
 ## Estimates
 
@@ -28,7 +28,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        11 |       38 |        5.0 |    4.2 |    10.3% |       – |
+| all sources | Chao2     |        11 |       38 |        5.0 |    5.0 |    12.3% |       – |
 
 ## Defects
 
@@ -43,7 +43,7 @@ Each source's column counts the occasions that found the defect.
 | D5  | Capacity rejects a drop that fits after an edge span is clipped                                                   | src/layout/grid.ts:327 (fitsCapacity)          |     – |     0 | medium   |
 | D6  | A grid span seam can resize its own panel out of view                                                             | src/layout/grid.ts:1074 (layoutGrid)           |     – |     0 | medium   |
 | D7  | A grid span seam can push a visible sibling past the pixel height cutoff                                          | src/layout/grid.ts:1074 (layoutGrid)           |     – |     0 | medium   |
-| D8  | The last collapsed track removes a gap that layout still draws                                                    | src/layout/grid.ts:634 (heldAxis)              |     1 |     3 | medium   |
+| D8  | The last collapsed track removes a gap that layout still draws                                                    | src/layout/grid.ts:634 (heldAxis)              |     1 |     1 | medium   |
 | D9  | A child withheld by the item cap still controls the placed grid's minimum track size                              | src/layout/grid.ts:677 (gridGeometry)          |     – |     0 | medium   |
 | D10 | Grid collapse disables span resizing on unrelated open tracks                                                     | src/layout/grid.ts:1083 (layoutGrid)           |     – |     0 | medium   |
 | D11 | Space-between alignment stops short when a zero-height row removes a gap                                          | src/layout/grid.ts:728 (gridGeometry)          |     – |     0 | low      |
@@ -58,7 +58,7 @@ Each source's column counts the occasions that found the defect.
 | D20 | Track justification widens a collapsed spanning child's rail beyond its rail size                                 | src/layout/grid.ts:782 (gridGeometry)          |     – |     0 | medium   |
 | D21 | Compact grids can leave available capacity empty after a collision                                                | src/layout/grid-cells.ts:124 (compactCells)    |     3 |     1 | medium   |
 | D22 | Same-grid cell preview changes the compacting tie-break order                                                     | src/layout/grid-drop.ts:16 (projectGridDrop)   |     – |     0 | medium   |
-| D23 | In a compact grid, an unpinned explicit cell can take the last slot before a pinned item gets it                  | src/layout/grid-cells.ts:84 (reserveCells)     |     1 |     5 | medium   |
+| D23 | In a compact grid, an unpinned explicit cell can take the last slot before a pinned item gets it                  | src/layout/grid-cells.ts:84 (reserveCells)     |     1 |     1 | medium   |
 | D24 | A flow pin whose span cannot fit leaves a capacity slot empty                                                     | src/layout/grid-cells.ts:95 (reserveCells)     |     – |     0 | medium   |
 | D25 | Explicit cells can leave a pinned span with no room even though the pin fits when placed alone                    | src/layout/grid-cells.ts:102 (reserveCells)    |     – |     0 | medium   |
 | D26 | A direct cell preview can drop the arriving child's span                                                          | src/layout/grid-drop.ts:19 (projectGridDrop)   |     – |     0 | low      |

@@ -1187,7 +1187,7 @@
   "lines": 1331
  },
  "lines": 1222,
- "reviewAt": "061ccebb2d82e574e711767a220c25326c2011ed",
+ "reviewAt": "1503169f41061b8c0490fba972eb979404a538d4",
  "fixMoves": [
   {
    "run": 48,
@@ -1202,6 +1202,24 @@
    "from": "5860a6127cbbf80470be5cf83d24db35027ad8b8",
    "to": "061ccebb2d82e574e711767a220c25326c2011ed",
    "changed": true
+  },
+  {
+   "run": 188,
+   "after": 16,
+   "from": "061ccebb2d82e574e711767a220c25326c2011ed",
+   "to": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D28",
+   "run": null,
+   "verdict": "fixed",
+   "after": 16,
+   "from": "8daf6d7ac5a8d13de7532b5b2f5e4d07a3e0de69",
+   "to": "1503169f41061b8c0490fba972eb979404a538d4",
+   "changed": false
   }
  ]
 }
