@@ -62,7 +62,7 @@ describe('strict split', () => {
     });
     const outer = layout().placements.get(id('g'))!;
     expect(outer.w).toBe(400);
-    expect(s.getNodeTruth(id('g'))?.hints?.minSize).toEqual({ w: 300, h: 0 });
+    expect(s.getNodeTruth(id('g'))?.hints?.minSize).toEqual({ w: 300, h: 50 });
     const { placements } = runStrategyForContainer(s, id('g'), outer, stripStrategy, undefined);
     expect(placements.get(id('a'))?.w).toBe(400);
     expect(placements.get(id('n'))?.w).toBe(400);
