@@ -378,7 +378,7 @@ export function replacementSizingHints(
   strict?: SplitStrict,
 ): NodeHints | undefined {
   const { preferredSize, minSize, maxSize, aspect, sizing, turn } = node?.hints ?? {};
-  const measured = strict?.naturalSizes?.get(id);
+  const measured = node && strict?.naturalSizes?.get(node.id);
   const outerMin = strict?.minSize ? floorOf(minSize, strict.minSize) : minSize;
   const outerPreferred =
     sizing && measured
