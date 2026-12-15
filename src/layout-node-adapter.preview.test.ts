@@ -63,7 +63,7 @@ describe('runStrategyForContainer — preview', () => {
     host.destroy();
   });
 
-  it('reads the mounted source host measurement for a cross-container split', () => {
+  it.each([false, true])('reads the source host measurement with explicit data %s', (explicit) => {
     const { store, add, strip } = previewTree();
     const from = add('from', undefined, strip);
     const to = add('to', undefined, strip);
@@ -79,6 +79,7 @@ describe('runStrategyForContainer — preview', () => {
       insertId: source,
       cursor,
       split: { ontoId: target, axis: 'x', edge: 'start' },
+      ...(explicit ? { insertItem: { id: source, hints: { sizing: { w: 'content' } } } } : {}),
     });
     expect(toHost.layout().placements.get(source)?.w).toBe(84);
     fromHost.destroy();

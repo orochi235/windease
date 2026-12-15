@@ -81,15 +81,25 @@ export function childToLayoutItem(
   );
   if (held) item.collapse = held;
   if (item.hints?.sizing) {
-    const from = child.membership?.parentId;
-    const measured =
-      natural?.get(child.id) ??
-      (from !== undefined && from !== parentId
-        ? naturalSizeFromHosts(store, from, child.id)
-        : undefined);
+    const measured = measuredPreviewSize(store, child, parentId, natural);
     if (measured) item.natural = measured;
   }
   return item;
+}
+
+function measuredPreviewSize(
+  store: Store,
+  child: Node,
+  parentId: NodeId | undefined,
+  natural?: ReadonlyMap<string, Size>,
+): Size | undefined {
+  const from = child.membership?.parentId;
+  return (
+    natural?.get(child.id) ??
+    (from !== undefined && from !== parentId
+      ? naturalSizeFromHosts(store, from, child.id)
+      : undefined)
+  );
 }
 
 /** Convert a Node into the LayoutNode shape. */
@@ -414,6 +424,12 @@ export function runStrategyForContainer<TState>(
   ) {
     resolvedPreview = undefined;
   }
+  const supplied = resolvedPreview?.insertItem;
+  if (resolvedPreview && source && supplied?.hints?.sizing && supplied.natural === undefined) {
+    const measured = measuredPreviewSize(store, source, parentId, natural);
+    if (measured)
+      resolvedPreview = { ...resolvedPreview, insertItem: { ...supplied, natural: measured } };
+  }
   const drop =
     resolvedPreview &&
     projectDropChildren(store, parentId, resolvedPreview, natural, drag, includeChild);
@@ -558,8 +574,10 @@ export function runStrategyForContainer<TState>(
   const children = [preview.insertId, ontoId].flatMap((id) => {
     if (id === preview.insertId) {
       if (source && wrap)
-        return [{ id, hints: splitWrapperHints(preview.insertItem?.hints ?? source.hints) }];
-      if (preview.insertItem) return [{ ...preview.insertItem, id }];
+        return [
+          { id, hints: splitWrapperHints(resolvedPreview.insertItem?.hints ?? source.hints) },
+        ];
+      if (resolvedPreview.insertItem) return [{ ...resolvedPreview.insertItem, id }];
     }
     const node = store.getNodeTruth(id as NodeId);
     return node
