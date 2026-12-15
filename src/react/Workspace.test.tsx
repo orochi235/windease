@@ -272,7 +272,7 @@ describe('<Workspace>', () => {
     const { getByRole } = render(
       <Provider store={store}>
         <Workspace seams={SEAMS} affordanceHitPad={0}>
-          <div className="nested-frame" style={{ overflow: 'hidden' }}>
+          <div className="nested-frame" style={{ overflowY: 'hidden' }}>
             <div>
               <WorkspaceRoot id={SIDE} />
               <WorkspaceRoot id={MAIN} />
@@ -302,8 +302,9 @@ describe('<Workspace>', () => {
     rerender(view('after'));
     expect(getByRole('separator')).not.toBe(seam);
     expect(container.querySelector('[data-workspace-dragging]')).toBeNull();
+    const placement = store.getNodeTruth(MAIN)?.membership?.placement;
     fireEvent.pointerMove(window, { pointerId: 1, clientX: 240, clientY: 20 });
-    expect(store.getNodeTruth(MAIN)?.membership?.placement?.size?.w).toBeUndefined();
+    expect(store.getNodeTruth(MAIN)?.membership?.placement).toEqual(placement);
   });
 
   it('writes an arrow key on the seam to the store and sizes the root from it', () => {

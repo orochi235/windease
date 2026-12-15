@@ -100,6 +100,8 @@ function workspaceGestureIdentity(affordance: WorkspaceLayout['affordances'][num
   const seam = affordance.meta as WorkspaceSeam | undefined;
   return JSON.stringify([
     affordance.id,
+    affordance.kind,
+    affordance.childId,
     seam?.axis,
     seam?.before,
     seam?.after,
