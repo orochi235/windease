@@ -17,6 +17,7 @@ import {
   bow,
   createNode,
   driveWithRaf,
+  type LayoutItem,
   type LayoutStrategy,
   type NodeId,
   Store,
@@ -78,18 +79,25 @@ const CAMERA = { tilt: 0.42, horizon: 0.45 };
 /** An aura riding on a unit is drawn as a tab on its host. */
 const CHIP = { w: 20, h: 26 };
 
+function auraPreviewItem(item: LayoutItem): LayoutItem {
+  const { aspect: _aspect, ...hints } = item.hints ?? {};
+  return { ...item, hints: { ...hints, preferredSize: CHIP } };
+}
+
 const auraStrip: LayoutStrategy<void, string> = {
   ...stripStrategy,
   name: 'aura-strip',
   layout(input) {
     const { preview } = input;
-    if (!preview?.insertItem) return stripStrategy.layout(input);
-    const { aspect: _aspect, ...hints } = preview.insertItem.hints ?? {};
+    if (!preview) return stripStrategy.layout(input);
     return stripStrategy.layout({
       ...input,
+      items: input.items.map((item) =>
+        item.id === preview.insertId ? auraPreviewItem(item) : item,
+      ),
       preview: {
         ...preview,
-        insertItem: { ...preview.insertItem, hints: { ...hints, preferredSize: CHIP } },
+        ...(preview.insertItem ? { insertItem: auraPreviewItem(preview.insertItem) } : {}),
       },
     });
   },
