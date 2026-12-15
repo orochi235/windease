@@ -232,27 +232,28 @@ describe('<Workspace>', () => {
     expect(seam.style.height).toBe('400px');
   });
 
-  it('uses the painted root edge when its nested shell allows overflow', () => {
-    const store = build();
-    stubRects({ ...FRAME, w: 160 });
-    const layout = (overflow: 'visible' | 'hidden') => (
-      <Provider store={store}>
-        <Workspace seams={SEAMS}>
-          <div className="nested-frame" style={{ overflow }}>
-            <WorkspaceRoot id={SIDE} />
-          </div>
-          <WorkspaceRoot id={MAIN} />
-        </Workspace>
-      </Provider>
-    );
-    const { getByRole, rerender } = render(layout('visible'));
-    expect(getByRole('separator').getAttribute('aria-valuenow')).toBe('200');
-    expect(getByRole('separator').style.left).toBe('198px');
-
-    rerender(layout('hidden'));
-    expect(getByRole('separator').getAttribute('aria-valuenow')).toBe('160');
-    expect(getByRole('separator').style.left).toBe('178px');
-  });
+  it.each([
+    { overflowX: 'visible', width: '200', position: '198px' },
+    { overflowX: 'hidden', width: '160', position: '178px' },
+  ] as const)(
+    'measures a nested workspace root with overflow-x: $overflowX',
+    ({ overflowX, width, position }) => {
+      const store = build();
+      stubRects({ ...FRAME, w: 160 });
+      const { getByRole } = render(
+        <Provider store={store}>
+          <Workspace seams={SEAMS}>
+            <div className="nested-frame" style={{ overflowX }}>
+              <WorkspaceRoot id={SIDE} />
+            </div>
+            <WorkspaceRoot id={MAIN} />
+          </Workspace>
+        </Provider>,
+      );
+      expect(getByRole('separator').getAttribute('aria-valuenow')).toBe(width);
+      expect(getByRole('separator').style.left).toBe(position);
+    },
+  );
 
   it('updates the seam name when a root title changes without moving', () => {
     const store = build();
