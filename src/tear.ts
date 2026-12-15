@@ -313,7 +313,7 @@ export function floatNode(
     // The current move owns its authorized writes. A lock an observer adds
     // during the move applies to subsequent operations.
     const admitted = { ...opts, force: true };
-    store.moveNode(id, parentId, undefined, {
+    const move = {
       ...admitted,
       arrivalPlacement: patch,
       [APPLY_DOCK_METADATA]: () => {
@@ -326,7 +326,8 @@ export function floatNode(
           store.setContainerState(parentId, state, admitted);
         }
       },
-    });
+    };
+    store.moveNode(id, parentId, undefined, move);
     const landed = store.getNodeTruth(id);
     if (
       input.size &&
