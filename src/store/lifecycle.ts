@@ -138,8 +138,16 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
   const announceRegistration = () => {
     const registered = c.nodes.get(id);
     if (registered?.lifecycle !== lifecycle) return;
-    if (registered.membership) showArrival(c, registered.membership.parentId, id, 'registered');
-    if (c.nodes.get(id)?.lifecycle === lifecycle) c.store.events.emit('node.registered', { id });
+    c.store.events.emit('node.registered', { id });
+    const parentId = registered.membership?.parentId;
+    const current = c.nodes.get(id);
+    if (
+      parentId !== undefined &&
+      current?.lifecycle === lifecycle &&
+      current.membership?.parentId === parentId
+    ) {
+      showArrival(c, parentId, id, 'registered');
+    }
   };
   if (focus?.state === 'focused') {
     withFocusNotifications(c, () => {
@@ -174,6 +182,7 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
   const wasIn = node.membership?.parentId;
   c.store.transact(() => {
     assertDestroyAllowed();
+    if (rehome !== undefined) assertRehome(c, id, rehome, kids, opts);
     // Remove bindings that are unmounting before the remaining panes move.
     // A separate public unregister here could auto-unsplit their parent,
     // lifting a survivor into the wrong container before the rehome.
@@ -255,6 +264,13 @@ function assertRehome(
       { newParentId: target, id },
     );
   }
+  if (to.lifecycle.state === 'destroyed') {
+    throw new InvariantViolationError(
+      'rehome-destroyed-parent',
+      `cannot rehome children of ${id} under destroyed parent ${target}`,
+      { newParentId: target, id },
+    );
+  }
   if (kids.length === 0) return;
   assertUnlocked(c, target, 'accept', 'unregisterNode', opts);
   assertUnlocked(c, id, 'dragOut', 'unregisterNode', opts);
@@ -292,7 +308,6 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
   }
 
   detachAndRemove(c, id);
-  if (parentId !== undefined) clampPins(c, parentId, true);
   c.store.events.emit('node.unregistered', { id });
   trace('store', `unregister: ${id}`);
   scheduleNotify(c);
@@ -323,6 +338,7 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
         parent.id,
         parent.container.childOrder.filter((cid) => cid !== id),
       );
+      clampPins(c, parent.id, true);
     }
   } else {
     const idx = c.rootIds.indexOf(id);
