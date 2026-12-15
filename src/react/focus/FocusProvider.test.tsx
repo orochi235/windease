@@ -1,5 +1,5 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
-import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, collapse, createNode, Store, stripStrategy } from '../../index.js';
@@ -10,7 +10,7 @@ import { Context, Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { FocusProvider, useFocusBinding } from './FocusProvider.js';
 import { useFlowGeometry } from './useFlowGeometry.js';
-import { GeometryProvider, useGeometryRegistry } from './useGeometrySource.js';
+import { GeometryProvider, useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
@@ -649,26 +649,55 @@ describe('FocusProvider', () => {
       store.registerNode(createNode({ kind: 'panel', focus: true, id, parentId: asNodeId('z') }));
       store.showNode(id);
     }
-    const { getByTestId } = render(
+    function Editor({ scope, x }: { scope: string; x: number }) {
+      const id = asNodeId('editor');
+      const registry = useGeometryRegistry()!;
+      const geometry = useGeometrySource();
+      const [publishedX, setPublishedX] = useState<number | undefined>();
+      useLayoutEffect(() => {
+        registry.rects.set(id, { x, y: 0, z: 0, w: 80, h: 30 });
+        registry.commit();
+        return () => {
+          registry.rects.delete(id);
+          registry.commit();
+        };
+      }, [id, registry, x]);
+      useLayoutEffect(() => {
+        const read = () => setPublishedX(geometry.rectOf(id)?.x);
+        read();
+        return registry.subscribe(read);
+      }, [geometry, id, registry]);
+      return <div data-node={id} data-testid={scope} data-x={publishedX} tabIndex={-1} />;
+    }
+    const tree = (showInner: boolean) => (
       <Provider store={outer}>
         <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
-          <FocusProvider>
-            <Provider store={inner}>
-              <FocusProvider>
-                <div data-node="editor" data-testid="inner-editor" tabIndex={-1} />
-              </FocusProvider>
-            </Provider>
-            <div data-node="editor" data-testid="outer-editor" tabIndex={-1} />
-          </FocusProvider>
+          <GeometryProvider>
+            <FocusProvider>
+              {showInner && (
+                <Provider store={inner}>
+                  <FocusProvider>
+                    <Editor scope="inner-editor" x={160} />
+                  </FocusProvider>
+                </Provider>
+              )}
+              <Editor scope="outer-editor" x={40} />
+            </FocusProvider>
+          </GeometryProvider>
         </StrategyRegistryProvider>
-      </Provider>,
+      </Provider>
     );
+    const { getByTestId, rerender } = render(tree(true));
+    expect(getByTestId('outer-editor').getAttribute('data-x')).toBe('40');
+    expect(getByTestId('inner-editor').getAttribute('data-x')).toBe('160');
     const innerEditor = getByTestId('inner-editor');
     await act(async () => innerEditor.focus());
     expect(inner.focusedIdTruth).toBe('editor');
     expect(outer.focusedIdTruth).toBeNull();
     await act(async () => outer.focusNode(asNodeId('editor')));
     expect(document.activeElement).toBe(getByTestId('outer-editor'));
+    rerender(tree(false));
+    expect(getByTestId('outer-editor').getAttribute('data-x')).toBe('40');
   });
 
   it('presents model focus on mount and leaves a subsequent explicit blur alone', async () => {

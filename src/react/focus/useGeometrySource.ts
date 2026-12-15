@@ -1,5 +1,5 @@
-import { createContext, createElement, type ReactNode, useContext, useMemo, useRef } from 'react';
-import type { GeometrySource, NodeId, PlacedRect, Rect } from '../../index.js';
+import { createContext, createElement, type ReactNode, useContext, useMemo, useState } from 'react';
+import type { GeometrySource, NodeId, PlacedRect, Rect, Store } from '../../index.js';
 import { composedParent } from '../../view-dom.js';
 import { Context as StoreContext } from '../Provider.js';
 
@@ -20,7 +20,7 @@ export interface GeometryRegistry {
   allowsSiblingReorder(id: NodeId): boolean;
 }
 
-const GeometryContext = createContext<GeometryRegistry | null>(null);
+const GeometryContext = createContext<((store: Store | null) => GeometryRegistry) | null>(null);
 const measurementElements = new WeakMap<() => void, Element>();
 const measuredFlowRects = new WeakSet<PlacedRect>();
 
@@ -109,14 +109,26 @@ function createRegistry(): GeometryRegistry {
  * and lets the resolver refresh the geometry before handling a key.
  */
 export function GeometryProvider({ children }: { children: ReactNode }) {
-  const registry = useRef<GeometryRegistry | null>(null);
-  registry.current ??= createRegistry();
-  return createElement(GeometryContext.Provider, { value: registry.current }, children);
+  const [registryFor] = useState(() => {
+    const registries = new WeakMap<Store, GeometryRegistry>();
+    const standalone = createRegistry();
+    return (store: Store | null) => {
+      if (!store) return standalone;
+      const existing = registries.get(store);
+      if (existing) return existing;
+      const registry = createRegistry();
+      registries.set(store, registry);
+      return registry;
+    };
+  });
+  return createElement(GeometryContext.Provider, { value: registryFor }, children);
 }
 
 /** The enclosing geometry registry, or `null` outside a `GeometryProvider`. */
 export function useGeometryRegistry(): GeometryRegistry | null {
-  return useContext(GeometryContext);
+  const registryFor = useContext(GeometryContext);
+  const store = useContext(StoreContext);
+  return registryFor?.(store) ?? null;
 }
 
 /**
@@ -126,7 +138,7 @@ export function useGeometryRegistry(): GeometryRegistry | null {
  * layout flush.
  */
 export function useGeometrySource(): GeometrySource {
-  const registry = useContext(GeometryContext);
+  const registry = useGeometryRegistry();
   const store = useContext(StoreContext);
   return useMemo(
     () => ({

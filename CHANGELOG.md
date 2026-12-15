@@ -29,6 +29,10 @@ section below.
 
 ### Fixed
 
+- Workspace seams keep the pane's measured resize width and height when a
+  scrolling frame clips the handle. Focus geometry stays separate for nested
+  stores sharing a geometry provider.
+
 - React drag previews follow the displayed panes during delayed publication and
   read current layout order. Wrapped and right-to-left flow tracks use the CSS
   insertion axis and direction. A new pointer drag samples the drop target as

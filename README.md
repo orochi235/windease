@@ -2470,9 +2470,9 @@ puts it back. It is stored on the root, so a snapshot carries it. The others
 stay mounted and keep their sizes, they are only out of view, and arrow-key
 navigation does not reach into them. The `zoom` prop names the root instead,
 for a host that keeps that state itself; it wins over the hint, and `null`
-zooms none. The zoomed root fills its
-nearest positioned ancestor, which is the workspace unless an element between
-them is positioned.
+zooms none. The zoomed root fills the workspace even inside a positioned
+wrapper. Workspace measures its padding box and writes the root's position and
+size inline.
 
 Roots in a workspace are still ordinary roots. Panels drag between them, and
 under a `GeometryProvider` the arrow keys cross from one to the next, as in
