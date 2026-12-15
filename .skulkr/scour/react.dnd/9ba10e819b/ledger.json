@@ -124,6 +124,17 @@
    "at": "2026-12-14T20:54:39.034Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.4722437,
+   "minutes": 2.532383333333333,
+   "at": "2026-12-15T00:06:58.178Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -483,7 +494,8 @@
     7,
     8,
     9,
-    10
+    10,
+    11
    ],
    "sources": {
     "codex": [
@@ -496,7 +508,8 @@
      7,
      8,
      9,
-     10
+     10,
+     11
     ]
    }
   },
@@ -941,7 +954,8 @@
     5,
     8,
     9,
-    10
+    10,
+    11
    ],
    "sources": {
     "codex": [
@@ -949,7 +963,8 @@
      5,
      8,
      9,
-     10
+     10,
+     11
     ]
    },
    "fix": [
@@ -1001,7 +1016,8 @@
     7,
     8,
     9,
-    10
+    10,
+    11
    ],
    "sources": {
     "codex": [
@@ -1011,7 +1027,8 @@
      7,
      8,
      9,
-     10
+     10,
+     11
     ]
    }
   },
@@ -1483,14 +1500,16 @@
     6,
     7,
     8,
-    9
+    9,
+    11
    ],
    "sources": {
     "codex": [
      6,
      7,
      8,
-     9
+     9,
+     11
     ]
    }
   },
@@ -1912,11 +1931,116 @@
      10
     ]
    }
+  },
+  {
+   "id": "D77",
+   "claim": "An outer drag handle cancels native drags that start inside an exempt nested reorder region",
+   "where": "src/react/dnd/useDragHandle.ts:125 (useDragHandle)",
+   "severity": "medium",
+   "scenario": "Place a native draggable link or image in a nested reorder wrapper outside its marked grip, inside an outer DragHandle. The nearest reorder wrapper correctly leaves the press alone and the outer handle declines pointer ownership, but its unconditional bubbling dragstart handler still cancels the native drag.",
+   "fix": [
+    "src/react/dnd/nativeDrag.ts"
+   ],
+   "size": "function",
+   "cause": "native drag suppression bypasses the pointer ownership checks",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "Preview hit-testing keeps stale cached child positions after a pane is resized",
+   "where": "src/react/dnd/useDropIntentTarget.ts:290 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Keep a drag over a strip with a live insertion preview while the host updates a pane's fixed placement.size. The frame dimensions and visible order can stay fixed as the base pane midpoints move. The cursor keeps resolving insert seams against the old midpoints, including at release, although the current base layout has the new positions.",
+   "size": "function",
+   "cause": "preview baseline invalidates only on outer size or membership changes",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "A second touch cancels a pending hold on a reorder surface",
+   "where": "src/react/dnd/useReorderSources.ts:140 (useReorderSources)",
+   "severity": "low",
+   "scenario": "Hold a finger on one child of a touchScroll hold container and tap another of its children before the hold expires. When one Container renders both wrappers, the second press disposes the first press's timer. Lifting the second finger leaves the original stationary finger down with no hold or drag.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts"
+   ],
+   "size": "function",
+   "cause": "pending press ownership is shared across pointers without checking their ids",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "A rotated (turned) container maps the pointer to the wrong grid cell and preview cursor",
+   "where": "src/react/dnd/useDropIntentTarget.ts:375 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Give a container child of a strip a quarter-turn with hints.turn and render a grid with drop.cell inside it. A pointer over the grid's local top-left cell can resolve to another cell because the conversion treats screen x and y as layout x and y. A custom layout preview reading its cursor sees the same axis error.",
+   "fix": [
+    "src/react/dnd/useDropPreview.ts",
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "target and preview use axis-aligned conversion for rotated content",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "A touch click that arrives late after a hold drag is not swallowed and activates controls",
+   "where": "src/react/dnd/pointerDrag.ts:36 (swallowNextClick)",
+   "severity": "low",
+   "scenario": "Start a hold drag on a clickable grip with touch-action auto, then release without sliding. On a mobile page where the browser delays synthesized taps for double-tap zoom, the zero-delay removal runs before the click arrives. The same release can both finish the drag and activate the grip's click action.",
+   "size": "function",
+   "cause": "click suppression assumes click and pointerup share a task",
+   "confidence": "likely",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 1096,
- "reviewAt": "2569f1d7203af09d6a0d9bfb7d3aecc114f455d4",
+ "reviewAt": "109a39dffd56d0be531d03f9fa1b221fa5534bcb",
  "fixMoves": [
   {
    "run": 7,
@@ -1952,6 +2076,13 @@
    "from": "5727b40309620ccdf78974a58a2c31121973c15d",
    "to": "2569f1d7203af09d6a0d9bfb7d3aecc114f455d4",
    "changed": true
+  },
+  {
+   "run": 128,
+   "after": 10,
+   "from": "2569f1d7203af09d6a0d9bfb7d3aecc114f455d4",
+   "to": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+   "changed": false
   }
  ],
  "spotFixes": [
@@ -1990,6 +2121,15 @@
    "from": "5727b40309620ccdf78974a58a2c31121973c15d",
    "to": "5727b40309620ccdf78974a58a2c31121973c15d",
    "changed": false
+  },
+  {
+   "id": "D56",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+   "to": "109a39dffd56d0be531d03f9fa1b221fa5534bcb",
+   "changed": true
   }
  ]
 }

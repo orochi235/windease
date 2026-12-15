@@ -15,6 +15,7 @@ import { useNode } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
+import { placementScroll } from './placement-scroll.js';
 import { registerElementMeasurement, useGeometryRegistry } from './useGeometrySource.js';
 
 const NO_SUBSCRIPTION = () => () => {};
@@ -31,7 +32,6 @@ function scrolledSlots(
   layoutScroller: Element | null | undefined,
 ): ReadonlyMap<string, { x: number; y: number }> {
   const offsets = new Map<string, { x: number; y: number }>();
-  const win = shell.ownerDocument.defaultView;
   const visit = (parent: Element) => {
     for (const el of parent.children) {
       const id = el.getAttribute('data-placement-box') ?? el.getAttribute('data-node');
@@ -39,29 +39,7 @@ function scrolledSlots(
         visit(el);
         continue;
       }
-      let x = 0;
-      let y = 0;
-      let containingBlock: Element | null | undefined;
-      for (
-        let ancestor = el.parentElement;
-        ancestor && ancestor !== shell;
-        ancestor = ancestor.parentElement
-      ) {
-        const { scrollLeft, scrollTop } = ancestor;
-        if (ancestor === layoutScroller || (scrollLeft === 0 && scrollTop === 0)) continue;
-        if (containingBlock === undefined) {
-          const position = win?.getComputedStyle(el).position;
-          containingBlock =
-            'offsetParent' in el && (position === 'absolute' || position === 'fixed')
-              ? (el as HTMLElement).offsetParent
-              : null;
-        }
-        // Positioned slots skip scrollers that do not contain their containing block.
-        if (containingBlock && !ancestor.contains(containingBlock)) continue;
-        const { a, b, c, d } = elementTransform(ancestor);
-        x += a * scrollLeft + c * scrollTop;
-        y += b * scrollLeft + d * scrollTop;
-      }
+      const { x, y } = placementScroll(el, shell, layoutScroller);
       if (x !== 0 || y !== 0) offsets.set(id, { x, y });
     }
   };

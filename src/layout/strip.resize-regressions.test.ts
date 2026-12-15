@@ -161,6 +161,65 @@ describe('strip resize regressions', () => {
       handles.every(({ x, w }, i) => handles[i + 1] === undefined || x + w <= handles[i + 1]!.x),
     ).toBe(true);
   });
+  it('keeps growing a scroll pane after its seam reaches the viewport edge', () => {
+    const row = strip([sized('a', 300), sized('b', 100, { minSize: { w: 100, h: 0 } })], 300, {
+      overflowMode: 'scroll',
+    });
+    expect(row.seam?.bounds).toMatchObject({ valueNow: 300, atMax: false });
+    expect(row.drag(50).layout.placements.get('a')?.w).toBe(350);
+  });
+
+  it('stops a drag when the pane after the seam is already at its minimum', () => {
+    const row = strip(
+      [sized('a', 100), sized('b', 100), sized('c', 100, { minSize: { w: 100, h: 0 } })],
+      300,
+    );
+    expect(row.layout.affordances[1]?.bounds).toMatchObject({ valueNow: 100, atMax: true });
+    expect(row.drag(40, 'b').writes).toEqual([]);
+  });
+
+  it('preserves a measured pane that gives up no width during a roomy drag', () => {
+    const measured: LayoutItem = {
+      id: 'measure',
+      natural: { w: 100, h: 50 },
+      hints: { minSize: { w: 100, h: 0 }, sizing: { w: 'content' } },
+    };
+    const row = strip([sized('a', 100), measured, sized('b', 100)], 350);
+    const { writes, layout } = row.drag(70);
+    expect(writes.map(({ id }) => id)).toEqual(['a', 'b']);
+    expect(layout.placements.get('measure')?.w).toBe(100);
+    expect(layout.placements.get('b')?.w).toBe(80);
+  });
+
+  it('accounts for a fill pane reaching its cap before centering a seam', () => {
+    const row = strip([sized('a', 200), { id: 'b', hints: { maxSize: { w: 150, h: 100 } } }], 300, {
+      justify: 'center',
+    });
+    const moved = row.drag(-80).layout;
+    expect(moved.placements.get('a')?.w).toBeCloseTo(90, 5);
+    expect(moved.affordances[0]!.rect.x + moved.affordances[0]!.rect.w / 2).toBeCloseTo(120, 5);
+  });
+
+  it('snaps a stepped overlap drag to the nearest seam position', () => {
+    const row = strip(
+      ['a', 'b', 'c'].map((id) => sized(id, 100)),
+      250,
+      { step: 20, overflowMode: 'overlap' },
+    );
+    const moved = row.drag(147.6 - 175, 'b').layout;
+    expect(moved.placements.get('b')?.w).toBe(60);
+    expect(moved.affordances[1]!.bounds?.valueNow).toBe(155);
+  });
+
+  it('uses the following pane to absorb a full end-aligned overlap seam drag', () => {
+    const row = strip([sized('a', 100), sized('b', 100)], 200, {
+      justify: 'end',
+      overflowMode: 'overlap',
+    });
+    const moved = row.drag(-20).layout;
+    expect([...moved.placements.values()].map(({ w }) => w)).toEqual([80, 120]);
+  });
+
   it('reports intrinsic scroll limits and resizes past the viewport', () => {
     const row = strip(
       [

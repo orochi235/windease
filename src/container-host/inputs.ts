@@ -40,7 +40,7 @@ export function setViewport(s: HostState, v: { w: number; h: number } | null): v
 
 export function setScroll(s: HostState, next: { x: number; y: number }): void {
   if (s.scroll.x === next.x && s.scroll.y === next.y) return;
-  s.scroll = next;
+  s.scroll = { x: next.x, y: next.y };
   trace('layout', `scroll: ${s.parentId} → ${Math.round(next.x)},${Math.round(next.y)}`);
   republish(s);
 }
@@ -65,6 +65,9 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
       p !== null &&
       a.insertId === p.insertId &&
       a.insertIndex === p.insertIndex &&
+      (a.insertOrder === p.insertOrder ||
+        (a.insertOrder?.length === p.insertOrder?.length &&
+          a.insertOrder?.every((id, i) => p.insertOrder?.[i] === id) === true)) &&
       a.reorder === p.reorder &&
       placementEqual({ ...a.insertItem }, { ...p.insertItem }) &&
       a.cursor.x === p.cursor.x &&

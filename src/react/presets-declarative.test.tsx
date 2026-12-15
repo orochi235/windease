@@ -73,6 +73,29 @@ describe('declarative presets', () => {
     expect(store.getNodeTruth(id)?.hints?.zoom).toBe(false);
   });
 
+  it('allows copied metadata while preserving both presets’ independent lifetimes', async () => {
+    const store = new Store();
+    const original = asNodeId('source');
+    const copy = asNodeId('copy');
+    function tree(copied?: Record<string, unknown>) {
+      return (
+        <Provider store={store}>
+          <Zone hints={{ render: 'flow' }}>
+            <Panel id={original} meta={{ title: 'Editor' }} />
+            {copied && <Panel id={copy} meta={copied} />}
+          </Zone>
+        </Provider>
+      );
+    }
+    const view = render(tree());
+    view.rerender(tree(store.getNode(original)?.meta as Record<string, unknown>));
+    expect(store.getNodeTruth(copy)?.meta?.title).toBe('Editor');
+    expect(store.getNodeTruth(copy)?.lifecycle.state).toBe('visible');
+    await act(async () => view.rerender(tree()));
+    expect(store.getNodeTruth(copy)).toBeUndefined();
+    expect(store.getNodeTruth(original)?.lifecycle.state).toBe('visible');
+  });
+
   it('leaves a flow Zone in normal CSS sizing when it has fit without a viewport', () => {
     const { getByTestId } = render(
       <Provider store={new Store()}>
@@ -318,7 +341,7 @@ describe('declarative presets', () => {
     expect(store.isLocked(id, 'arrange')).toBe(false);
   });
 
-  it('reconciles order when only the child with a local order prop updates', () => {
+  it('reconciles order when only the child with a local order prop updates', async () => {
     const store = new Store();
     const root = asNodeId('root');
     function LatestFirst() {
@@ -340,8 +363,11 @@ describe('declarative presets', () => {
       </Provider>,
     );
     expect(store.getContainerView(root)?.childOrder).toEqual(['first', 'second']);
+    const pane = view.container.querySelector<HTMLElement>('[data-node="second"]');
+    expect(pane?.style.order).toBe('1');
     fireEvent.click(view.getByRole('button', { name: 'move first' }));
     expect(store.getContainerView(root)?.childOrder).toEqual(['second', 'first']);
+    await waitFor(() => expect(pane?.style.order).toBe('0'));
   });
 
   it('keeps a flow-only Zone’s pane mounted when it gains a strategy', () => {

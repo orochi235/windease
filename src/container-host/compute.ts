@@ -1,4 +1,5 @@
 import { checkStrategyConfig } from '../layout/config-check.js';
+import { insertionDissolvesTarget } from '../layout-node-adapter.js';
 import type { Affordance, LayoutStrategy, PlacedRect, StickyInset } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
@@ -87,7 +88,13 @@ export function compute(s: HostState): ContainerLayout {
   const options = (container.config ?? {}) as Record<string, unknown>;
   const state =
     container.state === undefined ? strategy.initialState?.(items, options) : container.state;
-  if (preview && !preview.split && strategy.getDropPreview) {
+  if (
+    preview &&
+    !preview.split &&
+    !preview.insertOrder &&
+    strategy.getDropPreview &&
+    !insertionDissolvesTarget(s.store, s.parentId, preview.insertId as NodeId)
+  ) {
     // A cell drop patches an existing child in place and appends an arrival.
     const from = preview.cell ? items.findIndex((item) => item.id === preview.insertId) : -1;
     const insertIndex = preview.cell ? (from < 0 ? undefined : from) : preview.insertIndex;

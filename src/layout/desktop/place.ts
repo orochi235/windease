@@ -65,6 +65,7 @@ export function layers(
       if (item.placement || item.meta) {
         const { size: _size, span: _span, share: _share, ...flags } = placementOf(item);
         asIcon.placement = flags;
+        asIcon.meta = flags;
       }
       out.icons.push(asIcon);
     } else out.windows.push(item);

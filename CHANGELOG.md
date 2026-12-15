@@ -24,6 +24,11 @@ section below.
 
 ### Fixed
 
+- Strip seam drags stop when the next panes cannot give up width, snap to
+  the nearest stepped position in overlap rows, and preserve content-sized
+  siblings that did not resize. Scroll panes with no maximum can grow past
+  the viewport.
+
 - Strips keep rotated pane sizing through upright, report overflow from
   negative gaps, and keep proportional panes free of fixed toolbar defaults.
 - Unplaced strips admit panes within the pixel tolerance and refuse drag
@@ -35,6 +40,12 @@ section below.
 - Bounded justified galleries preserve the row height band when it fits and
   apply the ragged-row rule to the final visible row. Pocketed packers retain
   rotation channels when empty, and nested wrappers report ignored flat options.
+- Container hosts refresh pointer and turn geometry during scrolling and
+  animation, use live page membership for commands and published geometry
+  for cell targeting, and clear drag previews on teardown. Content sizing
+  tracks changes to pane chrome.
+
+- Split-drop previews use the geometry of the configured incoming wrapper.
 
 - The `dnd` trace logs each drop refusal (`checkAccept …: REJECT`) once per
   drag for each target and reason, rather than on every pointer sample.
@@ -50,6 +61,11 @@ section below.
   hosts can supply the optional `GeometrySource.isCollapsed` method.
 - Custom hosts can report a withheld pane with `GeometrySource.isPlaced`.
   Keyboard navigation skips its subtree while descendant measurements clear.
+- Insert previews clear the source’s old grid cell, retain a survivor’s
+  new page after a group dissolves, and avoid drawing a drop in a destination
+  that will disappear.
+- Workspace seams track visible overflow, and keyboard focus stays aligned
+  with scrolled panes, nested frames, and open shadow roots.
 - Overflow-origin corrections apply immediately inside smooth scrollers.
   Retained JSX panels reattach when their parent returns through the Store.
 - Published focus geometry follows nested scrolling, resize, client insets,
@@ -59,6 +75,10 @@ section below.
   use the intended nonland mix, and print the Aura type and costs they apply.
 - Focus succession stays on the active page in assigned page layouts. A
   strategy can report visible children with optional `shownChildren`.
+- Focus succession skips panes beyond the Strip viewport, and move
+  announcements use the destination’s settled tab and page.
+- Direct lifecycle destruction updates throttled Store views. Transit
+  snapshots taken during a move contain a consistent parent and child order.
 - Workspace seams respect mounted roots, initial size limits, and live
   resize locks when releasing an armed hide. Geometry uses the CSS rotate
   longhand and measures ordinary inline elements at their laid-out size.
@@ -146,6 +166,8 @@ section below.
 - A pane wrapped by a split drop keeps its size constraints, matching the
   preview. Touch drags suppress scrolling even when child chrome consumes
   the touch move.
+- Insertion hit-testing follows pane resizes during a live preview. Grid cell
+  targeting and preview cursors follow turned containers.
 
 ### Strip fixes
 

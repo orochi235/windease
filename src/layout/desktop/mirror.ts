@@ -62,7 +62,7 @@ export function flipAffordance(a: Affordance, m: Mirror | null, c: Size): Afford
     if (a.cursor === 'nesw-resize') out.cursor = 'nwse-resize';
   }
   if (a.sticky) out.sticky = flipSticky(a.sticky, m);
-  if (a.reveal && (a.kind === 'resize-x' ? m.x : m.y)) {
+  if (a.reveal && (a.kind === 'resize-x' || a.kind === 'drag-x' ? m.x : m.y)) {
     out.reveal = { ...a.reveal, direction: a.reveal.direction === 1 ? -1 : 1 };
   }
   const b = a.bounds;

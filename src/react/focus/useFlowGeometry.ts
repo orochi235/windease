@@ -50,6 +50,7 @@ export function useFlowGeometry(
     const window = el.ownerDocument.defaultView;
     const wrapper = el.closest(`[data-node="${CSS.escape(nodeId)}"]`);
     const outer = wrapper && wrapper !== el ? wrapper.getBoundingClientRect() : null;
+    // The placing parent has already accounted for scrollers around this slot.
     const originX =
       isRoot || !selfOrigin ? (window?.scrollX ?? 0) : selfOrigin.x - (outer?.x ?? self.x - shiftX);
     const originY =
@@ -115,11 +116,17 @@ export function useFlowGeometry(
         ro?.disconnect();
         mutations?.disconnect();
         el.removeEventListener('scroll', measure, true);
+        let removed = false;
         for (const [id, rect] of published.current) {
-          if (registry.rects.get(id) === rect) registry.rects.delete(id);
+          if (registry.rects.get(id) !== rect) continue;
+          registry.rects.delete(id);
+          removed = true;
         }
         published.current.clear();
-        registry.commit();
+        if (removed) {
+          registry.refreshFlowGeometry();
+          registry.commit();
+        }
       };
     };
   }, [enabled, registry, measure]);

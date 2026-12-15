@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
   ContainerHost,
+  createNode,
   deserialize,
+  desktopStrategy,
   type NodeId,
   Store,
   serialize,
@@ -193,6 +195,94 @@ describe('controlled placement in the declarative path', () => {
     expect(onA).toHaveBeenCalledTimes(1);
     expect(onA.mock.calls[0]?.[0]).toEqual({ size: { h: 208 } });
     expect(sizeH(store, A)).toBeUndefined();
+  });
+
+  it('reinstates a mounted placement owner on return to its parent', async () => {
+    const store = new Store();
+    const outside = asNodeId('outside');
+    store.registerNode(
+      createNode({ id: outside, container: { strategyId: 'strip', config: CONFIG } }),
+    );
+    store.showNode(outside);
+    const onA = vi.fn();
+    const { container } = render(controlledTree(store, onA));
+    await act(async () => store.moveNode(A, outside));
+    await act(async () => store.moveNode(A, Z, 0));
+    fireEvent.keyDown(gutter(container), { key: 'ArrowDown' });
+    expect(onA.mock.calls[0]?.[0]).toEqual({ size: { h: 208 } });
+    expect(sizeH(store, A)).toBeUndefined();
+  });
+
+  it('feeds a pinned pane a placement bag it can accept without changing its pin', () => {
+    const store = new Store();
+    const commit = vi.fn();
+    function Host() {
+      const [placement, setPlacement] = useState<Readonly<Record<string, unknown>>>({});
+      return (
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <Zone
+              id={Z}
+              strategyId="strip"
+              config={CONFIG}
+              viewport={{ w: 200, h: 400 }}
+              affordances
+            >
+              <Panel
+                id={A}
+                pinned
+                placement={placement}
+                onPlacementChange={(next) => {
+                  commit(next);
+                  setPlacement(next);
+                }}
+              />
+              <Panel id={B} />
+            </Zone>
+          </StrategyRegistryProvider>
+        </Provider>
+      );
+    }
+    const { container } = render(<Host />);
+    fireEvent.keyDown(gutter(container), { key: 'ArrowDown' });
+    expect(commit).toHaveBeenCalledWith({ size: { h: 208 } });
+    expect(sizeH(store, A)).toBe(208);
+    expect(store.getPinnedIndex(A)).toBe(0);
+  });
+
+  it('removes the placement fields that disappear from a controlled zoom result', () => {
+    const store = new Store();
+    const strategies = { desktop: desktopStrategy() as never };
+    function Host() {
+      const [placement, setPlacement] = useState<Readonly<Record<string, unknown>>>({});
+      return (
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={strategies}>
+            <Zone
+              id={Z}
+              strategyId="desktop"
+              config={{ controls: ['zoom'] }}
+              viewport={{ w: 200, h: 150 }}
+              affordances
+            >
+              <Panel
+                id={A}
+                placement={placement}
+                onPlacementChange={setPlacement}
+                hints={{ preferredSize: { w: 80, h: 60 } }}
+              />
+            </Zone>
+          </StrategyRegistryProvider>
+        </Provider>
+      );
+    }
+    const { container } = render(<Host />);
+    const toggle = () => container.querySelector('[data-affordance-hit="desktop:zoom:a"]')!;
+    fireEvent.click(toggle());
+    expect(store.getPlacement(A)).toMatchObject({ x: 0, y: 0, size: { w: 200, h: 150 } });
+    expect(store.getPlacement(A)?.zoomRecord).toBeDefined();
+    fireEvent.click(toggle());
+    expect(store.getPlacement(A)).toEqual({});
   });
 
   it('leaves the store untouched, so the host is the only writer', () => {

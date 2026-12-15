@@ -1,0 +1,1964 @@
+{
+ "area": "layout.strip_1",
+ "commit": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+ "files": [
+  "src/layout/strip/bounds.ts",
+  "src/layout/strip/config.ts",
+  "src/layout/strip/drag/admission.ts",
+  "src/layout/strip/drag/dispatch.ts",
+  "src/layout/strip/drag/stored.ts",
+  "src/layout/strip/drag/travel.ts",
+  "src/layout/strip/extent.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.4246481,
+   "minutes": 2.4754166666666664,
+   "at": "2026-12-14T23:57:56.032Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.4688293,
+   "minutes": 3.1099166666666664,
+   "at": "2026-12-15T00:01:02.997Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.4828355000000001,
+   "minutes": 3.188766666666667,
+   "at": "2026-12-15T00:04:14.647Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Stepping can resize a pane held by the collapse policy",
+   "where": "src/layout/strip.ts:270 (stepped)",
+   "severity": "medium",
+   "scenario": "A collapse policy reserves 25px for an empty group in a row with step 10. snapAxis leaves that group at 25 because its floor and cap coincide, but when all panes have pixel sizes and the collapsed group is last, stepped assigns the other panes' rounding drift to the group. For example, a 24px fixed pane rounds to 20 and the group renders at 29 instead of the policy's 25.",
+   "size": "function",
+   "cause": "remainder recipient ignores collapse constraints",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D1",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D1",
+     "sightings": [
+      1
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "layout.strip_2",
+    "id": "D31"
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "A turned pane can draw across its siblings when its slot shrinks",
+   "where": "src/layout/strip.ts:537 (placedRect)",
+   "severity": "medium",
+   "scenario": "A pane with preferredSize 100×50 and turn 90 is followed by an ordinary 50px pane in a 60px horizontal strip. Squeeze can reserve 30px for each pane, but the first still draws its 50px-wide rotated box centered in that 30px slot. It overlaps the sibling and extends beyond the strip despite both placement rectangles fitting.",
+   "size": "design",
+   "cause": "turn draw size ignores resolved slot",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D2",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D2",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "layout.strip_2",
+    "id": "D32"
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Dragging beside unlocked panes can partially resize a row and then throw on a locked pane",
+   "where": "src/layout/strip.ts:1349 (dispatchAffordance), src/layout/strip.ts:671 (storeWrites)",
+   "severity": "high",
+   "scenario": "In a 400px neighbor strip, three panes each prefer 100px and only the third has lock.resize. The first seam advertises only the first two panes in affects. A 10px drag plans 110/90, and pinRest adds a 100px write to the third because it would otherwise fill 200px after the first explicit writes. The store applies the first two writes and throws on the third, leaving the locked pane rendered at 200px. ContainerHost checks only affects, and a surrounding transaction cannot roll back the first two writes.",
+   "size": "design",
+   "cause": "collateral writes bypass resize-lock preflight",
+   "confidence": "sure",
+   "fix": [
+    "src/container-host.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D3",
+    "sightings": [
+     1
+    ],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D4",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Strip config checking flags crossAlign as an unknown key",
+   "where": "src/layout/strip.ts:1092 (stripStrategy.configSpec)",
+   "severity": "low",
+   "scenario": "Set crossAlign to 'center' for a panel with an aspect hint. Layout reads and applies the documented setting, but checkStrategyConfig reports it as unknown because the strip spec omits it.",
+   "size": "line",
+   "cause": "supported option missing from config spec",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D4",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D6",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "layout.strip_2",
+    "id": "D33"
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Overlap mode replaces a small positive gap with a negative gap",
+   "where": "src/layout/strip.ts:938 (overlapSpacing)",
+   "severity": "medium",
+   "scenario": "Put two fixed 100px panes with gap 20 in a 210px overlap strip. The row needs to remove 10px from its one gap, so it can keep a 10px gap and use all 210px without overlapping. The computed spacing is -10 because usableMain already excludes the full 20px gap, so the panes overlap and leave 20px empty.",
+   "size": "function",
+   "cause": "spacing calculation treats a reduction from the configured gap as the replacement gap",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D5",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D7",
+     "sightings": [
+      1,
+      2
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "layout.strip_2",
+    "id": "D34"
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Overlap overflow can omit the protruding right edge of a wide pane",
+   "where": "src/layout/strip.ts:1283 (layout)",
+   "severity": "medium",
+   "scenario": "In a 150px overlap strip with zero gap, put a 200px pane before a 50px pane. The selected spacing is -100, so the last pane ends at 150 and the first ends at 200. Layout reports no overflow although the first pane extends 50px past the viewport.",
+   "size": "function",
+   "cause": "overflow uses the last pane's end instead of the furthest placed edge",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D6",
+    "sightings": [
+     2
+    ],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D8",
+     "sightings": [
+      1,
+      2
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "layout.strip_2",
+    "id": "D35"
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "A seam drag discards a scalar share on the perpendicular axis",
+   "where": "src/layout/strip.ts:222 (withShare)",
+   "severity": "medium",
+   "scenario": "Two siblings have scalar shares 0.25 and 0.75, and a third pane has only an explicit height. Resize the two shared panes in a horizontal strip, then change the strip axis to vertical. The resized panes now have only w shares, so they split the space left by the height-sized pane equally instead of retaining their original 25/75 vertical shares. The scalar was valid on both axes before the horizontal drag.",
+   "size": "line",
+   "cause": "axis-specific write drops the scalar's other-axis value",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D7",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D9",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "A stepped strip can shrink its last pane below its minimum and create overflow",
+   "where": "src/layout/strip.ts:278 (stepped)",
+   "severity": "medium",
+   "scenario": "Six fill panes with 15px minimums fit at 16px each in a 96px row. With step 10 they each snap to 20, and the -24px remainder is charged to the last pane alone. Its result clamps to 0, leaving the first five consuming 100px. The last pane disappears below its floor and the previously fitting row overflows.",
+   "size": "function",
+   "cause": "remainder assignment ignores recipient capacity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D8",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D11",
+     "sightings": [
+      1,
+      2
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "layout.strip_2",
+    "id": "D36"
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "A small shrink jumps an oversized scrolling pane straight to the viewport width",
+   "where": "src/layout/strip.ts:1394 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "A 300px horizontal scroll strip has fixed 400px and 100px panes with the default redistribute mode. The first pane's seam is rendered with valueNow 400 but advertises valueMax 300. Drag left by 1px while the seam is visible after scrolling. The requested 399px clamps to 300, shrinking the pane by 100px.",
+   "size": "function",
+   "cause": "resize ceiling assumes extents cannot exceed the viewport",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D9",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D12",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Unplaced mode's default oversize clamp can still overflow on the first pane",
+   "where": "src/layout/strip.ts:1065 (placedOf), src/layout/strip.ts:435 (resolveRow)",
+   "severity": "medium",
+   "scenario": "In a 300px strip with overflowMode 'unplaced', the first pane has a preferred width and a minimum width of 400px. The first pane is accepted by design. The default oversize 'clamp' promises to hold it inside the container, but sizing still gives it 400px because its floor wins. The outcome matches opt-in oversize 'overflow'.",
+   "size": "function",
+   "cause": "oversize clamp leaves the oversized first pane's floor binding",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D10",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D18",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "layout.strip_2",
+    "id": "D37"
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "A stepped strip snaps from the raw pointer position, ignoring the off-center grab offset, so the seam jumps when grabbed",
+   "where": "src/layout/strip.ts:1004 (steppedTarget)",
+   "severity": "medium",
+   "scenario": "With a 4px step and a seam at x=100, grab its padded hit area at x=95 and move right to x=96. The strategy treats 96 as the target seam coordinate, so in neighbor mode the seam can move 4px left on the first rightward movement. Snapping should preserve the initial grab offset.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "design",
+   "cause": "absolute pointer replaces drag travel without grab offset",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D11",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D19",
+     "sightings": [
+      2
+     ]
+    }
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "When extent capacity skips a pane, a collapsed child's slot is placed past the surviving siblings",
+   "where": "src/layout/strip.ts:1261 (stripStrategy.layout)",
+   "severity": "low",
+   "scenario": "For a 100px unplaced strip, order fixed-width panes A=40, B=80, then a zero-extent collapsed group, then C=40 and D=20. B is withheld and A, C and D fit. The collapsed group is placed at D's start, after C, because its saved slot still counts B. It should sit before C, the first surviving pane after it.",
+   "size": "function",
+   "cause": "collapse slot indexed before extent filtering",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D12",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D20",
+     "sightings": [
+      2
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "layout.strip_2",
+    "id": "D38"
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "The stepped strip's leftover remainder can grow a pane past its maximum size",
+   "where": "src/layout/strip.ts:270 (stepped)",
+   "severity": "medium",
+   "scenario": "In a 95px fill strip with two auto panes capped at 48px and step 20, layout resolves 47.5/47.5, rounds down to 40/40, and applies all 15px to the second. It renders 55px despite its 48px cap and a feasible 95px allocation.",
+   "size": "function",
+   "cause": "remainder assigned without checking the recipient's bounds",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D13",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D23",
+     "sightings": [
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "layout.strip_2",
+    "id": "D39"
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Overlap mode leaves an unused band as wide as the configured gaps instead of filling the strip",
+   "where": "src/layout/strip.ts:933 (overlapSpacing)",
+   "severity": "medium",
+   "scenario": "Two 100px panes in a 150px strip with gap 20 and overflowMode 'overlap' can fit by overlapping 50px. The code computes 70px of overlap against the gap-reduced budget and then replaces the gaps entirely. The second pane ends at 130px.",
+   "size": "function",
+   "cause": "overlap replaces gaps after subtracting them from its target extent",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D14",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D24",
+     "sightings": [
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "layout.strip_2",
+    "id": "D40"
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "In an empty, narrow strip, every reveal handle can land outside the viewport",
+   "where": "src/layout/strip.ts:625 (revealHandles)",
+   "severity": "medium",
+   "scenario": "Hide three panes in a strip configured with neighbor resize and overshoot 'hide', then narrow its viewport to 10px with no padding. With no visible panes, end is zero and the three 4px handles do not fit to its right. The fallback puts every handle to the left of zero, so the clipped strip offers no way to drag any pane open.",
+   "size": "function",
+   "cause": "end-slot fallback assumes room before the row end",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D15",
+    "sightings": [
+     2,
+     3,
+     5
+    ],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D25",
+     "sightings": [
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "layout.strip_2",
+    "id": "D41"
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "A scroll seam can resize a pane past the maximum it advertises",
+   "where": "src/layout/strip/bounds.ts:45 (rawBoundsFor)",
+   "severity": "medium",
+   "scenario": "In a 300px scroll strip, set A to 300px with a 500px max and B to 100px with a 100px min. The seam after A reports a 200px maximum even while A is 300px. A +50px drag writes 350px and layout honors it. The advertised range should contain the rendered size and describe the same reach as dispatch.",
+   "fix": [
+    "src/layout/strip/layout.ts",
+    "src/layout/strip/drag/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "bounds always use the viewport budget while scroll dispatch can use the pane's own maximum",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D16",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Dragging a stepped neighbor seam can move it the opposite way from the pointer",
+   "where": "src/layout/strip/drag/dispatch.ts:74 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "In a 104px strip with step 10 and neighbor resize, let A fill the remainder beside B with explicit width 50px. Layout gives A 54px after rounding and returning the remainder to the only automatic pane. Drag the seam right by 0.5px from its center. Dispatch rounds A to 50px and writes B as 54px, so the seam moves 4px left.",
+   "size": "line",
+   "cause": "rounded neighbor target has no direction check from an off-step base",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D17",
+    "sightings": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "A one-pixel drag can make an overlap seam jump to the viewport edge",
+   "where": "src/layout/strip/drag/dispatch.ts:130 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "Put two 160px panes with no minimums in a 140px overlap strip. The left pane's trailing seam sits at 160px. A rightward drag asks to grow it, but the 140px viewport ceiling makes the candidate smaller than its current size and the direction guard discards the event. A leftward drag of just 1px instead writes 140px and jumps the seam 20px. Resizing an overlapping row should start from its rendered extent.",
+   "fix": [
+    "src/layout/strip/bounds.ts",
+    "src/layout/strip/layout.ts"
+   ],
+   "size": "function",
+   "cause": "overlap layout honors intrinsic sizes while resize dispatch caps against the viewport",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D18",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "A stepped redistribute drag can store a size below the pane's minimum",
+   "where": "src/layout/strip/drag/dispatch.ts:138 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "In a 300px row with step 10, A stored at 105px with min 103px and max 107px and B at 195px, layout keeps A at 105px because no whole step fits its limits. Drag left by 1px. Dispatch first raises the snapped result to 110px for the floor, then lowers it to 100px for the cap. The new explicit 100px is honored below the floor, even though A started above it. A seam with no whole step in range should hold at its current size.",
+   "fix": [
+    "src/layout/strip/step.ts"
+   ],
+   "size": "function",
+   "cause": "independent rounds at the floor and cap can invalidate the prior clamp",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D21",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Shrinking a capped share in a roomy row leaves the pane at its cap",
+   "where": "src/layout/strip/drag/stored.ts:71 (toStored)",
+   "severity": "medium",
+   "scenario": "Use a 400px strip with two panes with shares of 0.5 and maximum widths of 100px. Both render at 100px. Drag the first seam left by 20px. The first share becomes 0.2 and the second stays 0.5. The all-share allocator normalizes the two shares into 400px and hits both caps again, leaving the first pane at 100px. The seam should move left and leave 20px more free space.",
+   "fix": [
+    "src/layout/strip/drag/dispatch.ts",
+    "src/layout/strip/row.ts"
+   ],
+   "size": "design",
+   "cause": "pixel-to-share conversion assumes unfinished fractions can leave space when all shares normalize to fill it",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D22",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "An end-justified stepped seam advertises a keyboard endpoint it cannot reach",
+   "where": "src/layout/strip/bounds.ts:114 (trailingBounds)",
+   "severity": "medium",
+   "scenario": "In a 300px end-justified strip with step 10, set both widths to 100px and the second pane's minimum to 85px. The seam at 200px advertises a maximum of 215px. End asks it to move 15px, which dispatch rounds to a trailing width of 90px. The seam stops at 210px and a second End is a no-op even though the bounds still say it can move.",
+   "fix": [
+    "src/layout/strip/drag/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "trailing bounds attach a step without narrowing the attainable trailing extent",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D24",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Dragging outward at a hard limit converts an entire preferred-size row to fixed pixel sizes",
+   "where": "src/layout/strip/drag/dispatch.ts:163 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "In a 300px strip with two 100px preferred widths and a 100px maximum on the first pane, drag its seam outward. The resize clamps to the current width, but the no-op guard only runs with step enabled. The roomy branch writes the first pane's width and pinRest writes the second pane's width to keep it from filling the row. Future preferred-size changes are ignored even though the seam never moved.",
+   "size": "line",
+   "cause": "unchanged-size early return is limited to stepped strips",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D26",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Fixed sizes and shares supplied through the deprecated LayoutItem.meta field are ignored by the strip",
+   "where": "src/layout/strip/extent.ts:20 (explicitAxis)",
+   "severity": "medium",
+   "scenario": "A headless caller passes a tab with `meta: { size: { w: 200 }, sticky: true }`, the input used by the strip sticky tests, with no placement field. The sticky flag is read via placementOf, but the size is ignored and a default non-fill strip gives the tab zero width. The same mismatch affects shares supplied through meta. Explicit placement keys should still win when both bags supply the same key.",
+   "fix": [
+    "src/layout/strip/drag/stored.ts"
+   ],
+   "size": "function",
+   "cause": "extent readers and simulated writes bypass the placement compatibility accessor",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D27",
+    "sightings": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "A zero-width pane cannot absorb space during a seam drag in a full end-justified row",
+   "where": "src/layout/strip/drag/travel.ts:30 (shareOut)",
+   "severity": "medium",
+   "scenario": "Start with a 200px full end-justified strip whose first pane is 200px and whose second pane is 0px, a size a seam drag can store. Drag the seam 20px toward the start. Shrinking the first pane alone leaves the seam at 200px, so dispatch tries to transfer the freed width to the second pane. Its zero weight makes the transfer abort, leaving the seam at 200px instead of reopening the second pane to 20px.",
+   "size": "function",
+   "cause": "proportional transfer has no fallback for eligible recipients with zero extent",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D28",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "A turned content-sized pane reserves its unrotated main-axis measurement",
+   "where": "src/layout/strip/extent.ts:43 (requestedAxis)",
+   "severity": "medium",
+   "scenario": "In a vertical strip, measure a content-sized card at 100px wide by 40px high and turn it 90 degrees, without a preferred or fixed size. The card should reserve 100px along the row. The measurement supplies an explicit 40px height ahead of the rotated size from preferredAxis, so placedRect scales the card down to fit and siblings advance after 40px.",
+   "fix": [
+    "src/layout/strip/shape.ts",
+    "src/layout/strip/row.ts",
+    "src/layout/strip/extent.ts"
+   ],
+   "size": "function",
+   "cause": "measured main-axis extents bypass rotated footprint sizing",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D29",
+    "sightings": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "An unplaced fixed pane makes preferred-size siblings squeeze in unplaced mode",
+   "where": "src/layout/strip.ts:1094 (placedOf)",
+   "severity": "medium",
+   "scenario": "In a 300px strip with overflowMode unplaced, put two 200px preferred-width panes before a 400px fixed-width pane. Capacity testing ignores both preferred widths because the third pane states a fixed size. The third pane is then withheld, and resolveRow switches back to preferred sizing and squeezes the first two to 150px each. The row should show the first at 200px and withhold the other two.",
+   "size": "function",
+   "cause": "selection and sizing choose the sizing mode from different sets",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D33",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D27",
+     "sightings": [
+      4,
+      5
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "layout.strip_2",
+    "id": "D42"
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Scroll seam bounds leave out the pane's current size and its allowed growth",
+   "where": "src/layout/strip.ts:357 (rawBoundsFor)",
+   "severity": "medium",
+   "scenario": "Put two fixed 200px panes in a 300px scroll strip and give the first a max width of 400px. Its seam reports a maximum of 300px, but dispatch accepts a resize to 350px. With a 450px first pane and a 500px max, the same seam reports a current value of 450px outside its advertised range. The advertised bounds should match the reachable sizes and include the current value.",
+   "size": "function",
+   "cause": "viewport cap applied to scroll bounds only",
+   "confidence": "sure",
+   "fix": [
+    "src/layout/strip/drag/dispatch.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D34",
+    "sightings": [
+     5,
+     7,
+     9
+    ],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D28",
+     "sightings": [
+      4,
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Growing a pane in a full end-aligned strip can leave its seam where it was",
+   "where": "src/layout/strip.ts:1489 (stripStrategy.dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "In a 300px end-aligned strip, give three panes fixed widths of 100px and drag the second seam right. If the last pane is already at its 100px minimum, shareOut takes the growth from the first pane instead. The second pane grows while its start moves left by the same amount. Repeated rightward drags change the first two panes while the seam stays at x=200. The second seam should clamp when the trailing pane cannot give it room.",
+   "size": "function",
+   "cause": "resize borrows from before a seam that needs trailing space",
+   "confidence": "sure",
+   "fix": [
+    "src/layout/strip/bounds.ts",
+    "src/layout/strip/drag/travel.ts",
+    "src/layout/strip/drag/dispatch.ts"
+   ],
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D35",
+    "sightings": [
+     9,
+     11,
+     13
+    ],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D29",
+     "sightings": [
+      4
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "layout.strip_2",
+    "id": "D43"
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D29",
+   "claim": "A stepped neighbor seam can move opposite the pointer when the pane is at its maximum",
+   "where": "src/layout/strip.ts:1372 (stripStrategy.dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "In a 165px neighbor strip with step 10, make the first pane automatic with min 55px and max 65px and the second fixed at 100px. The rounding remainder leaves the first at 65px. Drag its seam right to 75px. The target rounds above the cap and is snapped down to 60px, so the first pane shrinks while the pointer moves right. A rightward drag at the maximum should leave the seam at 65px.",
+   "size": "line",
+   "cause": "snapped target crosses the current extent when clamped",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D36",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D30",
+     "sightings": [
+      4
+     ]
+    }
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "A stepped redistribute drag can store a width below the pane's minimum",
+   "where": "src/layout/strip.ts:1438 (stripStrategy.dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "Use step 10 in a 200px strip with a first pane at 55px, min 53px and max 57px, and let the second fill. Drag the first seam left toward 50px. The floor rounds up to 60px, then the max rounds down to 50px. Strip treats the resulting explicit 50px as intentionally below the minimum and displays it. There is no whole step in range, so the drag should preserve the legal current width.",
+   "size": "function",
+   "cause": "independently snapping the floor and ceiling creates an out-of-range target",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D37",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D31",
+     "sightings": [
+      4
+     ]
+    }
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "A stepped sticky seam jumps by the scroll offset on the first drag",
+   "where": "src/layout/strip.ts:1035 (steppedTarget)",
+   "severity": "medium",
+   "scenario": "Use a 200px scroll strip with three 100px panes, neighbor resize, step 10, and the first pane sticky. Scroll 75px and drag the first seam 2px right from its center. React reconstructs the pointer using the stuck seam's layout x of 175px, and strip subtracts the original pane start of zero. It snaps the first pane to about 180px instead of keeping it at 100px until the pointer crosses the next step.",
+   "fix": [
+    "src/layout/strip.ts",
+    "src/react/affordances.tsx",
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "function",
+   "cause": "absolute step targeting mixes stuck and unscrolled coordinates",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D38",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D36",
+     "sightings": [
+      4
+     ]
+    }
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Content measurement reserves the unturned extent for a turned pane",
+   "where": "src/layout/strip.ts:190 (naturalAxis)",
+   "severity": "medium",
+   "scenario": "In a horizontal strip with crossAlign start, turn a pane with content sizing on both axes and a measured box of 60×120 by 90 degrees. The main axis still reserves its measured width of 60px and placedRect halves the card to fit. It should reserve the rotated width of 120px, as it would for a 60×120 preferred-size card, and give the following pane room to flow around it.",
+   "size": "function",
+   "cause": "measured-size path bypasses rotation of the requested footprint",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D39",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D37",
+     "sightings": [
+      4
+     ]
+    }
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A resize can store a new share without moving a capped pane",
+   "where": "src/layout/strip.ts:741 (toStored)",
+   "severity": "medium",
+   "scenario": "In a 300px strip, A and B have equal shares and max widths of 100px. Both render at 100px with 100px unused. Drag A's trailing seam 20px left. Strip stores A's requested 80px as a fraction of 300px, but the all-share allocator redistributes the available 300px and caps both panes at 100px again. The seam stays still despite advertising room to shrink.",
+   "size": "design",
+   "cause": "conversion assumes a fixed fraction while allocation normalizes shares to fill",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D40",
+    "sightings": [],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D38",
+     "sightings": [
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "A turned pane jumps to full cross-axis size at the end of an animation to zero",
+   "where": "src/layout/strip.ts:541 (crossOf)",
+   "severity": "medium",
+   "scenario": "In a 300px-tall horizontal strip with crossAlign center, give a card preferredSize 120×80 and animate hints.turn from 15 degrees to 0 with store.turnTo. Immediately before the final tick its cross extent approaches 80px. At exactly 0 it fills all 300px and moves from the middle to the top, even though it still declares a turn and its upright shape is 120×80.",
+   "size": "function",
+   "cause": "the test for rotation metadata also controls whether the item has a shape",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D41",
+    "sightings": [
+     8,
+     9
+    ],
+    "from": {
+     "area": "layout.strip-zoom",
+     "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+     "id": "D39",
+     "sightings": [
+      5
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "layout.strip_2",
+    "id": "D44"
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "With stepping on, a neighbor seam drag changes the size of a third pane that is not beside the seam",
+   "where": "src/layout/strip/drag/dispatch.ts:77 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "In a 154px strip with `step: 10` and neighbor resizing, place a 50px fixed pane, an automatic pane, and another 50px fixed pane. They render at 50/54/50. Move the first seam right 10px. Dispatch stores 60/44 for its pair and pins the last pane at 50, but the next layout rounds the middle pane to 40 and assigns the 4px remainder to the last pane. The result is 60/40/54, moving the second seam as well.",
+   "fix": [
+    "src/layout/strip/drag/stored.ts",
+    "src/layout/strip/step.ts",
+    "src/layout/strip/drag/dispatch.ts"
+   ],
+   "size": "design",
+   "cause": "writing the automatic pane changes which pane receives the rounding remainder",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D44",
+    "sightings": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A sibling below its minimum size uses up resize room it does not need, shrinking the seam's ceiling",
+   "where": "src/layout/strip/bounds.ts:15 (resizeCeiling)",
+   "severity": "medium",
+   "scenario": "Use a 200px strip containing fixed panes of 100px and 20px, with a 100px minimum hint on the second pane. The second pane renders at its intentional 20px size. The first seam advertises a maximum of 100px and ignores a drag to the right, even though the first pane can grow to 180px without changing the second.",
+   "size": "function",
+   "cause": "resize ceiling reserves the sibling's hint floor instead of its effective floor",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D45",
+    "sightings": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "A neighbor drag stores fixed pixel sizes for panes that were sized by share",
+   "where": "src/layout/strip/drag/stored.ts:96 (toStored)",
+   "severity": "medium",
+   "scenario": "Start with three equal shares of 0.5 in a 300px strip and move the first neighbor seam 20px right. The strategy targets 120/80/100. It first computes 0.4 and about 0.267 for the changed panes, then adjusts each share assuming the other's initial value remains in place. Both adjustments miss their targets when applied together, so the two dragged panes store 120px and 80px. After widening to 600px, the third pane takes 400px instead of all three panes retaining their new proportions.",
+   "size": "design",
+   "cause": "simultaneous share repair uses stale normalization weights",
+   "confidence": "sure",
+   "fix": [
+    "src/layout/strip/row.ts",
+    "src/layout/resize.ts",
+    "src/layout/strip/drag/stored.ts"
+   ],
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   },
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D46",
+    "sightings": [
+     4,
+     5,
+     6,
+     7,
+     9,
+     10
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D38",
+   "claim": "Dragging a deliberately undersized pane open makes it jump past the pointer",
+   "where": "src/layout/strip/drag/dispatch.ts:107 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "In a 250px strip with default redistribution, set the first pane to 20px with a 100px minimum hint and set the second to 100px. Drag the first seam 1px toward growth. Dispatch clamps the new width to 100px, moving the seam 80px despite 130px of free space. The first pane should grow from its current width by the drag amount, as it does under neighbor resizing.",
+   "size": "line",
+   "cause": "redistribution uses the hint floor as the lower bound when reopening a sliver",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D48",
+    "sightings": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "In a full end-aligned row, a seam drag resizes the panes before the seam past the stop the seam advertises",
+   "where": "src/layout/strip/drag/dispatch.ts:156 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "Use three fixed 100px panes in a 300px end-aligned strip and cap the last at 110px. The seam after the middle pane advertises a minimum offset of 190px. Drag it left by 40px. The last pane grows by 10px, but redistribution takes the extra 30px from the middle pane and gives it to the first, leaving widths of 130/60/110. The seam ends at 190px but the first seam moves 30px even though the dragged seam reached its stop after only 10px.",
+   "fix": [
+    "src/layout/strip/bounds.ts",
+    "src/layout/strip/drag/travel.ts",
+    "src/layout/strip/drag/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "full trailing dispatch ignores its after-seam capacity limit",
+   "confidence": "sure",
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   },
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D49",
+    "sightings": [
+     4,
+     5,
+     6,
+     7
+    ]
+   },
+   "firstOccasion": 2
+  },
+  {
+   "id": "D40",
+   "claim": "A pane locked against resizing automatically still shrinks during a redistribute drag",
+   "where": "src/layout/strip/drag/dispatch.ts:150 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "In a 300px strip, use a fixed 100px first pane and two automatic siblings, each initially 100px. Lock resize on the middle pane and drag the first seam right by 20px. The nominal layout lands the seam exactly where requested, so dispatch writes only the first pane and the host sees no locked proposal. The middle pane still shrinks to 90px even though the unlocked last pane could absorb the full 20px.",
+   "fix": [
+    "src/layout/strip/drag/stored.ts",
+    "src/layout/strip/drag/travel.ts",
+    "src/layout/strip/layout.ts"
+   ],
+   "size": "design",
+   "cause": "dispatch checks whether the seam lands and overlooks indirect changes to locked extents",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D51",
+    "sightings": [
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "A turned content-sized pane reserves its preferred width instead of its measured width",
+   "where": "src/layout/strip/extent.ts:58 (naturalAxis)",
+   "severity": "medium",
+   "scenario": "A pane asks for content sizing on x, has measured size 180 by 40 and preferred size 100 by 40, and turns 45 degrees. Its 180px width controls before the turn; with the turn it reserves the rotated 100-by-40 footprint of about 99px, although its measured 180-by-40 footprint needs about 156px.",
+   "fix": [
+    "src/layout/strip/shape.ts"
+   ],
+   "size": "function",
+   "cause": "turned measurement uses the preferred-first drawing box",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D54",
+    "sightings": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "In an overlapping row, the second seam moves only half as far as the pointer",
+   "where": "src/layout/strip/drag/dispatch.ts:152 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "In a 300px overlap strip with three 160px fixed panes and default peek, the second seam starts at x=230. Drag it left by 20px in default resize mode. B shrinks to 140px, but the inter-pane spacing expands from -90px to -80px and the seam lands at x=220 instead of x=210.",
+   "fix": [
+    "src/layout/strip/drag/travel.ts",
+    "src/layout/strip/bounds.ts",
+    "src/layout/strip/row.ts"
+   ],
+   "size": "function",
+   "cause": "resize ignores the change in overlap spacing ahead of the seam",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D55",
+    "sightings": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A scroll seam shrinks its sibling only when a single drag event crosses the viewport limit, so the result depends on pointer event granularity",
+   "where": "src/layout/strip/drag/dispatch.ts:153 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "Start with two 100px panes in a 300px scroll strip, with a 500px maximum on A. One +150px drag of the first seam yields 250/50 and no overflow. Sending +100px and then +50px yields 250/100 and 50px overflow. Scroll mode can keep B at its requested 100px in both cases.",
+   "size": "function",
+   "cause": "redistribution selected from pre-drag slack",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D60",
+    "sightings": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A neighbor drag can move an overlapping seam farther than the pointer moved",
+   "where": "src/layout/strip/drag/dispatch.ts:71 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "Three 160px cards in a 300px overlap strip with neighbor resizing and the default peek put the second seam at x=230px. Dragging it 80px left writes 80px to B and 240px to C. The overlap solver shifts B's start from x=70px to x=36px, so the seam lands at x=116px instead of x=150px.",
+   "fix": [
+    "src/layout/strip/drag/travel.ts",
+    "src/layout/strip/layout.ts"
+   ],
+   "size": "design",
+   "cause": "neighbor resize assumes preceding gaps stay fixed",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D63",
+    "sightings": [
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "In unplaced mode, a neighbor seam drag can evict (withhold) a pane that is not beside the seam",
+   "where": "src/layout/strip/drag/dispatch.ts:81 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "In a 200px unplaced row with neighbor resizing, A stores 20px, B and C each store a half share, and their preferred widths are 150px and 30px respectively. All three are admitted and render at 20/90/90. Drag A's seam right by 20px. The resize resolves to 40/70/90 using the currently admitted panes, but the next layout admits using 40/150/30, drops C, and expands B to take the remaining 160px. A neighbor drag should preserve C and transfer only 20px from B to A.",
+   "fix": [
+    "src/layout/strip/placed.ts",
+    "src/layout/strip/drag/stored.ts"
+   ],
+   "size": "design",
+   "cause": "resize simulation skips capacity selection",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D64",
+    "sightings": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "A neighbor seam drag can evict (withhold) the adjacent pane on the other side of the seam",
+   "where": "src/layout/strip/drag/dispatch.ts:77 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "In a 300px strip with `overflowMode: 'unplaced'` and `resizeMode: 'neighbor'`, panes A, B and C request 100px, 250px and 100px in that order. A and C fit, so the seam pairs them. Drag it left by 50px and dispatch writes A=50 and C=150. The next layout admits B after A and withholds C, so the pane the user was enlarging disappears mid-drag instead of the pair trading width.",
+   "fix": [
+    "src/layout/strip/placed.ts"
+   ],
+   "size": "design",
+   "cause": "drag simulates new widths against the old admitted subset",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D65",
+    "sightings": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A resize that first creates overlap between panes shrinks a pane the drag did not touch",
+   "where": "src/layout/strip/drag/dispatch.ts:217 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "In a 250px overlap strip, start with two 100px fixed panes and give the first a 300px max. Drag its seam 80px right. Dispatch takes the last 30px from the second pane, yielding widths 180 and 70. Keeping the second pane at 100px and overlapping by 30px would move the seam the same distance while honoring overlap mode's full extents.",
+   "size": "function",
+   "cause": "growth path applies squeeze redistribution before overlap begins",
+   "confidence": "sure",
+   "fix": [
+    "src/layout/strip/drag/travel.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D68",
+    "sightings": [
+     10,
+     11,
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "A stepped resize ignores a drag that supplies only the documented pointer target",
+   "where": "src/layout/strip/drag/dispatch.ts:75 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "A headless host lays out two 100px panes with a 10px step and dispatches a drag on the first seam with `payload: { point: { x: 130, y: 20 } }`. This typechecks because the deltas are optional, and the README describes `payload.point` as the target for a stepped seam. Dispatch substitutes a zero delta and returns before reading the point, leaving the seam at 100px instead of moving it to 130px.",
+   "size": "line",
+   "cause": "incremental-delta guard runs before absolute-target resolution",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D73",
+    "sightings": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "A redistribute drag can replace the visible neighbor with a withheld pane",
+   "where": "src/layout/strip/drag/dispatch.ts:242 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "In a 300px unplaced strip with fixed widths A=100px, B=250px, and C=100px, A and C render. Drag the seam between them 60px left in the default resize mode. The strategy writes A=40px, so B now fits and displaces C during the drag. The neighbor path uses the same row selection but clamps before the same substitution can occur.",
+   "size": "function",
+   "cause": "admission preservation runs only for neighbor resize",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D74",
+    "sightings": [
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Center-justified resize overshoots when a scroll row goes from overflowing to fitting",
+   "where": "src/layout/strip/drag/travel.ts:102 (seamGrowth)",
+   "severity": "medium",
+   "scenario": "In a 300px center-justified scroll strip with two 200px fixed panes, drag the first seam 120px left. The first 100px should remove overflow one for one, then the remaining 20px of seam travel should shrink the pane another 40px, to 60px, landing at x=80. The calculation doubles the entire drag, clamps the first pane to 0px, and lands at x=50.",
+   "fix": [
+    "src/layout/strip/drag/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "negative free space is ignored when converting shrink travel",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D75",
+    "sightings": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Growing a deliberately small pane can shrink a resize-locked sibling",
+   "where": "src/layout/strip/bounds.ts:27 (resizeCeiling)",
+   "severity": "medium",
+   "scenario": "In a 120px strip, A has an explicit 20px width and a 100px minimum, and B is resize-locked at an explicit 100px with no minimum. The seam advertises a 100px maximum for A despite zero spare room. Dragging right by 20px writes A at 40px and holds B's stored size at 100px. The allocator floors A at its 40px request and squeezes B to 80px. The gesture should clamp without changing B's rendered width.",
+   "fix": [
+    "src/layout/strip/drag/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "ceiling raises available space to an undersized pane's nominal floor",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D76",
+    "sightings": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "The documented defaultItemSize rule fails beside a pixel-sized pane",
+   "where": "src/layout/strip/config.ts:11 (StripConfig.defaultItemSize)",
+   "severity": "medium",
+   "scenario": "Configure a 400px toolbar with fill false and defaultItemSize 80, then give its first pane a 100px placement width and leave the second hintless. The second pane fills 300px, despite the option promising 80px for hintless panes in this configuration. Adding one stored size switches the entire row away from defaults in the ordinary squeeze path.",
+   "fix": [
+    "src/layout/strip/row.ts"
+   ],
+   "size": "function",
+   "cause": "a row-wide sizing switch overrides the documented per-item default",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D81",
+    "sightings": [
+     12,
+     14
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D53",
+   "claim": "Hiding and then revealing a pane can leave an unrelated resize-locked pane pinned at a fixed size",
+   "where": "src/layout/strip/drag/stored.ts:161 (pinRest)",
+   "severity": "medium",
+   "scenario": "Start with three preferred-width 100px panes in a 400px strip, with neighbor resizing, `overshoot: 'hide'`, and C resize-locked. Drag A shut. Preserving C's rendered width during the drag writes a fixed size of 100px to C. The host excludes that lock-preserving write from the set restored when A hides. When A is shown again, C still has the fixed size, so A and B fill 150px each instead of all three returning to 100px with 100px of slack.",
+   "fix": [
+    "src/container-host/placement.ts",
+    "src/layout/seam-bury.ts"
+   ],
+   "size": "design",
+   "cause": "temporary lock-preserving placement writes are omitted from hide restoration",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D83",
+    "sightings": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "When the pane after a resize seam is locked, the seam's ceiling is capped at the viewport edge, so the seam stops there.",
+   "where": "src/layout/strip/bounds.ts:25 (resizeCeiling)",
+   "severity": "medium",
+   "scenario": "Use overlap mode on a 220px strip with two 100px pixel panes and lock the second pane against resizing. Drag the first seam right. A grows to 120px and stops, with bounds reporting that it is at its maximum. A has no maximum hint, and at 140px it would leave B's size and position intact at x=120, overlapping the first pane by 20px while keeping 120px of A visible. The layout supports the resulting geometry when that same width is set directly.",
+   "fix": [
+    "src/layout/strip/drag/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "overlap resize ceiling reserves sibling widths as if overlap were disabled",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "layout.strip",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D84",
+    "sightings": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Redistribute seam bounds advertise endpoints whose reach would admit a withheld pane",
+   "where": "src/layout/strip/bounds.ts:47 (boundsFor)",
+   "severity": "medium",
+   "scenario": "In a 300px unplaced strip with stored widths 100, 100, and 150px, only the first two panes fit. The first seam reports a 0px minimum, but moving it to 0 would admit the third pane. Dispatch stops just above 50px, including when Home requests the advertised minimum. Bounds should report the nearest reachable endpoint under the same admission rule.",
+   "fix": [
+    "src/layout/strip/layout.ts",
+    "src/layout/strip/drag/dispatch.ts",
+    "src/layout/strip/drag/admission.ts"
+   ],
+   "size": "design",
+   "cause": "bounds skip admission checks for redistribute",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A full end-aligned overlap strip ignores leftward seam drags",
+   "where": "src/layout/strip/drag/dispatch.ts:123 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "Put two 100px fixed panes in a 200px strip with justify: 'end' and overflowMode: 'overlap'. The seam at x=100 reports a minimum of 0. Dragging it left 20px uses the overlap solver, which varies only the first pane's width. End alignment keeps that simulated seam at x=100 for every smaller width, so dispatch writes nothing. The second pane can absorb the 20px and let the seam move to x=80, as the bounds promise.",
+   "fix": [
+    "src/layout/strip/drag/dispatch.ts",
+    "src/layout/strip/drag/travel.ts",
+    "src/layout/strip/layout.ts"
+   ],
+   "size": "function",
+   "cause": "overlap dispatch bypasses redistribution for a full end-aligned row",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "Neighbor admission can jump the seam over an interval that ordinary drags cannot cross",
+   "where": "src/layout/strip/drag/admission.ts:37 (admittedTarget)",
+   "severity": "medium",
+   "scenario": "In a 300px neighbor strip with unplaced overflow, A stores 100px, B has share 1 and preferred width 150px, and C stores 100px. A and B render at 100 and 200px. Small rightward moves stop with A at 150px because admission still charges B its preferred 150px. End jumps A to 300px because B becomes an explicit 0px pane at that exact target, and both panes are admitted again. The reported endpoint and continuous drag should agree on the reachable range, without skipping an interval in which the neighbor would disappear.",
+   "fix": [
+    "src/layout/strip/drag/stored.ts",
+    "src/layout/strip/placed.ts"
+   ],
+   "size": "design",
+   "cause": "endpoint check assumes the admission range is contiguous",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "Stepped overlap drags can pick the farther of two candidate seam positions instead of the nearer",
+   "where": "src/layout/strip/drag/travel.ts:73 (overlapTarget)",
+   "severity": "low",
+   "scenario": "Use three fixed 100px panes in a 250px overlap strip with step 20. The second seam starts at x=175. Aim at x=147.6. The continuous inverse requests a middle width of 47.6px, which dispatch rounds to 40px and places the seam at x=140. A 60px width places it at x=155, which is closer to the pointer. The configured step should snap to the nearest reachable seam position.",
+   "fix": [
+    "src/layout/strip/drag/dispatch.ts",
+    "src/layout/strip/drag/travel.ts"
+   ],
+   "size": "function",
+   "cause": "snapping uses width distance across a change in overlap spacing",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "The default toolbar size (defaultItemSize) stops applying once a pane gets a stored size",
+   "where": "src/layout/strip/config.ts:12 (StripConfig.defaultItemSize)",
+   "severity": "low",
+   "scenario": "In a 300px strip using the default config, a pane with preferred width 100px sits beside a hintless pane advertised to default to 0px. Once the first pane has a stored width of 100px, the hintless pane fills the remaining 200px. Passing the documented default explicitly as defaultItemSize: 0 keeps the second pane at 0px in the same row.",
+   "fix": [
+    "src/layout/strip/row.ts"
+   ],
+   "size": "line",
+   "cause": "the mixed-row path distinguishes an omitted default from explicit zero",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "A centered seam overshoots the pointer when a fill sibling hits its cap during a drag",
+   "where": "src/layout/strip/drag/dispatch.ts:144 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "In a 300px centered strip, A has a stored width of 200px and B fills up to a 150px maximum. The seam starts at x=200. Dragging it 80px left gives A a width of 40px and B 150px, moving the seam to x=95. A width of 90px would put it at the requested x=120. The first 50px of shrink goes to B before centering starts, so only the remaining travel should be doubled.",
+   "fix": [
+    "src/layout/strip/drag/travel.ts"
+   ],
+   "size": "function",
+   "cause": "free-space compensation treats a fill sibling's remaining capacity as zero",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "A scroll pane with no maxSize stops growing at a point where a pane with a maxSize can keep growing",
+   "where": "src/layout/strip/bounds.ts:29 (resizeCeiling)",
+   "severity": "medium",
+   "scenario": "In a 300px scroll strip, give A a fixed width of 300px and B a fixed width and minimum of 100px. Drag A's seam 50px right while the row is scrolled to expose it. A stays at 300px and the seam reports atMax. Adding a 500px maxSize to A makes the same drag grow it to 350px. Omitting a ceiling should still permit growth past the viewport in scroll mode.",
+   "fix": [
+    "src/layout/strip/drag/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "the missing intrinsic maximum is replaced by a viewport-based ceiling",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "A neighbor drag permanently replaces the preferred sizing of a sibling the drag did not touch",
+   "where": "src/layout/strip/drag/stored.ts:161 (pinRest)",
+   "severity": "medium",
+   "scenario": "Give three panes preferred widths of 100px in a 400px neighbor strip. Drag the first seam right by 20px. The third pane stays at 100px during the drag, but gets a new fixed 100px placement. If the host subsequently raises its preferred width to 150px, that pane stays at 100px. The neighbor contract leaves the third pane alone, including its response to subsequent hint changes.",
+   "fix": [
+    "src/layout/strip/row.ts",
+    "src/layout/strip/drag/admission.ts"
+   ],
+   "size": "design",
+   "cause": "holding a sibling's rendered width during the drag persists a replacement for its sizing mode",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Dragging a blocked seam resizes panes on its other side while the seam itself stays put",
+   "where": "src/layout/strip/drag/travel.ts:53 (shareOut)",
+   "severity": "medium",
+   "scenario": "Use three fixed 100px panes in a 300px strip, with the third pane's minimum at 100px. Drag the second seam 40px right. It remains at x=200 because the third pane cannot shrink, yet the first two widths become 60px and 140px. Travel blocked by the third pane should stop at the seam instead of resizing the first two panes behind the pointer.",
+   "fix": [
+    "src/layout/strip/bounds.ts",
+    "src/layout/strip/drag/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "redistribution counts width taken from before the seam as forward seam travel",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "A drag in a roomy row freezes measured panes at fixed sizes even though they gave up no width",
+   "where": "src/layout/strip/drag/dispatch.ts:166 (dispatchStrip)",
+   "severity": "medium",
+   "scenario": "Put a fixed 100px pane, a content-sized pane measured at its 100px minimum, and another fixed 100px pane in a 350px strip. Drag the first seam 70px right. The last pane gives up 20px after the 50px of free space is used, and the content pane gives up nothing. Dispatch still writes 100px to that pane's placement, so a subsequent measurement of 120px is ignored. Its content sizing should survive the unrelated resize.",
+   "size": "line",
+   "cause": "the roomy branch copies unchanged entries from shareOut into the write set",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "Leaving defaultItemSize unset behaves differently from setting it to its documented default value",
+   "where": "src/layout/strip/config.ts:12 (StripConfig.defaultItemSize)",
+   "severity": "low",
+   "scenario": "Lay out a fixed 100px pane and a hintless second pane at width 300px with fill false. Omitting defaultItemSize gives the second pane 200px, while explicitly setting it to 0 gives that pane 0px. The option documents 0px as the default, so consumers cannot use the documented default to predict the layout.",
+   "fix": [
+    "src/layout/strip/row.ts"
+   ],
+   "size": "line",
+   "cause": "the mixed row path checks whether the default was explicitly supplied",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "layout.strip",
+ "carried": {
+  "area": "layout.strip",
+  "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.4478456,
+    "minutes": 2.652166666666667,
+    "at": "2026-12-14T13:44:19.803Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.5045398,
+    "minutes": 2.6482166666666664,
+    "at": "2026-12-14T13:46:58.797Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.47929679999999997,
+    "minutes": 2.77495,
+    "at": "2026-12-14T13:49:45.395Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.5576056,
+    "minutes": 3.036233333333333,
+    "at": "2026-12-14T19:02:48.636Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 13
+   },
+   {
+    "n": 5,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/05-codex.md",
+    "costUsd": 0.5014964,
+    "minutes": 2.4794,
+    "at": "2026-12-14T19:05:17.615Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 12
+   },
+   {
+    "n": 6,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/06-codex.md",
+    "costUsd": 0.4914792,
+    "minutes": 2.572433333333333,
+    "at": "2026-12-14T19:07:52.226Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 7,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/07-codex.md",
+    "costUsd": 0.5279594000000001,
+    "minutes": 3.1925,
+    "at": "2026-12-14T20:21:40.405Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 8,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/08-codex.md",
+    "costUsd": 0.43268130000000005,
+    "minutes": 2.661,
+    "at": "2026-12-14T20:24:20.631Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 9,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/09-codex.md",
+    "costUsd": 0.4833951999999999,
+    "minutes": 2.831983333333333,
+    "at": "2026-12-14T20:27:11.908Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 10,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/10-codex.md",
+    "costUsd": 0.3993656,
+    "minutes": 2.4473833333333332,
+    "at": "2026-12-14T21:07:45.487Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 11,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/11-codex.md",
+    "costUsd": 0.5591189000000001,
+    "minutes": 3.909866666666667,
+    "at": "2026-12-14T21:11:40.643Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 12,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/12-codex.md",
+    "costUsd": 0.5571250000000001,
+    "minutes": 3.8941833333333333,
+    "at": "2026-12-14T21:15:35.714Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 13,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/13-codex.md",
+    "costUsd": 0.4698841,
+    "minutes": 3.5308666666666664,
+    "at": "2026-12-14T21:19:09.373Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 14,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/14-codex.md",
+    "costUsd": 0.5060831,
+    "minutes": 3.1597666666666666,
+    "at": "2026-12-14T21:22:21.482Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   }
+  ],
+  "after": 14,
+  "lines": 1600
+ },
+ "reviewAt": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
+ "fixMoves": [
+  {
+   "run": 139,
+   "after": 0,
+   "from": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+   "to": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
+   "changed": false
+  }
+ ],
+ "lines": 999
+}

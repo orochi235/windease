@@ -170,6 +170,39 @@
    "at": "2026-12-14T21:05:16.383Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5180722,
+   "minutes": 2.7388833333333333,
+   "at": "2026-12-15T00:05:36.971Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.8549189000000001,
+   "minutes": 3.724366666666667,
+   "at": "2026-12-15T00:09:20.759Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.5436116,
+   "minutes": 2.6310333333333333,
+   "at": "2026-12-15T00:11:58.780Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -1700,11 +1733,13 @@
    "confidence": "sure",
    "firstOccasion": 9,
    "sightings": [
-    9
+    9,
+    15
    ],
    "sources": {
     "codex": [
-     9
+     9,
+     15
     ]
    }
   },
@@ -2282,7 +2317,8 @@
    "scenario": "Give a container Panel `hints={{ render: 'flow' }}`, a flex row, and `config: { reorder: true }`. Drop the first child after the second in the same Panel. The new order reaches the store and sibling reconciliation preserves it, but neither the DOM order nor the CSS order changes. The same setup with a Zone paints panes in store order.",
    "fix": [
     "src/react/presets/panel/PanelShell.tsx",
-    "src/react/presets/zone/ZoneShell.tsx"
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/shell/PresetShell.tsx"
    ],
    "size": "function",
    "cause": "only ZoneShell publishes flowOrder for CSS placement and subsequent hit-tests",
@@ -2293,7 +2329,8 @@
     11,
     12,
     13,
-    14
+    14,
+    16
    ],
    "sources": {
     "codex": [
@@ -2301,7 +2338,8 @@
      11,
      12,
      13,
-     14
+     14,
+     16
     ]
    }
   },
@@ -2524,12 +2562,18 @@
    "firstOccasion": 13,
    "sightings": [
     13,
-    14
+    14,
+    15,
+    16,
+    17
    ],
    "sources": {
     "codex": [
      13,
-     14
+     14,
+     15,
+     16,
+     17
     ]
    }
   },
@@ -2592,11 +2636,268 @@
      14
     ]
    }
+  },
+  {
+   "id": "D108",
+   "claim": "Flow presets turn a focus raise into a change of the panes' visual slot order",
+   "where": "src/react/presets/layout-hooks.ts:25 (usePresetFlowOrder)",
+   "severity": "medium",
+   "scenario": "Give a CSS-grid flow Zone two panes and config={{ raise: 'focus' }}. Focus the first pane. The store moves it to the end to raise its paint depth, and the hook copies that rank into CSS order, moving the focused pane into the other grid cell. Container's flow renderer preserves slot order across raises.",
+   "size": "design",
+   "cause": "One store rank drives both flow slots and raise order.",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "src/react/presets/shell/PresetShell.tsx",
+    "src/react/presets/zone/ZoneShell.tsx"
+   ]
+  },
+  {
+   "id": "D109",
+   "claim": "Flow zones ignore explicit child sort keys when ordering rendered children",
+   "where": "src/react/presets/layout-hooks.ts:25 (usePresetFlowOrder)",
+   "severity": "medium",
+   "scenario": "Render two Panels in a CSS flex Zone with hints={{ render: 'flow' }} and give the first Panel order={2} and the second order={1}. Sibling reconciliation puts the second child first in childOrder, but the shell gets no CSS order map without a reorder or raise config, so the first child stays first visually.",
+   "size": "function",
+   "cause": "Flow ordering only projects store order when gestures manage it.",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "After a reorder, placed grid presets hit-test drop insertion against the old DOM order",
+   "where": "src/react/presets/shell/PresetShell.tsx:82 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Render imperative panes A, B, C in a one-column grid Zone, then reorder the store to B, C, A. ZoneShell retains DOM order A, B, C while applying the new rects. Drag a fourth pane in between the B and C midpoints. The shared midpoint scan sees A first, stops at A's midpoint, and resolves the seam before A instead of the seam before C.",
+   "fix": [
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "Placed drop geometry uses DOM enumeration even when placement order has changed.",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "The README child-order example mounts a Zone that throws in strategy validation",
+   "where": "src/react/presets/zone/Zone.tsx:87 (Zone validateStrategy)",
+   "severity": "low",
+   "scenario": "Use the README's “Who owns child order” example with a valid zoneId and workspaces. The shown Zone sets sort={preserveStoreOrder} without a strategyId or a flow hint, so its factory throws before any Panels mount.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "The example omits the layout declaration required by Zone.",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "Zone's prop type lets placed mode omit the required strategy, so the error only surfaces at runtime",
+   "where": "src/react/presets/zone/Zone.tsx:23 (ZoneProps)",
+   "severity": "low",
+   "scenario": "Render a Zone with a className and children, leaving out strategyId and hints. The call typechecks, but registration throws. The placed form requires strategyId, while the documented flow form can omit it.",
+   "fix": [
+    "src/react/presets/zone/ZoneShell.tsx"
+   ],
+   "size": "design",
+   "cause": "strategyId is optional independently of hints.render",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "An imperative editor that was withheld on the first render remounts, losing its state, when it is later hidden",
+   "where": "src/react/presets/zone/ZoneShell.tsx:158 (ZoneShell)",
+   "severity": "medium",
+   "scenario": "A stack's inactive tab is registered imperatively with hints.sizing set to content. Zone mounts its editor in an offscreen measurement box. Hide that tab before activating it. The editor unmounts because the retention set only records children with placements. Showing the still-inactive tab mounts a fresh editor, losing its local state. The same hide keeps a previously placed tab mounted.",
+   "size": "function",
+   "cause": "the retained-child predicate omits offscreen measurement renders",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "Passing a controlled resize result back to a pinned Panel re-applies its placement and throws",
+   "where": "src/react/presets/layout-hooks.ts:49 (usePlacementControl)",
+   "severity": "medium",
+   "scenario": "Use a strip with affordances and a Panel with pinned={true}, a placement state object and onPlacementChange={setPlacement}. Drag a seam beside the pane. The adapter forwards the whole proposed store bag, which contains the reserved pinned field. Passing that bag back as placement, as Panel documents, throws in assertPlacementProp. The callback should provide a bag the Panel accepts.",
+   "fix": [
+    "src/react/presets/panel/Panel.tsx"
+   ],
+   "size": "function",
+   "cause": "controlled callback exposes a reserved store field excluded from the React input",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "Passing a controlled placement back in drops keys the result deleted, so the deleted keys stay in the store",
+   "where": "src/react/presets/reconcile.ts:52 (usePresetReconciler)",
+   "severity": "medium",
+   "scenario": "Use a controlled Panel in a desktop Zone with zoom controls, letting the window start cascaded at its preferred size. Feed every onPlacementChange bag back as the placement prop. Zooming writes x, y, size and zoomRecord. Restoring proposes their removal, but the callback represents the removal as absent keys and reconcilePlacement merge-patches the bag. The window stays zoomed instead of returning to its cascade and preferred size.",
+   "fix": [
+    "src/react/presets/panel/Panel.tsx"
+   ],
+   "size": "function",
+   "cause": "a controlled replacement bag is applied as a merge patch",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Passing copied node metadata as a prop can break preset registration and teardown",
+   "where": "src/react/presets/reconcile.ts:44 (usePresetReconciler)",
+   "severity": "medium",
+   "scenario": "Duplicate a declarative panel by reading the original's public node.meta and passing it to a new Panel with a different id. The source metadata contains the owner marker stamped by useNodeBinding and exposed by getNode and serialize. Registration stamps a fresh token, then setMeta immediately overwrites it with the source token. The new binding skips show and teardown because its token no longer matches, leaving an orphan store record on unmount. Copying metadata should preserve the new panel's registration and lifetime.",
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "function",
+   "cause": "public metadata reconciliation can overwrite the private ownership marker",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Changing an imperative pane's content-sizing hint remounts its editor, losing its state",
+   "where": "src/react/presets/zone/ZoneShell.tsx:200 (ZoneShell)",
+   "severity": "medium",
+   "scenario": "Type a draft into an uncontrolled input returned by renderImperative, then enable content-based height through store.setHints. The pane still has the same ID and placement wrapper, but React replaces the rendered child with a MeasuredContent ancestor and remounts the input, losing the draft.",
+   "size": "function",
+   "cause": "conditional measurement wrapper changes the child tree",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "A container Panel publishes focus geometry for children it never renders",
+   "where": "src/react/presets/panel/PanelShell.tsx:58 (PanelShell)",
+   "severity": "medium",
+   "scenario": "Register and show a focusable store-only child under a container Panel alongside JSX-declared panes. The strategy gives it a slot and the Panel publishes that slot for keyboard navigation even though its render has no chrome for the store-only child. An arrow toward the vacant slot can select a node with no rendered focus target.",
+   "size": "function",
+   "cause": "unfiltered placement map used for focus geometry",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "A controlled Panel loses its seam callback after it is moved out of its parent and back",
+   "where": "src/react/presets/layout-hooks.ts:47 (usePlacementControl)",
+   "severity": "medium",
+   "scenario": "Keep a Panel with onPlacementChange mounted in its original JSX. Move it to another container through the store, then move it back on a later turn. The original host deletes the placement control after departure, but the hook's effect dependencies are unchanged on return. A seam drag now writes the Panel's placement directly instead of calling onPlacementChange.",
+   "size": "function",
+   "cause": "registration tracks context identity but not membership changes",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 1248,
- "reviewAt": "c370d59e14403b0ddf57b42aaed003189a138cb1",
+ "reviewAt": "c687904fc3513dfba9fa4944455c4529a3b35fc1",
  "fixMoves": [
   {
    "run": 18,
@@ -2639,6 +2940,13 @@
    "from": "f1c699aa621c22d7af12adae9479af3ca64f9de0",
    "to": "c370d59e14403b0ddf57b42aaed003189a138cb1",
    "changed": true
+  },
+  {
+   "run": 132,
+   "after": 14,
+   "from": "ab0aeedd5d421e7742c54c10ddfc126a789e5de1",
+   "to": "c687904fc3513dfba9fa4944455c4529a3b35fc1",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2658,6 +2966,24 @@
    "after": 5,
    "from": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
    "to": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+   "changed": false
+  },
+  {
+   "id": "D94",
+   "run": null,
+   "verdict": "fixed",
+   "after": 14,
+   "from": "c370d59e14403b0ddf57b42aaed003189a138cb1",
+   "to": "ab0aeedd5d421e7742c54c10ddfc126a789e5de1",
+   "changed": false
+  },
+  {
+   "id": "D104",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 17,
+   "from": "c687904fc3513dfba9fa4944455c4529a3b35fc1",
+   "to": "c687904fc3513dfba9fa4944455c4529a3b35fc1",
    "changed": false
   }
  ]

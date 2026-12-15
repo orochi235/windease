@@ -1,5 +1,6 @@
 import { type CollapseDrag, resolveCollapse } from './collapse.js';
 import { orderIndexOfVisibleSeam } from './dnd/seamIndex.js';
+import { splitDropWrap, splitWrapperHints } from './dnd/structuralDrop.js';
 import { withPreviewItem } from './layout/preview-items.js';
 import { splitPreviewPlacements } from './layout/split-preview.js';
 import type {
@@ -168,6 +169,34 @@ function previewDeparture(store: Store, source: NodeId, destination?: NodeId) {
   return { removed, replacement };
 }
 
+/** An insertion is drawn in the target only while that target will survive it. */
+export function insertionDissolvesTarget(
+  store: Store,
+  parentId: NodeId,
+  sourceId: NodeId,
+): boolean {
+  const target = store.getNodeTruth(parentId);
+  if (!target?.membership || !target.container?.autoUnsplit) return false;
+  const [onlyChild] = target.container.childOrder;
+  if (
+    onlyChild === undefined ||
+    onlyChild === sourceId ||
+    target.container.childOrder.length !== 1
+  ) {
+    return false;
+  }
+  if (
+    store.isLocked(parentId, 'destroy') ||
+    store.isLocked(parentId, 'dragOut') ||
+    store.isLocked(target.membership.parentId, 'arrange')
+  ) {
+    return false;
+  }
+  // If the sole incumbent prunes on departure, the source becomes the
+  // destination's only child. The destination then hands it up to its parent.
+  return previewDeparture(store, sourceId, parentId).removed.has(onlyChild);
+}
+
 function projectDropChildren(
   store: Store,
   parentId: NodeId,
@@ -196,6 +225,7 @@ function projectDropChildren(
     delete placement.size;
     delete placement.share;
     delete placement.span;
+    delete placement.page;
     delete placement.pinned;
     byId.set(group.id, {
       ...survivor,
@@ -270,13 +300,16 @@ export function runStrategyForContainer<TState>(
   const parent = store.getNode(parentId);
   let config = (parent?.container?.config ?? {}) as Record<string, unknown>;
   const split = preview?.split;
-  let resolvedPreview =
-    split &&
-    (!splitStrategy ||
-      !parent?.container?.childOrder.includes(split.ontoId as NodeId) ||
-      store.getNode(split.ontoId as NodeId)?.lifecycle.state !== 'visible')
-      ? undefined
-      : preview;
+  let resolvedPreview = preview;
+  if (
+    split
+      ? !splitStrategy ||
+        !parent?.container?.childOrder.includes(split.ontoId as NodeId) ||
+        store.getNode(split.ontoId as NodeId)?.lifecycle.state !== 'visible'
+      : preview && insertionDissolvesTarget(store, parentId, preview.insertId as NodeId)
+  ) {
+    resolvedPreview = undefined;
+  }
   const drop =
     resolvedPreview && projectDropChildren(store, parentId, resolvedPreview, natural, drag);
   const ordinary = !drop ? projectContainerChildren(store, parentId, natural, drag) : undefined;
@@ -329,6 +362,37 @@ export function runStrategyForContainer<TState>(
       resolvedPreview = { ...resolvedPreview, insertIndex };
     }
     items = withPreviewItem(items, resolvedPreview);
+    let usedInsertOrder = false;
+    if (!resolvedPreview.cell && resolvedPreview.insertOrder) {
+      const byId = new Map(items.map((item) => [item.id, item]));
+      const requested = resolvedPreview.insertOrder.map((id) => id as NodeId);
+      const retained = requested.filter((id) => id === sourceId || position.has(id));
+      const order =
+        retained.length === requested.length
+          ? retained
+          : preservePinsAfterRemoval(retained, (id) => store.getPinnedIndex(id));
+      const ordered = order.flatMap((id) => {
+        const item = byId.get(id);
+        return item ? [item] : [];
+      });
+      // A hover can survive a change to the target's child list. Only use
+      // its full order while it still accounts for every live layout item.
+      if (ordered.length === items.length) {
+        items = ordered;
+        usedInsertOrder = true;
+        resolvedPreview = {
+          ...resolvedPreview,
+          insertIndex: items.findIndex((item) => item.id === insertId),
+        };
+        const gaps = new Map<string, number>();
+        let visibleBefore = 0;
+        for (const id of order) {
+          gaps.set(id, visibleBefore);
+          if (byId.has(id)) visibleBefore++;
+        }
+        hidden = hidden.map((item) => ({ ...item, before: gaps.get(item.id) ?? item.before }));
+      }
+    }
     const after = items.findIndex((item) => item.id === insertId);
     incoming = source?.membership?.parentId !== parentId && before === -1 && after !== -1;
     if (incoming && config.show === 'dropped') {
@@ -343,8 +407,8 @@ export function runStrategyForContainer<TState>(
         else config.activeId = selection.activeId;
       }
     }
-    reordered = before !== -1 && before !== after;
-    if (after !== -1 && (!resolvedPreview.cell || before === -1)) {
+    reordered = before !== -1 && (before !== after || usedInsertOrder);
+    if (!usedInsertOrder && after !== -1 && (!resolvedPreview.cell || before === -1)) {
       hidden = hidden.map((item) => {
         const gap = item.before - Number(before >= 0 && before < item.before);
         return { ...item, before: gap + Number((position.get(item.id as NodeId) ?? -1) >= slot) };
@@ -404,8 +468,16 @@ export function runStrategyForContainer<TState>(
 
   const { ontoId } = preview.split;
   const slot = result.placements.get(ontoId as NodeId);
+  const source = store.getNodeTruth(preview.insertId as NodeId);
+  const wrap = splitDropWrap(
+    store.getNodeTruth(parentId)?.container?.config,
+    source?.container?.strategyId,
+  );
   const children = [preview.insertId, ontoId].flatMap((id) => {
-    if (id === preview.insertId && preview.insertItem) return [{ ...preview.insertItem, id }];
+    if (id === preview.insertId) {
+      if (source && wrap) return [{ id, hints: splitWrapperHints(source.hints) }];
+      if (preview.insertItem) return [{ ...preview.insertItem, id }];
+    }
     const node = store.getNodeTruth(id as NodeId);
     return node ? [childToLayoutItem(store, node, undefined, natural, drop?.removed)] : [];
   });

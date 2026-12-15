@@ -1,7 +1,15 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, Store, stackStrategy, stripStrategy } from '../index.js';
+import {
+  asNodeId,
+  createNode,
+  type GeometrySource,
+  Store,
+  stackStrategy,
+  stripStrategy,
+} from '../index.js';
+import { GeometryProvider, useGeometrySource } from './focus/useGeometrySource.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -17,6 +25,123 @@ const displayed = (el: HTMLElement | null) => {
 };
 
 describe('a child a strategy withheld', () => {
+  it('retains an inactive imperative editor that mounted for offscreen measurement', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const inactive = asNodeId('inactive');
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Zone
+            id={root}
+            strategyId="stack"
+            viewport={{ w: 200, h: 150 }}
+            renderImperative={(node) => <input data-testid={node.id} />}
+          />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    act(() => {
+      const active = asNodeId('active');
+      store.registerNode(createNode({ id: active, parentId: root }));
+      store.showNode(active);
+      store.registerNode(
+        createNode({ id: inactive, parentId: root, hints: { sizing: { h: 'content' } } }),
+      );
+      store.showNode(inactive);
+      store.flushNow();
+    });
+    const input = getByTestId(inactive) as HTMLInputElement;
+    expect(input.closest('[inert]')).not.toBeNull();
+    input.value = 'draft';
+    act(() => store.hideNode(inactive));
+    expect(input.isConnected).toBe(true);
+    expect(displayed(input)).toBe(false);
+    act(() => store.showNode(inactive));
+    expect(getByTestId(inactive)).toBe(input);
+    expect(input.value).toBe('draft');
+  });
+
+  it('retains an imperative editor when its content sizing is enabled', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const editor = asNodeId('editor');
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Zone
+            id={root}
+            strategyId="strip"
+            viewport={{ w: 200, h: 150 }}
+            renderImperative={() => <input data-testid="editor" />}
+          />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    act(() => {
+      store.registerNode(createNode({ id: editor, parentId: root }));
+      store.showNode(editor);
+      store.flushNow();
+    });
+    const input = getByTestId('editor') as HTMLInputElement;
+    input.value = 'draft';
+    act(() => store.setHints(editor, { sizing: { h: 'content' } }));
+    expect(getByTestId('editor')).toBe(input);
+    expect(input.value).toBe('draft');
+    expect(input.closest('.windease-measure')).not.toBeNull();
+  });
+
+  it('publishes a container Panel’s focus geometry only for children it renders', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const tray = asNodeId('tray');
+    const shown = asNodeId('shown');
+    const undrawn = asNodeId('undrawn');
+    let geometry!: GeometrySource;
+    function Capture() {
+      geometry = useGeometrySource();
+      return null;
+    }
+    class Observer {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe(element: Element) {
+        this.callback(
+          [{ target: element, contentRect: new DOMRect(0, 0, 200, 150) } as ResizeObserverEntry],
+          this as never,
+        );
+      }
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', Observer);
+    try {
+      render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={STRATEGIES}>
+            <GeometryProvider>
+              <Capture />
+              <Zone id={root} strategyId="strip" viewport={{ w: 204, h: 154 }}>
+                <Panel id={tray} container={{ strategyId: 'strip', config: { fill: true } }}>
+                  <Panel id={shown} />
+                </Panel>
+              </Zone>
+            </GeometryProvider>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      act(() => {
+        store.registerNode(createNode({ id: undrawn, parentId: tray, focus: true }));
+        store.showNode(undrawn);
+        store.flushNow();
+      });
+      expect(geometry.rectOf(shown)).not.toBeNull();
+      expect(geometry.rectOf(undrawn)).toBeNull();
+      expect(geometry.isPlaced?.(undrawn)).toBe(false);
+    } finally {
+      cleanup();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('keeps a rendered imperative tab mounted when the stack withholds it', () => {
     const store = new Store();
     const root = asNodeId('root');
@@ -112,7 +237,7 @@ describe('a child a strategy withheld', () => {
       store.flushNow();
     });
     const input = getByTestId('a') as HTMLInputElement;
-    const box = input.parentElement;
+    const box = input.closest<HTMLElement>('[data-placement-box]');
     expect(box?.style.position).toBe('absolute');
     input.value = 'draft';
 
@@ -120,7 +245,7 @@ describe('a child a strategy withheld', () => {
 
     expect(getByTestId('a')).toBe(input);
     expect(input.value).toBe('draft');
-    expect(input.parentElement).toBe(box);
+    expect(input.closest('[data-placement-box]')).toBe(box);
     expect(box?.getAttribute('data-node')).toBe('a');
     expect(box?.style.position).toBe('');
     expect(box?.style.order).toBe('0');

@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.presets` (14 files, 1248 lines) at the
 `72a4b75f23`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.30, or 40 occasions have run.
-Stopped: D94 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.15. `skulkr scour report react.presets` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.17. `skulkr scour report react.presets` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -29,6 +29,9 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  12 | codex  |        3 |   1 |       56 |  28 |   8 |      100.9 |   44.9 |    23.3% | $0.43 |    $0.11 |     2.0 |
 |  13 | codex  |        5 |   2 |       58 |  28 |  10 |       94.2 |   36.2 |    22.2% | $0.50 |    $0.12 |     2.8 |
 |  14 | codex  |        7 |   2 |       60 |  28 |  10 |       96.4 |   36.4 |    21.1% | $0.44 |    $0.12 |     2.0 |
+|  15 | codex  |        6 |   4 |       64 |  31 |  10 |      108.8 |   44.8 |    22.5% | $0.52 |    $0.12 |     2.7 |
+|  16 | codex  |        8 |   5 |       69 |  35 |  11 |      121.2 |   52.2 |    24.0% | $0.85 |    $0.12 |     3.7 |
+|  17 | codex  |        6 |   3 |       72 |  37 |  11 |      130.6 |   58.6 |    24.4% | $0.54 |    $0.13 |     2.6 |
 
 ## Estimates
 
@@ -37,7 +40,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        14 |       60 |       14.0 |   36.4 |    21.1% |       – |
+| codex       | Chao2     |         3 |       15 |       37.0 |   22.0 |    55.4% |       – |
+| all sources | Chao2     |        17 |       72 |       17.0 |   58.6 |    24.4% |       – |
 
 ## Defects
 
@@ -111,7 +115,7 @@ Each source's column counts the occasions that found the defect.
 | D64  | A nested Zone that is still registering exposes an empty placement bag                                                    | src/react/presets/zone/Zone.tsx:102 (Zone)                                                       |     8 |     1 | low      |
 | D65  | A Zone set to flow explicitly ignores its view and fit props                                                              | src/react/presets/zone/Zone.tsx:158 (Zone)                                                       |     8 |     2 | medium   |
 | D66  | An imperative pane never sees the armed state of its bury gesture                                                         | src/react/presets/zone/ZoneShell.tsx:137 (ZoneShell)                                             |     8 |     1 | low      |
-| D67  | Adding a container prop and an arrange lock to a mounted Panel in the same render throws                                  | src/react/presets/panel/Panel.tsx:136 (Panel)                                                    |     9 |     1 | medium   |
+| D67  | Adding a container prop and an arrange lock to a mounted Panel in the same render throws                                  | src/react/presets/panel/Panel.tsx:136 (Panel)                                                    |     9 |     2 | medium   |
 | D68  | The README's scrolling Zone clips overflow that its wrapper should scroll                                                 | src/react/presets/zone/ZoneShell.tsx:184 (ZoneShell)                                             |     9 |     1 | medium   |
 | D69  | When a child component updates its own order, the update never reaches sibling reconciliation                             | src/react/presets/shell/PresetShell.tsx:138 (PresetShell)                                        |     9 |     1 | medium   |
 | D70  | Changing whether a Panel hosts layout remounts its child panes                                                            | src/react/presets.tsx:411 (PanelShell)                                                           |     – |     0 | high     |
@@ -138,7 +142,7 @@ Each source's column counts the occasions that found the defect.
 | D91  | Declaring a container on a Panel that was promoted imperatively can leave the old strategy active                         | src/react/presets.tsx:345 (Panel)                                                                |     – |     0 | medium   |
 | D92  | Adding a viewport or fit to a mounted Zone can throw on its existing children                                             | src/react/presets.tsx:1062 (PresetShell)                                                         |     – |     0 | high     |
 | D93  | Replacing a Zone's frame element leaves its drop target registered on the detached element                                | src/react/presets.tsx:905 (PresetShell)                                                          |     – |     0 | medium   |
-| D94  | Reordering children in a flow Panel changes the store order but the panes stay where they were on screen                  | src/react/presets/panel/PanelShell.tsx:64 (PanelShell)                                           |    10 |     5 | medium   |
+| D94  | Reordering children in a flow Panel changes the store order but the panes stay where they were on screen                  | src/react/presets/panel/PanelShell.tsx:64 (PanelShell)                                           |    10 |     6 | medium   |
 | D95  | Switching a Zone to flow unmounts children supplied through renderImperative                                              | src/react/presets/zone/ZoneShell.tsx:164 (ZoneShell)                                             |    10 |     3 | medium   |
 | D96  | A Zone applies fitted CSS even when it has no viewport to fit                                                             | src/react/presets/zone/ZoneShell.tsx:113 (ZoneShell)                                             |    10 |     1 | medium   |
 | D97  | A pending pin can miss an unlock after the node moves to a different parent                                               | src/react/presets/panel/Panel.tsx:148 (Panel), src/react/presets/zone/Zone.tsx:166 (Zone)        |    10 |     2 | medium   |
@@ -148,7 +152,19 @@ Each source's column counts the occasions that found the defect.
 | D101 | A scrolling Panel clips placements at negative desktop coordinates instead of letting them scroll into view               | src/react/presets/panel/PanelShell.tsx:82 (PanelShell)                                           |    11 |     2 | medium   |
 | D102 | A preset's transparent drag-source element stays in the keyboard tab order                                                | src/react/presets/shell/AbsoluteWrapper.tsx:82 (AbsoluteWrapper)                                 |    11 |     1 | low      |
 | D103 | A flow Zone mounts its imperative content invisibly for a measurement that flow layout never uses                         | src/react/presets/zone/ZoneShell.tsx:167 (ZoneShell)                                             |    12 |     1 | low      |
-| D104 | Removing a Panel's container prop can crash when the node still has children in the store                                 | src/react/presets/panel/Panel.tsx:136 (Panel)                                                    |    13 |     2 | medium   |
+| D104 | Removing a Panel's container prop can crash when the node still has children in the store                                 | src/react/presets/panel/Panel.tsx:136 (Panel)                                                    |    13 |     5 | medium   |
 | D105 | A tab that exists only in the store loses its mounted state each time another tab becomes active                          | src/react/presets/zone/ZoneShell.tsx:168 (ZoneShell)                                             |    13 |     1 | medium   |
 | D106 | A placement prop that is rejected still writes its changes to the node's meta and hints                                   | src/react/presets/reconcile.ts:39 (usePresetReconciler)                                          |    14 |     1 | low      |
 | D107 | Toggling draggable on a flow Panel changes whether the parent's flex or grid CSS can arrange its panes as direct children | src/react/presets/panel/PanelShell.tsx:113 (PanelShell)                                          |    14 |     1 | medium   |
+| D108 | Flow presets turn a focus raise into a change of the panes' visual slot order                                             | src/react/presets/layout-hooks.ts:25 (usePresetFlowOrder)                                        |    15 |     3 | medium   |
+| D109 | Flow zones ignore explicit child sort keys when ordering rendered children                                                | src/react/presets/layout-hooks.ts:25 (usePresetFlowOrder)                                        |    15 |     1 | medium   |
+| D110 | After a reorder, placed grid presets hit-test drop insertion against the old DOM order                                    | src/react/presets/shell/PresetShell.tsx:82 (PresetShell)                                         |    15 |     1 | medium   |
+| D111 | The README child-order example mounts a Zone that throws in strategy validation                                           | src/react/presets/zone/Zone.tsx:87 (Zone validateStrategy)                                       |    15 |     1 | low      |
+| D112 | Zone's prop type lets placed mode omit the required strategy, so the error only surfaces at runtime                       | src/react/presets/zone/Zone.tsx:23 (ZoneProps)                                                   |    16 |     1 | low      |
+| D113 | An imperative editor that was withheld on the first render remounts, losing its state, when it is later hidden            | src/react/presets/zone/ZoneShell.tsx:158 (ZoneShell)                                             |    16 |     2 | medium   |
+| D114 | Passing a controlled resize result back to a pinned Panel re-applies its placement and throws                             | src/react/presets/layout-hooks.ts:49 (usePlacementControl)                                       |    16 |     1 | medium   |
+| D115 | Passing a controlled placement back in drops keys the result deleted, so the deleted keys stay in the store               | src/react/presets/reconcile.ts:52 (usePresetReconciler)                                          |    16 |     1 | medium   |
+| D116 | Passing copied node metadata as a prop can break preset registration and teardown                                         | src/react/presets/reconcile.ts:44 (usePresetReconciler)                                          |    16 |     1 | medium   |
+| D117 | Changing an imperative pane's content-sizing hint remounts its editor, losing its state                                   | src/react/presets/zone/ZoneShell.tsx:200 (ZoneShell)                                             |    17 |     1 | medium   |
+| D118 | A container Panel publishes focus geometry for children it never renders                                                  | src/react/presets/panel/PanelShell.tsx:58 (PanelShell)                                           |    17 |     1 | medium   |
+| D119 | A controlled Panel loses its seam callback after it is moved out of its parent and back                                   | src/react/presets/layout-hooks.ts:47 (usePlacementControl)                                       |    17 |     1 | medium   |

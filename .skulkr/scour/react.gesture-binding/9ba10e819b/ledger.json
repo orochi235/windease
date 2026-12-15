@@ -230,6 +230,17 @@
    "at": "2026-12-14T23:00:46.217Z",
    "matcher": "claude-opus-5-5",
    "findings": 10
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.5239421000000001,
+   "minutes": 3.095066666666667,
+   "at": "2026-12-15T01:38:50.242Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -591,14 +602,16 @@
     1,
     4,
     7,
-    8
+    8,
+    21
    ],
    "sources": {
     "codex": [
      1,
      4,
      7,
-     8
+     8,
+     21
     ]
    }
   },
@@ -1876,7 +1889,8 @@
     16,
     17,
     19,
-    20
+    20,
+    21
    ],
    "sources": {
     "codex": [
@@ -1887,7 +1901,8 @@
      16,
      17,
      19,
-     20
+     20,
+     21
     ]
    }
   },
@@ -2782,12 +2797,132 @@
      20
     ]
    }
+  },
+  {
+   "id": "D109",
+   "claim": "Keyboard reveal moves focus to an inactive tab instead of the pane it just showed",
+   "where": "src/react/RevealHandle.tsx:43 (focusRevealed)",
+   "severity": "medium",
+   "scenario": "Bury a strip pane that contains a stack with tabs A and B, with B active and A first in child order. Activate the reveal button with Enter. Both tabs have visible lifecycle, so the walk focuses A even though the stack only renders B. The reveal button disappears and the focus adapter has no wrapper to focus. Focus should go to a rendered descendant.",
+   "size": "design",
+   "cause": "focus handoff follows store child order without consulting layout visibility",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "Workspace seam measurement clips roots to their CSS parent, so a root that visibly overflows its parent is measured too small",
+   "where": "src/react/Workspace.tsx:194 (measure)",
+   "severity": "medium",
+   "scenario": "Put a 240px flex-none sidebar in a 200px nested shell with visible overflow, and place the other workspace root starting at x=260. The sidebar paints through x=240, but its measured right edge is clamped to x=200. The seam is drawn at x=230 instead of x=250 and drag bounds use a 200px sidebar.",
+   "size": "function",
+   "cause": "every parent content box is treated as an overflow clip",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "When focus lands inside an open shadow root, onFocusIn does not update the model, which stays on the previous pane",
+   "where": "src/react/focus/FocusProvider.tsx:102 (onFocusIn)",
+   "severity": "medium",
+   "scenario": "Place a custom element with an open shadow root and a text input inside pane B. With pane A selected, tab into the input. The first composed-path entry is the input inside the shadow root, and its `closest()` cannot reach B's wrapper. The browser caret moves to B, but the store selection and roving tab stop remain on A. The event's retargeted host belongs to B and can identify the pane.",
+   "fix": [
+    "src/react/focus/domFocusAdapter.ts"
+   ],
+   "size": "function",
+   "cause": "composed focus event is resolved using non-composed ancestor traversal",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "Measurement cancels out a flow pane's inner scroll offset, so its published position is wrong",
+   "where": "src/react/focus/useFlowGeometry.ts:53 (measure)",
+   "severity": "medium",
+   "scenario": "Place a nested flow container in a strategy slot, with a DOM scroller between the parent shell and the slot and the slot positioned inside that scroller. Scroll it 40px down. The flow child and the slot move up 40px in the DOM, while the registry's strategy origin stays fixed. Subtracting the moved slot's DOM position from the fixed origin cancels the child's movement, even when a key refreshes all measurements. Directional navigation scores the child at its old position.",
+   "size": "function",
+   "cause": "origin compensation treats scroller displacement as slot transition lag",
+   "confidence": "likely",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "Unmounting the last flow geometry writer deletes the rect that a surviving renderer still owns",
+   "where": "src/react/focus/useFlowGeometry.ts:118 (observeFlow cleanup)",
+   "severity": "medium",
+   "scenario": "Mount two flow renderers for the same container under one GeometryProvider, then remove the one that most recently measured, leaving the other stationary and memoized. Cleanup removes the shared child entry and commits the deletion without refreshing the remaining registered measurement. The surviving pane drops out of geometry and can lose its entry tab stop until a later measurement.",
+   "size": "function",
+   "cause": "cleanup deletes the current writer's entry without restoring a surviving writer",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "Workspace reveal handles at the same position remove each other's pointer targets",
+   "where": "src/react/affordances.tsx:257 (AffordanceLayer)",
+   "severity": "medium",
+   "scenario": "Declare horizontal hide seams A–C and B–C, with A and B both before C. Hide A and B using `store.hideNode`. Both reveal handles use C's left edge and get identical rects. Each rect is added to the other's clipping bands, which reduces both buttons to zero height. The user cannot drag either root open even though both reveal buttons remain in the tab order.",
+   "fix": [
+    "src/workspace.ts"
+   ],
+   "size": "design",
+   "cause": "symmetric exclusion of neighboring reveals assumes their drawn rects are disjoint",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1280,
- "reviewAt": "2f5fa7de4ff3e981cb45ed947ebc385ee306ef64",
+ "reviewAt": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
  "fixMoves": [
   {
    "run": 2,
@@ -2843,6 +2978,13 @@
    "after": 20,
    "from": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
    "to": "2f5fa7de4ff3e981cb45ed947ebc385ee306ef64",
+   "changed": true
+  },
+  {
+   "run": 152,
+   "after": 20,
+   "from": "2f5fa7de4ff3e981cb45ed947ebc385ee306ef64",
+   "to": "e1de0e548cf3335f2e133675cbe63b23c24125e9",
    "changed": true
   }
  ],
@@ -2917,6 +3059,15 @@
    "after": 20,
    "from": "c687904fc3513dfba9fa4944455c4529a3b35fc1",
    "to": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+   "changed": true
+  },
+  {
+   "id": "D14",
+   "run": null,
+   "verdict": "fixed",
+   "after": 21,
+   "from": "e1de0e548cf3335f2e133675cbe63b23c24125e9",
+   "to": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
    "changed": true
   }
  ]

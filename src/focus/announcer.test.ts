@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
+import { ContainerHost } from '../container-host/index.js';
+import { pageStrategy } from '../layout/page.js';
+import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
@@ -83,7 +86,7 @@ describe('bindAnnouncer', () => {
     expect(adapter.spoken).toEqual(['panel 1 hidden']);
   });
 
-  it('announces the new parent and position when the focused node is moved', () => {
+  it('announces the new parent and position when the focused node is moved', async () => {
     const s = row('z', ['a', 'b']);
     row('y', ['c'], s);
     s.setMeta(id('y'), { title: 'Sidebar' });
@@ -92,10 +95,11 @@ describe('bindAnnouncer', () => {
     bindAnnouncer(s, adapter);
     s.focusNode(id('a'));
     s.moveNode(id('a'), id('y'));
+    await Promise.resolve();
     expect(adapter.spoken).toEqual(['Editor moved to Sidebar, position 2 of 2']);
   });
 
-  it('announces a dropped tab in the position it will occupy after activating', () => {
+  it('announces a dropped tab in its position after activating', async () => {
     const s = row('source', ['editor']);
     row('destination', ['search'], s);
     s.setStrategy(id('destination'), 'stack');
@@ -109,11 +113,12 @@ describe('bindAnnouncer', () => {
     s.focusNode(id('editor'));
 
     s.moveNode(id('editor'), id('destination'));
+    await Promise.resolve();
 
     expect(adapter.spoken).toEqual(['Editor moved to Stack, position 1 of 1']);
   });
 
-  it('announces a move into a withheld tab without giving it a visible position', () => {
+  it('announces a move into a withheld tab without giving it a visible position', async () => {
     const store = row('source', ['editor']);
     row('destination', ['search'], store);
     store.setStrategy(id('destination'), 'stack');
@@ -124,8 +129,74 @@ describe('bindAnnouncer', () => {
     bindAnnouncer(store, adapter);
     store.focusNode(id('editor'));
     store.moveNode(id('editor'), id('destination'));
+    await Promise.resolve();
     expect(adapter.spoken).toEqual(['Editor moved to Stack']);
   });
+
+  it('omits the position when another tab activates after a batch move', async () => {
+    const store = row('source', ['a', 'b']);
+    row('destination', ['c'], store);
+    store.setStrategy(id('destination'), 'stack');
+    store.updateContainerConfig(id('destination'), { show: 'dropped', activeId: 'c' });
+    store.setMeta(id('b'), { title: 'Editor' });
+    store.setMeta(id('destination'), { title: 'Stack' });
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.focusNode(id('b'));
+
+    store.moveNodes([id('a'), id('b')], id('destination'));
+    await Promise.resolve();
+
+    expect(store.getContainerView(id('destination'))?.config).toMatchObject({ activeId: 'a' });
+    expect(adapter.spoken).toEqual(['Editor moved to Stack']);
+  });
+
+  it('counts a moved pane on the page assigned by the destination host', async () => {
+    const store = row('source', ['editor']);
+    row('destination', ['shown', 'withheld'], store);
+    store.setStrategy(id('destination'), 'page');
+    store.updateContainerConfig(id('destination'), { mode: 'assigned', inner: { fill: true } });
+    store.patchPlacement(id('editor'), { page: 1 });
+    store.patchPlacement(id('withheld'), { page: 1 });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setMeta(id('destination'), { title: 'Pages' });
+    const host = new ContainerHost(
+      store,
+      id('destination'),
+      new Map([['page', pageStrategy(stripStrategy) as never]]),
+    );
+    host.setViewport({ w: 300, h: 200 });
+    const adapter = spyAdapter();
+    const off = bindAnnouncer(store, adapter);
+    store.focusNode(id('editor'));
+    try {
+      store.moveNode(id('editor'), id('destination'));
+      await Promise.resolve();
+
+      expect(store.getPlacement(id('editor'))?.page).toBe(0);
+      expect(adapter.spoken).toEqual(['Editor moved to Pages, position 2 of 2']);
+    } finally {
+      off();
+      host.destroy();
+    }
+  });
+
+  it.each(['blurred', 'unbound'])(
+    'drops a queued move announcement after it is %s',
+    async (reason) => {
+      const store = row('source', ['editor']);
+      row('destination', [], store);
+      const adapter = spyAdapter();
+      const off = bindAnnouncer(store, adapter);
+      store.focusNode(id('editor'));
+      store.moveNode(id('editor'), id('destination'));
+      if (reason === 'blurred') store.blurAll();
+      else off();
+      await Promise.resolve();
+      expect(adapter.spoken).toEqual([]);
+      off();
+    },
+  );
 
   it('announces a focused pane’s new ordinal when its sibling moves across it', () => {
     const store = row('z', ['a', 'b', 'c']);
@@ -183,7 +254,7 @@ describe('bindAnnouncer', () => {
     expect(adapter.spoken).toEqual(['Editor moved to position 2 of 2']);
   });
 
-  it('announces a move that relocates the subtree focus sits in', () => {
+  it('announces a move that relocates the subtree focus sits in', async () => {
     const s = new Store();
     row('z', [], s);
     row('y', [], s);
@@ -202,10 +273,11 @@ describe('bindAnnouncer', () => {
     bindAnnouncer(s, adapter);
     s.focusNode(id('p'));
     s.moveNode(id('g'), id('y'));
+    await Promise.resolve();
     expect(adapter.spoken).toEqual(['group 1 moved to zone 2, position 1 of 1']);
   });
 
-  it('uses current focus and positions while publication is throttled', () => {
+  it('uses current focus and positions while publication is throttled', async () => {
     const s = row(
       'z',
       ['a', 'b'],
@@ -224,6 +296,7 @@ describe('bindAnnouncer', () => {
     s.focusNode(id('b'));
     expect(s.focusedId).toBe(id('a'));
     s.moveNode(id('b'), id('y'));
+    await Promise.resolve();
     expect(adapter.spoken).toEqual(['Editor moved to Sidebar, position 2 of 2']);
     s.reorderInParent(id('b'), 0);
     expect(adapter.spoken.at(-1)).toBe('Editor moved to position 1 of 2');

@@ -245,6 +245,28 @@
    "at": "2026-12-14T21:50:50.524Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.5779432,
+   "minutes": 4.835066666666667,
+   "at": "2026-12-15T01:36:21.825Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.5888843,
+   "minutes": 4.812633333333333,
+   "at": "2026-12-15T01:41:10.903Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -475,7 +497,9 @@
     18,
     19,
     20,
-    21
+    21,
+    22,
+    23
    ],
    "sources": {
     "codex": [
@@ -496,7 +520,9 @@
      18,
      19,
      20,
-     21
+     21,
+     22,
+     23
     ]
    },
    "fix": [
@@ -1328,11 +1354,13 @@
    "confidence": "sure",
    "firstOccasion": 8,
    "sightings": [
-    8
+    8,
+    22
    ],
    "sources": {
     "codex": [
-     8
+     8,
+     22
     ]
    }
   },
@@ -1637,7 +1665,8 @@
    "severity": "medium",
    "scenario": "A TypeScript consumer passes an async restore that awaits loading resources before hydrating the snapshot. The void callback type accepts it, but visit drops the suppression flag as soon as the promise is returned. A recording subscriber can then push the hydrated snapshot as a new entry and discard the redo tail. The documented synchronous callback requirement needs to be reflected by the type.",
    "fix": [
-    "src/history.ts"
+    "src/history.ts",
+    "src/history.test.ts"
    ],
    "size": "design",
    "cause": "void callback accepts promises",
@@ -1650,7 +1679,8 @@
     16,
     18,
     19,
-    20
+    20,
+    23
    ],
    "sources": {
     "codex": [
@@ -1660,7 +1690,8 @@
      16,
      18,
      19,
-     20
+     20,
+     23
     ]
    }
   },
@@ -2189,11 +2220,15 @@
    "confidence": "sure",
    "firstOccasion": 18,
    "sightings": [
-    18
+    18,
+    22,
+    23
    ],
    "sources": {
     "codex": [
-     18
+     18,
+     22,
+     23
     ]
    }
   },
@@ -2228,18 +2263,20 @@
    "fix": [
     "src/layout-node-adapter.ts"
    ],
-   "size": "line",
+   "size": "function",
    "cause": "fallback preview flag is gated on crossing a container boundary",
    "confidence": "sure",
    "firstOccasion": 18,
    "sightings": [
     18,
-    19
+    19,
+    23
    ],
    "sources": {
     "codex": [
      18,
-     19
+     19,
+     23
     ]
    }
   },
@@ -2426,13 +2463,91 @@
      21
     ]
    }
+  },
+  {
+   "id": "D92",
+   "claim": "An auto-unsplit drop preview shows the survivor pane on a different page from the one it lands on when the drop commits",
+   "where": "src/layout-node-adapter.ts:194 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "On page 0 of an assigned-page container, drag one pane out of a two-pane auto-unsplit group into the enclosing container. The remaining pane has placement.page = 1 from its previous parent. The preview copies that page onto the group's projected replacement, which disappears from page 0. The actual unsplit clears the survivor's page before applying the group's placement. When the group had no explicit page, the survivor stays on page 0.",
+   "size": "line",
+   "cause": "stale page survives projected unsplit",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "An insertion preview shows the pane arriving in a destination container that the drop itself dissolves",
+   "where": "src/layout-node-adapter.ts:148 (previewDeparture)",
+   "severity": "low",
+   "scenario": "A nested auto-unsplit strip D contains only an auto-pruning group G, which contains pane S. Drag S from G into D as a sibling of G. The preview removes G and draws S inside D because its departure walk stops at the destination. The drop inserts S, prunes G, then sees that D now has one child and unsplits it too. S ends up in D's parent and D vanishes.",
+   "size": "function",
+   "cause": "departure projection assumes the destination survives",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "A hidden pinned pane's reveal handle is previewed in one place and jumps to another when the drop commits",
+   "where": "src/layout-node-adapter.ts:350 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A neighbor-resize strip with overshoot: 'hide' has order A, H, B, with H hidden and pinned at index 1. Drag B before A. The preview shifts H's gap from 1 to 2, placing its reveal handle after both visible panes. The store preserves H's pin on release, producing B, H, A and putting the reveal handle between the visible panes.",
+   "size": "function",
+   "cause": "visible insertion shifts hidden gaps without applying pins",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "Under a custom strategy, a plain reorder preview keeps the moved pane's old grid cell",
+   "where": "src/layout-node-adapter.ts:331 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A custom strategy honors placement.cell the way grid does and otherwise flows panes in items order. In a same-parent insert preview, the adapter moves the item in the list but supplies its old cell, so the strategy keeps drawing it there. The insert commit clears the cell and the pane flows at its new position. Built-in grid compensates by clearing the cell itself.",
+   "size": "function",
+   "cause": "only incoming projections clear placement.cell",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1359,
  "firstArea": "core_2",
- "reviewAt": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
+ "reviewAt": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
  "fixMoves": [
   {
    "run": 19,
@@ -2481,6 +2596,13 @@
    "after": 21,
    "from": "2569f1d7203af09d6a0d9bfb7d3aecc114f455d4",
    "to": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
+   "changed": true
+  },
+  {
+   "run": 151,
+   "after": 21,
+   "from": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
+   "to": "37a90b783ed987614da46a57232b02fee05c8674",
    "changed": true
   }
  ],
@@ -2573,6 +2695,15 @@
    "after": 18,
    "from": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
    "to": "a8ce7c86fff63d66a519fc1b360f8feb4c648630",
+   "changed": false
+  },
+  {
+   "id": "D8",
+   "run": null,
+   "verdict": "fixed",
+   "after": 23,
+   "from": "37a90b783ed987614da46a57232b02fee05c8674",
+   "to": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
    "changed": false
   }
  ]

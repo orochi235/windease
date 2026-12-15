@@ -4,11 +4,11 @@ import type { MembershipCap, Node, NodeHints, NodeId, NodeKind } from '../node.j
 import { trace } from '../trace.js';
 import {
   assertUnlocked,
-  replaceMembership,
-  replaceNode,
   requireNode,
   type StoreCore,
   scheduleNotify,
+  stageMembershipReplacement,
+  stageNodeReplacement,
 } from './core.js';
 import type { MutateOptions } from './options.js';
 
@@ -91,16 +91,18 @@ export function applyPlacementPatch(
   if (!prev) return;
   const { next, changes } = mergeFields(prev, patch);
   if (Object.keys(changes).length === 0) return;
-  replaceMembership(c, id, (s) => ({ ...s, placement: next }));
+  const reportPending = stageMembershipReplacement(c, id, (s) => ({ ...s, placement: next }));
   c.store.events.emit('node.placementChanged', { id, changes });
+  reportPending();
   scheduleNotify(c);
 }
 
 export function setKind(c: StoreCore, id: NodeId, kind: NodeKind): void {
   const from = requireNode(c, id).kind;
   if (from === kind) return;
-  replaceNode(c, id, (node) => ({ ...node, kind }));
+  const reportPending = stageNodeReplacement(c, id, (node) => ({ ...node, kind }));
   c.store.events.emit('node.kindChanged', { id, from, to: kind });
+  reportPending();
   scheduleNotify(c);
 }
 
@@ -129,8 +131,9 @@ export function setMeta(c: StoreCore, id: NodeId, patch: Record<string, unknown>
   const prev = node.meta ?? {};
   const { next, changes } = mergeFields(prev, patch);
   if (Object.keys(changes).length === 0) return;
-  replaceNode(c, id, (n) => ({ ...n, meta: next }));
+  const reportPending = stageNodeReplacement(c, id, (n) => ({ ...n, meta: next }));
   c.store.events.emit('node.metaChanged', { id, changes });
+  reportPending();
   scheduleNotify(c);
 }
 
@@ -150,13 +153,14 @@ export function setActivity(c: StoreCore, id: NodeId, value: Record<string, unkn
   ]);
   if (Object.keys(changes).length === 0) return;
   const nextActivity = Object.keys(value).length === 0 ? undefined : { ...value };
-  replaceNode(c, id, (n) => {
+  const reportPending = stageNodeReplacement(c, id, (n) => {
     const next = { ...n };
     if (nextActivity === undefined) delete next.activity;
     else next.activity = nextActivity;
     return next;
   });
   c.store.events.emit('node.activityChanged', { id, changes });
+  reportPending();
   trace('store', `activity: ${id} changed: ${Object.keys(changes).join(',')}`);
   scheduleNotify(c);
 }
@@ -167,13 +171,14 @@ export function patchActivity(c: StoreCore, id: NodeId, patch: Record<string, un
   const { next, changes } = mergeFields(prev, patch);
   if (Object.keys(changes).length === 0) return;
   const nextActivity = Object.keys(next).length === 0 ? undefined : next;
-  replaceNode(c, id, (n) => {
+  const reportPending = stageNodeReplacement(c, id, (n) => {
     const out = { ...n };
     if (nextActivity === undefined) delete out.activity;
     else out.activity = nextActivity;
     return out;
   });
   c.store.events.emit('node.activityChanged', { id, changes });
+  reportPending();
   trace('store', `activity: ${id} changed: ${Object.keys(changes).join(',')}`);
   scheduleNotify(c);
 }
@@ -183,8 +188,11 @@ export function setLock(c: StoreCore, id: NodeId, input: boolean | LockSet): voi
   const from = node.lock ?? {};
   const to = resolveLock(node, input);
   if (sameLock(from, to)) return;
-  replaceNode(c, id, (n) => (Object.keys(to).length === 0 ? omitLock(n) : { ...n, lock: to }));
+  const reportPending = stageNodeReplacement(c, id, (n) =>
+    Object.keys(to).length === 0 ? omitLock(n) : { ...n, lock: to },
+  );
   c.store.events.emit('node.lockChanged', { id, from: { ...from }, to: { ...to } });
+  reportPending();
   trace('store', `setLock: ${id} → {${Object.keys(to).join(',')}}`);
   scheduleNotify(c);
 }
@@ -208,10 +216,11 @@ export function releaseCell(c: StoreCore, id: NodeId): void {
   const placement = c.nodes.get(id)?.membership?.placement;
   if (!placement || !('cell' in placement)) return;
   const { cell, ...rest } = placement;
-  replaceMembership(c, id, (m) => ({ ...m, placement: rest }));
+  const reportPending = stageMembershipReplacement(c, id, (m) => ({ ...m, placement: rest }));
   c.store.events.emit('node.placementChanged', {
     id,
     changes: { cell: { from: cell, to: undefined } },
   });
+  reportPending();
   trace('store', `move: ${id} released cell ${JSON.stringify(cell)}, flows from its index`);
 }

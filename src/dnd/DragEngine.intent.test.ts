@@ -519,6 +519,28 @@ describe('DragEngine — drop intent', () => {
     expect(order(s, 'z')).toEqual([asNodeId('a'), asNodeId('b')]);
   });
 
+  it('lets an outer controlled surface target a nested uncontrolled stack', () => {
+    const store = buildStore();
+    const nested = asNodeId('nested');
+    const outer = asNodeId('z');
+    store.registerNode(
+      createNode({ id: nested, parentId: outer, container: { strategyId: 'stack', config: {} } }),
+    );
+    store.showNode(nested);
+    store.moveNode(asNodeId('b'), nested);
+    const engine = engineWith(store);
+    const commit = vi.fn();
+    engine.registerOrderControl(outer, commit);
+    engine.addDropTarget(outer, target({ kind: 'stack', ontoId: 'b' }));
+    engine.tryBegin(asNodeId('p'));
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(commit).not.toHaveBeenCalled();
+    expect(order(store, outer)).toEqual(['a', nested]);
+    expect(order(store, nested)).toEqual(['b', 'p']);
+  });
+
   it('still commits an insert on a controlled parent', () => {
     const s = buildStore();
     const e = engineWith(s);

@@ -17,7 +17,7 @@ import { trace } from '../../index.js';
 import { useStore } from '../Provider.js';
 import { DragContext, DragThresholdContext, DragTouchHoldContext } from './DragProvider.js';
 import { preventNativeDrag } from './nativeDrag.js';
-import { trackPress } from './pointerDrag.js';
+import { type TrackedPress, trackPress } from './pointerDrag.js';
 
 /** What a child's wrapper spreads to become a `reorder` drag source. */
 export interface ReorderSourceProps {
@@ -146,13 +146,13 @@ export function useReorderSources(
   const readScroll = () => readTouchScroll(config());
   const mode = useSyncExternalStore(subscribe, readMode, readMode);
   const touchScroll = useSyncExternalStore(subscribe, readScroll, readScroll);
-  const dispose = useRef<(() => void) | null>(null);
+  const press = useRef<TrackedPress | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: changes to the reorder owner dispose its outstanding press.
   useLayoutEffect(
     () => () => {
-      dispose.current?.();
-      dispose.current = null;
+      press.current?.dispose();
+      press.current = null;
     },
     [controller, parentId, mode, touchScroll],
   );
@@ -167,6 +167,7 @@ export function useReorderSources(
     (childId: NodeId) => (e: ReactPointerEvent<HTMLElement>) => {
       if (!controller || controller.state() || e.button > 0) return;
       if (touchScroll === true && e.pointerType === 'touch') return;
+      if (press.current?.blocksTouch(e)) return;
       if (!isReorderGrip(e.target, e.currentTarget, mode)) {
         const { target, currentTarget } = e;
         if (
@@ -186,9 +187,9 @@ export function useReorderSources(
         return;
       }
       trace('dnd', `pointerDown on reorder child ${childId} at (${e.clientX},${e.clientY})`);
-      dispose.current?.();
+      press.current?.dispose();
       const grip = e.currentTarget;
-      dispose.current = trackPress(controller, childId, e, threshold, {
+      press.current = trackPress(controller, childId, e, threshold, {
         ...(touchScroll === 'hold' ? { touchHold } : {}),
         canBegin: () => {
           const child = store.getNodeTruth(childId);

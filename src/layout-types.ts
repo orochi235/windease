@@ -339,6 +339,8 @@ export interface Affordance<TMeta = unknown> {
 export interface LayoutPreview {
   insertId: string;
   insertIndex?: number;
+  /** Full child order, when preserving pinned slots rearranges other children. */
+  insertOrder?: readonly string[];
   /** Layout data for an incoming child, without its old parent's grid cell. */
   insertItem?: LayoutItem;
   /** Whether the child already belonged to this container before splicing. */
@@ -535,6 +537,7 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     items: LayoutItem[];
     state: TState;
     options: Record<string, unknown>;
+    container?: Size;
   }): readonly TId[] | undefined;
   layout(input: {
     items: LayoutItem[];
