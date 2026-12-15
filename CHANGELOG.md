@@ -26,12 +26,6 @@ section below.
 
 ### Fixed
 
-- Moves and reorders report the live slots and settle destination pins
-  before observers run. A move keeps the active tab if a listener hides
-  the arriving pane, and a nested grid reorder retains its new cell.
-- Unsplit restores a survivor’s inherited slot and pin before publication.
-- Stacking into an existing stack revalidates the source, and a failed
-  animation frame leaves any newer turn frame in place.
 - Strip seam drags stop when the next panes cannot give up width, snap to
   the nearest stepped position in overlap rows, and preserve content-sized
   siblings that did not resize. Scroll panes with no maximum can grow past
@@ -104,6 +98,12 @@ section below.
 
 - Batch moves apply `arrivalPlacement` to every moved pane before arrival
   hooks run. Supplying a cell places every pane in the batch on that cell.
+- Moves and reorders report the live slots and settle destination pins
+  before observers run. A move keeps the active tab if a listener hides
+  the arriving pane, and a nested grid reorder retains its new cell.
+- Unsplit restores a survivor’s inherited slot and pin before publication.
+- Stacking into an existing stack revalidates the source, and a failed
+  animation frame leaves any newer turn frame in place.
 
 - Desktop windows sit above the icon layer's resize handles. Window
   `rect.z` starts at 2 or higher when the desktop passes through icon handles.
