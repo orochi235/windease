@@ -1,11 +1,11 @@
 # store_2: saturation
 
-Repeated blind reviews of the area `store_2` (8 files, 1509 lines) at the frozen commit
+Repeated blind reviews of the area `store_2` (11 files, 1509 lines) at the frozen commit
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.21. `skulkr scour report store_2` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.22. `skulkr scour report store_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -29,6 +29,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  12 | codex  |        4 |   3 |       54 |  30 |  13 |       85.7 |   31.7 |    29.6% | $0.52 |    $0.12 |     2.9 |
 |  13 | codex  |        8 |   4 |       58 |  31 |  15 |       87.6 |   29.6 |    27.9% | $0.77 |    $0.12 |     4.0 |
 |  14 | codex  |        8 |   4 |       62 |  34 |  16 |       95.5 |   33.5 |    28.6% | $0.61 |    $0.12 |     3.2 |
+|  15 | codex  |        4 |   4 |       66 |  38 |  16 |      108.1 |   42.1 |    31.2% | $0.48 |    $0.12 |     2.6 |
+|  16 | codex  |        6 |   2 |       68 |  36 |  20 |       98.4 |   30.4 |    27.7% | $0.59 |    $0.13 |     3.5 |
+|  17 | codex  |        5 |   0 |       68 |  35 |  17 |      101.9 |   33.9 |    26.2% | $0.56 |    $0.14 |     3.6 |
+|  18 | codex  |        8 |   4 |       72 |  38 |  18 |      109.9 |   37.9 |    26.9% | $0.61 |    $0.14 |     4.2 |
+|  19 | codex  |        8 |   3 |       75 |  39 |  19 |      112.9 |   37.9 |    26.1% | $0.63 |    $0.14 |     4.0 |
 
 ## Estimates
 
@@ -37,7 +42,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        17 |       80 |       14.0 |   31.4 |    25.3% |       – |
+| all sources | Chao2     |        22 |       93 |       19.0 |   35.8 |    23.9% |       – |
 
 ## Defects
 
@@ -157,3 +162,16 @@ Each source's column counts the occasions that found the defect.
 | D110 | Stack wrapping can apply the dropped-tab activation twice                                                                                    | src/store/wrap.ts:233 (stackNodes)                                                            |    14 |     1 | low      |
 | D111 | A pending observer can make a turn frame event refer to a node ID that has been reused                                                       | src/store/turn.ts:96 (publishTurnFrame)                                                       |    14 |     1 | low      |
 | D112 | The setHints patch API accepts hint values that can leave a scheduled turn stranded                                                          | src/store/store.ts:343 (Store.setHints)                                                       |    14 |     1 | low      |
+| D113 | During a move, the destination's pin event fires while the source's pins are still invalid, so listeners can see them                        | src/store/move/move-node.ts:112 (moveOne)                                                     |    15 |     4 | medium   |
+| D114 | When a stack's activeId is stale, the fallback ignores the tab that is currently displayed                                                   | src/store/move/settle.ts:192 (fallback)                                                       |    15 |     5 | medium   |
+| D115 | A releasing listener can destroy the destination parent, and the move then lands under that destroyed parent                                 | src/store/move/move-node.ts:92 (moveOne)                                                      |    15 |     4 | medium   |
+| D116 | Automatic unsplit in coalesceParent can throw after the move that triggered it has already been committed                                    | src/store/move/settle.ts:104 (coalesceParent)                                                 |    15 |     4 | medium   |
+| D117 | When a claiming observer settles transit, the destination strategy's landing hook is skipped                                                 | src/store/move/move-node.ts:118 (moveOne), src/store/move/move-nodes.ts:152 (moveNodes)       |    16 |     3 | medium   |
+| D118 | Hiding an arriving tab can stop its old stack from falling back to another tab                                                               | src/store/move/move-node.ts:136 (moveOne), src/store/move/move-nodes.ts:223 (moveNodes)       |    16 |     2 | medium   |
+| D119 | A move overwrites the tab selection that its own arrival listener made                                                                       | src/store/move/move-node.ts:144 (moveOne), src/store/move/move-nodes.ts:233 (moveNodes)       |    18 |     2 | medium   |
+| D120 | Stack fallback skips the implicit default selection when the stack uses a strategy alias                                                     | src/store/move/settle.ts:193 (fallback)                                                       |    18 |     1 | low      |
+| D121 | Enabling a coalescing policy during a move puts the move and its cleanup in separate history steps                                           | src/store/move/move-node.ts:36 (moveNode)                                                     |    18 |     2 | medium   |
+| D122 | A reorder can overwrite placement that a newer reorder from a pending listener wrote                                                         | src/store/move/reorder.ts:91 (applyReorder)                                                   |    18 |     1 | medium   |
+| D123 | Adding a pin at a new index reports the reorder before the pin is installed, so listeners see the order without its pin                      | src/store/pins.ts:46 (applyPin)                                                               |    19 |     1 | medium   |
+| D124 | A batch move's automatic promotion of an inactive group takes the stack's selected tab                                                       | src/store/move/move-nodes.ts:179 (moveNodes)                                                  |    19 |     1 | medium   |
+| D125 | A container no longer using the stack strategy still has its remembered activeId changed by arrivals                                         | src/store/move/arrival-config.ts:11 (arrivalConfig)                                           |    19 |     1 | low      |

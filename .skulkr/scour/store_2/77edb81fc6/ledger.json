@@ -2,14 +2,17 @@
  "area": "store_2",
  "commit": "77edb81fc61138432414a376b43f93d82123aabf",
  "files": [
+  "src/store/move/arrival-config.ts",
+  "src/store/move/move-node.ts",
+  "src/store/move/move-nodes.ts",
+  "src/store/move/order.ts",
+  "src/store/move/reorder.ts",
   "src/store/move/settle.ts",
+  "src/store/move/transit.ts",
   "src/store/options.ts",
   "src/store/patches.ts",
   "src/store/pins.ts",
-  "src/store/reads.ts",
-  "src/store/store.ts",
-  "src/store/turn.ts",
-  "src/store/wrap.ts"
+  "src/store/reads.ts"
  ],
  "occasions": [
   {
@@ -163,6 +166,61 @@
    "costUsd": 0.6137121,
    "minutes": 3.2052666666666667,
    "at": "2026-12-15T07:05:22.574Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.47540550000000004,
+   "minutes": 2.6018000000000003,
+   "at": "2026-12-15T15:34:12.740Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.5889237,
+   "minutes": 3.5259,
+   "at": "2026-12-15T15:37:44.867Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.5639214,
+   "minutes": 3.602333333333333,
+   "at": "2026-12-15T15:41:21.866Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.6098588,
+   "minutes": 4.2296000000000005,
+   "at": "2026-12-15T15:45:36.464Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.625021,
+   "minutes": 3.983283333333333,
+   "at": "2026-12-15T15:49:36.176Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
   }
@@ -2900,6 +2958,322 @@
      14
     ]
    }
+  },
+  {
+   "id": "D113",
+   "claim": "During a move, the destination's pin event fires while the source's pins are still invalid, so listeners can see them",
+   "where": "src/store/move/move-node.ts:112 (moveOne)",
+   "severity": "medium",
+   "scenario": "Move a child pinned at index 0 into a destination where it lands at index 1, leaving a sibling pinned at the end of the source. A synchronous node.pinnedChanged listener for the arrival sees the source's shortened childOrder with the sibling's old, now out-of-range pin. The batch path has the same ordering. The move should install both parents' pin repairs before notifying either parent's observers.",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/move/settle.ts",
+    "src/store/pins.ts"
+   ],
+   "size": "design",
+   "cause": "destination pin notifications precede source pin repair",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "When a stack's activeId is stale, the fallback ignores the tab that is currently displayed",
+   "where": "src/store/move/settle.ts:192 (fallback)",
+   "severity": "medium",
+   "scenario": "A stack has tabs A, B, C and activeId still names a previously closed tab. Configure fallback: 'prev', then move A out. The layout displayed A because the configured ID did not match a visible tab. The store skips fallback and leaves the stale ID in place. It should explicitly select B, the next visible neighbor, so subsequent order changes do not change the selected tab. The batch path also treats the stale ID as the active tab.",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/fallback.ts",
+    "src/layout/stack.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "configured ID is treated as a valid selection without checking visibility and membership",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17,
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "A releasing listener can destroy the destination parent, and the move then lands under that destroyed parent",
+   "where": "src/store/move/move-node.ts:92 (moveOne)",
+   "severity": "medium",
+   "scenario": "Subscribe to a pane's transit and call destination.lifecycle.send('destroy') when the pane starts releasing. Direct lifecycle destruction leaves the destination registered, as covered by src/store.structural-observers.test.ts. Both moveNode and moveNodes validate destination eligibility before that callback, then attach the pane to the destroyed destination and emit node.moved. They should refuse the invalid destination before changing parent links and return the source pane's transit to idle.",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/move/transit.ts",
+    "src/store/move/move-node.ts"
+   ],
+   "size": "function",
+   "cause": "destination lifecycle is validated before the last pre-commit callback",
+   "confidence": "sure",
+   "recurs": "D45",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Automatic unsplit in coalesceParent can throw after the move that triggered it has already been committed",
+   "where": "src/store/move/settle.ts:104 (coalesceParent)",
+   "severity": "medium",
+   "scenario": "A root contains an autoUnsplit group with panes A and B. The root's lifecycle is sent destroy directly, leaving its registered subtree in place. Move A to a different live root. A's parent links and move event are already committed when coalesceParent attempts to promote B into the destroyed root. The nested moveNodes throws move-destroyed-parent and the outer move reports failure with A already moved. The coalescer should leave the group intact when its parent cannot receive the survivor.",
+   "size": "function",
+   "cause": "automatic coalescing does not check the promotion destination's lifecycle",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16,
+     17,
+     18
+    ]
+   },
+   "fix": [
+    "src/split.ts",
+    "src/store/move/settle.ts"
+   ]
+  },
+  {
+   "id": "D117",
+   "claim": "When a claiming observer settles transit, the destination strategy's landing hook is skipped",
+   "where": "src/store/move/move-node.ts:118 (moveOne), src/store/move/move-nodes.ts:152 (moveNodes)",
+   "severity": "medium",
+   "scenario": "An app subscribes to the public transit machine and sends settle when it sees claiming. The store emits the idle transition before node.moved. A destination ContainerHost starts tracking the pane only on node.moved and never gets its idle edge, so its land hook skips this arrival and subsequent arrivals accumulate behind it. An assigned page can therefore retain its old placement.page. Landing needs a completion signal after the move is announced.",
+   "fix": [
+    "src/store/move/transit.ts",
+    "src/container-host/wire.ts"
+   ],
+   "size": "design",
+   "cause": "move completion inferred from an independently writable transit machine",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "Hiding an arriving tab can stop its old stack from falling back to another tab",
+   "where": "src/store/move/move-node.ts:136 (moveOne), src/store/move/move-nodes.ts:223 (moveNodes)",
+   "severity": "medium",
+   "scenario": "A stack with fallback: 'next' has visible children [A, B, C, D], B pinned at 1, and no explicit activeId, so A is shown. A node.moved listener hides A in its new parent. The source pin repair yields [C, B, D]. Fallback checks visibility after the listener ran and no longer treats A as the former active tab, so C shows instead of B, A's next visible neighbor before departure.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "source selection reconstructed from post-arrival lifecycle state",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    18
+   ],
+   "sources": {
+    "codex": [
+     16,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "A move overwrites the tab selection that its own arrival listener made",
+   "where": "src/store/move/move-node.ts:144 (moveOne), src/store/move/move-nodes.ts:233 (moveNodes)",
+   "severity": "medium",
+   "scenario": "Move a visible pane into a stack configured with show: 'dropped'. A node.moved listener uses setActiveChild to select a different existing tab in that destination. The enclosing move overwrites that selection with the arrival before returning. A listener's selection already takes precedence for stack-command moves and for registration arrivals.",
+   "size": "function",
+   "cause": "missing selection freshness check on the ordinary arrival path",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "Stack fallback skips the implicit default selection when the stack uses a strategy alias",
+   "where": "src/store/move/settle.ts:193 (fallback)",
+   "severity": "low",
+   "scenario": "Bind stackStrategy under the strategy ID 'tabs', as the aliased stack in src/layout-node-adapter.preview.test.ts does. With fallback: 'next', no activeId, and visible children A and B, move A out. The store never writes B as activeId because the configured ID is 'tabs'. A later insertion ahead of B takes over the display. The same stack with the literal strategy ID 'stack' retains B.",
+   "size": "function",
+   "cause": "implicit selection depends on a literal strategy ID",
+   "confidence": "sure",
+   "recurs": "D107",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "Enabling a coalescing policy during a move puts the move and its cleanup in separate history steps",
+   "where": "src/store/move/move-node.ts:36 (moveNode)",
+   "severity": "medium",
+   "scenario": "A move begins with autoPrune disabled on its source. A node.moved listener enables autoPrune after the last tab leaves. Settle prunes the now-empty source, but the transaction begins only inside prune, after node.moved. History wired to the documented transaction events can record the moved tab and the resulting prune separately. Enabling the same policy before the move groups both changes into one step.",
+   "size": "function",
+   "cause": "transaction admission samples a policy that move listeners can change",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "A reorder can overwrite placement that a newer reorder from a pending listener wrote",
+   "where": "src/store/move/reorder.ts:91 (applyReorder)",
+   "severity": "medium",
+   "scenario": "With throttling enabled, reorder A from slot 0 to slot 1 and pass arrivalPlacement.cell. The parent's throttle.pending listener synchronously reorders A back to slot 0 with a different cell, as in the nested-reorder pattern exercised in src/store.structural-observers.test.ts. The outer reorder correctly suppresses its superseded node.reordered event, yet it still writes its older cell over the newer one. The final order and the grid cell then come from different reorders.",
+   "size": "function",
+   "cause": "arrival patch checks membership identity without checking whether the reorder was superseded",
+   "confidence": "sure",
+   "recurs": "D82",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "Adding a pin at a new index reports the reorder before the pin is installed, so listeners see the order without its pin",
+   "where": "src/store/pins.ts:46 (applyPin)",
+   "severity": "medium",
+   "scenario": "Call setPinned(B, 0) in an unpinned order [A, B]. A synchronous node.reordered listener persisting the tree sees [B, A] with B still unpinned. A listener that explicitly unpins B at this point also loses that request when the outer setter installs the pin. Moving an already pinned child reports the reorder with the pin installed.",
+   "fix": [
+    "src/store/move/reorder.ts"
+   ],
+   "size": "function",
+   "cause": "the initial pin is installed after the nested reorder reports",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "A batch move's automatic promotion of an inactive group takes the stack's selected tab",
+   "where": "src/store/move/move-nodes.ts:179 (moveNodes)",
+   "severity": "medium",
+   "scenario": "An outer stack with show: 'dropped' displays tab A and has an inactive autoUnsplit group G containing B and C. Move C to a different root. Unsplitting G promotes B into G's existing slot, but the promotion path calls showArrival and selects B. A should stay selected when the inactive slot is replaced. The promotion already has a dedicated callback for carrying over selection when G itself was selected.",
+   "size": "line",
+   "cause": "a slot replacement runs new-drop activation",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "A container no longer using the stack strategy still has its remembered activeId changed by arrivals",
+   "where": "src/store/move/arrival-config.ts:11 (arrivalConfig)",
+   "severity": "low",
+   "scenario": "Start with tab A active in a stack configured with show: 'dropped'. Temporarily switch it to a strip with setStrategy, which preserves the config, then move B into the strip. The store writes activeId B even though the arrival is in a strip. Switching back to stack unexpectedly displays B. The stack-only arrival policy should only run while the container is a stack.",
+   "size": "line",
+   "cause": "the ordinary drop branch omits the strategy check",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2945,7 +3319,7 @@
   "lines": 2244
  },
  "lines": 1509,
- "reviewAt": "7e0ebad1688fa22b6a06213c5eaf94c501ba7c55",
+ "reviewAt": "a133cdaaa9ca19a86970cf551761344e15de2250",
  "fixMoves": [
   {
    "run": 40,
@@ -3002,6 +3376,13 @@
    "from": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
    "to": "5af8ff42a3cc677c753150c6598e28aeca66fe08",
    "changed": true
+  },
+  {
+   "run": 197,
+   "after": 14,
+   "from": "7e0ebad1688fa22b6a06213c5eaf94c501ba7c55",
+   "to": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -3031,6 +3412,25 @@
    "from": "5af8ff42a3cc677c753150c6598e28aeca66fe08",
    "to": "7e0ebad1688fa22b6a06213c5eaf94c501ba7c55",
    "changed": false
+  },
+  {
+   "id": "D114",
+   "run": null,
+   "verdict": "fixed",
+   "after": 19,
+   "from": "159816b4569d10e4e0eea5661118828f567eaeef",
+   "to": "a133cdaaa9ca19a86970cf551761344e15de2250",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 14,
+   "from": "75a70c9892ad478a5c99c106a7ff2be678afce0f",
+   "to": "159816b4569d10e4e0eea5661118828f567eaeef",
+   "kept": 0.974,
+   "gained": 6,
+   "lost": 3
   }
  ]
 }
