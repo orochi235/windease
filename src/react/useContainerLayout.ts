@@ -11,7 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { layoutBeforePreview, permitsLiveReveal } from '../container-host/host.js';
+import { layoutBeforePreview, permitsLiveBury, permitsLiveReveal } from '../container-host/host.js';
 import type {
   Affordance,
   FitMode,
@@ -63,7 +63,12 @@ export interface ContainerLayout extends HostLayout {
    * lives in the node's container state and is included in snapshots.
    * No-op when the strategy has no `reduce`.
    */
-  dispatchAffordance: (event: LayoutEvent, written?: Set<NodeId>, held?: Set<NodeId>) => void;
+  dispatchAffordance: (
+    event: LayoutEvent,
+    written?: Set<NodeId>,
+    held?: Set<NodeId>,
+    permits?: (live: Affordance | undefined) => boolean,
+  ) => void;
   /**
    * Measure `el` as `id`'s content extent for `hints.sizing`. Returns a
    * teardown. Pass an element the layout does not size — see
@@ -198,6 +203,7 @@ export function useDropContainerLayout(
 ): {
   layout: ContainerLayout;
   readBaseLayout: () => HostLayout | undefined;
+  permitsBuryCommit: (affordance: Affordance, victim: NodeId) => boolean;
   permitsReveal: (affordance: Affordance) => boolean;
 } {
   const store = useStore();
@@ -302,8 +308,8 @@ export function useDropContainerLayout(
   }, [host, preview, pointerRef, layout.view]);
 
   const dispatchAffordance = useCallback(
-    (event: LayoutEvent, written?: Set<NodeId>, held?: Set<NodeId>) =>
-      host?.dispatchAffordance(event, written, held),
+    (...args: Parameters<ContainerLayout['dispatchAffordance']>) =>
+      host?.dispatchAffordance(...args),
     [host],
   );
 
@@ -349,6 +355,11 @@ export function useDropContainerLayout(
     [host],
   );
   const readBaseLayout = useCallback(() => host?.[layoutBeforePreview](), [host]);
+  const permitsBuryCommit = useCallback(
+    (affordance: Affordance, victim: NodeId) =>
+      host?.[permitsLiveBury](affordance, victim) ?? false,
+    [host],
+  );
   const permitsReveal = useCallback(
     (affordance: Affordance) => host?.[permitsLiveReveal](affordance) ?? false,
     [host],
@@ -367,6 +378,7 @@ export function useDropContainerLayout(
       cellAt,
     },
     readBaseLayout,
+    permitsBuryCommit,
     permitsReveal,
   };
 }

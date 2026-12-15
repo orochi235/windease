@@ -5,7 +5,7 @@ import {
   NodeNotFoundError,
 } from '../errors.js';
 import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
-import { asNodeId, type NodeId } from '../node.js';
+import { asNodeId, type Node, type NodeId } from '../node.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { ORDER_GRAFT_ROOT } from '../store-structure.js';
 import { trace } from '../trace.js';
@@ -27,6 +27,8 @@ export interface GraftOptions extends MutateOptions {
  * collision throws rather than remapping, because a snapshot's ids are the
  * host's own record keys.
  *
+ * Registration listeners can move or reject a node as it arrives. The
+ * initial slot applies only while the original root remains in the destination.
  * Deliberately does not move focus, even when the snapshot names a focused
  * node.
  *
@@ -43,34 +45,42 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
   }
   const rootId = asNodeId(parsed.rootIds[0] as string);
 
-  const parent = store.getNodeTruth(parentId);
-  if (!parent) throw new NodeNotFoundError(parentId);
-  if (!parent.container) {
-    throw new InvariantViolationError(
-      'parent-not-container',
-      `graft target ${parentId} has no container capability`,
-      { parentId },
-    );
-  }
-  if (opts?.force !== true && store.isLocked(parentId, 'accept')) {
-    throw new LockedError(parentId, 'accept', 'graft');
-  }
   const { pinned, ...placement } = parsed.rootPlacement ?? {};
   const restoresPin = typeof pinned === 'number' || pinned === true;
-  // The transaction cannot roll back registration. Refuse an explicit
-  // slot or a pin the current destination would restore before attaching.
-  if (
-    opts?.force !== true &&
-    (opts?.at !== undefined || (restoresPin && parent.container.allowsPinning)) &&
-    store.isLocked(parentId, 'arrange')
-  ) {
-    throw new LockedError(parentId, 'arrange', 'graft');
-  }
-  for (const sn of parsed.nodes) {
-    if (store.getNodeTruth(asNodeId(sn.id))) {
-      throw new DuplicateNodeError(asNodeId(sn.id));
+  const mayArrange = () => opts?.force === true || !store.isLocked(parentId, 'arrange');
+  const checkDestination = () => {
+    const parent = store.getNodeTruth(parentId);
+    if (!parent) throw new NodeNotFoundError(parentId);
+    if (!parent.container) {
+      throw new InvariantViolationError(
+        'parent-not-container',
+        `graft target ${parentId} has no container capability`,
+        { parentId },
+      );
     }
-  }
+    if (parent.lifecycle.state === 'destroyed') {
+      throw new InvariantViolationError(
+        'register-destroyed-parent',
+        `cannot graft ${rootId} under destroyed parent ${parentId}`,
+        { id: rootId, parentId },
+      );
+    }
+    if (opts?.force !== true && store.isLocked(parentId, 'accept')) {
+      throw new LockedError(parentId, 'accept', 'graft');
+    }
+    if (
+      (opts?.at !== undefined || (restoresPin && parent.container.allowsPinning)) &&
+      !mayArrange()
+    ) {
+      throw new LockedError(parentId, 'arrange', 'graft');
+    }
+    for (const sn of parsed.nodes) {
+      const id = asNodeId(sn.id);
+      if (store.getNodeTruth(id)) throw new DuplicateNodeError(id);
+    }
+    return parent;
+  };
+  checkDestination();
   validateSnapshot(parsed.nodes, parsed.rootIds, {
     strayRoots: false,
     focusedId: parsed.focusedId,
@@ -91,22 +101,45 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
   );
 
   store.transact(() => {
-    const visit = (id: string): void => {
-      const sn = byId.get(id);
-      if (!sn) return;
-      store[REGISTER_SNAPSHOT_NODE](buildNodeFromSerialized(sn, { emptyChildOrder: true }));
-      if (sn.container) {
-        for (const cid of sn.container.childOrder) visit(cid);
-      }
+    // The begin event is synchronous and can reserve IDs or change permissions.
+    const destination = checkDestination();
+    const liveContainer = (node: Node): boolean => {
+      const live = store.getNodeTruth(node.id);
+      return (
+        live?.lifecycle === node.lifecycle &&
+        live.lifecycle.state !== 'destroyed' &&
+        !!live.container
+      );
     };
-    visit(rootId);
-    if (opts?.at !== undefined) store[ORDER_GRAFT_ROOT](rootId, opts.at);
-    // Registration listeners can change the destination or move the arrival.
+    const visit = (id: string): Node => {
+      const sn = byId.get(id)!;
+      const node = buildNodeFromSerialized(sn, { emptyChildOrder: true });
+      store[REGISTER_SNAPSHOT_NODE](node);
+      for (const cid of sn.container?.childOrder ?? []) {
+        // Registration callbacks may reject a subtree or replace its parent.
+        if (!liveContainer(node)) break;
+        visit(cid);
+      }
+      return node;
+    };
+    const root = visit(rootId);
+    const stillAttached = () => {
+      const live = store.getNodeTruth(rootId);
+      return (
+        live?.lifecycle === root.lifecycle &&
+        live.lifecycle.state !== 'destroyed' &&
+        live.membership?.parentId === parentId &&
+        liveContainer(destination)
+      );
+    };
+    if (opts?.at !== undefined && stillAttached() && mayArrange()) {
+      store[ORDER_GRAFT_ROOT](rootId, opts.at);
+    }
     if (
       restoresPin &&
-      store.getNodeTruth(rootId)?.membership?.parentId === parentId &&
+      stillAttached() &&
       store.getNodeTruth(parentId)?.container?.allowsPinning &&
-      (opts?.force === true || !store.isLocked(parentId, 'arrange'))
+      mayArrange()
     ) {
       store.setPinned(rootId, undefined, opts?.force === true ? { force: true } : undefined);
     }

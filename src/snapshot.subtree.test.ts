@@ -133,6 +133,45 @@ describe('graft validation', () => {
     rec.stop();
   });
 
+  it('rejects a child ID claimed by a begin observer before registering the graft root', () => {
+    const store = buildTree();
+    const root = asNodeId('a');
+    const child = asNodeId('a2');
+    const host = asNodeId('z');
+    const snap = serialize(store, { root });
+    store.unregisterNode(root);
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'graft') store.registerNode(createNode({ id: child }));
+    });
+
+    expect(() => graft(store, snap, host)).toThrow(DuplicateNodeError);
+
+    expect(store.getNodeTruth(root)).toBeUndefined();
+    expect(store.getNodeTruth(asNodeId('a1'))).toBeUndefined();
+    expect(store.getNodeTruth(child)?.membership).toBeUndefined();
+    expect(store.getNodeTruth(host)?.container?.childOrder).toEqual(['b']);
+  });
+
+  it.each(['accept', 'arrange'] as const)(
+    'rechecks the %s lock written when graft begins',
+    (axis) => {
+      const store = buildTree();
+      const root = asNodeId('a');
+      const host = asNodeId('z');
+      const snap = serialize(store, { root });
+      store.unregisterNode(root);
+      store.events.on('transaction.begin', ({ label }) => {
+        if (label === 'graft') store.setLock(host, { [axis]: true });
+      });
+
+      expect(() => graft(store, snap, host, { at: 0 })).toThrow(LockedError);
+
+      expect(store.getNodeTruth(root)).toBeUndefined();
+      expect(store.getNodeTruth(asNodeId('a1'))).toBeUndefined();
+      expect(store.getNodeTruth(host)?.container?.childOrder).toEqual(['b']);
+    },
+  );
+
   it('throws when the target parent does not exist', () => {
     const s = buildTree();
     const snap = serialize(s, { root: asNodeId('a') });
@@ -358,6 +397,60 @@ describe('graft at an index', () => {
     expect(s.getChildren(asNodeId('z')).map((n) => n.id)).toEqual(['b', 'a', 'c']);
   });
 
+  it('leaves the order of a different parent chosen by a registration observer', () => {
+    const store = buildTree();
+    const root = asNodeId('a');
+    const host = asNodeId('z');
+    const destination = asNodeId('other');
+    const existing = asNodeId('existing');
+    const snap = serialize(store, { root });
+    store.unregisterNode(root);
+    store.registerNode(
+      createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.registerNode(createNode({ id: existing, parentId: destination }));
+    store.setLock(destination, { arrange: true });
+    store.events.on('node.registered', ({ id }) => {
+      if (id === root) store.moveNode(root, destination);
+    });
+
+    expect(graft(store, snap, host, { at: 0 })).toBe(root);
+    expect(store.getNodeTruth(destination)?.container?.childOrder).toEqual([existing, root]);
+    expect(store.getNodeTruth(root)?.container?.childOrder).toEqual(['a1', 'a2']);
+    expect(store.getNodeTruth(host)?.container?.childOrder).toEqual(['b']);
+  });
+
+  it.each([false, true])(
+    'stops grafting when a registration observer removes the root (replacement %s)',
+    (replace) => {
+      const store = buildTree();
+      const root = asNodeId('a');
+      const host = asNodeId('z');
+      const snap = serialize(store, { root });
+      store.unregisterNode(root);
+      let rejected = false;
+      store.events.on('node.registered', ({ id }) => {
+        if (id !== root || rejected) return;
+        rejected = true;
+        store.unregisterNode(root);
+        if (replace) {
+          store.registerNode(
+            createNode({
+              id: root,
+              parentId: host,
+              container: { strategyId: 'strip', config: {} },
+            }),
+          );
+        }
+      });
+
+      expect(graft(store, snap, host, { at: 0 })).toBe(root);
+      expect(store.getNodeTruth(asNodeId('a1'))).toBeUndefined();
+      expect(store.getNodeTruth(asNodeId('a2'))).toBeUndefined();
+      expect(store.getNodeTruth(host)?.container?.childOrder).toEqual(replace ? ['b', 'a'] : ['b']);
+    },
+  );
+
   it('lands after a pinned head when asked for index 0', () => {
     const s = buildTree();
     const snap = serialize(s, { root: asNodeId('a') });
@@ -502,6 +595,20 @@ describe('graft migrates legacy snapshots', () => {
     expect(s.isLocked(asNodeId('old'), 'move')).toBe(true);
     expect(s.getPlacement(asNodeId('old')).locked).toBeUndefined();
     expect(s.getPlacement(asNodeId('old')).size).toEqual({ w: 120 });
+  });
+
+  it('drops an explicitly unlocked v3 root placement key when grafting', () => {
+    const store = buildTree();
+    const snap = {
+      version: 3,
+      rootIds: ['legacy'],
+      nodes: [{ id: 'legacy', kind: 'panel', lifecycle: 'visible' }],
+      rootPlacement: { locked: false, size: { w: 120 } },
+    };
+    const id = graft(store, snap, asNodeId('z'));
+    expect(store.getLock(id)).toEqual({});
+    expect(store.getPlacement(id)).toEqual({ size: { w: 120 } });
+    expect(snap.rootPlacement.locked).toBe(false);
   });
 
   it('ignores legacy placement locks on a restored standalone root', () => {

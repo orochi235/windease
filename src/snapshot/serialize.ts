@@ -104,6 +104,14 @@ function serializeTrees(
   const nodes = Array.from(retained.values(), (node) =>
     serializeNode(node, readTurn(node), included),
   );
+  // Removing destroyed records from the saved order can shift a surviving pin.
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  for (const parent of nodes) {
+    for (const [index, id] of (parent.container?.childOrder ?? []).entries()) {
+      const placement = byId.get(id)?.membership?.placement;
+      if (placement && typeof placement.pinned === 'number') placement.pinned = index;
+    }
+  }
   return { nodes, included };
 }
 

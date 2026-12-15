@@ -1,3 +1,4 @@
+import type { NodeHints } from '../../node.js';
 import { isRecord } from '../../same-config.js';
 import { trace } from '../../trace.js';
 import type { SerializedNode } from '../types.js';
@@ -92,6 +93,36 @@ function childrenOutsideTree(
     omitted.push(id);
   }
   return omitted;
+}
+
+/** Carry the legacy subtree bounds to the new pane the outer strip resizes. */
+function splitGroupHints(
+  direction: 'horizontal' | 'vertical',
+  a?: NodeHints,
+  b?: NodeHints,
+): NodeHints {
+  const axis = direction === 'horizontal' ? 'w' : 'h';
+  const read = (extent: number | undefined, fallback: number) =>
+    typeof extent === 'number' && Number.isFinite(extent) && extent >= 0 ? extent : fallback;
+  const lower = (key: 'w' | 'h') => {
+    const first = read(a?.minSize?.[key], 0);
+    const second = read(b?.minSize?.[key], 0);
+    return key === axis ? Math.min(first + second, Number.MAX_VALUE) : Math.max(first, second);
+  };
+  const upper = (key: 'w' | 'h') => {
+    const first = read(a?.maxSize?.[key], Infinity);
+    const second = read(b?.maxSize?.[key], Infinity);
+    return key === axis ? first + second : Math.min(first, second);
+  };
+  const minSize = { w: lower('w'), h: lower('h') };
+  const maxW = upper('w');
+  const maxH = upper('h');
+  return {
+    ...(minSize.w > 0 || minSize.h > 0 ? { minSize } : {}),
+    ...(Number.isFinite(maxW) || Number.isFinite(maxH)
+      ? { maxSize: { w: Math.min(maxW, Number.MAX_VALUE), h: Math.min(maxH, Number.MAX_VALUE) } }
+      : {}),
+  };
 }
 
 /**
@@ -196,12 +227,20 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
         convert(node.a, [...path, 0], groupId, 0),
         convert(node.b, [...path, 1], groupId, 1),
       ];
+      const [a, b] = childOrder.map((id) => byId.get(id));
+      const hints = splitGroupHints(node.direction, a?.hints, b?.hints);
+      const resize = a?.lock?.resize || b?.lock?.resize;
+      const arrange = sn.lock?.arrange;
       const group: SerializedNode = {
         id: groupId,
         kind: 'group',
         lifecycle: 'visible',
-        // Parent seams see this group, so carry up any descendant's resize lock.
-        ...(childOrder.some((id) => byId.get(id)?.lock?.resize) ? { lock: { resize: true } } : {}),
+        ...(hints.minSize || hints.maxSize ? { hints } : {}),
+        // Parent seams inherit descendant resize locks, and all nested seams
+        // belonged to the original arrangement-locked parent.
+        ...(resize || arrange
+          ? { lock: { ...(resize ? { resize } : {}), ...(arrange ? { arrange } : {}) } }
+          : {}),
         membership: { parentId, placement: {} },
         container: {
           strategyId: 'strip',
