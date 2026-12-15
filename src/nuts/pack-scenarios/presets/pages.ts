@@ -37,11 +37,11 @@ export function newspaperMobile(): Preset {
 export function explorerAt125(): Preset {
   const rand = prng(125);
   // 96px icon tiles at 125% scaling are 76.8 CSS px; labels wrap to 1–3 lines of 19.2px.
-  const boxes: Box[] = Array.from({ length: 40 }, (_, i) => [
-    76.8,
-    96 + rand(0, 2) * 19.2,
-    `file ${i + 1}`,
-  ]);
+  const boxes: Box[] = Array.from({ length: 40 }, (_, i) => {
+    const wraps = rand(0, 2);
+    const names = [`Report-${i + 1}`, `Research plan-${i + 1}`, `Team planning notes-${i + 1}`];
+    return [76.8, 96 + wraps * 19.2, names[wraps]!];
+  });
   return packPreset({
     id: 'explorer-icons-125pct',
     css: EXPLORER_CSS,
@@ -87,5 +87,5 @@ const EXPLORER_CSS = `
   border-radius: 2px 8px 3px 3px;
   background: linear-gradient(#ffe38a, #f4b73f);
 }
-.exotic-pack__label { white-space: normal; text-align: center; color: #000; font: 12px 'Segoe UI', system-ui, sans-serif; }
+.exotic-pack__label { width: 11ch; white-space: normal; text-align: center; color: #000; font: 11px/19.2px ui-monospace, monospace; }
 `;

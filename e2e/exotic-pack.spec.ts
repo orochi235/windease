@@ -85,6 +85,23 @@ test.describe('exotic pack scenarios render without overlap through the React la
   }
 });
 
+test('Explorer file names wrap onto the lines provided by their tiles', async ({ page }) => {
+  await open(page, 'explorer-icons-125pct', 'preset');
+  const labels = page.locator('.exotic-pack__label');
+  await expect(labels).toHaveCount(40);
+  const lines = await labels.evaluateAll((elements) =>
+    elements.map((label) => {
+      const tile = label.parentElement!.parentElement!;
+      return {
+        actual: Math.round(label.getBoundingClientRect().height / 19.2),
+        expected: 1 + Math.round((tile.getBoundingClientRect().height - 96) / 19.2),
+      };
+    }),
+  );
+  expect(new Set(lines.map(({ actual }) => actual))).toEqual(new Set([1, 2, 3]));
+  for (const { actual, expected } of lines) expect(actual).toBe(expected);
+});
+
 /** Distinct left edges of every box but `except`, rounded and sorted. */
 const lefts = (boxes: Placed[], except?: string): number[] =>
   [...new Set(boxes.filter((b) => b.id !== except).map((b) => Math.round(b.x)))].sort(

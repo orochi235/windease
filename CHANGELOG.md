@@ -362,6 +362,7 @@ section below.
   Launchpad scenarios follow the saved page, dock icons keep their colors,
   and ANSI modifier names distinguish the left and right keys. Windows 8
   tiles can resize, and Periodic Table elements can move into empty cells.
+- The Explorer pack preset shows file names that wrap to match their tile heights.
 
 ### Split fixes
 
