@@ -126,10 +126,13 @@ function configPatch(next: unknown, prev: unknown, current?: unknown): unknown {
     if (
       (key === 'tracks' || key === 'inner') &&
       (value === undefined || isRecord(value)) &&
-      isRecord(live)
+      (isRecord(live) || isRecord(before[key]))
     ) {
       // These bags can carry independently written strategy options.
-      const edited: Record<string, unknown> = Object.assign(Object.create(null), live);
+      const edited: Record<string, unknown> = Object.assign(
+        Object.create(null),
+        isRecord(live) ? live : undefined,
+      );
       const changes = configPatch(value, isRecord(before[key]) ? before[key] : {}, live);
       if (isRecord(changes)) {
         for (const [field, entry] of Object.entries(changes)) {

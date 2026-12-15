@@ -16,7 +16,15 @@ import { trace } from './trace.js';
 
 /** Where a directional move would land, resolved but not yet performed. */
 export type MovePlan =
-  | { kind: 'reorder'; id: NodeId; parentId: NodeId; at: number; occupant?: NodeId }
+  | {
+      kind: 'reorder';
+      id: NodeId;
+      parentId: NodeId;
+      at: number;
+      occupant?: NodeId;
+      /** Navigation target when pins route the move past it. */
+      target?: NodeId;
+    }
   | {
       kind: 'reparent';
       id: NodeId;
@@ -78,6 +86,7 @@ export function resolveMove({
   strategies,
   acceptPolicyFor,
   naturalSizeOf,
+  orderControlFor,
   allowsSiblingReorder,
 }: ResolveMoveInput): MovePlan | null {
   if (store.getNodeTruth(from)?.membership === undefined || store.isLocked(from, 'move'))
@@ -129,10 +138,21 @@ export function resolveMove({
     }
     if (slot === fromIndex) return null;
     trace('workspace', `move ${direction}: ${from} → ${slot} in ${parentId}`);
-    return { kind: 'reorder', id: from, parentId, at: slot, occupant: order[slot]! };
+    return {
+      kind: 'reorder',
+      id: from,
+      parentId,
+      at: slot,
+      occupant: order[slot]!,
+      ...(slot === at ? {} : { target }),
+    };
   }
 
-  if (isWithin(store, parentId, from)) return null;
+  if (
+    isWithin(store, parentId, from) ||
+    (orderControlFor && controlsDeparture(store, from, parentId, (id) => !!orderControlFor(id)))
+  )
+    return null;
   const slot = transferSlot(store, from, order, at);
   const getStrategy = strategies ? (id: string) => strategies.get(id) : undefined;
   if (
@@ -169,16 +189,31 @@ export function resolveMove({
 export function applyMove(
   store: Store,
   plan: MovePlan,
-  { strategies, acceptPolicyFor, naturalSizeOf, orderControlFor }: MoveAcceptance = {},
+  {
+    strategies,
+    acceptPolicyFor,
+    naturalSizeOf,
+    orderControlFor,
+    allowsSiblingReorder,
+  }: MoveAcceptance = {},
 ): void {
+  const sourceIsVisibleIn = (parentId: NodeId): boolean => {
+    const node = store.getNodeTruth(plan.id);
+    return node?.membership?.parentId === parentId && node.lifecycle.state === 'visible';
+  };
   if (plan.kind === 'reorder') {
     const order = store.getNodeTruth(plan.parentId)?.container?.childOrder;
+    const target = plan.target ?? plan.occupant;
     if (
-      store.getNodeTruth(plan.id)?.membership?.parentId === plan.parentId &&
+      sourceIsVisibleIn(plan.parentId) &&
+      (target === undefined ||
+        (store.getNodeTruth(target)?.membership?.parentId === plan.parentId &&
+          isFocusable(store, target))) &&
       (plan.occupant === undefined ||
         (order?.[plan.at] === plan.occupant && store.getPinnedIndex(plan.occupant) === null)) &&
       !store.isLocked(plan.id, 'move') &&
       !store.isLocked(plan.parentId, 'arrange') &&
+      allowsSiblingReorder?.(plan.parentId) !== false &&
       allowsMoveBetween(store, plan.parentId, plan.parentId) &&
       !(
         orderControlFor && commitControlled(store, orderControlFor, plan.id, plan.parentId, plan.at)
@@ -199,7 +234,7 @@ export function applyMove(
     );
   };
   const canTransfer = () =>
-    store.getNodeTruth(plan.id)?.membership?.parentId === plan.fromParentId &&
+    sourceIsVisibleIn(plan.fromParentId) &&
     store.getNodeTruth(plan.parentId)?.container !== undefined &&
     holdsDestination() &&
     !store.isLocked(plan.id, 'move') &&

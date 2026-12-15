@@ -398,8 +398,8 @@ React `useContainerLayout` — feed strategies through that adapter. The exporte
 strategy receives.
 
 **Recursion is mount-time, not strategy-time.** A strategy lays out the
-children it's handed. When a child is itself a container
-(`isContainer: true`), the strategy treats it as any other parented item.
+children it's handed. A nested container reaches the strategy as an ordinary
+`LayoutItem`.
 In a store-driven React tree, `NodeRenderer` passes the child and its rendered
 descendants to the chrome handler. To lay those descendants out with the
 child's strategy, the handler mounts a `Container` for that child's ID inside

@@ -121,6 +121,30 @@ describe('reconcile decisions, with no binding present', () => {
       expect(config(s)).toEqual({ tracks: { cols: [120, 80] } });
     });
 
+    it('does not revive unchanged inner options after the live bag is cleared', () => {
+      const s = new Store();
+      s.registerNode(createNode({ id: Z, container: { strategyId: 'desktop', config: {} } }));
+      const prev = { inner: { cols: 4, gap: 8 } };
+      reconcileContainerConfig(s, Z, prev, undefined);
+      s.updateContainerConfig(Z, { inner: undefined });
+      expect(config(s)).toEqual({});
+      reconcileContainerConfig(s, Z, { inner: { cols: 4, gap: 12 } }, prev);
+      expect(config(s)).toEqual({ inner: { gap: 12 } });
+    });
+
+    it('reconciles regular expression patterns and flags without rewriting equal filters', () => {
+      const s = build();
+      let declared = reconcileContainerConfig(s, Z, { filter: /^inbox/ }, {});
+      declared = reconcileContainerConfig(s, Z, { filter: /^archive/ }, declared);
+      expect(config(s)).toEqual({ filter: /^archive/ });
+      s.updateContainerConfig(Z, { filter: /^archive/i });
+      expect(config(s)).toEqual({ filter: /^archive/i });
+      const changes = vi.fn();
+      s.events.on('container.configChanged', changes);
+      s.updateContainerConfig(Z, { filter: /^archive/i });
+      expect(changes).not.toHaveBeenCalled();
+    });
+
     it('reconciles dates by value through both declarations and direct updates', () => {
       const s = build();
       const monday = new Date('2026-12-14');

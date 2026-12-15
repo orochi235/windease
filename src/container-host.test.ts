@@ -118,17 +118,24 @@ describe('ContainerHost', () => {
   it('validates reduction before committing placement and records both in one transaction', () => {
     const s = build();
     const child = asNodeId('p1');
-    const strategy: LayoutStrategy<number> = {
+    const strategy: LayoutStrategy<number, string, { side: 'start' | 'end' }> = {
       name: 'combined gesture',
       initialState: () => 0,
       layout: () => ({
         placements: new Map(),
-        affordances: [{ id: 'resize', kind: 'gutter', rect: { x: 0, y: 0, z: 0, w: 1, h: 1 } }],
+        affordances: [
+          {
+            id: 'resize',
+            kind: 'gutter',
+            rect: { x: 0, y: 0, z: 0, w: 1, h: 1 },
+            meta: { side: 'start' },
+          },
+        ],
       }),
       dispatchAffordance: () => [{ id: child, patch: { size: { h: 100 } } }],
-      reduce: (state, event) => {
+      reduce: (state, event, context) => {
         if (event.kind !== 'drag') throw new Error('expected drag');
-        return state + 1;
+        return state + (context.affordance?.meta?.side === 'start' ? 1 : -1);
       },
     };
     const h = new ContainerHost(s, Z, new Map([['stack', strategy as never]]));
