@@ -56,7 +56,10 @@ export function commitDrop(
         assertDestination();
         store.transact(() => {
           assertDestination();
-          if (!checkAccept(world, draggingId, hover)) return;
+          if (!checkAccept(world, draggingId, hover)) {
+            trace('dnd', 'drop refused at commit');
+            return;
+          }
           const currentFrom = dockingFromFor(world, draggingId, parent);
           if (!currentFrom) return;
           const arrival: WrapperMoveOptions = { [STACK_ARRIVAL]: true };
@@ -68,14 +71,15 @@ export function commitDrop(
       return;
     }
     const stackId = newStack ? makers.makeStackId() : parent;
-    dropStack(store, draggingId, ontoId, stackId, world.newStackConfig, from);
+    dropStack(store, draggingId, ontoId, stackId, world.newStackConfig, from, () =>
+      checkAccept(world, draggingId, hover),
+    );
     return;
   }
   if (hover.intent?.kind === 'split') {
     const { ontoId, edge, axis } = hover.intent;
     const parent = store.getNodeTruth(ontoId as NodeId)?.membership?.parentId;
     if (parent === undefined) return;
-    const from = splitDockingFrom(world, draggingId, parent);
     dropSplit(store, {
       draggingId,
       targetId: parent,
@@ -85,7 +89,8 @@ export function commitDrop(
       id: makers.makeSplitId(),
       wrapId: () => makers.makeStackId(),
       splitConfig: makers.splitConfig,
-      ...(from ? { from } : {}),
+      from: () => splitDockingFrom(world, draggingId, parent),
+      admit: () => checkAccept(world, draggingId, hover),
     });
     return;
   }

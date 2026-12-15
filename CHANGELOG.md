@@ -293,6 +293,15 @@ section below.
   both writing-mode axes, and declared grandchildren wait for locked panel promotion.
 - Container previews honor pinned slots, update when a source hides or its
   group changes, and carry incoming content sizes and collapse extents.
+- Stack and split drops recheck acceptance and destination identity before
+  wrapping. A structural dock releases the source float once. Split wrappers
+  use the current destination settings, and controlled drops report settled
+  positions and send promoted panes to only one owner.
+- Drop hit testing skips hidden subtrees and nodes that lost their container.
+  A replacement target resolver keeps its own hover. Refusal traces are
+  deduplicated per drag.
+- Midpoint insertion requires bounds for the chosen axis. Full rectangles
+  still support a variable axis.
 - Container hosts refresh activity-filtered layouts, clear pointers on
   teardown, and leave pointer measurement to the DOM binding.
 - Seam changes discard proposals when their strategy is replaced during

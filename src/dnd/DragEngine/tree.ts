@@ -4,13 +4,24 @@ import { nodeToLayoutItem } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
 import { placeRespectingPins } from '../../pinning.js';
-import { STACK_STRATEGY_ID } from '../../store/index.js';
+import { STACK_STRATEGY_ID, type Store } from '../../store/index.js';
 import { floatAncestor } from '../../tear.js';
 import { trace } from '../../trace.js';
 import { settleInsertOrder } from '../controlledOrder.js';
 import type { DropIntent } from '../dropIntent.js';
 import { orderIndexOfSeam, seamOfOrderIndex } from '../seamIndex.js';
 import type { DropWorld } from './types.js';
+
+/** A registered destination cannot receive drops inside a closed subtree. */
+export function dropBranchVisible(store: Store, id: NodeId): boolean {
+  const ancestors = store.getAncestorsTruth(id);
+  return (
+    ancestors.length > 0 &&
+    ancestors.every(
+      ({ lifecycle }) => lifecycle.state !== 'hidden' && lifecycle.state !== 'destroyed',
+    )
+  );
+}
 
 /** Whether `id` sits anywhere under `ancestor`. */
 export function isWithin(world: Pick<DropWorld, 'store'>, id: NodeId, ancestor: NodeId): boolean {
@@ -133,7 +144,13 @@ export function landingPreviewFor(
   if (dragging === undefined || !order) return ordinary;
   const pinnedIndexOf = (id: NodeId) =>
     container?.allowsPinning ? store.getPinnedIndex(id) : null;
-  if (pinnedIndexOf(dragging) === null && !order.some((id) => pinnedIndexOf(id) !== null))
+  const hasPins =
+    pinnedIndexOf(dragging) !== null || order.some((id) => pinnedIndexOf(id) !== null);
+  const departure =
+    store.getNodeTruth(dragging)?.membership?.parentId === targetId
+      ? undefined
+      : projectDeparture(store, dragging, targetId);
+  if (!hasPins && !order.some((id) => id !== dragging && departure?.removed.has(id)))
     return ordinary;
   const incumbents = order.filter((id) => id !== dragging);
   const asked =
@@ -141,11 +158,7 @@ export function landingPreviewFor(
   const at = Math.max(0, Math.min(asked, incumbents.length));
   const spliced = [...incumbents];
   spliced.splice(at, 0, dragging);
-  const routed = placeRespectingPins(spliced, dragging, at, pinnedIndexOf);
-  const departure =
-    store.getNodeTruth(dragging)?.membership?.parentId === targetId
-      ? undefined
-      : projectDeparture(store, dragging, targetId);
+  const routed = hasPins ? placeRespectingPins(spliced, dragging, at, pinnedIndexOf) : spliced;
   const insertOrder = departure
     ? settleInsertOrder(routed, dragging, departure.removed, pinnedIndexOf)
     : routed;
@@ -156,7 +169,7 @@ export function landingPreviewFor(
       ? seam
       : seamOfOrderIndex(store, targetId, dragging, landed, removed ? insertOrder : order);
   if (insertIndex !== seam)
-    trace('dnd', `hover ${targetId}: ${seam ?? 'append'} → ${insertIndex} (pinned)`);
+    trace('dnd', `hover ${targetId}: ${seam ?? 'append'} → ${insertIndex} (settled)`);
   const reordered =
     removed || insertOrder.filter((id) => id !== dragging).some((id, i) => id !== incumbents[i]);
   return {

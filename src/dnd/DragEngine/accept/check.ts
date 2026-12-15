@@ -6,7 +6,14 @@ import { acceptsConfigAdmits } from '../../acceptsConfig.js';
 import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
 import { tearInputAt } from '../commit/tear.js';
-import { dockingFromFor, isWithin, splitDockingFrom, tearStrategyFor, wraps } from '../tree.js';
+import {
+  dockingFromFor,
+  dropBranchVisible,
+  isWithin,
+  splitDockingFrom,
+  tearStrategyFor,
+  wraps,
+} from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { checkIntent } from './intent.js';
 import { type PlacementProjection, prospectiveItems } from './prospective.js';
@@ -65,7 +72,7 @@ export function checkAccept(
     traceReject(world.rejectTraces, targetId, `missing container or cyclic drop`);
     return false;
   }
-  if (target.lifecycle.state === 'hidden' || target.lifecycle.state === 'destroyed') {
+  if (!dropBranchVisible(store, targetId)) {
     traceReject(world.rejectTraces, targetId, 'destination is hidden or destroyed');
     return false;
   }
@@ -80,7 +87,12 @@ export function checkAccept(
   }
   const hoveredContainer =
     hoveredId === targetId ? undefined : store.getNodeTruth(hoveredId)?.container;
-  if (hoveredId !== targetId && (!hoveredContainer || store.isLocked(hoveredId, 'accept'))) {
+  if (
+    hoveredId !== targetId &&
+    (!hoveredContainer ||
+      !dropBranchVisible(store, hoveredId) ||
+      store.isLocked(hoveredId, 'accept'))
+  ) {
     traceReject(world.rejectTraces, hoveredId, 'hovered container missing or locked');
     return false;
   }

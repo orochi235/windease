@@ -316,6 +316,7 @@ export function useDropIntentTarget(
         ...(splits ? { splits: true } : {}),
         // Over its shown pane, rather than its tab band, a stack lets an
         // enclosing split claim the drop. Other containers keep their seams.
+        cedesWithResolver: true,
         cedes: (point) =>
           latest.current.strategyId === 'stack' &&
           !latest.current.isFlow &&
