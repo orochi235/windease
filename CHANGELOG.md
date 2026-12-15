@@ -24,6 +24,9 @@ section below.
 
 ### Fixed
 
+- Tilted windows stay under their resize corner and remain recoverable
+  above the desktop. Swell keeps strip dividers under the pointer, and
+  warped strips preserve zoom and capacity limits for keyboard focus.
 - Strips keep rotated pane sizing through upright, report overflow from
   negative gaps, and keep proportional panes free of fixed toolbar defaults.
 - Unplaced strips admit panes within the pixel tolerance and refuse drag

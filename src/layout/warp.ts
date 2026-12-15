@@ -27,7 +27,14 @@ import type {
 import { trace } from '../trace.js';
 import { mapChannelRects } from './channel-rects.js';
 import type { ConfigSpec } from './config-check.js';
-import { forwardInner, forwardPreview, type LayoutInput, type RunInner } from './forward.js';
+import { DESKTOP_RESIZE_PREFIX } from './desktop/config.js';
+import {
+  forwardInner,
+  forwardPreview,
+  type LayoutInput,
+  type RunInner,
+  unscopedAffordanceId,
+} from './forward.js';
 import { GRID_SEAM_BANDS, GRID_SEAM_NEIGHBORS, type GridSeam } from './grid/seams.js';
 
 /** A point in a container's coordinate space. */
@@ -352,7 +359,9 @@ interface TranslatingPass extends Pass {
     grab: { screen: Point; ratio?: Point | undefined },
   ): Point;
 }
+const INVERT_PANE_EDGE = Symbol('invertPaneEdge');
 interface TiltPass extends TranslatingPass {
+  [INVERT_PANE_EDGE]: TranslatingPass[typeof INVERT_TRANSLATION];
   [SPLIT_GRID_SEAMS](args: PassArgs): boolean;
 }
 interface TrackBand extends Affordance {
@@ -404,11 +413,13 @@ function depthOf(y: number, lens: Lens): number {
   return lens.h > 0 ? (lens.h - y) / lens.h : 0;
 }
 
+// Past a viewport beyond the far edge, extend the projection at fixed scale.
+const MAX_PERSPECTIVE_DEPTH = 2;
+
 /** How much a table-space point at depth `d` shrinks. `s(0) = 1`, so nothing
  *  at the near edge moves. */
 function scaleAt(d: number, lens: Lens): number {
-  const denominator = 1 + lens.c * d;
-  return denominator > 1e-6 ? 1 / denominator : 1 / 1e-6;
+  return 1 / (1 + lens.c * Math.min(d, MAX_PERSPECTIVE_DEPTH));
 }
 
 /** A table-space point in screen space. */
@@ -435,13 +446,24 @@ function project(point: Point, lens: Lens): Point & { s: number; d: number } {
 function unproject(point: Point, lens: Lens, below = 0): Point {
   const { h, c, vx, vy } = lens;
   if (h <= 0 || c === 0 || point.y + below >= h) return { x: point.x, y: point.y };
+  const farScale = scaleAt(MAX_PERSPECTIVE_DEPTH, lens);
+  const farY = h * (1 - MAX_PERSPECTIVE_DEPTH) - below;
+  const farScreen = vy + farScale * (farY - vy);
   const aboveHorizon = point.y - vy;
   const denominator = h + c * aboveHorizon;
-  // The one point with no preimage: the horizon's own vanishing line.
-  if (denominator <= 1e-9) return { x: point.x, y: point.y };
+  if (point.y <= farScreen || denominator <= 1e-9) {
+    return { x: vx + (point.x - vx) / farScale, y: vy + aboveHorizon / farScale };
+  }
   const y = ((h * (1 + c) - c * below) * aboveHorizon + h * vy) / denominator;
   const s = scaleAt(depthOf(y + below, lens), lens);
   return { x: vx + (point.x - vx) / s, y };
+}
+
+function desktopCorner(affordance: Affordance | undefined): string | undefined {
+  if (affordance?.kind !== 'resize-xy') return undefined;
+  const id = unscopedAffordanceId(affordance.id);
+  if (!id.startsWith(DESKTOP_RESIZE_PREFIX)) return undefined;
+  return id.slice(DESKTOP_RESIZE_PREFIX.length).split(':', 1)[0];
 }
 
 /**
@@ -459,6 +481,12 @@ function unproject(point: Point, lens: Lens, below = 0): Point {
  * @group Layout
  */
 export function tilt(camera: Camera = {}): Pass {
+  const invertPaneGrab: TranslatingPass[typeof INVERT_TRANSLATION] = (
+    point,
+    previous,
+    pane,
+    args,
+  ) => unproject(point, lensOf(camera, args), pane.y + pane.h - previous.y);
   const pass: TiltPass = {
     name: 'tilt',
     moves: true,
@@ -505,14 +533,16 @@ export function tilt(camera: Camera = {}): Pass {
     invert(point, args) {
       return unproject(point, lensOf(camera, args));
     },
-    [INVERT_TRANSLATION](point, previous, pane, args) {
-      // The grab travels with the pane, so it scales at the relocated pane's
-      // near edge. Its distance from that edge is unchanged by translation.
-      return unproject(point, lensOf(camera, args), pane.y + pane.h - previous.y);
-    },
+    // A grab that moves with the near edge keeps its distance from that edge.
+    [INVERT_TRANSLATION]: invertPaneGrab,
+    [INVERT_PANE_EDGE]: invertPaneGrab,
     invertAffordance(point, original, shown, args, affordance) {
       const affine = invertInFrame(point, original, shown);
-      if (!args || (affordance?.kind !== 'resize-y' && affordance?.kind !== 'resize-xy')) {
+      if (
+        !args ||
+        desktopCorner(affordance) !== undefined ||
+        (affordance?.kind !== 'resize-y' && affordance?.kind !== 'resize-xy')
+      ) {
         return affine;
       }
       const lens = lensOf(camera, args);
@@ -821,6 +851,7 @@ function invertPoint(
     previous: Point;
     panes: readonly (Rect | undefined)[];
     ratio?: Point | undefined;
+    resize?: boolean;
   },
 ): Point {
   const pointers = pointersFor(passes, args.pointer, args);
@@ -838,10 +869,12 @@ function invertPoint(
     const previousScreen = previous;
     if (previous) previous = invert(previous);
     const pane = translation?.panes[i];
-    const invertTranslation = (pass as Partial<TranslatingPass> | undefined)?.[INVERT_TRANSLATION];
+    const move = translation?.resize
+      ? (pass as Partial<TiltPass> | undefined)?.[INVERT_PANE_EDGE]
+      : (pass as Partial<TranslatingPass> | undefined)?.[INVERT_TRANSLATION];
     at =
-      pane && previous && previousScreen && invertTranslation
-        ? invertTranslation(at, previous, pane, passArgs, {
+      pane && previous && previousScreen && move
+        ? move(at, previous, pane, passArgs, {
             screen: previousScreen,
             ratio: translation?.ratio,
           })
@@ -882,7 +915,9 @@ function invertEvent(
     at,
     frames,
     affordance,
-    previous && panes ? { previous, panes, ratio: grabRatio } : undefined,
+    previous && panes
+      ? { previous, panes, ratio: grabRatio, resize: desktopCorner(affordance) !== undefined }
+      : undefined,
   );
   const payload: LayoutEvent['payload'] = { ...event.payload, point: to };
   if (grabOffset) {
@@ -896,7 +931,12 @@ function invertEvent(
     payload.grabOffset = { x: to.x - center.x, y: to.y - center.y };
   }
   if (previous) {
-    const from = invertPoint(passes, previous, at, frames, affordance);
+    const isResize = affordance?.kind.startsWith('resize-');
+    const oldPointer =
+      at.pointer && isResize
+        ? { x: at.pointer.x - (dx ?? 0), y: at.pointer.y - (dy ?? 0) }
+        : at.pointer;
+    const from = invertPoint(passes, previous, { ...at, pointer: oldPointer }, frames, affordance);
     if (dx !== undefined || Math.abs(to.x - from.x) > 1e-9) payload.dx = to.x - from.x;
     if (dy !== undefined || Math.abs(to.y - from.y) > 1e-9) payload.dy = to.y - from.y;
   }
@@ -1024,7 +1064,10 @@ export function warp<TState, TMeta = unknown>(
           original: unsplitIds.has(a.id) ? a : ((a as TrackBand)[FLAT_TRACK_SEAM] ?? a),
           frames: [a.rect],
           ...(a.childId !== undefined &&
-          (a.kind === 'drag-xy' || a.kind === 'drag-y' || a.kind === 'drag-x')
+          (a.kind === 'drag-xy' ||
+            a.kind === 'drag-y' ||
+            a.kind === 'drag-x' ||
+            desktopCorner(a)?.startsWith('s'))
             ? { panes: [result.placements.get(a.childId)] }
             : {}),
         },
@@ -1093,6 +1136,9 @@ export function warp<TState, TMeta = unknown>(
 
   if (strategy.initialState) {
     composed.initialState = (items, options) => strategy.initialState?.(items, options) as TState;
+  }
+  if (strategy.shownChildren) {
+    composed.shownChildren = (input) => strategy.shownChildren?.(input);
   }
   const float = strategy.float;
   if (float)
