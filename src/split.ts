@@ -804,7 +804,7 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
   const selection = selectedSlot(store, parentId, id);
   const floating = prepareFloatWrap(store, id, id, groupId, true);
   delete placement.pinned;
-  if (floating.recordKey) delete placement[floating.recordKey];
+  floating.applyWrapperRecord(placement);
   const hintsForSlot = replacementSizingHints(node, input.strict);
   const outerHints = floating.size
     ? { ...hintsForSlot, preferredSize: floating.size }

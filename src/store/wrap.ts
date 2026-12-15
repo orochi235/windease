@@ -223,7 +223,7 @@ export function stackNodes(
         );
         const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, false);
         const hints = replacementSizingHints(live.onto);
-        if (floating.recordKey) delete placement[floating.recordKey];
+        floating.applyWrapperRecord(placement);
         const activateWrapper = registerVisibleWrapper(
           c,
           createNode({
@@ -393,7 +393,7 @@ export function splitInto(
         }
         const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, true);
         const hints = replacementSizingHints(live.onto, opts.strict);
-        if (floating.recordKey) delete placement[floating.recordKey];
+        floating.applyWrapperRecord(placement);
         const activateWrapper = registerVisibleWrapper(
           c,
           createNode({

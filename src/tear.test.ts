@@ -871,17 +871,42 @@ describe('float and dock planning across synchronous edits', () => {
       if (phase === 'claiming') s.setStrategy(ROOT, 'floating-strip');
     });
 
-    const place = () => floatNode(s, floating as never, a, ROOT, { at: { x: 100, y: 20 } });
-    if (phase === 'releasing') {
-      expect(place).toThrow(expect.objectContaining({ code: 'float-target-changed' }));
-      expect(s.getParentTruth(a)?.id).toBe(STACK);
-      expect(s.getNodeTruth(a)?.membership?.transit.state).toBe('idle');
-    } else {
-      place();
-      expect(s.getParentTruth(a)?.id).toBe(ROOT);
-    }
+    const hints = { w: 100, h: 90 };
+    const fixed = { w: 240, h: 160 };
+    s.setHints(a, { preferredSize: hints });
+    s.patchPlacement(a, { size: fixed, cell: { col: 0, row: 0 } });
+    floatNode(s, floating as never, a, ROOT, {
+      at: { x: 100, y: 20 },
+      size: { w: 300, h: 200 },
+    });
+    expect(s.getParentTruth(a)?.id).toBe(ROOT);
+    expect(s.getNodeTruth(a)?.membership?.transit.state).toBe('idle');
     expect(s.getContainerState(ROOT)).toBeUndefined();
+    expect(s.getPlacement(a)).toEqual({ size: fixed });
+    expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual(hints);
   });
+
+  it.each(['releasing', 'claiming'] as const)(
+    'keeps destination state edited during %s',
+    (phase) => {
+      const s = makeStore();
+      floatNode(s, floating as never, b, ROOT, { at: { x: 10, y: 20 } });
+      s.events.on('node.transitioned', ({ id, machine, to }) => {
+        if (id !== a || machine !== 'transit' || to !== phase) return;
+        const state = s.getContainerState(ROOT) as FloatingState;
+        s.setContainerState(ROOT, {
+          ...state,
+          at: { ...state.at, [b]: { x: 400, y: 25, anchor: null } },
+        });
+      });
+
+      floatNode(s, floating as never, a, ROOT, { at: { x: 100, y: 20 } });
+
+      expect(s.getContainerState(ROOT)).toMatchObject({
+        at: { [a]: { x: 100, y: 20 }, [b]: { x: 400, y: 25 } },
+      });
+    },
+  );
 
   it('makes the supplied size visible to the destination land hook', () => {
     const s = makeStore('custom');
@@ -929,5 +954,74 @@ describe('float and dock planning across synchronous edits', () => {
     });
     dockNode(s, a, STACK, { from: desktop as never });
     expect(s.getPlacement(a)).toEqual({ size: resized });
+  });
+});
+
+describe('floating replacement metadata', () => {
+  it.each([false, true])('places a new indexed slot for the wrapper (replan: %s)', (replan) => {
+    type Point = { x: number; y: number };
+    type Slots = Record<string, Point>;
+    const s = makeStore('custom');
+    const held = id('a');
+    const wrapper = id('wrapper');
+    const strategy: LayoutStrategy<Slots> = {
+      name: 'custom',
+      initialState: () => ({}),
+      layout: ({ items, state }) => ({
+        placements: new Map(
+          items.flatMap(({ id, placement }) => {
+            const at = state[String(placement?.slot)];
+            return at ? [[id, { ...at, w: 100, h: 80, z: 0 }]] : [];
+          }),
+        ),
+        affordances: [],
+      }),
+      float: {
+        keys: ['slot'],
+        place({ id, at: { x, y }, state }) {
+          return { placement: { slot: id }, state: { ...state, [id]: { x, y } } };
+        },
+        release({ id, state }) {
+          if (!(id in state)) return state;
+          const { [id]: _departing, ...next } = state;
+          return next;
+        },
+      },
+    };
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy as never]]));
+    host.setViewport({ w: 700, h: 500 });
+    floatNode(s, strategy as never, held, ROOT, { at: { x: 130, y: 20 } });
+    if (replan) {
+      s.events.on('node.registered', ({ id }) => {
+        if (id === wrapper) s.setContainerState(ROOT, { [held]: { x: 160, y: 25 } });
+      });
+    }
+
+    s.stackNodes(id('b'), held, { id: wrapper });
+
+    const point = replan ? { x: 160, y: 25 } : { x: 130, y: 20 };
+    expect(s.getPlacement(wrapper).slot).toBe(wrapper);
+    expect(s.getContainerState(ROOT)).toEqual({ [wrapper]: point });
+    expect(host.layout().placements.get(wrapper)).toMatchObject(point);
+    host.destroy();
+  });
+
+  it('keeps a sized tear bigger than its measured wrapper content and restores docking hints', () => {
+    const s = makeStore();
+    const held = id('a');
+    const wrapper = id('wrapper');
+    const preferred = { w: 110, h: 65 };
+    const size = { w: 500, h: 320 };
+    s.setHints(held, { preferredSize: preferred, sizing: { w: 'content', h: 'content' } });
+    const host = new ContainerHost(s, ROOT, new Map([['floating-strip', floating as never]]));
+    host.setViewport({ w: 700, h: 500 });
+    floatNode(s, floating as never, held, ROOT, { at: { x: 30, y: 20 }, size });
+    s.stackNodes(id('b'), held, { id: wrapper });
+    host.setNaturalSize(wrapper, { w: 250, h: 140 });
+
+    expect(host.layout().placements.get(wrapper)).toMatchObject(size);
+    dockNode(s, wrapper, STACK, { from: floating as never });
+    expect(s.getNodeTruth(wrapper)?.hints?.preferredSize).toEqual(preferred);
+    host.destroy();
   });
 });
