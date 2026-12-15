@@ -566,16 +566,49 @@ export function useOverflowExtent(
 export function zoomedScrollFrame(
   layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
   extent: CSSProperties | undefined,
-): CSSProperties | undefined {
+  style?: CSSProperties,
+): { frameStyle: CSSProperties; boxStyle: CSSProperties } | undefined {
   const { viewport, overflow, view } = layout;
   if (!viewport || view.scale >= 1) return undefined;
   const left = typeof extent?.marginLeft === 'number' ? extent.marginLeft : 0;
   const top = typeof extent?.marginTop === 'number' ? extent.marginTop : 0;
+  // Authored margins space the entire clipped footprint. Keeping them inside
+  // the clip would shift the absolute box beyond the frame's scaled extent.
+  const {
+    margin,
+    marginTop,
+    marginRight,
+    marginBottom,
+    marginLeft,
+    marginInline,
+    marginInlineStart,
+    marginInlineEnd,
+    marginBlock,
+    marginBlockStart,
+    marginBlockEnd,
+    ...boxStyle
+  } = style ?? {};
   return {
-    position: 'relative',
-    overflow: 'clip',
-    width: Math.max(0, left + view.x + (viewport.w + (overflow?.w ?? 0)) * view.scale),
-    height: Math.max(0, top + view.y + (viewport.h + (overflow?.h ?? 0)) * view.scale),
+    frameStyle: {
+      position: 'relative',
+      overflow: 'clip',
+      width: Math.max(0, left + view.x + (viewport.w + (overflow?.w ?? 0)) * view.scale),
+      height: Math.max(0, top + view.y + (viewport.h + (overflow?.h ?? 0)) * view.scale),
+      direction: style?.direction,
+      writingMode: style?.writingMode,
+      margin,
+      marginTop,
+      marginRight,
+      marginBottom,
+      marginLeft,
+      marginInline,
+      marginInlineStart,
+      marginInlineEnd,
+      marginBlock,
+      marginBlockStart,
+      marginBlockEnd,
+    },
+    boxStyle,
   };
 }
 
