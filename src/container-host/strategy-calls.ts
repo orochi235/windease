@@ -16,7 +16,7 @@ import {
   visibleItems,
 } from './state.js';
 
-/** A depth-only raise must leave locked, implicitly placed windows where they showed. */
+/** Keep a desktop's implicit positions when only its paint order changes. */
 export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId[]): void {
   const { store, parentId, viewport } = s;
   const parent = store.getNodeTruth(parentId);
@@ -28,15 +28,17 @@ export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId
   const children = store.getChildrenTruth(parentId);
   const carriesPosition = (placement: Readonly<Record<string, unknown>> | undefined) =>
     placement !== undefined && float.keys.some((key) => Object.hasOwn(placement, key));
-  const locked = new Set(
+  const hasDesktopPosition = float.keys.includes('x') && float.keys.includes('y');
+  const implicit = new Set(
     children
       .filter(
         (child) =>
-          store.isLocked(child.id, 'move') && !carriesPosition(child.membership?.placement),
+          (hasDesktopPosition || store.isLocked(child.id, 'move')) &&
+          !carriesPosition(child.membership?.placement),
       )
       .map((child) => child.id),
   );
-  if (locked.size === 0) return;
+  if (implicit.size === 0) return;
   const byId = new Map(children.map((child) => [child.id, child]));
   const previous = previousOrder.flatMap((id) => byId.get(id) ?? []);
   const options = (container.config ?? {}) as Record<string, unknown>;
@@ -53,14 +55,14 @@ export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId
   const initial = currentState(s, strategy, items, options);
   let state = initial;
   const holds = new Map<NodeId, Record<string, unknown>>();
-  while (locked.size > 0) {
+  while (implicit.size > 0) {
     const after = strategy.layout({ ...context, items, hidden, state });
     let changed = false;
-    for (const id of locked) {
+    for (const id of implicit) {
       const prior = previousLayout.placements.get(id);
       const now = after.placements.get(id);
       if (!prior || !now || (prior.x === now.x && prior.y === now.y)) continue;
-      locked.delete(id);
+      implicit.delete(id);
       const incumbent = items.find((item) => item.id === id);
       const held = float.place({
         ...context,
