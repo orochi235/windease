@@ -472,7 +472,7 @@ test.describe('Grafana dashboard (24 columns)', () => {
     await page.mouse.move(to.x, to.y, { steps: 12 });
     await expect(frame(page, 'dashboard')).toHaveClass(/xg-frame--reject/);
     await page.mouse.up();
-    await expectStill(page, () => boxOf(source), before);
+    await expect.poll(() => boxOf(source)).toEqual(before);
   });
 
   test('growing a panel a row pushes every panel under it down a row', async ({ page }) => {
