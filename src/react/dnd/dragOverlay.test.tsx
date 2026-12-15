@@ -65,7 +65,6 @@ describe('DragProvider overlay', () => {
         focus: true,
         id: asNodeId('tgt'),
         parentId: asNodeId('z'),
-        container: { strategyId: 'strip', config: {} },
       }),
     );
     store.ensureContainer(asNodeId('tgt'), 'stack', {});
@@ -122,6 +121,7 @@ describe('DragProvider overlay', () => {
         focus: true,
         id: asNodeId('tgt'),
         parentId: asNodeId('z'),
+        container: { strategyId: 'strip', config: {} },
       }),
     );
     let controller: ReturnType<typeof useDragController> | null = null;
