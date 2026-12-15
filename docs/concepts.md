@@ -127,6 +127,13 @@ Two paths for free-form data on a node; lifetimes differ:
   `placements` stay unscrolled and scrolling never re-runs layout. `stuckRect`
   takes the scroll in layout pixels; under a `view`, `toLayoutScroll` converts
   the scroller's offset.
+- `rank: number` — paint rank in a flow container (`hints.render: 'flow'`).
+  A placed container stacks its children in `childOrder`, so `store.raise`
+  moves the child last; under flow `childOrder` is the on-screen order, so a
+  raise writes `rank` instead, one above the highest sibling's, and leaves
+  `childOrder` alone. Higher paints on top; unranked children count as 0, and
+  ties paint in `childOrder`. `<Container>` and the presets turn it into each
+  flow pane's `z-index`. No strategy reads it, and a placed parent ignores it.
 - `span: { cols?, rows? }` — fixed **cell-count** extent honored by `grid`
   only. Kept separate from `size` (pixels) rather than reusing it, so the
   same key doesn't mean two different units depending on which strategy the
@@ -299,11 +306,14 @@ methods:
   excluded from layout.
 - `focusNode` / `blurAll` — single-focus invariant enforced.
 - `raise(id)` — move a child last in its parent's `childOrder`, around pins;
-  gated by the parent's `arrange`. A container whose config sets
+  in a flow parent, write its placement `rank` instead and leave the order
+  alone. Gated by the parent's `arrange`, and a no-op on the child already on
+  top. A container whose config sets
   `raise: 'focus' | 'click'` has `focusNode` do this for the focused node's
   ancestor in it, in the same transaction. The child's own `lock.move` does
   not gate it: that lock holds a node's position, not its stacking rank. A
-  child pinned in the parent holds its rank.
+  child pinned in a placed parent holds its rank; in a flow parent the pin
+  holds its slot and the raise still ranks it.
 
 Selectors: `getNode`, `getChildren`, `getParent`, `getAncestors`, `getRoot`,
 `isContainer`, `isMember`, `canFocus`, `getContainerView`. All three

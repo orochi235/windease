@@ -137,7 +137,7 @@ export function ZoneShell(props: ZoneShellProps) {
   useOverflowOrigin(props.scrollRef, extent, props.style);
 
   const allChildren = useChildren(props.id);
-  const { flowLayout, updateDeclaredFlowOrder } = usePresetFlowLayout(
+  const flowLayout = usePresetFlowLayout(
     props.id,
     layout.mode === 'flow',
     allChildren,
@@ -181,7 +181,6 @@ export function ZoneShell(props: ZoneShellProps) {
         title={props.title}
         testId={props['data-testid']}
         sort={props.sort}
-        updateDeclaredFlowOrder={updateDeclaredFlowOrder}
         innerRef={ref}
         acceptsDrops={props.acceptsDrops}
         drop={dropBag(props, placesChildren ? layout : undefined, readDrawnLayout)}

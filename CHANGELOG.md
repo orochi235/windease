@@ -29,6 +29,14 @@ section below.
 
 ### Fixed
 
+- In a flow container whose config sets `raise`, a raise no longer moves the
+  pane to the end of `childOrder`; it writes the pane's placement `rank`, and
+  the pane's `z-index` comes from that. `childOrder` stays the on-screen order,
+  so a drop at the seam before a raised pane, after the last pane, or into the
+  last slot now reorders as drawn, and a reloaded snapshot paints the row as it
+  was. A flow raise emits `node.placementChanged` instead of `node.reordered`.
+  Placed containers raise as before.
+
 - Keyboard navigation excludes withheld workspace roots and reads geometry
   from the renderer that owns a pane. Offscreen content probes preserve the
   pane's wrapping width.

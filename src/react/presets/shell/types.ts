@@ -20,8 +20,6 @@ export interface PresetShellProps {
   title?: ReactNode | undefined;
   testId?: string | undefined;
   sort?: ChildSort | undefined;
-  /** Apply newly declared slots independently of the previous depth raise. */
-  updateDeclaredFlowOrder?: ((order: readonly NodeId[]) => void) | undefined;
   /** Optional ref attached to the wrapper div — used by ZoneWithLayout to
    *  measure the container viewport. */
   innerRef?: RefObject<HTMLDivElement | null> | undefined;

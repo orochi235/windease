@@ -163,12 +163,13 @@ export function stageMembershipReplacement(
   c: StoreCore,
   id: NodeId,
   fn: (s: MembershipCap) => MembershipCap,
+  opts?: { bypass?: boolean },
 ): () => void {
   const prev = c.nodes.get(id);
   if (!prev?.membership) return () => {};
   const nextMembership = fn(prev.membership);
   c.nodes.set(id, { ...prev, membership: nextMembership });
-  return c.publisher.stageDirty(id);
+  return c.publisher.stageDirty(id, opts);
 }
 
 export function scheduleNotify(c: StoreCore): void {

@@ -172,17 +172,6 @@ Still open:
   of the outcome: the `GESTURE_DESCRIPTORS` shape, one table every consumer
   reflects off, so adding an entry updates the matcher and the UI together.
 
-- **Under flow with `raise`, on-screen order and paint depth share `childOrder`.**
-  A raise moves the pane last in the store, and the on-screen order survives
-  only in `StoreContainer`'s `firstSeen` ref (`src/react/Container.tsx`). A
-  reorder drop is computed as a store index, so after a raise, dropping a pane
-  at the on-screen seam before the raised one can name the index it already
-  holds: no `node.reordered` fires and the row doesn't change. The ref isn't in
-  a snapshot either, so a reload paints the panes in depth order. Choose where
-  one of the two orders lives (a placement key for the on-screen slot, or a
-  paint rank kept apart from `childOrder`), then route the drop index and the
-  CSS order through it. [MED] (scour react.container D84)
-
 ## Focus bookkeeping
 
 Nothing open. `strategy.navigate`'s answer is validated now — an id naming a

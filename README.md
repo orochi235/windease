@@ -1807,6 +1807,16 @@ place in the stack. With `raise` set,
 by `z-index` alone, so the press that raises a window does not move the
 element being pressed.
 
+A container rendered in flow (`hints.render: 'flow'`) has no stack to move
+through: its `childOrder` is the order CSS lays the panes out in. There a raise
+leaves the order alone and writes the pane's placement `rank`, one above the
+highest sibling's, so drops, keyboard moves and a reloaded snapshot all see
+the row as it is drawn. `<Container>` and the presets render flow panes in
+`childOrder` and give each a `z-index` from the ranks. A flow raise emits
+`node.placementChanged`, not `node.reordered`; it is still one undo step with
+the focus change and still stopped by `lock.arrange`, and a pin does not hold
+a flow pane below its siblings.
+
 | Config | Default | Meaning |
 | --- | --- | --- |
 | `minimize` | `'shade'` | `'shade'` rolls a minimized window up in place; `'icon'` hands it to the icon layer |

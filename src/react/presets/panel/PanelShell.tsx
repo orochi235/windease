@@ -102,7 +102,7 @@ export function PanelShell(props: PanelShellProps) {
   };
   Object.assign(
     layoutInfo,
-    usePresetFlowLayout(props.id, layout.mode === 'flow', children, childrenRegistry).flowLayout,
+    usePresetFlowLayout(props.id, layout.mode === 'flow', children, childrenRegistry),
   );
   if (layout.mode === 'placed') layoutInfo.observeNatural = layout.observeNatural;
   if (layout.channels) layoutInfo.channels = layout.channels;

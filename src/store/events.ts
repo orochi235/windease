@@ -130,7 +130,6 @@ type Reordered = StoreEvents['node.reordered'];
 interface ReorderContext {
   previousOrder: readonly NodeId[];
   raised?: boolean;
-  explicitOrder?: readonly NodeId[];
   previousPlacements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
 }
 
@@ -162,11 +161,6 @@ export function previousPlacementsOfReorder(
 
 export function reorderWasRaise(event: Reordered): boolean {
   return reorderContext.get(event)?.raised ?? false;
-}
-
-/** A complete permutation requested through setChildOrder. */
-export function explicitOrderOfReorder(event: Reordered): readonly NodeId[] | undefined {
-  return reorderContext.get(event)?.explicitOrder;
 }
 
 const promotedMoves = new WeakSet<StoreEvents['node.moved']>();

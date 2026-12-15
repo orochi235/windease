@@ -8,6 +8,7 @@ import { isShownSuccessor, isWithin } from '../../focus/successor.js';
 import { observeTransitions } from '../../fsm.js';
 import type { FocusEvent } from '../../machines/focus.js';
 import type { Node, NodeId } from '../../node.js';
+import { paintOrderFor, paintRankOf } from '../../paint-rank.js';
 import { placeRespectingPins } from '../../pinning.js';
 import { trace } from '../../trace.js';
 import {
@@ -22,6 +23,7 @@ import {
 } from '../core.js';
 import { emitReordered } from '../events.js';
 import type { MutateOptions } from '../options.js';
+import { applyPlacementPatch } from '../patches.js';
 import { getPinnedIndex } from '../reads.js';
 import { isDepartingFocus, rememberFocus } from './succession.js';
 
@@ -81,13 +83,34 @@ function pendingRaises(c: StoreCore, id: NodeId, includePotential = false): [Nod
     if (
       (raise === 'click' || raise === 'focus') &&
       !c.store.isLocked(parentId, 'arrange') &&
-      (includePotential || raisedOrder(c, container.childOrder, child.id) !== null)
+      (includePotential || wouldRaise(c, parentId, container.childOrder, child.id))
     ) {
       out.push([parentId, child.id]);
     }
     child = c.nodes.get(parentId);
   }
   return out;
+}
+
+/** Whether raising `id` in `parentId` would change anything. */
+function wouldRaise(c: StoreCore, parentId: NodeId, order: readonly NodeId[], id: NodeId): boolean {
+  return isFlowParent(c, parentId)
+    ? raisedRank(c, order, id) !== null
+    : raisedOrder(c, order, id) !== null;
+}
+
+/** A flow container's `childOrder` is the on-screen order, so a raise there
+ *  ranks the pane instead of moving it. */
+function isFlowParent(c: StoreCore, parentId: NodeId): boolean {
+  return c.nodes.get(parentId)?.hints?.render === 'flow';
+}
+
+/** The rank that paints `id` above every sibling in `order`; null when it
+ *  already paints on top. */
+function raisedRank(c: StoreCore, order: readonly NodeId[], id: NodeId): number | null {
+  const rankOf = (child: NodeId) => paintRankOf(c.nodes.get(child));
+  if (paintOrderFor(order, rankOf).at(-1) === id) return null;
+  return order.reduce((top, child) => Math.max(top, rankOf(child)), 0) + 1;
 }
 
 /** `order` with `id` moved last, routed around other pins; null when a pin
@@ -114,6 +137,13 @@ function raiseIn(
   const parent = c.nodes.get(parentId);
   const order = parent?.container?.childOrder;
   if (!order?.includes(id)) return;
+  if (isFlowParent(c, parentId)) {
+    const rank = raisedRank(c, order, id);
+    if (rank === null) return;
+    applyPlacementPatch(c, id, { rank }, { bypass: true });
+    trace('store', `raise: ${id} in ${parentId} rank → ${rank} (flow keeps childOrder)`);
+    return;
+  }
   const next = raisedOrder(c, order, id);
   if (next === null) return;
   if (parent && focusProjection !== undefined) {

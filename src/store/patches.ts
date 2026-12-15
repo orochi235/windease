@@ -86,12 +86,13 @@ export function applyPlacementPatch(
   c: StoreCore,
   id: NodeId,
   patch: Record<string, unknown>,
+  opts?: { bypass?: boolean },
 ): void {
   const prev = c.nodes.get(id)?.membership?.placement;
   if (!prev) return;
   const { next, changes } = mergeFields(prev, patch);
   if (Object.keys(changes).length === 0) return;
-  const reportPending = stageMembershipReplacement(c, id, (s) => ({ ...s, placement: next }));
+  const reportPending = stageMembershipReplacement(c, id, (s) => ({ ...s, placement: next }), opts);
   c.store.events.emit('node.placementChanged', { id, changes });
   reportPending();
   scheduleNotify(c);

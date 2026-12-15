@@ -60,7 +60,6 @@ export function PresetShell({
   title,
   testId,
   sort,
-  updateDeclaredFlowOrder,
   innerRef,
   grip,
   acceptsDrops,
@@ -242,10 +241,6 @@ export function PresetShell({
     // arrangement, so declared JSX order would revert it on the next render.
     const effectiveSort = sort ?? (userArranged ? preserveStoreOrder : undefined);
     reconcileChildOrder(store, id, observed, effectiveSort ? { sort: effectiveSort } : undefined);
-    if (sort && sort !== preserveStoreOrder && !store.isLocked(id, 'arrange')) {
-      const order = store.getNodeTruth(id)?.container?.childOrder;
-      if (order) updateDeclaredFlowOrder?.(order);
-    }
   });
 
   const wrapperClass =

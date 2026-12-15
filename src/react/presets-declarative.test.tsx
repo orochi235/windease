@@ -74,7 +74,7 @@ describe('declarative presets', () => {
       store.reorderInParent(asNodeId('c'), 0);
       store.flushNow();
     });
-    expect(ids.map((id) => getByTestId(id).style.order)).toEqual(['0', '2', '1', '3']);
+    expect(ids.map((id) => getByTestId(id).style.order)).toEqual(['1', '2', '0', '3']);
     act(() => {
       store.moveNode(asNodeId('c'), target);
       store.flushNow();
@@ -822,7 +822,7 @@ describe('declarative presets', () => {
       store.focusNode(first);
       store.flushNow();
     });
-    expect(store.getContainerView(zone)?.childOrder).toEqual([later, first]);
+    expect(store.getContainerView(zone)?.childOrder).toEqual([first, later]);
     expect([a.style.order, b.style.order]).toEqual(['0', '1']);
     expect([a.style.zIndex, b.style.zIndex]).toEqual([String(zIndex ?? 1), '0']);
 

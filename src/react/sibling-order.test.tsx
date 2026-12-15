@@ -214,13 +214,13 @@ describe('sibling order reconciliation', () => {
 
     act(() => store.focusNode(a));
     rerender(sorted(1));
-    expect(store.getNodeTruth(z)?.container?.childOrder).toEqual([b, a]);
+    expect(store.getNodeTruth(z)?.container?.childOrder).toEqual([a, b]);
     expect(paneA.style.order).toBe('0');
     expect(Number(paneA.style.zIndex)).toBeGreaterThan(Number(paneB.style.zIndex));
 
-    // The updated declaration already matches store order, but it changes the CSS slots.
     rerender(sorted(3));
     expect(store.getNodeTruth(z)?.container?.childOrder).toEqual([b, a]);
+    expect(Number(paneA.style.zIndex)).toBeGreaterThan(Number(paneB.style.zIndex));
     expect(paneA.style.order).toBe('1');
     expect(paneB.style.order).toBe('0');
   });
@@ -262,7 +262,7 @@ describe('sibling order reconciliation', () => {
     await act(async () => store.setChildOrder(z, [a, b, c]));
     expect([slot(a), slot(b), slot(c)]).toEqual(['0', '1', '2']);
     await act(async () => store.focusNode(a));
-    expect(store.getContainerView(z)?.childOrder).toEqual([b, c, a]);
+    expect(store.getContainerView(z)?.childOrder).toEqual([a, b, c]);
     expect([slot(a), slot(b), slot(c)]).toEqual(['0', '1', '2']);
     await act(async () => {
       store.unregisterNode(b);

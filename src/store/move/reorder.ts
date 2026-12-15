@@ -173,7 +173,7 @@ function applyChildOrder(
   const reportPending = stageChildOrder(c, parentId, order);
   clampPins(c, parentId);
   reportPending();
-  emitOrderChanges(c, parentId, current, order, true);
+  emitOrderChanges(c, parentId, current, order);
   trace('store', `setChildOrder: ${parentId} → [${orderedIds.join(', ')}]`);
   scheduleNotify(c);
 }

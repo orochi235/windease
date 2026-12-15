@@ -16,19 +16,13 @@ export function emitOrderChanges(
   parentId: NodeId,
   before: readonly NodeId[],
   after: readonly NodeId[],
-  explicit = false,
 ): void {
   const previous = new Map(before.map((id, index) => [id, index]));
   for (const [toIndex, id] of after.entries()) {
     if (c.nodes.get(parentId)?.container?.childOrder !== after) break;
     const fromIndex = previous.get(id);
     if (fromIndex !== undefined && fromIndex !== toIndex) {
-      emitReordered(
-        c.store.events,
-        { parentId, id, fromIndex, toIndex },
-        before,
-        explicit ? { explicitOrder: after } : undefined,
-      );
+      emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, before);
     }
   }
 }

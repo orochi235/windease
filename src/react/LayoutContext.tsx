@@ -42,7 +42,7 @@ export interface LayoutInfo {
   mode?: 'placed' | 'flow';
   /** Store order for flow panes when a declaration or gesture manages their order. */
   flowOrder?: ReadonlyMap<NodeId, number>;
-  /** Paint rank for raised flow panes, independent of their CSS slot. */
+  /** Paint depth for flow panes, from each pane's `placement.rank`. */
   flowDepth?: ReadonlyMap<NodeId, number>;
   /** Keep pane wrappers mounted as this preset changes layout mode. */
   preserveChildBoxes?: boolean;

@@ -30,7 +30,7 @@ import {
 
 export type { DropIntentContext } from './dnd/useDropIntentTarget.js';
 
-import { reorderWasRaise } from '../store/events.js';
+import { paintDepthsFor, paintRankOf } from '../paint-rank.js';
 import { contentRectMapper } from '../view-dom.js';
 import { buryArmed, clickRaiseHandler } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
@@ -480,21 +480,6 @@ function StoreContainer({
   const containerCfg = (parent?.container?.config ?? {}) as { axis?: 'x' | 'y'; raise?: string };
   const firstSeen = useRef(new Map<NodeId, number>());
   const raises = containerCfg.raise === 'click' || containerCfg.raise === 'focus';
-  useLayoutEffect(() => {
-    if (!isFlow || !raises) return;
-    return store.events.on('node.reordered', (event) => {
-      if (event.parentId !== parentId || reorderWasRaise(event)) return;
-      // The store order also carries depth, so move only the pane that was reordered.
-      const order = store.getNodeTruth(parentId)?.container?.childOrder ?? [];
-      const from = order.indexOf(event.id);
-      if (from === -1) return;
-      const slots = [...firstSeen.current.keys()].filter((id) => id !== event.id);
-      const following = order.slice(from + 1).find((id) => firstSeen.current.has(id));
-      const at = following === undefined ? slots.length : slots.indexOf(following);
-      slots.splice(at, 0, event.id);
-      firstSeen.current = new Map(slots.map((id, index) => [id, index]));
-    });
-  }, [store, parentId, isFlow, raises]);
   const dropCfg = readDropConfig(containerCfg);
   const reorderSource = useReorderSources(parentId);
   useDropIntentTarget(parentId, ref, {
@@ -640,34 +625,18 @@ function StoreContainer({
   const live = new Set(ids);
   if (!isFlow && previewSourceId && !live.has(previewSourceId)) ids.push(previewSourceId);
 
-  // Keep each pane's DOM slot while raising. Under flow the Store rank can
-  // affect stacking without moving the pane to a different CSS slot.
-  const rank = raises && isFlow ? new Map(ids.map((id, index) => [id, index])) : undefined;
+  // Under flow, childOrder is the on-screen order and a raise ranks the pane
+  // in its placement instead, so depth comes from the ranks alone.
+  const depth =
+    isFlow && (raises || visible.some((child) => paintRankOf(child) !== 0))
+      ? paintDepthsFor(ids, (id) => paintRankOf(store.getNode(id)))
+      : undefined;
+  // Placed: keep each pane's DOM slot while raising, so the press that
+  // raises a window does not move the element being pressed.
   const seen = firstSeen.current;
-  if (raises) {
-    const slotIds = isFlow ? chromeChildren.map(({ id }) => id) : ids;
-    const held = isFlow ? new Set(slotIds) : live;
-    const retained = [...seen.keys()].filter(
-      (id) => held.has(id) || (!isFlow && id === previewSourceId),
-    );
-    if (isFlow && retained.length !== slotIds.length) {
-      // New panes take their inserted slot while established panes keep
-      // their layout order independently of paint depth.
-      let following: NodeId | undefined;
-      for (let i = slotIds.length - 1; i >= 0; i--) {
-        const id = slotIds[i]!;
-        if (!seen.has(id)) {
-          retained.splice(
-            following === undefined ? retained.length : retained.indexOf(following),
-            0,
-            id,
-          );
-        }
-        following = id;
-      }
-    } else if (!isFlow) {
-      for (const id of slotIds) if (!seen.has(id)) retained.push(id);
-    }
+  if (raises && !isFlow) {
+    const retained = [...seen.keys()].filter((id) => live.has(id) || id === previewSourceId);
+    for (const id of ids) if (!seen.has(id)) retained.push(id);
     seen.clear();
     for (const id of retained) seen.set(id, seen.size);
     if (previewSourceId && !seen.has(previewSourceId)) seen.set(previewSourceId, seen.size);
@@ -692,8 +661,8 @@ function StoreContainer({
                 key={id}
                 {...source}
                 style={
-                  rank
-                    ? { ...source.style, position: 'relative', zIndex: rank.get(id) }
+                  depth
+                    ? { ...source.style, position: 'relative', zIndex: depth.get(id) }
                     : source.style
                 }
                 onClick={clickRaiseHandler(store, parentId, id)}
@@ -717,7 +686,7 @@ function StoreContainer({
           <FlowSplitPreview
             container={ref}
             split={dropPreview.drawSplit}
-            depth={rank?.get(dropPreview.drawSplit.ontoId as NodeId) ?? 0}
+            depth={depth?.get(dropPreview.drawSplit.ontoId as NodeId) ?? 0}
           />
         ) : null}
         {renderedOverlay}

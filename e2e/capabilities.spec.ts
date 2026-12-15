@@ -234,6 +234,31 @@ test('repeated focus raises preserve the CSS-grid slots of flow presets', async 
   }
 });
 
+test('a flow Zone drop beside a raised pane reorders what CSS draws', async ({ page }) => {
+  await openStory(page, 'flow-mode--reorder-flow-zone');
+  await page.getByLabel('Raise focused panes').check();
+  const pane = (id: string) => page.locator(`[data-node="${id}"]`);
+  await expect.poll(() => flowZoneOrder(page)).toEqual(['first', 'second', 'third']);
+
+  await pane('second').focus();
+  await expect(pane('second')).toHaveCSS('z-index', '2');
+  const second = await settledBox(pane('second'));
+  await dragMouse(page, centerOf(await settledBox(pane('third'))), {
+    x: second.x + second.w * 0.25,
+    y: second.y + second.h / 2,
+  });
+  await expect.poll(() => flowZoneOrder(page)).toEqual(['first', 'third', 'second']);
+
+  await pane('first').focus();
+  await expect(pane('first')).toHaveCSS('z-index', '2');
+  const last = await settledBox(pane('second'));
+  await dragMouse(page, centerOf(await settledBox(pane('first'))), {
+    x: last.x + last.w * 0.75,
+    y: last.y + last.h / 2,
+  });
+  await expect.poll(() => flowZoneOrder(page)).toEqual(['third', 'second', 'first']);
+});
+
 test.describe('grid overflowMode', () => {
   const STORY = 'scrolling--grid-overflow-modes';
   const gridBox = (page: import('@playwright/test').Page) =>

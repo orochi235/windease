@@ -1,16 +1,9 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { type RefObject, useRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  asNodeId,
-  createNode,
-  type DragController,
-  type NodeHints,
-  Store,
-  stripStrategy,
-} from '../index.js';
+import { asNodeId, createNode, type NodeHints, Store, stripStrategy } from '../index.js';
 import { Container, type ContainerProps } from './Container.js';
-import { DragProvider, useDragController } from './dnd/DragProvider.js';
+import { DragProvider } from './dnd/DragProvider.js';
 import { GeometryProvider } from './focus/useGeometrySource.js';
 import type { Chrome } from './NodeRenderer.js';
 import { Provider } from './Provider.js';
@@ -69,104 +62,6 @@ const panes = (root: HTMLElement) =>
   Array.from(root.querySelectorAll('[data-node]')).map((el) => el.getAttribute('data-node'));
 
 describe('<Container> — flow mode', () => {
-  it('keeps the pressed pane’s flow slot when focus raises it', () => {
-    const store = makeStore({ render: 'flow' });
-    store.updateContainerConfig(Z, { raise: 'focus' });
-    const { container } = render(tree(store, () => <button type="button">Press</button>));
-    const a = asNodeId('a');
-    const b = asNodeId('b');
-    const pressed = container.querySelector<HTMLElement>('[data-node="a"]')!;
-    expect(panes(container)).toEqual([a, b]);
-
-    act(() => {
-      store.focusNode(a);
-      store.flushNow();
-    });
-
-    expect(store.getContainerView(Z)?.childOrder).toEqual([b, a]);
-    expect(panes(container)).toEqual([a, b]);
-    expect(container.querySelector('[data-node="a"]')).toBe(pressed);
-    expect(pressed.style.zIndex).toBe('1');
-
-    act(() => {
-      store.reorderInParent(a, 0);
-      store.reorderInParent(a, 1);
-      store.flushNow();
-    });
-
-    expect(panes(container)).toEqual([b, a]);
-  });
-
-  it('restores a shown pane to its previous flow slot after a raise', () => {
-    const store = makeStore({ render: 'flow' });
-    const a = asNodeId('a');
-    store.updateContainerConfig(Z, { raise: 'focus' });
-    const { container } = render(tree(store));
-    act(() => store.focusNode(a));
-    act(() => store.hideNode(a));
-    expect(panes(container)).toEqual(['b']);
-    act(() => store.showNode(a));
-    expect(panes(container)).toEqual(['a', 'b']);
-  });
-
-  it('moves only the reordered pane among flow slots while using store order for depth', () => {
-    const store = makeStore({ render: 'flow' }, true);
-    const a = asNodeId('a');
-    const c = asNodeId('c');
-    store.registerNode(createNode({ id: c, kind: 'panel', focus: true, parentId: Z }));
-    store.showNode(c);
-    store.updateContainerConfig(Z, { raise: 'click' });
-    const { container } = render(tree(store));
-    const raised = container.querySelector<HTMLElement>('[data-node="a"]')!;
-    fireEvent.click(raised);
-    expect(store.getContainerView(Z)?.childOrder).toEqual(['b', 'c', 'a']);
-    expect(raised.style.position).toBe('relative');
-    expect(raised.style.zIndex).toBe('2');
-
-    act(() => store.reorderInParent(c, 0));
-    expect(store.getContainerView(Z)?.childOrder).toEqual(['c', 'b', 'a']);
-    expect(panes(container)).toEqual([a, c, 'b']);
-  });
-
-  it('draws a flow split preview at its target pane’s stacking depth', async () => {
-    const store = makeStore({ render: 'flow' });
-    store.updateContainerConfig(Z, { raise: 'focus' });
-    let controller!: DragController;
-    function Capture() {
-      controller = useDragController();
-      return null;
-    }
-    const { container } = render(
-      <Provider store={store}>
-        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
-          <DragProvider dragOverlay={null}>
-            <Capture />
-            <Container
-              parentId={Z}
-              chrome={() => null}
-              viewport={{ w: 200, h: 100 }}
-              splitOnDrop
-              dropIntent={() => ({ kind: 'split', ontoId: 'b', axis: 'y', edge: 'start' })}
-            />
-          </DragProvider>
-        </StrategyRegistryProvider>
-      </Provider>,
-    );
-    const box = container.querySelector('[data-node-container="z"]')!;
-    const target = container.querySelector('[data-node="b"]')!;
-    box.getBoundingClientRect = () => new DOMRect(0, 0, 200, 100);
-    target.getBoundingClientRect = () => new DOMRect(100, 0, 100, 100);
-    act(() => {
-      controller.tryBegin(asNodeId('a'));
-      controller.updateHoverByPoint(150, 5);
-    });
-    await waitFor(() => {
-      const shade = container.querySelector<HTMLElement>('.windease-split-preview');
-      expect(shade?.style.zIndex).toBe('1');
-    });
-    act(() => controller.cancel());
-  });
-
   it('renders every visible child', () => {
     const { container } = render(tree(makeStore({ render: 'flow' })));
     expect(panes(container)).toEqual(['a', 'b']);
