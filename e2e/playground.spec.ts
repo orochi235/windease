@@ -29,10 +29,23 @@ test('Playground switches grid capacity and exports a restorable snapshot', asyn
   await page.getByRole('button', { name: 'Snapshot' }).click();
   const restored = deserialize(JSON.parse(await page.locator('.pg-snap').inputValue()));
   expect(restored.getNode(asNodeId('main'))?.container?.config).toMatchObject({ maxItems: 4 });
+  expect(restored.getNode(asNodeId('sidebar'))?.container?.strategyId).toBe('strip');
   const root = asNodeId('root');
   expect(restored.getNode(root)?.lifecycle.state).toBe('visible');
   restored.hideNode(root);
   expect(restored.getNodeTruth(root)?.lifecycle.state).toBe('hidden');
+});
+
+test('Playground keeps the Dock visible in a short canvas with a snapshot open', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 360 });
+  await openStory(page, STORY);
+  await page.getByRole('button', { name: 'Snapshot' }).click();
+  const dock = page.locator('[data-node="dock"]');
+  await expect.poll(async () => (await boxOf(dock)).h).toBeGreaterThanOrEqual(79);
+  await dock.scrollIntoViewIfNeeded();
+  await expect(dock.getByText('Tool 1', { exact: true })).toBeVisible();
 });
 
 test('Playground keeps Main usable at the gutter minimum and names its panel controls', async ({
