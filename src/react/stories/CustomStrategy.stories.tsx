@@ -41,12 +41,13 @@ const laneOf = (item: LayoutItem): Lane => (item.placement?.lane === 'later' ? '
  */
 const lanesStrategy: LayoutStrategy<undefined, string> = {
   name: 'lanes',
-  layout({ items, container }) {
+  layout({ items, container, preview }) {
     const w = (container.w - GAP) / 2;
     const rows: Record<Lane, number> = { now: 0, later: 0 };
     const placements = new Map<string, PlacedRect>();
     for (const item of items) {
-      const lane = laneOf(item);
+      const arriving = preview?.insertId === item.id && preview.reorder === false;
+      const lane = arriving ? 'now' : laneOf(item);
       const col = LANES.indexOf(lane);
       placements.set(item.id, { x: col * (w + GAP), y: rows[lane] * (ROW + GAP), z: 0, w, h: ROW });
       rows[lane]++;

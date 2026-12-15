@@ -28,6 +28,7 @@ export default { title: 'Declarative' };
 export const MixedProvenance: Story = () => {
   const store = useMemo(() => new Store(), []);
   const [impCount, setImpCount] = useState(2);
+  const [, refreshDeclaredPanels] = useState(0);
   const canEditImperative = useSyncExternalStore(
     store.subscribe,
     () => store.getNodeTruth(asNodeId('imp-1')) !== undefined,
@@ -142,6 +143,7 @@ export const MixedProvenance: Story = () => {
             onMutateJsxOwned={() => {
               store.setMeta(asNodeId('jsx-b'), { title: 'mutated-from-outside' });
               alert('Set meta on jsx-b. Next render of <Panel> will overwrite it back to "jsx-b".');
+              refreshDeclaredPanels((count) => count + 1);
             }}
             canEditImperative={canEditImperative}
             onMutateImperative={() => {
