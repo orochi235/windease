@@ -10,6 +10,7 @@ import {
   serialize,
 } from './index.js';
 import { FakeClock } from './test-utils/fake-clock.js';
+import { recordEvents } from './test-utils/record-events.js';
 
 const ID = asNodeId('card');
 
@@ -275,6 +276,31 @@ describe('turnTo', () => {
     expect(store.getNode(other)?.hints?.turn).toBe(100);
   });
 
+  it('allows nested ticks without reentering an easing callback or dropping its sample', () => {
+    const other = asNodeId('other');
+    store.registerNode(createNode({ id: other, kind: 'card' }));
+    let depth = 0;
+    let deepest = 0;
+    store.turnTo(ID, 90, {
+      ms: 100,
+      ease(progress) {
+        deepest = Math.max(deepest, ++depth);
+        if (depth === 1) store.tick(50);
+        depth--;
+        return progress;
+      },
+    });
+    store.turnTo(other, 100, { ms: 100, ease: (t) => t });
+    store.tick(0);
+
+    expect(store.tick(50)).toBe(true);
+    expect(deepest).toBe(1);
+    expect(turnOf(store)).toBe(45);
+    expect(store.getNode(other)?.hints?.turn).toBe(50);
+    expect(store.tick(100)).toBe(false);
+    expect(turnOf(store)).toBe(90);
+  });
+
   it('keeps the latest tick baseline after a completion listener advances a turn', () => {
     const other = asNodeId('other');
     store.registerNode(createNode({ id: other, kind: 'card' }));
@@ -471,6 +497,23 @@ describe('turnTo', () => {
     expect(end).toHaveBeenCalledTimes(1);
     expect(turnOf(store)).toBe(45);
     expect(store.tick(50)).toBe(false);
+  });
+
+  it('keeps an instant retarget when transaction begin ticks the old turn to its end', () => {
+    store.turnTo(ID, 90, { ms: 100 });
+    store.tick(0);
+    const changes = recordEvents(store, 'node.hintsChanged');
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'turn') store.tick(100);
+    });
+
+    store.turnTo(ID, 45);
+
+    expect(turnOf(store)).toBe(45);
+    expect(store.tick(101)).toBe(false);
+    expect(changes.of('node.hintsChanged')).toEqual([
+      { id: ID, changes: { turn: { from: undefined, to: 45 } } },
+    ]);
   });
 
   it("publishes the final angle before closing the instant turn's transaction", () => {
