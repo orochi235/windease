@@ -17,6 +17,23 @@ import type { MutateOptions } from './options.js';
 import { clearChildPins } from './pins.js';
 import { getPinnedIndex } from './reads.js';
 
+const pendingStrategyResets = new WeakMap<StoreCore, Map<NodeId, () => void>>();
+
+function stageStrategyReset(c: StoreCore, id: NodeId, emit: () => void): () => void {
+  let resets = pendingStrategyResets.get(c);
+  if (!resets) {
+    resets = new Map();
+    pendingStrategyResets.set(c, resets);
+  }
+  const report = () => {
+    if (resets.get(id) !== report) return;
+    resets.delete(id);
+    emit();
+  };
+  resets.set(id, report);
+  return report;
+}
+
 export function updateContainerConfig(
   c: StoreCore,
   id: NodeId,
@@ -91,7 +108,19 @@ export function setContainerState(
   if (!node.container) {
     throw new CapabilityMissingError(id, 'container', 'setContainerState');
   }
-  const from = node.container.state;
+  if (node.container.state === state) return;
+  // A strategy-change listener can install new state synchronously. Publish
+  // the reset before reporting that nested state write.
+  const reset = pendingStrategyResets.get(c)?.get(id);
+  reset?.();
+  const live = c.nodes.get(id);
+  if (
+    live?.lifecycle !== node.lifecycle ||
+    live.container?.strategyId !== node.container.strategyId
+  )
+    return;
+  if (reset) assertUnlocked(c, id, 'arrange', 'setContainerState', opts);
+  const from = live.container.state;
   if (from === state) return;
   const reportPending = stageContainerReplacement(c, id, (cap) => ({ ...cap, state }));
   c.store.events.emit('container.stateChanged', { id, from, to: state });
@@ -116,16 +145,20 @@ export function setStrategy(
     container: { ...node.container, strategyId, state: undefined },
   });
   const reportPending = c.publisher.stageDirty(id);
+  const reportReset =
+    priorState === undefined
+      ? undefined
+      : stageStrategyReset(c, id, () => {
+          const current = c.nodes.get(id);
+          if (
+            current?.lifecycle === node.lifecycle &&
+            current.container?.strategyId === strategyId
+          ) {
+            c.store.events.emit('container.stateChanged', { id, from: priorState, to: undefined });
+          }
+        });
   c.store.events.emit('container.strategyChanged', { id, from, to: strategyId });
-  const current = c.nodes.get(id);
-  if (
-    priorState !== undefined &&
-    current?.lifecycle === node.lifecycle &&
-    current.container?.strategyId === strategyId &&
-    current.container.state === undefined
-  ) {
-    c.store.events.emit('container.stateChanged', { id, from: priorState, to: undefined });
-  }
+  reportReset?.();
   reportPending();
   trace('store', `strategy: ${id} ${from} → ${strategyId} (state cleared)`);
   scheduleNotify(c);
@@ -242,6 +275,7 @@ export function setAllowsPinning(
   const affected = [id, ...cleared.map((event) => event.id)];
   const reportPending = affected.map((childId) => c.publisher.stageDirty(childId));
   if (cleared.length > 0) c.publisher.joinStructuralChanges(affected);
+  c.store.events.emit('container.allowsPinningChanged', { id, from, to: allows });
   for (const { event, lifecycle } of clearances) {
     const child = c.nodes.get(event.id);
     if (
@@ -250,10 +284,6 @@ export function setAllowsPinning(
       getPinnedIndex(c, event.id) === null
     )
       c.store.events.emit('node.pinnedChanged', event);
-  }
-  const live = c.nodes.get(id);
-  if (live?.lifecycle === node.lifecycle && live.container?.allowsPinning === allows) {
-    c.store.events.emit('container.allowsPinningChanged', { id, from, to: allows });
   }
   for (const report of reportPending) report();
   scheduleNotify(c);

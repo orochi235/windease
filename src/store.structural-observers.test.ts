@@ -815,6 +815,120 @@ describe('Store structural observers', () => {
     expect(store.getPinnedIndex(b.id)).toBe(1);
   });
 
+  it('rejects registration under a retained destroyed parent', () => {
+    const store = new Store();
+    const parent = zone('destroyed-parent');
+    store.registerNode(parent);
+    store.showNode(parent.id);
+    parent.lifecycle.send('destroy');
+    const child = createNode({ id: id('new-child'), parentId: parent.id });
+
+    expect(() => store.registerNode(child)).toThrow(
+      expect.objectContaining({ code: 'register-destroyed-parent' }),
+    );
+    expect(store.getNodeTruth(child.id)).toBeUndefined();
+    expect(store.getChildrenTruth(parent.id)).toEqual([]);
+  });
+
+  it('reports a strategy state reset before the new strategy initializes state', () => {
+    const store = new Store();
+    const z = zone('z');
+    store.registerNode(z);
+    const prior = { tab: 1 };
+    const next = { rows: 3 };
+    store.setContainerState(z.id, prior);
+    const events = recordEvents(store, 'container.stateChanged');
+    store.events.on('container.strategyChanged', ({ id }) => store.setContainerState(id, next));
+
+    store.setStrategy(z.id, 'grid');
+
+    expect(events.of('container.stateChanged')).toEqual([
+      { id: z.id, from: prior, to: undefined },
+      { id: z.id, from: undefined, to: next },
+    ]);
+    expect(store.getNodeTruth(z.id)?.container?.state).toEqual(next);
+  });
+
+  it('reports disabled pinning before a pin observer enables it again', () => {
+    const store = new Store();
+    const z = zone('z');
+    store.registerNode(z);
+    const child = panel(store, 'child', z.id);
+    store.setPinned(child.id);
+    const events = recordEvents(store, 'container.allowsPinningChanged');
+    store.events.on('node.pinnedChanged', ({ id, to }) => {
+      if (id === child.id && to === null) store.setAllowsPinning(z.id, true);
+    });
+
+    store.setAllowsPinning(z.id, false);
+
+    expect(events.of('container.allowsPinningChanged')).toEqual([
+      { id: z.id, from: true, to: false },
+      { id: z.id, from: false, to: true },
+    ]);
+    expect(store.getPinnedIndex(child.id)).toBeNull();
+  });
+
+  it('reports focus departure once when the successor policy hides the parent', () => {
+    const group = zone('group');
+    const store = new Store({
+      successorPolicy: ({ store }) => {
+        store.hideNode(group.id);
+        return undefined;
+      },
+    });
+    store.registerNode(group);
+    store.showNode(group.id);
+    const from = panel(store, 'from', group.id);
+    const outside = panel(store, 'outside');
+    store.focusNode(from.id);
+    const events = recordEvents(store, 'focus.successor');
+
+    store.hideNode(from.id);
+
+    expect(events.of('focus.successor')).toEqual([
+      { from: from.id, to: outside.id, reason: 'hidden' },
+    ]);
+    expect(store.focusedIdTruth).toBe(outside.id);
+  });
+
+  it('tries the next built-in successor after a blur listener hides the first candidate', () => {
+    const store = new Store();
+    const group = zone('group');
+    store.registerNode(group);
+    const a = panel(store, 'a', group.id);
+    const b = panel(store, 'b', group.id);
+    const c = panel(store, 'c', group.id);
+    store.focusNode(a.id);
+    const events = recordEvents(store, 'focus.successor');
+    store.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === a.id && machine === 'focus' && to === 'blurred') store.hideNode(b.id);
+    });
+
+    store.hideNode(a.id);
+
+    expect(store.focusedIdTruth).toBe(c.id);
+    expect(events.of('focus.successor')).toEqual([{ from: a.id, to: c.id, reason: 'hidden' }]);
+  });
+
+  it('excludes an unregistering tab when a nested fallback selects again', () => {
+    const store = new Store();
+    const group = zone('group', { activeId: 'a', fallback: 'next' });
+    store.registerNode(group);
+    const x = panel(store, 'x', group.id);
+    const y = panel(store, 'y', group.id);
+    const a = panel(store, 'a', group.id);
+    const b = panel(store, 'b', group.id);
+    store.events.on('container.configChanged', ({ to }) => {
+      if ((to as { activeId?: NodeId }).activeId === b.id) store.hideNode(b.id);
+    });
+
+    store.unregisterNode(a.id);
+
+    expect(store.getContainerView(group.id)?.config).toMatchObject({ activeId: y.id });
+    expect(store.getChildrenTruth(group.id).map(({ id }) => id)).toEqual([x.id, y.id, b.id]);
+  });
+
   it('does not announce cleared strategy state against a replacement node', () => {
     const store = new Store();
     const node = zone('reused');

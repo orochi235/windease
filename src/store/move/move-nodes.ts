@@ -6,6 +6,7 @@ import {
   assertUnlocked,
   clampIndex,
   configKey,
+  holdPublication,
   isDescendantOf,
   requireNode,
   type StoreCore,
@@ -80,7 +81,7 @@ export function moveNodes(
   const sources = new Set(sourceOf.values());
   const events = c.store.events;
 
-  c.store.transact(() => {
+  const move = () => {
     assertMoveAllowed();
     const sourceIndex = (id: NodeId) =>
       c.nodes.get(sourceOf.get(id)!)?.container?.childOrder.indexOf(id) ?? -1;
@@ -139,10 +140,12 @@ export function moveNodes(
     }
 
     const landed = c.nodes.get(toParentId)?.container?.childOrder ?? [];
+    const placementDependents: NodeId[] = [];
     for (const id of ordered) {
       const from = sourceOf.get(id) as NodeId;
       const fromIndex = fromIndexOf.get(id) ?? -1;
       const toIndex = landed.indexOf(id);
+      const previousPlacement = c.nodes.get(id)?.membership?.placement;
       if (
         !(arrival && 'cell' in arrival) &&
         (opts?.clearCell || from !== toParentId || toIndex !== fromIndex)
@@ -150,6 +153,11 @@ export function moveNodes(
         releaseCell(c, id);
       }
       if (arrival) applyPlacementPatch(c, id, arrival);
+      if (c.nodes.get(id)?.membership?.placement !== previousPlacement)
+        placementDependents.push(id);
+    }
+    if (placementDependents.length > 0) {
+      c.publisher.joinStructuralChanges([toParentId, ...placementDependents]);
     }
     for (const id of ordered) {
       const from = sourceOf.get(id) as NodeId;
@@ -195,5 +203,9 @@ export function moveNodes(
     settle(c, { removedFrom: from, addedTo: [toParentId], moved: crossing });
     const [first] = crossing;
     if (first !== undefined) showArrival(c, toParentId, first);
+  };
+  c.store.transact(() => {
+    if (sources.has(toParentId)) holdPublication(c, move);
+    else move();
   }, 'moveNodes');
 }

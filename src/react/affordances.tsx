@@ -214,7 +214,7 @@ export function AffordanceLayer({
   }
   return (
     <>
-      {ordered.map((placed) => {
+      {ordered.map((placed, index) => {
         const across = seamAxis(placed);
         const rect = stuckRect(placed.rect, placed.sticky, scroll, viewport);
         const shown = across ? clipUnderBands(rect, across, frozen[across], placed.sticky) : rect;
@@ -258,8 +258,9 @@ export function AffordanceLayer({
         } else if (across) {
           const covers = placed.sticky?.[across] === undefined ? [...frozen[across]] : [];
           if (aff.reveal) {
-            for (const other of ordered) {
-              if (other.id !== aff.id && other.reveal && seamAxis(other) === across) {
+            for (let i = 0; i < index; i++) {
+              const other = ordered[i]!;
+              if (other.reveal && seamAxis(other) === across) {
                 covers.push(stuckRect(other.rect, other.sticky, scroll, viewport));
               }
             }

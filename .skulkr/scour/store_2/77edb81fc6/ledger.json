@@ -2385,6 +2385,53 @@
      9
     ]
    }
+  },
+  {
+   "id": "D93",
+   "claim": "A reorder publishes the new child order while the grid cell placement is still the old one",
+   "where": "src/store/move/reorder.ts:78 (applyReorder)",
+   "severity": "medium",
+   "scenario": "In a throttled grid, reorder a pane out of a fixed cell. The parent is marked to bypass dwell while the cell clear is published separately. A stagger wave, or a pending focus dwell on the pane, can expose the new order while the pane still occupies its old cell. A same-parent moveNodes can do the same when the pane was clean at the initial join and only becomes dirty when its cell is cleared.",
+   "fix": [
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "order and dependent placement are not joined after both are staged",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D120",
+    "sightings": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "Moving an already-hidden tab into a stack can switch the stack away from its visible active tab",
+   "where": "src/store/move/move-node.ts:133 (moveOne)",
+   "severity": "medium",
+   "scenario": "A stack with show: 'dropped' currently shows its second visible tab B. Move an already hidden tab H into that stack. The move assigns activeId to H, which is absent from the stack's layout items, so the stack instead shows its first tab A. Registration already skips activation for a hidden arrival. A hidden move should preserve B as well, and a batch should choose its first eligible arrival.",
+   "fix": [
+    "src/store/move/settle.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "move arrival selection ignores lifecycle visibility",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D124",
+    "sightings": [
+     22
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2430,7 +2477,7 @@
   "lines": 2244
  },
  "lines": 1509,
- "reviewAt": "5aa0099bef2bc03a9957adaffb243a67fffeba3c",
+ "reviewAt": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
  "fixMoves": [
   {
    "run": 40,
@@ -2465,6 +2512,13 @@
    "after": 8,
    "from": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
    "to": "57a9614863fdd98cc1cb6deb0bf1038153561572",
+   "changed": true
+  },
+  {
+   "run": 172,
+   "after": 9,
+   "from": "5aa0099bef2bc03a9957adaffb243a67fffeba3c",
+   "to": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
    "changed": true
   }
  ],

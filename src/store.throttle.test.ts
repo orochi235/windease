@@ -82,6 +82,34 @@ describe('Store mutation and publication event order', () => {
     },
   );
 
+  it('reports destruction before the former parent becomes pending', () => {
+    const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    const root = nid('root');
+    const child = nid('child');
+    store.registerNode(zone(root));
+    store.registerNode(panel(child, root));
+    store.showNode(child);
+    store.flushNow();
+    const seen: string[] = [];
+    const snapshots: SerializedStore[] = [];
+    store.events.on('node.transitioned', ({ id, to }) => {
+      if (id === child && to === 'destroyed') seen.push('destroyed');
+    });
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id !== root) return;
+      seen.push('parent pending');
+      snapshots.push(serialize(store, { root }));
+      store.flushNow();
+    });
+
+    store.unregisterNode(child);
+
+    expect(seen).toEqual(['destroyed', 'parent pending']);
+    expect(snapshots[0]?.nodes.map(({ id }) => id)).toEqual([root]);
+    expect(store.getNode(child)).toBeUndefined();
+    expect(store.getContainerView(root)?.childOrder).toEqual([]);
+  });
+
   it('reports removal before a pending observer installs another container', () => {
     const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
     const root = nid('root');
@@ -126,6 +154,46 @@ describe('Store mutation and publication event order', () => {
       expect(
         events.log.filter((event) => event.payload.id === id).map((event) => event.name),
       ).toEqual(['throttle.pending', 'throttle.published']);
+    },
+  );
+
+  it.each(['reorder', 'batch'] as const)(
+    'publishes a grid %s together with the cleared cell',
+    (method) => {
+      const clock = new FakeClock();
+      const store = new Store({
+        clock,
+        throttle: { notifyMs: 10, dwell: { focus: 100 }, stagger: { batch: 1, ms: 20 } },
+      });
+      const root = nid('root');
+      const first = nid('first');
+      const second = nid('second');
+      const cell = { col: 0, row: 0 };
+      store.registerNode(zone(root));
+      store.registerNode(panel(first, root));
+      store.registerNode(panel(second, root));
+      store.showNode(first);
+      store.showNode(second);
+      store.patchPlacement(first, { cell });
+      store.flushNow();
+      if (method === 'reorder') store.focusNode(first);
+
+      const snapshots: { order: readonly NodeId[] | undefined; cell: unknown }[] = [];
+      const read = () => ({
+        order: store.getContainerView(root)?.childOrder,
+        cell: store.getNode(first)?.membership?.placement.cell,
+      });
+      store.events.on('throttle.published', () => snapshots.push(read()));
+      if (method === 'reorder') store.reorderInParent(first, 1);
+      else store.moveNodes([first], root, 1);
+
+      clock.advance(10);
+      clock.advance(200);
+      expect(snapshots.length).toBeGreaterThan(0);
+      for (const snapshot of snapshots) {
+        expect(snapshot.cell).toEqual(snapshot.order?.[0] === first ? cell : undefined);
+      }
+      expect(read()).toEqual({ order: [second, first], cell: undefined });
     },
   );
 

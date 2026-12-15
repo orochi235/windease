@@ -44,8 +44,14 @@ function isLegacySplitTree(
 function stripConfigFor(
   direction: 'horizontal' | 'vertical',
   gap: number,
+  strict: boolean,
 ): Record<string, unknown> {
-  return { axis: direction === 'horizontal' ? 'x' : 'y', fill: true, gap };
+  return {
+    axis: direction === 'horizontal' ? 'x' : 'y',
+    fill: true,
+    gap,
+    ...(strict ? { maxItems: 2 } : {}),
+  };
 }
 
 /** Every leaf id reachable from `node`, or `null` if one repeats — a tree
@@ -63,26 +69,29 @@ function collectLeafIds(node: LegacySplitTree): Set<string> | null {
   return walk(node) ? ids : null;
 }
 
-/** A split tree only earns a rebuild if its leaves are exactly the
- *  container's original children: no repeats, none naming a node absent
- *  from the snapshot, and none of the container's children left uncovered. */
-function treeMatchesChildren(
+/** The legacy strategy built trees from visible children. Keep valid
+ *  unrepresented children so they can still be shown after migration. */
+function childrenOutsideTree(
   state: LegacySplitTree,
   childOrder: readonly string[],
   byId: Map<string, SerializedNode>,
   parentId: string,
-): boolean {
+): string[] | null {
   const leafIds = collectLeafIds(state);
-  if (!leafIds) return false;
-  for (const id of leafIds) {
-    if (byId.get(id)?.membership?.parentId !== parentId) return false;
-  }
+  if (!leafIds) return null;
   const order = new Set(childOrder);
-  if (leafIds.size !== order.size || childOrder.length !== order.size) return false;
-  for (const id of order) {
-    if (!leafIds.has(id)) return false;
+  if (childOrder.length !== order.size) return null;
+  for (const id of leafIds) {
+    if (!order.has(id) || byId.get(id)?.membership?.parentId !== parentId) return null;
   }
-  return true;
+  const omitted: string[] = [];
+  for (const id of order) {
+    if (leafIds.has(id)) continue;
+    const child = byId.get(id);
+    if (child?.membership?.parentId !== parentId || child.lifecycle === 'visible') return null;
+    omitted.push(id);
+  }
+  return omitted;
 }
 
 /**
@@ -97,16 +106,30 @@ function treeMatchesChildren(
  * falls back to a flat strip with `childOrder` left untouched, rather than
  * throwing and bricking the snapshot.
  */
-export function migrateToV5(nodes: SerializedNode[]): void {
+export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<string>): void {
   const byId = new Map(nodes.map((sn) => [sn.id, sn] as const));
-  const usedIds = new Set(nodes.map((sn) => sn.id));
+  const usedIds = new Set(reservedIds);
+  for (const id of byId.keys()) usedIds.add(id);
 
   for (const sn of [...nodes]) {
     const container = sn.container;
-    if (container?.strategyId !== 'split') continue;
+    if (!container) continue;
+    const config = isRecord(container.config) ? container.config : {};
+    // The tab stack arrived after v5. Older snapshots use a vertical row.
+    if (container.strategyId === 'stack') {
+      container.strategyId = 'strip';
+      container.config = {
+        ...config,
+        axis: 'y',
+        fill: typeof config.fill === 'boolean' ? config.fill : true,
+      };
+      delete container.state;
+      continue;
+    }
+    if (container.strategyId !== 'split') continue;
     const state = container.state;
     const originalChildOrder = container.childOrder;
-    const config = isRecord(container.config) ? container.config : {};
+    const strict = config.recursive === false;
     const defaultDirection = config.direction === 'vertical' ? 'vertical' : 'horizontal';
     const gap =
       typeof config.gutterSize === 'number' && Number.isFinite(config.gutterSize)
@@ -116,7 +139,7 @@ export function migrateToV5(nodes: SerializedNode[]): void {
     delete container.state;
 
     const flatten = (reason: string): void => {
-      container.config = stripConfigFor(defaultDirection, gap);
+      container.config = stripConfigFor(defaultDirection, gap, strict);
       trace('store', `snapshot: split container ${sn.id} kept flat — ${reason}`);
     };
 
@@ -130,11 +153,12 @@ export function migrateToV5(nodes: SerializedNode[]): void {
       flatten('single-leaf state, nothing to rebuild');
       continue;
     }
-    if (!treeMatchesChildren(state, originalChildOrder, byId, sn.id)) {
-      flatten("tree's leaves don't match childOrder one-to-one");
+    const omitted = childrenOutsideTree(state, originalChildOrder, byId, sn.id);
+    if (!omitted) {
+      flatten("tree's leaves don't match its visible children");
       continue;
     }
-    container.config = stripConfigFor(state.direction, gap);
+    container.config = stripConfigFor(state.direction, gap, strict);
 
     const mintId = (path: number[]): string => {
       let candidate = `${sn.id}:s${path.join('')}`;
@@ -179,7 +203,7 @@ export function migrateToV5(nodes: SerializedNode[]): void {
         membership: { parentId, placement: {} },
         container: {
           strategyId: 'strip',
-          config: stripConfigFor(node.direction, gap),
+          config: stripConfigFor(node.direction, gap, strict),
           childOrder,
           allowsPinning: true,
         },
@@ -189,6 +213,10 @@ export function migrateToV5(nodes: SerializedNode[]): void {
       return groupId;
     };
 
-    container.childOrder = [convert(state.a, [0], sn.id, 0), convert(state.b, [1], sn.id, 1)];
+    container.childOrder = [
+      convert(state.a, [0], sn.id, 0),
+      convert(state.b, [1], sn.id, 1),
+      ...omitted,
+    ];
   }
 }

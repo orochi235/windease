@@ -10,6 +10,7 @@ import { booleanOrList, listOf } from '../config-check.js';
 import {
   DESKTOP_CONTROLS,
   DESKTOP_CONTROLS_SIDE,
+  parseControl,
   withControlConflicts,
 } from '../desktop-controls.js';
 import { forwardInner, forwardPreview, type LayoutInput, type RunInner } from '../forward.js';
@@ -124,15 +125,22 @@ export function desktopStrategy<TInner>(
       }
       return dispatchDesktop(ctx, () => {
         const { options, container, hidden } = ctx;
+        const depth = parseControl(ctx.event.affordanceId)?.control === 'depth';
+        const truthOrder = depth
+          ? ctx.store.getNodeTruth(ctx.parentId)?.container?.childOrder
+          : undefined;
+        const byId = truthOrder ? new Map(ctx.items.map((item) => [item.id, item])) : undefined;
+        const ordered =
+          truthOrder && byId ? truthOrder.flatMap((id) => byId.get(id) ?? []) : ctx.items;
         const items =
-          ctx.event.kind === 'drag'
-            ? ctx.items.map((item) => {
+          ctx.event.kind === 'drag' || depth
+            ? ordered.map((item) => {
                 const membership = ctx.store.getNodeTruth(asNodeId(item.id))?.membership;
                 if (membership?.parentId !== ctx.parentId) return item;
                 const placement = membership.placement;
                 return { ...item, placement, meta: placement };
               })
-            : ctx.items;
+            : ordered;
         const state = ctx.state ?? initialState(items, options);
         const pointer = ctx.event.layoutPointer;
         return desktopGeometry(

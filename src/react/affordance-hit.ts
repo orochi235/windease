@@ -19,7 +19,7 @@ export const AFFORDANCE_BASE: CSSProperties = {
  * minimize box — when that child's parent says `raise`. The affordance draws
  * beside the child's wrapper, not inside it, so the wrapper's own click-raise
  * never sees the press. Safe on pointerdown: the pressed element is the
- * affordance, which the raise does not move.
+ * affordance. A desktop host preserves the window's displayed position on raise.
  */
 export function raiseOnPress(store: Store, affordance: Affordance): void {
   const id = affordance.childId as NodeId | undefined;

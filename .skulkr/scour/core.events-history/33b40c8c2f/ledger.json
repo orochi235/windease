@@ -267,6 +267,61 @@
    "at": "2026-12-15T01:41:10.903Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.6102174,
+   "minutes": 3.3184666666666667,
+   "at": "2026-12-15T03:59:54.346Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.515036,
+   "minutes": 2.5505666666666666,
+   "at": "2026-12-15T04:34:04.327Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.5347083,
+   "minutes": 2.6197166666666667,
+   "at": "2026-12-15T04:36:41.727Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.5618459,
+   "minutes": 2.9782,
+   "at": "2026-12-15T04:47:34.553Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.5132609,
+   "minutes": 2.685783333333333,
+   "at": "2026-12-15T04:50:16.214Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -499,7 +554,12 @@
     20,
     21,
     22,
-    23
+    23,
+    24,
+    25,
+    26,
+    27,
+    28
    ],
    "sources": {
     "codex": [
@@ -522,14 +582,20 @@
      20,
      21,
      22,
-     23
+     23,
+     24,
+     25,
+     26,
+     27,
+     28
     ]
    },
    "fix": [
     "src/dnd/DragController.ts",
     "src/gesture-dom.ts",
     "src/react/dnd/pointerDrag.ts",
-    "README.md"
+    "README.md",
+    "src/react/stories/CustomSeam.stories.tsx"
    ]
   },
   {
@@ -1080,18 +1146,22 @@
    "severity": "medium",
    "scenario": "Preview an incoming split onto a pane with minSize.w of 400 in a 600-pixel fill strip with one flexible sibling. The preview lays out the original pane in the outer strip and keeps its 400-pixel floor there. The committed split replaces that pane with a group which inherits placement but has no size hints. The outer strip can now give the group and sibling 300 pixels each, so the split and the sibling jump on release.",
    "fix": [
-    "src/container-host/compute.ts"
+    "src/container-host/compute.ts",
+    "src/layout-node-adapter.ts",
+    "src/layout/split-preview.ts"
    ],
-   "size": "function",
+   "size": "design",
    "cause": "split preview uses the original pane as the prospective wrapper",
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6
+    6,
+    25
    ],
    "sources": {
     "codex": [
-     6
+     6,
+     25
     ]
    }
   },
@@ -1243,7 +1313,8 @@
     9,
     10,
     11,
-    12
+    12,
+    27
    ],
    "sources": {
     "codex": [
@@ -1251,7 +1322,8 @@
      9,
      10,
      11,
-     12
+     12,
+     27
     ]
    },
    "fix": [
@@ -1484,18 +1556,22 @@
    "severity": "low",
    "scenario": "A browser host calling this core export reads window.devicePixelRatio and installs matchMedia listeners in src/pixel-ratio.ts. The headless guard prevents a crash without window, but the core export resolves to the implementation that reads browser state outside the DOM adapter boundary.",
    "fix": [
-    "src/pixel-ratio.ts"
+    "src/pixel-ratio.ts",
+    "src/index.ts",
+    "src/pixel-ratio-dom.ts"
    ],
    "size": "design",
    "cause": "browser observer implemented in core",
    "confidence": "sure",
    "firstOccasion": 9,
    "sightings": [
-    9
+    9,
+    26
    ],
    "sources": {
     "codex": [
-     9
+     9,
+     26
     ]
    }
   },
@@ -1666,7 +1742,9 @@
    "scenario": "A TypeScript consumer passes an async restore that awaits loading resources before hydrating the snapshot. The void callback type accepts it, but visit drops the suppression flag as soon as the promise is returned. A recording subscriber can then push the hydrated snapshot as a new entry and discard the redo tail. The documented synchronous callback requirement needs to be reflected by the type.",
    "fix": [
     "src/history.ts",
-    "src/history.test.ts"
+    "src/history.test.ts",
+    "src/errors.ts",
+    "src/store/core.ts"
    ],
    "size": "design",
    "cause": "void callback accepts promises",
@@ -1680,7 +1758,11 @@
     18,
     19,
     20,
-    23
+    23,
+    24,
+    26,
+    27,
+    28
    ],
    "sources": {
     "codex": [
@@ -1691,7 +1773,11 @@
      18,
      19,
      20,
-     23
+     23,
+     24,
+     26,
+     27,
+     28
     ]
    }
   },
@@ -2109,19 +2195,28 @@
     15,
     16,
     19,
-    20
+    20,
+    24,
+    26,
+    27,
+    28
    ],
    "sources": {
     "codex": [
      15,
      16,
      19,
-     20
+     20,
+     24,
+     26,
+     27,
+     28
     ]
    },
    "fix": [
     "src/gesture.ts",
-    "src/react/useGesture.ts"
+    "src/react/useGesture.ts",
+    "src/store/core.ts"
    ]
   },
   {
@@ -2270,13 +2365,17 @@
    "sightings": [
     18,
     19,
-    23
+    23,
+    25,
+    26
    ],
    "sources": {
     "codex": [
      18,
      19,
-     23
+     23,
+     25,
+     26
     ]
    }
   },
@@ -2323,13 +2422,15 @@
    "sightings": [
     19,
     20,
-    21
+    21,
+    26
    ],
    "sources": {
     "codex": [
      19,
      20,
-     21
+     21,
+     26
     ]
    }
   },
@@ -2529,16 +2630,300 @@
    "where": "src/layout-node-adapter.ts:331 (runStrategyForContainer)",
    "severity": "medium",
    "scenario": "A custom strategy honors placement.cell the way grid does and otherwise flows panes in items order. In a same-parent insert preview, the adapter moves the item in the list but supplies its old cell, so the strategy keeps drawing it there. The insert commit clears the cell and the pane flows at its new position. Built-in grid compensates by clearing the cell itself.",
-   "size": "function",
+   "size": "design",
    "cause": "only incoming projections clear placement.cell",
    "confidence": "sure",
    "firstOccasion": 23,
    "sightings": [
-    23
+    23,
+    26
    ],
    "sources": {
     "codex": [
-     23
+     23,
+     26
+    ]
+   },
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/layout/preview-items.ts",
+    "src/layout/grid/strategy.ts"
+   ]
+  },
+  {
+   "id": "D96",
+   "claim": "Gesture notify still delivers to a subscriber that was removed during the same notification",
+   "where": "src/gesture.ts:252 (Gesture.notify)",
+   "severity": "low",
+   "scenario": "Register a subscriber that switches tools on arm and unsubscribes the old tool's renderer, followed by that renderer's subscription. Offering a target still invokes the renderer after its teardown because notify iterates a snapshot and checks only the gesture state. The removed renderer should receive no update after unsubscribe.",
+   "size": "line",
+   "cause": "missing subscription membership check during delivery",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    26
+   ],
+   "sources": {
+    "codex": [
+     24,
+     26
+    ]
+   },
+   "fix": [
+    "src/gesture.ts"
+   ]
+  },
+  {
+   "id": "D97",
+   "claim": "Inserting before an auto-unsplit group's hidden survivor previews the survivor's reveal handle on the wrong seam",
+   "where": "src/layout-node-adapter.ts:257 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "A strip with reveal handles has children [group, B]. The autoUnsplit group contains a visible dragged pane S and a hidden pane H. Preview insertion before group and commit the move. The group dissolves into H, so the committed order is [S, H, B] and H's reveal handle belongs between S and B. The preview records H under its own ID, but the order and position maps contain only the group ID for that slot. The gap update at line 414 skips H, placing its handle before S.",
+   "size": "function",
+   "cause": "projected hidden survivor ID differs from its order key",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     24,
+     26,
+     27
+    ]
+   },
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ]
+  },
+  {
+   "id": "D98",
+   "claim": "A split preview keeps a two-pane group that the drop itself dissolves",
+   "where": "src/layout-node-adapter.ts:208 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "Create a two-pane autoUnsplit strip group with Store.splitInto, then drag one of its two children to split the other in that group. The preview draws the new split inside the existing group's viewport. During commit, the two children enter the new wrapper, leaving it as the only child of the old group. Store.settle auto-unsplits the old group and lifts the new wrapper into the grandparent, where its placement and strategy geometry can differ. For example, the old group can have padded strip config and the new wrapper can have none. A preview confined to the retiring group should be suppressed or projected into the surviving parent.",
+   "size": "function",
+   "cause": "split projection models the source departure without settling the second removal",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    26
+   ],
+   "sources": {
+    "codex": [
+     24,
+     26
+    ]
+   },
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ]
+  },
+  {
+   "id": "D99",
+   "claim": "A preview gives an incoming pane pin priority in a container that disables pinning",
+   "where": "src/layout-node-adapter.ts:327 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "In a headless insert preview, append a pane pinned in its source parent to a strip with allowsPinning false, maxItems 1 and one ordinary incumbent. The incoming layout item carries the old pin, so capacity selection paints the incoming pane and withholds the incumbent. Commit the same insertion with moveNode. The destination clears the pin and layout keeps the incumbent. The preview should apply the destination's pinning policy before capacity selection.",
+   "size": "function",
+   "cause": "the incoming layout item retains a pin the destination will clear",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "Code can write to the public gesture state directly and skip the begin and offer transitions",
+   "where": "src/gesture.ts:79 (Gesture.state)",
+   "severity": "low",
+   "scenario": "A host initializes or resets a local drawing model with `const state = gesture.state(); state.message = ''`. Before the first begin (or after cancel) it throws on the frozen singleton despite the writable type. During a gesture the same API returns the writable internal record, so setting `state.armed = target` directly changes what release commits without offering the target first.",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "size": "function",
+   "cause": "exposed internal state with a writable type and inconsistent freezing",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "An insert preview clamps pin indices before adding the incoming pane that makes room for them, so pins land in the wrong slots",
+   "where": "src/layout-node-adapter.ts:249 (projectDropChildren), src/layout-node-adapter.ts:364 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A strip has order [G, A, P], with P pinned at index 2 and autoPrune group G containing only S. Drag S to the end of the strip. The initial landing order [G, A, P, S] keeps P's slot, so the hover omits insertOrder. The preview removes G, clamps against [A, P], then appends S and shows [A, P, S]. Commit first adds S, then prunes G, so P still fits at index 2 and the final order is [A, S, P].",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "projected pin order uses the intermediate smaller child count",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "When a custom layout reorders panes by changing only their channels, the preview still renders the original drag chrome",
+   "where": "src/layout-node-adapter.ts:437 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "Use a custom strategy that holds each pane at its rectangle and uses its order to set opacity, a documented numeric layout channel. Drag a child to a different index. The strategy produces the tentative opacity values with identical placement rectangles, so the adapter does not infer isPreview and Container does not suppress the real source chrome. The renderer can therefore show both the real pane and the drag ghost even though the order preview changed what the strategy draws.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "preview comparison considers placement rectangles but ignores channels",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "The slow grid preview path reports the drop as accepted even after the grid's capacity is exhausted",
+   "where": "src/layout-node-adapter.ts:432 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A one-item grid already contains A and receives an incoming preview for B. The adapter splices in B and trusts layout's isPreview true, even though the grid's fast getDropPreview path checks capacity, rejects B, and draws the current grid. A headless caller can observe this directly, and a host carrying a full insertOrder also bypasses the fast path. Both paths should report the same capacity decision.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/layout/grid/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "the canonical preview path trusts a flag set without checking capacity",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "An insertion preview still adds the dragged pane after its source node has disappeared, so it shows a pane that no longer exists",
+   "where": "src/layout-node-adapter.ts:283 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Use DragEngine with a ContainerHost and leave the pointer over an accepted strip insertion while an application update unregisters the source. Before the next drag sample the host can still hold the accepted preview with only insertId. The missing source skips item projection but withPreviewItem constructs a bare item anyway, so the strip keeps space open and can report an active preview for a pane that cannot drop. An explicit insertItem can still support an intentional synthetic preview.",
+   "size": "function",
+   "cause": "unresolved source still enters insertion projection",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "When a subscriber refreshes an equivalent arm reentrantly, offer reports failure even though the target is still armed",
+   "where": "src/gesture.ts:127 (Gesture.offer)",
+   "severity": "low",
+   "scenario": "A gesture compares targets by ID. A state subscriber sees the initial offer for a pane and immediately offers that same pane with refreshed geometry once. The nested offer succeeds and the pane remains armed, but the initial offer returns false to the host. A host that uses the return value to draw acceptance displays a refusal for the pane that release will commit.",
+   "size": "function",
+   "cause": "snapshot identity check also rejects an equivalent arm in the same gesture",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "A preview passes the dragged child's old pin from its source parent to the destination strategy",
+   "where": "src/layout-node-adapter.ts:321 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Drag a child pinned at slot 2 into an empty destination that permits pinning. A consumer strategy reads the documented placement.pinned field. The projected item still says 2 even though the drop will pin it at 0. A destination that disallows pinning still sees the old pin during preview although the move clears it. The preview should supply the placement that the strategy will see after the move.",
+   "size": "function",
+   "cause": "preview splices the source's placement without projecting the landed pin",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "A stale full preview order can put a hidden pane's reveal handle at the wrong seam",
+   "where": "src/layout-node-adapter.ts:337 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A preview moves A after B with a full insertOrder of [B, A]. Before the next hover sample, the host inserts a hidden H between A and B in the live order. The full order still accounts for every visible item and passes the length check, but gaps has no entry for H. H keeps a before count of 1 even though moving A after B will leave H before both panes. The strip receives the wrong gap for its reveal handle.",
+   "size": "function",
+   "cause": "full-order validation compares only visible item counts",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "A split preview passes along an insertion index that the split contract says to ignore",
+   "where": "src/layout-node-adapter.ts:278 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A headless host reuses its insertion preview when the pointer crosses into a split edge and supplies both split and insertIndex, as LayoutPreview allows. A custom layout that uses the insertion index for its preview geometry sees the old index even though the split has already projected a replacement in the onto-pane's slot. The same split can be drawn at different coordinates depending on the preceding insertion hover.",
+   "size": "line",
+   "cause": "split preview removes the cell option but retains the insertion index",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
     ]
    }
   }
@@ -2547,7 +2932,7 @@
  "parent": "core",
  "lines": 1359,
  "firstArea": "core_2",
- "reviewAt": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
+ "reviewAt": "cabb4b302196febbe9f9045a7c4865f80454ef25",
  "fixMoves": [
   {
    "run": 19,
@@ -2603,6 +2988,13 @@
    "after": 21,
    "from": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
    "to": "37a90b783ed987614da46a57232b02fee05c8674",
+   "changed": true
+  },
+  {
+   "run": 162,
+   "after": 23,
+   "from": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
+   "to": "0a4c54a1f6401386e127d66b27dbc80b3a4fcc71",
    "changed": true
   }
  ],
@@ -2704,6 +3096,42 @@
    "after": 23,
    "from": "37a90b783ed987614da46a57232b02fee05c8674",
    "to": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
+   "changed": false
+  },
+  {
+   "id": "D76",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 24,
+   "from": "0a4c54a1f6401386e127d66b27dbc80b3a4fcc71",
+   "to": "0a4c54a1f6401386e127d66b27dbc80b3a4fcc71",
+   "changed": false
+  },
+  {
+   "id": "D58",
+   "run": null,
+   "verdict": "fixed",
+   "after": 26,
+   "from": "0a4c54a1f6401386e127d66b27dbc80b3a4fcc71",
+   "to": "5aa0099bef2bc03a9957adaffb243a67fffeba3c",
+   "changed": true
+  },
+  {
+   "id": "D83",
+   "run": null,
+   "verdict": "fixed",
+   "after": 26,
+   "from": "5aa0099bef2bc03a9957adaffb243a67fffeba3c",
+   "to": "5aa0099bef2bc03a9957adaffb243a67fffeba3c",
+   "changed": false
+  },
+  {
+   "id": "D8",
+   "run": null,
+   "verdict": "fixed",
+   "after": 28,
+   "from": "5aa0099bef2bc03a9957adaffb243a67fffeba3c",
+   "to": "cabb4b302196febbe9f9045a7c4865f80454ef25",
    "changed": false
   }
  ]

@@ -16,6 +16,17 @@ describe('Gesture — begin', () => {
     expect(g.state().active).toBe(true);
   });
 
+  it('exposes immutable state before, during, and after a gesture', () => {
+    const { g, commit } = make<string>();
+    expect(Object.isFrozen(g.state())).toBe(true);
+    g.begin();
+    g.offer('original');
+    expect(Reflect.set(g.state(), 'armed', 'forged')).toBe(false);
+    expect(g.release()).toBe(true);
+    expect(commit).toHaveBeenCalledWith('original');
+    expect(Object.isFrozen(g.state())).toBe(true);
+  });
+
   it('refuses to begin when the lock check names a reason', () => {
     const { g } = make({ refuse: () => 'lock.move' });
     expect(g.begin()).toBe(false);
@@ -137,6 +148,37 @@ describe('Gesture — arming', () => {
     expect(g.state().armed).toBeNull();
   });
 
+  it('accepts an equivalent arm refreshed by a subscriber in the same gesture', () => {
+    const initial = { id: 'editor', offset: 1 };
+    const refreshed = { id: 'editor', offset: 2 };
+    const { g, commit } = make<typeof initial>({ same: (a, b) => a.id === b.id });
+    g.subscribe(({ armed }) => {
+      if (armed === initial) g.offer(refreshed);
+    });
+
+    g.begin();
+    expect(g.offer(initial)).toBe(true);
+    expect(g.state().armed).toBe(refreshed);
+    expect(g.release()).toBe(true);
+    expect(commit).toHaveBeenCalledWith(refreshed);
+  });
+
+  it('rejects an equivalent target armed in a newer gesture', () => {
+    const initial = { id: 'editor', offset: 1 };
+    const refreshed = { id: 'editor', offset: 2 };
+    const { g } = make<typeof initial>({ same: (a, b) => a.id === b.id });
+    g.subscribe(({ armed }) => {
+      if (armed !== initial) return;
+      g.cancel('replaced');
+      g.begin();
+      g.offer(refreshed);
+    });
+
+    g.begin();
+    expect(g.offer(initial)).toBe(false);
+    expect(g.state().armed).toBe(refreshed);
+  });
+
   it('reports an arm change once, however often the same target is offered', () => {
     const onArm = vi.fn();
     const { g } = make({ onArm });
@@ -189,6 +231,19 @@ describe('Gesture — announcing', () => {
       'a, position 2',
     ]);
     expect(onArm).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips a subscriber removed by an earlier subscriber during delivery', () => {
+    const { g } = make<string>();
+    const notify = vi.fn();
+    g.subscribe(({ armed }) => {
+      if (armed !== null) off();
+    });
+    const off = g.subscribe(notify);
+
+    g.begin();
+    g.offer('editor');
+    expect(notify).toHaveBeenCalledTimes(1);
   });
 
   it('gives each subscription to the same function a separate lifecycle', () => {

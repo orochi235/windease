@@ -35,19 +35,20 @@ const BOXES: Record<string, Box> = {
 
 /** jsdom lays nothing out, so each root answers with the box its id names, or
  *  with none while the workspace has it out of view. */
-function stubRects(nestedFrame?: Box) {
+function stubRects(nestedFrame?: Box, boxes = BOXES, mapBox?: (el: HTMLElement, box: Box) => Box) {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
     const id = this.getAttribute('data-workspace-root');
     const shown = this.getAttribute('data-workspace-state') === 'placed';
-    const b = this.classList.contains('windease-workspace')
+    const box = this.classList.contains('windease-workspace')
       ? FRAME
       : this.classList.contains('nested-frame') && nestedFrame
         ? nestedFrame
         : id && shown
-          ? (BOXES[id] ?? { x: 0, y: 0, w: 0, h: 0 })
+          ? (boxes[id] ?? { x: 0, y: 0, w: 0, h: 0 })
           : { x: 0, y: 0, w: 0, h: 0 };
+    const b = mapBox?.(this, box) ?? box;
     return {
       x: b.x,
       y: b.y,
@@ -320,6 +321,67 @@ describe('<Workspace>', () => {
     expect(rootEl(container, 'side').style.boxSizing).toBe('border-box');
     expect(rootEl(container, 'main').style.width).toBe('');
     expect(rootEl(container, 'side').className).toBe('windease-workspace-root side');
+  });
+
+  it('converts a measured seam resize to the scaled root’s CSS width', () => {
+    const store = build();
+    store.setHints(SIDE, { minSize: { w: 80, h: 0 } });
+    const cssWidth = (el: HTMLElement) => Number.parseFloat(el.style.width) || 200;
+    stubRects(undefined, BOXES, (el, box) =>
+      el.dataset.workspaceRoot === 'side' ? { ...box, w: cssWidth(el) / 2 } : box,
+    );
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset.workspaceRoot === 'side' ? Math.round(cssWidth(this)) : 0;
+    });
+    const { container, getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <div style={{ transform: 'scale(0.5)' }}>
+            <WorkspaceRoot id={SIDE} />
+          </div>
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    act(() => {
+      fireEvent.keyDown(getByRole('separator'), { key: 'ArrowRight' });
+      store.flushNow();
+    });
+    expect(store.getNode(SIDE)?.hints?.size).toEqual({ w: 108 });
+    expect(rootEl(container, 'side').style.width).toBe('216px');
+  });
+
+  it('keeps one pointer target when reveal handles coincide', () => {
+    const store = build();
+    const alternate = asNodeId('alternate');
+    store.registerNode(
+      createNode({ id: alternate, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(alternate);
+    store.hideNode(SIDE);
+    store.hideNode(alternate);
+    stubRects();
+    const { container } = render(
+      <Provider store={store}>
+        <Workspace
+          seams={[...SEAMS, { before: alternate, after: MAIN, axis: 'x', overshoot: 'hide' }]}
+        >
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={alternate} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    const handles = [SIDE, alternate].map(
+      (id) =>
+        container.querySelector<HTMLButtonElement>(
+          `[data-affordance-hit="workspace-reveal-${id}"]`,
+        )!,
+    );
+    expect(handles.map((handle) => handle.tabIndex)).toEqual([0, 0]);
+    expect(handles.filter((handle) => Number.parseFloat(handle.style.height) > 0)).toHaveLength(1);
   });
 
   it('checks the adjacent root resize lock when activating an already rendered reveal', () => {

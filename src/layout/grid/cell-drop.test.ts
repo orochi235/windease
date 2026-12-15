@@ -87,6 +87,20 @@ describe('gridStrategy.cellAt', () => {
     expect(hit).toBeUndefined();
   });
 
+  it('projects the tracked rows that an incoming span would create', () => {
+    const hit = (height: number) =>
+      gridStrategy.cellAt?.({
+        items: [{ id: 'held', placement: { cell: { col: 0, row: 0 } } }],
+        container: { w: 200, h: height },
+        options: { cols: 2, tracks: { rows: [60, 60] }, overflowMode: 'unplaced' },
+        point: { x: 150, y: 30 },
+        sourceId: 'incoming',
+        insertItem: { id: 'incoming', placement: { span: { rows: 2 } } },
+      });
+    expect(hit(100)).toBeUndefined();
+    expect(hit(120)).toEqual({ col: 1, row: 0 });
+  });
+
   it('keeps a same-grid cell preview in the child order used by the commit', () => {
     const items: LayoutItem[] = [
       { id: 'a', placement: { cell: { col: 0, row: 0 }, span: { cols: 2 } } },
@@ -119,6 +133,13 @@ describe('gridStrategy.cellAt', () => {
   it('works on tracked axes', () => {
     const options = { cols: 3, tracks: { cols: [40, 200, 60], rows: [50] } };
     expect(cellAt([], { x: 250, y: 20 }, options)).toEqual({ col: 2, row: 0 });
+  });
+
+  it('finds an earlier track at its exposed edge beyond an overlapping track', () => {
+    const options = { tracks: { cols: [100, 30] }, gap: -60 };
+    const items = [{ id: 'drag' }, { id: 'overlap' }];
+    expect(cellAt(items, { x: 80, y: 20 }, options)).toEqual({ col: 0, row: 0 });
+    expect(cellAt(items, { x: 50, y: 20 }, options)).toBeUndefined();
   });
 });
 

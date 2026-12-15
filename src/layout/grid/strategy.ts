@@ -1,4 +1,4 @@
-import type { LayoutResult, LayoutStrategy } from '../../layout-types.js';
+import type { LayoutCell, LayoutResult, LayoutStrategy } from '../../layout-types.js';
 import { withPreviewItem } from '../preview-items.js';
 import { trackAt } from './axis.js';
 import { cellPriority, clampSpan } from './cells.js';
@@ -77,9 +77,12 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     return { ...layoutGrid(accepted ? projected : items, container, cfg, true), accepted };
   },
   layout({ items, container, options, preview }): LayoutResult<string> {
+    const cfg = options as GridConfig;
     const laid = preview ? projectGridDrop(items, preview) : items;
-    const result = layoutGrid(laid, container, options as GridConfig, preview !== undefined);
-    if (preview) result.isPreview = true;
+    const rejected = preview?.reorder === false && !fitsCapacity(cfg, laid);
+    const rendered = rejected ? items.filter((item) => item.id !== preview.insertId) : laid;
+    const result = layoutGrid(rendered, container, cfg, preview !== undefined);
+    if (preview) result.isPreview = !rejected;
     return result;
   },
 
@@ -104,22 +107,35 @@ export const gridStrategy: LayoutStrategy<void, string> = {
       const full = clampSpan(source, geom.cols, geom.rowCap);
       if (span.cols < full.cols || span.rows < full.rows) return undefined;
     }
+    const cell: LayoutCell = { col, row };
     if (cfg.compact === 'up' && cfg.drop?.cell === 'displace') {
       const priority = items.reduce((highest, item) => Math.max(highest, cellPriority(item)), 0);
-      return { col, row, priority: priority + 1 };
-    }
-    for (const [id, c] of geom.cells) {
-      if (id === sourceId) continue;
-      if (
-        col < c.col + c.cols &&
-        c.col < col + span.cols &&
-        row < c.row + c.rows &&
-        c.row < row + span.rows
-      ) {
-        return undefined;
+      cell.priority = priority + 1;
+    } else {
+      for (const [id, c] of geom.cells) {
+        if (id === sourceId) continue;
+        if (
+          col < c.col + c.cols &&
+          c.col < col + span.cols &&
+          row < c.row + c.rows &&
+          c.row < row + span.rows
+        ) {
+          return undefined;
+        }
       }
     }
-    return { col, row };
+    // The current geometry has no extent for tracks created by this span.
+    // Project just these hits to account for later pixel and share tracks.
+    if (
+      source &&
+      cfg.overflowMode === 'unplaced' &&
+      geom.rowTracks &&
+      row + span.rows > geom.y.count
+    ) {
+      const projected = projectGridDrop(items, { insertId: source.id, insertItem: source, cell });
+      if (gridGeometry(projected, container, cfg).pixelCulled.has(source.id)) return undefined;
+    }
+    return cell;
   },
 
   dispatchAffordance: dispatchGrid,

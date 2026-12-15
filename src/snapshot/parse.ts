@@ -6,7 +6,7 @@ import type { SerializedStore } from './types.js';
 
 /** Version-check, clone, and migrate to v5. The clone matters: the caller
  *  may reuse the snapshot object they passed in. */
-export function parseSnapshot(snap: unknown): SerializedStore {
+export function parseSnapshot(snap: unknown, graftIds?: Iterable<string>): SerializedStore {
   const versioned = snap as { version?: number };
   if (!versioned || typeof versioned !== 'object' || typeof versioned.version !== 'number') {
     throw new WindeaseError(
@@ -23,14 +23,14 @@ export function parseSnapshot(snap: unknown): SerializedStore {
   normalizeLegacyChildOrder(nodes);
   normalizeLegacyMembership(nodes);
   if (version < 4) migrateToV4(nodes);
-  if (version < 5) migrateToV5(nodes);
+  if (version < 5) migrateToV5(nodes, graftIds);
 
   let rootPlacement: Record<string, unknown> | undefined;
   if (src.rootPlacement !== undefined) {
     rootPlacement = structuredClone(src.rootPlacement) as Record<string, unknown> & {
       locked?: boolean;
     };
-    if (version < 4) {
+    if (version < 4 && graftIds !== undefined) {
       const placementLock = foldLegacyPlacementLock(rootPlacement);
       if (placementLock) {
         const rootNode = nodes.find((n) => n.id === src.rootIds[0]);

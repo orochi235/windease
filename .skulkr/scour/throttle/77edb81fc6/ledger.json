@@ -1,0 +1,568 @@
+{
+ "area": "throttle",
+ "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+ "files": [
+  "src/throttle/clock.ts",
+  "src/throttle/index.ts",
+  "src/throttle/payloads.ts",
+  "src/throttle/policy.ts",
+  "src/throttle/publisher/Publisher.ts",
+  "src/throttle/publisher/drain.ts",
+  "src/throttle/publisher/flush.ts",
+  "src/throttle/publisher/gate.ts",
+  "src/throttle/publisher/mark.ts",
+  "src/throttle/publisher/state.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.26466,
+   "minutes": 1.5852166666666665,
+   "at": "2026-12-15T04:47:18.517Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.2772153,
+   "minutes": 1.59755,
+   "at": "2026-12-15T04:48:54.617Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.28865810000000003,
+   "minutes": 1.9327166666666666,
+   "at": "2026-12-15T04:50:50.891Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 14
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "A dwell wakeup delays unrelated updates beyond their notify window",
+   "where": "src/throttle.ts:473 (Publisher.schedule)",
+   "severity": "medium",
+   "scenario": "Configure notifyMs: 10 and lifecycle dwell: 200. Hide A at t=0. The t=10 flush parks a timer for t=200. At t=20 set metadata on B, or unregister B. Its mark reuses the parked timer, so the update or removal publishes at t=200 instead of its own t=30 notify window despite having no dwell gate.",
+   "size": "design",
+   "cause": "dwell wakeups share a scheduling flag with notify windows",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle.ts",
+    "src/throttle/publisher/state.ts",
+    "src/throttle/publisher/drain.ts"
+   ],
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D2",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D2",
+   "claim": "Published focus points to a node whose published machine is still blurred",
+   "where": "src/throttle.ts:628 (Publisher.flush)",
+   "severity": "medium",
+   "scenario": "Configure focus dwell: 150, flush two visible panels, then move focus from A to B. The initial flush copies focusedId=B while both node records remain held. A still reports focused and B reports blurred through getNode, while focusedId names B for the duration of the dwell.",
+   "size": "design",
+   "cause": "global focus publishes independently of its node records",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle.ts",
+    "src/throttle/publisher/state.ts",
+    "src/store/focus/focus.ts"
+   ],
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D3",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D3",
+   "claim": "Stagger waves publish root IDs before the matching records",
+   "where": "src/throttle.ts:628 (Publisher.flush)",
+   "severity": "medium",
+   "scenario": "With stagger batch: 1 and ms: 40, register two roots synchronously. The first wave publishes one record and both root IDs. Subscribers iterating rootIds can encounter an ID with no getNode result for a full wave interval. The same unconditional globals update can drop a root ID while its removed record is still published.",
+   "size": "design",
+   "cause": "root IDs are copied from truth ahead of staggered records",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle.ts"
+   ],
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   },
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D4",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 2
+  },
+  {
+   "id": "D4",
+   "claim": "A published-event handler can restart dwell on a node that still publishes in the same wave",
+   "where": "src/throttle.ts:609 (Publisher.flush)",
+   "severity": "medium",
+   "scenario": "A and B are both due to publish after 100 ms of lifecycle dwell. In A's throttle.published handler, call showNode(B) to reverse B's pending hide. The handler restarts B's debounce, but B is already on the wave's list and publishes immediately with forced=true before either its new dwell or the starvation cap expires.",
+   "size": "function",
+   "cause": "wave eligibility is computed before reentrant event handlers",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle.ts"
+   ],
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D5",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D5",
+   "claim": "An old flush can publish a new episode after a nested flush drains its original entry",
+   "where": "src/throttle.ts:609 (Publisher.flush)",
+   "severity": "medium",
+   "scenario": "A and B are eligible in the same wave. A's throttle.published listener calls flushNow(), which drains B. After the nested call returns, the listener starts a fresh gated transition on B. The outer wave finds B by ID and immediately publishes the new episode, bypassing its dwell. A reset drain has the same ID-reuse issue if a listener drains and then re-dirties a later ID.",
+   "size": "function",
+   "cause": "wave and reset snapshots track IDs instead of pending episode identity",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle.ts",
+    "src/throttle/publisher/drain.ts"
+   ],
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D6",
+    "sightings": [
+     1,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D6",
+   "claim": "Stagger can publish a moved child's parent link before either parent's child order",
+   "where": "src/throttle.ts:605 (Publisher.flush)",
+   "severity": "medium",
+   "scenario": "After flushing two containers and a child, move the child between them with stagger batch: 1 and ms: 40. The child's record goes dirty before either parent and publishes first with the destination parentId. The source still lists the child until the second wave, then neither parent lists it until the third. Subscribers should see a consistent parent-child relationship across the move.",
+   "fix": [
+    "src/throttle.ts",
+    "src/store.ts",
+    "src/throttle/publisher/mark.ts",
+    "src/throttle/publisher/state.ts",
+    "src/store/lifecycle.ts",
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "design",
+   "cause": "stagger slices through the records of an atomic structural change",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D11",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D7",
+   "claim": "A mutation from a published-event handler can skip the stagger interval",
+   "where": "src/throttle.ts:669 (Publisher.scheduleNextWave)",
+   "severity": "medium",
+   "scenario": "With notifyMs omitted and stagger batch: 1, ms: 40, queue updates for A and B. In A's throttle.published callback update a third node. The callback queues a normal microtask flush while the first wave is still running. scheduleNextWave sees it and leaves it intact, so B publishes in the same microtask checkpoint instead of 40 ms later.",
+   "size": "design",
+   "cause": "a reentrant notify schedule takes precedence over the stagger deadline",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle.ts",
+    "src/throttle/publisher/state.ts"
+   ],
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   },
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D12",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D8",
+   "claim": "A drained microtask can consume a later update's scheduled flush",
+   "where": "src/throttle.ts:571 (Publisher.runFlush)",
+   "severity": "low",
+   "scenario": "Update a node, call flushNow(), queue a microtask that writes field X, and then synchronously write field Y. The old queued flush sees the scheduling flag set by Y and publishes Y before the queued X write. The valid flush for Y was queued after X and should have coalesced both writes in one notification.",
+   "size": "function",
+   "cause": "queued flushes share a flag without a generation token",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle.ts",
+    "src/throttle/publisher/drain.ts",
+    "src/throttle/publisher/state.ts"
+   ],
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D13",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D9",
+   "claim": "Stagger publishes changes from the same tick in mutation order, not registration order",
+   "where": "src/throttle.ts:588 (flush)",
+   "severity": "low",
+   "scenario": "Register A then B, publish both, and use batch 1 with a clock that reports the same timestamp for two subsequent writes. Write to B then A. B publishes first because the sort returns zero and retains dirty insertion order. The throttle design specifies registration order for tied timestamps.",
+   "fix": [
+    "src/throttle.ts",
+    "src/throttle/publisher/state.ts",
+    "src/throttle/publisher/mark.ts"
+   ],
+   "size": "design",
+   "cause": "tie break uses dirty-map order",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "carried": {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "id": "D23",
+    "sightings": [
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D10",
+   "claim": "Reentrant throttle events can leave a listener's withheld set permanently wrong",
+   "where": "src/throttle/publisher/mark.ts:84 (markDirty)",
+   "severity": "medium",
+   "scenario": "An earlier throttle.pending listener calls flushNow, while a later pending listener adds the ID to a set and a published listener removes it. The nested published event removes the ID before the later pending listener adds it, leaving a clean ID in the set. Conversely, an earlier published listener that edits the just-published node emits its next pending before a later published listener removes it, leaving a withheld ID absent. The documented set tracker needs episode edges delivered in order to every listener.",
+   "fix": [
+    "src/throttle/publisher/gate.ts",
+    "src/store/store.ts",
+    "src/throttle/publisher/state.ts",
+    "src/throttle/publisher/mark.ts",
+    "src/throttle/publisher/drain.ts"
+   ],
+   "size": "design",
+   "cause": "nested emissions overtake dispatch of earlier episode edges",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "A transition sent through a published machine can stay invisible indefinitely",
+   "where": "src/throttle/publisher/gate.ts:11 (publishedRecord)",
+   "severity": "medium",
+   "scenario": "On a throttled Store, publish a visible node and call store.getNode(id)?.lifecycle.send('hide'), using the documented live forwarding. Truth changes, but the forwarded send never marks the node dirty. Published lifecycle stays visible even after flushNow, which only drains marked records. An accepted transition through the exposed machine needs to reach the published view.",
+   "fix": [
+    "src/fsm.ts",
+    "src/store/lifecycle.ts",
+    "src/store/store.ts",
+    "src/throttle/publisher/mark.ts"
+   ],
+   "size": "design",
+   "cause": "machine forwarding bypasses Store dirty tracking",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Time spent notifying subscribers is added to the remaining dwell delay, so the recheck fires late",
+   "where": "src/throttle/publisher/flush.ts:131 (scheduleRecheck)",
+   "severity": "low",
+   "scenario": "At a flush starting at 20 ms, publish a title change while another panel is held until 100 ms. If synchronous listeners or subscribers take 50 ms, the timer is armed at 70 ms with an 80 ms delay, waking at 150 ms. The remaining delay at the time the timer is armed is 30 ms.",
+   "size": "line",
+   "cause": "timer delay uses the timestamp taken before callbacks",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Reset can notify with a root ID whose record it deleted during the same drain",
+   "where": "src/throttle/publisher/drain.ts:82 (reset)",
+   "severity": "medium",
+   "scenario": "Rehydrate with two pending roots A and B. A's throttle.published listener unregisters B, which is still in the drain snapshot. Reset deletes B's published record on B's turn, but the published root list was copied before the listener ran and still names B at the synchronous subscriber notification. The next scheduled flush repairs the list.",
+   "size": "function",
+   "cause": "reset refreshes later node slots after callbacks but only copies globals before them",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Mutating a shared configuration changes live dwell but leaves the default starvation cap at its old value",
+   "where": "src/throttle/publisher/state.ts:93 (createPublisherState)",
+   "severity": "low",
+   "scenario": "Construct a store with a shared policy object whose lifecycle dwell is 50 ms, then change that object's lifecycle dwell to 500 ms. A subsequent isolated hide gets a 500 ms dwell from the mutated object but is published after 200 ms by the cap cached at construction. Construction-time settings or live settings would yield a consistent pair of deadlines.",
+   "size": "function",
+   "cause": "validated policy is kept by reference while its derived cap is cached",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Dwell timing uses the wall clock, so a backward clock correction can stretch a short dwell to minutes",
+   "where": "src/throttle/clock.ts:21 (systemClock)",
+   "severity": "low",
+   "scenario": "Hide a node with a 150ms dwell, then correct the system clock backward by five minutes before its timer fires. The timer wakes on elapsed time but eligibility uses the corrected Date.now(), so the recheck arms another timer roughly five minutes out. The default starvation cap uses the same clock and cannot restore the 150ms bound.",
+   "fix": [
+    "src/throttle/payloads.ts"
+   ],
+   "size": "function",
+   "cause": "elapsed-time gates use an adjustable wall clock",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "carried": {
+  "area": "core.view-workspace",
+  "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.260412,
+    "minutes": 2.1548333333333334,
+    "at": "2026-12-14T01:55:54.863Z",
+    "findings": 21
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.36771319999999996,
+    "minutes": 1.5285,
+    "at": "2026-12-14T01:57:26.659Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 16
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.35983679999999996,
+    "minutes": 1.6721833333333334,
+    "at": "2026-12-14T01:59:07.096Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 17
+   }
+  ],
+  "after": 3,
+  "lines": 1450
+ },
+ "lines": 862
+}

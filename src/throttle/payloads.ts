@@ -46,7 +46,7 @@ export interface PendingPublish {
    * Earliest the gate opens — **not** when the node will publish.
    * `notifyMs` coalescing and stagger waves can both defer the actual
    * flush past this moment. Expressed in the domain of the clock the
-   * store was constructed with (`Date.now()` unless one was injected).
+   * store was constructed with (monotonic epoch milliseconds by default).
    *
    * Which gate is binding, in precedence order: `bypass` releases the
    * node immediately and outranks everything below it; otherwise, when
