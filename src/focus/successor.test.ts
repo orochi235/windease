@@ -9,6 +9,7 @@ import { pageStrategy } from '../layout/page.js';
 import { shelfStrategy } from '../layout/shelf.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
+import { swell, warp } from '../layout/warp.js';
 import type { LayoutStrategy } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
@@ -33,6 +34,93 @@ function row(children: string[], options?: ConstructorParameters<typeof Store>[0
 }
 
 describe('focus successor', () => {
+  it('keeps focus on the survivor shown in the slot of a dissolving split', () => {
+    const s = row(['elsewhere']);
+    const root = id('z');
+    const group = id('split');
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: root,
+        placement: { size: { w: 100 } },
+        container: { strategyId: 'strip', autoUnsplit: true, config: { axis: 'x' } },
+      }),
+    );
+    for (const [name, w] of [
+      ['editor', 100],
+      ['survivor', 0],
+    ] as const) {
+      const pane = id(name);
+      s.registerNode(
+        createNode({ id: pane, parentId: group, focus: true, placement: { size: { w } } }),
+      );
+      s.showNode(pane);
+    }
+    s.showNode(group);
+    s.updateContainerConfig(root, { axis: 'x' });
+    const strips = new Map([['strip', stripStrategy as never]]);
+    const parentHost = new ContainerHost(s, root, strips);
+    const groupHost = new ContainerHost(s, group, strips);
+    parentHost.setViewport({ w: 300, h: 120 });
+    groupHost.setViewport({ w: 100, h: 120 });
+    s.focusNode(id('editor'));
+
+    s.unregisterNode(id('editor'));
+
+    expect(s.getNodeTruth(group)).toBeUndefined();
+    expect(s.getNodeTruth(id('survivor'))?.membership?.parentId).toBe(root);
+    expect(s.focusedIdTruth).toBe(id('survivor'));
+    groupHost.destroy();
+    parentHost.destroy();
+  });
+
+  it('uses the previous stack tab when the active group prunes during succession', () => {
+    const s = row(['a', 'b']);
+    const root = id('z');
+    const group = id('group');
+    const editor = id('editor');
+    s.setStrategy(root, 'stack');
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: root,
+        container: { strategyId: 'strip', autoPrune: true, config: {} },
+      }),
+    );
+    s.registerNode(createNode({ id: editor, parentId: group, focus: true }));
+    s.showNode(group);
+    s.showNode(editor);
+    s.updateContainerConfig(root, { activeId: group, fallback: 'prev' });
+    s.focusNode(editor);
+
+    s.unregisterNode(editor);
+
+    expect(s.getContainerView(root)?.config).toMatchObject({ activeId: id('b') });
+    expect(s.focusedIdTruth).toBe(id('b'));
+  });
+
+  it('activates arrivals in an attached warped stack', () => {
+    const s = row(['old']);
+    const root = id('z');
+    const incoming = id('incoming');
+    s.setStrategy(root, 'swell-stack');
+    s.updateContainerConfig(root, { show: 'dropped', activeId: id('old') });
+    const host = new ContainerHost(
+      s,
+      root,
+      new Map([['swell-stack', warp(stackStrategy, [swell({})]) as never]]),
+    );
+    host.setViewport({ w: 300, h: 120 });
+    s.registerNode(createNode({ id: incoming }));
+    s.showNode(incoming);
+
+    s.moveNode(incoming, root);
+
+    expect(s.getContainerView(root)?.config).toMatchObject({ activeId: incoming });
+    expect([...host.layout().placements.keys()]).toEqual([incoming]);
+    host.destroy();
+  });
+
   it.each(['hide', 'unregister'] as const)(
     'takes the next standalone root when the middle root leaves by %s',
     (operation) => {
