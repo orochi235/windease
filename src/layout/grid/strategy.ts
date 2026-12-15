@@ -8,6 +8,7 @@ import { projectGridDrop } from './drop.js';
 import { gridGeometry } from './geometry.js';
 import { layoutGrid } from './layout.js';
 import { dispatchGrid } from './resize.js';
+import { resolveTiling } from './tiling.js';
 
 /**
  * Lays children out in a grid, filling rows left to right by default. Config
@@ -52,6 +53,13 @@ export const gridStrategy: LayoutStrategy<void, string> = {
   ],
   canAccept(items, options): boolean {
     return fitsCapacity(options as GridConfig, items);
+  },
+  shownChildren({ items, options, container }) {
+    const cfg = options as GridConfig;
+    if (cfg.overflowMode === 'unplaced') {
+      return container ? [...gridGeometry(items, container, cfg).cells.keys()] : undefined;
+    }
+    return [...resolveTiling(items, cfg, container).cells.keys()];
   },
   getDropPreview({ items, container, options, insertIndex, insertId, insertItem, reorder, cell }) {
     const cfg = options as GridConfig;

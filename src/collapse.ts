@@ -96,7 +96,7 @@ function resolveCollapseFor(
 ): CollapseAnswer | null {
   const { store, id } = input;
   const policy = store.collapsePolicy;
-  if (!policy || !store.getNodeTruth(id)?.membership || !emptyContainer(read, id, departing)) {
+  if (!policy || !read(id)?.membership || !emptyContainer(read, id, departing)) {
     return null;
   }
 

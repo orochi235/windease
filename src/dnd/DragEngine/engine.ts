@@ -163,10 +163,10 @@ export class DragEngine {
     return this.inFlight;
   }
 
-  /** Whether the store's collapse policy holds `id` at no extent for this drag.
-   *  Such a target has bounds, a line, and nothing to drop on. */
-  private shut(id: NodeId): boolean {
+  /** Whether the policy closes a target with no rendered area. */
+  private shut(id: NodeId, bounds = this.dropTargets.get(id)?.bounds()): boolean {
     if (!this.store.collapsePolicy) return false;
+    if (bounds && bounds.w > 0 && bounds.h > 0) return false;
     const input = { store: this.store, id };
     const drag = this.inFlight;
     return resolveCollapse(drag ? { ...input, drag } : input)?.extent === 0;
@@ -254,7 +254,7 @@ export class DragEngine {
     this.lastSample = cursor;
     const current = () => this.gesture === gesture && this.lastSample === cursor;
     const source = this.active.draggingId;
-    const hitAtPoint = () => hitTargetAt(this.world, x, y, (id) => this.shut(id));
+    const hitAtPoint = () => hitTargetAt(this.world, x, y, (id, bounds) => this.shut(id, bounds));
     let hit = hitAtPoint();
     if (!current()) return;
     const scrolled = scrolling && this.autoScroll(hit?.id, cursor, current);
