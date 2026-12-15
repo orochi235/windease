@@ -1,4 +1,5 @@
 import { createNode } from '../constructors.js';
+import { projectDeparture } from '../drop-departure.js';
 import {
   CapabilityMissingError,
   CycleError,
@@ -7,7 +8,7 @@ import {
 } from '../errors.js';
 import type { Node, NodeId } from '../node.js';
 import { placeRespectingPins } from '../pinning.js';
-import { applyStrictFloor, assertSplitIntoFits } from '../split.js';
+import { applyStrictFloor, assertSplitIntoFits, replacementSizingHints } from '../split.js';
 import type { SplitStrict } from '../split-types.js';
 import { trace } from '../trace.js';
 import {
@@ -29,6 +30,7 @@ import {
   KEEP_REPLACED_SLOT_PARENT,
   type MutateOptions,
   SPLIT_STRATEGY_ID,
+  STACK_ARRIVAL,
   STACK_STRATEGY_ID,
   type WrapperMoveOptions,
 } from './options.js';
@@ -174,16 +176,15 @@ export function stackNodes(
   if (t.parent.container?.strategyId === STACK_STRATEGY_ID) {
     const assertDestination = stackDestinationGuard(store, sourceId, ontoId, parentId);
     assertDestination();
-    // Checked here, not by the move: `transact` does not roll back. The
-    // activeId write is ungated, as `setActiveChild` is.
+    // Check before the transaction starts as well as during the move.
+    const arrival: WrapperMoveOptions = { ...opts, [STACK_ARRIVAL]: true };
     assertMoveUnlocked(c, sourceId, t.sourceParentId, parentId, 'stackNodes', opts);
     store.transact(
       () =>
         runStructuralChange(c, operation, () => {
           assertDestination();
           liveWrapTargets(c, t, operation);
-          store.moveNode(sourceId, parentId, undefined, opts);
-          store.updateContainerConfig(parentId, { activeId: sourceId }, { ...opts, force: true });
+          store.moveNode(sourceId, parentId, undefined, arrival);
         }),
       operation,
     );
@@ -195,11 +196,13 @@ export function stackNodes(
   // The initiating permissions are checked again after transaction.begin.
   // A lock set during the guarded build applies to the next action.
   const force = { force: true };
-  const fill = {
+  const fill: WrapperMoveOptions = {
     ...force,
     [FILL_NEW_WRAPPER]: opts.id,
     [APPLY_DOCK_METADATA]: opts[APPLY_DOCK_METADATA],
+    [STACK_ARRIVAL]: false,
   };
+  const { activeId: _activeId, ...config } = opts.config ?? {};
 
   store.transact(
     () =>
@@ -218,20 +221,20 @@ export function stackNodes(
             kind: 'group',
             parentId,
             placement,
+            hints: replacementSizingHints(live.onto),
             container: {
               strategyId: STACK_STRATEGY_ID,
               autoUnsplit: true,
-              // The pane you just moved is the one you expect to be looking at.
-              config: { ...opts.config, activeId: sourceId },
+              config,
             },
           }),
         );
         store.showNode(opts.id);
         if (pinned === null) reorderInParent(c, opts.id, at, force, true);
         transferWrappedSelection(store, live.parent, ontoId, opts.id);
-        moveIntoWrapper(c, sourceId, ontoId, opts.id, 'end', fill);
-        showArrival(c, opts.id, sourceId);
-        if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
+        const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, 'end', fill);
+        showArrival(c, opts.id, sourceId, 'moved', true);
+        restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned, promoted);
         trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${at}`);
       }),
     operation,
@@ -325,7 +328,12 @@ export function splitInto(
   const store = c.store;
   splitPlan(c, sourceId, ontoId, opts, t);
   const force = { force: true };
-  const fill = { ...force, [FILL_NEW_WRAPPER]: opts.id };
+  const fill: WrapperMoveOptions = {
+    ...force,
+    [FILL_NEW_WRAPPER]: opts.id,
+    // Both old extents belonged to a different parent axis.
+    arrivalPlacement: { size: undefined, share: undefined },
+  };
 
   store.transact(
     () =>
@@ -338,6 +346,7 @@ export function splitInto(
             kind: 'group',
             parentId,
             placement,
+            hints: replacementSizingHints(live.onto),
             container: {
               strategyId: SPLIT_STRATEGY_ID,
               autoUnsplit: true,
@@ -350,13 +359,8 @@ export function splitInto(
         applyStrictFloor(store, sourceId, opts.strict);
         applyStrictFloor(store, ontoId, opts.strict);
         transferWrappedSelection(store, live.parent, ontoId, opts.id);
-        moveIntoWrapper(c, sourceId, ontoId, opts.id, opts.edge, fill);
-        // Both sizes were measured against the old parent's axis and mean nothing
-        // against this one; the group carries the outer slot's size.
-        const cleared = { size: undefined, share: undefined };
-        store.patchPlacement(sourceId, cleared, { force: true });
-        store.patchPlacement(ontoId, cleared, { force: true });
-        if (pinned !== null) restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned);
+        const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, opts.edge, fill);
+        restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned, promoted);
         trace(
           'store',
           `splitInto: ${sourceId} onto ${ontoId} ${opts.axis}/${opts.edge} as ${opts.id}@${at}`,
@@ -373,7 +377,8 @@ function moveIntoWrapper(
   wrapperId: NodeId,
   edge: 'start' | 'end',
   fill: WrapperMoveOptions,
-): void {
+): ReturnType<typeof projectDeparture>['replacement'] {
+  const { replacement } = projectDeparture(c.store, sourceId, ontoId);
   const parent = c.store.getParentTruth(ontoId);
   const sourceInsideTarget = isDescendantOf(c, sourceId, ontoId);
   const keepSource = new Set<NodeId>();
@@ -404,6 +409,7 @@ function moveIntoWrapper(
     move(ontoId);
     move(sourceId);
   }
+  return replacement;
 }
 
 /** The wrapper inherits the selected slot when its original parent survives. */
@@ -523,6 +529,7 @@ export function restoreWrappedSlot(
   originalOrder: readonly NodeId[],
   at: number,
   inheritedPin: number | null,
+  promoted?: ReturnType<typeof projectDeparture>['replacement'],
 ): void {
   const parent = c.nodes.get(parentId)?.container;
   if (!parent || c.nodes.get(wrapperId)?.membership?.parentId !== parentId) return;
@@ -530,7 +537,12 @@ export function restoreWrappedSlot(
   const pin =
     allowsPinning && inheritedPin !== null ? Math.min(inheritedPin, childOrder.length - 1) : null;
   const stillThere = new Set(childOrder);
-  const slot = originalOrder.slice(0, at).filter((id) => stillThere.has(id)).length;
+  const slot = originalOrder
+    .slice(0, at)
+    .filter(
+      (id) =>
+        stillThere.has(id) || (promoted?.group.id === id && stillThere.has(promoted.survivor.id)),
+    ).length;
   // The replacement takes the original held slot even when an intermediate
   // removal already clamped a different pin into it.
   const held = (id: NodeId) => {

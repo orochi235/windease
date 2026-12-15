@@ -221,6 +221,7 @@ export function showArrival(
   parentId: NodeId,
   id: NodeId,
   how: 'moved' | 'registered' = 'moved',
+  stacked = false,
 ): void {
   const child = c.nodes.get(id);
   if (
@@ -230,7 +231,7 @@ export function showArrival(
   )
     return;
   const container = c.nodes.get(parentId)?.container;
-  const config = container && arrivalConfig(container, id);
+  const config = container && arrivalConfig(container, id, stacked);
   if (!config) return;
   if (how === 'registered' && c.populating.has(parentId)) {
     trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);
