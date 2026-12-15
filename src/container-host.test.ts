@@ -84,9 +84,11 @@ describe('ContainerHost', () => {
     const seam = h.layout().affordances[0]!;
     expect(seam.bounds?.orientation).toBe('vertical');
 
-    store.updateContainerConfig(Z, { axis: 'x' });
+    store.updateContainerConfig(Z, { axis: 'x', resizeMode: 'neighbor' });
     expect(store.getNode(Z)?.container?.config).toMatchObject({ axis: 'y' });
-    h.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dx: 30, dy: 0 } });
+    h.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dy: 30 } });
+    expect(store.getNodeTruth(asNodeId('p1'))?.membership?.placement).toEqual({});
+    h.dispatchAffordance({ affordanceId: 'resize-x-p1', kind: 'drag', payload: { dx: 30 } });
 
     expect(store.getNodeTruth(asNodeId('p1'))?.membership?.placement.size).toEqual({ w: 230 });
     expect(store.getNodeTruth(asNodeId('p2'))?.membership?.placement.size).toEqual({ w: 170 });
@@ -151,6 +153,7 @@ describe('ContainerHost', () => {
 
   it.each(['parent', 'pane'] as const)('rechecks the %s lock after transaction begin', (lock) => {
     const s = build();
+    s.updateContainerConfig(Z, { resizeMode: 'neighbor' });
     const h = host(s);
     const seam = h.layout().affordances[0]!;
     const off = s.events.on('transaction.begin', () => {
@@ -168,6 +171,7 @@ describe('ContainerHost', () => {
 
   it('uses a placement owner installed at transaction begin during a seam resize', () => {
     const s = build();
+    s.updateContainerConfig(Z, { resizeMode: 'neighbor' });
     const h = host(s);
     const seam = h.layout().affordances[0]!;
     const a = asNodeId('p1');
