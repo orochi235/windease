@@ -22,6 +22,7 @@ export function succeedFocusLeaving(
   c: StoreCore,
   root: NodeId,
   reason: 'destroyed' | 'hidden',
+  removeSlot = false,
 ): void {
   const focused = c.focusedId;
   if (focused === null || !isWithin(c.store, focused, root)) return;
@@ -29,7 +30,7 @@ export function succeedFocusLeaving(
     trace('store', `focus successor: ${root} (${reason}) holds focused ${focused}`);
   c.focusDepartures.push(root);
   try {
-    succeedFocus(c, focused, reason, root);
+    succeedFocus(c, focused, reason, root, removeSlot);
   } finally {
     c.focusDepartures.pop();
   }
@@ -42,9 +43,11 @@ function succeedFocus(
   from: NodeId,
   reason: 'destroyed' | 'hidden' | 'moved',
   scope: NodeId = from,
+  removeSlot = false,
 ): void {
   if (c.focusedId !== from) return;
   const store = c.store;
+  const departure = { departing: scope, removeSlot };
   let chosen: NodeId | null | undefined;
   try {
     chosen = runStoreCallback(c, () => c.successorPolicy?.({ store, departing: from, reason }));
@@ -57,20 +60,21 @@ function succeedFocus(
   if (reason === 'hidden' && c.nodes.get(scope)?.lifecycle.state !== 'hidden') return;
   if (
     chosen != null &&
-    (isWithin(store, chosen, scope) || !isShownSuccessor(store, chosen, scope))
+    (isWithin(store, chosen, scope) || !isShownSuccessor(store, chosen, departure))
   ) {
     trace('store', `successor policy returned unusable ${chosen}, using built-in`);
     chosen = undefined;
   }
-  let candidate = chosen === undefined ? chooseSuccessor(store, scope) : chosen;
+  let candidate = chosen === undefined ? chooseSuccessor(store, scope, removeSlot) : chosen;
   store.blurAll();
   // A blur listener may invalidate the built-in choice while leaving
   // another pane available. Respect a policy's explicit selection or refusal.
   const usable = (id: NodeId | null): id is NodeId =>
-    id !== null && !isWithin(store, id, scope) && isShownSuccessor(store, id, scope);
+    id !== null && !isWithin(store, id, scope) && isShownSuccessor(store, id, departure);
   if (c.focusedId === null) {
-    if (chosen === undefined && !usable(candidate)) candidate = chooseSuccessor(store, scope);
-    if (usable(candidate)) focusNode(c, candidate, scope);
+    if (chosen === undefined && !usable(candidate))
+      candidate = chooseSuccessor(store, scope, removeSlot);
+    if (usable(candidate)) focusNode(c, candidate, departure);
   }
   const to = c.focusedId;
   store.events.emit('focus.successor', {

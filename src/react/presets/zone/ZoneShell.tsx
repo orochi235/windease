@@ -60,7 +60,7 @@ export function ZoneShell(props: ZoneShellProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const measuresOwnBox = props.scrollRef === undefined && props.viewport === undefined;
-  const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
+  const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');
   const { layout, readBaseLayout, permitsReveal } = useDropContainerLayout(
     props.id,
     props.scrollRef ?? ref,

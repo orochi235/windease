@@ -1,13 +1,15 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
   createNode,
   type DragController,
   type DropIntent,
+  type LayoutStrategy,
   type Rect,
   Store,
   stripStrategy,
+  type View,
 } from '../index.js';
 import { Container, type DropIntentContext } from './Container.js';
 import { DragProvider, useDragController } from './dnd/DragProvider.js';
@@ -166,6 +168,55 @@ async function hover(
 }
 
 describe('<Container> drop intent', () => {
+  it('updates the strategy preview cursor after zooming under a stationary drag', async () => {
+    const store = makeStore();
+    let controller!: DragController;
+    const cursor = vi.fn();
+    const strategy: LayoutStrategy = {
+      name: 'cursor preview',
+      layout(input) {
+        if (input.preview) cursor(input.preview.cursor);
+        return stripStrategy.layout({ ...input, state: undefined });
+      },
+    };
+    const strategies = { strip: strategy };
+    const renderView = (view: View) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={strategies}>
+          <DragProvider>
+            <CaptureController into={(value) => (controller = value)} />
+            <Container
+              parentId={Z}
+              chrome={() => null}
+              viewport={{ w: 200, h: 100 }}
+              view={view}
+              dropIntent={() => ({ kind: 'insert', index: 1 })}
+            />
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { container, rerender } = render(renderView({ x: 0, y: 0, scale: 1 }));
+    stubRects(container);
+    const box = container.querySelector<HTMLElement>('[data-node-container]')!;
+    Object.defineProperties(box, { offsetWidth: { value: 200 }, offsetHeight: { value: 100 } });
+    box.getBoundingClientRect = () => {
+      // The box changes only when React commits the new transform.
+      const scaled = box.style.transform.includes('scale(2)');
+      return scaled ? new DOMRect(20, 10, 400, 200) : new DOMRect(0, 0, 200, 100);
+    };
+    await act(async () => {
+      expect(controller.tryBegin(asNodeId('a'))).toBe(true);
+      controller.updateHoverByPoint(120, 40);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+    expect(cursor).toHaveBeenLastCalledWith({ x: 120, y: 40 });
+
+    rerender(renderView({ x: 20, y: 10, scale: 2 }));
+    expect(cursor).toHaveBeenLastCalledWith({ x: 50, y: 15 });
+    expect(controller.state()?.cursor).toEqual({ x: 120, y: 40 });
+  });
+
   it('removes a hidden root’s children and unregisters its drop target', async () => {
     const store = makeStore();
     let controller!: DragController;

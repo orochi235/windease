@@ -46,7 +46,7 @@ export function PanelShell(props: PanelShellProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const grip = useDragHandle(props.id, { enabled: props.draggable === true });
   const measuresOwnBox = props.scrollRef === undefined;
-  const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout', ref);
+  const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');
   const { layout, readBaseLayout, permitsReveal } = useDropContainerLayout(
     props.id,
     props.scrollRef ?? ref,

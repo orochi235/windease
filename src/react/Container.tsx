@@ -412,7 +412,7 @@ function StoreContainer({
   const dragController = useContext(DragContext);
   // Only when this container is the hover target AND the hover is accepted;
   // otherwise the container lays out what the store says.
-  const dropPreview = useDropPreview(parentId, splitPreview, ref);
+  const dropPreview = useDropPreview(parentId, splitPreview);
 
   const { layout, readBaseLayout, permitsReveal } = useDropContainerLayout(
     parentId,
