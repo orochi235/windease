@@ -88,6 +88,8 @@ section below.
   that will disappear.
 - Workspace seams track visible overflow, and keyboard focus stays aligned
   with scrolled panes, nested frames, and open shadow roots.
+- View geometry measures subpixel boxes and projects CSS-collapsed axes at
+  zero extent.
 - Overflow-origin corrections apply immediately inside smooth scrollers.
   Retained JSX panels reattach when their parent returns through the Store.
 - Published focus geometry follows nested scrolling, resize, client insets,

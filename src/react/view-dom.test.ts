@@ -30,6 +30,28 @@ describe('DOM view measurements', () => {
     expect(elementScale(bar)).toEqual({ x: 1, y: 1 });
   });
 
+  it('measures a fractional layout box even when both offsets round to zero', () => {
+    const shell = document.createElement('div');
+    const bar = document.createElement('div');
+    shell.style.scale = '5';
+    bar.style.cssText = 'width: 0.4px; height: 0.4px';
+    shell.append(bar);
+    vi.spyOn(bar, 'offsetWidth', 'get').mockReturnValue(0);
+    vi.spyOn(bar, 'offsetHeight', 'get').mockReturnValue(0);
+    vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 2, 2));
+    expect(elementScale(bar)).toEqual({ x: 5, y: 5 });
+  });
+
+  it('projects a CSS-collapsed axis at zero width and keeps the inverse fallback finite', () => {
+    const shell = document.createElement('div');
+    shell.style.cssText = 'width: 80px; height: 40px; scale: 0 2';
+    vi.spyOn(shell, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 0, 80));
+    const matrix = elementTransform(shell);
+    expect(matrix).toEqual({ a: 0, b: 0, c: 0, d: 2, x: 10, y: 20 });
+    expect(transformedBounds(matrix, { x: 0, y: 0, w: 80, h: 40 }).w).toBe(0);
+    expect(layoutPointIn({ x: 10, y: 30 }, shell)).toEqual({ x: 0, y: 5 });
+  });
+
   it('measures an inline span from the rendered inline box', () => {
     const span = document.createElement('span');
     span.style.cssText = 'display: inline; width: 100px; height: 100px';

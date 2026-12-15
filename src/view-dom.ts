@@ -59,7 +59,6 @@ function measuredScale(el: Element, matrix?: LinearTransform): AxisScale {
   }
   // A headless binding may supply box metrics without a document view.
   const box = target as HTMLElement;
-  if (!(box.offsetWidth > 0) && !(box.offsetHeight > 0)) return { x: 1, y: 1 };
   const { w: ow, h: oh } = borderBoxSize(box);
   if (!(ow > 0) && !(oh > 0)) return { x: 1, y: 1 };
   const r = box.getBoundingClientRect();
@@ -205,7 +204,14 @@ export function elementTransform(
     // The axis-aligned path also accounts for CSS zoom and headless DOMs
     // whose computed style does not expose transform matrices.
     const scale = measuredScale(el, matrix);
-    return { a: scale.x, b: 0, c: 0, d: scale.y, x: rect.x, y: rect.y };
+    return {
+      a: matrix.a === 0 ? 0 : scale.x,
+      b: 0,
+      c: 0,
+      d: matrix.d === 0 ? 0 : scale.y,
+      x: rect.x,
+      y: rect.y,
+    };
   }
   const { w, h } = borderBoxSize(el as HTMLElement);
   const bounds = transformedBounds(matrix, { x: 0, y: 0, w, h });
