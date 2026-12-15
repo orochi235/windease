@@ -1,6 +1,7 @@
 import { registerFocusStrategies } from '../focus/strategy-visibility.js';
 import type { NodeId } from '../node.js';
 import { previousOrderOfReorder, reorderWasRaise } from '../store/events.js';
+import { registerFloatHost } from '../tear.js';
 import { forgetNatural, recollapse } from './inputs.js';
 import { type HostState, invalidate } from './state.js';
 import { depart, holdRaisedPlacement, land } from './strategy-calls.js';
@@ -18,6 +19,13 @@ export function wire(s: HostState): void {
       () => s.viewport,
       () => s.natural,
     ),
+  );
+  s.unsubs.push(
+    registerFloatHost(store, s.parentId, {
+      registry: s.registry,
+      viewport: () => s.viewport,
+      natural: () => s.natural,
+    }),
   );
   let publishedChild = false;
   let wired = true;

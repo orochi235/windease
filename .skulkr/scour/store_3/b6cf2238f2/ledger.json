@@ -149,6 +149,61 @@
    "at": "2026-12-15T04:10:13.857Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.4573792,
+   "minutes": 2.5560833333333335,
+   "at": "2026-12-15T06:47:45.663Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5906555,
+   "minutes": 3.14845,
+   "at": "2026-12-15T06:50:54.790Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.565177,
+   "minutes": 3.111333333333333,
+   "at": "2026-12-15T06:54:01.691Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.43971769999999993,
+   "minutes": 2.0175666666666667,
+   "at": "2026-12-15T06:56:02.971Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.4471128,
+   "minutes": 2.3003,
+   "at": "2026-12-15T06:58:21.147Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -639,7 +694,8 @@
    "severity": "medium",
    "scenario": "A nested autoUnsplit stack P has one tab G, an autoPrune container whose only child is S. Call stackNodes(S, G, …). Moving S into P empties and prunes G, then autoUnsplit lifts S out of P and destroys P. The following activeId write throws for missing P after the move and both removals. The composite should account for coalescing before it mutates.",
    "fix": [
-    "src/store/move/settle.ts"
+    "src/store/move/settle.ts",
+    "src/store/move/move-node.ts"
    ],
    "size": "function",
    "cause": "existing-stack path assumes the destination survives settle",
@@ -649,7 +705,9 @@
     2,
     3,
     12,
-    13
+    13,
+    17,
+    18
    ],
    "sources": {
     "codex": [
@@ -657,7 +715,9 @@
      2,
      3,
      12,
-     13
+     13,
+     17,
+     18
     ]
    },
    "carried": {
@@ -677,13 +737,21 @@
    "severity": "medium",
    "scenario": "The outer order is [source, free, onto, tail], with onto pinned at 2 and tail pinned at 3. Stack or split source onto onto. While the wrapper is still unpinned, the final removal shrinks the outer order to three and clamps tail to 2. The wrapper is then routed around tail and pinned at 1, even though onto's held slot 2 still exists and the operation promises to transfer that slot to the wrapper.",
    "fix": [
-    "src/store/move/settle.ts"
+    "src/store/move/settle.ts",
+    "src/pinning.ts",
+    "src/dnd/DragEngine/accept/prospective.ts"
    ],
    "size": "design",
    "cause": "wrapper takes its pin after intermediate removal settlement",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   },
    "carried": {
     "area": "store_2",
     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
@@ -691,7 +759,8 @@
     "sightings": [
      2
     ]
-   }
+   },
+   "firstOccasion": 16
   },
   {
    "id": "D19",
@@ -1316,12 +1385,14 @@
    "firstOccasion": 6,
    "sightings": [
     6,
-    13
+    13,
+    17
    ],
    "sources": {
     "codex": [
      6,
-     13
+     13,
+     17
     ]
    }
   },
@@ -1707,6 +1778,254 @@
      13
     ]
    }
+  },
+  {
+   "id": "D63",
+   "claim": "A turn's animation frame is still reported after a pending observer has removed the turning node",
+   "where": "src/store/turn.ts:95 (publishTurnFrame)",
+   "severity": "low",
+   "scenario": "With throttling enabled, flush the card's registration, start a 90-degree turn, and unregister the card from its next `throttle.pending` listener. The first interpolated tick calls the listener inside `markDirty`, then emits `turn.frame` for the already unregistered card. If the listener reuses the ID, the event appears to belong to the replacement. An old frame should be reported before the teardown or suppressed once superseded.",
+   "size": "function",
+   "cause": "pending observers run before the frame event",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "Stacking sets the stack's active tab after the moves, overwriting a tab that a synchronous move observer selected",
+   "where": "src/store/wrap.ts:186 (stackNodes)",
+   "severity": "medium",
+   "scenario": "Start with a stack whose active tab is A and another tab B. Stack an external visible pane C onto A. A `node.moved` observer reacts to C's arrival by calling `setActiveChild(stack, B)`. With default stack config, the move itself leaves B selected, but `stackNodes` immediately writes C over it. The new-wrapper path also reapplies the default selection when `show: 'dropped'` is enabled. The explicit selection made during the arrival should survive, as selections made during `splitInto` already do.",
+   "size": "function",
+   "cause": "default activation replayed after synchronous arrival observers",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "Splitting clears pane sizes that were written for the new split strip",
+   "where": "src/store/wrap.ts:356 (splitInto)",
+   "severity": "medium",
+   "scenario": "A host listens for `node.moved` into the new strip and sets the arriving pane's `placement.size` to match a saved width in that strip. The handler runs after the pane has joined the strip, but the split then clears both panes' `size` and `share` unconditionally, so the layout discards the new width. The cleanup is for sizes carried from the old parent and should preserve sizes written for the destination.",
+   "size": "function",
+   "cause": "outgoing placement cleanup runs after arrival observers",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16
+    ]
+   },
+   "fix": [
+    "src/store/move/move-node.ts"
+   ]
+  },
+  {
+   "id": "D66",
+   "claim": "Strict splitting installs minimum sizes on hidden panes without checking them",
+   "where": "src/store/wrap.ts:350 (splitInto)",
+   "severity": "low",
+   "scenario": "Hide the source pane after setting its maximum width to 100px. Split it beside a visible pane with `strict.minSize.w: 150` and enough space for the visible pane. The strict check skips the hidden source before checking its maximum, but the commit writes a 150px minimum to it anyway. Showing it later gives layout contradictory size hints. For panes omitted from the fit check, the split should either leave their floors alone or validate their ceilings before installing new floors.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "floor application covers panes that floor validation skips",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "A wrapper-registration observer can destroy the new wrapper, and the wrap then goes on and throws after part of the change is already applied",
+   "where": "src/store/wrap.ts:229 (stackNodes)",
+   "severity": "low",
+   "scenario": "A node.registered listener that rejects a generated group by sending its public lifecycle machine a destroy event sees a newly registered wrapper. Direct destroy leaves the record registered. The next showNode throws illegal-transition, and the transaction leaves the destroyed wrapper in the parent's childOrder alongside both original panes. splitInto has the same registration/show sequence. The store should finish the replacement or leave the original children without a failed wrapper in their row.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "registration exposes a mounted wrapper before the mandatory show",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "A selection of the target made while the wrapper is being registered is lost when the wrap transfers selection",
+   "where": "src/store/wrap.ts:429 (transferWrappedSelection)",
+   "severity": "low",
+   "scenario": "A strip initially zooms child A. While stackNodes wraps sibling B, a node.registered listener switches the strip's zoom to B. The live config targets B, but transferWrappedSelection still requires the pre-registration config to target B as well. B then moves inside the stack and the strip is left zoomed to an ID that is no longer a direct child. The wrapper should inherit the currently selected slot.",
+   "size": "function",
+   "cause": "selection transfer requires a stale config to agree with the live selection",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "Strict split checks whether panes would collapse in their old parents rather than in the new split",
+   "where": "src/store/wrap.ts:310 (splitPlan)",
+   "severity": "medium",
+   "scenario": "An app collapses empty sidebar groups to 24px under its sidebar container and leaves them expanded elsewhere. Split an empty sidebar group with an 80px minimum onto a visible editor with an 80px minimum, using an available width of 300px. The strict check calls the policy while the group still belongs to the sidebar, sees a 24px placement and throws NoSpaceError. Under the new strip the policy would leave the group expanded, and both 80px floors fit.",
+   "fix": [
+    "src/split.ts",
+    "src/collapse.ts"
+   ],
+   "size": "design",
+   "cause": "preflight projects departure but resolves collapse against old parentage",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Panes arriving in a new split still carry their old parent's size placement, and arrival listeners see it",
+   "where": "src/store/wrap.ts:354 (splitInto)",
+   "severity": "medium",
+   "scenario": "Split a pane with a fixed width into a new strip. In a node.moved listener for that strip, the host sees the old width and sets a width for the new strip. Both moves have already emitted their arrival events before splitInto clears size and share, so the listener sees stale placement and its new width disappears. The move should clear the old placement before announcing arrival so that a size set in the new parent survives.",
+   "size": "function",
+   "cause": "placement reset after arrival events",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "A floating pane disappears when a stack or split wrapper takes its place",
+   "where": "src/store/wrap.ts:217 (stackNodes), src/store/wrap.ts:335 (splitInto)",
+   "severity": "medium",
+   "scenario": "Give a pane hints.preferredSize and drag it to a free position under floatingStrategy, then wrap it with another pane. The wrapper inherits placement.floating but receives no preferred size and no entry for its ID in the parent's floating state. The floating strategy withholds the unsized wrapper, while the pane's departure clears the old position. The wrapper should occupy the floating slot that was split or stacked.",
+   "fix": [
+    "src/layout/floating.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "wrapper replaces placement fields without transferring the floating slot",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "Stacking a hidden panel into an existing stack switches the stack to an unrelated tab",
+   "where": "src/store/wrap.ts:184 (stackNodes)",
+   "severity": "medium",
+   "scenario": "An existing stack has visible tabs A and B in that order and B selected. Call stackNodes with a hidden panel C and onto A. The ordinary move's showArrival skips C because it is hidden, but stackNodes then overwrites activeId with C. Layout cannot select C and falls back to A, switching away from B even though the added panel cannot be shown. The visible selection should stay B until a visible tab is selected.",
+   "size": "line",
+   "cause": "unconditional activation after moving a hidden child",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Async store subscribers that reject produce unhandled promise rejections",
+   "where": "src/store/store.ts:90 (constructor)",
+   "severity": "medium",
+   "scenario": "Register an async subscribe callback that awaits saving the published state and rejects when the save fails. It typechecks against the void callback signature. notify catches synchronous exceptions but drops the returned promise, producing an unhandled rejection. A failed async subscriber should be reported with the same isolation as a synchronous subscriber or an async store event listener.",
+   "size": "function",
+   "cause": "subscription dispatch ignores the callback's return value",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1764,7 +2083,7 @@
   "lines": 1509
  },
  "lines": 1085,
- "reviewAt": "0cc646134186125411884cf312936cfeefe5271e",
+ "reviewAt": "7e0ebad1688fa22b6a06213c5eaf94c501ba7c55",
  "fixMoves": [
   {
    "run": 71,
@@ -1799,6 +2118,13 @@
    "after": 11,
    "from": "37a90b783ed987614da46a57232b02fee05c8674",
    "to": "9a788eedaf92073994b336efa7374e795af0a06a",
+   "changed": true
+  },
+  {
+   "run": 172,
+   "after": 13,
+   "from": "0cc646134186125411884cf312936cfeefe5271e",
+   "to": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
    "changed": true
   }
  ],
@@ -1855,6 +2181,15 @@
    "after": 13,
    "from": "9a788eedaf92073994b336efa7374e795af0a06a",
    "to": "0cc646134186125411884cf312936cfeefe5271e",
+   "changed": true
+  },
+  {
+   "id": "D63",
+   "run": null,
+   "verdict": "fixed",
+   "after": 18,
+   "from": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
+   "to": "7e0ebad1688fa22b6a06213c5eaf94c501ba7c55",
    "changed": true
   }
  ]

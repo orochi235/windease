@@ -110,6 +110,7 @@ export const Tuning: Story = () => {
               type="number"
               min={HIT_PAD.min}
               max={HIT_PAD.max}
+              step="any"
               value={padDraft}
               data-testid="hit-pad"
               onChange={(e) => setPadDraft(e.target.value)}
@@ -122,6 +123,7 @@ export const Tuning: Story = () => {
               type="number"
               min={KEY_STEP.min}
               max={KEY_STEP.max}
+              step="any"
               value={stepDraft}
               data-testid="key-step"
               onChange={(e) => setStepDraft(e.target.value)}
@@ -210,8 +212,8 @@ export const LayoutOverlay: Story = () => {
         </div>
         <p className="cap-hint">
           Drag a seam: the sizes update per frame and the status line names the affordance holding
-          the pointer. The overlay renders after the children and the affordance layer, so it never
-          intercepts the gesture it is reporting on.
+          the pointer. The overlay labels use <code>pointer-events: none</code> so a pointer over a
+          label still reaches the seam beneath it.
         </p>
       </StrategyRegistryProvider>
     </Provider>

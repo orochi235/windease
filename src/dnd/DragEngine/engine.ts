@@ -216,7 +216,7 @@ export class DragEngine {
     this.unbindSource = this.store.events.on('node.unregistered', ({ id }) => {
       if (id === sourceId && this.gesture === gesture) this.cancel('unregistered');
     });
-    this.lastSample = cursor ?? null;
+    this.lastSample = cursor ? { ...cursor } : null;
     this.active = {
       draggingId: sourceId,
       cursor: cursor ? { ...cursor } : { x: 0, y: 0 },
@@ -369,7 +369,7 @@ export class DragEngine {
 
   private commitDrop(hover: DropCandidate): void {
     if (!this.active) return;
-    commitDrop(this.world, this.makers, this.active.draggingId, this.active.cursor, hover);
+    commitDrop(this.world, this.makers, this.active.draggingId, hover);
   }
 
   cancel(reason: DragCancelReason = 'outside'): void {

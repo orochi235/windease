@@ -225,12 +225,113 @@ describe('DragController', () => {
     expect(store.getParent(asNodeId('p'))?.id).toBe('z2');
   });
 
-  it('accumulates a held sub-pixel step on a scroller rounded to integer offsets', () => {
+  it.each([false, true])(
+    'accumulates a subpixel step only within the drag (reverse=%s)',
+    (reverse) => {
+      const frames: (() => void)[] = [];
+      vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+      vi.stubGlobal('cancelAnimationFrame', () => {});
+      const controller = new DragController(buildStore());
+      const scroller = Object.assign(makeFakeElement(0, 0, 150, 150), {
+        clientLeft: 0,
+        clientTop: 0,
+        clientWidth: 150,
+        clientHeight: 150,
+        scrollWidth: 150,
+        scrollHeight: 500,
+        scrollLeft: 0,
+        ownerDocument: {
+          defaultView: {
+            HTMLElement: Object,
+            getComputedStyle: () => ({
+              width: 'auto',
+              height: 'auto',
+              display: 'flex',
+              flexDirection: reverse ? 'column-reverse' : 'column',
+            }),
+          },
+        },
+      });
+      let top = 0;
+      Object.defineProperty(scroller, 'scrollTop', {
+        get: () => top,
+        set: (value: number) => {
+          top = Math.round(value) || 0;
+        },
+      });
+      controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
+      controller.tryBegin(asNodeId('p'));
+      const pointerY = reverse ? 47 : 103;
+      controller.updateHoverByPoint(75, pointerY);
+      frames.shift()?.();
+      expect(top).toBe(0);
+      controller.cancel();
+      frames.length = 0;
+
+      controller.tryBegin(asNodeId('p'));
+      controller.updateHoverByPoint(75, pointerY);
+      frames.shift()?.();
+      expect(top).toBe(0);
+      frames.shift()?.();
+      expect(top).toBe(reverse ? -1 : 1);
+      controller.cancel();
+    },
+  );
+
+  it.each([false, true])(
+    'clips a fixed target only inside its containing block (established=%s)',
+    (contained) => {
+      const store = buildStore();
+      const controller = new DragController(store);
+      const clip = Object.assign(makeFakeElement(0, 0, 100, 100), {
+        clientLeft: 0,
+        clientTop: 0,
+        clientWidth: 100,
+        clientHeight: 100,
+      });
+      const target = Object.assign(makeFakeElement(125, 0, 100, 100), { parentElement: clip });
+      Object.assign(target, {
+        ownerDocument: {
+          defaultView: {
+            getComputedStyle: (el: Element) => ({
+              position: el === target ? 'fixed' : 'static',
+              overflow: el === clip ? 'hidden' : 'visible',
+              getPropertyValue: (property: string) =>
+                property === 'transform' && contained && el === clip
+                  ? 'matrix(1,0,0,1,0,0)'
+                  : 'none',
+            }),
+          },
+        },
+      });
+      controller.registerDropTarget(asNodeId('z2'), target, { scrollEl: clip });
+      controller.tryBegin(asNodeId('p'));
+      controller.drop({ x: 150, y: 50 });
+
+      expect(store.getParentTruth(asNodeId('p'))?.id).toBe(contained ? 'z1' : 'z2');
+    },
+  );
+
+  it('does not edge-scroll an ancestor registered in a different document', () => {
     const frames: (() => void)[] = [];
     vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
     vi.stubGlobal('cancelAnimationFrame', () => {});
-    const controller = new DragController(buildStore());
-    const scroller = Object.assign(makeFakeElement(0, 0, 150, 150), {
+    const store = buildStore();
+    const parent = asNodeId('z2');
+    const inner = asNodeId('inner');
+    store.registerNode(
+      createNode({ id: inner, parentId: parent, container: { strategyId: 'stack', config: {} } }),
+    );
+    const controller = new DragController(store);
+    const activeDocument = { defaultView: { getComputedStyle: () => ({}) } };
+    const targetWindow = Object.assign(new EventTarget(), {
+      document: activeDocument,
+    }) as unknown as Window;
+    const target = Object.assign(makeFakeElement(0, 0, 150, 150), {
+      ownerDocument: activeDocument,
+    });
+    const foreign = Object.assign(makeFakeElement(0, 0, 150, 150), {
+      ownerDocument: {},
       clientLeft: 0,
       clientTop: 0,
       clientWidth: 150,
@@ -238,21 +339,15 @@ describe('DragController', () => {
       scrollWidth: 150,
       scrollHeight: 500,
       scrollLeft: 0,
+      scrollTop: 0,
     });
-    let top = 0;
-    Object.defineProperty(scroller, 'scrollTop', {
-      get: () => top,
-      set: (value: number) => {
-        top = Math.round(value);
-      },
-    });
-    controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
-    controller.tryBegin(asNodeId('p'));
-    controller.updateHoverByPoint(75, 103);
+    controller.registerDropTarget(parent, foreign, { scrollEl: foreign });
+    controller.registerDropTarget(inner, target);
+    controller.tryBegin(asNodeId('p'), { targetWindow });
+    controller.updateHoverByPoint(75, 140);
     frames.shift()?.();
-    expect(top).toBe(0);
-    frames.shift()?.();
-    expect(top).toBe(1);
+    expect(controller.state()?.hover?.targetId).toBe(inner);
+    expect(foreign.scrollTop).toBe(0);
     controller.cancel();
   });
 

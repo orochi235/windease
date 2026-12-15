@@ -375,9 +375,13 @@ function proposedPane(
   retainPlacement: boolean,
   naturalSizes: SplitStrict['naturalSizes'],
   departing?: ReadonlySet<NodeId>,
+  parentId = node.membership?.parentId,
 ): StrictPane {
   const { placement, meta: _meta, ...item } = nodeToLayoutItem(node);
-  const collapse = resolveLiveCollapse({ store, id: node.id }, departing);
+  const collapse = resolveLiveCollapse(
+    { store, id: node.id, ...(parentId !== undefined ? { parentId } : {}) },
+    departing,
+  );
   const natural = node.hints?.sizing ? naturalSizes?.get(node.id) : undefined;
   return {
     ...item,
@@ -407,7 +411,13 @@ function stripPlacementShortfall(
   hinted?: boolean,
 ): SplitShortfall | null {
   const layout = strictStripLayout(items, size, options, hinted);
-  return placementShortfall(items, layout, size, actualAxis(options));
+  const axis = actualAxis(options);
+  const floors = items.map((item) =>
+    item.collapse?.extent === 0
+      ? { ...item, hints: { ...item.hints, minSize: { w: 0, h: 0 } } }
+      : item,
+  );
+  return placementShortfall(floors, layout, size, axis);
 }
 
 function assertStripCapacity(
@@ -646,6 +656,7 @@ export function assertSplitIntoFits(
   store: Store,
   sourceId: NodeId,
   ontoId: NodeId,
+  wrapperId: NodeId,
   axis: 'x' | 'y',
   edge: 'start' | 'end',
   config: Record<string, unknown> | undefined,
@@ -667,6 +678,7 @@ export function assertSplitIntoFits(
         false,
         strict.naturalSizes,
         removed,
+        wrapperId,
       ),
     ];
   });

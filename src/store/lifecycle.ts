@@ -197,6 +197,21 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
   }, 'unregisterNode');
 }
 
+/** Register a replacement before moving its panes, and remove a rejected provisional wrapper. */
+export function registerVisibleWrapper(c: StoreCore, wrapper: Node, operation: string): void {
+  c.store.registerNode(wrapper);
+  const live = c.nodes.get(wrapper.id);
+  if (live?.lifecycle !== wrapper.lifecycle || wrapper.lifecycle.state === 'destroyed') {
+    if (live?.lifecycle === wrapper.lifecycle) unregisterNodeInner(c, wrapper.id, live);
+    throw new InvariantViolationError(
+      'wrap-registration-rejected',
+      `${operation}: wrapper ${wrapper.id} did not survive registration`,
+      { id: wrapper.id, operation },
+    );
+  }
+  c.store.showNode(wrapper.id);
+}
+
 export function showNode(c: StoreCore, id: NodeId): void {
   const node = requireNode(c, id);
   const prev = node.lifecycle.state;

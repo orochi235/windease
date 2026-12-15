@@ -113,7 +113,9 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
       const measured = children.map((child) =>
         child.hints?.sizing ? world.naturalSizeOf?.(stackId, child.id) : undefined,
       );
-      const collapsed = children.map((child) => resolveLiveCollapse({ store, id: child.id }));
+      const collapsed = children.map((child) =>
+        resolveLiveCollapse({ store, id: child.id, parentId: stackId }),
+      );
       if (
         previous?.container !== container ||
         previous.extent.w !== extent.w ||

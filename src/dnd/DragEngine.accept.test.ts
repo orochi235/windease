@@ -513,6 +513,76 @@ describe('DragEngine — the items canAccept sees', () => {
     host.destroy();
   });
 
+  it('retains an incoming pane’s page when the destination does not assign pages', () => {
+    const store = fullStore();
+    const source = asNodeId('p');
+    const destination = asNodeId('z2');
+    store.setStrategy(destination, 'strip');
+    store.patchPlacement(source, { page: 2 });
+    const engine = new DragEngine(store);
+    engine.addDropTarget(
+      destination,
+      at(SQUARE, {
+        acceptPolicy: ({ items }) => items.find(({ id }) => id === source)?.placement?.page === 2,
+      }),
+    );
+    engine.tryBegin(source);
+    engine.drop({ x: 50, y: 50 });
+
+    expect(store.getParentTruth(source)?.id).toBe(destination);
+    expect(store.getPlacement(source).page).toBe(2);
+  });
+
+  it('isolates a policy’s cell edits from the strategy check and the eventual drop', () => {
+    const store = fullStore();
+    const source = asNodeId('p');
+    const destination = asNodeId('z2');
+    const cell = { col: 2, row: 1 };
+    const requestedColumn = (item: LayoutItem | undefined) =>
+      item?.placement?.cell as { col: number } | undefined;
+    const strategy = {
+      ...exactlyTwoStrategy,
+      canAccept: (items: LayoutItem[]) =>
+        requestedColumn(items.find(({ id }) => id === source))?.col === 2,
+    };
+    const engine = new DragEngine(store, { getStrategy: () => strategy });
+    engine.addDropTarget(
+      destination,
+      at(SQUARE, {
+        getDropIntent: () => ({ kind: 'cell', cell }),
+        acceptPolicy: ({ items }) => {
+          const trial = requestedColumn(items.find(({ id }) => id === source));
+          if (trial) trial.col = 0;
+          return undefined;
+        },
+      }),
+    );
+    engine.tryBegin(source);
+    engine.drop({ x: 50, y: 50 });
+
+    expect(cell).toEqual({ col: 2, row: 1 });
+    expect(store.getParentTruth(source)?.id).toBe(destination);
+    expect(store.getPlacement(source).cell).toEqual(cell);
+  });
+
+  it('isolates a rejecting policy’s edits to a pane’s preferred size', () => {
+    const store = fullStore();
+    const source = asNodeId('p');
+    store.setHints(source, { preferredSize: { w: 95, h: 85 } });
+    const engine = new DragEngine(store);
+    const policy = vi.fn(({ items }: AcceptContext) => {
+      const size = items.find(({ id }) => id === source)?.hints?.preferredSize;
+      if (size) size.w = 100;
+      return false;
+    });
+    engine.addDropTarget(asNodeId('z2'), at(SQUARE, { acceptPolicy: policy }));
+    engine.tryBegin(source);
+    engine.drop({ x: 50, y: 50 });
+
+    expect(policy).toHaveBeenCalled();
+    expect(store.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 95, h: 85 });
+  });
+
   it('counts only surviving groups when a source branch auto-prunes', () => {
     const s = fullStore();
     const source = asNodeId('p');
@@ -958,7 +1028,8 @@ describe('DragEngine — config.accepts', () => {
     const [policyItems, strategyItems] = seen;
     expect(policyItems).not.toBe(strategyItems);
     for (const [index, item] of (policyItems ?? []).entries()) {
-      expect(item).toBe(strategyItems?.[index]);
+      expect(item).toStrictEqual(strategyItems?.[index]);
+      expect(item).not.toBe(strategyItems?.[index]);
     }
   });
 

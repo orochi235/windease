@@ -342,6 +342,80 @@ describe('Store.splitInto', () => {
     expect(serialize(s)).toEqual(before);
   });
 
+  it.each(['split', 'stack'] as const)(
+    'moves a zoom selected during %s wrapper registration into the replacement slot',
+    (kind) => {
+      const { s, z, a, b, c } = seeded();
+      const wrapper = id('wrapper');
+      s.updateContainerConfig(z, { zoom: a });
+      s.events.on('node.registered', ({ id }) => {
+        if (id === wrapper) s.updateContainerConfig(z, { zoom: b });
+      });
+
+      if (kind === 'split') s.splitInto(c, b, { id: wrapper, axis: 'x', edge: 'start' });
+      else s.stackNodes(c, b, { id: wrapper });
+
+      expect(s.getContainerView(z)?.config).toMatchObject({ zoom: wrapper });
+    },
+  );
+
+  it.each(['split', 'stack'] as const)(
+    'cleans up a rejected %s wrapper before moving panes',
+    (kind) => {
+      const { s, z, a, b, c } = seeded();
+      const wrapper = id('wrapper');
+      s.events.on('node.registered', ({ id }) => {
+        if (id === wrapper) s.getNodeTruth(wrapper)?.lifecycle.send('destroy');
+      });
+
+      expect(() =>
+        kind === 'split'
+          ? s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' })
+          : s.stackNodes(a, b, { id: wrapper }),
+      ).toThrow('did not survive registration');
+      expect(s.getNodeTruth(wrapper)).toBeUndefined();
+      expect(order(s, z)).toEqual([a, b, c]);
+      expect(s.getParentTruth(a)?.id).toBe(z);
+      expect(s.getParentTruth(b)?.id).toBe(z);
+    },
+  );
+
+  it.each([0, 24])(
+    'checks strict split collapse against the new parent with extent %s',
+    (extent) => {
+      const sidebar = id('sidebar');
+      const root = id('root');
+      const source = id('empty');
+      const editor = id('editor');
+      const wrapper = id('wrapper');
+      const parents: Array<NodeId | undefined> = [];
+      const store = new Store({
+        collapsePolicy: ({ id, parentId }) => {
+          if (id !== source) return null;
+          parents.push(parentId);
+          return parentId === sidebar ? { extent: 24 } : extent === 0 ? { extent: 0 } : null;
+        },
+      });
+      const container = { strategyId: 'strip', config: { fill: true } };
+      store.registerNode(createNode({ id: sidebar, container }));
+      store.registerNode(createNode({ id: root, container }));
+      store.registerNode(createNode({ id: source, parentId: sidebar, container }));
+      store.registerNode(createNode({ id: editor, parentId: root }));
+      store.showNode(source);
+      store.showNode(editor);
+
+      store.splitInto(source, editor, {
+        id: wrapper,
+        axis: 'x',
+        edge: 'start',
+        strict: { size: { w: extent === 0 ? 100 : 300, h: 100 }, minSize: { w: 80, h: 40 } },
+      });
+
+      expect(store.getParentTruth(source)?.id).toBe(wrapper);
+      expect(parents).toEqual([wrapper, wrapper]);
+    },
+  );
+
   it('gives the group the placement the onto-child was carrying', () => {
     const { s, a, b } = seeded();
     s.patchPlacement(b, { size: { w: 300 } });
