@@ -105,4 +105,19 @@ describe('recordEvents', () => {
 
     expect(rec.of('node.moved')).toEqual([]);
   });
+
+  it('reinstalls forwarding when a spy predates the first recorder', () => {
+    const store = new Store();
+    const spy = vi.spyOn(store.events, 'emit');
+    const first = recordEvents(store, 'node.registered');
+    store.registerNode(zone('z'));
+    expect(spy).toHaveBeenCalled();
+    first.stop();
+    spy.mockRestore();
+    const next = recordEvents(store, 'node.registered');
+    store.registerNode(panel('a', 'z'));
+    expect(first.of('node.registered').map(({ id }) => id)).toEqual(['z']);
+    expect(next.of('node.registered').map(({ id }) => id)).toEqual(['a']);
+    next.stop();
+  });
 });

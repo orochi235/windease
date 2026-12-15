@@ -1,3 +1,4 @@
+import { StoreEmitter } from '../store/events.js';
 import type { Store, StoreEvents } from '../store/index.js';
 
 export type EventName = keyof StoreEvents;
@@ -29,32 +30,30 @@ export interface EventRecorder<K extends EventName> {
 export function recordEvents<K extends EventName>(store: Store, ...names: K[]): EventRecorder<K> {
   const log: RecordedEvent<K>[] = [];
   const events = store.events;
-  let captures = recorders.get(events);
-  if (!captures) {
-    const installed = new Set<Capture>();
+  const existing = recorders.get(events);
+  const captures = existing ?? new Set<Capture>();
+  if (!existing || events.emit === StoreEmitter.prototype.emit) {
     const original = events.emit;
-    // Keep this forwarding method installed. A spy may temporarily wrap it
-    // and restore it after the last recorder has stopped.
+    // Restoring a spy installed before the first recorder returns the emitter
+    // to its prototype method. Reinstall while keeping any active captures.
     events.emit = (name, payload) => {
-      for (const capture of installed) capture(name, payload);
+      for (const capture of captures) capture(name, payload);
       original.call(events, name, payload);
     };
-    recorders.set(events, installed);
-    captures = installed;
+    recorders.set(events, captures);
   }
   const watched = new Set<EventName>(names);
   const capture: Capture = (name, payload) => {
     if (watched.has(name)) log.push({ name, payload } as RecordedEvent<K>);
   };
-  const active = captures;
-  active.add(capture);
+  captures.add(capture);
   return {
     log,
     of<N extends K>(name: N): readonly StoreEvents[N][] {
       return log.filter((e) => e.name === name).map((e) => e.payload as StoreEvents[N]);
     },
     stop() {
-      active.delete(capture);
+      captures.delete(capture);
     },
   };
 }

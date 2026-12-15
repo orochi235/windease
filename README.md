@@ -2582,7 +2582,10 @@ if (from !== null) {
 ```
 
 `resolveMove` returns `null` for every refusal above rather than throwing, so
-a caller can gray out a command by asking for its plan first.
+a caller can gray out a command by asking for its plan first. `plan.at` is
+the landing index after accounting for pinned children. A resolved plan
+remembers the destination occupant, and `applyMove` leaves the pane in place
+if that occupant changes or a pin changes the planned landing index.
 
 Panes are named for screen readers by `meta.title`, falling back to kind plus
 sibling index. A layout with more than a couple of panes should set titles.

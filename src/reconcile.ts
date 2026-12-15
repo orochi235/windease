@@ -114,12 +114,14 @@ export function reconcileContainerConfig(
 /** The patch that takes `prev` to `next`: each key whose declared value
  *  changed, plus `undefined` for one `prev` named and `next` dropped. */
 function configPatch(next: unknown, prev: unknown, current?: unknown): unknown {
-  if (!isRecord(prev) || (next !== undefined && !isRecord(next))) return next;
+  if ((prev !== undefined && !isRecord(prev)) || (next !== undefined && !isRecord(next)))
+    return next;
+  const before = prev ?? {};
   const declared = next ?? {};
   const patch: Record<string, unknown> = Object.create(null);
-  for (const key of new Set([...Object.keys(declared), ...Object.keys(prev)])) {
+  for (const key of new Set([...Object.keys(declared), ...Object.keys(before)])) {
     const value = Object.hasOwn(declared, key) ? declared[key] : undefined;
-    if (Object.hasOwn(prev, key) && sameConfig(value, prev[key])) continue;
+    if (Object.hasOwn(before, key) && sameConfig(value, before[key])) continue;
     const live = isRecord(current) ? current[key] : undefined;
     if (
       (key === 'tracks' || key === 'inner') &&
@@ -128,7 +130,7 @@ function configPatch(next: unknown, prev: unknown, current?: unknown): unknown {
     ) {
       // These bags can carry independently written strategy options.
       const edited: Record<string, unknown> = Object.assign(Object.create(null), live);
-      const changes = configPatch(value, isRecord(prev[key]) ? prev[key] : {}, live);
+      const changes = configPatch(value, isRecord(before[key]) ? before[key] : {}, live);
       if (isRecord(changes)) {
         for (const [field, entry] of Object.entries(changes)) {
           if (entry === undefined) delete edited[field];

@@ -63,6 +63,14 @@ section below.
   for cell targeting, and clear drag previews on teardown. Content sizing
   tracks changes to pane chrome.
 
+- Container hosts reproject a stationary pointer after a view change, publish
+  immutable scroll offsets, and expose grid cell displacement priority.
+- Grid previews account for departing groups and refresh when displacement
+  priorities or ancestor locks change. CSS flow keeps dormant strategy commands
+  and arrival hooks inactive.
+- Seam resizes use live layout inputs and respect placement owners and locks
+  installed when their transaction begins.
+
 - Split-drop previews use the geometry of the configured incoming wrapper.
 
 - The `dnd` trace logs each drop refusal (`checkAccept …: REJECT`) once per
@@ -75,6 +83,11 @@ section below.
 - Sending focus or hide events directly to a registered node's machines now keeps the Store's focused pane and active tab in sync.
 
 - Directional keyboard moves ask controlled order owners to commit.
+  Move plans report the landing index after pins and become inert if the
+  destination they previewed changes. Repeated keys wait for published order.
+- Moving a node settles a pending transit state before releasing it and emits
+  only accepted Store transit transitions.
+- The first declaration of grid tracks preserves live widths on axes it omits.
 - Fast drop previews receive the hidden child slots used by regular layout.
 - Keyboard navigation uses the layout's collapsed state. Full-sized empty
   panes stay reachable when a grid keeps their shared tracks open. Custom
@@ -86,6 +99,8 @@ section below.
   that will disappear.
 - Workspace seams track visible overflow, and keyboard focus stays aligned
   with scrolled panes, nested frames, and open shadow roots.
+- View geometry measures subpixel boxes and projects CSS-collapsed axes at
+  zero extent.
 - Overflow-origin corrections apply immediately inside smooth scrollers.
   Retained JSX panels reattach when their parent returns through the Store.
 - Published focus geometry follows nested scrolling, resize, client insets,

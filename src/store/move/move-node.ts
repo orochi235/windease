@@ -8,9 +8,7 @@ import {
   isDescendantOf,
   replaceContainer,
   replaceMembership,
-  replaceNode,
   requireNode,
-  runStoreCallback,
   type StoreCore,
 } from '../core.js';
 import {
@@ -22,6 +20,7 @@ import {
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { reorderInParent } from './reorder.js';
 import { fallback, settle, showArrival } from './settle.js';
+import { advanceTransit } from './transit.js';
 
 export function moveNode(
   c: StoreCore,
@@ -85,17 +84,9 @@ function moveOne(
   }
   const events = c.store.events;
 
-  // Transit: idle → releasing
   const transit = node.membership.transit;
-  const transitPrev = transit.state;
-  runStoreCallback(c, () => transit.send('beginRelease'));
-  replaceNode(c, id);
-  events.emit('node.transitioned', {
-    id,
-    machine: 'transit',
-    from: transitPrev,
-    to: transit.state,
-  });
+  if (transit.state !== 'idle') advanceTransit(c, id, transit, 'settle');
+  advanceTransit(c, id, transit, 'beginRelease');
 
   const sourceOrder = c.nodes.get(fromParentId)?.container?.childOrder ?? fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
@@ -120,15 +111,7 @@ function moveOne(
   });
   c.publisher.joinStructuralChanges([id, fromParentId, newParentId]);
 
-  // Transit: releasing → claiming
-  runStoreCallback(c, () => transit.send('beginClaim'));
-  replaceNode(c, id);
-  events.emit('node.transitioned', {
-    id,
-    machine: 'transit',
-    from: 'releasing',
-    to: 'claiming',
-  });
+  advanceTransit(c, id, transit, 'beginClaim');
 
   const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
   if (!(arrival && 'cell' in arrival)) releaseCell(c, id);
@@ -138,16 +121,7 @@ function moveOne(
   events.emit('node.moved', { id, fromParentId, toParentId: newParentId, fromIndex, toIndex });
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
 
-  // Transit: claiming → idle
-  runStoreCallback(c, () => transit.send('settle'));
-  replaceNode(c, id);
-  c.publisher.markDirty(id, { machine: 'transit', bypass: true });
-  events.emit('node.transitioned', {
-    id,
-    machine: 'transit',
-    from: 'claiming',
-    to: transit.state,
-  });
+  advanceTransit(c, id, transit, 'settle');
 
   fallback(c, fromParentId, id, sourceOrder, 'moved');
   settle(c, {
