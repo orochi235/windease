@@ -119,10 +119,11 @@ export function shownChildren(
   const container = parent.container;
   if (!container || parent.hints?.render === 'flow') return undefined;
   const host = focusHost(store, parent.id);
-  const strategy: LayoutStrategy<unknown, string, unknown> | undefined =
-    host?.registry.get(container.strategyId) ??
-    fallbackStrategies.get(container.strategyId) ??
-    (usesStackStrategy(store, parent) ? stackStrategy : undefined);
+  const strategy: LayoutStrategy<unknown, string, unknown> | undefined = host
+    ? host.registry.get(container.strategyId)
+    : (fallbackStrategies.get(container.strategyId) ??
+      (usesStackStrategy(store, parent) ? stackStrategy : undefined));
+  if (host && !strategy) return new Set();
   const viewport = host?.viewport();
   if (!strategy || (!strategy.shownChildren && !viewport)) return undefined;
   const { departing, order = container.childOrder, published } = projection;
@@ -147,13 +148,13 @@ export function shownChildren(
   const hidden: HiddenItem[] = [];
   let visibleCount = 0;
   const items = projected.flatMap((id, index) => {
-    const child = id === departing ? undefined : read(id);
+    const child = id === departing && projection.removeSlot ? undefined : read(id);
     if (!child || host?.includeChild?.(child) === false) return [];
     const placement = projection.placements?.get(id) ?? child.membership?.placement;
     if (child.lifecycle.state === 'hidden') {
       hidden.push({ id, before: visibleCount, ...(placement ? { placement } : {}) });
     }
-    if (child.lifecycle.state !== 'visible') return [];
+    if (child.lifecycle.state !== 'visible' || id === departing) return [];
     visibleCount++;
     const item = nodeToLayoutItem(
       placement !== child.membership?.placement && placement && child.membership

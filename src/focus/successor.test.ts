@@ -34,6 +34,56 @@ function row(children: string[], options?: ConstructorParameters<typeof Store>[0
 }
 
 describe('focus successor', () => {
+  it('skips a destination whose attached host cannot resolve its strategy', () => {
+    const s = row(['editor']);
+    const grid = id('unrendered');
+    const missing = id('missing');
+    const fallback = id('fallback');
+    s.registerNode(createNode({ id: grid, container: { strategyId: 'grid', config: {} } }));
+    s.registerNode(createNode({ id: missing, parentId: grid, focus: true }));
+    s.registerNode(createNode({ id: fallback, focus: true }));
+    s.showNode(grid);
+    s.showNode(missing);
+    s.showNode(fallback);
+    const host = new ContainerHost(s, grid, new Map());
+    host.setViewport({ w: 300, h: 100 });
+    s.focusNode(id('editor'));
+
+    s.unregisterNode(id('editor'));
+
+    expect(s.focusedIdTruth).toBe(fallback);
+    host.destroy();
+  });
+
+  it('projects the hidden slot before choosing a successor to a hidden pane', () => {
+    const s = row(['primary', 'secondary']);
+    const root = id('z');
+    const primary = id('primary');
+    const secondary = id('secondary');
+    const strategy: LayoutStrategy = {
+      name: 'hidden-slot',
+      layout: ({ hidden }) => ({
+        placements: new Map([
+          [
+            hidden?.some(({ id }) => id === primary) ? secondary : primary,
+            { x: 0, y: 0, z: 0, w: 100, h: 100 },
+          ],
+        ]),
+        affordances: [],
+      }),
+    };
+    s.setStrategy(root, strategy.name);
+    const host = new ContainerHost(s, root, new Map([[strategy.name, strategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    s.focusNode(primary);
+
+    s.hideNode(primary);
+
+    expect([...host.layout().placements.keys()]).toEqual([secondary]);
+    expect(s.focusedIdTruth).toBe(secondary);
+    host.destroy();
+  });
+
   it('keeps focus on the survivor shown in the slot of a dissolving split', () => {
     const s = row(['elsewhere']);
     const root = id('z');
