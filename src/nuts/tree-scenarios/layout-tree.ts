@@ -6,7 +6,7 @@ import { shelfStrategy } from '../../layout/shelf.js';
 import { skylineStrategy } from '../../layout/skyline.js';
 import { stackStrategy } from '../../layout/stack.js';
 import { stripStrategy } from '../../layout/strip/index.js';
-import { runStrategyForContainer } from '../../layout-node-adapter.js';
+import { projectContainerChildren } from '../../layout-node-adapter.js';
 import type { LayoutResult, LayoutStrategy, Rect, Size } from '../../layout-types.js';
 import { asNodeId, type NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
@@ -42,8 +42,8 @@ export interface ContainerPass {
 /**
  * Lays out every container under `rootId` the way `NodeRenderer` mounts them:
  * each container runs its strategy at the extent its parent gave it. Children
- * a strategy withheld (a background tab) get no pass. Absolute rects are in
- * root coordinates.
+ * a strategy withheld (a background tab) get no pass, and native flow layout
+ * is left to the host. Absolute rects are in root coordinates.
  */
 export function layoutTree(
   store: Store,
@@ -54,27 +54,25 @@ export function layoutTree(
   const passes: ContainerPass[] = [];
   const rects = new Map<string, Rect>();
   const visit = (id: string, box: Rect) => {
-    const node = store.getNode(asNodeId(id));
+    const nodeId = asNodeId(id);
+    const node = store.getNode(nodeId);
     const container = node?.container;
-    if (!container || node.lifecycle.state !== 'visible') return;
+    if (!container || node.lifecycle.state !== 'visible' || node.hints?.render === 'flow') return;
     const strategy = Object.hasOwn(strategies, container.strategyId)
       ? strategies[container.strategyId]
       : undefined;
     if (!strategy) throw new Error(`layoutTree: no strategy registered as ${container.strategyId}`);
-    const items = container.childOrder
-      .map((cid) => store.getNode(cid))
-      .filter((n) => n?.lifecycle.state === 'visible')
-      .map((n) => ({ id: n!.id }));
+    const { items, hidden } = projectContainerChildren(store, nodeId);
+    const options = (container.config ?? {}) as Record<string, unknown>;
     const state =
-      container.state ??
-      strategy.initialState?.(items, (container.config ?? {}) as Record<string, unknown>);
-    const result = runStrategyForContainer(
-      store,
-      asNodeId(id),
-      { w: box.w, h: box.h },
-      strategy,
+      container.state === undefined ? strategy.initialState?.(items, options) : container.state;
+    const result = strategy.layout({
+      items,
+      container: { w: box.w, h: box.h },
+      options,
       state,
-    );
+      ...(hidden.length ? { hidden } : {}),
+    }) as LayoutResult<NodeId, unknown>;
     passes.push({ id, box, result });
     for (const [cid, r] of result.placements) {
       const abs = { x: box.x + r.x, y: box.y + r.y, z: r.z, w: r.w, h: r.h };

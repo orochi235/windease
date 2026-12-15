@@ -115,11 +115,11 @@ export interface StripConfig {
   justify?: 'start' | 'center' | 'end' | 'between';
   /**
    * Main-axis quantum, the way tmux and Emacs size panes in character cells.
-   * Each pane's extent rounds to the nearest multiple, never under a floor it
-   * was not stored under, and the rounding remainder goes to the last pane that
-   * does not ask for pixels (else the last pane), so the row fills exactly as
-   * it would unstepped. Seam drags snap to the step nearest the pointer, and a
-   * seam's bounds narrow to whole steps. `gap` and `padding` are not stepped.
+   * Flexible panes first round down within their size limits. Spare whole steps
+   * go one apiece to eligible panes from the start of the row. The last
+   * eligible pane carries the remaining fraction where its limits allow.
+   * Pixel requests and seam drags still snap to the nearest step. Seam bounds
+   * narrow to whole steps. `gap` and `padding` are not stepped.
    */
   step?: number;
   /**

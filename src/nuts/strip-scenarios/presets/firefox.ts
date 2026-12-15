@@ -3,13 +3,16 @@ import { w } from '../helpers.js';
 
 const FIREFOX_TAB_MIN = 76;
 const FIREFOX_TAB_MAX = 225;
+const PINNED_WIDTH = 40;
+const PINNED_COUNT = 3;
+const PINNED_STRIP = 'firefox-pinned';
 const FIREFOX_TAB = { hints: { minSize: w(FIREFOX_TAB_MIN), maxSize: w(FIREFOX_TAB_MAX) } };
 const firefoxTab = (i: number): PresetNode => ({ id: `tab-${i}`, meta: { title: `Tab ${i}` } });
 /** A tab the user pinned, which Firefox draws icon-sized. */
 const firefoxPinned = (i: number): PresetNode => ({
   id: `pinned-${i}`,
-  placement: { size: { w: 40 }, sticky: true, pinned: i - 1 },
-  hints: { minSize: w(40), maxSize: w(40) },
+  kind: 'pinned-tab',
+  hints: { minSize: w(PINNED_WIDTH), maxSize: w(PINNED_WIDTH) },
   meta: { title: `Pinned ${i}` },
 });
 
@@ -32,7 +35,7 @@ const FIREFOX_CSS = `
 .xs-pane__title { display: block; padding: 8px 8px; background: none; border: 0; font-weight: normal; }
 .xs-pane__title::before { content: '◍ '; color: #5b5b66; }
 /* Pinned tabs stay put while the rest scroll under them. */
-[data-node]:has(> .ff-pinned) { background: #f0f0f4; }
+[data-node="${PINNED_STRIP}"] { background: #f0f0f4; }
 .ff-pinned .xs-pane__title { font-size: 0; }
 .ff-pinned .xs-pane__title::before { font-size: 14px; }
 `;
@@ -55,15 +58,31 @@ export const FIREFOX_PRESETS: Preset[] = [
           resizable: false,
           reorder: true,
           touchScroll: 'hold',
+          accepts: { kinds: ['panel'] },
         },
         item: FIREFOX_TAB,
+        children: [
+          {
+            id: PINNED_STRIP,
+            strategy: 'strip',
+            placement: { size: { w: PINNED_WIDTH * PINNED_COUNT }, sticky: true, pinned: 0 },
+            hints: { minSize: w(PINNED_WIDTH * PINNED_COUNT) },
+            lock: { move: true },
+            config: {
+              axis: 'x',
+              fill: true,
+              resizable: false,
+              reorder: true,
+              touchScroll: 'hold',
+              accepts: { kinds: ['pinned-tab'] },
+            },
+          },
+        ],
       },
       data: {
         children: {
-          firefox: [
-            ...[1, 2, 3].map(firefoxPinned),
-            ...Array.from({ length: 97 }, (_, i) => firefoxTab(i + 1)),
-          ],
+          [PINNED_STRIP]: Array.from({ length: PINNED_COUNT }, (_, i) => firefoxPinned(i + 1)),
+          firefox: Array.from({ length: 97 }, (_, i) => firefoxTab(i + 1)),
         },
       },
     },
@@ -87,7 +106,14 @@ export const FIREFOX_PRESETS: Preset[] = [
       mechanics: {
         id: 'firefox-few',
         strategy: 'strip',
-        config: { axis: 'x', fill: true, justify: 'start', resizable: false, reorder: true },
+        config: {
+          axis: 'x',
+          fill: true,
+          justify: 'start',
+          resizable: false,
+          reorder: true,
+          touchScroll: 'hold',
+        },
         item: FIREFOX_TAB,
       },
       data: { children: { 'firefox-few': [1, 2, 3].map(firefoxTab) } },

@@ -1,3 +1,4 @@
+import type { Size } from '../../../layout-types.js';
 import { type Preset, type PresetNode, styled, withReorder } from '../../preset.js';
 import { idMint, type PresetNodeData } from './ids.js';
 
@@ -25,12 +26,26 @@ export interface DockviewLayout {
 /** Dockview's default tab strip height. */
 export const DOCKVIEW_TAB_HEIGHT = 35;
 
+function childShares(children: readonly DockviewGridNode[], extent: number): number[] {
+  const sizes = children.map(({ size }) =>
+    size !== undefined && Number.isFinite(size) && size > 0 ? size : undefined,
+  );
+  const known = sizes.reduce<number>((sum, size) => sum + (size ?? 0), 0);
+  const missing = sizes.filter((size) => size === undefined).length;
+  if (missing === 0) return sizes.map((size) => size! / known);
+  const spare = extent - known;
+  const fallback = spare > 0 ? spare / missing : known > 0 ? known / (sizes.length - missing) : 1;
+  const completed = sizes.map((size) => size ?? fallback);
+  const total = completed.reduce((sum, size) => sum + size, 0);
+  return completed.map((size) => size / total);
+}
+
 /**
  * Translates `api.toJSON()` output into a preset. Branch orientation alternates
  * by depth from `grid.orientation`. A child's `size` is pixels on its parent's
  * axis at the saved `width`/`height`, but Dockview lays its grid out
- * proportionally, rescaling every saved size to the element it restores into,
- * so each becomes `placement.share`: its size over its siblings' total. A
+ * proportionally, so each size becomes a `placement.share`. Children with
+ * missing sizes divide the remaining extent of their saved parent. A
  * group shows a dropped tab; after the active tab closes it shows the most
  * recently used one, which no `fallback` rule names.
  */
@@ -53,14 +68,11 @@ export function fromDockview(
   const walk = (
     node: DockviewGridNode,
     orientation: 'HORIZONTAL' | 'VERTICAL',
-    siblingsTotal: number | undefined,
+    box: Size,
     path: string,
+    fraction?: number,
   ): PresetNode => {
     // A child's orientation is its parent's flipped, so a VERTICAL child sits in a row.
-    const fraction =
-      siblingsTotal !== undefined && siblingsTotal > 0 && typeof node.size === 'number'
-        ? node.size / siblingsTotal
-        : undefined;
     const placement =
       fraction === undefined
         ? undefined
@@ -76,7 +88,7 @@ export function fromDockview(
       }
       const out: PresetNode = {
         id: mint(`group-${node.data.id}`),
-        kind: siblingsTotal === undefined ? 'zone' : 'group',
+        kind: fraction === undefined ? 'zone' : 'group',
         strategy: 'stack',
         autoPrune: true,
         config: {
@@ -88,12 +100,13 @@ export function fromDockview(
       };
       return placement ? { ...out, placement } : out;
     }
-    const total = node.data.reduce((s, c) => s + (c.size ?? 0), 0);
+    const axis = orientation === 'HORIZONTAL' ? 'w' : 'h';
+    const shares = childShares(node.data, box[axis]);
     const out: PresetNode = {
       id: mint(`branch-${path}`),
-      kind: siblingsTotal === undefined ? 'zone' : 'group',
+      kind: fraction === undefined ? 'zone' : 'group',
       strategy: 'strip',
-      ...(siblingsTotal !== undefined ? { autoPrune: true } : {}),
+      ...(fraction !== undefined ? { autoPrune: true } : {}),
       // A tab dropped on a group's edge splits it into a group of its own, as in Golden Layout.
       config: {
         axis: orientation === 'HORIZONTAL' ? 'x' : 'y',
@@ -107,14 +120,24 @@ export function fromDockview(
           },
         },
       },
-      children: node.data.map((c, i) => walk(c, flip(orientation), total, `${path}.${i}`)),
+      children: node.data.map((child, i) => {
+        const share = shares[i]!;
+        return walk(
+          child,
+          flip(orientation),
+          { ...box, [axis]: box[axis] * share },
+          `${path}.${i}`,
+          share,
+        );
+      }),
     };
     return placement ? { ...out, placement } : out;
   };
-  const mechanics = walk(layout.grid.root, layout.grid.orientation, undefined, '0');
+  const viewport = { w: layout.grid.width, h: layout.grid.height };
+  const mechanics = walk(layout.grid.root, layout.grid.orientation, viewport, '0');
   return {
     ...meta,
-    viewport: { w: layout.grid.width, h: layout.grid.height },
+    viewport,
     mechanics,
     data: { nodes, ...(initialFocus !== undefined ? { initialFocus } : {}) },
   };

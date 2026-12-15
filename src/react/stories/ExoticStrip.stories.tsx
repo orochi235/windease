@@ -50,7 +50,9 @@ function Pane({ node }: { node: Node }) {
   }
   return (
     <div className={className} data-testid={testId}>
-      <header className="xs-pane__title">{titleOf(node)}</header>
+      <header className="xs-pane__title" data-windease-handle>
+        {titleOf(node)}
+      </header>
     </div>
   );
 }
@@ -65,6 +67,7 @@ const chrome: ChromeMap = {
     />
   ),
   panel: Pane,
+  'pinned-tab': Pane,
 };
 
 /** Panes a seam hid under `overshoot: 'hide'`. The handle each one leaves in the row shows it again. */

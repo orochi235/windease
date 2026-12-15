@@ -62,7 +62,7 @@ export const VSCODE_PRESETS: Preset[] = [
             config: { axis: 'y', resizeMode: 'neighbor', overshoot: 'hide' },
             hints: { minSize: w(220) },
             children: [
-              { id: 'vs-editor', hints: { minSize: h(70) } },
+              { id: 'vs-editor', hints: { minSize: h(70) }, lock: { hide: true } },
               {
                 id: 'vs-panel',
                 placement: { size: { h: 250 } },
