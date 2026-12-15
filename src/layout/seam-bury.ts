@@ -1,5 +1,5 @@
 import type { Affordance, AffordanceBury, AffordanceReveal } from '../layout-types.js';
-import type { NodeId } from '../node.js';
+import type { NodeHints, NodeId } from '../node.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { trace } from '../trace.js';
 
@@ -126,6 +126,15 @@ export type SeamCapture = ReadonlyMap<NodeId, { size?: unknown; share?: unknown 
 /** The placement keys a seam writes. */
 const SIZE_KEYS = ['size', 'share'] as const;
 
+function isRootSize(value: unknown): value is NonNullable<NodeHints['size']> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (!('w' in value) || value.w === undefined || typeof value.w === 'number') &&
+    (!('h' in value) || value.h === undefined || typeof value.h === 'number')
+  );
+}
+
 /**
  * Record the sizes of every pane in the row a seam resizes, before the gesture
  * writes any. {@link commitBury} restores them when it hides a pane, so the row
@@ -160,8 +169,8 @@ export function captureSeam(store: Store, affordance: Affordance): SeamCapture {
 
 /**
  * Carry out an armed bury on `victimId`, in one transaction. A bury whose
- * `action` is `'hide'` puts every size `before` recorded back, then hides the
- * victim; `showNode` later returns it at the size it had when the gesture
+ * `action` is `'hide'` hides the victim, then puts the sizes `before` recorded
+ * back; `showNode` later returns it at the size it had when the gesture
  * began. Otherwise the victim is unregistered, as `destroyBlockedBy` allowed.
  *
  * With `written`, restore exactly the panes the host resized or handed to a
@@ -193,7 +202,7 @@ export function commitBury(
   }
   const victim = store.getNodeTruth(victimId);
   if (victim?.lifecycle.state !== 'visible' || store.isLocked(victimId, 'hide')) return;
-  const hints = new Map<NodeId, unknown>();
+  const hints = new Map<NodeId, NodeHints['size']>();
   const placements = new Map<NodeId, Record<string, unknown>>();
   const holds = new Map<NodeId, Record<string, unknown>>();
   for (const [id, was] of before ?? []) {
@@ -202,7 +211,9 @@ export function commitBury(
     const node = store.getNodeTruth(id);
     if (!node || node.membership?.parentId !== victim.membership?.parentId) continue;
     if (!node.membership) {
-      if (JSON.stringify(node.hints?.size) !== JSON.stringify(was.size)) hints.set(id, was.size);
+      if (was.size === undefined || isRootSize(was.size)) {
+        if (JSON.stringify(node.hints?.size) !== JSON.stringify(was.size)) hints.set(id, was.size);
+      }
       continue;
     }
     if (onlyHeld) {
@@ -217,15 +228,43 @@ export function commitBury(
     }
     if (Object.keys(patch).length > 0) placements.set(id, patch);
   }
-  for (const id of [...hints.keys(), ...placements.keys()]) {
-    if (store.isLocked(id, 'resize')) return;
-  }
+  const parent = victim.membership?.parentId;
+  const restoreIds = [...hints.keys(), ...placements.keys()];
+  const locked = () => restoreIds.some((id) => store.isLocked(id, 'resize'));
+  if (locked()) return;
   store.transact(() => {
-    for (const [id, size] of hints) store.setHints(id, { size });
-    for (const [id, patch] of placements) write(id, patch);
-    for (const [id, patch] of holds) write(id, patch, { force: true });
+    const live = store.getNodeTruth(victimId);
+    if (
+      live?.lifecycle !== victim.lifecycle ||
+      live.lifecycle.state !== 'visible' ||
+      live.membership?.parentId !== parent ||
+      store.isLocked(victimId, 'hide') ||
+      locked()
+    ) {
+      return;
+    }
+    const identities = new Map(
+      [...restoreIds, ...holds.keys()].map((id) => [id, store.getNodeTruth(id)?.lifecycle]),
+    );
+    const stillHere = (id: NodeId) => {
+      const node = store.getNodeTruth(id);
+      return (
+        node?.lifecycle === identities.get(id) &&
+        node !== undefined &&
+        node.lifecycle.state !== 'destroyed' &&
+        node.membership?.parentId === parent
+      );
+    };
     trace('store', `bury: ${affordance.id} hides ${victimId}`);
     store.hideNode(victimId);
+    // The hide is committed before any placement owner is notified. Its
+    // observers cannot change the permissions of a restoration we've accepted.
+    for (const [id, size] of hints) {
+      if (stillHere(id)) store.setHints(id, { size });
+    }
+    for (const [id, patch] of [...placements, ...holds]) {
+      if (stillHere(id)) write(id, patch, { force: true });
+    }
   }, 'seam-hide');
 }
 
