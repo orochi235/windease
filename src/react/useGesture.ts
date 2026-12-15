@@ -33,7 +33,8 @@ export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureS
         undo: {
           transact: (fn, label) => {
             const undo = latest.current.undo;
-            return undo ? undo.transact(fn, label) : fn();
+            if (undo) return undo.transact(fn, label);
+            fn();
           },
           label: (target) => latest.current.undo?.label(target),
         },

@@ -19,6 +19,7 @@ describe('useGesture', () => {
           commit,
           undo: {
             label: () => 'move pane',
+            // @ts-expect-error Async adapters are forbidden and still guarded for JavaScript.
             transact: async (apply) => {
               await Promise.resolve();
               apply();
@@ -161,7 +162,9 @@ describe('useGesture', () => {
   });
 
   it('wraps the commit in the undo transaction a later render supplies', () => {
-    const transact = vi.fn((fn: () => void) => fn());
+    const transact = vi.fn((fn: () => void): undefined => {
+      fn();
+    });
     const commit = vi.fn();
     const { result, rerender } = renderHook((o: GestureOptions<string>) => useGesture(o), {
       initialProps: options({ commit }),

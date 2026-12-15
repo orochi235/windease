@@ -1,4 +1,5 @@
 import { runSynchronous } from './errors.js';
+import type { SynchronousCallback } from './store/core.js';
 import { trace } from './trace.js';
 
 /** How a gesture ended: its armed target was carried out, or it was not.
@@ -21,7 +22,7 @@ export interface GestureOptions<T> {
    *  target leaves the commit to be one already, through the store call it
    *  makes, whose own label then stands. */
   undo?: {
-    transact: (fn: () => void, label?: string) => void;
+    transact: SynchronousCallback<undefined, [fn: () => void, label?: string]>;
     label: (target: T) => string | undefined;
   };
   /** What a screen reader hears while `target` is armed. */
