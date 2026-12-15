@@ -38,6 +38,40 @@ describe('strip overflowMode', () => {
   });
 
   describe('scroll', () => {
+    it.each([
+      ['x', 'left'],
+      ['y', 'top'],
+    ] as const)('reports leading overflow from a negative gap on %s', (axis, edge) => {
+      const dimension = axis === 'x' ? 'w' : 'h';
+      const items = [24, 100].map((size, index) => ({
+        id: `pane-${index}`,
+        placement: { size: { [dimension]: size } },
+      }));
+      const result = run(items, { axis, gap: -32, overflowMode: 'scroll' });
+      expect(result.overflow).toEqual({ w: 0, h: 0, [edge]: 8 });
+    });
+
+    it.each([
+      [60, 80, 40],
+      [0, 150, 50],
+    ])(
+      'excludes toolbar defaults for shares beside a %i px fixed extent',
+      (fixed, defaultItemSize, shareWidth) => {
+        const shares = [0, 1].map((i) => ({
+          id: `share-${i}`,
+          placement: { share: fixed ? 1 : 0.5 },
+        }));
+        const result = stripStrategy.layout({
+          items: fixed ? [{ id: 'fixed', placement: { size: { w: fixed } } }, shares[0]!] : shares,
+          container: { w: 100, h: 100 },
+          state: undefined,
+          options: { overflowMode: 'scroll', fill: false, defaultItemSize },
+        });
+        expect(result.placements.get('share-0')?.w).toBe(shareWidth);
+        expect(result.overflow).toBeUndefined();
+      },
+    );
+
     it('lays out at the intrinsic extent instead of compressing', () => {
       const r = run(asking(200), { axis: 'y', overflowMode: 'scroll' });
       expect(heights(r)).toEqual([200, 200, 200]);
@@ -92,6 +126,21 @@ describe('strip overflowMode', () => {
   });
 
   describe('unplaced', () => {
+    it('admits panes that fit within the floating-point pixel tolerance', () => {
+      const result = stripStrategy.layout({
+        items: [10.3, 20.6].map((w, index) => ({
+          id: `pane-${index}`,
+          placement: { size: { w } },
+        })),
+        container: { w: 30.9, h: 50 },
+        state: undefined,
+        options: { overflowMode: 'unplaced' },
+      });
+      expect(result.placements.size).toBe(2);
+      expect(result.unplaced).toBeUndefined();
+      expect(result.overflow).toBeUndefined();
+    });
+
     it('drops the panes that do not fit rather than shrinking any of them', () => {
       const r = run(asking(150), { axis: 'y', overflowMode: 'unplaced' });
       expect(heights(r)).toEqual([150, 150]);

@@ -48,6 +48,17 @@ const PACKERS: [string, LayoutStrategy<void, string>][] = [
   ['skyline', skylineStrategy],
 ];
 
+it('retains the rotation channel map when pocketing has no placements', () => {
+  for (const items of [[], [sized('oversized', 400, 500)]]) {
+    const options = { rotate: true, overflowMode: 'unplaced' };
+    const direct = run(shelfStrategy, items, options);
+    const pocketed = run(shelfStrategy, items, { ...options, pocket: POCKET });
+    expect(direct.channels).toEqual(new Map());
+    expect(pocketed.channels).toEqual(direct.channels);
+    expect(pocketed.placements.size).toBe(0);
+  }
+});
+
 describe.each(PACKERS)('%s — pocket', (_name, strategy) => {
   const bigs = [sized('a', 150, 100), sized('b', 140, 100)];
   const smalls = [sized('s1', 20, 20), sized('s2', 20, 20), sized('s3', 30, 30)];
