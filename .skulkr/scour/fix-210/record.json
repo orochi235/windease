@@ -1,0 +1,371 @@
+{
+ "run": 210,
+ "areas": [
+  {
+   "area": "dnd_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 24,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4e2bbca8a8ef5f62b12fd305e34857f673a24179",
+     "defects": [
+      {
+       "id": "D151",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/prospective.ts"
+       ]
+      },
+      {
+       "id": "D146",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/prospective.ts"
+       ]
+      },
+      {
+       "id": "D152",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/prospective.ts"
+       ]
+      },
+      {
+       "id": "D153",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/prospective.ts"
+       ]
+      },
+      {
+       "id": "D159",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/prospective.ts"
+       ]
+      },
+      {
+       "id": "D160",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/prospective.ts"
+       ]
+      },
+      {
+       "id": "D161",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D140",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D145",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D148",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D158",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/engine.ts"
+       ]
+      },
+      {
+       "id": "D137",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D154",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D156",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D157",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D162",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/accept/check.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D151",
+       "verdict": "fixed",
+       "line": "[D151] (scour): fixed 049a82d7b6 (guided)",
+       "sha": "049a82d7b6"
+      },
+      {
+       "id": "D146",
+       "verdict": "fixed",
+       "line": "[D146] (scour): fixed 049a82d7b6 (guided)",
+       "sha": "049a82d7b6"
+      },
+      {
+       "id": "D152",
+       "verdict": "fixed",
+       "line": "[D152] (scour): fixed 049a82d7b6 (guided)",
+       "sha": "049a82d7b6"
+      },
+      {
+       "id": "D153",
+       "verdict": "fixed",
+       "line": "[D153] (scour): fixed 049a82d7b6 (guided)",
+       "sha": "049a82d7b6"
+      },
+      {
+       "id": "D159",
+       "verdict": "fixed",
+       "line": "[D159] (scour): fixed 049a82d7b6 (guided)",
+       "sha": "049a82d7b6"
+      },
+      {
+       "id": "D160",
+       "verdict": "fixed",
+       "line": "[D160] (scour): fixed 049a82d7b6 (guided)",
+       "sha": "049a82d7b6"
+      },
+      {
+       "id": "D161",
+       "verdict": "fixed",
+       "line": "[D161] (scour): fixed 049a82d7b6 (guided)",
+       "sha": "049a82d7b6"
+      },
+      {
+       "id": "D140",
+       "verdict": "fixed",
+       "line": "[D140] (scour): fixed 049a82d7b6 (guided)",
+       "sha": "049a82d7b6"
+      },
+      {
+       "id": "D145",
+       "verdict": "fixed",
+       "line": "[D145] (scour): fixed 049a82d7b6 (guided)",
+       "sha": "049a82d7b6"
+      },
+      {
+       "id": "D148",
+       "verdict": "fixed",
+       "line": "[D148] (scour): fixed 049a82d7b6 (guided)",
+       "sha": "049a82d7b6"
+      },
+      {
+       "id": "D158",
+       "verdict": "fixed",
+       "line": "[D158] (scour): fixed 049a82d7b6 (guided)",
+       "sha": "049a82d7b6"
+      },
+      {
+       "id": "D137",
+       "verdict": "fixed",
+       "line": "[D137] (scour): fixed d26b929a97 (guided)",
+       "sha": "d26b929a97"
+      },
+      {
+       "id": "D154",
+       "verdict": "fixed",
+       "line": "[D154] (scour): fixed d26b929a97 (guided)",
+       "sha": "d26b929a97"
+      },
+      {
+       "id": "D156",
+       "verdict": "fixed",
+       "line": "[D156] (scour): fixed d26b929a97 (guided)",
+       "sha": "d26b929a97"
+      },
+      {
+       "id": "D157",
+       "verdict": "fixed",
+       "line": "[D157] (scour): fixed 049a82d7b6 (guided)",
+       "sha": "049a82d7b6"
+      },
+      {
+       "id": "D162",
+       "verdict": "fixed",
+       "line": "[D162] (scour): fixed 049a82d7b6 (guided)",
+       "sha": "049a82d7b6"
+      }
+     ],
+     "commits": 4,
+     "branch": "scour210-dnd_1-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 6.830466666666666,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "07c61bf75bf5ed50ebf43106d69b55096c3c615e",
+     "defects": [
+      {
+       "id": "D141",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D155",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D143",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D149",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/drop.ts"
+       ]
+      },
+      {
+       "id": "D144",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/commit/drop.ts"
+       ]
+      },
+      {
+       "id": "D147",
+       "recurrent": false,
+       "files": [
+        "src/drop-departure.ts"
+       ]
+      },
+      {
+       "id": "D138",
+       "recurrent": false,
+       "files": [
+        "src/split-fit.ts"
+       ]
+      },
+      {
+       "id": "D150",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragEngine/targets.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D141",
+       "verdict": "fixed",
+       "line": "[D141] (scour): fixed 2d7bbf1a22 (guided)",
+       "sha": "2d7bbf1a22"
+      },
+      {
+       "id": "D155",
+       "verdict": "fixed",
+       "line": "[D155] (scour): fixed 2d7bbf1a22 (guided)",
+       "sha": "2d7bbf1a22"
+      },
+      {
+       "id": "D143",
+       "verdict": "fixed",
+       "line": "[D143] (scour): fixed a0aedd60c8 (guided)",
+       "sha": "a0aedd60c8"
+      },
+      {
+       "id": "D149",
+       "verdict": "fixed",
+       "line": "[D149] (scour): fixed 2d7bbf1a22 (guided)",
+       "sha": "2d7bbf1a22"
+      },
+      {
+       "id": "D144",
+       "verdict": "fixed",
+       "line": "[D144] (scour): fixed 2d7bbf1a22 (guided)",
+       "sha": "2d7bbf1a22"
+      },
+      {
+       "id": "D147",
+       "verdict": "not fixed",
+       "line": "[D147] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D138",
+       "verdict": "fixed",
+       "line": "[D138] (scour): fixed a0aedd60c8 (guided)",
+       "sha": "a0aedd60c8"
+      },
+      {
+       "id": "D150",
+       "verdict": "fixed",
+       "line": "[D150] (scour): fixed a0aedd60c8 (guided)",
+       "sha": "a0aedd60c8"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour210-dnd_1-b2",
+     "verify": {
+      "ok": true,
+      "files": 15,
+      "testFiles": {
+       "failed": 0,
+       "passed": 176,
+       "total": 176
+      },
+      "tip": "867d6b86ef9f08e594127aad8b5b442d52917893"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 5.584583333333334,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "4e2bbca8a8ef5f62b12fd305e34857f673a24179",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-15T15:10:33.402Z"
+ },
+ "started": "2026-12-15T15:03:43.547Z"
+}
