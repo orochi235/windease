@@ -145,6 +145,20 @@ describe('ContainerHost pointer input', () => {
     expect(seen(h).x).toBe(-1);
   });
 
+  it('captures each position from a reusable pointer input', () => {
+    const { host: h } = host();
+    const point = { x: 40, y: 12 };
+    h.setPointer(point);
+    expect(seen(h)).toMatchObject({ x: 40, y: 12 });
+    point.x = 65;
+    point.y = 18;
+    expect(seen(h)).toMatchObject({ x: 40, y: 12 });
+
+    h.setPointer(point);
+    expect(seen(h)).toMatchObject({ x: 65, y: 18 });
+    h.destroy();
+  });
+
   it('re-runs the layout when it moves', () => {
     const { host: h } = host();
     h.setPointer({ x: 1, y: 1 });

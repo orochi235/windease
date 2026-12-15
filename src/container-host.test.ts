@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { desktopStrategy } from './layout/desktop/index.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
@@ -543,6 +544,31 @@ describe('ContainerHost', () => {
     store.setLock(Z, { arrange: true });
     h.dispatchAffordance({ affordanceId: aff.id, kind: 'drag', payload: { dx: 0, dy: 40 } });
     expect(store.getContainerState(Z)).toBeUndefined();
+    h.destroy();
+  });
+
+  it('ignores a retained Close affordance until its destroyed host reattaches', () => {
+    const store = build();
+    const pane = asNodeId('p1');
+    store.setStrategy(Z, 'desktop');
+    store.updateContainerConfig(Z, { controls: ['close'] });
+    store.patchPlacement(pane, { x: 0, y: 0, size: { w: 160, h: 100 } });
+    const h = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy() as never]]));
+    h.setViewport({ w: 300, h: 240 });
+    const close = h.layout().affordances.find((affordance) => affordance.id === 'desktop:close:p1');
+    expect(close).toBeDefined();
+
+    const requests: string[] = [];
+    store.events.on('node.closeRequested', ({ id }) => requests.push(id));
+    const invoke = () =>
+      h.dispatchAffordance({ affordanceId: close!.id, kind: 'click', payload: {} });
+    h.destroy();
+    invoke();
+    expect(requests).toEqual([]);
+
+    h.attach();
+    invoke();
+    expect(requests).toEqual([pane]);
     h.destroy();
   });
 

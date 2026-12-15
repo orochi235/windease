@@ -67,6 +67,19 @@ describe('ContainerHost content sizing', () => {
     expect(h.layout().placements.get(P2)?.h).toBe(280);
   });
 
+  it('captures each size from a reusable natural measurement', () => {
+    const h = host(build());
+    const size = { w: 200, h: 120 };
+    h.setNaturalSize(P1, size);
+    expect(h.layout().placements.get(P1)?.h).toBe(120);
+    size.h = 140;
+    expect(h.layout().placements.get(P1)?.h).toBe(120);
+
+    h.setNaturalSize(P1, size);
+    expect(h.layout().placements.get(P1)?.h).toBe(140);
+    h.destroy();
+  });
+
   it('ignores a measurement for a pane that never asked', () => {
     const h = host(build());
     h.setNaturalSize(P2, { w: 200, h: 120 });
