@@ -1,10 +1,10 @@
 # store_3: saturation
 
-Repeated blind reviews of the area `store_3` (3 files, 1085 lines) at the frozen commit
+Repeated blind reviews of the area `store_3` (4 files, 1085 lines) at the frozen commit
 `b6cf2238f2`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
+finds something new falls under 20%, the next defect would cost over $0.34, or 40 occasions have run.
 Stopped: D75 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.23. `skulkr scour report store_3` rewrites this file from the ledger.
 
 ## Yield by occasion
@@ -46,7 +46,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       12 |       16.8 |    4.8 |    19.2% |       – |
 | all sources | Chao2     |        27 |       74 |       23.0 |   48.1 |    24.0% |       – |
 
 ## Defects
@@ -140,3 +139,4 @@ Each source's column counts the occasions that found the defect.
 | D83 | A strict split loses the measured width of the slot it replaces                                                                                         | src/store/wrap.ts:386 (splitInto)                                                      |    21 |     2 | medium   |
 | D84 | A clock tick fired during transaction begin can lose an immediate retarget of a turn                                                                    | src/store/turn.ts:27 (turnTo)                                                          |    23 |     1 | low      |
 | D85 | Restoring an unpinned wrapper's slot can move it past a trailing sibling                                                                                | src/store/wrap.ts:627 (restoreWrappedSlot)                                             |    23 |     1 | medium   |
+| D86 | Layout sees live child visibility while the child's publication is held                                                                                 | src/store.ts:270 (getChildren)                                                         |     – |     0 | medium   |

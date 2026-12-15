@@ -4,8 +4,8 @@ Repeated blind reviews of the area `core.containers` (6 files, 1380 lines) at th
 `33b40c8c2f`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Stopped: D54 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.17. `skulkr scour report core.containers` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.34, or 40 occasions have run.
+Stopped: D56 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.20. `skulkr scour report core.containers` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -31,6 +31,8 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  14 | codex  |        5 |   1 |       57 |  23 |  22 |       68.2 |   11.2 |    17.9% | $0.36 |    $0.09 |     2.1 |
 |  15 | codex  |        7 |   3 |       60 |  25 |  21 |       73.9 |   13.9 |    18.8% | $0.43 |    $0.09 |     2.2 |
 |  16 | codex  |        4 |   0 |       60 |  25 |  21 |       74.0 |   14.0 |    18.3% | $0.33 |    $0.10 |     2.0 |
+|  17 | codex  |        3 |   1 |       61 |  26 |  20 |       76.9 |   15.9 |    18.8% | $0.47 |    $0.10 |     2.2 |
+|  18 | codex  |        3 |   1 |       62 |  27 |  20 |       79.2 |   17.2 |    19.3% | $0.39 |    $0.11 |     2.0 |
 
 ## Estimates
 
@@ -39,8 +41,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        8 |        9.2 |    1.2 |    11.7% |       – |
-| all sources | Chao2     |        16 |       60 |       16.0 |   14.0 |    18.3% |       – |
+| codex       | Chao2     |         2 |        5 |        6.5 |    1.5 |    44.4% |       – |
+| all sources | Chao2     |        18 |       62 |       18.0 |   17.2 |    19.3% |       – |
 
 ## Defects
 
@@ -93,7 +95,7 @@ Each source's column counts the occasions that found the defect.
 | D43 | A seam can restore placement into a pane that has since moved to another container                                                                | src/container-host.ts:679 (writePlacement)                                         |     5 |     1 | medium   |
 | D44 | A published empty pane expands again before the layout that removes it is published                                                               | src/collapse.ts:99 (resolveCollapseFor)                                            |     6 |     2 | medium   |
 | D45 | The container config type rejects the value that turns off inherited reordering                                                                   | src/container-config.ts:94 (ContainerConfigKeys)                                   |     6 |     1 | low      |
-| D46 | Strict cell fit can be configured without enabling cell drops                                                                                     | src/container-config.ts:40 (DropConfig)                                            |     6 |     9 | low      |
+| D46 | Strict cell fit can be configured without enabling cell drops                                                                                     | src/container-config.ts:40 (DropConfig)                                            |     6 |    10 | low      |
 | D47 | A zero collapse answer disables drops on the target even when its parent lays it out at full size                                                 | src/collapse.ts:92 (resolveCollapseFor)                                            |     8 |     1 | medium   |
 | D48 | Collapse drag acceptance rejects a grid drop that the grid's cell policy would allow                                                              | src/collapse.ts:145 (collapse)                                                     |     8 |     1 | medium   |
 | D49 | A close request can reach an unregister listener even when a descendant blocks the close cascade                                                  | src/close.ts:24 (requestClose)                                                     |     9 |     1 | medium   |
@@ -103,8 +105,10 @@ Each source's column counts the occasions that found the defect.
 | D53 | Live collapse checks combine the current child list with stale policy inputs, so the collapse answer mixes two generations of state               | src/collapse.ts:89 (resolveLiveCollapse), src/collapse.ts:112 (resolveCollapseFor) |    11 |     1 | medium   |
 | D54 | The projected survivor after an unsplit keeps placement keys that the committed unsplit clears, so the projection and the committed result differ | src/drop-departure.ts:33 (projectDeparture)                                        |    12 |     5 | medium   |
 | D55 | Departure projection ignores automatic coalescence locks while locks are suspended                                                                | src/drop-departure.ts:15 (projectDeparture)                                        |    12 |     4 | low      |
-| D56 | A drop can dissolve its destination container and rewrite a controlled ancestor                                                                   | src/drop-departure.ts:8 (projectDeparture)                                         |    13 |     4 | medium   |
-| D57 | A collapse policy still sees a departing visible child when it reads through the projected reader                                                 | src/collapse.ts:120 (resolveCollapseFor)                                           |    14 |     2 | medium   |
+| D56 | A drop can dissolve its destination container and rewrite a controlled ancestor                                                                   | src/drop-departure.ts:8 (projectDeparture)                                         |    13 |     5 | medium   |
+| D57 | A collapse policy still sees a departing visible child when it reads through the projected reader                                                 | src/collapse.ts:120 (resolveCollapseFor)                                           |    14 |     4 | medium   |
 | D58 | Hover projection scans unrelated source siblings on every canAccept check, so the hot path costs more than O(items.length)                        | src/drop-departure.ts:18 (projectDeparture)                                        |    15 |     1 | medium   |
 | D59 | The ChildSort contract leaves out the exception for pinned children, so a custom sort that follows the contract misorders pinned children         | src/child-sort.ts:10 (ChildSort)                                                   |    15 |     1 | low      |
 | D60 | Strict cell fit accepts a span that gets clipped to the whole destination grid instead of rejecting it                                            | src/container-config.ts:43 (DropConfig.fit)                                        |    15 |     1 | medium   |
+| D61 | Strict cell fit lets an index drop land on a cell that doesn't fit within the same grid                                                           | src/container-config.ts:42 (DropConfig.fit)                                        |    17 |     1 | medium   |
+| D62 | When an unsplit promotes a hidden survivor, its new parent can be left empty while drop admission still treats that parent as open                | src/drop-departure.ts:46 (projectDeparture)                                        |    18 |     1 | medium   |

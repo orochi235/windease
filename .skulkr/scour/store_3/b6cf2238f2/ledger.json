@@ -2,6 +2,7 @@
  "area": "store_3",
  "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
  "files": [
+  "src/store/reads.ts",
   "src/store/store.ts",
   "src/store/turn.ts",
   "src/store/wrap.ts"
@@ -2369,6 +2370,36 @@
      23
     ]
    }
+  },
+  {
+   "id": "D86",
+   "claim": "Layout sees live child visibility while the child's publication is held",
+   "where": "src/store.ts:270 (getChildren)",
+   "severity": "medium",
+   "scenario": "Attach a ContainerHost to a visible root with two visible panes and set lifecycle dwell. Hide one pane and read the host's invalidated layout before its dwell ends. The adapter enumerates getChildren and filters by each live lifecycle, so it drops that pane and reflows the other while getNode still shows the pane as visible. The layout should consume the same published records as the renderer.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/container-host.ts"
+   ],
+   "size": "design",
+   "cause": "the layout selector reads truth while the rest of the host reads published nodes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_2",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D10",
+    "sightings": [],
+    "from": {
+     "area": "core.store",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D19",
+     "sightings": [
+      1
+     ]
+    }
+   }
   }
  ],
  "target": 1600,
@@ -2426,7 +2457,7 @@
   "lines": 1509
  },
  "lines": 1085,
- "reviewAt": "e09129c2a143fac3776ef66d2f7a85e1bb89c039",
+ "reviewAt": "244e6486503afa778932592b1f429cc1f29ff3e7",
  "fixMoves": [
   {
    "run": 71,
@@ -2475,6 +2506,13 @@
    "after": 18,
    "from": "7e0ebad1688fa22b6a06213c5eaf94c501ba7c55",
    "to": "4db0bc8cfce0a6d23997b36963c95a0391845760",
+   "changed": true
+  },
+  {
+   "run": 218,
+   "after": 23,
+   "from": "e09129c2a143fac3776ef66d2f7a85e1bb89c039",
+   "to": "244e6486503afa778932592b1f429cc1f29ff3e7",
    "changed": true
   }
  ],
