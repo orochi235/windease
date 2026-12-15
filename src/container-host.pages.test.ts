@@ -103,6 +103,20 @@ describe('ContainerHost.command', () => {
     h.destroy();
   });
 
+  it('ignores commands and arrivals while CSS flow owns the arrangement', () => {
+    const store = build();
+    const h = host(store);
+    h.command({ type: 'next' });
+    store.setHints(DESK, { render: 'flow' });
+
+    h.command({ type: 'next' });
+    store.moveNode(asNodeId('stray'), DESK);
+
+    expect(page(store)).toBe(1);
+    expect(store.getPlacement(asNodeId('stray')).page).toBe(2);
+    h.destroy();
+  });
+
   it('is refused under lock.arrange', () => {
     const store = build();
     store.setLock(DESK, { arrange: true });

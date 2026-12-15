@@ -102,6 +102,39 @@
    "at": "2026-12-14T23:33:05.211Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.5575469,
+   "minutes": 3.1120666666666668,
+   "at": "2026-12-15T03:57:19.297Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.41623469999999996,
+   "minutes": 2.2570833333333336,
+   "at": "2026-12-15T03:59:36.138Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.32886039999999994,
+   "minutes": 1.75195,
+   "at": "2026-12-15T04:01:21.859Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -140,7 +173,8 @@
    "fix": [
     "src/index.ts",
     "src/pixel-ratio-dom.ts",
-    "src/pixel-ratio.ts"
+    "src/pixel-ratio.ts",
+    "src/pixel-ratio.test.ts"
    ],
    "size": "design",
    "cause": "browser adapter implemented in the core module",
@@ -154,7 +188,10 @@
     5,
     6,
     7,
-    8
+    8,
+    9,
+    10,
+    11
    ],
    "sources": {
     "codex": [
@@ -165,7 +202,10 @@
      5,
      6,
      7,
-     8
+     8,
+     9,
+     10,
+     11
     ]
    }
   },
@@ -650,14 +690,24 @@
    "firstOccasion": 5,
    "sightings": [
     5,
-    7
+    7,
+    9,
+    10,
+    11
    ],
    "sources": {
     "codex": [
      5,
-     7
+     7,
+     9,
+     10,
+     11
     ]
-   }
+   },
+   "fix": [
+    "src/store/container.ts",
+    "src/reconcile.ts"
+   ]
   },
   {
    "id": "D24",
@@ -803,7 +853,8 @@
    "scenario": "A host constructs a split preview with an existing insertion preview as its base, carrying over its cell along with the new split descriptor. This typechecks, and a custom strategy reading the type can expect the cell to be meaningful, but the layout adapter explicitly strips it for split previews. A split variant should reject cell and insertIndex, since it replaces the target's slot and neither field describes that operation.",
    "fix": [
     "src/layout-node-adapter.ts",
-    "src/layout-types.ts"
+    "src/layout-types.ts",
+    "src/react/dnd/useDropPreview.ts"
    ],
    "size": "design",
    "cause": "split and insertion share one permissive input shape",
@@ -811,12 +862,14 @@
    "firstOccasion": 6,
    "sightings": [
     6,
-    8
+    8,
+    9
    ],
    "sources": {
     "codex": [
      6,
-     8
+     8,
+     9
     ]
    }
   },
@@ -874,22 +927,29 @@
    "id": "D33",
    "claim": "A stateful strategy can receive undefined where its type promises state",
    "where": "src/layout-types.ts:524 (LayoutStrategy)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Register a custom LayoutStrategy<{ selected: string }> whose layout reads state.selected and that leaves optional initialState out. Mount an ordinary container for that strategy without state. ContainerHost supplies undefined on its first layout and the strategy throws despite following the layout signature. The host and strategy types should agree on how an unseeded strategy receives its first state.",
    "fix": [
     "src/container-host/compute.ts",
-    "src/container-host/state.ts"
+    "src/container-host/state.ts",
+    "src/layout-node-adapter.ts"
    ],
    "size": "design",
    "cause": "optional initializer paired with required state",
    "confidence": "sure",
    "firstOccasion": 7,
    "sightings": [
-    7
+    7,
+    9,
+    10,
+    11
    ],
    "sources": {
     "codex": [
-     7
+     7,
+     9,
+     10,
+     11
     ]
    }
   },
@@ -936,12 +996,183 @@
      8
     ]
    }
+  },
+  {
+   "id": "D36",
+   "claim": "The first config declaration overwrites track sizes that were resized independently before it",
+   "where": "src/reconcile.ts:117 (configPatch)",
+   "severity": "medium",
+   "scenario": "A binding starts without a config declaration (prev is undefined). A grid resize or a host config update establishes live tracks.cols as [120, 80]. The binding first declares { tracks: { rows: [90] } }. The early return bypasses the nested merge and updateContainerConfig replaces the entire tracks bag, losing the column widths. Starting from an empty declaration object preserves them.",
+   "size": "function",
+   "cause": "absent previous declarations bypass nested patching",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Destroying through the raw lifecycle capability leaves the terminal node registered in the store",
+   "where": "src/node.ts:93 (LifecycleCap)",
+   "severity": "medium",
+   "scenario": "A host follows the documented Machine.send API and sends 'destroy' to the lifecycle of a visible, focused panel. The lifecycle reaches its terminal state, but the lifecycle observer only runs focus succession on 'hidden'. The destroyed panel stays in the store and its parent's child order, can remain the focused ID, and cannot be shown again. The public capability should route the event through store teardown or prevent callers from sending it on a registered node.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/machines/lifecycle.ts",
+    "README.md"
+   ],
+   "size": "design",
+   "cause": "public terminal transition bypasses structural teardown",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Raw transit commands can leave the transit state so that the next move's transition sequence is invalid",
+   "where": "src/node.ts:96 (TransitCap)",
+   "severity": "low",
+   "scenario": "A binding holding a registered child's public transit machine sends 'beginClaim' from idle, a legal command in the published transit table. The next store.moveNode ignores the false return from 'beginRelease' while the machine is claiming. It changes the parent without the releasing transition its observers expect, and reports a releasing-to-claiming event even though the machine made no such transition.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts",
+    "src/machines/transit.ts",
+    "README.md"
+   ],
+   "size": "design",
+   "cause": "public transit writes bypass store ownership of the move",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Applying a keyboard move plan later can move a different node that was registered under the same id",
+   "where": "src/move.ts:123 (applyMove)",
+   "severity": "medium",
+   "scenario": "A host resolves a move to show a destination before committing it. The source panel unmounts and another panel registers with the same explicit ID in the same parent before confirmation. Applying the saved plan moves that replacement because it only rechecks the ID and parent. An analogous replacement of the destination can receive an old transfer. The plan should verify that it still refers to the node instances that were resolved.",
+   "size": "design",
+   "cause": "delayed plans identify node instances only by reusable IDs",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "The NodeKind documentation does not say that kind affects drop acceptance",
+   "where": "src/node.ts:20 (NodeKind)",
+   "severity": "low",
+   "scenario": "A host follows the type comment and omits or changes a panel's kind because it uses custom rendering. A destination configured with the documented accepts: { kinds: ['panel'] } then refuses the drop. The core acceptance path reads kind even though the type comment says the core never interprets it and only React uses it.",
+   "fix": [
+    "src/constructors.ts",
+    "docs/concepts.md"
+   ],
+   "size": "line",
+   "cause": "kind documentation predates kind-based acceptance",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "While publication is throttled, repeated keyboard moves resolve against stale order and can undo each other",
+   "where": "src/move.ts:73 (resolveMove)",
+   "severity": "medium",
+   "scenario": "A throttled horizontal strip publishes [a, b, c]. Moving a right commits [b, a, c] in truth. Before the next publication, a second right key uses the old geometry and still picks b. Both nodes have the same parent as before, so the guard passes, b's truth index is now 0, and the right key moves a left again. Resolution should wait for the published order to catch up or use geometry matching the order it uses to calculate the move.",
+   "size": "function",
+   "cause": "published navigation reconciled against an unchecked truth order",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A keyboard transfer into another parent reports a target slot held by a pinned child, where the pane cannot land",
+   "where": "src/move.ts:113 (resolveMove)",
+   "severity": "medium",
+   "scenario": "The focused pane is in a left zone and navigation to the right selects the right zone's first pane, which is pinned at index 0 → resolution reports a landing at 0, but applying the plan inserts at index 1. A host using the documented split between resolution and application previews the wrong slot.",
+   "size": "function",
+   "cause": "requested index exposed as the resolved destination",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A saved keyboard move plan is applied at its stored index without checking that the order has not changed, so the pane takes a different pane's slot",
+   "where": "src/move.ts:75 (resolveMove), src/move.ts:130 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve a rightward move of A toward B in order [A, B, C], then let the host reorder to [A, C, B] while showing the proposed destination → applyMove moves A into C's newly occupied slot at index 1. It should follow the resolved target or refuse a stale plan before moving.",
+   "size": "design",
+   "cause": "move plan retains an index without the target identity or order revision",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1470,
- "reviewAt": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
+ "reviewAt": "0cc646134186125411884cf312936cfeefe5271e",
  "fixMoves": [
   {
    "run": 24,
@@ -963,6 +1194,13 @@
    "from": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
    "to": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
    "changed": true
+  },
+  {
+   "run": 161,
+   "after": 8,
+   "from": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
+   "to": "1c8424a9ea3cc184c59b3b06d5420556424b5684",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -982,6 +1220,15 @@
    "after": 5,
    "from": "92d5274ac64ef41eb214c8ba7fb8d2c4178b8faf",
    "to": "2569f1d7203af09d6a0d9bfb7d3aecc114f455d4",
+   "changed": true
+  },
+  {
+   "id": "D23",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "1c8424a9ea3cc184c59b3b06d5420556424b5684",
+   "to": "0cc646134186125411884cf312936cfeefe5271e",
    "changed": true
   }
  ]

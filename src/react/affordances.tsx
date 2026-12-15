@@ -96,7 +96,7 @@ export interface AffordanceLayerProps {
   writePlacement?: WritePlacement;
 }
 
-const NO_SCROLL = { x: 0, y: 0 };
+const NO_SCROLL = Object.freeze({ x: 0, y: 0 });
 
 function hitPriority(affordance: Affordance): number {
   if (affordance.kind === 'click') return 2;

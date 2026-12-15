@@ -75,6 +75,23 @@ describe('ContainerHost pointer input', () => {
     off();
   });
 
+  it('reprojects a stationary pointer when the view changes', () => {
+    const { host: h } = host();
+    let scale = 1;
+    const el = Object.assign(new EventTarget(), {
+      offsetWidth: 200,
+      offsetHeight: 100,
+      getBoundingClientRect: () => ({ left: 30, top: 20, width: 200 * scale, height: 100 * scale }),
+    });
+    h.observePointer(el as unknown as Element);
+    el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 110, clientY: 60 }));
+    expect(seen(h)).toMatchObject({ x: 80, y: 40 });
+    scale = 2;
+    h.setView({ x: 0, y: 0, scale });
+    expect(seen(h)).toMatchObject({ x: 40, y: 20 });
+    h.destroy();
+  });
+
   it('updates a stationary pointer when the layout element scrolls', () => {
     const { host: h } = host();
     const el = Object.assign(new EventTarget(), {
