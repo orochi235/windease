@@ -109,6 +109,9 @@ section below.
   proportional shares, and assign step remainders to the pane that stores them.
 - Hiding a pane with a seam restores temporary size holds on resize-locked
   neighbors. Custom hosts can pass the optional hold set to `commitBury`.
+- Drop targets stay active when their parent displays them at full size.
+  Empty panes keep their collapsed extent until their removal publishes.
+- Container config accepts `reorder: false` to override inherited reordering.
 
 - Declarative panels update their drop-policy kind and promote to containers
   on commit. Flow Zones honor pan and fit, and overflowing Zones let their

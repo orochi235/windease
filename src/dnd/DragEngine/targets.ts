@@ -63,13 +63,13 @@ export function hitTargetAt(
   world: DropWorld,
   x: number,
   y: number,
-  shut: (id: NodeId) => boolean,
+  shut: (id: NodeId, bounds: Rect) => boolean,
 ): Hit | null {
   const under: { id: NodeId; depth: number; target: DropTarget }[] = [];
   for (const [id, target] of world.dropTargets) {
     if (!world.store.getNodeTruth(id)) continue;
     const r = target.bounds();
-    if (!r || !contains(r, x, y) || shut(id)) continue;
+    if (!r || !contains(r, x, y) || shut(id, r)) continue;
     under.push({ id, depth: target.depth?.() ?? 0, target });
   }
   if (under.length === 0) return null;

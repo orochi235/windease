@@ -1342,6 +1342,7 @@ they render for each child. A preset zone whose config sets `reorder` or
 `raise` keeps the user's order rather than reverting to JSX order, as if
 `sort={preserveStoreOrder}` were set; a `sort` you pass replaces it.
 
+Set `reorder: false` to opt a container out of reordering enabled by `withReorder`.
 `reorder: 'handle'` starts a drag only from an element inside the child marked
 with the `data-windease-handle` attribute — a grip you draw:
 
@@ -2550,8 +2551,9 @@ is available, navigation uses the store's collapse policy.
 
 When a focused pane leaves, focus succession checks which siblings the
 parent's strategy actually shows. Assigned pages keep focus on the current
-page, and stacks keep it on the shown tab. Custom strategies attached through
-`ContainerHost` can implement the optional, pure `shownChildren` query to
+page, stacks keep it on the shown tab, and grids skip panes they cannot place.
+Custom strategies attached through `ContainerHost` can implement the optional,
+pure `shownChildren` query to
 report eligible children. Return `undefined` when the strategy needs to run
 layout to determine visibility.
 
