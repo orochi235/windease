@@ -131,17 +131,17 @@ export function dispatchStrip({
   const seamAt = (s: number[]) => paneStart(cfg, s, index, usableMain) + (s[index] ?? 0);
   const nominal = (writes: ReadonlyMap<string, number>) =>
     mainSizes(withNominalWrites(placedItems, writes, cfg, axis, usableMain), cfg, axis, usableMain);
+  const nominalAt = (extent: number) => nominal(new Map([[childId, extent]]));
   const seamAfterShrink = (extent: number) =>
-    extent === base ? seamAt(sizes) : seamAt(nominal(new Map([[childId, extent]])));
+    extent === base ? seamAt(sizes) : seamAt(nominalAt(extent));
   // A centered or distributed row only opens slack after its fill panes hit
   // their limits. Find where the seam lands across that change in slope.
-  const shrinking = sizeFor(travel);
   const opensSlack =
     share > 0 &&
     share < 1 &&
     !roomy &&
     travel < 0 &&
-    seamAfterShrink(shrinking) > seamAt(sizes) + shrinking - base + PACK_EPSILON;
+    usableMain - nominalAt(sizeFor(travel)).reduce((sum, size) => sum + size, 0) > PACK_EPSILON;
   const spreads = share > 0 && share < 1 && (roomy || opensSlack);
   const grow =
     spreads && !roomy && travel < 0
