@@ -1208,7 +1208,8 @@ describe('DragEngine — wrap drops', () => {
       asNodeId('z2'),
       at(SQUARE, {
         acceptPolicy({ items }) {
-          items.sort((a, b) => b.id.localeCompare(a.id));
+          const ranked = [...items].sort((a, b) => b.id.localeCompare(a.id));
+          expect(ranked[0]?.id).toBe('p');
           return undefined;
         },
       }),
@@ -1365,7 +1366,7 @@ describe('DragEngine — config.accepts', () => {
 
   it('builds the child list once for max, acceptPolicy and canAccept together', () => {
     const s = acceptsStore({ max: 5 });
-    const seen: (readonly LayoutItem[])[] = [];
+    const seen: AcceptContext['items'][] = [];
     const strategy: LayoutStrategy<unknown, string, unknown> = {
       name: 'probe',
       canAccept: (items) => {
@@ -1389,11 +1390,7 @@ describe('DragEngine — config.accepts', () => {
     expect(e.state()?.hover?.accepted).toBe(true);
     expect(seen.map((items) => items.length)).toEqual([3, 3]);
     const [policyItems, strategyItems] = seen;
-    expect(policyItems).not.toBe(strategyItems);
-    for (const [index, item] of (policyItems ?? []).entries()) {
-      expect(item).toStrictEqual(strategyItems?.[index]);
-      expect(item).not.toBe(strategyItems?.[index]);
-    }
+    expect(policyItems).toBe(strategyItems);
   });
 
   it('builds no child list for false or kinds alone', () => {

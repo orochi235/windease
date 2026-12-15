@@ -324,7 +324,7 @@ export function layoutContentPointIn(
 
 /** The untransformed content extent, excluding padding, borders and scrollbars. */
 export function contentBoxSize(el: Element): { w: number; h: number } {
-  const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+  const style = el.ownerDocument?.defaultView?.getComputedStyle(el);
   const content = (client: number, start = '', end = '') =>
     Math.max(0, client - (pixels(start) || 0) - (pixels(end) || 0));
   return {
