@@ -146,6 +146,18 @@ export function hasHeldTrack(
   return held?.slice(from, from + n).some((size) => size !== undefined) ?? false;
 }
 
+export function gridCellHeld(
+  item: LayoutItem,
+  cell: ReservedCell,
+  heldCols: (number | undefined)[] | undefined,
+  heldRows: (number | undefined)[] | undefined,
+): boolean {
+  return (
+    item.collapse !== undefined &&
+    (hasHeldTrack(heldCols, cell.col, cell.cols) || hasHeldTrack(heldRows, cell.row, cell.rows))
+  );
+}
+
 /** Gaps inside a collapsed span keep their base size when the grid aligns. */
 export function heldSpanGaps(
   items: LayoutItem[],

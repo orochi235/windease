@@ -288,6 +288,29 @@ describe('focus successor', () => {
     ).toBeUndefined();
   });
 
+  it('skips a focusable collapsed grid track when the editor closes', () => {
+    const store = row(['editor', 'sidebar', 'preview'], { collapsePolicy: collapse({ to: 24 }) });
+    const root = id('z');
+    const sidebar = id('sidebar');
+    store.setStrategy(root, 'grid');
+    store.updateContainerConfig(root, { cols: 3 });
+    store.ensureContainer(sidebar, 'strip', {});
+    for (const [col, name] of ['editor', 'sidebar', 'preview'].entries()) {
+      store.patchPlacement(id(name), { cell: { col, row: 0 } });
+    }
+    const host = new ContainerHost(store, root, new Map([['grid', gridStrategy as never]]));
+    host.setViewport({ w: 320, h: 100 });
+    try {
+      expect(host.layout().placements.get(sidebar)).toMatchObject({ w: 24, collapsed: true });
+      store.focusNode(id('editor'));
+      store.unregisterNode(id('editor'));
+
+      expect(store.focusedIdTruth).toBe(id('preview'));
+    } finally {
+      host.destroy();
+    }
+  });
+
   it('skips a collapsed strip rail even when it is large enough to draw', () => {
     const store = row(['editor'], { collapsePolicy: collapse({ to: 24 }) });
     store.registerNode(

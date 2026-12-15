@@ -170,7 +170,6 @@ function prepareRelease(
 ): (() => void) | undefined {
   const release = strategy?.float?.release;
   if (!source || source === destination || !strategy || !release) return undefined;
-  if (opts?.force !== true && store.isLocked(source, 'arrange')) return undefined;
   const sourceNode = store.getNodeTruth(source);
   const strategyId = sourceNode?.container?.strategyId;
   const before = store.getContainerState(source);
@@ -184,17 +183,23 @@ function prepareRelease(
       live.container?.strategyId !== strategyId
     )
       return;
-    if (opts?.force !== true && store.isLocked(source, 'arrange')) return;
     const remaining = store.getContainerState(source);
-    const next =
-      remaining === before
-        ? released === state
-          ? before
-          : released
-        : remaining === undefined
-          ? undefined
-          : release({ id, state: remaining });
-    if (next !== remaining) store.setContainerState(source, next, opts);
+    let next = released === state ? before : released;
+    if (remaining !== before) {
+      if (remaining === undefined) return;
+      try {
+        next = release({ id, state: remaining });
+      } catch (error) {
+        trace(
+          'store',
+          `float release: could not update ${source} after ${id} left`,
+          error instanceof Error ? error.message : error,
+        );
+        return;
+      }
+    }
+    // Removing a departed position is bookkeeping independent of arrange locks.
+    if (next !== remaining) store.setContainerState(source, next, { ...opts, force: true });
   };
 }
 
@@ -305,9 +310,34 @@ export function floatNode(
         ? planned
         : prepare(current);
     store.assertPlacementPatch(id, patch, opts);
-    if (input.size) store.setHints(id, { preferredSize: input.size });
-    if (state !== undefined) store.setContainerState(parentId, state, opts);
-    store.moveNode(id, parentId, undefined, { ...opts, arrivalPlacement: patch });
+    // The current move owns its authorized writes. A lock an observer adds
+    // during the move applies to subsequent operations.
+    const admitted = { ...opts, force: true };
+    const move = {
+      ...admitted,
+      arrivalPlacement: patch,
+      [APPLY_DOCK_METADATA]: () => {
+        const target = store.getNodeTruth(parentId);
+        if (
+          state !== undefined &&
+          target?.lifecycle === current.parent.lifecycle &&
+          target.container?.strategyId === current.parent.container?.strategyId
+        ) {
+          store.setContainerState(parentId, state, admitted);
+        }
+      },
+    };
+    store.moveNode(id, parentId, undefined, move);
+    const landed = store.getNodeTruth(id);
+    if (
+      input.size &&
+      landed?.lifecycle === current.node.lifecycle &&
+      landed.lifecycle.state !== 'destroyed' &&
+      landed.membership?.parentId === parentId &&
+      landed.hints?.preferredSize === current.node.hints?.preferredSize
+    ) {
+      store.setHints(id, { preferredSize: input.size });
+    }
     release?.();
     lastFloat.set(current.parent.lifecycle, {
       strategyId: current.parent.container?.strategyId,

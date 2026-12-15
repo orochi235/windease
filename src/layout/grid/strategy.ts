@@ -1,6 +1,6 @@
 import type { LayoutCell, LayoutResult, LayoutStrategy } from '../../layout-types.js';
 import { withPreviewItem } from '../preview-items.js';
-import { trackAt } from './axis.js';
+import { gridCellHeld, trackAt } from './axis.js';
 import { cellPriority, clampSpan, explicitCell } from './cells.js';
 import type { GridConfig } from './config.js';
 import { fitsCapacity } from './dims.js';
@@ -56,10 +56,20 @@ export const gridStrategy: LayoutStrategy<void, string> = {
   },
   shownChildren({ items, options, container }) {
     const cfg = options as GridConfig;
-    if (cfg.overflowMode === 'unplaced') {
-      return container ? [...gridGeometry(items, container, cfg).cells.keys()] : undefined;
+    if (cfg.overflowMode !== 'unplaced' && !items.some((item) => item.collapse !== undefined)) {
+      return [...resolveTiling(items, cfg, container).cells.keys()];
     }
-    return [...resolveTiling(items, cfg, container).cells.keys()];
+    if (!container) {
+      return cfg.overflowMode === 'unplaced'
+        ? undefined
+        : [...resolveTiling(items, cfg).cells.keys()];
+    }
+    const { cells, heldCols, heldRows } = gridGeometry(items, container, cfg);
+    if (!heldCols && !heldRows) return [...cells.keys()];
+    const byId = new Map(items.map((item) => [item.id, item]));
+    return [...cells]
+      .filter(([id, cell]) => !gridCellHeld(byId.get(id)!, cell, heldCols, heldRows))
+      .map(([id]) => id);
   },
   getDropPreview({ items, container, options, insertIndex, insertId, insertItem, reorder, cell }) {
     const cfg = options as GridConfig;

@@ -722,6 +722,33 @@ describe('Store structural observers', () => {
     expect(changes.of('focus.successor')).toEqual([]);
   });
 
+  it('keeps focus when the successor policy moves the pane out of the group being hidden', () => {
+    const group = zone('group');
+    const destination = zone('destination');
+    const store = new Store({
+      successorPolicy: ({ store, departing }) => {
+        store.moveNode(departing, destination.id);
+        return undefined;
+      },
+    });
+    store.registerNode(group);
+    store.registerNode(destination);
+    store.showNode(group.id);
+    store.showNode(destination.id);
+    panel(store, 'other', destination.id);
+    const child = panel(store, 'child', group.id);
+    store.focusNode(child.id);
+    const events = recordEvents(store, 'focus.successor', 'node.transitioned');
+
+    store.hideNode(group.id);
+
+    expect(store.getNodeTruth(group.id)?.lifecycle.state).toBe('hidden');
+    expect(store.getNodeTruth(child.id)?.membership?.parentId).toBe(destination.id);
+    expect(store.focusedIdTruth).toBe(child.id);
+    expect(events.of('node.transitioned').filter(({ machine }) => machine === 'focus')).toEqual([]);
+    expect(events.of('focus.successor')).toEqual([]);
+  });
+
   it('revalidates a deferred focus raise after a listener reparents the pane', () => {
     const store = new Store();
     const from = zone('from', { raise: 'focus' });
@@ -1023,24 +1050,33 @@ describe('Store structural observers', () => {
     expect(store.focusedIdTruth).toBe(outside.id);
   });
 
-  it('tries the next built-in successor after a blur listener hides the first candidate', () => {
-    const store = new Store();
-    const group = zone('group');
-    store.registerNode(group);
-    const a = panel(store, 'a', group.id);
-    const b = panel(store, 'b', group.id);
-    const c = panel(store, 'c', group.id);
-    store.focusNode(a.id);
-    const events = recordEvents(store, 'focus.successor');
-    store.events.on('node.transitioned', ({ id, machine, to }) => {
-      if (id === a.id && machine === 'focus' && to === 'blurred') store.hideNode(b.id);
-    });
+  it.each(['defer', 'select', 'refuse'] as const)(
+    'handles a successor policy that will %s when a blur listener hides the candidate',
+    (policy) => {
+      const store = new Store({
+        successorPolicy: () =>
+          policy === 'select' ? id('b') : policy === 'refuse' ? null : undefined,
+      });
+      const group = zone('group');
+      store.registerNode(group);
+      const a = panel(store, 'a', group.id);
+      const b = panel(store, 'b', group.id);
+      const c = panel(store, 'c', group.id);
+      store.focusNode(a.id);
+      const events = recordEvents(store, 'focus.successor');
+      store.events.on('node.transitioned', ({ id, machine, to }) => {
+        if (id === a.id && machine === 'focus' && to === 'blurred') store.hideNode(b.id);
+      });
 
-    store.hideNode(a.id);
+      store.hideNode(a.id);
 
-    expect(store.focusedIdTruth).toBe(c.id);
-    expect(events.of('focus.successor')).toEqual([{ from: a.id, to: c.id, reason: 'hidden' }]);
-  });
+      const to = policy === 'refuse' ? null : c.id;
+      expect(store.focusedIdTruth).toBe(to);
+      expect(events.of('focus.successor')).toEqual([
+        { from: a.id, to, reason: 'hidden', ...(policy === 'refuse' ? { refused: true } : {}) },
+      ]);
+    },
+  );
 
   it('excludes an unregistering tab when a nested fallback selects again', () => {
     const store = new Store();

@@ -23,9 +23,12 @@ function isOpenPane(store: Store, geometry: GeometrySource, id: NodeId): boolean
   if (collapsed !== undefined) return !collapsed;
   if (store.getParent(id)?.hints?.render === 'flow') return true;
   const drag = geometry.activeDrag?.();
-  // A host without collapse metadata may still report an open rect.
   const held = resolveCollapse({ store, id, ...(drag ? { drag } : {}) });
-  return held === null || held.extent >= MIN_NAVIGABLE_PX;
+  if (held === null) return true;
+  if (!drag || held.extent < MIN_NAVIGABLE_PX) return false;
+  // A rectangle-only host can report a rail enlarged by an accepting drag.
+  const resting = resolveCollapse({ store, id });
+  return resting !== null && held.extent > resting.extent;
 }
 
 /** An unmeasured ancestor can contain measured panes. A closed box cannot. */
@@ -39,10 +42,12 @@ export function canNavigateWithin(store: Store, geometry: GeometrySource, id: No
 
 /** Navigation needs both a published pane and a still-eligible live node. */
 export function isNavigationFocusable(store: Store, id: NodeId): boolean {
+  if (store.getNode(id)?.lifecycle.state !== 'visible' || !isFocusable(store, id)) return false;
+  const published = store.getAncestors(id);
+  const live = store.getAncestorsTruth(id);
   return (
-    store.getNode(id)?.lifecycle.state === 'visible' &&
-    store.getAncestors(id).every(rendersSubtree) &&
-    isFocusable(store, id)
+    published.length === live.length &&
+    published.every((node, index) => node.id === live[index]?.id && rendersSubtree(node))
   );
 }
 
@@ -50,7 +55,7 @@ export function canNavigateTo(store: Store, geometry: GeometrySource, id: NodeId
   return (
     isNavigationFocusable(store, id) &&
     hasReachableRect(store, geometry, id) &&
-    store.getAncestorsTruth(id).every((node) => canNavigateWithin(store, geometry, node.id))
+    store.getAncestors(id).every((node) => canNavigateWithin(store, geometry, node.id))
   );
 }
 

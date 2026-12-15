@@ -86,6 +86,50 @@ describe('resolveNavigation — consumer policy', () => {
     ]);
   });
 
+  it.each(['unplaced', 'zero width'] as const)(
+    'rejects an override using a moved child’s old rectangle below a %s published tab',
+    (oldTab) => {
+      const editor = id('editor');
+      const tab = id('b');
+      const open = id('c');
+      const { store, geometry } = scene(() => editor, {
+        clock: new FakeClock(),
+        throttle: { notifyMs: 100 },
+      });
+      store.setStrategy(id('z'), 'stack');
+      store.updateContainerConfig(id('z'), { activeId: open });
+      store.ensureContainer(tab, 'strip', {});
+      store.ensureContainer(open, 'strip', {});
+      store.registerNode(createNode({ id: editor, parentId: tab, focus: true }));
+      store.showNode(editor);
+      store.flushNow();
+      const measured: GeometrySource = {
+        rectOf(id) {
+          if (id === editor) return geometry.rectOf(tab);
+          const rect = geometry.rectOf(id);
+          return id === tab && rect && oldTab === 'zero width' ? { ...rect, w: 0 } : rect;
+        },
+        isPlaced: (id) => (id === tab && oldTab === 'unplaced' ? false : undefined),
+      };
+      const candidates: (NodeId | null)[] = [];
+      store.events.on('node.moved', () => {
+        candidates.push(
+          resolveNavigation({ store, from: id('a'), intent: 'right', geometry: measured }),
+        );
+      });
+
+      store.moveNode(editor, open);
+
+      expect(store.getParent(editor)?.id).toBe(tab);
+      expect(store.getParentTruth(editor)?.id).toBe(open);
+      expect(candidates).toEqual([open]);
+      store.flushNow();
+      expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry: measured })).toBe(
+        editor,
+      );
+    },
+  );
+
   it('rejects pending shows in sibling search and policy answers until they publish', () => {
     const { store, geometry } = scene(({ intent }) => (intent === 'right' ? id('b') : undefined), {
       clock: new FakeClock(),

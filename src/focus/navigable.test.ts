@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { type CollapsePolicy, collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
+import { ContainerHost } from '../container-host/index.js';
+import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
@@ -249,12 +251,12 @@ describe('navigableLeaves', () => {
       expect(navigableLeaves(withSide(collapse({ to: 24 })), geometry)).toEqual([id('a')]);
     });
 
-    it('includes a focusable rail once its last child is hidden', () => {
+    it('excludes the rail after its last child is hidden', () => {
       const s = withSide(collapse({ to: 24 }));
       s.registerNode(createNode({ id: id('child'), parentId: id('side'), focus: true }));
       s.showNode(id('child'));
       s.hideNode(id('child'));
-      expect(navigableLeaves(s, stale)).toEqual([id('a'), id('side')]);
+      expect(navigableLeaves(s, stale)).toEqual([id('a')]);
     });
 
     it('includes an empty target opened by the active drag', () => {
@@ -266,8 +268,25 @@ describe('navigableLeaves', () => {
       expect(navigableLeaves(s, geometry)).toEqual([id('a'), id('side')]);
     });
 
-    it('keeps a container collapsed to a rail', () => {
-      expect(navigableLeaves(withSide(collapse({ to: 24 })), stale)).toEqual([id('a'), id('side')]);
+    it('skips a positive-size strip rail with rectangle-only host geometry', () => {
+      const store = withSide(collapse({ to: 24 }));
+      store.patchPlacement(id('a'), { size: { w: 80 } });
+      const host = new ContainerHost(store, id('z'), new Map([['strip', stripStrategy as never]]));
+      host.setViewport({ w: 320, h: 100 });
+      try {
+        const { placements } = host.layout();
+        expect(placements.get(id('side'))).toMatchObject({ w: 24, collapsed: true });
+        const rectOnly = { rectOf: (id: NodeId) => placements.get(id) ?? null };
+        expect(navigableLeaves(store, rectOnly)).toEqual([id('a')]);
+        expect(
+          navigableLeaves(store, {
+            ...rectOnly,
+            isCollapsed: (id) => placements.get(id)?.collapsed,
+          }),
+        ).toEqual([id('a')]);
+      } finally {
+        host.destroy();
+      }
     });
   });
 });

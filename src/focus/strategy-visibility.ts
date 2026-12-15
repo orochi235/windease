@@ -45,6 +45,19 @@ export function registerFocusStrategies(
   };
 }
 
+function focusHost(store: Store, parentId: NodeId): AttachedHost | undefined {
+  const hosts = attached.get(store)?.get(parentId);
+  return hosts && [...hosts].at(-1);
+}
+
+/** The intrinsic measurements used by the attached layout for this container. */
+export function focusNaturalSizes(
+  store: Store,
+  parentId: NodeId,
+): ReadonlyMap<string, Size> | undefined {
+  return focusHost(store, parentId)?.natural();
+}
+
 const fallbackStrategies: StrategyRegistry = new Map([
   [STACK_STRATEGY_ID, stackStrategy as never],
   [SPLIT_STRATEGY_ID, stripStrategy as never],
@@ -68,8 +81,7 @@ export function shownChildren(
 ): ReadonlySet<NodeId> | undefined {
   const container = parent.container;
   if (!container || parent.hints?.render === 'flow') return undefined;
-  const hosts = attached.get(store)?.get(parent.id);
-  const host = hosts && [...hosts].at(-1);
+  const host = focusHost(store, parent.id);
   const strategy: LayoutStrategy<unknown, string, unknown> | undefined =
     host?.registry.get(container.strategyId) ?? fallbackStrategies.get(container.strategyId);
   if (!strategy?.shownChildren) return undefined;

@@ -17,6 +17,7 @@ import {
   stripStrategy,
 } from './index.js';
 import { containerStateFor, dockNode, floatAncestor, floatNode } from './tear.js';
+import { captureTrace } from './test-utils/capture-trace.js';
 
 const floating = floatingStrategy(stripStrategy);
 const desktop = desktopStrategy();
@@ -427,6 +428,33 @@ describe('floatNode', () => {
     expect(s.getContainerState(ROOT)).toBeUndefined();
   });
 
+  it.each(['node.hintsChanged', 'container.stateChanged'] as const)(
+    'finishes a float before the %s lock can affect another move',
+    (event) => {
+      const store = makeStore();
+      const pane = id('a');
+      const seen: Array<NodeId | undefined> = [];
+      store.events.on(event, ({ id: changed }) => {
+        if (event === 'node.hintsChanged' ? changed !== pane : changed !== ROOT) return;
+        seen.push(store.getParentTruth(pane)?.id);
+        store.setLock(ROOT, event === 'node.hintsChanged' ? { arrange: true } : { accept: true });
+      });
+
+      const size = { w: 200, h: 150 };
+      floatNode(store, floating as never, pane, ROOT, { at: { x: 5, y: 10 }, size });
+
+      expect(seen).toEqual([ROOT]);
+      expect(store.getParentTruth(pane)?.id).toBe(ROOT);
+      expect(store.getNodeTruth(pane)?.hints?.preferredSize).toEqual(size);
+      expect(store.getContainerState(ROOT)).toMatchObject({ at: { a: { x: 5, y: 10 } } });
+      expect(() =>
+        floatNode(store, floating as never, id('b'), ROOT, { at: { x: 20, y: 10 } }),
+      ).toThrow(LockedError);
+      expect(store.getParentTruth(id('b'))?.id).toBe(STACK);
+      expect((store.getContainerState(ROOT) as FloatingState).at).not.toHaveProperty('b');
+    },
+  );
+
   it('rechecks a lock written by transaction.begin before changing the floating pane', () => {
     const store = makeStore();
     const pane = id('a');
@@ -584,6 +612,48 @@ describe('dockNode', () => {
     dockNode(s, a, STACK, { from: strategy as never }, { force: true });
     expect(before).toBe(true);
     expect(s.getContainerState(ROOT)).toBe(released);
+  });
+
+  it('clears every departed position from an arrange-locked headless floating parent', () => {
+    const store = makeStore();
+    const tabs = [id('a'), id('b')];
+    for (const tab of tabs) {
+      floatNode(store, floating as never, tab, ROOT, { at: { x: 20, y: 10 } });
+    }
+    store.setLock(ROOT, { arrange: true });
+    for (const tab of tabs) dockNode(store, tab, STACK, { from: floating as never });
+
+    expect((store.getContainerState(ROOT) as FloatingState).at).toEqual({});
+    expect(store.getNodeTruth(STACK)?.container?.childOrder).toEqual(tabs);
+    expect(store.isLocked(ROOT, 'arrange')).toBe(true);
+  });
+
+  it('keeps the committed dock and traces a release that rejects replacement state', () => {
+    const store = makeStore();
+    const pane = id('a');
+    const replacement = { version: 'new' };
+    const strategy = {
+      ...floating,
+      float: {
+        ...floating.float!,
+        release: ({ state }: { state: unknown }) => {
+          if (state === replacement) throw new Error('incompatible replacement');
+          return { at: {}, inner: undefined };
+        },
+      },
+    };
+    floatNode(store, floating as never, pane, ROOT, { at: { x: 20, y: 10 } });
+    store.events.on('node.moved', ({ id }) => {
+      if (id === pane) store.setContainerState(ROOT, replacement);
+    });
+    const capture = captureTrace('store');
+
+    dockNode(store, pane, STACK, { from: strategy as never });
+
+    expect(store.getParentTruth(pane)?.id).toBe(STACK);
+    expect(store.getPlacement(pane)).not.toHaveProperty('floating');
+    expect(store.getContainerState(ROOT)).toBe(replacement);
+    expect(capture.matching(/float release:.*incompatible replacement/)).toHaveLength(1);
   });
 
   it('keeps the parent and placement unchanged when a release throws', () => {
