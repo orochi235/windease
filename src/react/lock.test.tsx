@@ -223,8 +223,10 @@ describe('lock — useDragHandle', () => {
   }
 
   function fakeDown() {
+    const target = render(<div />).container.firstElementChild!;
     return {
-      currentTarget: {},
+      currentTarget: target,
+      target,
       pointerId: 1,
       clientX: 0,
       clientY: 0,
@@ -248,6 +250,7 @@ describe('lock — useDragHandle', () => {
         parentId: asNodeId('z'),
       }),
     );
+    store.showNode(asNodeId('p'));
     const { result } = renderHook(
       () => ({ controller: useDragController(), handlers: useDragHandle(asNodeId('p')) }),
       { wrapper: wrapper(store) },
@@ -275,6 +278,7 @@ describe('lock — useDragHandle', () => {
         parentId: asNodeId('z'),
       }),
     );
+    store.showNode(asNodeId('p'));
     store.setLock(asNodeId('p'), { move: true });
     const { result } = renderHook(
       () => ({ controller: useDragController(), handlers: useDragHandle(asNodeId('p')) }),
