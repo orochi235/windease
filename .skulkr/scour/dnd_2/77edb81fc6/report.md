@@ -1,11 +1,11 @@
 # dnd_2: saturation
 
-Repeated blind reviews of the area `dnd_2` (14 files, 1131 lines) at the frozen commit
+Repeated blind reviews of the area `dnd_2` (15 files, 1131 lines) at the frozen commit
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.24. `skulkr scour report dnd_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.34, or 40 occasions have run.
+Stopped: D70 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.27. `skulkr scour report dnd_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -37,6 +37,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  20 | codex  |        6 |   3 |       55 |  34 |   6 |      146.5 |   91.5 |    29.5% | $0.52 |    $0.19 |     2.9 |
 |  21 | codex  |        8 |   4 |       59 |  36 |   8 |      136.1 |   77.1 |    29.3% | $0.50 |    $0.18 |     3.0 |
 |  22 | codex  |        7 |   1 |       60 |  35 |   9 |      125.0 |   65.0 |    27.3% | $0.52 |    $0.19 |     2.9 |
+|  23 | codex  |       10 |   9 |       69 |  44 |   9 |      171.9 |  102.9 |    32.0% | $0.50 |    $0.17 |     2.6 |
+|  24 | codex  |        9 |   4 |       73 |  43 |  14 |      136.3 |   63.3 |    28.8% | $0.58 |    $0.17 |     3.2 |
+|  25 | codex  |        7 |   0 |       73 |  41 |  12 |      140.2 |   67.2 |    26.3% | $0.54 |    $0.18 |     3.4 |
+|  26 | codex  |        6 |   0 |       73 |  39 |  13 |      129.3 |   56.3 |    24.0% | $0.55 |    $0.18 |     3.0 |
+|  27 | codex  |        8 |   0 |       73 |  38 |  12 |      130.9 |   57.9 |    22.3% | $0.40 |    $0.19 |     2.0 |
 
 ## Estimates
 
@@ -45,7 +50,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        25 |       67 |       22.0 |   54.8 |    25.2% |       – |
+| codex       | Chao2     |         5 |       14 |       15.2 |    1.2 |     4.9% |       – |
+| all sources | Chao2     |        30 |       80 |       27.0 |   51.6 |    21.2% |       – |
 
 ## Defects
 
@@ -53,7 +59,7 @@ Each source's column counts the occasions that found the defect.
 
 | id  | defect                                                                                                                                             | where                                                                 | first | codex | severity |
 |-----|----------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|------:|------:|----------|
-| D1  | Child rectangle measurement runs from a core module                                                                                                | src/dnd/insertionIndex.ts:38 (childRectsForContainer)                 |     1 |    22 | medium   |
+| D1  | Child rectangle measurement runs from a core module                                                                                                | src/dnd/insertionIndex.ts:38 (childRectsForContainer)                 |     1 |    27 | medium   |
 | D2  | A wrapping split can fail after the split has already committed                                                                                    | src/dnd/structuralDrop.ts:65 (dropSplit)                              |     6 |     1 | medium   |
 | D3  | An armed touch hold blocks independent touches from scrolling                                                                                      | src/dnd/touchHold-dom.ts:4 (onTouchMove)                              |     4 |     1 | low      |
 | D4  | Mutating a zero edge-scroll result changes future calls                                                                                            | src/dnd/edgeScroll.ts:20 (ZERO)                                       |     – |     0 | low      |
@@ -120,3 +126,16 @@ Each source's column counts the occasions that found the defect.
 | D65 | A split can commit in a different container while still using the original container's configuration                                               | src/dnd/structuralDrop.ts:110 (dropSplit)                             |    21 |     1 | medium   |
 | D66 | A tiled pane is wrongly refused as a floating dock transfer                                                                                        | src/dnd/DragEngine/tree.ts:94 (sourceFloatStrategy)                   |    21 |     1 | medium   |
 | D67 | In a centered CSS grid, a shorter child's vertical offset makes axis detection read a row as a column, so row drops are treated as column drops    | src/dnd/insertionIndex.ts:74 (axisFromRects)                          |    22 |     1 | medium   |
+| D68 | A split can commit even though the target has changed its acceptance policy since the drop was accepted                                            | src/dnd/structuralDrop.ts:114 (dropSplit)                             |    23 |     4 | medium   |
+| D69 | A stack drop can commit even though the target has changed its acceptance policy since the drop was accepted                                       | src/dnd/structuralDrop.ts:30 (dropStack)                              |    23 |     2 | medium   |
+| D70 | Concurrent drag engines share one refusal-trace history, so one engine's refusals affect another's traces                                          | src/dnd/reject-trace.ts:3 (traceReject)                               |    23 |     5 | low      |
+| D71 | A controlled ancestor's child order can be rewritten without its order callback being invoked                                                      | src/dnd/controlledOrder.ts:33 (controlsDeparture)                     |    23 |     1 | medium   |
+| D72 | When the destination has no pins, hover reports the seam computed before pruning                                                                   | src/dnd/DragEngine/tree.ts:136 (landingPreviewFor)                    |    23 |     4 | medium   |
+| D73 | If transaction.begin moves the tab, a docked stack drop follows it into a different container                                                      | src/dnd/structuralDrop.ts:23 (dropStack)                              |    23 |     3 | medium   |
+| D74 | A registered node that has lost its container capability keeps claiming hover and blocks its enclosing drop target                                 | src/dnd/DragEngine/targets.ts:70 (hitTargetAt)                        |    23 |     1 | medium   |
+| D75 | Split creation uses stale wrapper and inherited settings after transaction.begin                                                                   | src/dnd/structuralDrop.ts:86 (dropSplit)                              |    23 |     4 | medium   |
+| D76 | The midpoint helper accepts bounds for the wrong axis                                                                                              | src/dnd/insertionIndex.ts:17 (insertionIndexByMidpoint)               |    23 |     4 | low      |
+| D77 | A stack whose seam resolver is overridden keeps ceding its hover to the parent                                                                     | src/dnd/DragEngine/targets.ts:17 (mergedTarget)                       |    24 |     3 | medium   |
+| D78 | Structural docking can release the same floating child twice                                                                                       | src/dnd/structuralDrop.ts:34 (dropStack and dropSplit)                |    24 |     2 | medium   |
+| D79 | Controlled order callbacks can assign the same surviving pane to two parents                                                                       | src/dnd/controlledOrder.ts:94 (commitControlled)                      |    24 |     1 | medium   |
+| D80 | A registered descendant stays a drop target after its ancestor is hidden                                                                           | src/dnd/DragEngine/targets.ts:70 (hitTargetAt)                        |    24 |     2 | medium   |
