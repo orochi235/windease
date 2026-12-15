@@ -72,6 +72,11 @@ section below.
 - Sending focus or hide events directly to a registered node's machines now keeps the Store's focused pane and active tab in sync.
 
 - Directional keyboard moves ask controlled order owners to commit.
+  Move plans report the landing index after pins and become inert if the
+  destination they previewed changes. Repeated keys wait for published order.
+- Moving a node settles a pending transit state before releasing it and emits
+  only accepted Store transit transitions.
+- The first declaration of grid tracks preserves live widths on axes it omits.
 - Fast drop previews receive the hidden child slots used by regular layout.
 - Keyboard navigation uses the layout's collapsed state. Full-sized empty
   panes stay reachable when a grid keeps their shared tracks open. Custom

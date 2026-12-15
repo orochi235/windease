@@ -105,6 +105,13 @@ describe('reconcile decisions, with no binding present', () => {
       expect(config(s)).toEqual({ tracks: { cols: [120, 80], rows: [90] } });
     });
 
+    it('keeps a live column resize when rows are first declared', () => {
+      const s = build();
+      s.updateContainerConfig(Z, { tracks: { cols: [120, 80] } });
+      reconcileContainerConfig(s, Z, { tracks: { rows: [90] } }, undefined);
+      expect(config(s)).toEqual({ tracks: { cols: [120, 80], rows: [90] } });
+    });
+
     it('removes only declared axes when the entire tracks declaration is removed', () => {
       const s = build();
       const declaration = { tracks: { rows: [80] } };

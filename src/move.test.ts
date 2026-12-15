@@ -112,13 +112,25 @@ describe('resolveMove — within one parent', () => {
   it('right takes the index of the node it passes', () => {
     const { store, geometry } = row();
     const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry });
-    expect(plan).toEqual({ kind: 'reorder', id: id('b'), parentId: id('z'), at: 2 });
+    expect(plan).toEqual({
+      kind: 'reorder',
+      id: id('b'),
+      parentId: id('z'),
+      at: 2,
+      occupant: id('c'),
+    });
   });
 
   it('left takes the index of the node it passes', () => {
     const { store, geometry } = row();
     const plan = resolveMove({ store, from: id('b'), direction: 'left', geometry });
-    expect(plan).toEqual({ kind: 'reorder', id: id('b'), parentId: id('z'), at: 0 });
+    expect(plan).toEqual({
+      kind: 'reorder',
+      id: id('b'),
+      parentId: id('z'),
+      at: 0,
+      occupant: id('a'),
+    });
   });
 
   it('returns null at the edge rather than wrapping', () => {
@@ -129,7 +141,13 @@ describe('resolveMove — within one parent', () => {
   it('reorders children of an empty-string parent id', () => {
     const { store, geometry } = row('');
     const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry });
-    expect(plan).toEqual({ kind: 'reorder', id: id('b'), parentId: id(''), at: 2 });
+    expect(plan).toEqual({
+      kind: 'reorder',
+      id: id('b'),
+      parentId: id(''),
+      at: 2,
+      occupant: id('c'),
+    });
   });
 
   it('moves past the same pin in either direction', () => {
@@ -169,6 +187,35 @@ describe('resolveMove — within one parent', () => {
     expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
   });
 
+  it('ignores a saved reorder after another child takes the displayed destination', () => {
+    const { store, geometry } = row();
+    const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry })!;
+    expect(plan).toMatchObject({ occupant: id('b'), at: 1 });
+    store.setChildOrder(id('z'), ['a', 'c', 'b'].map(id));
+    applyMove(store, plan);
+    expect(order(store, 'z')).toEqual(['a', 'c', 'b']);
+  });
+
+  it('waits for the published order after a directional move', () => {
+    const { store, geometry } = row('z', new Store({ throttle: { notifyMs: 1000 } }));
+    store.flushNow();
+    const input = { store, from: id('a'), direction: 'right' as const, geometry };
+    applyMove(store, resolveMove(input)!);
+    expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+    expect(store.getNodeTruth(id('z'))?.container?.childOrder).toEqual(['b', 'a', 'c']);
+    expect(resolveMove(input)).toBeNull();
+    store.flushNow();
+    const refreshed = geometryOf({
+      b: { x: 0, y: 0, z: 0, w: 100, h: 100 },
+      a: { x: 100, y: 0, z: 0, w: 100, h: 100 },
+      c: { x: 200, y: 0, z: 0, w: 100, h: 100 },
+    });
+    expect(resolveMove({ ...input, geometry: refreshed })).toMatchObject({
+      at: 2,
+      occupant: id('c'),
+    });
+  });
+
   it('does not propose a reorder that would leave the pane in its slot', () => {
     const { store, geometry } = row();
     store.unregisterNode(id('c'));
@@ -206,7 +253,30 @@ describe('resolveMove — across parents', () => {
       fromParentId: id('z1'),
       parentId: id('z2'),
       at: 0,
+      occupant: id('c'),
     });
+  });
+
+  it('reports the actual insertion slot after a pinned navigation target', () => {
+    const { store, geometry } = twoZones();
+    store.setPinned(id('c'), 0);
+    const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry })!;
+    expect(plan).toMatchObject({ at: 1, occupant: id('c'), anchorAt: 0 });
+    applyMove(store, plan);
+    expect(order(store, 'z2')).toEqual(['c', 'b', 'd']);
+  });
+
+  it('ignores a delayed transfer when its anchor moves or pin routing changes', () => {
+    const { store, geometry } = twoZones();
+    const input = { store, from: id('b'), direction: 'right' as const, geometry };
+    const plan = resolveMove(input)!;
+    store.setChildOrder(id('z2'), ['d', 'c'].map(id));
+    applyMove(store, plan);
+    expect(order(store, 'z2')).toEqual(['d', 'c']);
+    store.setChildOrder(id('z2'), ['c', 'd'].map(id));
+    store.setPinned(id('c'), 0);
+    applyMove(store, plan);
+    expect(order(store, 'z2')).toEqual(['c', 'd']);
   });
 
   it('applying a reparent moves the node between containers', () => {

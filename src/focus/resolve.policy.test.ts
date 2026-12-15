@@ -168,6 +168,12 @@ describe('resolveNavigation — consumer policy', () => {
   it('resolveMove honors the policy without being changed to', () => {
     const { store, geometry } = scene(() => id('c'));
     const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry });
-    expect(plan).toEqual({ kind: 'reorder', id: id('a'), parentId: id('z'), at: 2 });
+    expect(plan).toEqual({
+      kind: 'reorder',
+      id: id('a'),
+      parentId: id('z'),
+      at: 2,
+      occupant: id('c'),
+    });
   });
 });
