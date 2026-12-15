@@ -147,18 +147,20 @@ export function applyPlacements(
   const canStart = () =>
     mayArrange() && uncontrolled.every(validResize) && notices.every(validResize);
   const write = () => {
-    for (const proposal of uncontrolled) {
-      if (!mayArrange()) return;
-      const { id, patch } = proposal;
-      if (s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId || !validResize(proposal))
-        continue;
-      const hold = resizeLocked(id, patch);
+    // Freeze the validated resize decisions before placement observers run.
+    const writes = uncontrolled.map(({ id, patch }) => ({
+      id,
+      patch,
+      hold: resizeLocked(id, patch),
+    }));
+    for (const { id, patch, hold } of writes) {
+      if (s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId) continue;
       const control = s.placementControls.get(id);
       if (control) {
         notices.push({ id, patch, control, hold });
         continue;
       }
-      s.store.patchPlacement(id, patch, hold ? { force: true } : undefined);
+      s.store.patchPlacement(id, patch, { force: true });
       if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
       if (hold) held?.add(id);
     }
