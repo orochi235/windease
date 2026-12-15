@@ -112,7 +112,7 @@ export function PresetShell({
     ...(drop?.cellAt && (dropCfg.cell === true || dropCfg.cell === 'displace')
       ? {
           cellAt: drop.cellAt,
-          requireCell: dropCfg.fit === 'refuse' && (dropCfg.cell === 'displace' ? 'all' : true),
+          requireCell: dropCfg.fit === 'refuse' && 'all',
         }
       : {}),
     ...(drop?.acceptPolicy ? { acceptPolicy: drop.acceptPolicy } : {}),

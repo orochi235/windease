@@ -1,10 +1,9 @@
 import { splitDockingFrom } from '../dnd/DragEngine/tree.js';
-import { projectDeparture } from '../drop-departure.js';
+import { insertionDissolvesTarget, projectDeparture } from '../drop-departure.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
 import { placementOf } from '../layout/placement-of.js';
 import {
   getPublishedChildren,
-  insertionDissolvesTarget,
   previewIncomingPin,
   projectContainerChildren,
   withPreviewNaturalSize,

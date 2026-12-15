@@ -36,8 +36,6 @@ export const STACK_ARRIVAL = Symbol('stackArrival');
 
 /** Apply a prevalidated dock's metadata before the move announces arrival. */
 export const APPLY_DOCK_METADATA = Symbol('applyDockMetadata');
-/** Revalidate a strategy-owned arrival after release observers run. */
-export const CHECK_MOVE_DESTINATION = Symbol('checkMoveDestination');
 
 /** Expand a group into its outer slot before removing its record. */
 export const REPLACE_GROUP_SLOT = Symbol('replaceGroupSlot');
@@ -48,7 +46,6 @@ export type GroupReplacementMoveOptions = MoveOptions & {
 export type WrapperMoveOptions = MoveOptions & {
   [ADMIT_MOVE]?: () => boolean;
   [APPLY_DOCK_METADATA]?: ((id: NodeId) => void) | undefined;
-  [CHECK_MOVE_DESTINATION]?: () => void;
   [FILL_NEW_WRAPPER]?: NodeId;
   [KEEP_REPLACED_SLOT_PARENT]?: ReadonlySet<NodeId>;
   [STACK_ARRIVAL]?: boolean;

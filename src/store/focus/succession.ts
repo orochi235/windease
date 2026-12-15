@@ -1,4 +1,10 @@
-import { chooseSuccessor, isFocusable, isShownSuccessor, isWithin } from '../../focus/successor.js';
+import {
+  chooseSuccessor,
+  isFocusable,
+  isShownInAncestors,
+  isShownSuccessor,
+  isWithin,
+} from '../../focus/successor.js';
 import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import {
@@ -38,7 +44,8 @@ export function succeedFocusLeaving(
   if (
     restorePrevious &&
     c.focusedId === null &&
-    c.nodes.get(focused)?.focus &&
+    isFocusable(c.store, focused) &&
+    isShownInAncestors(c.store, focused) &&
     !isDepartingFocus(c, focused)
   ) {
     c.store.restoreFocus(focused);
@@ -92,7 +99,9 @@ function succeedFocus(
   if (
     reason === 'hidden' &&
     (c.nodes.get(scope)?.lifecycle.state === 'visible' ||
-      (!isWithin(store, from, departure.departing) && isFocusable(store, from)))
+      !isWithin(store, from, departure.departing)) &&
+    isFocusable(store, from) &&
+    isShownInAncestors(store, from)
   ) {
     return true;
   }

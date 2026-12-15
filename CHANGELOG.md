@@ -277,6 +277,14 @@ section below.
 - Packing test helpers isolate inputs, catch skipped or reordered items, and
   compare snapshots of results. Direct resize fixtures validate every patch
   before applying any of them.
+- Floating arrivals preserve edits made during transit. A destination strategy
+  change leaves the pane with its existing size and without stale float keys.
+  Floating wrappers retain the replacement slot and explicit tear size.
+- Collapse policies read the projected child order. Drops preserve controlled
+  ancestors, and strict grid drops require a fitting cell for existing panes.
+- Wraps preserve explicitly selected tabs and discard invalid provisional
+  groups before moving panes. Focus events stay ordered across reentrant
+  transactions, and a rehome can finish if its destination is destroyed.
 - Split docks size a new tab wrapper from the pane's restored docked hints.
 - Floating and docking recheck current container state and use measured items
   when seeding placement. Docking carries a newer explicit resize with the pane.

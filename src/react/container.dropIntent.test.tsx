@@ -5,6 +5,7 @@ import {
   createNode,
   type DragController,
   type DropIntent,
+  gridStrategy,
   type LayoutStrategy,
   type Rect,
   Store,
@@ -67,7 +68,9 @@ function tree({
 }: TreeProps) {
   return (
     <Provider store={store}>
-      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+      <StrategyRegistryProvider
+        strategies={{ strip: stripStrategy as never, grid: gridStrategy as never }}
+      >
         <DragProvider>
           <CaptureController into={capture} />
           <Container
@@ -747,4 +750,32 @@ describe('<Container splitPreview>', () => {
     expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: 'b' });
     expect(preview(container)).toBeNull();
   });
+});
+
+it('refuses a non-fitting strict cell drop on an existing grid child', async () => {
+  const store = makeStore();
+  const source = asNodeId('a');
+  const cell = { col: 0, row: 0 };
+  store.unregisterNode(asNodeId('b'));
+  store.setStrategy(Z, 'grid');
+  store.updateContainerConfig(Z, { cols: 2, rows: 1, drop: { cell: true, fit: 'refuse' } });
+  store.patchPlacement(source, { cell, span: { cols: 2, rows: 1 } });
+  let controller!: DragController;
+  const rendered = render(
+    tree({
+      store,
+      capture: (c) => {
+        controller = c;
+      },
+    }),
+  );
+  stubRects(rendered.container, { a: { x: 0, y: 0, z: 0, w: 200, h: 100 } });
+
+  act(() => {
+    controller.tryBegin(source);
+    controller.updateHoverByPoint(175, 50);
+  });
+  await waitFor(() => expect(controller.state()?.hover).toMatchObject({ accepted: false }));
+  act(() => controller.drop());
+  expect(store.getPlacement(source).cell).toEqual(cell);
 });

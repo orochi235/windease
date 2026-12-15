@@ -192,8 +192,13 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
       if (doomed && isDescendantOf(c, child, id)) unregisterNodeInner(c, child, doomed);
     }
     if (rehome !== undefined && kids.length > 0) {
-      trace('store', `rehome: ${kids.length} children of ${id} → ${rehome}`);
-      c.store.moveNodes(kids, rehome, undefined, opts);
+      const destination = c.nodes.get(rehome);
+      if (destination?.container && destination.lifecycle.state !== 'destroyed') {
+        trace('store', `rehome: ${kids.length} children of ${id} → ${rehome}`);
+        c.store.moveNodes(kids, rehome, undefined, opts);
+      } else {
+        trace('store', `rehome: ${rehome} is no longer available during removal of ${id}`);
+      }
     }
     // Rehoming can empty an `autoPrune` node, which settle has then already removed.
     const live = c.nodes.get(id);
@@ -205,6 +210,13 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
       else coalesceParent(c, wasIn);
     }
   }, 'unregisterNode');
+}
+
+export function discardProvisionalWrapper(store: StoreCore['store'], id: NodeId): void {
+  if (store.getNodeTruth(id)) {
+    const cleanup: BindingRehomeOptions = { force: true, [DEFER_PARENT_COALESCENCE]: () => {} };
+    store.unregisterNode(id, cleanup);
+  }
 }
 
 /** Register a replacement before moving its panes, and remove a rejected provisional wrapper. */

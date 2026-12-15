@@ -80,6 +80,7 @@ export class Store {
       rootIds: [],
       focusedId: null,
       focusNotifications: null,
+      drainingFocusNotifications: null,
       focusDepartures: [],
       coalescing: false,
       subscribers,

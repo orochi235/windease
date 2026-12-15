@@ -166,7 +166,7 @@ describe('float wrapper admission', () => {
   });
 
   it.each(['stack', 'split'] as const)(
-    'projects the %s wrapper with the float extent and without the pane record',
+    'projects the %s wrapper with the float extent and its own size record',
     (kind) => {
       const { store, host } = floatSlot();
       try {
@@ -182,7 +182,7 @@ describe('float wrapper admission', () => {
               (item) =>
                 item.id === onto &&
                 item.hints?.preferredSize?.w === 130 &&
-                readFloatSizeRecord(item.placement ?? {}) === undefined,
+                readFloatSizeRecord(item.placement ?? {})?.record.wrote.w === 130,
             ),
         });
         engine.tryBegin(pane);
@@ -192,7 +192,10 @@ describe('float wrapper admission', () => {
 
         const wrapper = store.getParentTruth(onto);
         expect(wrapper?.hints?.preferredSize).toEqual({ w: 130, h: 110 });
-        expect(readFloatSizeRecord(wrapper?.membership?.placement ?? {})).toBeUndefined();
+        expect(readFloatSizeRecord(wrapper?.membership?.placement ?? {})).toMatchObject({
+          record: { wrote: { w: 130, h: 110 }, prior: null },
+        });
+        expect(readFloatSizeRecord(store.getPlacement(onto))).toBeUndefined();
       } finally {
         host.destroy();
       }

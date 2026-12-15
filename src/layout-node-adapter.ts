@@ -2,7 +2,11 @@ import { type CollapseDrag, resolveCollapse } from './collapse.js';
 import { settleInsertOrder } from './dnd/controlledOrder.js';
 import { orderIndexOfVisibleSeam } from './dnd/seamIndex.js';
 import { splitDropWrap, splitWrapperHints } from './dnd/structuralDrop.js';
-import { projectDeparture } from './drop-departure.js';
+import {
+  type DepartureReplacement,
+  insertionDissolvesTarget,
+  projectDeparture,
+} from './drop-departure.js';
 import { placementOf } from './layout/placement-of.js';
 import { withPreviewItem } from './layout/preview-items.js';
 import { splitPreviewPlacements } from './layout/split-preview.js';
@@ -68,6 +72,7 @@ export function childToLayoutItem(
   natural?: ReadonlyMap<string, Size>,
   departing?: ReadonlySet<NodeId>,
   parentId = child.membership?.parentId,
+  replacement?: DepartureReplacement,
 ): LayoutItem {
   const item = nodeToLayoutItem(child);
   const held = resolveCollapse(
@@ -78,6 +83,7 @@ export function childToLayoutItem(
       ...(drag ? { drag } : {}),
     },
     departing,
+    replacement,
   );
   if (held) item.collapse = held;
   if (item.hints?.sizing) {
@@ -191,34 +197,6 @@ export function projectLayoutChildren(
   return { items, hidden };
 }
 
-/** An insertion is drawn in the target only while that target will survive it. */
-export function insertionDissolvesTarget(
-  store: Store,
-  parentId: NodeId,
-  sourceId: NodeId,
-): boolean {
-  const target = store.getNodeTruth(parentId);
-  if (!target?.membership || !target.container?.autoUnsplit) return false;
-  const [onlyChild] = target.container.childOrder;
-  if (
-    onlyChild === undefined ||
-    onlyChild === sourceId ||
-    target.container.childOrder.length !== 1
-  ) {
-    return false;
-  }
-  if (
-    store.isLocked(parentId, 'destroy') ||
-    store.isLocked(parentId, 'dragOut') ||
-    store.isLocked(target.membership.parentId, 'arrange')
-  ) {
-    return false;
-  }
-  // If the sole incumbent prunes on departure, the source becomes the
-  // destination's only child. The destination then hands it up to its parent.
-  return projectDeparture(store, sourceId, parentId).removed.has(onlyChild);
-}
-
 function splitDissolvesTarget(
   store: Store,
   parentId: NodeId,
@@ -306,6 +284,7 @@ function projectDropChildren(
       natural,
       removed,
       parentId,
+      replacement,
     );
     // The survivor supplies the eventual geometry. The host still renders the
     // current group until the drop is committed.

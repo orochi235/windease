@@ -37,6 +37,28 @@ function seeded(): { s: Store; z: NodeId; a: NodeId; b: NodeId; c: NodeId } {
 const order = (s: Store, parent: NodeId) => s.getContainerView(parent)?.childOrder ?? [];
 
 describe('Store.splitInto', () => {
+  it('discards the provisional split when registration changes the panes’ floors', () => {
+    const { s, z, a, b, c } = seeded();
+    const wrapper = id('split');
+    s.setHints(a, { minSize: { w: 50, h: 0 } });
+    s.setHints(b, { minSize: { w: 50, h: 0 } });
+    s.events.on('node.registered', ({ id }) => {
+      if (id === wrapper) s.setHints(a, { minSize: { w: 100, h: 0 } });
+    });
+
+    expect(() =>
+      s.splitInto(a, b, {
+        id: wrapper,
+        axis: 'x',
+        edge: 'start',
+        strict: { size: { w: 120, h: 100 } },
+      }),
+    ).toThrow(NoSpaceError);
+
+    expect(s.getNodeTruth(wrapper)).toBeUndefined();
+    expect(order(s, z)).toEqual([a, b, c]);
+  });
+
   it('puts a pinned descendant on the requested ending edge', () => {
     const { s, z, a, b } = seeded();
     const group = id('group');
@@ -557,7 +579,7 @@ describe('Store.splitInto', () => {
       });
 
       expect(store.getParentTruth(source)?.id).toBe(wrapper);
-      expect(parents).toEqual([wrapper, wrapper]);
+      expect(new Set(parents)).toEqual(new Set([wrapper]));
     },
   );
 

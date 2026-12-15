@@ -7,7 +7,12 @@ import type { Size } from '../../../layout-types.js';
 import { asNodeId, type NodeId } from '../../../node.js';
 import { placeRespectingPins, projectWrappedOrder } from '../../../pinning.js';
 import { replacementSizingHints } from '../../../split-fit.js';
-import { containerStateFor, floatWrapProjection, hostedLandStrategy } from '../../../tear.js';
+import {
+  applyFloatWrapperRecord,
+  containerStateFor,
+  floatWrapProjection,
+  hostedLandStrategy,
+} from '../../../tear.js';
 import { settleInsertOrder } from '../../controlledOrder.js';
 import { isWithin, orderIndexFor, wraps } from '../tree.js';
 import type { AcceptItem, DropCandidate, DropWorld } from '../types.js';
@@ -66,7 +71,11 @@ export function prospectiveItems(
     const child = lifted ?? store.getNodeTruth(id);
     if (child?.lifecycle.state !== 'visible') continue;
     const item = nodeToLayoutItem(child) as AcceptItem;
-    const held = resolveLiveCollapse({ store, id: child.id, parentId: targetId }, removed);
+    const held = resolveLiveCollapse(
+      { store, id: child.id, parentId: targetId },
+      removed,
+      replacement,
+    );
     if (held) item.collapse = held;
     const parentId = lifted ? id : child.membership?.parentId;
     if (parentId !== undefined && item.hints?.sizing && (id !== draggingId || !drop?.tear)) {
@@ -143,7 +152,7 @@ function projectedWrapItems(
     if (id === onto) {
       const floating = floatWrapProjection(store, onto);
       const measured = floating?.size;
-      if (floating?.recordKey) delete inherited[floating.recordKey];
+      applyFloatWrapperRecord(inherited, floating?.recordKey, floating?.wrapperRecord);
       const baseHints = replacementSizingHints(target);
       const hints = measured ? { ...baseHints, preferredSize: measured } : baseHints;
       const item: AcceptItem = { id: onto, ...(hints ? { hints } : {}) };
@@ -160,6 +169,7 @@ function projectedWrapItems(
     const held = resolveLiveCollapse(
       { store, id: child.id, ...(parentId !== undefined ? { parentId } : {}) },
       departing,
+      replacement,
     );
     if (held) item.collapse = held;
     const parent = lifted ? id : child.membership?.parentId;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { asNodeId, CycleError, LockedError, type NodeId, Store } from './index.js';
+import { type BindingRehomeOptions, DESTROY_BEFORE_REHOME } from './store/options.js';
 import { recordEvents } from './test-utils/record-events.js';
 
 const id = (s: string) => asNodeId(s);
@@ -36,6 +37,24 @@ const snapshot = (s: Store) => ({
 });
 
 describe('unregisterNode with rehome', () => {
+  it('cascades the remaining children when an unregister listener destroys the destination', () => {
+    const s = seeded();
+    s.events.on('node.unregistered', ({ id: removed }) => {
+      if (removed === id('term')) s.getNodeTruth(id('main'))?.lifecycle.send('destroy');
+    });
+
+    const options: BindingRehomeOptions = {
+      rehome: id('main'),
+      [DESTROY_BEFORE_REHOME]: [id('term')],
+    };
+    s.unregisterNode(id('wt'), options);
+
+    expect(s.getNodeTruth(id('main'))?.lifecycle.state).toBe('destroyed');
+    for (const removed of ['term', 'log', 'wt']) {
+      expect(s.getNodeTruth(id(removed))).toBeUndefined();
+    }
+  });
+
   it("moves the zone's children to the target before removing it", () => {
     const s = seeded();
     s.unregisterNode(id('wt'), { rehome: id('main') });

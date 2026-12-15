@@ -27,6 +27,7 @@ export interface StoreCore {
   focusedId: NodeId | null;
   /** Keep reentrant focus notifications in transition order across machines. */
   focusNotifications: (() => void)[] | null;
+  drainingFocusNotifications: (() => void)[] | null;
   /** Subtrees currently being removed, which cannot regain focus. */
   readonly focusDepartures: FocusDeparture[];
   coalescing: boolean;
@@ -216,13 +217,29 @@ export type SynchronousCallback<T, Args extends unknown[] = []> = (
   ...args: Args
 ) => T & (Extract<T, PromiseLike<unknown>> extends never ? unknown : never);
 
+/** Publish queued transitions in the order the machines changed. */
+export function drainFocusNotifications(c: StoreCore, queue: (() => void)[]): void {
+  const prior = c.drainingFocusNotifications;
+  c.drainingFocusNotifications = queue;
+  try {
+    while (queue.length > 0) queue.shift()?.();
+  } finally {
+    c.drainingFocusNotifications = prior;
+  }
+}
+
 /** See `Store.transact`. */
 export function transact(c: StoreCore, fn: () => void, label?: string): void {
   const outermost = c.txnDepth === 0;
   // A transaction started by a focus listener publishes its own transitions
   // before ending, even while an earlier set of focus events is draining.
   const priorFocusNotifications = c.focusNotifications;
-  if (outermost) c.focusNotifications = null;
+  if (outermost) {
+    if (priorFocusNotifications && c.drainingFocusNotifications === priorFocusNotifications) {
+      drainFocusNotifications(c, priorFocusNotifications);
+    }
+    c.focusNotifications = null;
+  }
   c.txnDepth += 1;
   let threw = false;
   try {
