@@ -144,6 +144,28 @@ function descendingFlow(css: CSSStyleDeclaration | undefined, axis: 'x' | 'y'): 
   return naturalReverse !== (isFlex(css) && css.flexDirection.endsWith('-reverse'));
 }
 
+function resolveDirectedIntent(
+  children: readonly { id: string; rect: Rect }[],
+  point: Point,
+  axis: 'x' | 'y',
+  options: { stack?: boolean; split?: boolean },
+  descending: boolean,
+): DropIntent {
+  const extent = axis === 'x' ? 'w' : 'h';
+  const mapped = descending
+    ? children.map(({ id, rect }) => ({
+        id,
+        rect: { ...rect, [axis]: -rect[axis] - rect[extent] },
+      }))
+    : children;
+  return resolveDropIntent(
+    mapped,
+    descending ? { ...point, [axis]: -point[axis] } : point,
+    axis,
+    options,
+  );
+}
+
 /** A wrapped CSS layout inserts within the row or column under the pointer. */
 function flowDropIntent(
   css: CSSStyleDeclaration | undefined,
@@ -152,6 +174,7 @@ function flowDropIntent(
   point: Point,
   axis: 'x' | 'y',
   options: { stack?: boolean; split?: boolean },
+  reflected: boolean,
 ): DropIntent {
   const across = axis === 'x' ? 'y' : 'x';
   const extent = axis === 'x' ? 'h' : 'w';
@@ -210,21 +233,14 @@ function flowDropIntent(
   const finish = track.at(-1)?.child.rect[axis];
   const descending =
     start === finish
-      ? descendingFlow(css, axis)
+      ? descendingFlow(css, axis) !== reflected
       : start !== undefined && finish !== undefined && start > finish;
-  const selected = row.map(({ child }) => child);
-  const mainExtent = axis === 'x' ? 'w' : 'h';
-  const read = descending
-    ? selected.map(({ id, rect }) => ({
-        id,
-        rect: { ...rect, [axis]: -rect[axis] - rect[mainExtent] },
-      }))
-    : selected;
-  const intent = resolveDropIntent(
-    read,
-    descending ? { ...point, [axis]: -point[axis] } : point,
+  const intent = resolveDirectedIntent(
+    row.map(({ child }) => child),
+    point,
     axis,
     options,
+    descending,
   );
   if (intent.kind !== 'insert') return intent;
   return { kind: 'insert', index: row[intent.index]?.index ?? row[row.length - 1]!.index + 1 };
@@ -393,11 +409,12 @@ export function useDropIntentTarget(
           // Flex's main axis stays fixed even when its panes wrap.
           const axis: 'x' | 'y' =
             declaredAxis ?? (isFlow ? flowAxis(rects, css) : strategyId === 'strip' ? 'x' : 'y');
+          const reflected = scale[axis] < 0;
           const mapped = [...filtered];
           // Strip children keep their DOM order through a raise, while layout
           // places them in the new order. Midpoint scanning needs that order.
           if (strategyId === 'strip' && !isFlow) {
-            mapped.sort((a, b) => a.rect[axis] - b.rect[axis]);
+            mapped.sort((a, b) => (a.rect[axis] - b.rect[axis]) * (reflected ? -1 : 1));
           }
           const drawn = mapped.map((r) => r.id);
           const visibleIndex = (seam: number): number => {
@@ -414,8 +431,11 @@ export function useDropIntentTarget(
             ...(splitOnDrop ? { split: true } : {}),
           };
           const intent = isFlow
-            ? flowDropIntent(css, mapped, rects, point, axis, options)
-            : resolveDropIntent(mapped, point, axis, options);
+            ? flowDropIntent(css, mapped, rects, point, axis, options, reflected)
+            : resolveDirectedIntent(mapped, point, axis, options, reflected);
+          if (intent.kind === 'split' && scale[intent.axis] < 0) {
+            return { ...intent, edge: intent.edge === 'start' ? 'end' : 'start' };
+          }
           if (intent.kind !== 'insert') return intent;
           const index = visibleIndex(intent.index);
           return index === intent.index ? intent : { ...intent, index };
