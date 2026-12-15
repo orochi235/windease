@@ -1,6 +1,6 @@
 # react.gesture-binding: saturation
 
-Repeated blind reviews of the area `react.gesture-binding` (8 files, 1280 lines) at the frozen commit
+Repeated blind reviews of the area `react.gesture-binding` (9 files, 1280 lines) at the frozen commit
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion

@@ -1,0 +1,83 @@
+{
+ "run": 209,
+ "areas": [
+  {
+   "area": "react.gesture-binding",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 3,
+   "batches": [
+    {
+     "n": 1,
+     "on": "13aa00dc29b51623b19449b4c83694dfaf01e768",
+     "defects": [
+      {
+       "id": "D127",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D142",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx",
+        "src/workspace.ts"
+       ]
+      },
+      {
+       "id": "D137",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useGeometrySource.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D127",
+       "verdict": "fixed",
+       "line": "[D127] (scour): fixed ff93dab745 (guided)",
+       "sha": "ff93dab745"
+      },
+      {
+       "id": "D142",
+       "verdict": "fixed",
+       "line": "[D142] (scour): fixed ff93dab745 (guided)",
+       "sha": "ff93dab745"
+      },
+      {
+       "id": "D137",
+       "verdict": "fixed",
+       "line": "[D137] (scour): fixed ff93dab745 (guided)",
+       "sha": "ff93dab745"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour209-react.gesture-binding-b1",
+     "verify": {
+      "ok": true,
+      "files": 7,
+      "testFiles": {
+       "failed": 0,
+       "passed": 59,
+       "total": 59
+      },
+      "tip": "4d4312cc6548c7624c0406eba06d8b475a486441"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 13.58025,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "13aa00dc29b51623b19449b4c83694dfaf01e768",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-15T15:00:21.090Z"
+}

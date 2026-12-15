@@ -8,6 +8,7 @@
   "src/react/affordances.tsx",
   "src/react/focus/FocusProvider.tsx",
   "src/react/focus/domFocusAdapter.ts",
+  "src/react/focus/placement-scroll.ts",
   "src/react/focus/useFlowGeometry.ts",
   "src/react/focus/useGeometrySource.ts"
  ],
@@ -3627,7 +3628,7 @@
  "target": 1600,
  "parent": "react",
  "lines": 1280,
- "reviewAt": "12f920bdbb95430ca0d52907400293719003b3a3",
+ "reviewAt": "13aa00dc29b51623b19449b4c83694dfaf01e768",
  "fixMoves": [
   {
    "run": 2,
@@ -3718,6 +3719,13 @@
    "after": 27,
    "from": "5b405059cd601191185cdba5e2dfe98d2d5356d9",
    "to": "106ea16104de301078844ccea80c2cc3325facc9",
+   "changed": true
+  },
+  {
+   "run": 204,
+   "after": 27,
+   "from": "12f920bdbb95430ca0d52907400293719003b3a3",
+   "to": "13aa00dc29b51623b19449b4c83694dfaf01e768",
    "changed": true
   }
  ],
