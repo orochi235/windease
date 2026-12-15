@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, Store } from '../index.js';
@@ -89,6 +89,67 @@ describe('Root', () => {
       store.flushNow();
     });
     expect(view.getByText('second handler')).toBeTruthy();
+  });
+
+  it.each(['kind', 'default', 'function'] as const)(
+    'gives different named handlers in the same %s slot separate hooks',
+    (slot) => {
+      const store = new Store();
+      const id = asNodeId('pane');
+      store.registerNode(createNode({ id, kind: 'panel' }));
+      store.showNode(id);
+      function FirstHandler() {
+        const [label] = useState('first handler');
+        return <span>{label}</span>;
+      }
+      function SecondHandler() {
+        const [label] = useState('second');
+        const [suffix] = useState('handler');
+        return <span>{`${label} ${suffix}`}</span>;
+      }
+      const tree = (handler: typeof FirstHandler) => (
+        <Root
+          store={store}
+          chrome={
+            slot === 'function' ? handler : { [slot === 'kind' ? 'panel' : 'default']: handler }
+          }
+        />
+      );
+      const view = render(tree(FirstHandler));
+      expect(view.getByText('first handler')).toBeTruthy();
+
+      view.rerender(tree(SecondHandler));
+
+      expect(view.getByText('second handler')).toBeTruthy();
+    },
+  );
+
+  it('preserves hook state for a fresh inline handler in the same kind slot', () => {
+    const store = new Store();
+    const id = asNodeId('pane');
+    store.registerNode(createNode({ id, kind: 'panel' }));
+    store.showNode(id);
+    const tree = (label: string) => (
+      <Root
+        store={store}
+        chrome={{
+          panel: () => {
+            const [draft, setDraft] = useState('');
+            return (
+              <input aria-label={label} value={draft} onChange={(e) => setDraft(e.target.value)} />
+            );
+          },
+        }}
+      />
+    );
+    const view = render(tree('Before'));
+    const input = view.getByRole('textbox', { name: 'Before' }) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'draft' } });
+
+    view.rerender(tree('After'));
+
+    expect(view.getByRole('textbox', { name: 'After' })).toBe(input);
+    expect(input.value).toBe('draft');
   });
 
   it('renders a replacement document store on rerender', () => {

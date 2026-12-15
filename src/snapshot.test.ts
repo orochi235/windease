@@ -126,6 +126,56 @@ describe('serialize / deserialize — v4 round-trip', () => {
     expect(JSON.stringify(serialize(deserialize(snapshot)))).toBe(JSON.stringify(snapshot));
   });
 
+  it.each(['demotes', 'removes', 'replaces'])(
+    'finishes loading other roots when a registration listener %s a snapshot parent',
+    (action) => {
+      const target = new Store();
+      const parent = asNodeId('parent');
+      const original = asNodeId('original');
+      const replacement = createNode({
+        id: parent,
+        container: { strategyId: 'strip', config: {} },
+      });
+      target.registerNode(createNode({ id: original }));
+      const snap: SerializedStore = {
+        version: 5,
+        rootIds: [parent, 'other'],
+        focusedId: null,
+        nodes: [
+          {
+            id: parent,
+            lifecycle: 'visible',
+            container: {
+              strategyId: 'strip',
+              config: {},
+              childOrder: ['child'],
+              allowsPinning: true,
+            },
+          },
+          { id: 'child', lifecycle: 'visible', membership: { parentId: parent, placement: {} } },
+          { id: 'other', lifecycle: 'visible' },
+        ],
+      };
+      let handled = false;
+      target.events.on('node.registered', ({ id }) => {
+        if (id !== parent || handled) return;
+        handled = true;
+        if (action === 'demotes') target.removeContainer(parent);
+        else target.unregisterNode(parent);
+        if (action === 'replaces') target.registerNode(replacement);
+      });
+
+      deserialize(target, snap);
+
+      expect(target.getNode(original)).toBeUndefined();
+      expect(target.getNode(asNodeId('child'))).toBeUndefined();
+      expect(target.getNode(asNodeId('other'))?.lifecycle.state).toBe('visible');
+      if (action === 'removes') expect(target.getNode(parent)).toBeUndefined();
+      if (action === 'demotes') expect(target.getNode(parent)?.container).toBeUndefined();
+      if (action === 'replaces') expect(target.getNode(parent)?.container?.childOrder).toEqual([]);
+    },
+  );
+
   it('hydrates child-first records for an admitted extra root in place', () => {
     const root = 'extra';
     const child = 'child';
@@ -1283,6 +1333,35 @@ describe('v4 → v5 split migration', () => {
     expect(stripStrategy.canAccept?.([{ id: 'a' }, { id: 'b' }, { id: 'new' }], options)).toBe(
       false,
     );
+  });
+
+  it('keeps all shown panes when flattening an over-capacity strict legacy split', () => {
+    const snapshot = v4WithSplit();
+    const root = asNodeId('z');
+    const container = snapshot.nodes[0]!.container!;
+    Object.assign(container, { state: undefined });
+    Object.assign(container.config, { recursive: false });
+    container.childOrder.push('hidden');
+    snapshot.nodes.push({
+      id: 'hidden',
+      kind: 'panel',
+      lifecycle: 'hidden',
+      membership: { parentId: root, placement: {} },
+      focus: 'blurred',
+    });
+    const store = deserialize(snapshot);
+    const options = store.getContainerView(root)?.config as Record<string, unknown>;
+    expect(options.maxItems).toBe(3);
+    const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 600, h: 200 });
+    expect([...host.layout().placements.keys()]).toEqual(['a', 'b', 'c']);
+    expect(
+      stripStrategy.canAccept?.(
+        ['a', 'b', 'c', 'new'].map((id) => ({ id })),
+        options,
+      ),
+    ).toBe(false);
+    host.destroy();
   });
 
   it('migrates legacy stacks to full-height vertical strips and keeps native tab stacks', () => {

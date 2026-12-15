@@ -591,6 +591,58 @@ describe('declarative presets', () => {
     await waitFor(() => expect(pane?.style.order).toBe('0'));
   });
 
+  it('lays out a keyed list in its new order after the list commits local state', async () => {
+    const store = new Store();
+    const root = asNodeId('locally-reordered');
+    function LocalPanels() {
+      const [reversed, setReversed] = useState(false);
+      const ids = reversed ? ['b', 'a'] : ['a', 'b'];
+      return (
+        <>
+          <button type="button" onClick={() => setReversed((value) => !value)}>
+            Reverse panels
+          </button>
+          {ids.map((id) => (
+            <Panel key={id} id={asNodeId(id)}>
+              <input aria-label={id} />
+            </Panel>
+          ))}
+        </>
+      );
+    }
+    const view = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Zone
+            id={root}
+            strategyId="strip"
+            config={{ axis: 'x', fill: true }}
+            viewport={{ w: 240, h: 100 }}
+          >
+            <Panel id={asNodeId('left')} />
+            <LocalPanels />
+            <Panel id={asNodeId('right')} />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const order = () => store.getNodeTruth(root)?.container?.childOrder;
+    const leftOf = (id: string) =>
+      view.container.querySelector<HTMLElement>(`[data-placement-box="${id}"]`)?.style.left;
+    expect(order()).toEqual(['left', 'a', 'b', 'right']);
+    const a = view.getByRole('textbox', { name: 'a' }) as HTMLInputElement;
+    a.value = 'draft';
+    const before = [leftOf('left'), leftOf('a'), leftOf('b'), leftOf('right')];
+    expect(new Set(before).size).toBe(4);
+
+    fireEvent.click(view.getByRole('button', { name: 'Reverse panels' }));
+
+    await waitFor(() => expect(order()).toEqual(['left', 'b', 'a', 'right']));
+    expect([leftOf('left'), leftOf('b'), leftOf('a'), leftOf('right')]).toEqual(before);
+    expect(view.getByRole('textbox', { name: 'a' })).toBe(a);
+    expect(a.value).toBe('draft');
+  });
+
   it('keeps a flow-only Zone’s pane mounted when it gains a strategy', () => {
     const store = new Store();
     const tree = (placed: boolean) => (

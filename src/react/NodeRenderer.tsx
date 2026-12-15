@@ -16,7 +16,8 @@ export interface ChromeArgs {
 /**
  * Renders one node's surrounding UI — title bar, borders, whatever the app
  * needs — and decides where `args.children` is mounted inside it. Returning
- * without mounting them hides the whole subtree.
+ * without mounting them hides the whole subtree. Swapping hook-using handlers
+ * within one chrome slot remounts it when their function names differ.
  */
 export type ChromeHandler = (args: ChromeArgs) => ReactNode;
 
@@ -39,13 +40,17 @@ export function resolveChrome(
   chrome: Chrome,
   node: Node,
 ): { key: string; handler: ChromeHandler } | null {
-  if (typeof chrome === 'function') return { key: 'function', handler: chrome };
+  const slot = (key: string, handler: ChromeHandler) => ({
+    key: JSON.stringify([key, handler.name]),
+    handler,
+  });
+  if (typeof chrome === 'function') return slot('function', chrome);
   const kind = node.kind;
   if (kind !== undefined && Object.hasOwn(chrome, kind) && typeof chrome[kind] === 'function') {
-    return { key: `kind:${kind}`, handler: chrome[kind] };
+    return slot(`kind:${kind}`, chrome[kind]);
   }
   return Object.hasOwn(chrome, 'default') && typeof chrome.default === 'function'
-    ? { key: 'kind:default', handler: chrome.default }
+    ? slot('kind:default', chrome.default)
     : null;
 }
 

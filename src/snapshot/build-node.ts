@@ -3,6 +3,7 @@ import { createFocusMachine } from '../machines/focus.js';
 import { createLifecycleMachine } from '../machines/lifecycle.js';
 import { createTransitMachine } from '../machines/transit.js';
 import { asNodeId, type Node } from '../node.js';
+import type { Store } from '../store/index.js';
 import type { SerializedNode } from './types.js';
 
 export function buildNodeFromSerialized(
@@ -57,4 +58,14 @@ export function buildNodeFromSerialized(
     if (Object.keys(resolved).length > 0) node.lock = resolved;
   }
   return node;
+}
+
+/** Registration listeners can remove, replace, or demote a snapshot parent. */
+export function isLiveSnapshotContainer(store: Store, node: Node): boolean {
+  const live = store.getNodeTruth(node.id);
+  return (
+    live?.lifecycle === node.lifecycle &&
+    live.lifecycle.state !== 'destroyed' &&
+    live.container !== undefined
+  );
 }
