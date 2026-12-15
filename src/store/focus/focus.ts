@@ -1,5 +1,6 @@
 import { CapabilityMissingError } from '../../errors.js';
 import { shownChildren } from '../../focus/strategy-visibility.js';
+import { isShownSuccessor, isWithin } from '../../focus/successor.js';
 import { observeTransitions } from '../../fsm.js';
 import type { FocusEvent } from '../../machines/focus.js';
 import type { Node, NodeId } from '../../node.js';
@@ -18,21 +19,23 @@ import {
 import { emitReordered } from '../events.js';
 import type { MutateOptions } from '../options.js';
 import { getPinnedIndex } from '../reads.js';
-import { rememberFocus } from './succession.js';
+import { isDepartingFocus, rememberFocus } from './succession.js';
 
 export function focusNode(c: StoreCore, id: NodeId, departing?: NodeId): void {
   const target = requireNode(c, id);
   if (!target.focus) {
     throw new CapabilityMissingError(id, 'focus', 'focusNode');
   }
-  if (target.focus.state === 'focused' && c.focusedId === id) return;
+  if (isDepartingFocus(c, id) || (target.focus.state === 'focused' && c.focusedId === id)) {
+    return;
+  }
   const raises = pendingRaises(c, id);
   if (raises.length === 0) {
-    focusInner(c, id);
+    focusInner(c, id, departing);
     return;
   }
   c.store.transact(() => {
-    focusInner(c, id);
+    focusInner(c, id, departing);
     for (const [parentId, childId] of raises) {
       if (c.focusedId !== id) break;
       if (c.nodes.get(childId)?.membership?.parentId !== parentId) continue;
@@ -108,11 +111,19 @@ function raiseIn(c: StoreCore, parentId: NodeId, id: NodeId, departing?: NodeId)
   scheduleNotify(c);
 }
 
-function focusInner(c: StoreCore, id: NodeId): void {
+function focusInner(c: StoreCore, id: NodeId, departing?: NodeId): void {
+  if (isDepartingFocus(c, id)) return;
   if (c.focusedId !== null && c.focusedId !== id) {
     c.store.blurAll();
     // A synchronous blur listener may have moved focus itself.
     if (c.focusedId !== null) return;
+  }
+  if (
+    isDepartingFocus(c, id) ||
+    (departing !== undefined &&
+      (isWithin(c.store, id, departing) || !isShownSuccessor(c.store, id, departing)))
+  ) {
+    return;
   }
   // The current record may be a replacement registered during blur.
   const focus = c.nodes.get(id)?.focus;
@@ -125,8 +136,8 @@ function focusInner(c: StoreCore, id: NodeId): void {
 function setFocusedId(c: StoreCore, id: NodeId | null): void {
   if (c.focusedId === id) return;
   c.focusedId = id;
-  if (id !== null) rememberFocus(c, id);
   c.publisher.markGlobalsDirty();
+  if (id !== null) rememberFocus(c, id);
 }
 
 export function blurAll(c: StoreCore): void {
@@ -144,11 +155,15 @@ function transitionFocus(c: StoreCore, focus: NonNullable<Node['focus']>, event:
 /** Reconcile a raw focus transition or a newly registered, already-focused machine. */
 export function adoptFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>): void {
   if (c.focusedId === id) return;
+  if (isDepartingFocus(c, id)) {
+    transitionFocus(c, focus, 'blur');
+    return;
+  }
   const previous = c.focusedId === null ? undefined : c.nodes.get(c.focusedId)?.focus;
   c.focusedId = id;
+  c.publisher.markGlobalsDirty();
   if (previous && previous !== focus) transitionFocus(c, previous, 'blur');
   if (c.focusedId === id) rememberFocus(c, id);
-  c.publisher.markGlobalsDirty();
 }
 
 /** Keep the store's focus index synchronized with both its facade and raw machine sends. */
@@ -161,9 +176,10 @@ export function observeFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['
     const outermost = c.focusNotifications === null;
     c.focusNotifications ??= [];
     const notifications = c.focusNotifications;
+    const reportPending = c.publisher.stageDirty(id, { machine: 'focus' });
     notifications.push(() => {
       c.store.events.emit('node.transitioned', { id, machine: 'focus', from, to });
-      if (c.nodes.get(id)?.focus === focus) c.publisher.markDirty(id, { machine: 'focus' });
+      reportPending();
     });
     try {
       if (to === 'focused') adoptFocus(c, id, focus);

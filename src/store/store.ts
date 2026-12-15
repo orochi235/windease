@@ -75,6 +75,7 @@ export class Store {
       rootIds: [],
       focusedId: null,
       focusNotifications: null,
+      focusDepartures: [],
       coalescing: false,
       subscribers,
       publisher: new Publisher({

@@ -32,6 +32,270 @@ function panel(store: Store, key: string, parentId?: NodeId) {
 }
 
 describe('Store structural observers', () => {
+  it('reports strategy changes before a pending observer changes the strategy again', () => {
+    const store = new Store({ throttle: { notifyMs: 250 } });
+    const root = zone('root');
+    store.registerNode(root);
+    store.setStrategy(root.id, 'strip');
+    store.flushNow();
+    const events = recordEvents(store, 'container.strategyChanged');
+    const stop = store.events.on('throttle.pending', ({ id }) => {
+      if (id === root.id) store.setStrategy(root.id, 'stack');
+    });
+
+    store.setStrategy(root.id, 'grid');
+    stop();
+
+    expect(events.of('container.strategyChanged')).toEqual([
+      { id: root.id, from: 'strip', to: 'grid' },
+      { id: root.id, from: 'grid', to: 'stack' },
+    ]);
+  });
+
+  it('reports promotion before a pending observer removes the new container', () => {
+    const store = new Store({ throttle: { notifyMs: 250 } });
+    const leaf = panel(store, 'leaf');
+    store.flushNow();
+    const changes: string[] = [];
+    store.events.on('container.added', () => changes.push('added'));
+    store.events.on('container.removed', () => changes.push('removed'));
+    const stop = store.events.on('throttle.pending', ({ id }) => {
+      if (id === leaf.id) store.removeContainer(id);
+    });
+
+    store.ensureContainer(leaf.id, 'stack', {});
+    stop();
+
+    expect(changes).toEqual(['added', 'removed']);
+    expect(store.getNodeTruth(leaf.id)?.container).toBeUndefined();
+  });
+
+  it('publishes the pin policy and all cleared pins in a pending listener flush', () => {
+    const store = new Store({ throttle: { notifyMs: 250 } });
+    const root = zone('root');
+    store.registerNode(root);
+    const first = panel(store, 'a', root.id);
+    const second = panel(store, 'b', root.id);
+    store.setPinned(first.id, 0);
+    store.setPinned(second.id, 1);
+    store.flushNow();
+    const snapshot = vi.fn(() => [
+      store.getNode(root.id)?.container?.allowsPinning,
+      store.getNode(first.id)?.membership?.placement.pinned,
+      store.getNode(second.id)?.membership?.placement.pinned,
+    ]);
+    const unsubscribe = store.subscribe(snapshot);
+    const stop = store.events.on('throttle.pending', () => store.flushNow());
+
+    store.setAllowsPinning(root.id, false);
+    stop();
+    unsubscribe();
+
+    expect(snapshot.mock.results.map(({ value }) => value)).toEqual([
+      [false, undefined, undefined],
+    ]);
+  });
+
+  it('publishes focus during a flush from the focus transition observer', () => {
+    const store = new Store({ throttle: { notifyMs: 250 } });
+    const pane = panel(store, 'pane');
+    store.flushNow();
+    const published = vi.fn();
+    store.events.on('node.transitioned', ({ machine, to }) => {
+      if (machine !== 'focus' || to !== 'focused') return;
+      store.flushNow();
+      published(store.focusedId, store.getNode(pane.id)?.focus?.state);
+    });
+
+    store.focusNode(pane.id);
+
+    expect(published).toHaveBeenCalledExactlyOnceWith(pane.id, 'focused');
+  });
+
+  it('does not report a parent pending after a child registration observer publishes it', () => {
+    const store = new Store({ throttle: { notifyMs: 250 } });
+    const root = zone('root');
+    store.registerNode(root);
+    store.flushNow();
+    const pending = new Set<NodeId>();
+    const child = id('child');
+    store.events.on('throttle.pending', ({ id }) => {
+      pending.add(id);
+      if (id === child) store.flushNow();
+    });
+    store.events.on('throttle.published', ({ id }) => pending.delete(id));
+
+    store.registerNode(createNode({ id: child, parentId: root.id }));
+
+    expect(store.getPending(root.id)).toBeNull();
+    expect(pending.size).toBe(0);
+  });
+
+  it.each(['self', 'sibling'])('ignores %s refocus in a departing subtree', (redirect) => {
+    const store = new Store();
+    const root = zone('root');
+    const group = zone('group', {}, root.id);
+    store.registerNode(root);
+    store.showNode(root.id);
+    store.registerNode(group);
+    store.showNode(group.id);
+    const departing = panel(store, 'departing', group.id);
+    const sibling = panel(store, 'sibling', group.id);
+    const survivor = panel(store, 'survivor', root.id);
+    store.focusNode(departing.id);
+    const events = recordEvents(store, 'focus.successor');
+    store.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id !== departing.id || machine !== 'focus' || to !== 'blurred') return;
+      store.focusNode(redirect === 'self' ? departing.id : sibling.id);
+    });
+
+    store.unregisterNode(group.id);
+
+    expect(store.focusedId).toBe(survivor.id);
+    expect(events.of('focus.successor')).toEqual([
+      { from: departing.id, to: survivor.id, reason: 'destroyed' },
+    ]);
+  });
+
+  it.each(['choose the old tab', 'hide the arrival'])(
+    'honors a registration observer who wants to %s',
+    async (action) => {
+      const store = new Store();
+      const root = zone('root', { activeId: 'old', show: 'dropped', fallback: 'next' });
+      store.registerNode(root);
+      const old = panel(store, 'old', root.id);
+      await Promise.resolve();
+      const arrival = createNode({ id: id('arrival'), parentId: root.id });
+      store.events.on('node.registered', ({ id }) => {
+        if (id !== arrival.id) return;
+        if (action === 'choose the old tab') {
+          store.setActiveChild(root.id, old.id);
+        } else {
+          store.showNode(id);
+          store.hideNode(id);
+        }
+      });
+
+      store.registerNode(arrival);
+
+      expect(store.getContainerView(root.id)?.config).toMatchObject({ activeId: old.id });
+    },
+  );
+
+  it('uses source order from before the move begins releasing its nodes', () => {
+    const store = new Store();
+    const source = zone('source');
+    const target = zone('target');
+    store.registerNode(source);
+    store.registerNode(target);
+    const first = panel(store, 'first', source.id);
+    const second = panel(store, 'second', source.id);
+    const moved = recordEvents(store, 'node.moved');
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'moveNodes') store.setChildOrder(source.id, [second.id, first.id]);
+    });
+
+    store.moveNodes([first.id, second.id], target.id);
+
+    expect(store.getContainerView(target.id)?.childOrder).toEqual([second.id, first.id]);
+    expect(moved.of('node.moved').map(({ id, fromIndex }) => [id, fromIndex])).toEqual([
+      [second.id, 0],
+      [first.id, 1],
+    ]);
+  });
+
+  it('updates the pin index before reporting a batch reorder', () => {
+    const store = new Store();
+    const root = zone('root');
+    store.registerNode(root);
+    const first = panel(store, 'first', root.id);
+    panel(store, 'second', root.id);
+    panel(store, 'third', root.id);
+    store.setPinned(first.id, 0);
+    const positions = vi.fn();
+    store.events.on('node.reordered', ({ id, toIndex }) => {
+      positions(id, toIndex, store.getPinnedIndex(id));
+    });
+
+    store.moveNodes([first.id], root.id, 2);
+
+    expect(positions).toHaveBeenCalledExactlyOnceWith(first.id, 2, 2);
+  });
+
+  it('omits a deferred lock event when a removal observer unregisters the node', () => {
+    const store = new Store();
+    const root = zone('root');
+    store.registerNode(root);
+    store.setLock(root.id, { accept: true });
+    const events = recordEvents(store, 'node.lockChanged', 'node.unregistered');
+    store.events.on('container.removed', ({ id }) => store.unregisterNode(id));
+
+    store.removeContainer(root.id);
+
+    expect(events.of('node.unregistered')).toEqual([{ id: root.id }]);
+    expect(events.of('node.lockChanged')).toEqual([]);
+  });
+
+  it('does not apply a successor that a raise begin listener hides', () => {
+    const store = new Store();
+    const root = zone('root', { raise: 'focus' });
+    store.registerNode(root);
+    store.showNode(root.id);
+    const next = panel(store, 'next', root.id);
+    panel(store, 'other', root.id);
+    const departing = panel(store, 'departing', root.id);
+    store.focusNode(departing.id);
+    store.setChildOrder(root.id, [departing.id, next.id, id('other')]);
+    const events = recordEvents(store, 'focus.successor');
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'raise') store.hideNode(next.id);
+    });
+
+    store.hideNode(departing.id);
+
+    expect(store.focusedId).toBeNull();
+    expect(events.of('focus.successor')).toEqual([
+      { from: departing.id, to: null, reason: 'hidden' },
+    ]);
+  });
+
+  it('preserves the newer ancestor focus memory after a pending observer redirects', () => {
+    const store = new Store({ throttle: { notifyMs: 250 } });
+    const root = zone('root');
+    const group = zone('group', {}, root.id);
+    store.registerNode(root);
+    store.registerNode(group);
+    const first = panel(store, 'first', group.id);
+    const next = panel(store, 'next', root.id);
+    store.flushNow();
+    const stop = store.events.on('throttle.pending', ({ id }) => {
+      if (id === group.id) store.focusNode(next.id);
+    });
+
+    store.focusNode(first.id);
+    stop();
+
+    expect(store.focusedIdTruth).toBe(next.id);
+    expect(store.getNodeTruth(root.id)?.container?.lastFocusedId).toBe(next.id);
+  });
+
+  it('can deserialize a snapshot taken during a destroy notification', () => {
+    const store = new Store();
+    const root = zone('root');
+    store.registerNode(root);
+    const child = panel(store, 'child', root.id);
+    const save = vi.fn(() => serialize(store));
+    store.events.on('node.transitioned', ({ id, to }) => {
+      if (id === child.id && to === 'destroyed') save();
+    });
+
+    store.unregisterNode(child.id);
+
+    expect(save).toHaveBeenCalledOnce();
+    const restored = deserialize(save.mock.results[0]!.value);
+    expect(restored.getContainerView(root.id)?.childOrder).toEqual([]);
+  });
+
   describe.each(['stackNodes', 'splitInto'] as const)('%s wrapper', (operation) => {
     function setup() {
       const store = new Store();

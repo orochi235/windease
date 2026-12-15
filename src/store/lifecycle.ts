@@ -106,10 +106,12 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
   if (focus?.state === 'focused') adoptFocus(c, id, focus);
   if (c.nodes.get(id)?.lifecycle !== lifecycle) return;
   c.publisher.markRegistration(id, c.nodes.get(id)?.membership?.parentId);
+  const registered = c.nodes.get(id);
+  if (registered?.lifecycle !== lifecycle) return;
+  if (registered.membership) showArrival(c, registered.membership.parentId, id, 'registered');
   if (c.nodes.get(id)?.lifecycle !== lifecycle) return;
   c.store.events.emit('node.registered', { id });
   trace('store', `register: ${node.id} (kind=${node.kind})`);
-  if (node.membership) showArrival(c, node.membership.parentId, node.id, 'registered');
   scheduleNotify(c);
 }
 
@@ -204,6 +206,15 @@ function assertRehome(
 }
 
 function unregisterNodeInner(c: StoreCore, id: NodeId, node: Node): void {
+  c.focusDepartures.push(id);
+  try {
+    unregisterSubtree(c, id, node);
+  } finally {
+    c.focusDepartures.pop();
+  }
+}
+
+function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
   const parentId = node.membership?.parentId;
   if (parentId !== undefined) {
     const siblings = c.nodes.get(parentId)?.container?.childOrder ?? [];
@@ -247,10 +258,7 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
   const node = c.nodes.get(id);
   if (!node) return;
   const from = node.lifecycle.state;
-  if (from !== 'destroyed' && runStoreCallback(c, () => node.lifecycle.send('destroy'))) {
-    c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to: 'destroyed' });
-  }
-  const membership = c.nodes.get(id)?.membership;
+  const { membership } = node;
   if (membership) {
     const parent = c.nodes.get(membership.parentId);
     if (parent?.container) {
@@ -270,6 +278,9 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
   c.lifecycleSubscriptions.delete(id);
   c.nodes.delete(id);
   if (c.focusedId === id) c.focusedId = null;
+  if (from !== 'destroyed' && runStoreCallback(c, () => node.lifecycle.send('destroy'))) {
+    c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to: 'destroyed' });
+  }
   if (node.focus?.state === 'focused') {
     const focus = node.focus;
     if (runStoreCallback(c, () => focus.send('blur'))) {
