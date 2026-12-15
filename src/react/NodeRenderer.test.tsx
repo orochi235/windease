@@ -55,10 +55,16 @@ describe('Root', () => {
     expect(queryByTestId('zone-waiting-root')).toBeNull();
     expect(queryByTestId('panel-waiting-child')).toBeNull();
 
-    act(() => store.showNode(root));
+    act(() => {
+      store.showNode(root);
+      store.flushNow();
+    });
     expect(queryByTestId('zone-waiting-root')).not.toBeNull();
     expect(queryByTestId('panel-waiting-child')).toBeNull();
-    act(() => store.showNode(child));
+    act(() => {
+      store.showNode(child);
+      store.flushNow();
+    });
     expect(queryByTestId('panel-waiting-child')).not.toBeNull();
   });
 

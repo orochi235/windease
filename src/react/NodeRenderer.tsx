@@ -105,7 +105,7 @@ export interface RootProps {
 }
 
 /**
- * Mounts a `Provider` for `store` and renders every parentless node through
+ * Mounts a `Provider` for `store` and renders its visible roots through
  * `chrome`. The one-line entry point for a store-driven tree.
  * @group Components
  */
