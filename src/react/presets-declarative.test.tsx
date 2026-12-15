@@ -492,13 +492,56 @@ describe('declarative presets', () => {
 
   it('rejects going from flow to placed when the Zone has no strategy', () => {
     const store = new Store();
-    const tree = (flow: boolean) => (
-      <Provider store={store}>
-        <Zone id={asNodeId('root')} hints={{ render: flow ? 'flow' : 'placed' }} />
-      </Provider>
-    );
+    const tree = (flow: boolean) => {
+      // @ts-expect-error JavaScript callers can reach the runtime strategy check.
+      const zone = <Zone id={asNodeId('root')} hints={{ render: flow ? 'flow' : 'placed' }} />;
+      return <Provider store={store}>{zone}</Provider>;
+    };
     const { rerender } = render(tree(true));
     expect(() => rerender(tree(false))).toThrow(/requires a strategyId prop/);
+  });
+
+  it('raises a flow pane in paint order while keeping its CSS slot', () => {
+    const store = new Store();
+    const zone = asNodeId('flow');
+    const first = asNodeId('first');
+    const later = asNodeId('later');
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <Zone
+          id={zone}
+          hints={{ render: 'flow' }}
+          config={{ raise: 'focus' }}
+          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}
+          renderImperative={() => <span data-testid="later" />}
+        >
+          <Panel id={first} data-testid="first" />
+        </Zone>
+      </Provider>,
+    );
+    act(() => {
+      store.registerNode(createNode({ id: later, parentId: zone, focus: true }));
+      store.showNode(later);
+      store.flushNow();
+    });
+    const a = getByTestId('first');
+    const b = getByTestId('later').closest<HTMLElement>('[data-placement-box]')!;
+    expect([a.style.order, b.style.order]).toEqual(['0', '1']);
+
+    act(() => {
+      store.focusNode(first);
+      store.flushNow();
+    });
+    expect(store.getContainerView(zone)?.childOrder).toEqual([later, first]);
+    expect([a.style.order, b.style.order]).toEqual(['0', '1']);
+    expect([a.style.zIndex, b.style.zIndex]).toEqual(['1', '0']);
+
+    act(() => {
+      store.focusNode(later);
+      store.reorderInParent(first, 1);
+      store.flushNow();
+    });
+    expect([a.style.order, b.style.order]).toEqual(['1', '0']);
   });
 
   it('keeps child content mounted when fit is enabled on a measured zone', () => {

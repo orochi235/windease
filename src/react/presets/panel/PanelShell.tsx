@@ -21,7 +21,7 @@ import {
 import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
-import { usePresetFlowOrder } from '../layout-hooks.js';
+import { usePresetFlowLayout } from '../layout-hooks.js';
 import { PresetShell } from '../shell/PresetShell.js';
 import { SplitPreview } from '../shell/SplitPreview.js';
 import type { PresetShellProps } from '../shell/types.js';
@@ -81,8 +81,7 @@ export function PanelShell(props: PanelShellProps) {
     mode: layout.mode,
     preserveChildBoxes: true,
   };
-  const flowOrder = usePresetFlowOrder(props.id, layout.mode === 'flow', children);
-  if (flowOrder) layoutInfo.flowOrder = flowOrder;
+  Object.assign(layoutInfo, usePresetFlowLayout(props.id, layout.mode === 'flow', children));
   if (layout.mode === 'placed') layoutInfo.observeNatural = layout.observeNatural;
   if (layout.channels) layoutInfo.channels = layout.channels;
   if (layout.sticky) {

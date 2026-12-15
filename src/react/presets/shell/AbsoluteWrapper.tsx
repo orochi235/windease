@@ -17,6 +17,7 @@ export function AbsoluteWrapper({
   parentId,
   nodeId,
   flowOrder,
+  flowDepth,
   previewSource,
   hidden,
   measureUnplaced,
@@ -35,6 +36,7 @@ export function AbsoluteWrapper({
    *  DOM harvest, the drop hit-test included. */
   nodeId?: NodeId | undefined;
   flowOrder?: number | undefined;
+  flowDepth?: number | undefined;
   /** This node is the one in flight, sitting in the rect the drop would give
    *  it. Rendered transparent rather than unmounted: a removed subtree drops
    *  the pointer capture the drag is running on. */
@@ -80,6 +82,10 @@ export function AbsoluteWrapper({
   }
   const style: CSSProperties = rect ? placedPaneStyle(rect) : { order: flowOrder };
   if (rect && rect.z !== 0) style.zIndex = Math.round(rect.z);
+  if (!rect && flowDepth !== undefined) {
+    style.position = 'relative';
+    style.zIndex = flowDepth;
+  }
   if (rect && settleMs > 0) style.transition = settleTransition(settleMs, stick !== undefined);
   if (previewSource) style.opacity = 0;
   return (

@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useReducer, useRef } from 'react';
+import {
+  type CSSProperties,
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+} from 'react';
 import { preserveStoreOrder } from '../../../child-sort.js';
 import { readDropConfig, readRaiseConfig, readReorderConfig } from '../../../container-config.js';
 import type { NodeId } from '../../../index.js';
@@ -227,14 +235,22 @@ export function PresetShell({
     parentId !== undefined &&
     (selfRect !== undefined || parentLayout.mode === 'placed' || parentLayout.preserveChildBoxes);
   const order = parentLayout.flowOrder?.get(id);
+  const depth = parentLayout.flowDepth?.get(id);
   // A display:contents wrapper has no box for CSS to order. Set order on
   // the fitted frame when it owns the box, and on the pane shell otherwise.
   const frameOwnsBox = frame && frame.style.display !== 'contents';
-  const orderedStyle = order === undefined || frameOwnsBox ? style : { ...style, order };
+  const flowStyle = (base: CSSProperties | undefined): CSSProperties | undefined =>
+    order === undefined && depth === undefined
+      ? base
+      : {
+          ...base,
+          order,
+          ...(depth === undefined ? {} : { position: base?.position ?? 'relative', zIndex: depth }),
+        };
+  const orderedStyle = frameOwnsBox ? style : flowStyle(style);
   const shellStyle = concealed && !boxed ? { ...orderedStyle, display: 'none' } : orderedStyle;
   const gripStyle = grip ? { ...shellStyle, touchAction: 'none' as const } : shellStyle;
-  const frameStyle =
-    order === undefined || !frameOwnsBox ? frame?.style : { ...frame.style, order };
+  const frameStyle = frameOwnsBox ? flowStyle(frame.style) : frame?.style;
 
   const inner = (
     <ChildRegistryContext.Provider value={registry}>
