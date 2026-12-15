@@ -30,7 +30,7 @@ export const MOTIFS: Record<string, Motif> = {
 
   rack: {
     ink: [
-      'M 12 84 L 88 84 L 88 96 L 12 96 Z',
+      'M 12 84 L 88 84 L 88 100 L 12 100 Z',
       'M 20 46 L 26 46 L 26 84 L 20 84 Z M 34 46 L 40 46 L 40 84 L 34 84 Z M 48 46 L 54 46 L 54 84 L 48 84 Z M 62 46 L 68 46 L 68 84 L 62 84 Z M 76 46 L 82 46 L 82 84 L 76 84 Z',
     ],
     cut: [
@@ -251,12 +251,12 @@ export const MOTIFS: Record<string, Motif> = {
 
   scroll: {
     ink: [
-      'M 22 22 L 78 22 L 78 78 L 22 78 Z',
-      'M 12 12 L 88 12 L 88 26 L 12 26 Z',
-      'M 12 74 L 88 74 L 88 88 L 12 88 Z',
+      'M 22 34 L 78 34 L 78 90 L 22 90 Z',
+      'M 12 24 L 88 24 L 88 38 L 12 38 Z',
+      'M 12 86 L 88 86 L 88 100 L 12 100 Z',
     ],
     cut: [
-      'M 32 36 L 68 36 L 68 41 L 32 41 Z M 32 48 L 60 48 L 60 53 L 32 53 Z M 32 60 L 68 60 L 68 65 L 32 65 Z',
+      'M 32 48 L 68 48 L 68 53 L 32 53 Z M 32 60 L 60 60 L 60 65 L 32 65 Z M 32 72 L 68 72 L 68 77 L 32 77 Z',
     ],
   },
 
