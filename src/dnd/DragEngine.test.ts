@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, type LayoutStrategy, type Rect, Store } from '../index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { DragEngine, type DropTarget, type FrameScheduler } from './DragEngine/index.js';
 
 /** Refuses anything but exactly 2 items. */
@@ -23,8 +24,7 @@ function panel(store: Store, id: string, parent: string): void {
 }
 
 /** Two zones, one panel in the first. */
-function buildStore(): Store {
-  const s = new Store();
+function buildStore(s = new Store()): Store {
   zone(s, 'z1');
   zone(s, 'z2');
   panel(s, 'p', 'z1');
@@ -595,6 +595,90 @@ describe('DragEngine — a hovered target that goes away', () => {
 });
 
 describe('DragEngine — drop re-checks the verdict', () => {
+  it('refuses a hidden source even while its old lifecycle is published', () => {
+    const store = buildStore(
+      new Store({
+        clock: new FakeClock(),
+        throttle: { notifyMs: 100, dwell: { lifecycle: 100 } },
+      }),
+    );
+    const source = asNodeId('p');
+    const replacement = asNodeId('replacement');
+    store.showNode(source);
+    panel(store, replacement, 'z1');
+    store.flushNow();
+    store.hideNode(source);
+    const engine = new DragEngine(store);
+
+    expect(store.getNode(source)?.lifecycle.state).toBe('visible');
+    expect(engine.tryBegin(source)).toBe(false);
+    expect(engine.state()).toBeNull();
+    expect(engine.tryBegin(replacement)).toBe(true);
+  });
+
+  it('does not commit a removed overlay when its base registration is still live', () => {
+    const store = buildStore();
+    const frames = heldFrames();
+    const source = asNodeId('p');
+    const destination = asNodeId('z2');
+    const engine = new DragEngine(store, { schedule: frames });
+    const base = vi.fn(() => ({ ...SQUARE, x: 200 }));
+    engine.addDropTarget(destination, { bounds: base });
+    const removeOverlay = engine.addDropTarget(destination, at(SQUARE));
+    engine.tryBegin(source);
+    engine.subscribe((state) => {
+      if (state?.hover?.accepted) removeOverlay();
+    });
+
+    engine.drop({ x: 50, y: 50 });
+    frames.run();
+
+    expect(engine.state()).toBeNull();
+    expect(store.getParentTruth(source)?.id).toBe('z1');
+  });
+
+  it('handles a strategy that throws after the release sample published its hover', () => {
+    const store = buildStore();
+    const source = asNodeId('p');
+    let invalid = false;
+    const canAccept = vi.fn(() => {
+      if (invalid) throw new Error('invalid during commit acceptance');
+      return true;
+    });
+    const engine = new DragEngine(store, {
+      getStrategy: () => ({ ...exactlyTwoStrategy, canAccept }),
+    });
+    engine.addDropTarget(asNodeId('z2'), at(SQUARE));
+    engine.tryBegin(source);
+    engine.subscribe((state) => {
+      if (state?.hover?.accepted) invalid = true;
+    });
+
+    expect(() => engine.drop({ x: 50, y: 50 })).not.toThrow();
+
+    expect(canAccept).toHaveBeenCalledTimes(2);
+    expect(store.getParentTruth(source)?.id).toBe('z1');
+    expect(engine.state()).toBeNull();
+  });
+
+  it('delivers a self-replacing listener at most once per emission', () => {
+    const store = buildStore();
+    const engine = new DragEngine(store);
+    let notified = 0;
+    const listen = () => {
+      notified++;
+      off();
+      if (notified < 10) off = engine.subscribe(listen);
+    };
+    let off = engine.subscribe(listen);
+
+    engine.tryBegin(asNodeId('p'));
+    expect(notified).toBe(1);
+    engine.cancel();
+    expect(notified).toBe(2);
+    off();
+  });
+
   it('leaves the item in place when a subscriber cancels during the release sample', () => {
     const s = buildStore();
     const e = new DragEngine(s);

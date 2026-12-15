@@ -102,6 +102,23 @@ function transactions(s: Store): () => number {
 }
 
 describe('DragEngine — tear: float', () => {
+  it('contains a content point failure after the tear has passed release acceptance', () => {
+    const { e, s } = setup({ root: 'desktop' });
+    let reads = 0;
+    const contentPoint = vi.fn(() => {
+      if (++reads === 3) throw new Error('view detached during tear commit');
+      return { x: 400, y: 120 };
+    });
+    e.addDropTarget(ROOT, { bounds: () => ROOT_BOX, contentPoint });
+    e.tryBegin(id('a'));
+
+    expect(() => e.drop({ x: 500, y: 200 })).not.toThrow();
+
+    expect(contentPoint).toHaveBeenCalledTimes(3);
+    expect(s.getParentTruth(id('a'))?.id).toBe(STACK);
+    expect(e.state()).toBeNull();
+  });
+
   it('commits the cursor evaluated for the tear even when a subscriber snaps the ghost', () => {
     const { e, s } = setup({ root: 'desktop' });
     e.subscribe((state) => {

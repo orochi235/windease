@@ -172,6 +172,10 @@ section below.
 - Unsplit restores a survivor’s inherited slot and pin before publication.
 - Stacking into an existing stack revalidates the source, and a failed
   animation frame leaves any newer turn frame in place.
+- Drop policies receive the committed wrapper order, held pin indexes, and
+  retained cells. Redirected drops respect both containers' acceptance rules.
+- Drag release rejects stale target registrations and contains late strategy
+  and geometry errors. Hidden panes cannot claim a drag.
 - Controlled drops report the child order after pruning or unsplitting groups.
   A registered drop intent resolver controls whether the drop uses a seam.
 - Split docks size a new tab wrapper from the pane's restored docked hints.

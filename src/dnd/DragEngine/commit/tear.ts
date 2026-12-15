@@ -15,14 +15,14 @@ export function dropTear(
   targetId: NodeId,
   cursor: Point,
 ): void {
-  const strategy = tearStrategyFor(world, draggingId, targetId);
-  const input = tearInputAt(world, draggingId, targetId, cursor);
-  if (!strategy || !input) {
-    trace('dnd', `drop failed: tear into ${targetId} lost its strategy or bounds`);
-    return;
-  }
-  const { at } = input;
   try {
+    const strategy = tearStrategyFor(world, draggingId, targetId);
+    const input = tearInputAt(world, draggingId, targetId, cursor);
+    if (!strategy || !input) {
+      trace('dnd', `drop failed: tear into ${targetId} lost its strategy or bounds`);
+      return;
+    }
+    const { at } = input;
     floatNode(world.store, strategy, draggingId, targetId, input);
     trace('dnd', `drop: tear ${draggingId} → ${targetId} at (${at.x}, ${at.y})`);
   } catch (err) {

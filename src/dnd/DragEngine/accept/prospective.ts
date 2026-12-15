@@ -31,11 +31,7 @@ export function prospectiveItems(
   const order = [...(container?.childOrder ?? [])];
   const intent = drop?.intent;
   const wrap = intent !== undefined && wraps(world, intent);
-  const { removed, replacement } = projectDeparture(
-    store,
-    draggingId,
-    wrap ? undefined : destination,
-  );
+  const { removed, replacement } = projectDeparture(store, draggingId, destination);
   if (wrap && (intent.kind === 'split' || intent.kind === 'stack')) {
     const ontoId = asNodeId(intent.ontoId);
     if (order.includes(ontoId)) {
@@ -47,9 +43,11 @@ export function prospectiveItems(
   let projected = order;
   if (!wrap && destination === targetId) {
     const requested =
-      intent?.kind === 'cell' && currentIndex !== -1
-        ? currentIndex
-        : (drop?.orderIndex ?? orderIndexFor(world, draggingId, targetId, drop?.asked));
+      intent?.kind === 'stack'
+        ? order.length
+        : intent?.kind === 'cell' && currentIndex !== -1
+          ? currentIndex
+          : (drop?.orderIndex ?? orderIndexFor(world, draggingId, targetId, drop?.asked));
     const at = Math.min(Math.max(requested ?? order.length, 0), order.length);
     order.splice(at, 0, draggingId);
     if (intent?.kind !== 'cell' || currentIndex === -1) {
@@ -76,8 +74,8 @@ export function prospectiveItems(
     }
     if (id === draggingId) {
       const placement = { ...placementOf(item) };
-      // Ordinary flow moves release the old grid cell, even in the same parent.
-      delete placement.cell;
+      // A stack join leaves the cell alone when its existing slot stays put.
+      if (intent?.kind !== 'stack' || currentIndex !== index) delete placement.cell;
       if (parentId !== targetId) arrival = item;
       if (intent?.kind === 'cell') placement.cell = intent.cell;
       if (store.getPinnedIndex(draggingId) !== null && container?.allowsPinning)
@@ -100,6 +98,9 @@ export function prospectiveItems(
       } else if (projection?.preferredSize) {
         item.hints = { ...item.hints, preferredSize: projection.preferredSize };
       }
+    } else if (store.getPinnedIndex(id) !== null) {
+      const placement = { ...placementOf(item), pinned: index };
+      item.placement = item.meta = placement;
     }
     items.push(item);
   }
@@ -134,8 +135,9 @@ function projectedWrapItems(
   const inherited = { ...target?.membership?.placement };
   const wrapperPin = store.getPinnedIndex(onto);
   const orderAt = original.indexOf(onto);
+  const reserved = new Set(original);
   let wrapper = asNodeId(`${onto}:wrap`);
-  while (original.includes(wrapper)) wrapper = asNodeId(`${wrapper}:`);
+  while (reserved.has(wrapper)) wrapper = asNodeId(`${wrapper}:`);
   const pins = new Map<NodeId, number>();
   for (const id of original) {
     const pin = store.getPinnedIndex(id);
@@ -159,13 +161,12 @@ function projectedWrapItems(
     remove(new Set([onto]));
     remove(departing);
   }
-  if (wrapperPin !== null) {
-    const held = Math.min(wrapperPin, order.length - 1);
-    order = placeRespectingPins(order, wrapper, held, (id) =>
-      pinOf(id) === held ? null : pinOf(id),
-    );
-    pins.set(wrapper, held);
-  }
+  const held = wrapperPin === null ? null : Math.min(wrapperPin, order.length - 1);
+  const remaining = new Set(order);
+  const slot = original.slice(0, orderAt).filter((id) => remaining.has(id)).length;
+  order = placeRespectingPins(order, wrapper, held ?? slot, (id) =>
+    pinOf(id) === held ? null : pinOf(id),
+  );
   const items: AcceptItem[] = [];
   for (const [index, id] of order.entries()) {
     if (id === wrapper) {

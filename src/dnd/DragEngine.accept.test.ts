@@ -733,6 +733,45 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(store.getContainerView(destination)?.childOrder).toEqual(expected);
   });
 
+  it.each([false, true])('projects post-prune pins with a pinned arrival=%s', (pinArrival) => {
+    const store = fullStore();
+    const destination = asNodeId('z2');
+    const source = asNodeId('p');
+    const group = asNodeId('wrapper');
+    const siblings = ['a', 'b'].map(asNodeId);
+    store.registerNode(
+      createNode({
+        id: group,
+        parentId: destination,
+        container: { strategyId: 'strip', autoPrune: true, allowsPinning: true, config: {} },
+      }),
+    );
+    store.showNode(group);
+    store.moveNode(source, group);
+    if (pinArrival) store.setPinned(source, 0);
+    store.reorderInParent(group, 0);
+    store.setPinned(siblings[0]!, 1);
+    store.setPinned(siblings[1]!, 2);
+    const expected = pinArrival ? [0, 1, 2] : [0, 1, undefined];
+    const observed: Array<number | undefined>[] = [];
+    const engine = engineWith(store, {
+      acceptPolicy: ({ items }) => {
+        const pins = items.map((item) => item.placement?.pinned);
+        observed.push(pins);
+        return (
+          pins.length === expected.length && pins.every((pin, index) => pin === expected[index])
+        );
+      },
+    });
+
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+
+    expect(observed.at(-1)).toEqual(expected);
+    const landed = store.getNodeTruth(destination)?.container?.childOrder;
+    expect(landed?.map((id) => store.getPlacement(id).pinned)).toEqual(expected);
+  });
+
   it('includes measured destination children in the placement policy', () => {
     const s = fullStore();
     const destination = asNodeId('z2');
@@ -874,6 +913,152 @@ describe('DragEngine — wrap drops', () => {
       e.updateHoverByPoint(50, 50);
       expect(e.state()?.hover?.accepted).toBe(accepted);
       expect(policy.mock.calls.length > 0).toBe(consulted);
+    },
+  );
+
+  it.each([false, true])(
+    'keeps the old cell on a same-stack join only if the slot is unchanged (%s)',
+    (atEnd) => {
+      const store = fullStore();
+      const destination = asNodeId('z2');
+      const source = asNodeId('b');
+      const cell = { col: 2, row: 0 };
+      store.setStrategy(destination, 'stack');
+      if (!atEnd) store.reorderInParent(source, 0);
+      store.patchPlacement(source, { cell });
+      const proposed: unknown[] = [];
+      const engine = engineWith(store, {
+        getDropIntent: () => ({ kind: 'stack', ontoId: 'a' }),
+        acceptPolicy: ({ items }) => {
+          proposed.push(items.find(({ id }) => id === source)?.placement?.cell);
+          return true;
+        },
+      });
+      engine.cancel();
+      engine.tryBegin(source);
+      engine.drop({ x: 50, y: 50 });
+
+      expect(proposed.at(-1)).toEqual(atEnd ? cell : undefined);
+      expect(store.getPlacement(source).cell).toEqual(atEnd ? cell : undefined);
+      expect(store.getContainerView(destination)?.childOrder).toEqual(['a', 'b']);
+    },
+  );
+
+  it.each([
+    { accepts: false, lock: false },
+    { accepts: { kinds: ['group'] }, lock: false },
+    { accepts: undefined, lock: true },
+  ])('enforces the hovered hard rules on redirected drops (%j)', ({ accepts, lock }) => {
+    const store = fullStore();
+    const outer = asNodeId('z2');
+    const inner = asNodeId('inner');
+    store.registerNode(
+      createNode({ id: inner, parentId: outer, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(inner);
+    store.moveNode(asNodeId('a'), inner);
+    if (accepts !== undefined) store.updateContainerConfig(outer, { accepts });
+    if (lock) store.setLock(outer, { accept: true });
+    const policy = vi.fn(() => true);
+    const engine = engineWith(store, {
+      getDropIntent: () => ({ kind: 'split', ontoId: 'a', axis: 'y', edge: 'start' }),
+      acceptPolicy: policy,
+    });
+
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    engine.drop();
+    expect(policy).not.toHaveBeenCalled();
+    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+  });
+
+  it('keeps the nested wrapper parent in the hovered policy’s projected children', () => {
+    const store = fullStore();
+    const outer = asNodeId('z2');
+    const inner = asNodeId('inner');
+    const source = asNodeId('p');
+    store.registerNode(
+      createNode({
+        id: inner,
+        parentId: outer,
+        container: { strategyId: 'strip', autoUnsplit: true, config: {} },
+      }),
+    );
+    store.showNode(inner);
+    store.moveNode(asNodeId('a'), inner);
+    store.moveNode(source, inner);
+    const orders: string[][] = [];
+    const engine = engineWith(store, {
+      getDropIntent: () => ({ kind: 'split', ontoId: 'a', axis: 'y', edge: 'start' }),
+      acceptPolicy: ({ items }) => {
+        orders.push(items.map(({ id }) => id));
+        return items.some(({ id }) => id === inner);
+      },
+    });
+
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(orders.at(-1)).toEqual(['b', inner]);
+    expect(store.getContainerView(outer)?.childOrder).toEqual(['b', inner]);
+  });
+
+  it('restores the projected wrapper slot around a pinned sibling and colliding synthetic ids', () => {
+    const store = fullStore();
+    const destination = asNodeId('z2');
+    const source = asNodeId('p');
+    const pinned = asNodeId('a');
+    store.moveNode(source, destination, 0);
+    store.setPinned(pinned, 1);
+    for (const name of ['other', 'b:wrap', 'b:wrap:', 'b:wrap::']) {
+      store.registerNode(createNode({ id: asNodeId(name), parentId: destination }));
+      store.showNode(asNodeId(name));
+    }
+    const expected = ['other', 'a', 'b', 'b:wrap', 'b:wrap:', 'b:wrap::'];
+    const proposals: string[][] = [];
+    const engine = engineWith(store, {
+      getDropIntent: () => ({ kind: 'split', ontoId: 'b', axis: 'y', edge: 'start' }),
+      acceptPolicy: ({ items }) => {
+        proposals.push(items.map(({ id }) => id));
+        return true;
+      },
+    });
+
+    engine.drop();
+
+    expect(proposals.at(-1)).toEqual(expected);
+    const wrapper = store.getParentTruth(asNodeId('b'))?.id;
+    expect(wrapper).toBeDefined();
+    expect(
+      store.getContainerView(destination)?.childOrder.map((id) => (id === wrapper ? 'b' : id)),
+    ).toEqual(expected);
+  });
+
+  it.each(['intent', 'seam'] as const)(
+    'checks order-sensitive strategy policy for same-parent %s',
+    (kind) => {
+      const store = fullStore();
+      const destination = asNodeId('z2');
+      const source = asNodeId('p');
+      store.moveNode(source, destination, 0);
+      const canAccept = vi.fn((items: LayoutItem[]) => items[0]?.id === source);
+      const engine = new DragEngine(store, {
+        getStrategy: () => ({ ...exactlyTwoStrategy, canAccept }),
+      });
+      engine.addDropTarget(
+        destination,
+        at(
+          SQUARE,
+          kind === 'intent'
+            ? { getDropIntent: () => ({ kind: 'insert', index: 1 }) }
+            : { getInsertionIndex: () => 1 },
+        ),
+      );
+      engine.tryBegin(source);
+      engine.updateHoverByPoint(50, 50);
+
+      expect(canAccept.mock.calls[0]?.[0].map(({ id }) => id)).toEqual(['a', 'p', 'b']);
+      expect(engine.state()?.hover?.accepted).toBe(false);
+      engine.drop();
+      expect(store.getContainerView(destination)?.childOrder).toEqual(['p', 'a', 'b']);
     },
   );
 
