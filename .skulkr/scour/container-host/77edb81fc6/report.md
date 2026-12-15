@@ -5,7 +5,7 @@ Repeated blind reviews of the area `container-host` (10 files, 1300 lines) at th
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.11. `skulkr scour report container-host` rewrites this file from the ledger.
+Stopped: the next occasion's chance of a new finding is under 20% (18.3%). The next defect should cost about $0.12. `skulkr scour report container-host` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -21,6 +21,9 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   4 | codex  |       13 |  12 |       36 |  20 |   6 |       61.0 |   25.0 |    26.9% | $0.45 |    $0.06 |     2.5 |
 |   5 | codex  |       13 |   6 |       42 |  20 |  12 |       55.3 |   13.3 |    20.5% | $0.48 |    $0.06 |     3.1 |
 |   6 | codex  |       12 |   2 |       44 |  18 |  11 |       56.3 |   12.3 |    16.4% | $0.49 |    $0.07 |     3.1 |
+|   7 | codex  |        8 |   6 |       52 |  26 |  11 |       78.3 |   26.3 |    23.7% | $0.42 |    $0.07 |     3.4 |
+|   8 | codex  |        7 |   3 |       55 |  25 |  15 |       73.2 |   18.2 |    20.7% | $0.48 |    $0.07 |     2.7 |
+|   9 | codex  |       11 |   3 |       59 |  26 |  15 |       79.0 |   20.0 |    19.9% | $0.43 |    $0.07 |     2.6 |
 
 ## Estimates
 
@@ -29,7 +32,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |         9 |       76 |        6.0 |   22.0 |    19.4% |       – |
+| codex       | Chao2     |         3 |       16 |       22.8 |    6.8 |    24.0% |       – |
+| all sources | Chao2     |        12 |       88 |        9.0 |   21.2 |    18.3% |       – |
 
 ## Defects
 
@@ -43,7 +47,7 @@ Each source's column counts the occasions that found the defect.
 | D4  | React can leave a discarded host subscribed to the store                                                                   | src/container-host.ts:196 (constructor)                       |     – |     0 | medium   |
 | D5  | Host destruction leaves pointer listeners installed                                                                        | src/container-host.ts:561 (observePointer)                    |     1 |     3 | medium   |
 | D6  | Pointer-sensitive layouts use screen pixels at non-identity zoom                                                           | src/container-host.ts:557 (observePointer)                    |     – |     0 | medium   |
-| D7  | The core host reads DOM geometry and owns browser observers and listeners                                                  | src/container-host.ts:327 (observe)                           |     – |     0 | medium   |
+| D7  | The core host reads DOM geometry and owns browser observers and listeners                                                  | src/container-host.ts:327 (observe)                           |     9 |     1 | medium   |
 | D8  | Layout initializes strategy state with less item data than dispatch does                                                   | src/container-host.ts:920 (#compute)                          |     – |     0 | medium   |
 | D9  | A non-rendered floating handle still accepts reducer events                                                                | src/container-host.ts:709 (dispatchAffordance)                |     – |     0 | medium   |
 | D10 | The dispatch layout omits the pointer that generated its visible affordances                                               | src/container-host.ts:699 (dispatchAffordance)                |     – |     0 | medium   |
@@ -68,7 +72,7 @@ Each source's column counts the occasions that found the defect.
 | D29 | A detached host keeps returning stale snapshots after its inputs change                                                    | src/container-host/state.ts:88 (invalidate)                   |     1 |     2 | medium   |
 | D30 | Placement writes for a controlled child skip validation                                                                    | src/container-host/placement.ts:58 (writePlacement)           |     1 |     2 | medium   |
 | D31 | A rejected resize proposal still commits the affordance's state                                                            | src/container-host/strategy-calls.ts:64 (dispatchAffordance)  |     1 |     3 | medium   |
-| D32 | A flow container still answers strategy cell queries and accepts strategy gestures                                         | src/container-host/strategy-calls.ts:13 (cellAt)              |     1 |     5 | medium   |
+| D32 | A flow container still answers strategy cell queries and accepts strategy gestures                                         | src/container-host/strategy-calls.ts:13 (cellAt)              |     1 |     6 | medium   |
 | D33 | During a pending strategy swap, the outgoing strategy can still write state                                                | src/container-host/strategy-calls.ts:73 (command)             |     1 |     4 | medium   |
 | D34 | Split previews throw away content measurements from the same container                                                     | src/container-host/compute.ts:83 (applySplitPreview)          |     1 |     1 | medium   |
 | D35 | A persisted null state is replaced by the strategy's initial state                                                         | src/container-host/state.ts:113 (currentState)                |     1 |     3 | medium   |
@@ -102,15 +106,27 @@ Each source's column counts the occasions that found the defect.
 | D63 | A resize proposal that was rejected can still be published to the controlled placement owner                               | src/container-host/placement.ts:119 (applyPlacements)         |     6 |     1 | medium   |
 | D64 | A move batch reaches the landing hook as separate single arrivals, so the batch context is lost                            | src/container-host/wire.ts:131 (wire)                         |     6 |     1 | medium   |
 | D65 | Empty panes can stay collapsed when drop acceptance changes during a drag                                                  | src/container-host.ts:562 (setDrag)                           |     – |     0 | medium   |
-| D66 | A reserved placement key that fails later leaves an affordance only partly applied                                         | src/container-host.ts:692 (#applyPlacements)                  |     – |     0 | medium   |
+| D66 | A reserved placement key that fails later leaves an affordance only partly applied                                         | src/container-host.ts:692 (#applyPlacements)                  |     7 |     1 | medium   |
 | D67 | Preview updates throw away changes to the incoming pane's layout data                                                      | src/container-host.ts:535 (setPreview)                        |     – |     0 | medium   |
 | D68 | The grid fast-preview path loses the explicit reorder flag                                                                 | src/container-host.ts:987 (#compute)                          |     – |     0 | low      |
 | D69 | Moving a mounted pane away and back can permanently lose its content measurement                                           | src/container-host.ts:317 (#wire)                             |     – |     0 | medium   |
 | D70 | A command can write the old strategy's state into the strategy that replaced it                                            | src/container-host.ts:807 (command)                           |     – |     0 | medium   |
 | D71 | Strategy state that is null gets replaced with the initial state on every read                                             | src/container-host.ts:855 (#currentState)                     |     – |     0 | medium   |
 | D72 | Split previews that succeed can be reported as ordinary layouts                                                            | src/container-host.ts:1027 (#compute)                         |     – |     0 | medium   |
-| D73 | Destroying a host leaves its cached pointer, scroll and natural measurements visible in the layout                         | src/container-host.ts:860 (destroy)                           |     – |     0 | low      |
+| D73 | Destroying a host leaves its cached pointer, scroll and natural measurements visible in the layout                         | src/container-host.ts:860 (destroy)                           |     7 |     1 | low      |
 | D74 | Split previews ignore the panes' size hints                                                                                | src/container-host.ts:933 (#applySplitPreview)                |     – |     0 | medium   |
 | D75 | The split preview can use a different axis than the group it commits                                                       | src/container-host.ts:933 (#applySplitPreview)                |     – |     0 | low      |
 | D76 | A leaf newly promoted to a container can return the cached layout from its old leaf shape                                  | src/container-host.ts:281 (#wire)                             |     – |     0 | low      |
 | D77 | A seam can restore placement into a pane that has since moved to another container                                         | src/container-host.ts:679 (writePlacement)                    |     – |     0 | medium   |
+| D78 | The fast grid preview path keeps a group in the layout even though the drop will remove it                                 | src/container-host/compute.ts:90 (compute)                    |     7 |     3 | medium   |
+| D79 | Affordance dispatch uses the live strategy together with stale published geometry                                          | src/container-host/strategy-calls.ts:60 (dispatchAffordance)  |     7 |     2 | medium   |
+| D80 | A throttled render-mode change can leave the host stuck in its old mode                                                    | src/container-host/wire.ts:56 (wire)                          |     7 |     3 | medium   |
+| D81 | Scrolling a wrapper element leaves pointer-driven layout at the old content-space point                                    | src/container-host/dom.ts:160 (observePointer)                |     7 |     3 | medium   |
+| D82 | The next-page command can miss a page that already exists in the store                                                     | src/container-host/strategy-calls.ts:117 (command)            |     7 |     1 | medium   |
+| D83 | Cell picking can test occupancy on a different page from the one on screen                                                 | src/container-host/strategy-calls.ts:36 (cellAt)              |     7 |     2 | medium   |
+| D84 | A placement listener that removes the second pane mid-seam-gesture leaves the first pane's resize committed alone          | src/container-host/placement.ts:139 (applyPlacements)         |     8 |     2 | medium   |
+| D85 | A chrome padding change made through an ancestor class does not re-measure the pane, leaving its natural size stale        | src/container-host/dom.ts:109 (observeNatural)                |     8 |     1 | low      |
+| D86 | Passing the same scroll point object again mutates the published layout in place without notifying subscribers             | src/container-host/inputs.ts:43 (setScroll)                   |     8 |     2 | medium   |
+| D87 | Hosts without throttling skip intermediate frames of animated turns                                                        | src/container-host/wire.ts:22 (wire)                          |     9 |     1 | medium   |
+| D88 | Destroy keeps the drag preview, so a destroyed host that is reattached shows the old preview again                         | src/container-host/host.ts:285 (destroy)                      |     9 |     1 | medium   |
+| D89 | Hosts share one default scroll object, so editing it in one layout changes the scroll of every host that uses the default  | src/container-host/state.ts:69 (createHostState)              |     9 |     1 | low      |

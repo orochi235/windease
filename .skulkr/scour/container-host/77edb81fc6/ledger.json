@@ -79,6 +79,39 @@
    "at": "2026-12-14T21:14:17.659Z",
    "matcher": "claude-opus-5-5",
    "findings": 12
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4175928,
+   "minutes": 3.3907166666666666,
+   "at": "2026-12-15T01:35:40.384Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.478215,
+   "minutes": 2.6839833333333334,
+   "at": "2026-12-15T01:38:23.786Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4263837,
+   "minutes": 2.5902166666666666,
+   "at": "2026-12-15T01:41:00.031Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
   }
  ],
  "defects": [
@@ -253,13 +286,20 @@
    "fix": [
     "src/container-host-dom.ts",
     "src/react/useContainerLayout.ts",
-    "src/index.ts"
+    "src/index.ts",
+    "src/container-host/host.ts"
    ],
    "size": "design",
    "cause": "browser bindings implemented inside the core host",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   },
    "carried": {
     "area": "core.containers",
     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
@@ -269,7 +309,8 @@
      2,
      3
     ]
-   }
+   },
+   "firstOccasion": 9
   },
   {
    "id": "D8",
@@ -863,7 +904,8 @@
     2,
     3,
     5,
-    6
+    6,
+    9
    ],
    "sources": {
     "codex": [
@@ -871,7 +913,8 @@
      2,
      3,
      5,
-     6
+     6,
+     9
     ]
    }
   },
@@ -1610,11 +1653,17 @@
    "fix": [
     "src/layout-types.ts"
    ],
-   "size": "function",
+   "size": "design",
    "cause": "store patch validation runs inside the non-rollback write loop",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   },
    "carried": {
     "area": "core.containers",
     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
@@ -1623,7 +1672,8 @@
      4,
      5
     ]
-   }
+   },
+   "firstOccasion": 7
   },
   {
    "id": "D67",
@@ -1759,8 +1809,14 @@
    "size": "line",
    "cause": "teardown leaves the layout cache valid",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   },
    "carried": {
     "area": "core.containers",
     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
@@ -1768,7 +1824,8 @@
     "sightings": [
      5
     ]
-   }
+   },
+   "firstOccasion": 7
   },
   {
    "id": "D74",
@@ -1855,6 +1912,279 @@
      5
     ]
    }
+  },
+  {
+   "id": "D78",
+   "claim": "The fast grid preview path keeps a group in the layout even though the drop will remove it",
+   "where": "src/container-host/compute.ts:90 (compute)",
+   "severity": "medium",
+   "scenario": "Drag the last tab from an auto-pruning stack into its enclosing grid → the fast preview lays out both the stack and the incoming tab, using two cells or rejecting capacity. The drop removes the stack, and the ordinary preview projection already removes it.",
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "fast preview bypasses structural departure projection",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "Affordance dispatch uses the live strategy together with stale published geometry",
+   "where": "src/container-host/strategy-calls.ts:60 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "With store throttling enabled, switch a strip from horizontal to vertical and dispatch a seam gesture before publication → the host selects the live vertical config for the reducer but finds the affordance using the published horizontal config in runStrategyForContainer. The legality check and gesture context can describe a different seam from the one being changed.",
+   "fix": [
+    "src/container-host/state.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "design",
+   "cause": "dispatch uses two store projections",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "A throttled render-mode change can leave the host stuck in its old mode",
+   "where": "src/container-host/wire.ts:56 (wire)",
+   "severity": "medium",
+   "scenario": "Read a throttled host's placed layout, set its parent node's hints.render to flow, then read again before publication (including from a synchronous host subscriber) → the early read caches placed mode again. When the hint publishes, the parent has the same container reference and its publish event is ignored, so the host can keep returning placed mode indefinitely.",
+   "size": "function",
+   "cause": "publication fallback ignores parent hints",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "Scrolling a wrapper element leaves pointer-driven layout at the old content-space point",
+   "where": "src/container-host/dom.ts:160 (observePointer)",
+   "severity": "medium",
+   "scenario": "Use Container with pointer enabled and an external scrollRef, move the mouse over its contents, then wheel-scroll the wrapper while holding the mouse still → the layout element moves under the pointer, but the wrapper's scroll event never reaches the listener on the layout element. A pointer-driven pass such as swell keeps using the pre-scroll point until another pointermove.",
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "pointer observation listens only to the layout element's scroll",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "The next-page command can miss a page that already exists in the store",
+   "where": "src/container-host/strategy-calls.ts:117 (command)",
+   "severity": "medium",
+   "scenario": "In an assigned-page container with throttling and no fixed page count, write a child onto page 1 and immediately call host.command({ type: 'next' }) from page 0 → the command counts pages from published children, sees only page 0, and does nothing. Once publication catches up, the child is on page 1 and the host is still on page 0.",
+   "fix": [
+    "src/container-host/state.ts"
+   ],
+   "size": "function",
+   "cause": "a state-changing command uses published children",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Cell picking can test occupancy on a different page from the one on screen",
+   "where": "src/container-host/strategy-calls.ts:36 (cellAt)",
+   "severity": "medium",
+   "scenario": "Show page 0 of a throttled page-wrapped grid with cell (0,0) occupied, then switch to page 1 where that cell is empty. Before publication, ask the host for the cell at (0,0) → cellAt uses page 1 from live state and accepts the cell even though the published layout still displays page 0 with the cell occupied.",
+   "size": "function",
+   "cause": "cell picking combines published layout inputs with live state",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "A placement listener that removes the second pane mid-seam-gesture leaves the first pane's resize committed alone",
+   "where": "src/container-host/placement.ts:139 (applyPlacements)",
+   "severity": "medium",
+   "scenario": "Drag a strip seam in neighbor mode between two uncontrolled panes. An app's synchronous node.placementChanged listener removes the second pane in response to the first pane's size change, for example when closing an adjacent tool. The second patch still targets the removed ID and throws after the first size has already changed. If the listener moves the second pane instead, the old host applies its resize to a child now owned by another container.",
+   "fix": [
+    "src/store/patches.ts"
+   ],
+   "size": "design",
+   "cause": "synchronous events expose a partially applied placement batch",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "A chrome padding change made through an ancestor class does not re-measure the pane, leaving its natural size stale",
+   "where": "src/container-host/dom.ts:109 (observeNatural)",
+   "severity": "low",
+   "scenario": "A content-sized pane has content-box chrome with a fixed content width and padding from a theme class on an ancestor. Toggle that class to increase padding while the content dimensions stay constant. The default chrome ResizeObserver observes the content box, and the mutation observer only watches the chrome element's own attributes. Neither reports the change, so the last natural width excludes the added padding.",
+   "size": "line",
+   "cause": "chrome observation uses the box that excludes chrome decoration",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "Passing the same scroll point object again mutates the published layout in place without notifying subscribers",
+   "where": "src/container-host/inputs.ts:43 (setScroll)",
+   "severity": "medium",
+   "scenario": "A headless canvas host keeps a mutable camera offset, passes it to setScroll, then changes x in place and calls setScroll again on the next frame. The cached layout already aliases the updated object and the next call compares that object to itself. The public snapshot changes under the same identity and subscribers never learn about the second offset.",
+   "size": "line",
+   "cause": "cached snapshot aliases the caller's scroll input",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "Hosts without throttling skip intermediate frames of animated turns",
+   "where": "src/container-host/wire.ts:22 (wire)",
+   "severity": "medium",
+   "scenario": "Lay out a strip containing a pane, call `store.turnTo(pane, 90, { ms: 200 })`, then drive `store.tick` and let store subscribers run. Intermediate turn frames replace only the child and emit no `node.hintsChanged`; an unthrottled store emits no `throttle.published` either. The host keeps its cached footprint and angle until the final turn event instead of laying out the intermediate frames.",
+   "fix": [
+    "src/store/turn.ts",
+    "src/store/events.ts"
+   ],
+   "size": "function",
+   "cause": "invalidation ignores child-only turn frame notifications",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "Destroy keeps the drag preview, so a destroyed host that is reattached shows the old preview again",
+   "where": "src/container-host/host.ts:285 (destroy)",
+   "severity": "medium",
+   "scenario": "A headless binding sets a preview and a drag before unloading, destroys its host, and later reattaches the same host for a new binding with no drag. Its first layout still projects the old insertion and can use the ended drag to open collapsed panes. Teardown leaves both transient inputs behind.",
+   "size": "line",
+   "cause": "transient gesture inputs survive teardown",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "Hosts share one default scroll object, so editing it in one layout changes the scroll of every host that uses the default",
+   "where": "src/container-host/state.ts:69 (createHostState)",
+   "severity": "low",
+   "scenario": "A typed headless caller takes a layout snapshot and changes `snapshot.scroll.x` while preparing a local draw offset. The field is mutable in `ContainerLayout`, and all fresh hosts share that exact default scroll object. Another host that never set scroll now reports the first caller's offset.",
+   "fix": [
+    "src/container-host/types.ts",
+    "src/container-host/compute.ts",
+    "src/container-host/dom.ts"
+   ],
+   "size": "design",
+   "cause": "mutable singleton exported through layout snapshots",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1899,7 +2229,7 @@
   "lines": 1380
  },
  "lines": 1300,
- "reviewAt": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
+ "reviewAt": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
  "fixMoves": [
   {
    "run": 37,
@@ -1920,6 +2250,13 @@
    "after": 6,
    "from": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
    "to": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
+   "changed": true
+  },
+  {
+   "run": 143,
+   "after": 6,
+   "from": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
+   "to": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
    "changed": true
   }
  ],
