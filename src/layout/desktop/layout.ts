@@ -174,15 +174,13 @@ export function composeDesktop<TInner>(
       axes !== null && !item.lock?.move,
       {
         north: resizeRect('n')?.h ?? 0,
-        south: Math.max(
-          resizeRect('s')?.h ?? 0,
-          resizeRect('sw')?.h ?? 0,
-          resizeRect('se')?.h ?? 0,
-        ),
+        south: resizeRect('s')?.h ?? 0,
         start: resizeRect('w')?.w ?? 0,
         end: resizeRect('e')?.w ?? 0,
         startCorner: resizeRect('nw'),
         endCorner: resizeRect('ne'),
+        bottomStartCorner: resizeRect('sw'),
+        bottomEndCorner: resizeRect('se'),
       },
     );
     affordances.push(...controls);

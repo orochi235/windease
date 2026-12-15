@@ -8,6 +8,7 @@ import {
   listOf,
   oneOrList,
 } from './config-check.js';
+import { desktopStrategy } from './desktop/index.js';
 import { floatingStrategy } from './floating.js';
 import { gridStrategy } from './grid/index.js';
 import { compositeSpec } from './inner-config.js';
@@ -22,6 +23,22 @@ const SPEC: ConfigSpec = {
 };
 
 describe('checkStrategyConfig', () => {
+  it('uses a class instance as the active inner options of a composite', () => {
+    class ColumnOptions {
+      cols = 2;
+    }
+    const strategy = desktopStrategy(columnStrategy);
+    const check = (config: unknown) =>
+      checkStrategyConfig(strategy.name, config, strategy.configSpec!, strategy.configConflicts);
+    expect(check({ cols: 3, columnWidth: 100, inner: new ColumnOptions() })).toEqual([
+      "desktop(column): config 'columnWidth' is ignored when 'inner' is set",
+      "desktop(column): config 'cols' is ignored when 'inner' is set",
+    ]);
+    expect(check({ inner: Object.assign(new ColumnOptions(), { columnWidth: 100 }) })).toEqual([
+      "desktop(column): config 'inner.cols' and 'inner.columnWidth' are mutually exclusive — set one",
+    ]);
+  });
+
   it('reports ignored flat keys when an inner wrapper also declares inner', () => {
     const strategy = floatingStrategy(pageStrategy(gridStrategy));
     expect(

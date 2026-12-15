@@ -170,34 +170,39 @@ export function controlAffordances(
     end: number;
     startCorner: Rect | undefined;
     endCorner: Rect | undefined;
+    bottomStartCorner: Rect | undefined;
+    bottomEndCorner: Rect | undefined;
   },
 ): Affordance[] {
   const list = windowControls(item, cfg);
   if (list.length === 0) return [];
   const band = Math.min(handleSize, rect.h - resize.south);
   const slots = list.length + Number(draggable);
-  const candidate = (top: number, start: number, end: number) => ({
-    top,
-    start,
-    end,
-    side: Math.min(band - top, (rect.w - start - end) / slots),
-  });
-  const between = candidate(
-    resize.north,
-    Math.max(resize.start, resize.startCorner?.w ?? 0),
-    Math.max(resize.end, resize.endCorner?.w ?? 0),
-  );
-  const under = candidate(
-    Math.max(resize.north, resize.startCorner?.h ?? 0, resize.endCorner?.h ?? 0),
-    resize.start,
-    resize.end,
-  );
-  const {
-    top,
-    side,
-    start: startInset,
-    end: endInset,
-  } = under.side > between.side ? under : between;
+  const topEdges = [resize.north];
+  const bottomEdges = [band];
+  for (const corner of [resize.startCorner, resize.endCorner]) {
+    if (corner) topEdges.push(Math.max(resize.north, corner.y + corner.h - rect.y));
+  }
+  for (const corner of [resize.bottomStartCorner, resize.bottomEndCorner]) {
+    if (corner) bottomEdges.push(Math.min(band, corner.y - rect.y));
+  }
+  let best = { top: resize.north, start: resize.start, end: resize.end, side: 0 };
+  for (const top of topEdges) {
+    for (const bottom of bottomEdges) {
+      if (bottom <= top) continue;
+      const inset = (corner: Rect | undefined) =>
+        corner && corner.y < rect.y + bottom && corner.y + corner.h > rect.y + top ? corner.w : 0;
+      const start = Math.max(
+        resize.start,
+        inset(resize.startCorner),
+        inset(resize.bottomStartCorner),
+      );
+      const end = Math.max(resize.end, inset(resize.endCorner), inset(resize.bottomEndCorner));
+      const side = Math.min(bottom - top, (rect.w - start - end) / slots);
+      if (side > best.side) best = { top, start, end, side };
+    }
+  }
+  const { top, side, start: startInset, end: endInset } = best;
   if (side <= 0) return [];
   const start =
     cfg.controlsSide === 'start'

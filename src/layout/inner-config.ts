@@ -1,5 +1,10 @@
 import type { LayoutStrategy } from '../layout-types.js';
-import type { ConfigConflict, ConfigSpec } from './config-check.js';
+import {
+  type ConfigConflict,
+  type ConfigSpec,
+  isOptionBag,
+  optionBagSpec,
+} from './config-check.js';
 
 export function nestedConfigConflicts(conflicts: readonly ConfigConflict[] = []): ConfigConflict[] {
   const nested = (key: string) => `inner.${key}`;
@@ -19,9 +24,7 @@ export function nestedConfigConflicts(conflicts: readonly ConfigConflict[] = [])
 export function innerConfig(options: unknown, flat: boolean): Record<string, unknown> {
   const bag = (options ?? {}) as Record<string, unknown>;
   const nested = bag.inner;
-  if (typeof nested === 'object' && nested !== null && !Array.isArray(nested)) {
-    return nested as Record<string, unknown>;
-  }
+  if (isOptionBag(nested)) return nested;
   return flat ? bag : {};
 }
 
@@ -82,7 +85,7 @@ export function compositeSpec(
     if (!unique.has(key)) unique.set(key, conflict);
   }
   return {
-    configSpec: { ...innerSpec, ...own, inner: inner.configSpec ?? 'object' },
+    configSpec: { ...innerSpec, ...own, inner: optionBagSpec(inner.configSpec) },
     configConflicts: [...unique.values()],
   };
 }

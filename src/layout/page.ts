@@ -16,6 +16,7 @@ import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { readCount } from './capacity.js';
 import { mapChannelRects } from './channel-rects.js';
+import { optionBagSpec } from './config-check.js';
 import {
   forwardInner,
   forwardPreview,
@@ -553,7 +554,7 @@ export function pageStrategy<TInner>(
       pages: 'number',
       bar: 'number',
       barSide: BAR_SIDES,
-      inner: inner.configSpec ?? 'object',
+      inner: optionBagSpec(inner.configSpec),
     },
     configConflicts: nestedConfigConflicts(inner.configConflicts),
 

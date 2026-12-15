@@ -24,6 +24,8 @@ section below.
 
 ### Fixed
 
+- Desktop title controls fit beside bottom resize corners on short windows.
+  Composite config diagnostics follow class-backed inner options.
 - Tilted windows stay under their resize corner and remain recoverable
   above the desktop. Swell keeps strip dividers under the pointer, and
   warped strips preserve zoom and capacity limits for keyboard focus.

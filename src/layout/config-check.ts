@@ -40,6 +40,16 @@ export function oneOrList(values: readonly string[]): ListSpec {
   return new ListSpec(values, true);
 }
 
+class OptionBagSpec {
+  constructor(readonly fields: ConfigSpec | undefined) {}
+}
+
+/** A wrapped strategy reads its own options from an object, including instances
+ * whose config values are own properties. @internal */
+export function optionBagSpec(fields?: ConfigSpec): ConfigFieldSpec {
+  return new OptionBagSpec(fields);
+}
+
 /** What one config key accepts: a primitive type, a plain object (whose keys
  *  the strategy checks itself), the set of allowed values, a list of them
  *  ({@link listOf}), or a nested spec checked key by key, as a composite's
@@ -55,6 +65,7 @@ export type ConfigFieldSpec =
   | 'object'
   | readonly (string | boolean)[]
   | ListSpec
+  | OptionBagSpec
   | ConfigSpec;
 
 /** Every key a strategy understands. Keys absent from the config are fine —
@@ -151,7 +162,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   );
 }
 
-function isOptionBag(value: unknown): value is Record<string, unknown> {
+export function isOptionBag(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -176,7 +187,8 @@ function configPath(spec: ConfigSpec, key: string): string[] {
     const dot = rest.indexOf('.');
     const name = rest.slice(0, dot);
     parts.push(name);
-    schema = schema[name] as ConfigSpec;
+    const field = schema[name];
+    schema = (field instanceof OptionBagSpec ? field.fields : field) as ConfigSpec;
     rest = rest.slice(dot + 1);
   }
   parts.push(rest);
@@ -193,6 +205,13 @@ function hasValidValue(config: unknown, spec: ConfigSpec, key: string): boolean 
   const value = config[name];
   const field = spec[name];
   if (value === undefined || field === undefined) return false;
+  if (field instanceof OptionBagSpec) {
+    return (
+      isOptionBag(value) &&
+      (dot === -1 ||
+        (field.fields !== undefined && hasValidValue(value, field.fields, key.slice(dot + 1))))
+    );
+  }
   if (dot !== -1) {
     return (
       typeof field === 'object' &&
@@ -256,6 +275,16 @@ function checkKeys(
           ? `${strategyName}: unknown config key '${key}' — did you mean '${prefix}${near}'?`
           : `${strategyName}: unknown config key '${key}'`,
       );
+      continue;
+    }
+    if (field instanceof OptionBagSpec) {
+      if (!isOptionBag(value)) {
+        problems.push(
+          `${strategyName}: config '${key}' is ${article(kindOf(value))}, expected an object`,
+        );
+      } else if (field.fields) {
+        problems.push(...checkKeys(strategyName, value, field.fields, undefined, `${key}.`));
+      }
       continue;
     }
     if (field instanceof ListSpec) {
