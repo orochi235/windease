@@ -473,7 +473,7 @@ export function prepareFloatWrap(
   ontoId: NodeId,
   wrapperId: NodeId,
   clearSplitSizes: boolean,
-  sourceDocked: boolean,
+  sourceDocked = false,
 ) {
   const pane = store.getNodeTruth(ontoId);
   const context = floatContext(store, ontoId);
