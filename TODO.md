@@ -292,6 +292,7 @@ for `inner.layout` (2026-11-12). Still open:
   primitive `batch` and adding a validated command surface for atomic
   operations is a design call. (filed 2026-11-15 from automated review)
 - [ ] At 3.0, make `LayoutStrategy<TState>` require `initialState` when `undefined` does not extend `TState` (or type `layout`'s `state` as `TState | undefined` without one), so a stateful strategy that omits the seed no longer typechecks and then crashes on its first layout; fold `StatefulLayoutStrategy` into it (scour core.node-machines D71). (scour core.node-machines D71)
+- [ ] Wrap pane transfer isn't atomic: a node.moved observer that destroys the new wrapper between splitInto/stackNodes's two moves (src/store/wrap.ts moveIntoWrapper) leaves the first pane under a destroyed wrapper; fold into the atomic-command work (scour store_4 D87). (scour store_4 D87)
 
 ## Consumer evaluations, both closed
 
