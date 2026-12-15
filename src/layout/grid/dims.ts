@@ -40,7 +40,6 @@ export function fitCols(
  *  undefined when absent or not finite, so a NaN or Infinity reads as unset. */
 interface GridDims {
   cols: number | undefined;
-  explicitColumnCount: boolean;
   rows: number | undefined;
   maxCols: number | undefined;
   maxRows: number | undefined;
@@ -48,7 +47,7 @@ interface GridDims {
 }
 
 export function readDims(cfg: GridConfig): GridDims {
-  const read = (key: Exclude<keyof GridDims, 'explicitColumnCount'>): number | undefined => {
+  const read = (key: keyof GridDims): number | undefined => {
     const v = cfg[key];
     const n = readCount(v);
     if (n === undefined && v !== undefined) trace('layout', `grid: config ${key} is ${v}, ignored`);
@@ -56,10 +55,10 @@ export function readDims(cfg: GridConfig): GridDims {
   };
   const listed = cfg.tracks?.cols;
   const cols = read('cols');
+  const rows = read('rows');
   const dims: GridDims = {
     cols: cols ?? (Array.isArray(listed) && listed.length > 0 ? listed.length : undefined),
-    explicitColumnCount: cols !== undefined,
-    rows: read('rows'),
+    rows: cols === undefined ? rows : undefined,
     maxCols: read('maxCols'),
     maxRows: read('maxRows'),
     maxItems: read('maxItems'),
@@ -73,10 +72,6 @@ export function readDims(cfg: GridConfig): GridDims {
     );
   }
   return dims;
-}
-
-function rowLimit(dims: GridDims): number | undefined {
-  return dims.explicitColumnCount ? dims.maxRows : (dims.rows ?? dims.maxRows);
 }
 
 /** Cells `items` ask for, with spans clamped to whichever bounds are known. */
@@ -148,7 +143,7 @@ export function resolveDims(
   cfg: GridConfig,
   container: Size | undefined,
 ): { cols: number; rowCap: number | undefined; colLimit: number } {
-  const rowCap = rowLimit(dims);
+  const rowCap = dims.rows ?? dims.maxRows;
   if (dims.cols !== undefined) {
     return { cols: dims.cols, rowCap, colLimit: dims.cols };
   }
@@ -186,7 +181,7 @@ export function fitsCapacity(cfg: GridConfig, items: LayoutItem[]): boolean {
   const dims = readDims(cfg);
   if (dims.maxItems !== undefined) return items.length <= dims.maxItems;
   const colLimit = dims.cols ?? dims.maxCols;
-  const rowCap = rowLimit(dims);
+  const rowCap = dims.rows ?? dims.maxRows;
   if (colLimit === undefined || rowCap === undefined) return true;
   // O(n) approximation: sums requested cells against total grid capacity,
   // ignoring row-wrap fragmentation. `canAccept` runs on every drag

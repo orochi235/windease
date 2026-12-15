@@ -25,7 +25,12 @@ import {
   type RunInner,
   scopedAffordance,
 } from './forward.js';
-import { innerConfig, innerConfigPatch, nestedConfigConflicts } from './inner-config.js';
+import {
+  innerConfig,
+  innerConfigPatch,
+  nestedConfigConflicts,
+  wrappedStrategy,
+} from './inner-config.js';
 import { placementOf } from './placement-of.js';
 
 /** Where a child's page comes from: its own `placement.page`, or the order
@@ -75,18 +80,18 @@ function nestedPageOptions(
   options: Record<string, unknown>,
   strategy: object,
 ): Record<string, unknown> {
-  const inner = pageInners.get(strategy);
-  if (!inner) return options;
-  if (options.mode !== 'flowed') {
-    trace('layout', 'page: nested pager flows because its outer pager owns placement.page');
-  }
-  return {
-    ...options,
-    mode: 'flowed',
-    ...(pageInners.has(inner)
-      ? { inner: nestedPageOptions(innerConfig(options, false), inner) }
-      : {}),
-  };
+  const page = pageInners.get(strategy);
+  const wrapper = wrappedStrategy(strategy);
+  const next = page ?? wrapper?.inner;
+  if (!next) return options;
+  const inner =
+    wrapper?.options === 'shared' ? options : innerConfig(options, wrapper?.options === 'flat');
+  const nested = nestedPageOptions(inner, next);
+  const forwarded =
+    nested === inner ? options : inner === options ? nested : { ...options, inner: nested };
+  if (!page || options.mode === 'flowed') return forwarded;
+  trace('layout', 'page: nested pager flows because its outer pager owns placement.page');
+  return { ...forwarded, mode: 'flowed' };
 }
 
 /** The configuration passed to the wrapped layout. @internal */
@@ -686,10 +691,15 @@ export function pageStrategy<TInner>(
             const { size, dy } = areaOf(container, cfg);
             const y = point.y - dy;
             if (size.h < container.h && (y < 0 || y >= size.h)) return undefined;
+            const shown = shownWithSource(items, cfg, state?.page, undefined);
+            const incumbent = items.find((item) => item.id === sourceId);
+            if (incumbent && !shown.includes(incumbent)) return undefined;
+            const innerOpts = innerOptions(options, inner);
             return inner.cellAt?.call(inner, {
-              items: shownWithSource(items, cfg, state?.page, undefined),
+              items: shown,
               container: size,
-              options: innerOptions(options, inner),
+              options:
+                options.drop === undefined ? innerOpts : { ...innerOpts, drop: options.drop },
               point: { x: point.x, y },
               ...(sourceId !== undefined ? { sourceId } : {}),
               ...(insertItem ? { insertItem } : {}),

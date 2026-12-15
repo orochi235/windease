@@ -13,7 +13,12 @@ import {
   withControlConflicts,
 } from '../desktop-controls.js';
 import { forwardInner, forwardPreview, type LayoutInput, type RunInner } from '../forward.js';
-import { compositeSpec, innerConfig, innerConfigPatch } from '../inner-config.js';
+import {
+  compositeSpec,
+  innerConfig,
+  innerConfigPatch,
+  withInnerStrategy,
+} from '../inner-config.js';
 import { placementOf } from '../placement-of.js';
 import {
   DESKTOP_CLAMP,
@@ -177,5 +182,5 @@ export function desktopStrategy<TInner>(
       return cellAt(insertItem ? { ...input, insertItem } : input);
     };
   }
-  return strategy;
+  return withInnerStrategy(strategy, inner, 'flat');
 }

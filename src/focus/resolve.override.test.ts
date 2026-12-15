@@ -48,6 +48,33 @@ describe('resolveNavigation — strategy override', () => {
     ).toBeNull();
   });
 
+  it('uses measured geometry when the container switches to CSS flow', () => {
+    const { store, geometry, strategies } = scene(() => null);
+    store.setHints(id('z'), { render: 'flow' });
+    expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry, strategies })).toBe(
+      id('b'),
+    );
+  });
+
+  it('falls back if a strategy names a pane outside its input items', () => {
+    const { store, geometry, strategies } = scene(() => 'c');
+    store.registerNode(createNode({ id: id('c'), focus: true }));
+    store.showNode(id('c'));
+    const withExternalPane = {
+      rectOf: (node: NodeId) =>
+        node === 'c' ? { x: -110, y: 0, z: 0, w: 100, h: 100 } : geometry.rectOf(node),
+    };
+    expect(
+      resolveNavigation({
+        store,
+        from: id('a'),
+        intent: 'right',
+        geometry: withExternalPane,
+        strategies,
+      }),
+    ).toBe(id('b'));
+  });
+
   it('ignores a measured but collapsed override', () => {
     const { store, geometry, strategies } = scene(() => 'a');
     const measured = { ...geometry, isCollapsed: (id: NodeId) => id === 'a' };

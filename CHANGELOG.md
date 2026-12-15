@@ -123,6 +123,9 @@ section below.
 - Workspace seams respect mounted roots, initial size limits, and live
   resize locks when releasing an armed hide. Geometry uses the CSS rotate
   longhand and measures ordinary inline elements at their laid-out size.
+- Focus succession skips unplaced grid panes and collapsed strip rails.
+  Keyboard navigation honors CSS flow and pending visibility changes.
+  Move announcements skip round trips and count newly placed siblings.
 - Strict splits validate each pane's constraints against its actual slot and
   recheck after transaction-begin listeners run.
 - Nested lifecycle transitions update the Store within the transaction that
@@ -149,6 +152,9 @@ section below.
   proportional shares, and assign step remainders to the pane that stores them.
 - Hiding a pane with a seam restores temporary size holds on resize-locked
   neighbors. Custom hosts can pass the optional hold set to `commitBury`.
+- Drop targets stay active when their parent displays them at full size.
+  Empty panes keep their collapsed extent until their removal publishes.
+- Container config accepts `reorder: false` to override inherited reordering.
 
 - React bindings recover when a retained pane changes parents, preserve declared
   order when siblings are memoized, and apply parent arrange locks before
@@ -180,6 +186,19 @@ section below.
   the projected track edges.
 - Grid layout and cell drops honor admission limits, occupied track bounds,
   and fractional row fits. A reorder publishes its new placement with its order.
+- Grid drop previews clear legacy cell assignments, and wrapped strategies
+  can accept an incoming preview through their ordinary layout. Fixed grid
+  columns preserve the active row cap.
+- Zooming a desktop window holds move-locked cascade siblings in place.
+  Nested controls and exclusive config groups report each conflict once.
+- Workspace reveal handles require an anchor with visible area. DOM mapping
+  preserves fractional borders and ignores transforms on ordinary inline boxes.
+- Strict splits can use measured content to check available space and preserve
+  the wrapped pane's sizing in its parent.
+- Paged grids check cells on the pane's current page and honor the container's
+  drop policy. Focus visibility uses measured pane sizes, and an outer pager
+  keeps ownership of page assignment through nested wrappers.
+- Warped desktops preserve the displayed origin of a held floating pane.
 - Flowed pagination builds each page in child order and ends it at the first
   child that does not fit. If the inner strategy sorts items, page boundaries
   can change.

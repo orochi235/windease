@@ -250,6 +250,61 @@
    "at": "2026-12-15T01:58:31.458Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.4486049,
+   "minutes": 2.916783333333333,
+   "at": "2026-12-15T05:15:41.813Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.3800483,
+   "minutes": 2.0787166666666663,
+   "at": "2026-12-15T05:17:46.886Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.4865535,
+   "minutes": 3.4557166666666665,
+   "at": "2026-12-15T05:21:15.394Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.4091451,
+   "minutes": 2.2684333333333333,
+   "at": "2026-12-15T05:23:33.638Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.4148116,
+   "minutes": 2.64405,
+   "at": "2026-12-15T05:26:12.996Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -353,7 +408,9 @@
     18,
     19,
     20,
-    22
+    22,
+    24,
+    25
    ],
    "sources": {
     "codex": [
@@ -366,7 +423,9 @@
      18,
      19,
      20,
-     22
+     22,
+     24,
+     25
     ]
    },
    "fix": [
@@ -1003,7 +1062,7 @@
    "where": "src/layout/config-check.ts:141 (hasValidValue)",
    "severity": "low",
    "scenario": "A custom strategy declares flat keys 'pane.width' and 'pane.count' as numbers and an exclusive conflict naming them. A config with both keys passes field validation and produces no conflict because conflict validation looks for a nested pane object. The same declared keys should be recognized by both checks.",
-   "size": "function",
+   "size": "design",
    "cause": "conflict lookup interprets periods only as nesting",
    "confidence": "sure",
    "firstOccasion": 5,
@@ -1013,7 +1072,9 @@
     7,
     8,
     10,
-    19
+    19,
+    25,
+    27
    ],
    "sources": {
     "codex": [
@@ -1022,11 +1083,14 @@
      7,
      8,
      10,
-     19
+     19,
+     25,
+     27
     ]
    },
    "fix": [
-    "src/layout/config-check.ts"
+    "src/layout/config-check.ts",
+    "src/layout/inner-config.ts"
    ]
   },
   {
@@ -1384,7 +1448,9 @@
     16,
     19,
     20,
-    22
+    22,
+    23,
+    26
    ],
    "sources": {
     "codex": [
@@ -1392,7 +1458,9 @@
      16,
      19,
      20,
-     22
+     22,
+     23,
+     26
     ]
    }
   },
@@ -1739,20 +1807,26 @@
    "where": "src/layout/config-check.ts:340 (checkKeys)",
    "severity": "low",
    "scenario": "A custom strategy declares `cols` and `columnWidth` exclusive and ignores `columnWidth` when `preset` supplies the width. Checking `{ cols: 3, columnWidth: 100, preset: 'compact' }` correctly reports that the preset overrides `columnWidth`, then asks the host to choose between `cols` and `columnWidth`. In this configuration the strategy reads `cols` and the preset, so the second diagnostic incorrectly asks the host to change a working configuration.",
-   "size": "line",
+   "size": "design",
    "cause": "exclusive test counts inactive members",
    "confidence": "sure",
    "firstOccasion": 17,
    "sightings": [
     17,
-    18
+    18,
+    25
    ],
    "sources": {
     "codex": [
      17,
-     18
+     18,
+     25
     ]
-   }
+   },
+   "fix": [
+    "src/layout/grid/strategy.ts",
+    "src/layout/grid/dims.ts"
+   ]
   },
   {
    "id": "D61",
@@ -1902,12 +1976,152 @@
      21
     ]
    }
+  },
+  {
+   "id": "D67",
+   "claim": "Zooming one cascaded window moves a sibling window even though that sibling is move-locked",
+   "where": "src/layout/desktop-controls.ts:290 (dispatchControl)",
+   "severity": "medium",
+   "scenario": "With cascade 24, two windows with no stored coordinates appear at (0,0) and (24,24). Lock the second window's move axis and click Zoom on the first. The zoom patch supplies both coordinates for the first window, so it no longer consumes a cascade slot and the locked sibling jumps to (0,0). The sibling should retain its displayed position, as it does when a title drag takes the first window out of the cascade.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "zoom proposals bypass cascade holds",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    25,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "A nested desktop reports the same controls conflict twice",
+   "where": "src/layout/desktop-controls.ts:74 (withControlConflicts)",
+   "severity": "low",
+   "scenario": "Configure `desktopStrategy(desktopStrategy())` with `controls: ['zoom'], minimizable: true` in the outer options. The composite already forwards the inner desktop's flat controls conflict, and this helper appends the same rule. Checking the configuration produces two identical messages about `minimizable` being ignored. One diagnostic should describe the shared flat setting.",
+   "size": "function",
+   "cause": "a conflict is appended after composition deduplicates rules",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "An exclusive config group can report a key as conflicting with itself",
+   "where": "src/layout/config-check.ts:418 (checkKeys)",
+   "severity": "low",
+   "scenario": "A custom strategy combines the exclusive members supplied by two presets, producing `keys: ['cols', 'columnWidth', 'cols']`. With only `{ cols: 3 }` configured, the checker reports \"'cols' and 'cols' are mutually exclusive — set one\". The group should require at least two distinct active keys before reporting a conflict.",
+   "fix": [
+    "src/layout/config-check.ts"
+   ],
+   "size": "line",
+   "cause": "Exclusive conflict cardinality counts duplicate members",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Grid config diagnostics treat a maxRows cap as in effect when the grid layout ignores it at runtime",
+   "where": "src/layout/config-check.ts:403 (checkKeys)",
+   "severity": "medium",
+   "scenario": "With `{ cols: 3, rows: 2, maxRows: 4, maxItems: 20 }`, the checker treats `rows` as ignored by `cols`, leaves `maxRows` active and reports it as mutually exclusive with `maxItems`. The grid normalizer still clears `maxRows` just because `rows` was supplied, then ignores `rows` under fixed columns. Layout and acceptance therefore enforce no four-row cap and accept the allegedly conflicting configuration. The diagnostics and grid must agree on which bound survives.",
+   "fix": [
+    "src/layout/grid/dims.ts"
+   ],
+   "size": "line",
+   "cause": "conflicting precedence in diagnostics and grid normalization",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "A flat desktop icon option whose key the desktop wrapper also declares is checked only against the wrapper's spec, never against the icon layer's spec",
+   "where": "src/layout/config-check.ts:269 (checkKeys)",
+   "severity": "low",
+   "scenario": "Configure `desktopStrategy(columnStrategy)` with the documented flat options form and `{ overflowMode: 'unplaced' }`. The column icon layer reads the value and leaves excess icons unplaced, but the checker reports that only `'clip'` or `'scroll'` is expected. The diagnostic needs to recognize the value as an active icon-layer option in the flat form.",
+   "fix": [
+    "src/layout/inner-config.ts"
+   ],
+   "size": "design",
+   "cause": "shared flat key loses the inner schema",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "An active north resize edge makes controlAffordances drop every requested title control",
+   "where": "src/layout/desktop-controls.ts:179 (controlAffordances)",
+   "severity": "medium",
+   "scenario": "Set `handleSize: 12`, `edgeSize: 12`, `resizable: ['n']` and `controls: ['close', 'minimize']` on a 200 × 100 window. The north edge consumes the entire title band, all candidates have zero height, and neither requested control is available by pointer or keyboard. Each option is independently accepted and the controls disappear silently when combined.",
+   "fix": [
+    "src/layout/desktop/layout.ts",
+    "src/layout/desktop/resize.ts"
+   ],
+   "size": "design",
+   "cause": "controls and resize edge compete for the entire title band",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1642,
- "reviewAt": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
+ "reviewAt": "ce970170cc69d10ff499e9dd4aff738304b41268",
  "fixMoves": [
   {
    "run": 10,
@@ -1957,6 +2171,13 @@
    "from": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
    "to": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
    "changed": true
+  },
+  {
+   "run": 171,
+   "after": 22,
+   "from": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
+   "to": "ce970170cc69d10ff499e9dd4aff738304b41268",
+   "changed": false
   }
  ],
  "spotFixes": [

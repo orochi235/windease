@@ -30,6 +30,24 @@ describe('DOM view measurements', () => {
     expect(elementScale(bar)).toEqual({ x: 1, y: 1 });
   });
 
+  it('maps from the fractional inner border edge without losing a left scrollbar', () => {
+    const target = document.createElement('div');
+    target.style.cssText =
+      'box-sizing: border-box; width: 100px; height: 80px; border: 1.5px solid';
+    vi.spyOn(target, 'offsetWidth', 'get').mockReturnValue(100);
+    vi.spyOn(target, 'offsetHeight', 'get').mockReturnValue(80);
+    vi.spyOn(target, 'clientLeft', 'get').mockReturnValue(17);
+    vi.spyOn(target, 'clientTop', 'get').mockReturnValue(2);
+    vi.spyOn(target, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 100, 80));
+    expect(layoutPointIn({ x: 27.75, y: 22.75 }, target)).toEqual({ x: 1.25, y: 1.25 });
+    expect(contentRectMapper(target)(new DOMRect(27.75, 22.75, 20, 30))).toEqual({
+      x: 1.25,
+      y: 1.25,
+      w: 20,
+      h: 30,
+    });
+  });
+
   it('measures a fractional layout box even when both offsets round to zero', () => {
     const shell = document.createElement('div');
     const bar = document.createElement('div');
@@ -62,6 +80,26 @@ describe('DOM view measurements', () => {
     vi.spyOn(span, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 40, 20));
     expect(elementScale(span)).toEqual({ x: 1, y: 1 });
   });
+
+  it.each([
+    ['span', 1],
+    ['img', -1],
+  ] as const)(
+    'applies a CSS reflection to an inline %s only when its box accepts it',
+    (kind, x) => {
+      vi.stubGlobal('DOMMatrixReadOnly', Matrix);
+      try {
+        const el = document.createElement(kind);
+        el.style.cssText = 'display: inline; transform: matrix(-1, 0, 0, 1, 0, 0)';
+        vi.spyOn(el, 'offsetWidth', 'get').mockReturnValue(40);
+        vi.spyOn(el, 'offsetHeight', 'get').mockReturnValue(20);
+        vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 40, 20));
+        expect(elementScale(el)).toEqual({ x, y: 1 });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 
   it('maps an ancestor CSS rotate after scaling along the layout axes', () => {
     const parent = document.createElement('div');
