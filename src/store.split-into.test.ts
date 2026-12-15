@@ -391,26 +391,56 @@ describe('Store.splitInto', () => {
     },
   );
 
-  it.each(['split', 'stack'] as const)(
-    'cleans up a rejected %s wrapper before moving panes',
-    (kind) => {
-      const { s, z, a, b, c } = seeded();
-      const wrapper = id('wrapper');
+  it.each([
+    ['split', 'registered'],
+    ['split', 'shown'],
+    ['stack', 'registered'],
+    ['stack', 'shown'],
+  ] as const)('keeps the selected tab when a %s wrapper is rejected as it is %s', (kind, phase) => {
+    const { s, z, a, b, c } = seeded();
+    const wrapper = id('wrapper');
+    const selected: unknown[] = [];
+    if (kind === 'split') s.setStrategy(z, 'stack');
+    s.updateContainerConfig(z, { show: 'dropped', activeId: c });
+    s.events.on('container.configChanged', ({ id, to }) => {
+      if (id === z) selected.push((to as { activeId?: NodeId }).activeId);
+    });
+    if (phase === 'registered') {
       s.events.on('node.registered', ({ id }) => {
-        if (id === wrapper) s.getNodeTruth(wrapper)?.lifecycle.send('destroy');
+        if (id === wrapper) s.getNodeTruth(id)?.lifecycle.send('destroy');
       });
+    } else {
+      s.events.on('node.transitioned', ({ id, machine, to }) => {
+        if (id === wrapper && machine === 'lifecycle' && to === 'visible')
+          s.getNodeTruth(id)?.lifecycle.send('destroy');
+      });
+    }
 
-      expect(() =>
-        kind === 'split'
-          ? s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' })
-          : s.stackNodes(a, b, { id: wrapper }),
-      ).toThrow('did not survive registration');
-      expect(s.getNodeTruth(wrapper)).toBeUndefined();
-      expect(order(s, z)).toEqual([a, b, c]);
-      expect(s.getParentTruth(a)?.id).toBe(z);
-      expect(s.getParentTruth(b)?.id).toBe(z);
-    },
-  );
+    expect(() =>
+      kind === 'split'
+        ? s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' })
+        : s.stackNodes(a, b, { id: wrapper }),
+    ).toThrow(`did not survive ${phase === 'registered' ? 'registration' : 'show'}`);
+
+    expect(s.getNodeTruth(wrapper)).toBeUndefined();
+    expect(order(s, z)).toEqual([a, b, c]);
+    expect(s.getParentTruth(a)?.id).toBe(z);
+    expect(s.getParentTruth(b)?.id).toBe(z);
+    expect(s.getContainerView(z)?.config).toMatchObject({ activeId: c });
+    expect(selected).toEqual([]);
+  });
+
+  it('selects a completed split as the new tab when the destination shows drops', () => {
+    const { s, z, a, b, c } = seeded();
+    const wrapper = id('wrapper');
+    s.setStrategy(z, 'stack');
+    s.updateContainerConfig(z, { show: 'dropped', activeId: c });
+
+    s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' });
+
+    expect(s.getContainerView(z)?.config).toMatchObject({ activeId: wrapper });
+    expect(order(s, wrapper)).toEqual([a, b]);
+  });
 
   it.each([0, 24])(
     'checks strict split collapse against the new parent with extent %s',

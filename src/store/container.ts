@@ -6,6 +6,7 @@ import { trace } from '../trace.js';
 import {
   assertStructuralChange,
   assertUnlocked,
+  configKey,
   replaceContainer,
   requireNode,
   type StoreCore,
@@ -19,6 +20,8 @@ import { getPinnedIndex } from './reads.js';
 
 const pendingStrategyResets = new WeakMap<StoreCore, Map<NodeId, () => void>>();
 const containerInstallations = new WeakMap<LifecycleCap, object>();
+const strategyInstallations = new WeakMap<LifecycleCap, object>();
+const selections = new WeakMap<LifecycleCap, object>();
 
 function stageStrategyReset(c: StoreCore, id: NodeId, emit: () => void): () => void {
   let resets = pendingStrategyResets.get(c);
@@ -84,11 +87,28 @@ function stageContainerConfig(
   // host recomputing config from a ResizeObserver would otherwise emit and
   // notify on every tick that changed nothing.
   if (sameConfig(next, from)) return undefined;
+  const installation = containerInstallations.get(node.lifecycle);
+  const selection = configKey(from, 'activeId') !== configKey(next, 'activeId') ? {} : undefined;
+  if (selection) selections.set(node.lifecycle, selection);
   const reportPending = stageContainerReplacement(c, id, (cap) => ({ ...cap, config: next }));
   return () => {
     const live = c.nodes.get(id);
-    if (live?.lifecycle === node.lifecycle && live.container && live.container.config === next) {
-      c.store.events.emit('container.configChanged', { id, from, to: next });
+    if (
+      live?.lifecycle === node.lifecycle &&
+      live.container &&
+      containerInstallations.get(node.lifecycle) === installation
+    ) {
+      const to = live.container.config;
+      if (to === next) {
+        c.store.events.emit('container.configChanged', { id, from, to });
+      } else if (selection && selections.get(node.lifecycle) === selection && isRecord(to)) {
+        // Keep nested edits to other config keys while reporting this selection.
+        const beforeSelection = { ...to };
+        if (isRecord(from) && Object.hasOwn(from, 'activeId'))
+          beforeSelection.activeId = from.activeId;
+        else delete beforeSelection.activeId;
+        c.store.events.emit('container.configChanged', { id, from: beforeSelection, to });
+      }
     }
     reportPending();
     scheduleNotify(c);
@@ -160,6 +180,7 @@ export function setContainerState(
   }
   if (node.container.state === state) return;
   const installation = containerInstallations.get(node.lifecycle);
+  const strategyInstallation = strategyInstallations.get(node.lifecycle);
   // A strategy-change listener can install new state synchronously. Publish
   // the reset before reporting that nested state write.
   const reset = pendingStrategyResets.get(c)?.get(id);
@@ -168,7 +189,8 @@ export function setContainerState(
   if (
     live?.lifecycle !== node.lifecycle ||
     live.container?.strategyId !== node.container.strategyId ||
-    containerInstallations.get(node.lifecycle) !== installation
+    containerInstallations.get(node.lifecycle) !== installation ||
+    strategyInstallations.get(node.lifecycle) !== strategyInstallation
   )
     return;
   if (reset) assertUnlocked(c, id, 'arrange', 'setContainerState', opts);
@@ -193,6 +215,7 @@ export function setStrategy(
   if (from === strategyId) return;
   const priorState = node.container.state;
   const installation = containerInstallations.get(node.lifecycle);
+  strategyInstallations.set(node.lifecycle, {});
   c.nodes.set(id, {
     ...node,
     container: { ...node.container, strategyId, state: undefined },
@@ -227,6 +250,7 @@ export function ensureContainer(
 ): void {
   const node = requireNode(c, id);
   if (node.container) return;
+  assertStructuralChange(c, 'ensureContainer');
   assertUnlocked(c, id, 'arrange', 'ensureContainer', opts);
   c.nodes.set(id, {
     ...node,
@@ -265,12 +289,21 @@ export function removeContainer(c: StoreCore, id: NodeId, opts?: MutateOptions):
   const reportPending = c.publisher.stageDirty(id, { bypass: true });
   c.store.events.emit('container.removed', { id, strategyId });
   const live = c.nodes.get(id);
-  if (
-    (from.accept || from.dragOut) &&
-    live?.lifecycle === next.lifecycle &&
-    live.lock === next.lock
-  ) {
-    c.store.events.emit('node.lockChanged', { id, from: { ...from }, to: { ...to } });
+  if (live?.lifecycle === next.lifecycle) {
+    const current = live.lock ?? {};
+    const acceptCleared = from.accept && !current.accept;
+    const dragOutCleared = from.dragOut && !current.dragOut;
+    if (acceptCleared || dragOutCleared) {
+      c.store.events.emit('node.lockChanged', {
+        id,
+        from: {
+          ...current,
+          ...(acceptCleared ? { accept: true } : {}),
+          ...(dragOutCleared ? { dragOut: true } : {}),
+        },
+        to: { ...current },
+      });
+    }
   }
   reportPending();
   scheduleNotify(c);

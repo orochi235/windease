@@ -13,6 +13,7 @@ import {
   stageMembershipReplacement,
 } from '../core.js';
 import { emitPromotedMove, emitReordered } from '../events.js';
+import { effectiveStackActive } from '../fallback.js';
 import { type GroupReplacementMoveOptions, REPLACE_GROUP_SLOT } from '../options.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { assertMoveTarget } from './move-node.js';
@@ -221,10 +222,13 @@ export function moveNodes(
       const container = c.nodes.get(p)?.container;
       const before = sourceOrders.get(p) ?? [];
       const active =
-        configKey(container?.config, 'activeId') ??
-        (container?.strategyId === 'stack'
-          ? before.find((id) => c.nodes.get(id)?.lifecycle.state === 'visible')
-          : undefined);
+        container?.strategyId === 'stack'
+          ? effectiveStackActive(
+              container.config,
+              before,
+              (id) => c.nodes.get(id)?.lifecycle.state === 'visible',
+            )
+          : configKey(container?.config, 'activeId');
       if (moving.has(active as NodeId)) {
         fallback(c, p, active as NodeId, before, 'moved');
       }
