@@ -200,6 +200,8 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
         id: groupId,
         kind: 'group',
         lifecycle: 'visible',
+        // Parent seams see this group, so carry up any descendant's resize lock.
+        ...(childOrder.some((id) => byId.get(id)?.lock?.resize) ? { lock: { resize: true } } : {}),
         membership: { parentId, placement: {} },
         container: {
           strategyId: 'strip',

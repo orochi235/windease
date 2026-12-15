@@ -124,6 +124,7 @@ section below.
   announcements use the destination’s settled tab and page.
 - Direct lifecycle destruction updates throttled Store views. Transit
   snapshots taken during a move contain a consistent parent and child order.
+- Migrating saved nested splits preserves the resize locks seen by outer seams.
 - Throttled Stores capture their policy at construction and measure dwell
   against a clock that keeps running through wall-clock corrections.
 - Workspace seams respect mounted roots, initial size limits, and live
