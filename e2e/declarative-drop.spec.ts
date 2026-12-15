@@ -79,7 +79,7 @@ test.describe('a drop on a preset resolves where the cursor is', () => {
     await dropAt(page, 'grip-charlie', centerOf(alpha));
     const tabs = page.getByRole('tablist');
     await expect(tabs.getByRole('tab')).toHaveCount(2);
-    const seam = await settledBox(page.locator('[data-affordance-hit="resize-x-bravo"]'));
+    const seam = await settledBox(page.locator('[data-affordance-hit^="resize-x-stack-"]'));
     const shelf = await settledBox(page.locator('[data-node="shelf"]'));
     await dragMouse(page, centerOf(seam), { x: shelf.x + 56, y: seam.y + seam.h / 2 });
     await expect.poll(async () => (await settledBox(tabs)).w).toBeLessThan(70);
