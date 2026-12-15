@@ -578,7 +578,7 @@ describe('DragEngine — docking back', () => {
     s.events.on('transaction.begin', ({ label }) => {
       if (label !== 'dockStack') return;
       s.setStrategy(ROOT, 'floating-strip');
-      s.patchPlacement(source, { x: undefined, y: undefined, floating: { x: 20, y: 30 } });
+      s.patchPlacement(source, { x: undefined, y: undefined, floating: true });
     });
     e.drop();
     expect(s.getParentTruth(source)?.id).toBe(STACK);
@@ -596,6 +596,21 @@ describe('DragEngine — docking back', () => {
     expect(commit).not.toHaveBeenCalled();
     expect(s.getParent(id('a'))?.id).toBe(ROOT);
     expect(s.getPlacement(id('a')).floating).toBe(true);
+  });
+
+  it('offers an ordinary tiled arrival to a controlled stack from a mixed floating layout', () => {
+    const { s, e } = setup();
+    const source = id('tile');
+    s.registerNode(createNode({ id: source, parentId: ROOT }));
+    s.showNode(source);
+    const commit = vi.fn();
+    e.registerOrderControl(STACK, commit);
+    expect(e.tryBegin(source)).toBe(true);
+    e.updateHoverByPoint(150, 100);
+    expect(e.state()?.hover).toMatchObject({ targetId: STACK, accepted: true });
+    e.drop();
+    expect(commit.mock.calls[0]?.[0]).toContain(source);
+    expect(s.getParentTruth(source)?.id).toBe(ROOT);
   });
 
   it('refuses docking from a controlled floating source without emitting an order change', () => {

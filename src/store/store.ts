@@ -6,7 +6,7 @@ import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
 import type { LockAxis, LockSet } from '../lock.js';
 import type { MembershipCap, Node, NodeHintsPatch, NodeId, NodeKind } from '../node.js';
 import { splitNode, unsplitNode } from '../split.js';
-import type { SplitInput, SplitStrict } from '../split-types.js';
+import type { SplitInput } from '../split-types.js';
 import {
   ASSERT_STRUCTURAL_CHANGE,
   ORDER_GRAFT_ROOT,
@@ -38,7 +38,7 @@ import * as patches from './patches.js';
 import * as pins from './pins.js';
 import * as reads from './reads.js';
 import * as turn from './turn.js';
-import { restoreWrappedSlot, splitInto, stackNodes } from './wrap.js';
+import { restoreWrappedSlot, type SplitWrapOptions, splitInto, stackNodes } from './wrap.js';
 
 /**
  * Store — the unified-node-model store.
@@ -675,18 +675,7 @@ export class Store {
    *
    * The group gets `autoUnsplit`, so dragging either child out dissolves it.
    */
-  splitInto(
-    sourceId: NodeId,
-    ontoId: NodeId,
-    opts: {
-      id: NodeId;
-      axis: 'x' | 'y';
-      edge: 'start' | 'end';
-      config?: Record<string, unknown>;
-      /** Refuse a split that leaves either pane below its floor. See `SplitStrict`. */
-      strict?: SplitStrict;
-    } & MutateOptions,
-  ): void {
+  splitInto(sourceId: NodeId, ontoId: NodeId, opts: SplitWrapOptions): void {
     splitInto(this.#c, sourceId, ontoId, opts);
   }
 

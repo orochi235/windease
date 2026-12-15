@@ -723,6 +723,8 @@ export interface FloatHook<TState = unknown> {
   /** The placement keys `place` writes. A child docked out of this container
    *  has them cleared, since they mean nothing to a stack. */
   keys: readonly string[];
+  /** Whether this child is in the floating layer. Omitted when all children float. */
+  floats?(item: LayoutItem, options: Record<string, unknown>): boolean;
   /** Whether a raise may persist this child's implicit position through `place`. */
   hasImplicitPosition?(item: LayoutItem, options: Record<string, unknown>): boolean;
   /** What to write so child `id` floats with its top-left corner at `at`,
