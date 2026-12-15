@@ -9,6 +9,7 @@ import { observeTransitions } from '../fsm.js';
 import { destroyBlockedBy } from '../lock.js';
 import type { Node, NodeId } from '../node.js';
 import { trace } from '../trace.js';
+import { markPopulating, stageArrival } from './container.js';
 import {
   assertStructuralChange,
   assertUnlocked,
@@ -22,7 +23,7 @@ import {
 import { adoptFocus, observeFocus, withFocusNotifications } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
 import { stageChildOrder } from './move/order.js';
-import { clampPins, coalesceParent, fallback, markPopulating, showArrival } from './move/settle.js';
+import { clampPins, coalesceParent, fallback } from './move/settle.js';
 import { observeTransit } from './move/transit.js';
 import {
   type BindingRehomeOptions,
@@ -138,16 +139,11 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
   const announceRegistration = () => {
     const registered = c.nodes.get(id);
     if (registered?.lifecycle !== lifecycle) return;
-    c.store.events.emit('node.registered', { id });
     const parentId = registered.membership?.parentId;
-    const current = c.nodes.get(id);
-    if (
-      parentId !== undefined &&
-      current?.lifecycle === lifecycle &&
-      current.membership?.parentId === parentId
-    ) {
-      showArrival(c, parentId, id, 'registered');
-    }
+    const reportArrival =
+      parentId === undefined ? undefined : stageArrival(c, parentId, id, 'registered');
+    c.store.events.emit('node.registered', { id });
+    reportArrival?.();
   };
   if (focus?.state === 'focused') {
     withFocusNotifications(c, () => {

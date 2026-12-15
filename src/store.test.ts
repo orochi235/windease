@@ -184,13 +184,14 @@ describe('Store — register / unregister', () => {
     s.events.on('container.configChanged', ({ id }) => {
       const config = s.getNodeTruth(parent)?.container?.config;
       if (id === parent && (config as { activeId?: string })?.activeId === incoming) {
+        events.push('arrival');
         s.unregisterNode(incoming);
       }
     });
 
     s.registerNode(createNode({ id: incoming, kind: 'panel', parentId: parent }));
 
-    expect(events).toEqual(['registered', 'unregistered']);
+    expect(events).toEqual(['registered', 'arrival', 'unregistered']);
     expect(s.getNodeTruth(incoming)).toBeUndefined();
   });
 

@@ -12,7 +12,7 @@ import {
   scheduleNotify,
   stageContainerReplacement,
 } from './core.js';
-import { markPopulating } from './move/settle.js';
+import { arrivalConfig } from './move/arrival-config.js';
 import type { MutateOptions } from './options.js';
 import { clearChildPins } from './pins.js';
 import { getPinnedIndex } from './reads.js';
@@ -41,6 +41,16 @@ export function updateContainerConfig(
   patch: unknown,
   opts?: MutateOptions,
 ): void {
+  stageContainerConfig(c, id, patch, opts)?.();
+}
+
+/** Install config before announcing a structural operation that depends on it. */
+function stageContainerConfig(
+  c: StoreCore,
+  id: NodeId,
+  patch: unknown,
+  opts?: MutateOptions,
+): (() => void) | undefined {
   assertUnlocked(c, id, 'arrange', 'updateContainerConfig', opts);
   const node = requireNode(c, id);
   if (!node.container) {
@@ -73,11 +83,50 @@ export function updateContainerConfig(
   // Value equality, not reference: the merge branch always allocates, so a
   // host recomputing config from a ResizeObserver would otherwise emit and
   // notify on every tick that changed nothing.
-  if (sameConfig(next, from)) return;
+  if (sameConfig(next, from)) return undefined;
   const reportPending = stageContainerReplacement(c, id, (cap) => ({ ...cap, config: next }));
-  c.store.events.emit('container.configChanged', { id, from, to: next });
-  reportPending();
-  scheduleNotify(c);
+  return () => {
+    const live = c.nodes.get(id);
+    if (live?.lifecycle === node.lifecycle && live.container && live.container.config === next) {
+      c.store.events.emit('container.configChanged', { id, from, to: next });
+    }
+    reportPending();
+    scheduleNotify(c);
+  };
+}
+
+export function markPopulating(c: StoreCore, id: NodeId): void {
+  if (c.populating.size === 0) queueMicrotask(() => c.populating.clear());
+  c.populating.add(id);
+}
+
+/** Select the arriving child before exposing its new config to observers. */
+export function stageArrival(
+  c: StoreCore,
+  parentId: NodeId,
+  id: NodeId,
+  how: 'moved' | 'registered',
+  stacked = false,
+): (() => void) | undefined {
+  const child = c.nodes.get(id);
+  if (
+    child?.membership?.parentId !== parentId ||
+    child.lifecycle.state === 'hidden' ||
+    child.lifecycle.state === 'destroyed'
+  )
+    return undefined;
+  const container = c.nodes.get(parentId)?.container;
+  const config = container && arrivalConfig(container, id, stacked);
+  if (!config) return undefined;
+  if (how === 'registered' && c.populating.has(parentId)) {
+    trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);
+    return undefined;
+  }
+  const report = stageContainerConfig(c, parentId, config, { force: true });
+  return () => {
+    report?.();
+    trace('store', `show: ${id} in ${parentId} (dropped)`);
+  };
 }
 
 export function setActiveChild(
