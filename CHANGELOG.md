@@ -26,17 +26,6 @@ section below.
 
 ### Fixed
 
-- React bindings recover when a retained pane changes parents, preserve declared
-  order when siblings are memoized, and apply parent arrange locks before
-  pinning children. A Zone still rehomes survivors when an explicitly parented
-  pane unmounts before it.
-- Fitted containers update before paint. Zoomed-out scroll surfaces end at
-  their rendered content, authored logical margins keep control of the scroll
-  origin, and turned collapsed panes clip their contents.
-- Zoomed workspace roots overlay the rest of the workspace even when the host
-  styles the normal root position. Custom seam renderers can report active
-  pointer drags through `onActive` so panes suspend settle animations.
-
 - Strip seam drags stop when the next panes cannot give up width, snap to
   the nearest stepped position in overlap rows, and preserve content-sized
   siblings that did not resize. Scroll panes with no maximum can grow past
@@ -125,6 +114,16 @@ section below.
 - Hiding a pane with a seam restores temporary size holds on resize-locked
   neighbors. Custom hosts can pass the optional hold set to `commitBury`.
 
+- React bindings recover when a retained pane changes parents, preserve declared
+  order when siblings are memoized, and apply parent arrange locks before
+  pinning children. A Zone still rehomes survivors when an explicitly parented
+  pane unmounts before it.
+- Fitted containers update before paint. Zoomed-out scroll surfaces end at
+  their rendered content, authored logical margins keep control of the scroll
+  origin, and turned collapsed panes clip their contents.
+- Zoomed workspace roots overlay the rest of the workspace even when the host
+  styles the normal root position. Custom seam renderers can report active
+  pointer drags through `onActive` so panes suspend settle animations.
 - Declarative panels update their drop-policy kind and promote to containers
   on commit. Flow Zones honor pan and fit, and overflowing Zones let their
   scrolling wrapper reach the extra panes.
