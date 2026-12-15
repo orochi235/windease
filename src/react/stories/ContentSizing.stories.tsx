@@ -134,7 +134,7 @@ export const GridStyledPanel: Story = () => {
           <Panel
             id={asNodeId('grid-palette')}
             hints={{ sizing: { h: 'content' } }}
-            style={{ display: 'grid' }}
+            style={{ display: 'grid', border: 0 }}
           >
             <div style={{ height: 24 }}>Grid panel content</div>
           </Panel>

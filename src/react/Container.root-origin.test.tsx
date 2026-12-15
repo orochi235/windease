@@ -146,8 +146,8 @@ function mountStore(
                 key={entry.key}
                 parentId={asNodeId(entry.id)}
                 {...(opts.withoutChrome ? {} : { chrome: () => null })}
+                {...(opts.style === undefined ? {} : { style: opts.style })}
                 viewport={{ w: 100, h: 200 }}
-                style={opts.style}
               />
             ))}
             <Probe
