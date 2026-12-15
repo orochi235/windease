@@ -118,11 +118,15 @@ export function requireNode(c: StoreCore, id: NodeId): Node {
 /** Replace the node entry with a fresh object so referential subscribers
  *  re-render. Optionally transforms the node. */
 export function replaceNode(c: StoreCore, id: NodeId, fn?: (n: Node) => Node): void {
+  stageNodeReplacement(c, id, fn)();
+}
+
+export function stageNodeReplacement(c: StoreCore, id: NodeId, fn?: (n: Node) => Node): () => void {
   const prev = c.nodes.get(id);
-  if (!prev) return;
+  if (!prev) return () => {};
   const next = fn ? fn(prev) : { ...prev };
   c.nodes.set(id, next);
-  c.publisher.markDirty(id);
+  return c.publisher.stageDirty(id);
 }
 
 export function replaceContainer(
@@ -142,11 +146,19 @@ export function replaceMembership(
   id: NodeId,
   fn: (s: MembershipCap) => MembershipCap,
 ): void {
+  stageMembershipReplacement(c, id, fn)();
+}
+
+export function stageMembershipReplacement(
+  c: StoreCore,
+  id: NodeId,
+  fn: (s: MembershipCap) => MembershipCap,
+): () => void {
   const prev = c.nodes.get(id);
-  if (!prev?.membership) return;
+  if (!prev?.membership) return () => {};
   const nextMembership = fn(prev.membership);
   c.nodes.set(id, { ...prev, membership: nextMembership });
-  c.publisher.markDirty(id);
+  return c.publisher.stageDirty(id);
 }
 
 export function scheduleNotify(c: StoreCore): void {

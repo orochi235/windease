@@ -246,9 +246,6 @@ export function useDropIntentTarget(
         | {
             anchor: Point;
             scale: Point;
-            width: number;
-            height: number;
-            members: readonly NodeId[];
             children: { id: string; rect: Rect }[];
           }
         | undefined;
@@ -283,6 +280,14 @@ export function useDropIntentTarget(
             flowOrder,
             readBaseLayout,
           } = latest.current;
+          const sourceId = controller.state()?.draggingId;
+          if (cellAt && sourceId && !dropIntent) {
+            const cell = cellAt(layoutContentPointIn(point, el), sourceId);
+            if (cell) return { kind: 'cell', cell };
+            if (requireCell && store.getNodeTruth(sourceId)?.membership?.parentId !== parentId) {
+              return { kind: 'reject' };
+            }
+          }
           const box = el.getBoundingClientRect();
           const scale = elementScale(el);
           const origin = layoutOrigin(box, scale);
@@ -290,9 +295,6 @@ export function useDropIntentTarget(
             x: origin.x - (el.scrollLeft ?? 0) * scale.x,
             y: origin.y - (el.scrollTop ?? 0) * scale.y,
           };
-          const width = box.width / Math.abs(scale.x);
-          const height = box.height / Math.abs(scale.y);
-          const sourceId = controller.state()?.draggingId;
           const members = store
             .getChildrenTruth(parentId)
             .filter((child) => child.lifecycle.state === 'visible')
@@ -301,14 +303,10 @@ export function useDropIntentTarget(
           const displaced =
             el.getAttribute('data-preview') === 'true' ||
             el.getAttribute('data-split-preview') === 'true';
-          const geometryChanged =
-            original &&
-            (Math.abs(width - original.width) > 0.01 ||
-              Math.abs(height - original.height) > 0.01 ||
-              original.members.length !== members.length ||
-              members.some((id, index) => original?.members[index] !== id));
-          const freshBase =
-            displaced && !isFlow && (!original || geometryChanged) ? readBaseLayout?.() : undefined;
+          // Pane sizes and strategy options can move seams without changing
+          // the viewport or child order. Sample base placements while the DOM
+          // is displaced, including for the last hit-test on release.
+          const freshBase = displaced && !isFlow ? readBaseLayout?.() : undefined;
           if (!displaced || !original || freshBase) {
             const elements = childElementsForContainer(el).filter(
               ({ id, element }) =>
@@ -325,9 +323,6 @@ export function useDropIntentTarget(
             original = {
               anchor,
               scale,
-              width,
-              height,
-              members,
               children: freshBase
                 ? unshiftedChildren(el, box, freshBase, order)
                 : elements.map(({ id, element }) => ({
@@ -384,14 +379,6 @@ export function useDropIntentTarget(
                   (flowOrder.get(b.id as NodeId) ?? Infinity),
               )
             : measured;
-          // Skip the source itself for same-parent previews.
-          if (cellAt && sourceId && !dropIntent) {
-            const cell = cellAt(layoutContentPointIn(point, el), sourceId);
-            if (cell) return { kind: 'cell', cell };
-            if (requireCell && store.getNodeTruth(sourceId)?.membership?.parentId !== parentId) {
-              return { kind: 'reject' };
-            }
-          }
           const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;
           const css = isFlow ? el.ownerDocument.defaultView?.getComputedStyle(el) : undefined;
           // Use the arrangement CSS produced when two panes expose it.

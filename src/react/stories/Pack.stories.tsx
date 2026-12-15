@@ -15,6 +15,7 @@ import {
   type ChromeMap,
   Container,
   type OverlayContext,
+  type OverlayRenderer,
   Provider,
   StrategyRegistryProvider,
 } from '../index.js';
@@ -59,11 +60,10 @@ interface Args {
   thenBy: 'none' | 'height' | 'width' | 'area' | 'max-side';
   rotate: boolean;
   overflowMode: 'scroll' | 'unplaced';
-  /** Column only; 0 leaves it unset. */
-  cols: number;
-  /** Column only; 0 leaves it unset, so the narrowest box sets it. */
-  columnWidth: number;
-  /** Column only, and only without `cols`. */
+  columnSizing: 'auto' | 'count' | 'width';
+  /** A count in count mode or a width in pixels in width mode. */
+  columnSize: number;
+  /** Applies to width mode. */
   justify: 'start' | 'center' | 'end';
 }
 
@@ -106,6 +106,32 @@ function PackOverlay(layout: OverlayContext) {
   );
 }
 
+function PackViewport({
+  width,
+  height,
+  chrome,
+  overlay,
+}: {
+  width: number;
+  height: number;
+  chrome: ChromeMap;
+  overlay: OverlayRenderer;
+}) {
+  return (
+    <div className="pack-demo">
+      <div className="pack-demo__viewport" style={{ width, height }}>
+        <Container
+          parentId={ZONE_ID}
+          chrome={chrome}
+          viewport={{ w: width, h: height }}
+          className="windease-zone windease-zone--unclipped"
+          overlay={overlay}
+        />
+      </div>
+    </div>
+  );
+}
+
 export const PackedBoxes: Story<Args> = ({
   strategy,
   width,
@@ -115,8 +141,8 @@ export const PackedBoxes: Story<Args> = ({
   thenBy,
   rotate,
   overflowMode,
-  cols,
-  columnWidth,
+  columnSizing,
+  columnSize,
   justify,
 }) => {
   const store = useMemo(() => {
@@ -132,16 +158,15 @@ export const PackedBoxes: Story<Args> = ({
             sort: sort !== 'none' && thenBy !== 'none' ? [sort, thenBy] : sort,
             rotate,
             overflowMode,
-            ...(strategy === 'column'
-              ? {
-                  justify,
-                  ...(cols > 0 ? { cols } : columnWidth > 0 ? { columnWidth } : {}),
-                }
+            ...(strategy === 'column' && columnSizing === 'count' ? { cols: columnSize } : {}),
+            ...(strategy === 'column' && columnSizing === 'width'
+              ? { columnWidth: columnSize, justify }
               : {}),
           },
         },
       }),
     );
+    s.showNode(ZONE_ID);
     BOXES.forEach(([w, h], i) => {
       const id = asNodeId(`box-${i + 1}`);
       s.registerNode(
@@ -157,7 +182,7 @@ export const PackedBoxes: Story<Args> = ({
       s.showNode(id);
     });
     return s;
-  }, [strategy, gap, sort, thenBy, rotate, overflowMode, cols, columnWidth, justify]);
+  }, [strategy, gap, sort, thenBy, rotate, overflowMode, columnSizing, columnSize, justify]);
   // A Provider captures its store on first render, so without this key every control above
   // builds a store nothing reads and the zone keeps showing the first one.
   const storeKey = [
@@ -167,8 +192,8 @@ export const PackedBoxes: Story<Args> = ({
     thenBy,
     rotate,
     overflowMode,
-    cols,
-    columnWidth,
+    columnSizing,
+    columnSize,
     justify,
   ].join(':');
 
@@ -186,15 +211,7 @@ export const PackedBoxes: Story<Args> = ({
   return (
     <Provider key={storeKey} store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <div className="pack-demo">
-          <Container
-            parentId={ZONE_ID}
-            chrome={chrome}
-            viewport={{ w: width, h: height }}
-            className="windease-zone windease-zone--unclipped pack-demo__zone"
-            overlay={PackOverlay}
-          />
-        </div>
+        <PackViewport width={width} height={height} chrome={chrome} overlay={PackOverlay} />
       </StrategyRegistryProvider>
     </Provider>
   );
@@ -209,8 +226,8 @@ PackedBoxes.args = {
   thenBy: 'none',
   rotate: false,
   overflowMode: 'scroll',
-  cols: 0,
-  columnWidth: 0,
+  columnSizing: 'auto',
+  columnSize: 3,
   justify: 'start',
 };
 
@@ -229,9 +246,16 @@ PackedBoxes.argTypes = {
   },
   rotate: { control: { type: 'boolean' } },
   overflowMode: { options: ['scroll', 'unplaced'], control: { type: 'radio' } },
-  cols: { control: { type: 'range', min: 0, max: 8, step: 1 } },
-  columnWidth: { control: { type: 'range', min: 0, max: 240, step: 10 } },
-  justify: { options: ['start', 'center', 'end'], control: { type: 'radio' } },
+  columnSizing: { options: ['auto', 'count', 'width'], control: { type: 'radio' } },
+  columnSize: {
+    description: 'Column count or width in pixels, according to column sizing.',
+    control: { type: 'range', min: 1, max: 240, step: 1 },
+  },
+  justify: {
+    description: 'Column width mode only.',
+    options: ['start', 'center', 'end'],
+    control: { type: 'radio' },
+  },
 };
 
 interface PocketArgs {
@@ -320,6 +344,7 @@ export const Pocket: Story<PocketArgs> = ({
         },
       }),
     );
+    s.showNode(ZONE_ID);
     const boxes: [number, number][] = [...BOXES.slice(0, 6), ...SMALL_BOXES.slice(0, smalls)];
     boxes.forEach(([w, h], i) => {
       const id = asNodeId(`box-${i + 1}`);
@@ -341,11 +366,23 @@ export const Pocket: Story<PocketArgs> = ({
 
   const chrome: ChromeMap = useMemo(
     () => ({
-      panel: ({ node }) => (
-        <div className="windease-panel" data-testid="pocket-box">
-          <header className="windease-panel__title">{String(node.meta?.title ?? node.id)}</header>
-        </div>
-      ),
+      panel: ({ node }) => {
+        const size = node.hints?.preferredSize;
+        const small = size && Math.max(size.w, size.h) <= 36;
+        const title = String(node.meta?.title ?? node.id);
+        return (
+          <div className="windease-panel" data-testid="pocket-box">
+            {small ? (
+              <span className="pack-demo__size-label">
+                <span>{size.w}×</span>
+                <span>{size.h}</span>
+              </span>
+            ) : (
+              <header className="windease-panel__title">{title}</header>
+            )}
+          </div>
+        );
+      },
     }),
     [],
   );
@@ -353,15 +390,7 @@ export const Pocket: Story<PocketArgs> = ({
   return (
     <Provider key={storeKey} store={store}>
       <StrategyRegistryProvider strategies={POCKET_STRATEGIES}>
-        <div className="pack-demo">
-          <Container
-            parentId={ZONE_ID}
-            chrome={chrome}
-            viewport={{ w: width, h: height }}
-            className="windease-zone windease-zone--unclipped pack-demo__zone"
-            overlay={PocketOverlay}
-          />
-        </div>
+        <PackViewport width={width} height={height} chrome={chrome} overlay={PocketOverlay} />
       </StrategyRegistryProvider>
     </Provider>
   );

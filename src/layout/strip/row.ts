@@ -20,8 +20,9 @@ export function mainSizes(
   cfg: StripConfig,
   axis: 'x' | 'y',
   usableMain: number,
+  hinted?: boolean,
 ): number[] {
-  const { sizes } = resolveRow(placedItems, cfg, axis, usableMain);
+  const { sizes } = resolveRow(placedItems, cfg, axis, usableMain, hinted);
   const first = placedItems[0];
   // An oversized first pane is shown at the viewport edge in clamp mode.
   // That edge takes precedence over the normal content floor and the step.
@@ -46,12 +47,12 @@ export function resolveRow(
   cfg: StripConfig,
   axis: 'x' | 'y',
   usableMain: number,
+  hinted = sizedByHints(placedItems, axis),
 ): { sizes: number[]; shareSpace: number } {
   // Under `scroll` the row is laid out against what it asked for rather than
   // what it has, so nothing scales and the excess is reported instead. A
   // measured pane holds at its measurement for the same reason an explicit
   // one does: it is what the pane asked for.
-  const hinted = sizedByHints(placedItems, axis);
   const intrinsicMain = placedItems.reduce(
     (sum, it) => sum + intrinsicAxis(it, axis, cfg, hinted),
     0,

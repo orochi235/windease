@@ -43,6 +43,31 @@ describe('Root', () => {
     expect(view.queryByText('hook-owned pane')).toBeNull();
   });
 
+  it('keeps mounted roots and children out of chrome until each is shown', () => {
+    const store = new Store();
+    const root = asNodeId('waiting-root');
+    const child = asNodeId('waiting-child');
+    store.registerNode(
+      createNode({ id: root, kind: 'zone', container: { strategyId: 'stack', config: {} } }),
+    );
+    store.registerNode(createNode({ id: child, kind: 'panel', parentId: root }));
+    const { queryByTestId } = render(<Root store={store} chrome={chrome} />);
+    expect(queryByTestId('zone-waiting-root')).toBeNull();
+    expect(queryByTestId('panel-waiting-child')).toBeNull();
+
+    act(() => {
+      store.showNode(root);
+      store.flushNow();
+    });
+    expect(queryByTestId('zone-waiting-root')).not.toBeNull();
+    expect(queryByTestId('panel-waiting-child')).toBeNull();
+    act(() => {
+      store.showNode(child);
+      store.flushNow();
+    });
+    expect(queryByTestId('panel-waiting-child')).not.toBeNull();
+  });
+
   it('gives different kind handlers their own hook slots', () => {
     const store = new Store();
     const id = asNodeId('pane');
@@ -71,6 +96,8 @@ describe('Root', () => {
     const second = new Store();
     first.registerNode(createNode({ id: asNodeId('first') }));
     second.registerNode(createNode({ id: asNodeId('second') }));
+    first.showNode(asNodeId('first'));
+    second.showNode(asNodeId('second'));
     const chrome: ChromeMap = { default: ({ node }) => <span>{node.id}</span> };
     const { queryByText, rerender } = render(<Root store={first} chrome={chrome} />);
     expect(queryByText('first')).not.toBeNull();
@@ -85,6 +112,7 @@ describe('Root', () => {
     function document(title: string) {
       const store = new Store();
       store.registerNode(createNode({ id: asNodeId('editor'), meta: { title } }));
+      store.showNode(asNodeId('editor'));
       return store;
     }
     const first = document('first draft');
@@ -129,6 +157,9 @@ describe('Root', () => {
         meta: { title: 'B' },
       }),
     );
+    store.showNode(asNodeId('z'));
+    store.showNode(asNodeId('a'));
+    store.showNode(asNodeId('b'));
     const { getByTestId } = render(<Root store={store} chrome={chrome} />);
     expect(getByTestId('zone-z')).toBeDefined();
     expect(getByTestId('panel-a').textContent).toContain('A');
@@ -163,6 +194,9 @@ describe('Root', () => {
         meta: { title: 'Leaf' },
       }),
     );
+    store.showNode(asNodeId('z'));
+    store.showNode(asNodeId('tray'));
+    store.showNode(asNodeId('leaf'));
     const { getByTestId } = render(<Root store={store} chrome={chrome} />);
     const tray = getByTestId('panel-tray');
     expect(tray).toBeDefined();
@@ -194,6 +228,7 @@ describe('Root', () => {
         parentId: asNodeId('z'),
       }),
     );
+    store.showNode(asNodeId('z'));
     store.showNode(asNodeId('a'));
     store.showNode(asNodeId('b'));
     store.hideNode(asNodeId('b'));
@@ -219,6 +254,8 @@ describe('Root', () => {
         parentId: asNodeId('z'),
       }),
     );
+    store.showNode(asNodeId('z'));
+    store.showNode(asNodeId('a'));
     const single = ({ node, children }: import('./NodeRenderer.js').ChromeArgs) => (
       <div data-testid={`x-${node.id}`}>{children}</div>
     );
@@ -244,6 +281,8 @@ describe('Root', () => {
         parentId: asNodeId('z'),
       }),
     );
+    store.showNode(asNodeId('z'));
+    store.showNode(asNodeId('a'));
     const onlyDefault: ChromeMap = {
       default: ({ node, children }) => <div data-testid={`d-${node.id}`}>{children}</div>,
     };
@@ -260,6 +299,7 @@ describe('Root', () => {
       ['proto-kind', '__proto__'],
     ] as const) {
       store.registerNode(createNode({ id: asNodeId(id), kind }));
+      store.showNode(asNodeId(id));
     }
     const result = render(
       <Root

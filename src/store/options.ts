@@ -26,7 +26,7 @@ export interface MoveOptions extends MutateOptions {
 
 /** Identifies the destination whose own accept lock cannot block initial filling. */
 export const FILL_NEW_WRAPPER = Symbol('fillNewWrapper');
-/** Replacing a container's only child leaves its occupancy unchanged. */
+/** Keep these source containers intact while filling a replacement wrapper. */
 export const KEEP_REPLACED_SLOT_PARENT = Symbol('keepReplacedSlotParent');
 
 /** Apply a prevalidated dock's metadata before the move announces arrival. */
@@ -35,7 +35,7 @@ export const APPLY_DOCK_METADATA = Symbol('applyDockMetadata');
 export type WrapperMoveOptions = MoveOptions & {
   [APPLY_DOCK_METADATA]?: ((id: NodeId) => void) | undefined;
   [FILL_NEW_WRAPPER]?: NodeId;
-  [KEEP_REPLACED_SLOT_PARENT]?: NodeId;
+  [KEEP_REPLACED_SLOT_PARENT]?: ReadonlySet<NodeId>;
 };
 
 /** Options for {@link Store.unregisterNode}. */

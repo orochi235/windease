@@ -362,6 +362,8 @@ function moveIntoWrapper(
   fill: WrapperMoveOptions,
 ): void {
   const parent = c.store.getParentTruth(ontoId);
+  const sourceInsideTarget = isDescendantOf(c, sourceId, ontoId);
+  const keepSource = new Set<NodeId>();
   // The wrapper has already joined the row. If only its target was there
   // before this, filling the wrapper must not dissolve the original parent.
   if (
@@ -369,17 +371,20 @@ function moveIntoWrapper(
     c.store.getParentTruth(wrapperId)?.id === parent.id &&
     c.store.getParentTruth(sourceId)?.id !== parent.id
   ) {
-    fill = { ...fill, [KEEP_REPLACED_SLOT_PARENT]: parent.id };
+    keepSource.add(parent.id);
   }
+  // Moving a descendant can empty the target before its own move.
+  if (sourceInsideTarget) keepSource.add(ontoId);
   const store = c.store;
+  const options: WrapperMoveOptions = { ...fill, [KEEP_REPLACED_SLOT_PARENT]: keepSource };
   const move = (id: NodeId, at?: number) => {
-    store.moveNode(id, wrapperId, at, fill);
+    store.moveNode(id, wrapperId, at, options);
     // The original pin must not route the other pane away from its edge.
     store.unpin(id, { force: true });
   };
   // Keep the target's original parent and its automatic unsplit guards in
   // effect while taking a pane out of the target subtree.
-  if (edge === 'start' || isDescendantOf(c, sourceId, ontoId)) {
+  if (edge === 'start' || sourceInsideTarget) {
     move(sourceId);
     move(ontoId, edge === 'end' ? 0 : undefined);
   } else {

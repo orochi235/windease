@@ -6,7 +6,6 @@ import type { LayoutStrategy, Size, StrategyRegistry } from '../layout-types.js'
 import type { Node, NodeId } from '../node.js';
 import { isRecord } from '../same-config.js';
 import type { Store } from '../store/index.js';
-import { arrivalConfig } from '../store/move/arrival-config.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
 import { containerStateFor } from '../tear.js';
 import { trace } from '../trace.js';
@@ -52,7 +51,7 @@ const fallbackStrategies: StrategyRegistry = new Map([
 export function shownChildren(
   store: Store,
   parent: Node,
-  projection: { departing?: NodeId; arrival?: NodeId; order?: readonly NodeId[] } = {},
+  projection: { departing?: NodeId; order?: readonly NodeId[] } = {},
 ): ReadonlySet<NodeId> | undefined {
   const container = parent.container;
   if (!container || parent.hints?.render === 'flow') return undefined;
@@ -61,7 +60,7 @@ export function shownChildren(
   const strategy: LayoutStrategy<unknown, string, unknown> | undefined =
     host?.registry.get(container.strategyId) ?? fallbackStrategies.get(container.strategyId);
   if (!strategy?.shownChildren) return undefined;
-  const { departing, arrival, order = container.childOrder } = projection;
+  const { departing, order = container.childOrder } = projection;
   const omitted = departing === undefined ? undefined : new Set([departing]);
   const items = order.flatMap((id) => {
     const child = id === departing ? undefined : store.getNodeTruth(id);
@@ -71,9 +70,7 @@ export function shownChildren(
     if (held) item.collapse = held;
     return [item];
   });
-  const config = isRecord(container.config) ? container.config : {};
-  const active = arrival === undefined ? undefined : arrivalConfig(container, arrival);
-  const options = active ? { ...config, ...active } : config;
+  const options = isRecord(container.config) ? container.config : {};
   const viewport = host?.viewport();
   try {
     const state = containerStateFor(store, parent.id, strategy, { items, options });

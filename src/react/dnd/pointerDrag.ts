@@ -30,34 +30,53 @@ export interface TrackPressOptions {
   canBegin?: () => boolean;
 }
 
-/** The click a browser fires after a release belongs to the drag, not to
- *  whatever sits under the cursor where it ended. It is dispatched in the same
- *  task as the pointerup, so a zero timeout outlives it and nothing later. */
-function swallowNextClick(targetWindow: Window): void {
-  const swallow = (e: Event) => {
-    e.preventDefault();
-    e.stopPropagation();
+const TOUCH_CLICK_DELAY_MS = 500;
+
+type ClickPoint = Pick<MouseEvent, 'clientX' | 'clientY'>;
+
+/** Suppress the release click, which can arrive later on touch browsers. */
+function swallowNextClick(targetWindow: Window, start: PressStart, point: ClickPoint): void {
+  const touch = start.pointerType === 'touch';
+  const dispose = () => {
+    targetWindow.clearTimeout(expiry);
+    targetWindow.removeEventListener('click', swallow, true);
+    targetWindow.removeEventListener('pointerdown', dispose, true);
+    targetWindow.removeEventListener('blur', dispose);
   };
-  targetWindow.addEventListener('click', swallow, { capture: true, once: true });
-  targetWindow.setTimeout(() => targetWindow.removeEventListener('click', swallow, true), 0);
+  const swallow = (event: MouseEvent) => {
+    if (touch) {
+      if (event.detail === 0) return;
+      if ('pointerId' in event && event.pointerId !== start.pointerId) return;
+      if (Math.hypot(event.clientX - point.clientX, event.clientY - point.clientY) > 4) return;
+    }
+    dispose();
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const expiry = targetWindow.setTimeout(dispose, touch ? TOUCH_CLICK_DELAY_MS : 0);
+  targetWindow.addEventListener('click', swallow, true);
+  if (touch) {
+    targetWindow.addEventListener('pointerdown', dispose, true);
+    targetWindow.addEventListener('blur', dispose);
+  }
 }
 
 /** Preserve only click suppression after a canceled drag. */
-function consumeReleaseClick(pointerId: number, targetWindow: Window): void {
+function consumeReleaseClick(start: PressStart, targetWindow: Window): void {
   const dispose = () => {
     unbind();
     targetWindow.removeEventListener('blur', dispose);
     targetWindow.removeEventListener('pointerdown', onPress, true);
   };
   const onPress = (event: PointerEvent) => {
-    if (event.pointerId === pointerId) dispose();
+    if (event.pointerId === start.pointerId) dispose();
   };
   const unbind = watchRelease(
-    pointerId,
+    start.pointerId,
     {
-      up: () => {
+      up: (event) => {
         dispose();
-        swallowNextClick(targetWindow);
+        swallowNextClick(targetWindow, start, event);
       },
       cancel: dispose,
     },
@@ -65,6 +84,11 @@ function consumeReleaseClick(pointerId: number, targetWindow: Window): void {
   );
   targetWindow.addEventListener('blur', dispose);
   targetWindow.addEventListener('pointerdown', onPress, true);
+}
+
+export interface TrackedPress {
+  dispose(): void;
+  blocksTouch(other: PressStart): boolean;
 }
 
 /**
@@ -79,11 +103,11 @@ export function trackPress(
   start: PressStart,
   threshold: number,
   options?: TrackPressOptions,
-): () => void {
+): TrackedPress {
   const targetWindow =
     start.currentTarget?.ownerDocument?.defaultView ??
     (typeof window === 'undefined' ? undefined : window);
-  if (!targetWindow) return () => {};
+  if (!targetWindow) return { dispose() {}, blocksTouch: () => false };
   const origin = { document: targetWindow.document };
   const captureTarget = origin.document.documentElement;
   let begun = false;
@@ -157,7 +181,7 @@ export function trackPress(
     targetWindow.removeEventListener('contextmenu', suppress);
     targetWindow.removeEventListener('blur', onBlur);
     unbindEscape();
-    if (consumeRelease && begun) consumeReleaseClick(start.pointerId, targetWindow);
+    if (consumeRelease && begun) consumeReleaseClick(start, targetWindow);
     releaseClaim?.();
     releaseClaim = null;
     releaseGuard?.();
@@ -208,7 +232,7 @@ export function trackPress(
     }
     if (!dragging) return;
     trace('dnd', `pointerUp at (${e.clientX},${e.clientY}) — dispatching drop`);
-    swallowNextClick(targetWindow);
+    swallowNextClick(targetWindow, start, e);
     controller.drop({ x: e.clientX, y: e.clientY });
   };
   const onPointerUp = (e: PointerEvent) => {
@@ -262,9 +286,19 @@ export function trackPress(
   } else if (threshold <= 0 && !begin(start.clientX, start.clientY)) {
     stop('drag was refused');
   }
-  return () => {
-    // Once active, the controller owns the drag even if its chrome moves
-    // into a preview and unmounts. Only a pending press belongs to the grip.
-    if (!begun) stop('press owner unmounted');
+  return {
+    dispose() {
+      // Once active, the controller owns the drag even if its grip unmounts.
+      if (!begun) stop('press owner unmounted');
+    },
+    blocksTouch(other) {
+      return (
+        !stopped &&
+        !begun &&
+        start.pointerType === 'touch' &&
+        other.pointerType === 'touch' &&
+        start.pointerId !== other.pointerId
+      );
+    },
   };
 }

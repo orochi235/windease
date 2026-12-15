@@ -402,6 +402,16 @@ test.describe('Workspace: zones that come and go', () => {
   const panelsIn = (page: Page, zone: string) =>
     page.getByTestId(`wz-column-${zone}`).locator('[data-node^="wz-"]');
 
+  test('a clipped worktree column cannot take a panel outside the scroller', async ({ page }) => {
+    await openStory(page, `${ZONES}&mode=preview`);
+    for (let i = 0; i < 6; i++) await page.getByTestId('wz-add').click();
+    const row = await settledBox(page.locator('.wz-row'));
+    const editor = page.locator('[data-node="wz-editor"]');
+    const from = centerOf(await settledBox(editor));
+    await dragMouse(page, from, dropAt({ x: row.x + row.w + 24, y: from.y }));
+    await expect(panelsIn(page, 'wz-main')).toContainText('Editor');
+  });
+
   test('removing a worktree with rehome moves its panels to main', async ({ page }) => {
     await openStory(page, ZONES);
     await page.getByTestId('wz-add').click();

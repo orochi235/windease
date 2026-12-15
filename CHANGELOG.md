@@ -40,8 +40,14 @@ section below.
   apply the ragged-row rule to the final visible row. Pocketed packers retain
   rotation channels when empty, and nested wrappers report ignored flat options.
 
+- Split-drop previews use the geometry of the configured incoming wrapper.
+
 - The `dnd` trace logs each drop refusal (`checkAccept …: REJECT`) once per
   drag for each target and reason, rather than on every pointer sample.
+
+- Splitting a pane out of its own group keeps the validated target alive if a listener enables auto-pruning during wrapper registration.
+
+- Strict splits keep the parent strip’s sizing mode when checking pane floors.
 
 - Sending focus or hide events directly to a registered node's machines now keeps the Store's focused pane and active tab in sync.
 
@@ -54,6 +60,10 @@ section below.
   Keyboard navigation skips its subtree while descendant measurements clear.
 - Focus succession stays on the active page in assigned page layouts. A
   strategy can report visible children with optional `shownChildren`.
+- Focus succession skips panes beyond the Strip viewport, and move
+  announcements use the destination’s settled tab and page.
+- Direct lifecycle destruction updates throttled Store views. Transit
+  snapshots taken during a move contain a consistent parent and child order.
 - Workspace seams respect mounted roots, initial size limits, and live
   resize locks when releasing an armed hide. Geometry uses the CSS rotate
   longhand and measures ordinary inline elements at their laid-out size.
@@ -141,6 +151,8 @@ section below.
 - A pane wrapped by a split drop keeps its size constraints, matching the
   preview. Touch drags suppress scrolling even when child chrome consumes
   the touch move.
+- Insertion hit-testing follows pane resizes during a live preview. Grid cell
+  targeting and preview cursors follow turned containers.
 
 ### Strip fixes
 

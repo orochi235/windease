@@ -24,7 +24,7 @@ function visibleOrder(
   store: Store,
   parent: Node | undefined,
   geometry?: GeometrySource,
-  projection: { order?: readonly NodeId[]; arrival?: NodeId } = {},
+  projection: { order?: readonly NodeId[] } = {},
 ): NodeId[] {
   const order = projection.order ?? parent?.container?.childOrder ?? [];
   const shown = parent && shownChildren(store, parent, projection);
@@ -32,9 +32,8 @@ function visibleOrder(
   return order.filter(
     (cid) =>
       (!shown || shown.has(cid)) &&
-      (cid === projection.arrival ||
-        (store.getNodeTruth(cid)?.lifecycle.state === 'visible' &&
-          (!geometry || hasReachableRect(store, geometry, cid)))),
+      store.getNodeTruth(cid)?.lifecycle.state === 'visible' &&
+      (!geometry || hasReachableRect(store, geometry, cid)),
   );
 }
 
@@ -78,13 +77,26 @@ export function bindAnnouncer(
     say(to !== null || refused ? what : `${what}. Nothing left to focus`);
   });
 
-  const offMoved = store.events.on('node.moved', ({ id, toParentId }) => {
+  const moved = new Set<NodeId>();
+  const offMoved = store.events.on('node.moved', ({ id }) => {
     if (!isFocusInside(store, id)) return;
-    const parent = store.getNodeTruth(toParentId);
-    const order = visibleOrder(store, parent, geometry, { arrival: id });
-    const position = order.includes(id) ? `, ${describePosition(order, id)}` : '';
-    const where = `${announcementName(store, toParentId)}${position}`;
-    say(`${announcementName(store, id)} moved to ${where}`);
+    if (moved.size === 0) {
+      queueMicrotask(() => {
+        const ready = [...moved];
+        moved.clear();
+        for (const child of ready) {
+          if (!isFocusInside(store, child)) continue;
+          const parent = store.getParentTruth(child);
+          if (!parent) continue;
+          // Arrival handlers have now committed placement and active tab.
+          const order = visibleOrder(store, parent);
+          const position = order.includes(child) ? `, ${describePosition(order, child)}` : '';
+          const where = `${announcementName(store, parent.id)}${position}`;
+          say(`${announcementName(store, child)} moved to ${where}`);
+        }
+      });
+    }
+    moved.add(id);
   });
 
   // A bulk reorder describes the same previous order in several sibling events.
@@ -111,6 +123,7 @@ export function bindAnnouncer(
   });
 
   return () => {
+    moved.clear();
     offTransition();
     offUnregistered();
     offSuccessor();

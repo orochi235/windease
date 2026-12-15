@@ -131,6 +131,61 @@ describe('focus successor', () => {
     expect(store.focusedIdTruth).toBe(id('survivor'));
   });
 
+  it('uses pending truth to focus a container opened by its first visible child', () => {
+    const store = row(['editor'], {
+      clock: new FakeClock(),
+      collapsePolicy: collapse(),
+      throttle: { dwell: { lifecycle: 100 } },
+    });
+    store.registerNode(
+      createNode({
+        id: id('sidebar'),
+        parentId: id('z'),
+        focus: true,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.showNode(id('sidebar'));
+    store.registerNode(createNode({ id: id('logs'), parentId: id('z'), focus: true }));
+    store.showNode(id('logs'));
+    store.registerNode(createNode({ id: id('child'), parentId: id('sidebar') }));
+    store.focusNode(id('editor'));
+    store.flushNow();
+
+    store.showNode(id('child'));
+    expect(store.getNode(id('child'))?.lifecycle.state).toBe('mounted');
+    store.hideNode(id('editor'));
+
+    expect(store.focusedIdTruth).toBe(id('sidebar'));
+  });
+
+  it.each(['x', 'y'] as const)('skips a strip pane outside the host capacity along %s', (axis) => {
+    const store = row([]);
+    store.updateContainerConfig(id('z'), { axis, overflowMode: 'unplaced' });
+    for (const [name, size] of [
+      ['editor', 10],
+      ['preview', 70],
+      ['inspector', 70],
+      ['status', 30],
+    ] as const) {
+      store.registerNode(
+        createNode({ id: id(name), parentId: id('z'), focus: name !== 'preview' }),
+      );
+      store.showNode(id(name));
+      store.patchPlacement(id(name), { size: axis === 'x' ? { w: size } : { h: size } });
+    }
+    const host = new ContainerHost(store, id('z'), new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 100, h: 100 });
+    try {
+      store.focusNode(id('editor'));
+      store.unregisterNode(id('editor'));
+      expect([...host.layout().placements.keys()]).toEqual(['preview', 'status']);
+      expect(store.focusedIdTruth).toBe(id('status'));
+    } finally {
+      host.destroy();
+    }
+  });
+
   it('falls back to a focusable root whose visible child cannot be focused', () => {
     const store = new Store();
     const departing = id('departing');

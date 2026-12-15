@@ -108,7 +108,9 @@ function ancestorDepth(el: Element): number {
   let cur: Element | null = el;
   while (cur) {
     n++;
-    cur = cur.parentElement;
+    const parent: Element | null = cur.assignedSlot ?? cur.parentElement;
+    const root: Node | null | undefined = parent ? null : cur.getRootNode?.();
+    cur = parent ?? (root && 'host' in root ? (root as ShadowRoot).host : null);
   }
   return n;
 }
@@ -134,7 +136,11 @@ export class DragController {
   private readonly engine: DragEngine;
   private readonly elements = new Map<
     NodeId,
-    { el: Element; scrollElement: (() => Element | null) | undefined }[]
+    {
+      el: Element;
+      scrollElement: (() => Element | null) | undefined;
+      edgeScroll: EdgeScrollOptions | undefined;
+    }[]
   >();
   private stamped: Element | null = null;
   private unbindEscape: (() => void) | null = null;
@@ -220,22 +226,29 @@ export class DragController {
     const layers = this.elements.get(id) ?? [];
     const scroll = options?.scrollEl;
     const scrollElement = typeof scroll === 'function' ? scroll : scroll ? () => scroll : undefined;
-    const registration = { el, scrollElement };
+    const registration = {
+      el,
+      scrollElement,
+      get edgeScroll() {
+        return options?.edgeScroll;
+      },
+    };
     layers.push(registration);
     this.elements.set(id, layers);
-    const clippingElement = () => {
+    const scrollingLayer = () => {
       for (let i = layers.length - 1; i >= 0; i--) {
         const layer = layers[i]!;
-        if (layer.el === el && layer.scrollElement) return layer.scrollElement();
+        if (layer.el === el && layer.scrollElement) return layer;
       }
       return null;
     };
+    const scrollingElement = () => scrollingLayer()?.scrollElement?.();
     const off = this.engine.addDropTarget(id, {
       bounds: () => {
         // Pointer samples belong to the grip's viewport. A portal may
         // register targets from other documents with overlapping coordinates.
         if (this.targetWindow && el.ownerDocument !== this.targetWindow.document) return null;
-        return targetBounds(el, clippingElement());
+        return targetBounds(el, scrollingElement());
       },
       frame: () => rectOf(el),
       contentPoint: (point) => layoutContentPointIn(point, el),
@@ -246,31 +259,26 @@ export class DragController {
       ...(options?.getDropIntent ? { getDropIntent: options.getDropIntent } : {}),
       ...(options?.splits !== undefined ? { splits: options.splits } : {}),
       ...(options?.cedes ? { cedes: options.cedes } : {}),
-      ...(scrollElement
-        ? {
-            scroll: {
-              bounds: () => {
-                const box = scrollElement();
-                return box ? clientViewport(box) : null;
-              },
-              // The ramp runs in screen pixels; a scroller inside a scaled view
-              // scrolls in its own, so the same rate on screen needs dividing.
-              by: (dx: number, dy: number) => {
-                const box = scrollElement();
-                if (!box) return false;
-                const local = toLayoutDelta(dx, dy, elementScale(box));
-                const left = box.scrollLeft;
-                const top = box.scrollTop;
-                box.scrollLeft += local.dx;
-                box.scrollTop += local.dy;
-                return box.scrollLeft !== left || box.scrollTop !== top;
-              },
-              get options() {
-                return options?.edgeScroll;
-              },
-            },
-          }
-        : {}),
+      scroll: {
+        bounds: () => {
+          const box = scrollingElement();
+          return box ? clientViewport(box) : null;
+        },
+        // The rate is in screen pixels; the scroller moves in layout pixels.
+        by: (dx, dy) => {
+          const box = scrollingElement();
+          if (!box) return false;
+          const local = toLayoutDelta(dx, dy, elementScale(box));
+          const left = box.scrollLeft;
+          const top = box.scrollTop;
+          box.scrollLeft += local.dx;
+          box.scrollTop += local.dy;
+          return box.scrollLeft !== left || box.scrollTop !== top;
+        },
+        get options() {
+          return scrollingLayer()?.edgeScroll;
+        },
+      },
     });
     this.reflectHover(this.engine.state());
     return () => {
