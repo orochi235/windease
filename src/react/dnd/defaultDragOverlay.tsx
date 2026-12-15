@@ -33,14 +33,12 @@ const ACCEPTED_STYLE: CSSProperties = {
   background: 'rgba(40, 90, 180, 0.85)',
   color: 'white',
   border: '1px solid rgba(255, 255, 255, 0.6)',
-  cursor: 'grabbing',
 };
 
 const REJECTED_STYLE: CSSProperties = {
   background: 'rgba(180, 40, 40, 0.85)',
   color: 'white',
   border: '1px solid rgba(255, 220, 220, 0.8)',
-  cursor: 'not-allowed',
 };
 
 /**

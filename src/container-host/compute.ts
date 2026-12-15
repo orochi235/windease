@@ -1,4 +1,5 @@
 import { splitDockingFrom } from '../dnd/DragEngine/tree.js';
+import { projectDeparture } from '../drop-departure.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
 import {
   getPublishedChildren,
@@ -105,53 +106,59 @@ export function compute(s: HostState): ContainerLayout {
   const options = (container.config ?? {}) as Record<string, unknown>;
   const state =
     container.state === undefined ? strategy.initialState?.(items, options) : container.state;
-  if (
-    preview &&
-    !preview.split &&
-    !preview.insertOrder &&
-    strategy.getDropPreview &&
-    !insertionDissolvesTarget(s.store, s.parentId, preview.insertId as NodeId)
-  ) {
-    // A cell drop patches an existing child in place and appends an arrival.
-    const from = preview.cell ? items.findIndex((item) => item.id === preview.insertId) : -1;
-    let insertIndex = preview.cell ? (from < 0 ? undefined : from) : preview.insertIndex;
-    if (!preview.cell && insertIndex !== undefined && s.includeChild) {
-      // Incoming seam indices count every visible child. The renderer's
-      // fast preview receives only the items this host actually draws.
-      insertIndex = getPublishedChildren(s.store, s.parentId)
-        .filter((child) => child.id !== preview.insertId && child.lifecycle.state === 'visible')
-        .slice(0, insertIndex)
-        .filter(s.includeChild).length;
-    }
-    const fast = strategy.getDropPreview({
-      items,
-      ...(hidden.length ? { hidden } : {}),
-      container: viewport,
-      options,
-      insertId: preview.insertId,
-      insertIndex,
-      cursor: preview.cursor,
-      state,
-      ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
-      ...(preview.insertItem ? { insertItem: preview.insertItem } : {}),
-      ...(preview.cell ? { cell: preview.cell } : {}),
-      ...(s.pointer ? { pointer: s.pointer } : {}),
-    });
-    if (fast) {
-      const out: ContainerLayout = {
-        placements: fast.placements as Map<NodeId, PlacedRect>,
-        affordances: permitted(s, fast.affordances ?? []),
-        unplaced: (fast.unplaced ?? []) as NodeId[],
-        viewport,
-        isPreview: fast.accepted,
-        mode: 'placed',
-        scroll: s.scroll,
-        view: s.view,
-      };
-      if (fast.overflow) out.overflow = fast.overflow;
-      if (fast.channels) out.channels = fast.channels as Map<NodeId, Record<string, number>>;
-      if (fast.sticky) out.sticky = fast.sticky as Map<NodeId, StickyInset>;
-      return out;
+  if (preview && !preview.split && !preview.insertOrder && strategy.getDropPreview) {
+    const sourceId = preview.insertId as NodeId;
+    const source = s.store.getNodeTruth(sourceId);
+    const departure =
+      source?.membership && source.membership.parentId !== s.parentId
+        ? projectDeparture(s.store, sourceId, s.parentId)
+        : undefined;
+    const changesChildren =
+      departure &&
+      (departure.replacement?.group.membership?.parentId === s.parentId ||
+        container.childOrder.some((id) => departure.removed.has(id)));
+    if (!changesChildren && !insertionDissolvesTarget(s.store, s.parentId, sourceId)) {
+      // A cell drop patches an existing child in place and appends an arrival.
+      const from = preview.cell ? items.findIndex((item) => item.id === preview.insertId) : -1;
+      let insertIndex = preview.cell ? (from < 0 ? undefined : from) : preview.insertIndex;
+      if (!preview.cell && insertIndex !== undefined && s.includeChild) {
+        // Incoming seam indices count every visible child. The renderer's
+        // fast preview receives only the items this host actually draws.
+        insertIndex = getPublishedChildren(s.store, s.parentId)
+          .filter((child) => child.id !== sourceId && child.lifecycle.state === 'visible')
+          .slice(0, insertIndex)
+          .filter(s.includeChild).length;
+      }
+      const fast = strategy.getDropPreview({
+        items,
+        ...(hidden.length ? { hidden } : {}),
+        container: viewport,
+        options,
+        insertId: preview.insertId,
+        insertIndex,
+        cursor: preview.cursor,
+        state,
+        ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
+        ...(preview.insertItem ? { insertItem: preview.insertItem } : {}),
+        ...(preview.cell ? { cell: preview.cell } : {}),
+        ...(s.pointer ? { pointer: s.pointer } : {}),
+      });
+      if (fast) {
+        const out: ContainerLayout = {
+          placements: fast.placements as Map<NodeId, PlacedRect>,
+          affordances: permitted(s, fast.affordances ?? []),
+          unplaced: (fast.unplaced ?? []) as NodeId[],
+          viewport,
+          isPreview: fast.accepted,
+          mode: 'placed',
+          scroll: s.scroll,
+          view: s.view,
+        };
+        if (fast.overflow) out.overflow = fast.overflow;
+        if (fast.channels) out.channels = fast.channels as Map<NodeId, Record<string, number>>;
+        if (fast.sticky) out.sticky = fast.sticky as Map<NodeId, StickyInset>;
+        return out;
+      }
     }
   }
 

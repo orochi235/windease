@@ -9,15 +9,14 @@ import {
   isDescendantOf,
   replaceContainer,
   replaceMembership,
-  replaceNode,
   requireNode,
-  runStoreCallback,
   type StoreCore,
 } from '../core.js';
 import { emitReordered } from '../events.js';
 import type { MoveOptions } from '../options.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { clampPins, fallback, settle, showArrival } from './settle.js';
+import { advanceTransit } from './transit.js';
 
 /** See `Store.moveNodes`. */
 export function moveNodes(
@@ -100,15 +99,8 @@ export function moveNodes(
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;
       if (!transit) continue;
-      const prev = transit.state;
-      runStoreCallback(c, () => transit.send('beginRelease'));
-      replaceNode(c, id);
-      events.emit('node.transitioned', {
-        id,
-        machine: 'transit',
-        from: prev,
-        to: transit.state,
-      });
+      if (transit.state !== 'idle') advanceTransit(c, id, transit, 'settle');
+      advanceTransit(c, id, transit, 'beginRelease');
     }
 
     for (const p of new Set([...sources, toParentId])) {
@@ -135,14 +127,7 @@ export function moveNodes(
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;
       if (!transit) continue;
-      runStoreCallback(c, () => transit.send('beginClaim'));
-      replaceNode(c, id);
-      events.emit('node.transitioned', {
-        id,
-        machine: 'transit',
-        from: 'releasing',
-        to: 'claiming',
-      });
+      advanceTransit(c, id, transit, 'beginClaim');
     }
 
     const landed = c.nodes.get(toParentId)?.container?.childOrder ?? [];
@@ -185,15 +170,7 @@ export function moveNodes(
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;
       if (!transit) continue;
-      runStoreCallback(c, () => transit.send('settle'));
-      replaceNode(c, id);
-      c.publisher.markDirty(id, { machine: 'transit', bypass: true });
-      events.emit('node.transitioned', {
-        id,
-        machine: 'transit',
-        from: 'claiming',
-        to: transit.state,
-      });
+      advanceTransit(c, id, transit, 'settle');
     }
 
     const from = [...sources].filter((p) => p !== toParentId);

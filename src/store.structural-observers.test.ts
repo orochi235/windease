@@ -32,6 +32,39 @@ function panel(store: Store, key: string, parentId?: NodeId) {
 }
 
 describe('Store structural observers', () => {
+  it.each([
+    ['moveNode', 'beginClaim', 'claiming'],
+    ['moveNode', 'beginRelease', 'releasing'],
+    ['moveNodes', 'beginClaim', 'claiming'],
+    ['moveNodes', 'beginRelease', 'releasing'],
+  ] as const)('%s starts a fresh move after a raw %s', (method, raw, phase) => {
+    const store = new Store();
+    store.registerNode(zone('source'));
+    store.registerNode(zone('destination'));
+    const child = panel(store, 'pane', id('source'));
+    const transit = child.membership!.transit;
+    transit.send(raw);
+    const machine: [string, string][] = [];
+    transit.subscribe((to, from) => machine.push([from, to]));
+    const seen = recordEvents(store, 'node.transitioned');
+    if (method === 'moveNode') store.moveNode(child.id, id('destination'));
+    else store.moveNodes([child.id], id('destination'));
+    const expected = [
+      [phase, 'idle'],
+      ['idle', 'releasing'],
+      ['releasing', 'claiming'],
+      ['claiming', 'idle'],
+    ];
+    expect(machine).toEqual(expected);
+    expect(
+      seen
+        .of('node.transitioned')
+        .filter(({ machine }) => machine === 'transit')
+        .map(({ from, to }) => [from, to]),
+    ).toEqual(expected);
+    expect(store.getParentTruth(child.id)?.id).toBe(id('destination'));
+  });
+
   it('reports a nested lifecycle transition before its transaction ends', () => {
     const store = new Store();
     const node = createNode({ id: id('pane'), kind: 'panel', focus: true });

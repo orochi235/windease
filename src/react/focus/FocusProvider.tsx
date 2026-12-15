@@ -247,9 +247,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   }, [store, adapter, announce, geometry, registry]);
 
   useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
     const recompute = () => {
-      const root = rootRef.current;
-      if (!root) return;
       const visible = navigableLeaves(store, geometry);
       const current = store.focusedId;
       const selected = current !== null ? focusWrapper(root, current) : null;
@@ -271,15 +271,24 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     recompute();
     const offStore = store.subscribe(recompute);
     const offGeometry = registry?.subscribe(recompute);
+    const Observer = root.ownerDocument.defaultView?.MutationObserver;
+    const observer = Observer && new Observer(recompute);
+    observer?.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['data-node', 'data-workspace-state'],
+    });
     return () => {
       offStore();
       offGeometry?.();
+      observer?.disconnect();
     };
   }, [store, geometry, registry]);
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
-    const target = e.target as Element | null;
+    const target = (e.nativeEvent.composedPath()[0] ?? e.target) as Element | null;
     if (e.defaultPrevented || !inFocusScope(el, target)) return;
     const from = store.focusedIdTruth;
     const wrapperId = target?.getAttribute('data-node');

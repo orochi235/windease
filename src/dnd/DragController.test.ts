@@ -45,6 +45,8 @@ function buildStore(): Store {
 }
 
 describe('DragController', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('tryBegin succeeds for a parented unlocked node', () => {
     const s = buildStore();
     const c = new DragController(s);
@@ -174,6 +176,83 @@ describe('DragController', () => {
     detachScroll();
     controller.updateHoverByPoint(90, 50);
     await vi.waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
+    controller.cancel();
+  });
+
+  it('inherits the enclosing scroll viewport when another element supplies policy', () => {
+    const store = buildStore();
+    const controller = new DragController(store);
+    const destination = asNodeId('z2');
+    const scroller = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      clientLeft: 0,
+      clientTop: 0,
+      clientWidth: 100,
+      clientHeight: 100,
+    });
+    const body = Object.assign(makeFakeElement(0, 0, 200, 200), { parentElement: scroller });
+    controller.registerDropTarget(destination, scroller, { scrollEl: scroller });
+    controller.registerDropTarget(destination, body, { acceptPolicy: () => true });
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 150, y: 50 });
+    expect(store.getParent(asNodeId('p'))?.id).toBe('z1');
+  });
+
+  it('clips an inner target at a containing overflow ancestor without a registered scroller', () => {
+    const store = buildStore();
+    const controller = new DragController(store);
+    const target = makeFakeElement(0, 0, 200, 200);
+    const clip = Object.assign(makeFakeElement(0, 0, 112, 110), {
+      clientLeft: 4,
+      clientTop: 0,
+      clientWidth: 100,
+      clientHeight: 110,
+    });
+    Object.assign(target, {
+      parentElement: clip,
+      ownerDocument: {
+        defaultView: {
+          HTMLElement: Object,
+          getComputedStyle: () => ({ overflowX: 'auto', overflowY: 'visible' }),
+        },
+      },
+    });
+    controller.registerDropTarget(asNodeId('z2'), target);
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 110, y: 50 });
+    expect(store.getParent(asNodeId('p'))?.id).toBe('z1');
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 90, y: 150 });
+    expect(store.getParent(asNodeId('p'))?.id).toBe('z2');
+  });
+
+  it('accumulates a held sub-pixel step on a scroller rounded to integer offsets', () => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const controller = new DragController(buildStore());
+    const scroller = Object.assign(makeFakeElement(0, 0, 150, 150), {
+      clientLeft: 0,
+      clientTop: 0,
+      clientWidth: 150,
+      clientHeight: 150,
+      scrollWidth: 150,
+      scrollHeight: 500,
+      scrollLeft: 0,
+    });
+    let top = 0;
+    Object.defineProperty(scroller, 'scrollTop', {
+      get: () => top,
+      set: (value: number) => {
+        top = Math.round(value);
+      },
+    });
+    controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
+    controller.tryBegin(asNodeId('p'));
+    controller.updateHoverByPoint(75, 103);
+    frames.shift()?.();
+    expect(top).toBe(0);
+    frames.shift()?.();
+    expect(top).toBe(1);
     controller.cancel();
   });
 

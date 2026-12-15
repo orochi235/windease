@@ -174,28 +174,7 @@ export function stackNodes(
   const store = c.store;
 
   if (t.parent.container?.strategyId === STACK_STRATEGY_ID) {
-    const assertDestination = () => {
-      const target = store.getNodeTruth(ontoId);
-      const parent = store.getNodeTruth(parentId);
-      if (
-        target?.lifecycle !== t.onto.lifecycle ||
-        target.membership?.parentId !== parentId ||
-        parent?.lifecycle !== t.parent.lifecycle ||
-        parent.container?.strategyId !== STACK_STRATEGY_ID
-      ) {
-        throw new InvariantViolationError(
-          'stack-target-moved',
-          `stackNodes: target ${ontoId} left stack ${parentId}`,
-          { sourceId, ontoId, parentId },
-        );
-      }
-      if (stackKeepsDestination(store, sourceId, parentId)) return;
-      throw new InvariantViolationError(
-        'stack-coalesces-target',
-        `stackNodes: moving ${sourceId} would dissolve the target stack ${parentId}`,
-        { sourceId, ontoId, parentId },
-      );
-    };
+    const assertDestination = stackDestinationGuard(store, sourceId, ontoId, parentId);
     assertDestination();
     // Checked here, not by the move: `transact` does not roll back. The
     // activeId write is ungated, as `setActiveChild` is.
@@ -249,7 +228,7 @@ export function stackNodes(
           }),
         );
         store.showNode(opts.id);
-        if (pinned === null) store.reorderInParent(opts.id, at, force);
+        if (pinned === null) reorderInParent(c, opts.id, at, force, true);
         transferWrappedSelection(store, live.parent, ontoId, opts.id);
         moveIntoWrapper(c, sourceId, ontoId, opts.id, 'end', fill);
         showArrival(c, opts.id, sourceId);
@@ -258,6 +237,41 @@ export function stackNodes(
       }),
     operation,
   );
+}
+
+/** Keep a dock or stack drop attached to the same live tab and stack. */
+export function stackDestinationGuard(
+  store: Store,
+  sourceId: NodeId,
+  ontoId: NodeId,
+  parentId: NodeId,
+) {
+  const initialTab = store.getNodeTruth(ontoId)?.lifecycle;
+  const initialStack = store.getNodeTruth(parentId)?.lifecycle;
+  return () => {
+    const target = store.getNodeTruth(ontoId);
+    const parent = store.getNodeTruth(parentId);
+    if (
+      !target ||
+      target.lifecycle !== initialTab ||
+      target.membership?.parentId !== parentId ||
+      !parent ||
+      parent.lifecycle !== initialStack ||
+      parent.container?.strategyId !== STACK_STRATEGY_ID
+    ) {
+      throw new InvariantViolationError(
+        'stack-target-moved',
+        `stackNodes: target ${ontoId} left stack ${parentId}`,
+        { sourceId, ontoId, parentId },
+      );
+    }
+    if (stackKeepsDestination(store, sourceId, parentId)) return;
+    throw new InvariantViolationError(
+      'stack-coalesces-target',
+      `stackNodes: moving ${sourceId} would dissolve the target stack ${parentId}`,
+      { sourceId, ontoId, parentId },
+    );
+  };
 }
 
 type SplitWrapOptions = {

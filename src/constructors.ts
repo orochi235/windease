@@ -12,7 +12,7 @@ import type { Node, NodeHints, NodeId } from './node.js';
  */
 export type CreateNodeInput = {
   id: NodeId;
-  /** Free-form label. Drives the React ChromeMap and CSS classes only; core never reads it. */
+  /** Free-form label used by `accepts.kinds`, React chrome maps, and preset CSS classes. */
   kind?: string | undefined;
   /** Omit for a leaf. Present → the node gains `container`. */
   container?:

@@ -6,13 +6,23 @@ import { isWithin } from './focus/successor.js';
 import type { GeometrySource, NavDirection } from './focus/types.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeId } from './node.js';
+import { placeRespectingPins } from './pinning.js';
 import type { Store } from './store/index.js';
 import { trace } from './trace.js';
 
 /** Where a directional move would land, resolved but not yet performed. */
 export type MovePlan =
-  | { kind: 'reorder'; id: NodeId; parentId: NodeId; at: number }
-  | { kind: 'reparent'; id: NodeId; fromParentId: NodeId; parentId: NodeId; at: number };
+  | { kind: 'reorder'; id: NodeId; parentId: NodeId; at: number; occupant?: NodeId }
+  | {
+      kind: 'reparent';
+      id: NodeId;
+      fromParentId: NodeId;
+      parentId: NodeId;
+      at: number;
+      occupant?: NodeId;
+      /** Slot of the navigation target when pins route the move elsewhere. */
+      anchorAt?: number;
+    };
 
 /** Destination policies for a keyboard transfer. */
 export interface MoveAcceptance {
@@ -34,6 +44,17 @@ export interface ResolveMoveInput extends MoveAcceptance {
   from: NodeId;
   direction: NavDirection;
   geometry: GeometrySource;
+}
+
+function publishedOrderMatches(store: Store, parent: NodeId, order: readonly NodeId[]): boolean {
+  const published = store.getNode(parent)?.container?.childOrder;
+  return published?.length === order.length && order.every((id, i) => published[i] === id);
+}
+
+function transferSlot(store: Store, id: NodeId, order: readonly NodeId[], at: number): number {
+  const draft = [...order];
+  draft.splice(at, 0, id);
+  return placeRespectingPins(draft, id, at, (id) => store.getPinnedIndex(id)).indexOf(id);
 }
 
 /**
@@ -66,15 +87,19 @@ export function resolveMove({
   const fromParentId = store.getNodeTruth(from)?.membership?.parentId;
   const parentId = store.getNodeTruth(target)?.membership?.parentId;
   if (fromParentId === undefined || parentId === undefined) return null;
-  // The arrow used published geometry. Defer while either pane's parent in
-  // that arrangement differs from its live membership.
+  // The arrow used published geometry. Defer while live membership or order
+  // differs from the arrangement the arrow navigated.
   if (
     store.getNode(from)?.membership?.parentId !== fromParentId ||
     store.getNode(target)?.membership?.parentId !== parentId
   )
     return null;
   const order = store.getNodeTruth(parentId)?.container?.childOrder;
-  if (!order) return null;
+  if (!order || !publishedOrderMatches(store, parentId, order)) return null;
+  if (fromParentId !== parentId) {
+    const sourceOrder = store.getNodeTruth(fromParentId)?.container?.childOrder;
+    if (!sourceOrder || !publishedOrderMatches(store, fromParentId, sourceOrder)) return null;
+  }
   const at = order.indexOf(target);
   if (at < 0) return null;
 
@@ -96,26 +121,35 @@ export function resolveMove({
     }
     if (slot === fromIndex) return null;
     trace('workspace', `move ${direction}: ${from} → ${slot} in ${parentId}`);
-    return { kind: 'reorder', id: from, parentId, at: slot };
+    return { kind: 'reorder', id: from, parentId, at: slot, occupant: order[slot]! };
   }
 
   if (store.isLocked(parentId, 'accept') || store.isLocked(fromParentId, 'dragOut')) return null;
   if (isWithin(store, parentId, from)) return null;
+  const slot = transferSlot(store, from, order, at);
   const getStrategy = strategies ? (id: string) => strategies.get(id) : undefined;
   if (
     !checkReparentPolicy(
       { store, getStrategy, naturalSizeOf },
       from,
       parentId,
-      at,
+      slot,
       acceptPolicyFor?.(parentId),
     )
   ) {
     return null;
   }
 
-  trace('workspace', `move ${direction}: ${from} → ${parentId}@${at}`);
-  return { kind: 'reparent', id: from, fromParentId, parentId, at };
+  trace('workspace', `move ${direction}: ${from} → ${parentId}@${slot}`);
+  return {
+    kind: 'reparent',
+    id: from,
+    fromParentId,
+    parentId,
+    at: slot,
+    occupant: target,
+    ...(at !== slot ? { anchorAt: at } : {}),
+  };
 }
 
 /**
@@ -131,8 +165,11 @@ export function applyMove(
   { strategies, acceptPolicyFor, naturalSizeOf, orderControlFor }: MoveAcceptance = {},
 ): void {
   if (plan.kind === 'reorder') {
+    const order = store.getNodeTruth(plan.parentId)?.container?.childOrder;
     if (
       store.getNodeTruth(plan.id)?.membership?.parentId === plan.parentId &&
+      (plan.occupant === undefined ||
+        (order?.[plan.at] === plan.occupant && store.getPinnedIndex(plan.occupant) === null)) &&
       !store.isLocked(plan.id, 'move') &&
       !store.isLocked(plan.parentId, 'arrange') &&
       !(
@@ -143,9 +180,18 @@ export function applyMove(
     }
     return;
   }
+  const holdsDestination = () => {
+    if (plan.occupant === undefined) return true;
+    const order = store.getNodeTruth(plan.parentId)?.container?.childOrder;
+    const anchor = plan.anchorAt ?? plan.at;
+    return (
+      order?.[anchor] === plan.occupant && transferSlot(store, plan.id, order, anchor) === plan.at
+    );
+  };
   const canTransfer = () =>
     store.getNodeTruth(plan.id)?.membership?.parentId === plan.fromParentId &&
     store.getNodeTruth(plan.parentId)?.container !== undefined &&
+    holdsDestination() &&
     !store.isLocked(plan.id, 'move') &&
     !store.isLocked(plan.fromParentId, 'dragOut') &&
     !store.isLocked(plan.parentId, 'accept') &&

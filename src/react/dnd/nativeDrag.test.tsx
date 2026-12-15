@@ -94,4 +94,42 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
     expect(hit).not.toBeNull();
     expectsRefusesNativeDrag(hit);
   });
+
+  it('uses inherited editability and leaves a contenteditable=false island available for reorder', () => {
+    const store = new Store();
+    store.registerNode(
+      createNode({ id: Z, container: { strategyId: 'strip', config: { reorder: true } } }),
+    );
+    store.showNode(Z);
+    const id = asNodeId('p');
+    store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+    store.showNode(id);
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <DragProvider>
+            <div contentEditable suppressContentEditableWarning>
+              <Container
+                parentId={Z}
+                chrome={{
+                  panel: () => (
+                    <>
+                      <span data-testid="editable">Editable</span>
+                      <span data-testid="island" contentEditable={false}>
+                        Island
+                      </span>
+                    </>
+                  ),
+                }}
+                viewport={{ w: 100, h: 100 }}
+              />
+            </div>
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const dragStart = () => new Event('dragstart', { bubbles: true, cancelable: true });
+    expect(fireEvent(getByTestId('editable'), dragStart())).toBe(true);
+    expect(fireEvent(getByTestId('island'), dragStart())).toBe(false);
+  });
 });

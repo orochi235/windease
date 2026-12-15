@@ -1,6 +1,7 @@
 import type { CollapseDrag } from '../collapse.js';
 import type {
   Affordance,
+  LayoutCell,
   LayoutEvent,
   LayoutPreview,
   Size,
@@ -159,11 +160,11 @@ export class ContainerHost {
    * canvas host says what it draws at, and a DOM binding applies it as a CSS
    * transform on the laid-out box.
    *
-   * Does not re-run the strategy, for the reason `setScroll` does not. A scale
+   * Re-runs a pointer-driven layout if the observed point changes. A scale
    * that is not a positive finite number is refused with a `layout` trace.
    */
   setView(v: View): void {
-    setView(this.#s, v);
+    setView(this.#s, v, this.#dom.readPointer ?? undefined);
   }
 
   /** The view last set, the identity until then. */
@@ -266,14 +267,11 @@ export class ContainerHost {
   }
 
   /**
-   * The empty cell under `point`, in this container's layout pixels, from the
-   * strategy's `cellAt`. Undefined before the first measurement, for a
-   * strategy without the hook, or where no free cell is.
+   * The drop cell under `point` in this container’s layout pixels. A strategy
+   * can return a displacement priority for an occupied cell. Undefined before
+   * measurement, without a cell hook, or where the strategy offers no cell.
    */
-  cellAt(
-    point: { x: number; y: number },
-    sourceId?: NodeId,
-  ): { col: number; row: number } | undefined {
+  cellAt(point: { x: number; y: number }, sourceId?: NodeId): LayoutCell | undefined {
     return cellAt(this.#s, point, sourceId);
   }
 

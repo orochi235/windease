@@ -241,6 +241,17 @@
    "at": "2026-12-15T01:38:50.242Z",
    "matcher": "claude-opus-5-5",
    "findings": 8
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.6654149,
+   "minutes": 3.9778333333333338,
+   "at": "2026-12-15T04:04:40.681Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
   }
  ],
  "defects": [
@@ -1317,11 +1328,13 @@
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6
+    6,
+    22
    ],
    "sources": {
     "codex": [
-     6
+     6,
+     22
     ]
    }
   },
@@ -1340,7 +1353,8 @@
     8,
     14,
     18,
-    20
+    20,
+    22
    ],
    "sources": {
     "codex": [
@@ -1348,7 +1362,8 @@
      8,
      14,
      18,
-     20
+     20,
+     22
     ]
    },
    "fix": [
@@ -1890,7 +1905,8 @@
     17,
     19,
     20,
-    21
+    21,
+    22
    ],
    "sources": {
     "codex": [
@@ -1902,7 +1918,8 @@
      17,
      19,
      20,
-     21
+     21,
+     22
     ]
    }
   },
@@ -2138,12 +2155,14 @@
    "firstOccasion": 13,
    "sightings": [
     13,
-    14
+    14,
+    22
    ],
    "sources": {
     "codex": [
      13,
-     14
+     14,
+     22
     ]
    }
   },
@@ -2809,11 +2828,13 @@
    "confidence": "sure",
    "firstOccasion": 21,
    "sightings": [
-    21
+    21,
+    22
    ],
    "sources": {
     "codex": [
-     21
+     21,
+     22
     ]
    }
   },
@@ -2917,12 +2938,132 @@
      21
     ]
    }
+  },
+  {
+   "id": "D115",
+   "claim": "Raising a cascaded window on affordance press reorders it, so the cascade moves the window before the drag starts",
+   "where": "src/react/affordance-hit.ts:40 (raiseOnPress)",
+   "severity": "medium",
+   "scenario": "Configure desktop with `raise: 'click'`, title dragging and two windows without explicit positions. Press the exposed part of the first window's title band. The handler raises it by reordering the children, so desktop recomputes its cascade slot from index zero to index one and the window jumps by the cascade offset before the pointer moves. The window should come to the front at the position where it was grabbed.",
+   "fix": [
+    "src/layout/desktop/place.ts"
+   ],
+   "size": "design",
+   "cause": "child order controls both stacking and implicit position",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Removing a focused pane's wrapper can leave the layout with no Tab entry point",
+   "where": "src/react/focus/FocusProvider.tsx:250 (FocusProvider)",
+   "severity": "medium",
+   "scenario": "Use the supported custom geometry publishers to publish two visible panes, with A selected. Conditionally remove A's wrapper from the FocusProvider subtree while its node and published geometry remain, for example when rendering the same store through independently mounted chrome. The entry calculation only runs on store or registry publications. A remains the roving ID and B stays at tabIndex -1 even after the DOM commit that removed A.",
+   "size": "function",
+   "cause": "tab entry depends on DOM membership without observing its changes",
+   "confidence": "likely",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Workspace resize writes workspace-space pixels as CSS pixels on a locally scaled root",
+   "where": "src/react/Workspace.tsx:524 (WorkspaceRoot)",
+   "severity": "medium",
+   "scenario": "Put a 200px-wide WorkspaceRoot inside a wrapper scaled to 0.5, with the Workspace itself unscaled, and connect its visible edge to a neighboring root by a seam. Measurement reports its width as 100 workspace pixels. A 10px grow writes roughly 110 to hints.size, then WorkspaceRoot applies that as a 110px CSS width, so the root shrinks to a 55px displayed width. The resized edge should move 10 workspace pixels.",
+   "size": "design",
+   "cause": "measured and applied dimensions use different coordinate spaces",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "A workspace seam stays interactive over a root that has been clipped out of view",
+   "where": "src/react/Workspace.tsx:198 (measure)",
+   "severity": "medium",
+   "scenario": "Put two side-by-side WorkspaceRoots in an ordinary row, and wrap that row in a shorter overflow-hidden frame within the Workspace. The row itself has visible overflow. Measurement never intersects the roots' rectangles with the outer clipping frame, so the seam is drawn by the Workspace across the clipped-out part of the row. A user can grab the seam where both roots are invisible.",
+   "size": "function",
+   "cause": "clipping checks only the immediate parent",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "Arrow keys pressed in a shadow-hosted editor trigger focus navigation away from the editor",
+   "where": "src/react/focus/FocusProvider.tsx:282 (onKeyDown)",
+   "severity": "medium",
+   "scenario": "Use an open shadow host as a pane's data-node wrapper and focus a text input in its shadow root. The keydown retargets to the wrapper at the provider. ArrowLeft is handled as pane navigation and prevented when a left-hand pane exists, so the input loses focus instead of moving its caret.",
+   "size": "line",
+   "cause": "key binding reads the retargeted event target",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "An active workspace resize gesture can switch to a different root or axis mid-drag",
+   "where": "src/react/affordances.tsx:311 (AffordanceLayer)",
+   "severity": "medium",
+   "scenario": "Start dragging a workspace seam between A and B that sizes A. While the pointer is held, change that seam to `sizes: 'after'` as part of a responsive layout update. The affordance ID uses only the two endpoints, so React retains the handle, pointer capture and gesture state. Subsequent movement dispatches into Workspace's latest options and resizes B using a gesture begun on A. A seam whose resizing target or axis changes should require a fresh press.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "function",
+   "cause": "resize gesture identity omits axis and sizing target",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1280,
- "reviewAt": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
+ "reviewAt": "0cc646134186125411884cf312936cfeefe5271e",
  "fixMoves": [
   {
    "run": 2,
@@ -2985,6 +3126,13 @@
    "after": 20,
    "from": "2f5fa7de4ff3e981cb45ed947ebc385ee306ef64",
    "to": "e1de0e548cf3335f2e133675cbe63b23c24125e9",
+   "changed": true
+  },
+  {
+   "run": 162,
+   "after": 21,
+   "from": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
+   "to": "0a4c54a1f6401386e127d66b27dbc80b3a4fcc71",
    "changed": true
   }
  ],
@@ -3068,6 +3216,15 @@
    "after": 21,
    "from": "e1de0e548cf3335f2e133675cbe63b23c24125e9",
    "to": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
+   "changed": true
+  },
+  {
+   "id": "D67",
+   "run": null,
+   "verdict": "fixed",
+   "after": 22,
+   "from": "0a4c54a1f6401386e127d66b27dbc80b3a4fcc71",
+   "to": "0cc646134186125411884cf312936cfeefe5271e",
    "changed": true
   }
  ]

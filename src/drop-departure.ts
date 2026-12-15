@@ -8,7 +8,13 @@ export function projectDeparture(store: Store, source: NodeId, destination?: Nod
   let replacement: { group: Node; survivor: Node } | undefined;
   while (parentId !== undefined && parentId !== destination) {
     const group = store.getNodeTruth(parentId);
-    if (!group?.container || !group.membership || store.isLocked(parentId, 'destroy')) break;
+    if (
+      !group?.container ||
+      (!group.container.autoPrune && !group.container.autoUnsplit) ||
+      !group.membership ||
+      store.isLocked(parentId, 'destroy')
+    )
+      break;
     const remaining = group.container.childOrder.filter((id) => !removed.has(id));
     if (remaining.length === 0 && group.container.autoPrune) {
       removed.add(parentId);

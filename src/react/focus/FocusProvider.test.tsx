@@ -1,14 +1,14 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
 import { Container } from '../Container.js';
 import { DragProvider } from '../dnd/DragProvider.js';
 import { Context, Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
-import { FocusProvider } from './FocusProvider.js';
+import { FocusProvider, useFocusBinding } from './FocusProvider.js';
 import { useFlowGeometry } from './useFlowGeometry.js';
-import { GeometryProvider } from './useGeometrySource.js';
+import { GeometryProvider, useGeometryRegistry } from './useGeometrySource.js';
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
@@ -179,6 +179,71 @@ it('keeps and clears the focused input inside the layout’s shadow root', async
     unmount();
     host.remove();
   }
+});
+
+it('switches the tab entry when custom chrome removes the focused wrapper', async () => {
+  const store = makeStore();
+  const a = asNodeId('a');
+  const b = asNodeId('b');
+  store.focusNode(a);
+  function Publish() {
+    const registry = useGeometryRegistry()!;
+    useLayoutEffect(() => {
+      registry.rects.set(a, { x: 0, y: 0, w: 100, h: 100, z: 0 });
+      registry.rects.set(b, { x: 100, y: 0, w: 100, h: 100, z: 0 });
+      registry.commit();
+    }, [registry]);
+    return null;
+  }
+  function Pane({ id }: { id: typeof a }) {
+    const entry = useFocusBinding()!.entryId;
+    return (
+      <div
+        data-node={id}
+        tabIndex={(entry === undefined ? store.focusedId : entry) === id ? 0 : -1}
+      />
+    );
+  }
+  const view = (showA: boolean) => (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <GeometryProvider>
+          <Publish />
+          <FocusProvider>
+            {showA && <Pane id={a} />}
+            <Pane id={b} />
+          </FocusProvider>
+        </GeometryProvider>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+  const { container, rerender } = render(view(true));
+  expect(container.querySelector('[tabindex="0"]')?.getAttribute('data-node')).toBe(a);
+  rerender(view(false));
+  await waitFor(() =>
+    expect(container.querySelector('[tabindex="0"]')?.getAttribute('data-node')).toBe(b),
+  );
+  expect(store.focusedIdTruth).toBe(a);
+});
+
+it('leaves arrow keys to the editor in a pane wrapper’s open shadow root', async () => {
+  const store = makeStore();
+  const { container } = render(tree(store));
+  const pane = container.querySelector<HTMLElement>('[data-node="b"]')!;
+  const shadow = pane.attachShadow({ mode: 'open' });
+  const input = shadow.appendChild(document.createElement('input'));
+  await act(async () => input.focus());
+  expect(store.focusedIdTruth).toBe(asNodeId('b'));
+  const key = new KeyboardEvent('keydown', {
+    key: 'ArrowLeft',
+    cancelable: true,
+    bubbles: true,
+    composed: true,
+  });
+  fireEvent(input, key);
+  expect(key.defaultPrevented).toBe(false);
+  expect(shadow.activeElement).toBe(input);
+  expect(store.focusedIdTruth).toBe(asNodeId('b'));
 });
 
 function FlowGeometryFixture({ children }: { children?: ReactNode }) {
