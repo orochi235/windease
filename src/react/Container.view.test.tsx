@@ -177,6 +177,67 @@ describe('container element bindings', () => {
     expect(scroll).toHaveBeenCalledWith({ left: 60, top: 25, behavior: 'instant' });
   });
 
+  it.each([
+    {
+      writingMode: 'vertical-rl',
+      direction: 'ltr',
+      left: -20,
+      top: 30,
+      nextLeft: -20,
+      nextTop: 50,
+    },
+    {
+      writingMode: 'vertical-rl',
+      direction: 'rtl',
+      left: -20,
+      top: -30,
+      nextLeft: -20,
+      nextTop: -30,
+    },
+    {
+      writingMode: 'sideways-lr',
+      direction: 'ltr',
+      left: 20,
+      top: -30,
+      nextLeft: 40,
+      nextTop: -30,
+    },
+  ] as const)('compensates reversed overflow axes in $writingMode $direction', (caseIn) => {
+    const scrollTo = vi.fn();
+    function Probe({ margin }: { margin: number }) {
+      const ref = useRef<HTMLDivElement>(null);
+      useOverflowOrigin(ref, { marginLeft: margin, marginTop: margin });
+      return (
+        <div
+          data-testid="scroll"
+          ref={(el) => {
+            ref.current = el;
+            if (!el) return;
+            Object.defineProperties(el, {
+              scrollWidth: { configurable: true, value: 300 + margin },
+              scrollHeight: { configurable: true, value: 200 + margin },
+            });
+            el.scrollTo = scrollTo;
+          }}
+          style={{ writingMode: caseIn.writingMode, direction: caseIn.direction }}
+        />
+      );
+    }
+    const { getByTestId, rerender } = render(<Probe margin={0} />);
+    const scroll = getByTestId('scroll');
+    scroll.scrollLeft = caseIn.left;
+    scroll.scrollTop = caseIn.top;
+    fireEvent.scroll(scroll);
+
+    rerender(<Probe margin={20} />);
+
+    expect(scrollTo).toHaveBeenCalledWith({
+      left: caseIn.nextLeft,
+      top: caseIn.nextTop,
+      behavior: 'instant',
+    });
+  });
+
   it('clears a fixed viewport and rebinds scrolling when the committed element changes', () => {
     const store = new Store();
     store.registerNode(

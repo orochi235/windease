@@ -15,6 +15,7 @@ interface BindingScope {
   parents: Map<NodeId, Set<Register>>;
   owners: Map<NodeId, Set<Register>>;
   pendingContainers: Set<NodeId>;
+  pendingParents: Map<NodeId, { parent: NodeId }>;
   mounted: Map<
     NodeId,
     {
@@ -36,6 +37,7 @@ function scopeFor(store: Store): BindingScope {
       parents: new Map(),
       owners: new Map(),
       pendingContainers: new Set(),
+      pendingParents: new Map(),
       mounted: new Map(),
       pendingRecovery: new Set(),
     };
@@ -59,6 +61,17 @@ function ready(waiters: BindingScope['parents'], id: NodeId): void {
   if (!group) return;
   waiters.delete(id);
   for (const register of group) register();
+}
+
+function hasPendingContainer(scope: BindingScope, parent: NodeId): boolean {
+  const seen = new Set<NodeId>();
+  let next: NodeId | undefined = parent;
+  while (next !== undefined && !seen.has(next)) {
+    if (scope.pendingContainers.has(next)) return true;
+    seen.add(next);
+    next = scope.pendingParents.get(next)?.parent;
+  }
+  return false;
 }
 
 function finishRecoveries(scope: BindingScope): void {
@@ -215,7 +228,13 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         if (parent !== null && !store.getNodeTruth(parent)?.container) {
           waiting.current = 'parent';
           retryParent.current = () => writeDuringRender(again);
-          const cancelParentWait = waitFor(scope.parents, parent, again);
+          const pending = { parent };
+          scope.pendingParents.set(id, pending);
+          const unwait = waitFor(scope.parents, parent, again);
+          const cancelParentWait = () => {
+            unwait();
+            if (scope.pendingParents.get(id) === pending) scope.pendingParents.delete(id);
+          };
           if (!recovery) {
             cancelWait = cancelParentWait;
             return;
@@ -355,7 +374,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     if (registrationError.current) throw registrationError.current.error;
     if (mounted.current !== store) {
       if (waiting.current === 'owner') throw duplicate();
-      if (parentId !== null && scope.pendingContainers.has(parentId)) return;
+      if (parentId !== null && hasPendingContainer(scope, parentId)) return;
       if (parentId !== null && store.getNodeTruth(parentId)) {
         throw new Error(
           `windease: cannot register node "${id}": parent "${parentId}" has no container.`,

@@ -605,7 +605,13 @@ export function useOverflowOrigin(
     typeof extent?.marginTop === 'number'
       ? extent.marginTop
       : 0;
-  const applied = useRef<{ el: Element; left: number; top: number; range: number } | null>(null);
+  const applied = useRef<{
+    el: Element;
+    left: number;
+    top: number;
+    rangeX: number;
+    rangeY: number;
+  } | null>(null);
   // Where the browser last left the scroll. A shrinking margin shrinks the
   // extent, and the browser clamps a scroll at the far end before this hook can
   // read it, so the read alone would compensate twice.
@@ -630,30 +636,33 @@ export function useOverflowOrigin(
     const previous = applied.current?.el === el ? applied.current : null;
     const dx = left - (previous?.left ?? 0);
     const dy = top - (previous?.top ?? 0);
-    const range = Math.max(0, el.scrollWidth - el.clientWidth);
-    applied.current = { el, left, top, range };
+    const rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
+    const rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
+    applied.current = { el, left, top, rangeX, rangeY };
     if (dx === 0 && dy === 0) return;
     const k = known.current?.el === el ? known.current : null;
-    let nextLeft = el.scrollLeft;
-    let nextTop = el.scrollTop;
-    if (dx !== 0) {
-      const rtl = el.ownerDocument.defaultView?.getComputedStyle(el).direction === 'rtl';
-      if (rtl) {
-        // In RTL, zero is the right edge. Convert through the distance from
-        // the physical left edge, which moves when the leading margin grows.
-        const priorRange = previous?.range ?? Math.max(0, range - left);
-        const previousScroll = k === null ? undefined : -k.left;
-        const from = -unclamped(-el.scrollLeft, previousScroll, range, dx);
-        nextLeft = from + priorRange + dx - range;
-      } else {
-        const from = unclamped(el.scrollLeft, k?.left, range, dx);
-        nextLeft = from + dx;
-      }
-    }
-    if (dy !== 0) {
-      const from = unclamped(el.scrollTop, k?.top, el.scrollHeight - el.clientHeight, dy);
-      nextTop = from + dy;
-    }
+    const css = el.ownerDocument.defaultView?.getComputedStyle(el);
+    const writingMode = css?.writingMode ?? '';
+    const vertical = /^(vertical|sideways)-/.test(writingMode);
+    const rtl = css?.direction === 'rtl';
+    const reverseX = vertical ? writingMode.endsWith('-rl') : rtl;
+    const reverseY = vertical && rtl !== (writingMode === 'sideways-lr');
+    const nextLeft = compensatedScroll(
+      el.scrollLeft,
+      k?.left,
+      rangeX,
+      previous?.rangeX ?? Math.max(0, rangeX - left),
+      dx,
+      reverseX,
+    );
+    const nextTop = compensatedScroll(
+      el.scrollTop,
+      k?.top,
+      rangeY,
+      previous?.rangeY ?? Math.max(0, rangeY - top),
+      dy,
+      reverseY,
+    );
     // The layout margin already changed in this frame, even on a smooth
     // scroller. Keep both axes in sync with a single immediate correction.
     if (typeof el.scrollTo === 'function') {
@@ -668,6 +677,22 @@ export function useOverflowOrigin(
       `overflow origin: margin Δ(${dx}, ${dy}) → scroll (${known.current.left}, ${known.current.top})`,
     );
   });
+}
+
+function compensatedScroll(
+  now: number,
+  was: number | undefined,
+  range: number,
+  priorRange: number,
+  delta: number,
+  reversed: boolean,
+): number {
+  if (delta === 0) return now;
+  if (!reversed) return unclamped(now, was, range, delta) + delta;
+  // The leading edge is at the far end of a reversed axis. Adjust from the
+  // physical left/top edge and then return to the browser's negative range.
+  const from = unclamped(-now, was === undefined ? undefined : -was, range, delta);
+  return priorRange - from + delta - range;
 }
 
 /** The scroll offset to compensate from: `now`, unless the margin shrank and
