@@ -363,7 +363,7 @@ describe('declarative presets', () => {
       </Provider>,
     );
     expect(store.getContainerView(root)?.childOrder).toEqual(['first', 'second']);
-    const pane = view.container.querySelector<HTMLElement>('[data-placement-box="second"]');
+    const pane = view.container.querySelector<HTMLElement>('[data-node="second"]');
     expect(pane?.style.order).toBe('1');
     fireEvent.click(view.getByRole('button', { name: 'move first' }));
     expect(store.getContainerView(root)?.childOrder).toEqual(['second', 'first']);
