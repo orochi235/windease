@@ -121,6 +121,10 @@ section below.
   for cell targeting, and clear drag previews on teardown. Content sizing
   tracks changes to pane chrome.
 
+- Desktop order and focus raises honor live placement owners. Affordances
+  that change placement and state keep both writes together. Stationary
+  pointers follow ancestor scroll and zoom, and cross-host previews follow
+  changes to the source pane’s measurements.
 - Container hosts reproject a stationary pointer after a view change, publish
   immutable scroll offsets, and expose grid cell displacement priority.
 - Grid previews account for departing groups and refresh when displacement
