@@ -604,6 +604,35 @@ export function useOverflowExtent(
   });
 }
 
+const SCROLL_FRAME_ITEM_STYLES = new Set([
+  'margin',
+  'marginTop',
+  'marginRight',
+  'marginBottom',
+  'marginLeft',
+  'marginInline',
+  'marginInlineStart',
+  'marginInlineEnd',
+  'marginBlock',
+  'marginBlockStart',
+  'marginBlockEnd',
+  'order',
+  'alignSelf',
+  'justifySelf',
+  'placeSelf',
+  'flex',
+  'flexGrow',
+  'flexShrink',
+  'flexBasis',
+  'gridArea',
+  'gridColumn',
+  'gridColumnStart',
+  'gridColumnEnd',
+  'gridRow',
+  'gridRowStart',
+  'gridRowEnd',
+]);
+
 /** Clip a zoomed-out layout box to its rendered scroll footprint.
  * Transformed elements still contribute their pre-transform bounds to overflow. */
 export function zoomedScrollFrame(
@@ -616,83 +645,28 @@ export function zoomedScrollFrame(
   if (!viewport || view.scale >= 1) return undefined;
   const left = typeof extent?.marginLeft === 'number' ? extent.marginLeft : 0;
   const top = typeof extent?.marginTop === 'number' ? extent.marginTop : 0;
-  // Authored margins space the entire clipped footprint. Keeping them inside
-  // the clip would shift the absolute box beyond the frame's scaled extent.
-  const {
-    margin,
-    marginTop,
-    marginRight,
-    marginBottom,
-    marginLeft,
-    marginInline,
-    marginInlineStart,
-    marginInlineEnd,
-    marginBlock,
-    marginBlockStart,
-    marginBlockEnd,
-    order,
-    alignSelf,
-    justifySelf,
-    placeSelf,
-    flex,
-    flexGrow,
-    flexShrink,
-    flexBasis,
-    gridArea,
-    gridColumn,
-    gridColumnStart,
-    gridColumnEnd,
-    gridRow,
-    gridRowStart,
-    gridRowEnd,
-    ...boxStyle
-  } = style ?? {};
+  // Authored spacing and item placement belong to the box that takes part in
+  // the parent layout. Transfer only supplied values, preserving shorthand order.
+  const authored = Object.entries(style ?? {}).filter(([, value]) => value !== undefined);
+  const frameItems = Object.fromEntries(
+    authored.filter(([key]) => SCROLL_FRAME_ITEM_STYLES.has(key)),
+  );
+  const boxStyle = Object.fromEntries(
+    authored.filter(([key]) => !SCROLL_FRAME_ITEM_STYLES.has(key)),
+  );
+  const contentRight = (measured?.x ?? 0) + viewport.w + (overflow?.w ?? 0);
+  const contentBottom = (measured?.y ?? 0) + viewport.h + (overflow?.h ?? 0);
+  const width = Math.max(measured?.w ?? 0, contentRight) * view.scale;
+  const height = Math.max(measured?.h ?? 0, contentBottom) * view.scale;
   return {
     frameStyle: {
       position: 'relative',
       overflow: 'clip',
-      width: Math.max(
-        0,
-        left +
-          view.x +
-          Math.max(measured?.w ?? 0, (measured?.x ?? 0) + viewport.w + (overflow?.w ?? 0)) *
-            view.scale,
-      ),
-      height: Math.max(
-        0,
-        top +
-          view.y +
-          Math.max(measured?.h ?? 0, (measured?.y ?? 0) + viewport.h + (overflow?.h ?? 0)) *
-            view.scale,
-      ),
+      width: Math.max(0, left + view.x + width),
+      height: Math.max(0, top + view.y + height),
       direction: style?.direction,
       writingMode: style?.writingMode,
-      margin,
-      marginTop,
-      marginRight,
-      marginBottom,
-      marginLeft,
-      marginInline,
-      marginInlineStart,
-      marginInlineEnd,
-      marginBlock,
-      marginBlockStart,
-      marginBlockEnd,
-      order,
-      alignSelf,
-      justifySelf,
-      placeSelf,
-      flex,
-      flexGrow,
-      flexShrink,
-      flexBasis,
-      gridArea,
-      gridColumn,
-      gridColumnStart,
-      gridColumnEnd,
-      gridRow,
-      gridRowStart,
-      gridRowEnd,
+      ...frameItems,
     },
     boxStyle,
   };
@@ -725,9 +699,16 @@ export function useZoomedScrollFrame(
     return (el: Element) => {
       const Observer = el.ownerDocument.defaultView?.ResizeObserver;
       if (!Observer) return noBinding();
-      const observer = new Observer(() => readBox(el));
-      observer.observe(el, { box: 'border-box' });
-      return () => observer.disconnect();
+      // A new border can shrink a border-box element's content without moving
+      // its outer edge. Conversely, a content-box border can grow the border box alone.
+      const border = new Observer(() => readBox(el));
+      const content = new Observer(() => readBox(el));
+      border.observe(el, { box: 'border-box' });
+      content.observe(el, { box: 'content-box' });
+      return () => {
+        border.disconnect();
+        content.disconnect();
+      };
     };
   }, [clipping, readBox]);
   useElementBinding(ref, observeBox);
