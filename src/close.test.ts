@@ -63,4 +63,33 @@ describe('requestClose', () => {
     expect(s.withLocksSuspended(() => requestClose(s, A))).toBe(true);
     expect(heard).toHaveLength(1);
   });
+
+  it('checks live descendant locks before asking an unregister listener to close', () => {
+    const s = new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() });
+    const nested = asNodeId('nested');
+    const child = asNodeId('child');
+    s.registerNode(createNode({ id: A, container: { strategyId: 'strip', config: {} } }));
+    s.registerNode(
+      createNode({ id: nested, parentId: A, container: { strategyId: 'strip', config: {} } }),
+    );
+    s.registerNode(createNode({ id: child, parentId: nested }));
+    s.showNode(A);
+    s.flushNow();
+    s.setLock(child, { destroy: true });
+    expect(s.getNode(child)?.lock?.destroy).toBeUndefined();
+    const heard: unknown[] = [];
+    s.events.on('node.closeRequested', ({ id }) => {
+      heard.push(id);
+      s.unregisterNode(id);
+    });
+    expect(requestClose(s, A)).toBe(false);
+    expect(heard).toEqual([]);
+    expect(s.getNodeTruth(child)).toBeDefined();
+
+    s.setLock(child, { destroy: false, hide: true });
+    expect(requestClose(s, A)).toBe(true);
+    expect(heard).toEqual([A]);
+    expect(s.getNodeTruth(A)).toBeUndefined();
+    expect(s.getNodeTruth(child)).toBeUndefined();
+  });
 });
