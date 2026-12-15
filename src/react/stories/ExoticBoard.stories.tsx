@@ -78,10 +78,10 @@ const CAMERA = { tilt: 0.42, horizon: 0.45 };
 
 /** An aura riding on a unit is drawn as a tab on its host. */
 const CHIP = { w: 20, h: 26 };
+const CHIP_ASPECT = CHIP.w / CHIP.h;
 
 function auraPreviewItem(item: LayoutItem): LayoutItem {
-  const { aspect: _aspect, ...hints } = item.hints ?? {};
-  return { ...item, hints: { ...hints, preferredSize: CHIP } };
+  return { ...item, hints: { ...item.hints, preferredSize: CHIP, aspect: CHIP_ASPECT } };
 }
 
 const auraStrip: LayoutStrategy<void, string> = {
@@ -1247,7 +1247,7 @@ export const DuelBoard: Story = () => {
         const onCard = store.getNode(toParentId)?.kind === 'card';
         store.setHints(id, {
           preferredSize: onCard ? { ...CHIP } : { ...HAND_CARD },
-          aspect: onCard ? undefined : CARD_RATIO,
+          aspect: onCard ? CHIP_ASPECT : CARD_RATIO,
         });
       }),
     [store],
