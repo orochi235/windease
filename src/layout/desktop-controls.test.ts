@@ -339,6 +339,31 @@ describe('desktop zoom box', () => {
     expect(control.y + control.h).toBeLessThanOrEqual(handle.y);
   });
 
+  it.each([
+    ['sw', 'start'],
+    ['se', 'end'],
+  ])('fits controls beside a %s resize corner on a short window', (edge, controlsSide) => {
+    const store = desktop(
+      {
+        controls: ['close', 'minimize'],
+        controlsSide,
+        handleSize: 22,
+        edgeSize: 10,
+        resizable: ['n', edge],
+      },
+      [{ id: 'a', placement: { x: 10, y: 10, size: { w: 200, h: 20 } } }],
+    );
+    const corner = affordance(store, `desktop:resize:${edge}:a`).rect;
+    const north = affordance(store, 'desktop:resize:n:a').rect;
+    expect(clicks(store)).toHaveLength(2);
+    for (const { rect } of clicks(store)) {
+      expect(rect).toMatchObject({ w: 10, h: 10 });
+      expect(rect.y).toBeGreaterThanOrEqual(north.y + north.h);
+      if (controlsSide === 'start') expect(rect.x).toBeGreaterThanOrEqual(corner.x + corner.w);
+      else expect(rect.x + rect.w).toBeLessThanOrEqual(corner.x);
+    }
+  });
+
   it('unshades a zoomed window when restoring its original size', () => {
     const store = desktop({ controls: ['zoom', 'minimize'] }, [
       { id: 'a', placement: { x: 30, y: 40, size: { w: 150, h: 90 } } },

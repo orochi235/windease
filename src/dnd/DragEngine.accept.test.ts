@@ -411,6 +411,39 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(s.getNodeTruth(wrapper)).toBeUndefined();
   });
 
+  it.each([false, true])('projects an auto-unsplit survivor with hidden=%s', (hidden) => {
+    const s = fullStore();
+    const source = asNodeId('p');
+    const survivor = asNodeId('a');
+    const destination = asNodeId('z2');
+    const group = asNodeId('wrapper');
+    s.unregisterNode(asNodeId('b'));
+    s.stackNodes(source, survivor, { id: group });
+    s.setAutoUnsplit(group, true);
+    s.patchPlacement(group, { size: { w: 260 }, cell: { col: 2, row: 0 } });
+    s.setHints(survivor, { preferredSize: { w: 90, h: 70 } });
+    if (hidden) s.hideNode(survivor);
+    s.updateContainerConfig(destination, { accepts: { max: hidden ? 1 : 2 } });
+    const seen: LayoutItem[][] = [];
+    const e = engineWith(s, {
+      acceptPolicy: ({ items }) => {
+        seen.push(items);
+        return !items.some(({ id }) => id === group);
+      },
+    });
+    expect(e.state()?.hover?.accepted).toBe(true);
+    expect(seen.at(-1)?.some(({ id }) => id === survivor)).toBe(!hidden);
+    if (!hidden) {
+      expect(seen.at(-1)?.find(({ id }) => id === survivor)).toMatchObject({
+        hints: { preferredSize: { w: 90, h: 70 } },
+        placement: { size: { w: 260 }, cell: { col: 2, row: 0 } },
+      });
+    }
+    e.drop();
+    expect(s.getNodeTruth(survivor)?.membership?.parentId).toBe(destination);
+    expect(s.getNodeTruth(group)).toBeUndefined();
+  });
+
   it('settles destination pins in the projected order after auto-prune', () => {
     const store = fullStore();
     const source = asNodeId('p');

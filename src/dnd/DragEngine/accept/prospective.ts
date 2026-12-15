@@ -1,3 +1,4 @@
+import { projectDeparture } from '../../../drop-departure.js';
 import { placementOf } from '../../../layout/placement-of.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { Size } from '../../../layout-types.js';
@@ -41,25 +42,30 @@ export function prospectiveItems(
     }
   }
 
-  const pruned = prunedChild(store, targetId, destination, draggingId);
-  if (pruned !== undefined && projected.includes(pruned)) {
+  const { removed, replacement } = projectDeparture(
+    store,
+    draggingId,
+    wrap ? undefined : destination,
+  );
+  const afterDeparture = projected.filter((id) => id === draggingId || !removed.has(id));
+  if (afterDeparture.length !== projected.length) {
     const movedPin =
       container?.allowsPinning && store.getPinnedIndex(draggingId) !== null
         ? projected.indexOf(draggingId)
         : -1;
-    projected = preservePinsAfterRemoval(
-      projected.filter((id) => id !== pruned),
-      (id) => (id === draggingId && movedPin >= 0 ? movedPin : store.getPinnedIndex(id)),
+    projected = preservePinsAfterRemoval(afterDeparture, (id) =>
+      id === draggingId && movedPin >= 0 ? movedPin : store.getPinnedIndex(id),
     );
   }
   const items: AcceptItem[] = [];
   for (const [index, id] of projected.entries()) {
-    const child = store.getNodeTruth(id);
+    const lifted = replacement?.group.id === id ? replacement.survivor : undefined;
+    const child = lifted ?? store.getNodeTruth(id);
     if (child?.lifecycle.state !== 'visible') continue;
     const item = nodeToLayoutItem(child) as AcceptItem;
-    const parentId = child.membership?.parentId;
+    const parentId = lifted ? id : child.membership?.parentId;
     if (parentId !== undefined && item.hints?.sizing && (id !== draggingId || !drop?.tear)) {
-      const natural = world.naturalSizeOf?.(parentId, id);
+      const natural = world.naturalSizeOf?.(parentId, child.id);
       if (natural) item.natural = natural;
     }
     if (id === draggingId) {
@@ -91,32 +97,4 @@ export function prospectiveItems(
     items.push(item);
   }
   return items;
-}
-
-/** Follow the chain of auto-prune containers that become empty after the source leaves. */
-function prunedChild(
-  store: DropWorld['store'],
-  target: NodeId,
-  destination: NodeId,
-  source: NodeId,
-): NodeId | undefined {
-  let leaving = source;
-  let parent = store.getNodeTruth(leaving)?.membership?.parentId;
-  while (parent !== undefined && parent !== destination && parent !== target) {
-    const node = store.getNodeTruth(parent);
-    const container = node?.container;
-    if (
-      !container?.autoPrune ||
-      container.childOrder.length !== 1 ||
-      container.childOrder[0] !== leaving ||
-      store.isLocked(parent, 'destroy')
-    ) {
-      return undefined;
-    }
-    const up = node?.membership?.parentId;
-    if (up === target) return parent;
-    leaving = parent;
-    parent = up;
-  }
-  return undefined;
 }

@@ -1,3 +1,4 @@
+import { readDropConfig } from '../../container-config.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
 import { placeRespectingPins } from '../../pinning.js';
@@ -58,6 +59,23 @@ export function dockingFromFor(
   return (stack.config as { tear?: unknown } | undefined)?.tear === 'float'
     ? sourceFloatStrategy(world, draggingId, targetId)
     : undefined;
+}
+
+/** A split-created tear-enabled stack docks the incoming float as a tab. */
+export function splitDockingFrom(
+  world: Pick<DropWorld, 'store' | 'getStrategy'>,
+  draggingId: NodeId,
+  parentId: NodeId,
+): LayoutStrategy<unknown, string, unknown> | undefined {
+  const wrap = readDropConfig(world.store.getNodeTruth(parentId)?.container?.config).wrap;
+  if (
+    wrap?.strategyId === STACK_STRATEGY_ID &&
+    wrap.config?.tear === 'float' &&
+    world.store.getNodeTruth(draggingId)?.container?.strategyId !== STACK_STRATEGY_ID
+  ) {
+    return sourceFloatStrategy(world, draggingId);
+  }
+  return undefined;
 }
 
 /** The strategy of `draggingId`'s current parent when it floats children and

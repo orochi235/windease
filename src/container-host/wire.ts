@@ -1,8 +1,9 @@
 import { registerFocusStrategies } from '../focus/strategy-visibility.js';
 import type { NodeId } from '../node.js';
+import { previousOrderOfReorder, reorderWasRaise } from '../store/events.js';
 import { forgetNatural, recollapse } from './inputs.js';
 import { type HostState, invalidate } from './state.js';
-import { depart, land } from './strategy-calls.js';
+import { depart, holdRaisedPlacement, land } from './strategy-calls.js';
 
 /** Subscribe the host to every store change that can move its layout. Each
  *  unsubscribe goes on `s.unsubs` for `destroy` to run. */
@@ -105,7 +106,10 @@ export function wire(s: HostState): void {
   );
   s.unsubs.push(
     store.events.on('node.reordered', (e) => {
-      if (e.parentId === s.parentId) invalidate(s);
+      if (e.parentId !== s.parentId) return;
+      const previous = reorderWasRaise(e) ? previousOrderOfReorder(e) : undefined;
+      if (previous) holdRaisedPlacement(s, previous);
+      invalidate(s);
     }),
   );
   s.unsubs.push(

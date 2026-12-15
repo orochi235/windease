@@ -4,6 +4,7 @@ import type {
   LayoutStrategy,
   StatefulLayoutStrategy,
 } from '../../layout-types.js';
+import { asNodeId } from '../../node.js';
 import { RAISE_MODES } from '../../policies.js';
 import { booleanOrList, listOf } from '../config-check.js';
 import {
@@ -117,14 +118,30 @@ export function desktopStrategy<TInner>(
         return fwd.dispatchAffordance?.(ctx);
       }
       return dispatchDesktop(ctx, () => {
-        const { items, options, container } = ctx;
+        const { options, container, hidden } = ctx;
+        const items =
+          ctx.event.kind === 'drag'
+            ? ctx.items.map((item) => {
+                const membership = ctx.store.getNodeTruth(asNodeId(item.id))?.membership;
+                if (membership?.parentId !== ctx.parentId) return item;
+                const placement = membership.placement;
+                return { ...item, placement, meta: placement };
+              })
+            : ctx.items;
         const state = ctx.state ?? initialState(items, options);
         const pointer = ctx.event.layoutPointer;
         return desktopGeometry(
           inner,
-          { items, options, container, state, ...(pointer ? { pointer } : {}) },
+          {
+            items,
+            options,
+            container,
+            state,
+            ...(hidden ? { hidden } : {}),
+            ...(pointer ? { pointer } : {}),
+          },
           (input) => inner!.layout(input),
-        ).placed.windows;
+        );
       });
     },
 
