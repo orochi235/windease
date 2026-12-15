@@ -682,6 +682,23 @@ describe('Store.getPending', () => {
 });
 
 describe('Store throttle.pending event', () => {
+  it('emits the original metadata patch before a write from throttle.pending', () => {
+    const store = new Store({ throttle: { notifyMs: 10 }, clock: new FakeClock() });
+    const pane = nid('p');
+    store.registerNode(createNode({ id: pane, meta: { mode: 'initial' } }));
+    store.flushNow();
+    const events = recordEvents(store, 'node.metaChanged');
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id === pane) store.setMeta(pane, { mode: 'final' });
+    });
+    store.setMeta(pane, { mode: 'first' });
+    expect(events.of('node.metaChanged').map(({ changes }) => changes.mode)).toEqual([
+      { from: 'initial', to: 'first' },
+      { from: 'first', to: 'final' },
+    ]);
+    expect(store.getNodeTruth(pane)?.meta?.mode).toBe('final');
+  });
+
   it.each(['bulk order', 'pin move', 'pending flush'] as const)(
     'publishes a pinned pane with its new slot after %s',
     (action) => {

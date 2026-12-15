@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { asNodeId, createNode, type LayoutStrategy, type Rect, Store } from '../index.js';
+import {
+  asNodeId,
+  ContainerHost,
+  createNode,
+  type LayoutStrategy,
+  type Rect,
+  Store,
+  stripStrategy,
+} from '../index.js';
 import { DragEngine } from './DragEngine/index.js';
 
 const anything: LayoutStrategy<unknown, string, unknown> = {
@@ -50,6 +58,34 @@ describe('DragEngine — a hover over a slot a pinned child holds', () => {
     const s = build();
     hoverAt(s, 'p', 0).drop();
     expect(s.getNode(Z2)?.container?.childOrder).toEqual(['head', 'p', 'a', 'b']);
+  });
+
+  it('keeps the full pinned order during the rendered reorder preview', () => {
+    const store = build();
+    const source = asNodeId('p');
+    store.moveNode(source, Z2, 0);
+    store.setPinned(asNodeId('head'), 2);
+    expect(store.getContainerView(Z2)?.childOrder).toEqual(['p', 'a', 'head', 'b']);
+    store.setStrategy(Z2, 'strip');
+    store.updateContainerConfig(Z2, { axis: 'x' });
+    const engine = hoverAt(store, 'p', 3);
+    const hover = engine.state()?.hover;
+    expect(hover?.insertOrder).toEqual(['a', 'b', 'head', 'p']);
+    const host = new ContainerHost(store, Z2, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 600, h: 100 });
+    host.setPreview({
+      insertId: source,
+      insertIndex: hover?.insertIndex ?? 3,
+      insertOrder: hover?.insertOrder ?? [],
+      cursor: { x: 550, y: 50 },
+    });
+    const layoutOrder = () =>
+      [...host.layout().placements].sort(([, a], [, b]) => a.x - b.x).map(([id]) => id);
+    expect(layoutOrder()).toEqual(['a', 'b', 'head', 'p']);
+    engine.drop();
+    host.setPreview(null);
+    expect(layoutOrder()).toEqual(['a', 'b', 'head', 'p']);
+    host.destroy();
   });
 
   it('counts published children in the seam after a pin shifts the landing', () => {

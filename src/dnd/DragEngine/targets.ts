@@ -3,7 +3,7 @@ import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import type { DropIntent } from '../dropIntent.js';
 import { edgeScrollDelta } from '../edgeScroll.js';
-import { landingIndexFor, tearStrategyFor } from './tree.js';
+import { landingPreviewFor, tearStrategyFor } from './tree.js';
 import type { DropCandidate, DropTarget, DropWorld, Point } from './types.js';
 
 /**
@@ -125,15 +125,15 @@ export function candidateFor(
       : intent.kind === 'insert'
         ? intent.index
         : undefined;
-  const insertIndex =
+  const landing =
     intent === undefined || intent.kind === 'insert'
-      ? landingIndexFor(world, draggingId, hit.id, asked)
-      : undefined;
-  const candidate: DropCandidate = { targetId: hit.id };
-  if (insertIndex !== undefined) candidate.insertIndex = insertIndex;
+      ? landingPreviewFor(world, draggingId, hit.id, asked)
+      : {};
+  const candidate: DropCandidate = { targetId: hit.id, ...landing };
   if (asked !== undefined) candidate.asked = asked;
   if (intent !== undefined) {
-    candidate.intent = intent.kind === 'insert' ? { ...intent, index: insertIndex! } : intent;
+    candidate.intent =
+      intent.kind === 'insert' ? { ...intent, index: landing.insertIndex! } : intent;
   }
   return candidate;
 }

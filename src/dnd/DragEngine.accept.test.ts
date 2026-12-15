@@ -411,6 +411,37 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(s.getNodeTruth(wrapper)).toBeUndefined();
   });
 
+  it('settles destination pins in the projected order after auto-prune', () => {
+    const store = fullStore();
+    const source = asNodeId('p');
+    const destination = asNodeId('z2');
+    const group = asNodeId('wrapper');
+    store.registerNode(
+      createNode({
+        id: group,
+        parentId: destination,
+        container: { strategyId: 'exactly-two', config: {}, autoPrune: true },
+      }),
+    );
+    store.showNode(group);
+    store.moveNode(source, group);
+    store.reorderInParent(group, 0);
+    store.setPinned(asNodeId('b'), 2);
+    const expected = [source, asNodeId('a'), asNodeId('b')];
+    const seen: string[][] = [];
+    const engine = engineWith(store, {
+      getInsertionIndex: () => 0,
+      acceptPolicy: ({ items }) => {
+        seen.push(items.map(({ id }) => id));
+        return seen.at(-1)?.every((id, index) => id === expected[index]);
+      },
+    });
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(seen.at(-1)).toEqual(expected);
+    expect(store.getContainerView(destination)?.childOrder).toEqual(expected);
+  });
+
   it('includes measured destination children in the placement policy', () => {
     const s = fullStore();
     const destination = asNodeId('z2');

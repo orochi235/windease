@@ -107,6 +107,23 @@ function touchMoveBlocked(): boolean {
 }
 
 describe("touchScroll: 'hold'", () => {
+  it('keeps a pending hold on the first row after a second touch taps another row', () => {
+    const view = tree('hold', { delay: 50 });
+    down(view.getByTestId('row-a'), 'touch');
+    wait(10);
+    fireEvent.pointerDown(view.getByTestId('row-b'), {
+      pointerType: 'touch',
+      pointerId: 2,
+      button: 0,
+      clientX: 10,
+      clientY: 80,
+    });
+    fireEvent.pointerUp(window, { pointerType: 'touch', pointerId: 2 });
+    wait(40);
+    expect(view.controller().state()?.draggingId).toBe('a');
+    fireEvent.pointerCancel(window, { pointerType: 'touch', pointerId: 1 });
+  });
+
   it('retains, claims and draws the active drag in the grip window', () => {
     const frame = document.createElement('iframe');
     document.body.append(frame);

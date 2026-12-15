@@ -32,13 +32,12 @@ export function checkAccept(
   }
   const specialized = tear || (intent !== undefined && intent.kind !== 'insert');
   if (specialized && orderControls.has(parentId)) return false;
-  if (intent && !checkIntent(world, targetId, draggingId, intent)) return false;
   if (intent?.kind === 'stack' || intent?.kind === 'split') {
     const parent = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
     if (parent === undefined) return false;
-    if (parent !== targetId && !checkIntent(world, parent, draggingId, intent)) return false;
     targetId = parent;
   }
+  if (intent && !checkIntent(world, targetId, draggingId, intent)) return false;
   if (tear && store.isLocked(targetId, 'arrange')) {
     traceReject(targetId, `tear into lock.arrange`);
     return false;

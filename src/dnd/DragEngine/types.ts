@@ -41,6 +41,8 @@ export interface DragState {
      *  positional resolver can still report a seam when pins move its implicit
      *  append. Drops with no insertion seam (e.g. splits) leave this undefined. */
     insertIndex?: number;
+    /** Full child order when held pins reroute siblings around the insertion. */
+    insertOrder?: readonly NodeId[];
     /** What kind of drop this is, for a target that resolves one. Absent for a
      *  target registering only `getInsertionIndex`. */
     intent?: DropIntent;
