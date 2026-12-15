@@ -239,6 +239,50 @@
    "at": "2026-12-15T04:52:51.146Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.4579058,
+   "minutes": 2.1531333333333333,
+   "at": "2026-12-15T11:24:22.763Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.5502716,
+   "minutes": 2.6571,
+   "at": "2026-12-15T11:27:02.582Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.5434028,
+   "minutes": 3.096233333333333,
+   "at": "2026-12-15T11:30:08.612Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5990831999999999,
+   "minutes": 3.6685666666666665,
+   "at": "2026-12-15T11:33:49.061Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -459,16 +503,17 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    2,
-    5
+    2
    ],
    "sources": {
     "codex": [
      1,
-     2,
-     5
+     2
     ]
-   }
+   },
+   "late": [
+    5
+   ]
   },
   {
    "id": "D11",
@@ -507,7 +552,11 @@
     18,
     19,
     20,
-    21
+    21,
+    22,
+    23,
+    24,
+    25
    ],
    "sources": {
     "codex": [
@@ -531,7 +580,11 @@
      18,
      19,
      20,
-     21
+     21,
+     22,
+     23,
+     24,
+     25
     ]
    }
   },
@@ -748,7 +801,8 @@
    "severity": "medium",
    "scenario": "In a horizontal strip configured with raise=\"click\", start with A, B, C and click A. Layout places B, C, A, but the DOM stays A, B, C. Drag an external pane over the seam between B and C. The default hit-test sees A's later midpoint first and resolves an insertion before A in DOM order, rather than at the B/C seam the user sees.",
    "fix": [
-    "src/react/dnd/useDropIntentTarget.ts"
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/dnd/seamIndex.ts"
    ],
    "size": "design",
    "cause": "drop hit-test assumes DOM order follows layout order",
@@ -759,7 +813,9 @@
     9,
     16,
     18,
-    21
+    21,
+    22,
+    23
    ],
    "sources": {
     "codex": [
@@ -767,7 +823,9 @@
      9,
      16,
      18,
-     21
+     21,
+     22,
+     23
     ]
    }
   },
@@ -808,17 +866,17 @@
    "confidence": "sure",
    "firstOccasion": 3,
    "sightings": [
-    3,
-    6,
-    7
+    3
    ],
    "sources": {
     "codex": [
-     3,
-     6,
-     7
+     3
     ]
-   }
+   },
+   "late": [
+    6,
+    7
+   ]
   },
   {
    "id": "D24",
@@ -1084,15 +1142,16 @@
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5,
-    9
+    5
    ],
    "sources": {
     "codex": [
-     5,
-     9
+     5
     ]
-   }
+   },
+   "late": [
+    9
+   ]
   },
   {
    "id": "D36",
@@ -1212,16 +1271,18 @@
    "where": "src/react/Container.tsx:681 (StoreContainer)",
    "severity": "medium",
    "scenario": "Enable `splitOnDrop` and `splitPreview=\"element\"` on a desktop container whose panes have opaque backgrounds. Drag over a window's split band. The pane has a positive z-index from its placement, while the preview is an absolutely positioned sibling with automatic stacking. The preview is hidden behind the pane instead of shading the proposed half.",
-   "size": "line",
+   "size": "function",
    "cause": "preview overlay omits stacking depth",
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6
+    6,
+    25
    ],
    "sources": {
     "codex": [
-     6
+     6,
+     25
     ]
    }
   },
@@ -1240,7 +1301,15 @@
    "firstOccasion": 7,
    "sightings": [
     7,
-    9,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   },
+   "late": [
     13,
     14,
     15,
@@ -1250,22 +1319,7 @@
     19,
     20,
     21
-   ],
-   "sources": {
-    "codex": [
-     7,
-     9,
-     13,
-     14,
-     15,
-     16,
-     17,
-     18,
-     19,
-     20,
-     21
-    ]
-   }
+   ]
   },
   {
    "id": "D43",
@@ -1406,19 +1460,19 @@
    "sightings": [
     8,
     9,
-    10,
-    11,
-    12
+    10
    ],
    "sources": {
     "codex": [
      8,
      9,
-     10,
-     11,
-     12
+     10
     ]
-   }
+   },
+   "late": [
+    11,
+    12
+   ]
   },
   {
    "id": "D49",
@@ -1579,15 +1633,16 @@
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11,
-    17
+    11
    ],
    "sources": {
     "codex": [
-     11,
-     17
+     11
     ]
-   }
+   },
+   "late": [
+    17
+   ]
   },
   {
    "id": "D57",
@@ -1846,17 +1901,18 @@
    "sightings": [
     16,
     18,
-    20,
-    21
+    20
    ],
    "sources": {
     "codex": [
      16,
      18,
-     20,
-     21
+     20
     ]
-   }
+   },
+   "late": [
+    21
+   ]
   },
   {
    "id": "D69",
@@ -1916,18 +1972,19 @@
     17,
     18,
     19,
-    20,
-    21
+    20
    ],
    "sources": {
     "codex": [
      17,
      18,
      19,
-     20,
-     21
+     20
     ]
-   }
+   },
+   "late": [
+    21
+   ]
   },
   {
    "id": "D72",
@@ -2018,18 +2075,266 @@
    "severity": "medium",
    "scenario": "Drag a strip seam with a 24px bury threshold and 10px of travel left. Deliver moves of 25px and 15px before React commits an updated handle → the store reaches the clamp on the first move, but both moves subtract the same 10px of available travel. The gesture counts 20px of overshoot and misses the bury even though the pointer traveled 30px past the clamp.",
    "fix": [
-    "src/container-host/strategy-calls.ts"
+    "src/container-host/strategy-calls.ts",
+    "src/react/useContainerLayout.ts"
    ],
    "size": "design",
    "cause": "overshoot uses rendered bounds while resize dispatch reads live layout",
    "confidence": "sure",
    "firstOccasion": 21,
    "sightings": [
-    21
+    21,
+    25
    ],
    "sources": {
     "codex": [
-     21
+     21,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "A child inserted into the middle of a raised flow container is drawn in the last slot instead of at its childOrder position",
+   "where": "src/react/Container.tsx:613 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Render a flow Container with raise enabled and children A and C, then move B across from another container at index 1. The store orders A, B, C. The flow slot map keeps A and C and appends every newly seen id, drawing A, C, B. The same insertion works with raise disabled.",
+   "size": "function",
+   "cause": "new flow slots are always appended",
+   "confidence": "sure",
+   "recurs": "D71",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "An already-armed seam still buries the pane on release after the pane's resize floor has moved away",
+   "where": "src/react/AffordanceHandle.tsx:135 (AffordanceHandle gesture commit)",
+   "severity": "medium",
+   "scenario": "Use a horizontal strip with neighbor resizing and destroy overshoot. Arm the seam against the right pane's minimum with the keyboard. While the seam keeps focus, lower that pane's minimum through a host update so the current seam position has room to travel again. The seam retains its armed state across the updated bounds. Enter still destroys the pane because commit checks the victim and locks but never checks whether the seam is still at that endpoint.",
+   "size": "function",
+   "cause": "armed state survives changes to the seam's endpoint",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "Switching between flow and placed layout remounts the container overlay, which discards its state",
+   "where": "src/react/Container.tsx:591 (StoreContainer)",
+   "severity": "low",
+   "scenario": "Render a function overlay that returns a component with an editable label, then switch the same container between placed and CSS-flow modes via its render hint. The flow fragment has two sibling slots before the overlay and the placed fragment has three. Without a fixed key or a shared slot, React remounts the overlay and clears the label and any focused control.",
+   "size": "line",
+   "cause": "overlay occupies a different unkeyed sibling slot in each mode",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "When hook-using chrome handlers are swapped in the same slot, they share hook state because they are called inline",
+   "where": "src/react/NodeRenderer.tsx:82 (NodeRenderer)",
+   "severity": "medium",
+   "scenario": "Start with a visible panel whose panel handler uses one state hook, then change the chrome map's panel handler to a different named component with two state hooks. Both handlers are valid ChromeHandlers, and the repository tests hook-using chrome. Since the key uses the same node and kind, React reuses ChromeSlot, calls the new handler in the old hook list, and throws for rendering more hooks than before.",
+   "size": "design",
+   "cause": "dispatch key conflates distinct hook-owning callbacks",
+   "confidence": "sure",
+   "recurs": "D42",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "A resize that has no pointer capture stops following the pointer once it leaves the handle",
+   "where": "src/react/AffordanceHandle.tsx:324 (AffordanceHandle)",
+   "severity": "medium",
+   "scenario": "When pointer capture is unavailable, press the narrow strip gutter and drag off its hit box into a pane. The fallback listens only for release and cancel. The pane sizes and any bury indicator freeze until pointerup applies the entire missed movement at once. The gutter should keep resizing and show the prospective bury during movement.",
+   "size": "function",
+   "cause": "release-only pointer capture fallback",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "Holding a strip seam can switch the resize to a different pair of panes mid-gesture",
+   "where": "src/react/AffordanceHandle.tsx:204 (AffordanceHandle.movePointer)",
+   "severity": "medium",
+   "scenario": "Hold the neighbor-resize seam between A and B in a strip ordered A, B, C. While the pointer is down, the host hides B. The seam after A keeps its ID and React reuses the captured element. The next pointermove dispatches to that ID, which now resizes A and C. Changing a seam's affected panes should end the original gesture.",
+   "fix": [
+    "src/react/affordances.tsx",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "pointer gesture does not retain the seam's affected panes",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Taking gutters out of the tab order also blocks programmatic keyboard access to them",
+   "where": "src/react/AffordanceHandle.tsx:508 (AffordanceHandle)",
+   "severity": "low",
+   "scenario": "Set affordanceTabStops={false} on a container with several gutters and offer a shortcut that focuses a gutter before the user presses its resize keys. The gutter is a div with no tabindex, so focus() cannot focus it and the arrow keys never reach the resize handler. A negative tabindex would keep the gutter out of sequential navigation while allowing the shortcut to focus it, as the reveal and click handles already allow.",
+   "size": "line",
+   "cause": "omitted tabindex on an otherwise non-focusable element",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "After a sibling is raised, a dropped pane can stay in its old CSS order slot instead of moving to its new position",
+   "where": "src/react/Container.tsx:470 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "In horizontal flow with `raise: 'click'` and `reorder: 'handle'`, click A in the visible row A, B, C. A stays first visually but moves last in store order, which becomes B, C, A. Drag C to the visible seam before A. Hit testing anchors the seam to A and translates it to index 1 in B, A. C already occupies that store index, so there is no reorder event and the visible row stays A, B, C instead of becoming C, A, B.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/dnd/seamIndex.ts"
+   ],
+   "size": "design",
+   "cause": "visual slots and paint rank share a single commit index",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "Preview hit testing can pick panes that have no chrome and render nothing as drop targets",
+   "where": "src/react/Container.tsx:471 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Enable stacking on a placed container with a ChromeMap for kind `panel` and no default. Child A has matching chrome, but visible child B has another kind and occupies an empty layout slot. An incoming drag first starts an insert preview. During the preview the target reads the base layout supplied here, reconstructs hit rectangles for all visible members including B, and can resolve a stack onto B in the empty slot. Before the preview, B cannot be hit because the target scans the drawn panes.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "base layout passed to hit testing contains placements excluded from rendering",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "Reordering keyed JSX children of a stateful child list does not update the registry, so the store's child order stays stale",
+   "where": "src/react/ParentContext.tsx:52 (useChildRegistry)",
+   "severity": "medium",
+   "scenario": "A placed Zone renders a child component that owns a list of two keyed Panels A and B in local state. A button inside that component reverses the JSX list without changing either panel's order prop. The Zone shell does not render, observe adds the same IDs to the existing Set without changing their positions, and report skips both unchanged entries. The strip keeps laying out A,B after the list has committed B,A.",
+   "fix": [
+    "src/react/presets/shell/PresetShell.tsx",
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "design",
+   "cause": "order reports track order props and parent renders only",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "A zoomed-out scroll frame crops panes when the container has an authored margin",
+   "where": "src/react/Container.tsx:502 (StoreContainer)",
+   "severity": "medium",
+   "scenario": "Render a placed Container with a 400px viewport, scrollRef, view scale 0.5 and style marginLeft:20. The frame is 200px wide because its width includes only the generated overflow margin. The absolutely positioned box receives the authored 20px margin, painting from x=20 through x=220 in a frame clipped at x=200. The last 20 screen pixels cannot be revealed by scrolling.",
+   "fix": [
+    "src/react/useContainerLayout.ts"
+   ],
+   "size": "function",
+   "cause": "scroll footprint and positioned box use different margins",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
     ]
    }
   }
@@ -2037,7 +2342,7 @@
  "target": 1600,
  "parent": "react",
  "lines": 1347,
- "reviewAt": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
+ "reviewAt": "320a5f0d276aeb779babfd0bf2292aac796342ed",
  "fixMoves": [
   {
    "run": 11,
@@ -2086,6 +2391,13 @@
    "after": 20,
    "from": "941fbfd3a82dc733c36fb6f1946decef12708764",
    "to": "9a788eedaf92073994b336efa7374e795af0a06a",
+   "changed": true
+  },
+  {
+   "run": 177,
+   "after": 21,
+   "from": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
+   "to": "238b4076859d8072f30dfce9e5fc7a95df0431d4",
    "changed": true
   }
  ],
@@ -2179,6 +2491,15 @@
    "from": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
    "to": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
    "changed": false
+  },
+  {
+   "id": "D11",
+   "run": null,
+   "verdict": "fixed",
+   "after": 25,
+   "from": "238b4076859d8072f30dfce9e5fc7a95df0431d4",
+   "to": "320a5f0d276aeb779babfd0bf2292aac796342ed",
+   "changed": true
   }
  ]
 }
