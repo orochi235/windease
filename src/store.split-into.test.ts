@@ -45,6 +45,38 @@ describe('Store.splitInto', () => {
     expect(order(s, group)).toEqual([b]);
     expect(s.getPinnedIndex(a)).toBeNull();
   });
+  it('keeps both the target and its parent when a listener enables pruning during the split', () => {
+    const { s, z, a } = seeded();
+    const outer = id('outer');
+    const target = id('target');
+    const wrapper = id('split');
+    s.registerNode(
+      createNode({
+        id: outer,
+        parentId: z,
+        container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+      }),
+    );
+    s.registerNode(
+      createNode({
+        id: target,
+        parentId: outer,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    s.moveNode(a, target);
+    s.events.on('node.registered', ({ id }) => {
+      if (id === wrapper) s.setAutoPrune(target, true);
+    });
+
+    s.splitInto(a, target, { id: wrapper, axis: 'x', edge: 'end' });
+
+    expect(order(s, outer)).toEqual([wrapper]);
+    expect(order(s, wrapper)).toEqual([target, a]);
+    expect(s.getNodeTruth(target)?.container?.autoPrune).toBe(true);
+    expect(order(s, target)).toEqual([]);
+  });
+
   it('keeps the active tab and zoom chosen by a departure listener', () => {
     const { s, a, b, c } = seeded();
     const stack = id('stack');
