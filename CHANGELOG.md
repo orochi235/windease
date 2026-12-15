@@ -191,6 +191,17 @@ section below.
 - Moves and reorders report the live slots and settle destination pins
   before observers run. A move keeps the active tab if a listener hides
   the arriving pane, and a nested grid reorder retains its new cell.
+- Stack fallback follows the visible selection when the configured tab is
+  stale and applies to the original stack when a hide listener moves the tab.
+  Rejected wrappers leave the prior selection intact.
+- Automatic unsplit keeps the surviving pane in its group when the parent
+  that would receive it has been destroyed.
+- Tab-activation and container-lock changes reach observers even when a
+  listener edits other settings. Structural callbacks cannot add a container
+  capability, and state writes expire when the installed strategy changes.
+- Focus-triggered raises keep the selected pane visible. Focus succession
+  retries when a candidate disappears and preserves a pane moved out of a
+  hiding group by its blur listener.
 - Unsplit restores a survivor’s inherited slot and pin before publication.
 - Stacking into an existing stack revalidates the source, and a failed
   animation frame leaves any newer turn frame in place.

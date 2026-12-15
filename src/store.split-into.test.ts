@@ -391,27 +391,6 @@ describe('Store.splitInto', () => {
     },
   );
 
-  it.each(['split', 'stack'] as const)(
-    'cleans up a rejected %s wrapper before moving panes',
-    (kind) => {
-      const { s, z, a, b, c } = seeded();
-      const wrapper = id('wrapper');
-      s.events.on('node.registered', ({ id }) => {
-        if (id === wrapper) s.getNodeTruth(wrapper)?.lifecycle.send('destroy');
-      });
-
-      expect(() =>
-        kind === 'split'
-          ? s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' })
-          : s.stackNodes(a, b, { id: wrapper }),
-      ).toThrow('did not survive registration');
-      expect(s.getNodeTruth(wrapper)).toBeUndefined();
-      expect(order(s, z)).toEqual([a, b, c]);
-      expect(s.getParentTruth(a)?.id).toBe(z);
-      expect(s.getParentTruth(b)?.id).toBe(z);
-    },
-  );
-
   it.each([
     ['split', 'registered'],
     ['split', 'shown'],
@@ -421,7 +400,7 @@ describe('Store.splitInto', () => {
     const { s, z, a, b, c } = seeded();
     const wrapper = id('wrapper');
     const selected: unknown[] = [];
-    s.setStrategy(z, 'stack');
+    if (kind === 'split') s.setStrategy(z, 'stack');
     s.updateContainerConfig(z, { show: 'dropped', activeId: c });
     s.events.on('container.configChanged', ({ id, to }) => {
       if (id === z) selected.push((to as { activeId?: NodeId }).activeId);
@@ -449,6 +428,18 @@ describe('Store.splitInto', () => {
     expect(s.getParentTruth(b)?.id).toBe(z);
     expect(s.getContainerView(z)?.config).toMatchObject({ activeId: c });
     expect(selected).toEqual([]);
+  });
+
+  it('selects a completed split as the new tab when the destination shows drops', () => {
+    const { s, z, a, b, c } = seeded();
+    const wrapper = id('wrapper');
+    s.setStrategy(z, 'stack');
+    s.updateContainerConfig(z, { show: 'dropped', activeId: c });
+
+    s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' });
+
+    expect(s.getContainerView(z)?.config).toMatchObject({ activeId: wrapper });
+    expect(order(s, wrapper)).toEqual([a, b]);
   });
 
   it.each([0, 24])(
