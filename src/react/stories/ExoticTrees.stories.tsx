@@ -1,7 +1,7 @@
 export default { title: 'Exotic / Trees' };
 
 import type { Story } from '@ladle/react';
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { asNodeId, type NodeId } from '../../index.js';
 import { type Preset, presetToStore } from '../../nuts/preset.js';
 import {
@@ -161,10 +161,15 @@ const chrome: ChromeMap = {
   },
 };
 
-function Tree({ preset }: { preset: Preset }) {
-  const store = useMemo(() => presetToStore(preset), [preset]);
-  const frameRef = useRef<HTMLDivElement | null>(null);
-  const savedWorkspace = preset.id === 'trading-desk-4k';
+function TreeProperties({
+  preset,
+  frameRef,
+  savedWorkspace,
+}: {
+  preset: Preset;
+  frameRef: RefObject<HTMLDivElement | null>;
+  savedWorkspace: boolean;
+}) {
   const [measured, setMeasured] = useState(preset.viewport);
   useEffect(() => {
     const frame = frameRef.current;
@@ -174,7 +179,14 @@ function Tree({ preset }: { preset: Preset }) {
     });
     observer.observe(frame);
     return () => observer.disconnect();
-  }, [savedWorkspace]);
+  }, [frameRef, savedWorkspace]);
+  return <PresetCode preset={preset} viewport={savedWorkspace ? preset.viewport : measured} />;
+}
+
+function Tree({ preset }: { preset: Preset }) {
+  const store = useMemo(() => presetToStore(preset), [preset]);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const savedWorkspace = preset.id === 'trading-desk-4k';
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={TREE_STRATEGIES}>
@@ -193,7 +205,7 @@ function Tree({ preset }: { preset: Preset }) {
               {...(savedWorkspace ? { viewport: preset.viewport, scrollRef: frameRef } : {})}
             />
           </div>
-          <PresetCode preset={preset} viewport={savedWorkspace ? preset.viewport : measured} />
+          <TreeProperties preset={preset} frameRef={frameRef} savedWorkspace={savedWorkspace} />
           <div className="xt-prose">
             <p>
               Drag a pane into a container of another kind: a horizontal split into a vertical one,

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { type Box, boxOf, centerOf, dragMouse, dropAt, openStory, settledBox } from './fixtures.js';
+import { type Box, boxOf, centerOf, dragMouse, openStory, settledBox } from './fixtures.js';
 
 /**
  * A pane saved with a `placement.share` in one kind of container, dragged
@@ -114,16 +114,12 @@ test.describe('exotic trees', () => {
   });
 
   test('an inactive Dockview tab label can be dragged to another group', async ({ page }) => {
-    await openStory(page, 'exotic--trees--presets&mode=preview');
+    await openStory(page, 'exotic--trees--presets');
     await page.getByTestId('preset-picker').selectOption('dockview-vscode');
-    await page.locator('.xt-frame').evaluate((element) => {
-      element.style.width = '900px';
-    });
     const tab = page.getByTestId('xt-tab-main.tsx');
     await expect(tab).toHaveAttribute('aria-selected', 'false');
     const terminal = await settledBox(group(page, 'group-3'));
-    const to = dropAt(centerOf(terminal));
-    await dragMouse(page, centerOf(await settledBox(tab)), to);
+    await dragMouse(page, centerOf(await settledBox(tab)), centerOf(terminal));
     await expect(group(page, 'group-3').getByTestId('xt-tab-main.tsx')).toHaveAttribute(
       'aria-selected',
       'true',
