@@ -112,14 +112,9 @@ pass `--config .skulkr/config.mjs` literally.
   never starts a round on its own; making it live is Mike's call. The `stories` areas are on the
   **low** tier, kept in skulkr's state directory.
 
-## In flight (2026-12-15)
+## Queued (2026-12-15)
 
-- **Flow `raise` depth rank (react.container D84; react.presets D134, D140, D143).** Mike ruled: in a container with
-  `hints.render: 'flow'`, `store.raise` writes a stacking rank into the pane's placement and leaves `childOrder` as
-  the on-screen order; Container drops its `firstSeen` ref. A background agent was building it (new
-  `src/paint-rank.ts`, `src/store.flow-raise.test.ts`). When its commits land, rule those four defects `fixed --in
-  <sha>`. If the tree holds its work uncommitted with no session on it, finish it.
-- **Mike's queue after that:** item 4 of his list, older `TODO.md` work: equal-depth drop targets ignore paint
+- **Mike's queue:** item 4 of his list, older `TODO.md` work: equal-depth drop targets ignore paint
   order; grid reach repacking cost; retire the stale duel-board entry.
 
 ## Candidates for next
