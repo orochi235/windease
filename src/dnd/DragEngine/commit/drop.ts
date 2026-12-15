@@ -1,5 +1,6 @@
 import type { NodeId } from '../../../node.js';
 import type { Store } from '../../../store/index.js';
+import { STACK_ARRIVAL, type WrapperMoveOptions } from '../../../store/options.js';
 import { stackDestinationGuard } from '../../../store/wrap.js';
 import { dockNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
@@ -58,8 +59,8 @@ export function commitDrop(
           if (!checkAccept(world, draggingId, hover)) return;
           const currentFrom = dockingFromFor(world, draggingId, parent);
           if (!currentFrom) return;
-          dockNode(store, draggingId, parent, { from: currentFrom });
-          store.setActiveChild(parent, draggingId);
+          const arrival: WrapperMoveOptions = { [STACK_ARRIVAL]: true };
+          dockNode(store, draggingId, parent, { from: currentFrom }, arrival);
         }, 'dockStack');
       } catch (err) {
         trace('dnd', `drop failed: ${(err as Error).message}`);
@@ -112,29 +113,34 @@ export function commitDrop(
       (sourceParent !== undefined && world.orderControls.has(sourceParent)))
   )
     return;
-  if (
-    commitControlled(
-      store,
-      (parentId) => world.orderControls.get(parentId),
-      draggingId,
-      hover.targetId,
-      at,
-    )
-  )
-    return;
   try {
-    if (from) {
-      dockNode(store, draggingId, hover.targetId, {
-        ...(at !== undefined ? { at } : {}),
-        from,
-      });
-    } else {
-      store.moveNode(draggingId, hover.targetId, at, { clearCell: true });
+    if (
+      commitControlled(
+        store,
+        (parentId) => world.orderControls.get(parentId),
+        draggingId,
+        hover.targetId,
+        at,
+      )
+    ) {
+      return;
     }
-    trace(
-      'dnd',
-      `drop: ${draggingId} → ${hover.targetId}@${at ?? 'append'}${from ? ' (dock)' : ''}`,
-    );
+    if (from) {
+      // Re-read policy and seam after transaction.begin observers have run.
+      store.transact(() => {
+        if (!checkAccept(world, draggingId, hover)) return;
+        const currentFrom = dockingFromFor(world, draggingId, hover.targetId);
+        if (!currentFrom) return;
+        const index = orderIndexFor(world, draggingId, hover.targetId, hover.asked);
+        dockNode(store, draggingId, hover.targetId, {
+          ...(index !== undefined ? { at: index } : {}),
+          from: currentFrom,
+        });
+      }, 'dockNode');
+      return;
+    }
+    store.moveNode(draggingId, hover.targetId, at, { clearCell: true });
+    trace('dnd', `drop: ${draggingId} → ${hover.targetId}@${at ?? 'append'}`);
   } catch (err) {
     trace('dnd', `drop failed: ${(err as Error).message}`);
   }

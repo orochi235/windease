@@ -99,6 +99,7 @@ export function commitControlled(
       )
     : undefined;
 
+  let destinationOrder: NodeId[] | undefined;
   if (toCommit) {
     const current = store.getNodeTruth(toParentId)?.container?.childOrder ?? [];
     const without = current.filter((cid) => cid !== movedId);
@@ -118,12 +119,15 @@ export function commitControlled(
             : pinnedIndexOf(id),
         )
       : ordered;
-    toCommit(
-      settled.map((id) => (id === replacement?.group.id ? replacement.survivor.id : id)),
-      change,
+    destinationOrder = settled.map((id) =>
+      id === replacement?.group.id ? replacement.survivor.id : id,
     );
   }
-  if (sourceOrder) fromCommit?.(sourceOrder, change);
+  try {
+    if (destinationOrder) toCommit?.(destinationOrder, change);
+  } finally {
+    if (sourceOrder) fromCommit?.(sourceOrder, change);
+  }
   trace(
     'dnd',
     `drop: ${movedId} → ${toParentId}@${insertIndex ?? 'append'} (controlled; store not written)`,
