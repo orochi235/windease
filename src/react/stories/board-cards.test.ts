@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MOTIFS, motifFor } from './board-art.js';
-import { kindOfNonLand } from './board-cards/generators.js';
+import { kindOfNonLand, typeLineFor } from './board-cards/generators.js';
 import { cardPool, MANA_TYPES } from './board-cards/index.js';
+import { TYPES } from './board-cards/words.js';
 
 describe('the duel board card pool', () => {
   it('assigns a single draw to the normalized nonland weights', () => {
@@ -60,7 +61,8 @@ describe('the duel board card pool', () => {
       expect(land.text).not.toMatch(/yield|damage|block|upkeep|draw a card/i);
     }
     const coreUnits = cards.filter((card) => card.kind === 'unit' && card.expansion === 'core');
-    expect(coreUnits.some((unit) => unit.type === 'Unit — Artifact Sentinel')).toBe(true);
+    const sentinel = (TYPES.indexOf('Artifact Sentinel') + 0.5) / TYPES.length;
+    expect(typeLineFor(() => sentinel, 'unit')).toBe('Unit — Artifact Sentinel');
     for (const unit of coreUnits) expect(unit.type).toMatch(/^Unit — /);
   });
 
