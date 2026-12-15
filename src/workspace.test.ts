@@ -496,6 +496,19 @@ describe('arrangeWorkspace — hiding a root', () => {
     expect(handle.reveal).toEqual({ id: SIDE, threshold: 24, direction: 1 });
   });
 
+  it.each(['x', 'y'] as const)('drops the held reveal when its anchor clips away on %s', (axis) => {
+    const store = build();
+    store.hideNode(SIDE);
+    const seam = { ...HIDE, axis };
+    const rects = new Map<NodeId, Rect>([[MAIN, rect(10, 10, 100, 100)]]);
+    const workspace = input(store, { seams: [seam], rects });
+    expect(canCommitWorkspaceReveal(workspace, seam, SIDE)).toBe(true);
+
+    rects.set(MAIN, rect(10, 10, axis === 'x' ? 0 : 100, axis === 'y' ? 0 : 100));
+    expect(arrangeWorkspace(workspace).affordances).toEqual([]);
+    expect(canCommitWorkspaceReveal(workspace, seam, SIDE)).toBe(false);
+  });
+
   it('opens a root hidden after its neighbor back from the far edge', () => {
     const store = build();
     store.hideNode(DOCK);

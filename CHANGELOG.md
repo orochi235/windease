@@ -178,6 +178,19 @@ section below.
 
 - Tilted grids draw each column resize seam in row-sized segments that follow
   the projected track edges.
+- Grid drop previews clear legacy cell assignments, and wrapped strategies
+  can accept an incoming preview through their ordinary layout. Fixed grid
+  columns preserve the active row cap.
+- Zooming a desktop window holds move-locked cascade siblings in place.
+  Nested controls and exclusive config groups report each conflict once.
+- Workspace reveal handles require an anchor with visible area. DOM mapping
+  preserves fractional borders and ignores transforms on ordinary inline boxes.
+- Strict splits can use measured content to check available space and preserve
+  the wrapped pane's sizing in its parent.
+- Paged grids check cells on the pane's current page and honor the container's
+  drop policy. Focus visibility uses measured pane sizes, and an outer pager
+  keeps ownership of page assignment through nested wrappers.
+- Warped desktops preserve the displayed origin of a held floating pane.
 - Flowed pagination builds each page in child order and ends it at the first
   child that does not fit. If the inner strategy sorts items, page boundaries
   can change.

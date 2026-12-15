@@ -2076,7 +2076,9 @@ store.split(paneId, {
 ```
 
 Each pane's floor is the larger of `strict.minSize` and its own
-`hints.minSize`. The check runs the arithmetic the new container will: along a
+`hints.minSize`. Pass the host's measurements in `strict.naturalSizes`, a
+read-only map from pane IDs to sizes, when a pane uses content sizing.
+The check runs the arithmetic the new container will: along a
 strip, every floor plus the gaps and padding must fit, and the largest floor
 must fit across it; a grid's cells are equal, so the largest floor must fit
 one cell. A refusal throws `NoSpaceError` (`code: 'no-space'`), naming the

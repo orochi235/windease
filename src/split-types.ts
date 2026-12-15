@@ -12,6 +12,8 @@ export interface SplitStrict {
   /** The floor for every pane the split creates, and at least the split
    *  node's own. Default none: only `hints.minSize` counts. */
   minSize?: Size | undefined;
+  /** Measurements for existing panes whose `hints.sizing` asks for content size. */
+  naturalSizes?: ReadonlyMap<NodeId, Size> | undefined;
 }
 
 /**

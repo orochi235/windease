@@ -282,11 +282,12 @@ methods:
   a root in place, depending on the target's position; `unsplit` dissolves
   a group into its parent. See
   `docs/superpowers/specs/2026-08-19-split-operation-design.md`. `split` and
-  `splitInto` take `strict: { size, minSize? }`, an option on the call rather
+  `splitInto` take `strict: { size, minSize?, naturalSizes? }`, an option on the call rather
   than container config because the store holds no geometry: the caller
   passes the node's current extent, and the split throws `NoSpaceError`,
   before mutating, when the panes' floors (`hints.minSize`, raised to
-  `strict.minSize`) plus gaps and padding would not fit it.
+  `strict.minSize`) plus gaps and padding would not fit it. Pass content-sized
+  panes' current measurements in `naturalSizes`, a read-only map keyed by pane ID.
 - `transact(fn, label?)` — runs `fn` as one logical change, emitting
   `transaction.begin` / `transaction.end` around it (re-entrant: only the
   outermost call emits). Bracket history pushes on that pair to get one
@@ -497,8 +498,9 @@ Built-ins:
   `unplaced`, and every child's page comes back as the `page` channel. Config:
   `mode`, `pages`, `bar`, `barSide`, and `inner`'s own config nested under
   `inner` rather than beside page's keys. An assigned pager owns placement
-  `page` for its container. A directly nested pager flows its children so
-  arrivals keep the outer page assignment.
+  `page` for its container. Nested pagers flow their children, including
+  through a floating, desktop, or Warp wrapper, so arrivals keep the outer
+  page assignment.
 - **`shelfStrategy`**, **`columnStrategy`**, **`skylineStrategy`** — pack items
   at their own size (`natural`, else `hints.preferredSize`) into the container's
   width, in rows, masonry columns, or the lowest free spot. They grow downward;

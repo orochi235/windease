@@ -13,6 +13,7 @@ import { trace } from '../trace.js';
 interface AttachedHost {
   registry: StrategyRegistry;
   viewport: () => Size | null;
+  natural: () => ReadonlyMap<string, Size>;
 }
 
 const attached = new WeakMap<Store, Map<NodeId, Set<AttachedHost>>>();
@@ -23,6 +24,7 @@ export function registerFocusStrategies(
   parentId: NodeId,
   registry: StrategyRegistry,
   viewport: () => Size | null,
+  natural: () => ReadonlyMap<string, Size>,
 ): () => void {
   let containers = attached.get(store);
   if (!containers) {
@@ -34,7 +36,7 @@ export function registerFocusStrategies(
     hosts = new Set();
     containers.set(parentId, hosts);
   }
-  const host = { registry, viewport };
+  const host = { registry, viewport, natural };
   hosts.add(host);
   return () => {
     hosts.delete(host);
@@ -62,10 +64,13 @@ export function shownChildren(
   if (!strategy?.shownChildren) return undefined;
   const { departing, order = container.childOrder } = projection;
   const omitted = departing === undefined ? undefined : new Set([departing]);
+  const natural = host?.natural();
   const items = order.flatMap((id) => {
     const child = id === departing ? undefined : store.getNodeTruth(id);
     if (child?.lifecycle.state !== 'visible') return [];
     const item = nodeToLayoutItem(child);
+    const measured = natural?.get(id);
+    if (measured && item.hints?.sizing) item.natural = measured;
     const held = resolveLiveCollapse({ store, id }, omitted);
     if (held) item.collapse = held;
     return [item];
