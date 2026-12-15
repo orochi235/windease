@@ -56,7 +56,9 @@ export function useStack(containerId: NodeId): StackModel {
         }),
     [children, store, channels],
   );
-  const band = tabs[0] && rectOf(channels?.get(tabs[0].id), 'band');
+  const band =
+    (previewSourceId === undefined ? undefined : rectOf(channels?.get(previewSourceId), 'band')) ??
+    (tabs[0] && rectOf(channels?.get(tabs[0].id), 'band'));
 
   // A preview can reorder the fallback tab without changing the store's
   // order. In the stack's layout scope, the single placed tab is the body.

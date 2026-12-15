@@ -122,13 +122,27 @@ function flowAxis(
   rects: readonly { rect: Rect }[],
   css: CSSStyleDeclaration | undefined,
 ): 'x' | 'y' {
-  if (!isFlex(css)) return rects.length > 1 ? axisFromRects(rects) : 'y';
   const vertical = isVerticalWriting(css);
-  const rows = !css.flexDirection.startsWith('column');
-  return vertical === rows ? 'y' : 'x';
+  if (isFlex(css)) {
+    const rows = !css.flexDirection.startsWith('column');
+    return vertical === rows ? 'y' : 'x';
+  }
+  if (rects.length > 1) return axisFromRects(rects);
+  const block = vertical ? 'x' : 'y';
+  if (!css || !['grid', 'inline-grid', 'inline grid', 'block grid'].includes(css.display))
+    return block;
+  const columns = css.gridAutoFlow.includes('column');
+  const template = columns ? css.gridTemplateRows : css.gridTemplateColumns;
+  const tracks = template.replace(/\[[^\]]*\]/g, '').trim();
+  const repeat = /^repeat\(\s*(\d+)/.exec(tracks)?.[1];
+  const spansMultipleTracks = repeat ? Number(repeat) > 1 : tracks.split(/\s+/).length > 1;
+  const followsBlock = columns === spansMultipleTracks;
+  return followsBlock ? block : block === 'x' ? 'y' : 'x';
 }
 
-function isFlex(css: CSSStyleDeclaration | undefined): css is CSSStyleDeclaration {
+function isFlex(
+  css: CSSStyleDeclaration | undefined,
+): css is CSSStyleDeclaration & { display: 'flex' | 'inline-flex' | 'inline flex' | 'block flex' } {
   return !!css && ['flex', 'inline-flex', 'inline flex', 'block flex'].includes(css.display);
 }
 
@@ -178,10 +192,12 @@ function flowDropIntent(
 ): DropIntent {
   const across = axis === 'x' ? 'y' : 'x';
   const extent = axis === 'x' ? 'h' : 'w';
-  const singleTrack = isFlex(css) && css.flexWrap !== 'wrap' && css.flexWrap !== 'wrap-reverse';
-  const ordered = rects
-    .map((child, index) => ({ child, index }))
-    .sort((a, b) => a.child.rect[across] - b.child.rect[across]);
+  const mainExtent = axis === 'x' ? 'w' : 'h';
+  const flex = isFlex(css);
+  const singleTrack = flex && css.flexWrap !== 'wrap' && css.flexWrap !== 'wrap-reverse';
+  const directedBackwards = descendingFlow(css, axis) !== reflected;
+  const ordered = rects.map((child, index) => ({ child, index }));
+  if (!flex) ordered.sort((a, b) => a.child.rect[across] - b.child.rect[across]);
   const tracks: { start: number; end: number; entries: typeof ordered }[] = [];
   // Cross-axis overlap joins a track even when the pointer only covers one
   // of its taller children. Adjacent tracks can touch without overlapping.
@@ -189,8 +205,17 @@ function flowDropIntent(
     const start = entry.child.rect[across];
     const end = start + entry.child.rect[extent];
     const track = tracks.at(-1);
-    if (track && (singleTrack || start < track.end)) {
+    const prev = track?.entries.at(-1)?.child.rect;
+    const current = entry.child.rect;
+    const followsMainAxis =
+      prev &&
+      (directedBackwards
+        ? current[axis] + current[mainExtent] <= prev[axis]
+        : current[axis] >= prev[axis] + prev[mainExtent]);
+    const overlapsTrack = track && start < track.end && end > track.start;
+    if (track && (singleTrack || (flex && followsMainAxis) || overlapsTrack)) {
       track.entries.push(entry);
+      track.start = Math.min(track.start, start);
       track.end = Math.max(track.end, end);
     } else {
       tracks.push({ start, end, entries: [entry] });
@@ -233,7 +258,7 @@ function flowDropIntent(
   const finish = track.at(-1)?.child.rect[axis];
   const descending =
     start === finish
-      ? descendingFlow(css, axis) !== reflected
+      ? directedBackwards
       : start !== undefined && finish !== undefined && start > finish;
   const intent = resolveDirectedIntent(
     row.map(({ child }) => child),
@@ -397,10 +422,9 @@ export function useDropIntentTarget(
                 };
               })
             : baselineChildren;
-          const placedOrder =
-            !isFlow && !dropIntent && strategyId !== 'strip'
-              ? new Map(members.map((id, index) => [id, index]))
-              : undefined;
+          const placedOrder = !isFlow
+            ? new Map(members.map((id, index) => [id, index]))
+            : undefined;
           const order = flowOrder ?? placedOrder;
           const rects = order
             ? [...measured].sort(
@@ -417,7 +441,11 @@ export function useDropIntentTarget(
           const mapped = [...filtered];
           // Strip children keep their DOM order through a raise, while layout
           // places them in the new order. Midpoint scanning needs that order.
-          if (strategyId === 'strip' && !isFlow) {
+          if (
+            strategyId === 'strip' &&
+            !isFlow &&
+            !mapped.some(({ id }) => sticky?.get(id as NodeId)?.[axis] !== undefined)
+          ) {
             mapped.sort((a, b) => (a.rect[axis] - b.rect[axis]) * (reflected ? -1 : 1));
           }
           const drawn = mapped.map((r) => r.id);
@@ -427,21 +455,35 @@ export function useDropIntentTarget(
               trace('dnd', `drop ${parentId}: seam ${seam} among drawn → ${index} among visible`);
             return index;
           };
-          if (dropIntent && sourceId) {
-            return dropIntent({ rects: mapped, point, axis, sourceId, visibleIndex });
-          }
           const options = {
             ...(stackOnDrop ? { stack: true } : {}),
             ...(splitOnDrop ? { split: true } : {}),
           };
-          const intent = isFlow
-            ? flowDropIntent(css, mapped, rects, point, axis, options, reflected)
-            : resolveDirectedIntent(mapped, point, axis, options, reflected);
-          if (intent.kind === 'split' && scale[intent.axis] < 0) {
+          const custom = dropIntent !== undefined && sourceId !== undefined;
+          let stickyAt = -1;
+          if (!custom && !isFlow && sticky?.size) {
+            for (const [index, { id, rect }] of mapped.entries()) {
+              if (
+                sticky.get(id as NodeId)?.[axis] !== undefined &&
+                point.x >= rect.x &&
+                point.x <= rect.x + rect.w &&
+                point.y >= rect.y &&
+                point.y <= rect.y + rect.h
+              )
+                stickyAt = index;
+            }
+          }
+          const targetRects = stickyAt === -1 ? mapped : [mapped[stickyAt]!];
+          const intent = custom
+            ? dropIntent({ rects: mapped, point, axis, sourceId, visibleIndex })
+            : isFlow
+              ? flowDropIntent(css, mapped, rects, point, axis, options, reflected)
+              : resolveDirectedIntent(targetRects, point, axis, options, reflected);
+          if (intent?.kind === 'split' && scale[intent.axis] < 0) {
             return { ...intent, edge: intent.edge === 'start' ? 'end' : 'start' };
           }
-          if (intent.kind !== 'insert') return intent;
-          const index = visibleIndex(intent.index);
+          if (intent?.kind !== 'insert' || custom) return intent;
+          const index = visibleIndex(intent.index + Math.max(0, stickyAt));
           return index === intent.index ? intent : { ...intent, index };
         },
       };

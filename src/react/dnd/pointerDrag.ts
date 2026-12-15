@@ -37,9 +37,43 @@ export interface TrackPressOptions {
 }
 
 const TOUCH_CLICK_DELAY_MS = 500;
-const CANCELED_RELEASE_WAIT_MS = 2_000;
 
 type ClickPoint = Pick<MouseEvent, 'clientX' | 'clientY'>;
+
+/** A mouse chord may release its primary button without a pointerup. */
+function watchPrimaryMouseUp(
+  targetWindow: Window,
+  release: (event: MouseEvent) => void,
+): () => void {
+  let foreign: PointerEvent | undefined;
+  const onPointerUp = (event: PointerEvent) => {
+    if (event.pointerType && event.pointerType !== 'mouse') foreign = event;
+  };
+  const onMouseUp = (event: MouseEvent) => {
+    if (event.button !== 0) return;
+    if ('pointerType' in event && event.pointerType && event.pointerType !== 'mouse') return;
+    const capabilities = (
+      event as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } }
+    ).sourceCapabilities;
+    if (capabilities?.firesTouchEvents) return;
+    // Some browsers report a pen's synthesized mouseup without its pointer type.
+    if (
+      foreign &&
+      event.timeStamp >= foreign.timeStamp &&
+      event.timeStamp - foreign.timeStamp < 64 &&
+      event.clientX === foreign.clientX &&
+      event.clientY === foreign.clientY
+    )
+      return;
+    release(event);
+  };
+  targetWindow.addEventListener('pointerup', onPointerUp, true);
+  targetWindow.addEventListener('mouseup', onMouseUp, true);
+  return () => {
+    targetWindow.removeEventListener('pointerup', onPointerUp, true);
+    targetWindow.removeEventListener('mouseup', onMouseUp, true);
+  };
+}
 
 /** Suppress the release click, which can arrive later on touch browsers. */
 function swallowNextClick(targetWindow: Window, start: PressStart, point: ClickPoint): void {
@@ -62,35 +96,35 @@ function swallowNextClick(targetWindow: Window, start: PressStart, point: ClickP
   };
   const expiry = targetWindow.setTimeout(dispose, touch ? TOUCH_CLICK_DELAY_MS : 0);
   targetWindow.addEventListener('click', swallow, true);
-  if (touch) {
-    targetWindow.addEventListener('pointerdown', dispose, true);
-    targetWindow.addEventListener('blur', dispose);
-  }
+  targetWindow.addEventListener('pointerdown', dispose, true);
+  targetWindow.addEventListener('blur', dispose);
 }
 
 /** Preserve only click suppression after a canceled drag. */
 function consumeReleaseClick(start: PressStart, targetWindow: Window): void {
   const dispose = () => {
-    targetWindow.clearTimeout(expiry);
     unbind();
+    unbindMouse?.();
     targetWindow.removeEventListener('blur', dispose);
     targetWindow.removeEventListener('pointerdown', onPress, true);
   };
   const onPress = (event: PointerEvent) => {
     if (event.pointerId === start.pointerId) dispose();
   };
+  const up = (event: MouseEvent) => {
+    dispose();
+    swallowNextClick(targetWindow, start, event);
+  };
   const unbind = watchRelease(
     start.pointerId,
     {
-      up: (event) => {
-        dispose();
-        swallowNextClick(targetWindow, start, event);
-      },
+      up,
       cancel: dispose,
     },
     { capture: true, targetWindow },
   );
-  const expiry = targetWindow.setTimeout(dispose, CANCELED_RELEASE_WAIT_MS);
+  const unbindMouse =
+    start.pointerType === 'mouse' ? watchPrimaryMouseUp(targetWindow, up) : undefined;
   targetWindow.addEventListener('blur', dispose);
   targetWindow.addEventListener('pointerdown', onPress, true);
 }
@@ -206,6 +240,7 @@ export function trackPress(
   };
 
   let unbindRelease: (() => void) | null = null;
+  let unbindMouse: (() => void) | undefined;
   const stop = (reason: string, consumeRelease = false) => {
     if (stopped) return;
     stopped = true;
@@ -213,7 +248,8 @@ export function trackPress(
     unbindState?.();
     unbindState = null;
     targetWindow.removeEventListener('pointermove', onMove, true);
-    targetWindow.removeEventListener('mouseup', onMouseUp, true);
+    unbindMouse?.();
+    unbindMouse = undefined;
     targetWindow.removeEventListener('touchstart', onTouchStart, true);
     unbindRelease?.();
     unbindRelease = null;
@@ -283,11 +319,6 @@ export function trackPress(
     }
     onUp(e);
   };
-  // Pointerup only fires when the last button in a mouse chord is released.
-  const onMouseUp = (e: MouseEvent) => {
-    if (e.button === 0) onUp(e);
-  };
-
   const cancelPress = (reason: string, consumeRelease = false) => {
     const dragging = ours();
     stop(reason, consumeRelease);
@@ -299,7 +330,7 @@ export function trackPress(
   targetWindow.addEventListener('blur', onBlur);
 
   targetWindow.addEventListener('pointermove', onMove, true);
-  if (start.pointerType === 'mouse') targetWindow.addEventListener('mouseup', onMouseUp, true);
+  if (start.pointerType === 'mouse') unbindMouse = watchPrimaryMouseUp(targetWindow, onUp);
   // Register before even an immediate drag begins, so this handles the
   // release and consumes the click before the controller's fallback.
   unbindRelease = watchRelease(

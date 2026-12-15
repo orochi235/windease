@@ -81,6 +81,19 @@ describe('useStack', () => {
     expect(state?.activeId).toBeUndefined();
   });
 
+  it('reports the incoming preview band even when the stack has no committed tabs', () => {
+    const store = seeded();
+    store.unregisterNode(id('a'));
+    store.unregisterNode(id('b'));
+    const incoming = id('incoming');
+    const state = mount(store, new Map([[incoming, { ...band, bandH: 30 }]]), {
+      previewSourceId: incoming,
+      placements: new Map([[incoming, { x: 0, y: 30, z: 0, w: 300, h: 80 }]]),
+    }).current;
+    expect(state?.tabs).toEqual([]);
+    expect(state?.band?.h).toBe(30);
+  });
+
   it('reports the configured activeId', () => {
     expect(mount(seeded({ activeId: 'b' })).current?.activeId).toBe(id('b'));
   });

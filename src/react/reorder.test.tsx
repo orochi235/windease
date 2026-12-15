@@ -161,6 +161,31 @@ describe('config.reorder on <Container>', () => {
     expect(wrappers[0]?.style.position).toBe('absolute');
   });
 
+  it.each([true, 'handle'] as const)(
+    'leaves locked reorder sources free to scroll in %s mode',
+    (mode) => {
+      const store = makeStore(mode);
+      const { getByTestId } = containerTree(
+        store,
+        tabChrome(() => {}, true),
+      );
+      const wrapper = (id: string) =>
+        getByTestId(`grip-${id}`).closest<HTMLElement>('[data-windease-reorder]')!;
+      const claims = (id: string) =>
+        mode === true
+          ? wrapper(id).style.touchAction === 'none'
+          : getByTestId(`grip-${id}`).getAttribute('data-windease-grip-policy') === 'claim';
+      expect(claims('a')).toBe(true);
+      act(() => store.setLock(asNodeId('a'), { move: true }));
+      expect(claims('a')).toBe(false);
+      expect(claims('b')).toBe(true);
+      act(() => store.setLock(Z, { dragOut: true }));
+      expect(claims('b')).toBe(false);
+      act(() => store.setLock(Z, { dragOut: false }));
+      expect(claims('b')).toBe(true);
+    },
+  );
+
   it('leaves touches to the page under touchScroll', () => {
     const s = makeStore(true);
     s.updateContainerConfig(Z, { touchScroll: true });
@@ -269,6 +294,39 @@ describe('config.reorder on <Container>', () => {
       { x: 290, y: 50 },
     ]);
     expect(order(store)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('applies touch grip policy to a marked source wrapper', async () => {
+    const { getByTestId, controller } = containerTree(
+      makeStore('handle'),
+      tabChrome(() => {}),
+    );
+    const source = getByTestId('label-a').closest('[data-windease-reorder]')!;
+    await act(async () => source.setAttribute('data-windease-handle', ''));
+    expect(source.getAttribute('data-windease-grip-policy')).toBe('claim');
+    fireEvent.pointerDown(source, { clientX: 20, clientY: 25, pointerType: 'touch', pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 35, clientY: 25, pointerType: 'touch', pointerId: 1 });
+    expect(controller().state()?.draggingId).toBe('a');
+    fireEvent.pointerCancel(window, { pointerType: 'touch', pointerId: 1 });
+  });
+
+  it('does not begin a pending drag after its grip is unmarked', () => {
+    const { getByTestId, controller } = containerTree(
+      makeStore('handle'),
+      tabChrome(() => {}, true),
+    );
+    const grip = getByTestId('grip-a');
+    fireEvent.pointerDown(grip, { clientX: 20, clientY: 25, pointerType: 'mouse', pointerId: 1 });
+    grip.removeAttribute('data-windease-handle');
+    fireEvent.pointerMove(window, {
+      clientX: 35,
+      clientY: 25,
+      pointerType: 'mouse',
+      pointerId: 1,
+      buttons: 1,
+    });
+    expect(controller().state()).toBeNull();
+    fireEvent.pointerUp(window, { pointerType: 'mouse', pointerId: 1 });
   });
 
   it('ignores a press in an editable field inside the child', async () => {
@@ -430,7 +488,7 @@ describe('drag threshold', () => {
         </DragProvider>
       </Provider>,
     );
-    return { ...utils, controller: () => controller };
+    return { ...utils, store, controller: () => controller };
   }
 
   it('DragHandle waits for 4px of travel by default', async () => {
@@ -456,6 +514,20 @@ describe('drag threshold', () => {
   it('DragHandle claims touches, so a finger drags it instead of scrolling the page', () => {
     const { getByTestId } = handleTree();
     const handle = getByTestId('grip').parentElement as HTMLElement;
+    expect(handle.style.touchAction).toBe('none');
+  });
+
+  it('lets a locked DragHandle scroll until the move and drag-out locks clear', async () => {
+    const { getByTestId, store } = handleTree();
+    const handle = getByTestId('grip').parentElement!;
+    await act(async () => store.setLock(asNodeId('a'), { move: true }));
+    expect(handle.style.touchAction).toBe('');
+    await act(async () => {
+      store.setLock(asNodeId('a'), { move: false });
+      store.setLock(Z, { dragOut: true });
+    });
+    expect(handle.style.touchAction).toBe('');
+    await act(async () => store.setLock(Z, { dragOut: false }));
     expect(handle.style.touchAction).toBe('none');
   });
 
