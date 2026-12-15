@@ -61,6 +61,15 @@ function measuredScale(el: Element, matrix?: LinearTransform): AxisScale {
   const box = target as HTMLElement;
   const { w: ow, h: oh } = borderBoxSize(box);
   if (!(ow > 0) && !(oh > 0)) return { x: 1, y: 1 };
+  if (
+    !(box.offsetWidth > 0) &&
+    !(box.offsetHeight > 0) &&
+    (Math.round(ow) !== 0 || Math.round(oh) !== 0)
+  ) {
+    // Computed widths can exist when there is no CSS layout box. Use them
+    // with zero offsets only if the dimensions really round to zero.
+    return { x: 1, y: 1 };
+  }
   const r = box.getBoundingClientRect();
   const transform = matrix ?? linearTransform(box);
   const aligned = transform.b === 0 && transform.c === 0;
