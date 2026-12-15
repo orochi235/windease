@@ -833,6 +833,29 @@ describe('DragEngine — wrap drops', () => {
     expect(accepted).toBe(true);
   });
 
+  it.each<DropIntent>([
+    { kind: 'stack', ontoId: 'a' },
+    { kind: 'split', ontoId: 'a', edge: 'start', axis: 'y' },
+  ])('checks the inherited minimum size of a $kind wrapper', (intent) => {
+    const s = fullStore();
+    const minSize = { w: 240, h: 60 };
+    s.setHints(asNodeId('a'), { minSize });
+    const acceptPolicy = vi.fn(({ items }: AcceptContext) =>
+      items.every((item) => (item.hints?.minSize?.w ?? 0) <= 200),
+    );
+    const e = engineWith(s, { getDropIntent: () => intent, acceptPolicy });
+
+    expect(acceptPolicy.mock.lastCall?.[0].items).toContainEqual({
+      id: 'a',
+      hints: { minSize },
+    });
+    expect(e.state()?.hover?.accepted).toBe(false);
+
+    e.drop();
+
+    expect(s.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+  });
+
   it('an insert into a full container is still refused', () => {
     const { seen, accepted } = seenBy({ kind: 'insert', index: 1 }, fullStore());
     expect(seen).toEqual(['a', 'p', 'b']);

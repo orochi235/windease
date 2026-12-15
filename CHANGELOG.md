@@ -176,6 +176,8 @@ section below.
   retained cells. Redirected drops respect both containers' acceptance rules.
 - Drag release rejects stale target registrations and contains late strategy
   and geometry errors. Hidden panes cannot claim a drag.
+- Hidden drop targets yield overlapping surfaces, wrappers expose inherited
+  sizing to drop policies, and tears recheck acceptance before moving a tab.
 - Controlled drops report the child order after pruning or unsplitting groups.
   A registered drop intent resolver controls whether the drop uses a seam.
 - Split docks size a new tab wrapper from the pane's restored docked hints.

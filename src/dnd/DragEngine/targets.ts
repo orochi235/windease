@@ -67,7 +67,8 @@ export function hitTargetAt(
 ): Hit | null {
   const under: { id: NodeId; depth: number; target: DropTarget }[] = [];
   for (const [id, target] of world.dropTargets) {
-    if (!world.store.getNodeTruth(id)) continue;
+    const lifecycle = world.store.getNodeTruth(id)?.lifecycle.state;
+    if (!lifecycle || lifecycle === 'hidden' || lifecycle === 'destroyed') continue;
     const r = target.bounds();
     if (!r || !contains(r, x, y) || shut(id, r)) continue;
     under.push({ id, depth: target.depth?.() ?? 0, target });

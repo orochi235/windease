@@ -6,6 +6,7 @@ import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { Size } from '../../../layout-types.js';
 import { asNodeId, type NodeId } from '../../../node.js';
 import { placeRespectingPins, preservePinsAfterRemoval } from '../../../pinning.js';
+import { replacementSizingHints } from '../../../split-fit.js';
 import { containerStateFor, hostedLandStrategy } from '../../../tear.js';
 import { settleInsertOrder } from '../../controlledOrder.js';
 import { isWithin, orderIndexFor, wraps } from '../tree.js';
@@ -170,7 +171,8 @@ function projectedWrapItems(
   const items: AcceptItem[] = [];
   for (const [index, id] of order.entries()) {
     if (id === wrapper) {
-      const item: AcceptItem = { id: onto };
+      const hints = replacementSizingHints(target);
+      const item: AcceptItem = { id: onto, ...(hints ? { hints } : {}) };
       if (wrapperPin === null) delete inherited.pinned;
       else inherited.pinned = index;
       if (Object.keys(inherited).length) item.placement = item.meta = inherited;

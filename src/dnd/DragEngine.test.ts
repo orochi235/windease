@@ -75,6 +75,32 @@ describe('DragEngine', () => {
     expect(e.state()?.hover?.targetId).toBe('inner');
   });
 
+  it('drops on the visible outer target when the registered inner target hides', () => {
+    const s = buildStore();
+    const outer = asNodeId('z2');
+    const inner = asNodeId('inner');
+    const source = asNodeId('p');
+    s.registerNode(
+      createNode({ id: inner, parentId: outer, container: { strategyId: 'stack', config: {} } }),
+    );
+    s.showNode(outer);
+    s.showNode(inner);
+    const e = new DragEngine(s);
+    const innerBounds = vi.fn(() => SQUARE);
+    e.addDropTarget(outer, at(SQUARE));
+    e.addDropTarget(inner, { bounds: innerBounds, depth: () => 2 });
+    e.tryBegin(source);
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.targetId).toBe(inner);
+    innerBounds.mockClear();
+
+    s.hideNode(inner);
+    e.drop();
+
+    expect(innerBounds).not.toHaveBeenCalled();
+    expect(s.getParentTruth(source)?.id).toBe(outer);
+  });
+
   it('re-hits a stationary cursor when a deeper target appears', () => {
     const s = buildStore();
     s.registerNode(
