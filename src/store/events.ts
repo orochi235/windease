@@ -187,7 +187,11 @@ type StoreEmissionTap = (name: keyof StoreEvents, payload: StoreEvents[keyof Sto
 const TAP_STORE_EMISSIONS = Symbol('tapStoreEmissions');
 
 /** @internal Record emissions without replacing the emitter method. */
-export function tapStoreEmissions(events: StoreEmitter, tap: StoreEmissionTap): () => void {
+export function tapStoreEmissions(
+  events: TypedEmitter<StoreEvents>,
+  tap: StoreEmissionTap,
+): () => void {
+  if (!(events instanceof StoreEmitter)) throw new TypeError('Expected a Store event emitter');
   return events[TAP_STORE_EMISSIONS](tap);
 }
 
