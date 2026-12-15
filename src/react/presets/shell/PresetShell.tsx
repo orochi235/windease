@@ -245,7 +245,9 @@ export function PresetShell({
       : {
           ...base,
           order,
-          ...(depth === undefined ? {} : { position: base?.position ?? 'relative', zIndex: depth }),
+          ...(depth === undefined
+            ? {}
+            : { position: base?.position ?? 'relative', zIndex: style?.zIndex ?? depth }),
         };
   const orderedStyle = frameOwnsBox ? style : flowStyle(style);
   const shellStyle = concealed && !boxed ? { ...orderedStyle, display: 'none' } : orderedStyle;

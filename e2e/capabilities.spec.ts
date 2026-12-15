@@ -133,19 +133,20 @@ test.describe('flow mode on a preset', () => {
   });
 });
 
+const flowZoneOrder = (page: import('@playwright/test').Page) =>
+  page.locator('[data-node-container="flow-reorder-zone"] [data-node]').evaluateAll((elements) =>
+    elements
+      .map(
+        (element) =>
+          [element.getBoundingClientRect().left, element.getAttribute('data-node')] as const,
+      )
+      .sort(([a], [b]) => a - b)
+      .map(([, id]) => id),
+  );
+
 test('flow Zone drag reorders what CSS draws and can reorder it again', async ({ page }) => {
   await openStory(page, 'flow-mode--reorder-flow-zone');
-  const panes = page.locator('[data-node-container="flow-reorder-zone"] [data-node]');
-  const xyOrder = () =>
-    panes.evaluateAll((elements) =>
-      elements
-        .map(
-          (element) =>
-            [element.getBoundingClientRect().left, element.getAttribute('data-node')] as const,
-        )
-        .sort(([a], [b]) => a - b)
-        .map(([, id]) => id),
-    );
+  const xyOrder = () => flowZoneOrder(page);
   const pane = (id: string) => page.locator(`[data-node="${id}"]`);
   await expect.poll(xyOrder).toEqual(['first', 'second', 'third']);
 
@@ -171,6 +172,19 @@ test('flow Zone drag reorders what CSS draws and can reorder it again', async ({
   expect(
     await panes.evaluateAll((elements) => elements.map((el) => el.getAttribute('data-node'))),
   ).toEqual(['first', 'second', 'third']);
+});
+
+test('repeated focus raises preserve the CSS-grid slots of flow presets', async ({ page }) => {
+  await openStory(page, 'flow-mode--reorder-flow-zone');
+  await page.getByLabel('Raise focused panes').check();
+  await expect.poll(() => flowZoneOrder(page)).toEqual(['first', 'second', 'third']);
+
+  for (const id of ['first', 'second', 'first']) {
+    const pane = page.locator(`[data-node="${id}"]`);
+    await pane.focus();
+    await expect(pane).toHaveCSS('z-index', '2');
+    await expect.poll(() => flowZoneOrder(page)).toEqual(['first', 'second', 'third']);
+  }
 });
 
 test.describe('grid overflowMode', () => {

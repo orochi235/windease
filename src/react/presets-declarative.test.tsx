@@ -501,7 +501,7 @@ describe('declarative presets', () => {
     expect(() => rerender(tree(false))).toThrow(/requires a strategyId prop/);
   });
 
-  it('raises a flow pane in paint order while keeping its CSS slot', () => {
+  it.each([undefined, 9])('keeps flow slots during repeated raises with z-index %s', (zIndex) => {
     const store = new Store();
     const zone = asNodeId('flow');
     const first = asNodeId('first');
@@ -515,7 +515,11 @@ describe('declarative presets', () => {
           style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}
           renderImperative={() => <span data-testid="later" />}
         >
-          <Panel id={first} data-testid="first" />
+          <Panel
+            id={first}
+            data-testid="first"
+            {...(zIndex === undefined ? {} : { style: { zIndex } })}
+          />
         </Zone>
       </Provider>,
     );
@@ -526,6 +530,7 @@ describe('declarative presets', () => {
     });
     const a = getByTestId('first');
     const b = getByTestId('later').closest<HTMLElement>('[data-placement-box]')!;
+    expect(a.parentElement?.style.display).toBe('contents');
     expect([a.style.order, b.style.order]).toEqual(['0', '1']);
 
     act(() => {
@@ -534,10 +539,16 @@ describe('declarative presets', () => {
     });
     expect(store.getContainerView(zone)?.childOrder).toEqual([later, first]);
     expect([a.style.order, b.style.order]).toEqual(['0', '1']);
-    expect([a.style.zIndex, b.style.zIndex]).toEqual(['1', '0']);
+    expect([a.style.zIndex, b.style.zIndex]).toEqual([String(zIndex ?? 1), '0']);
 
     act(() => {
       store.focusNode(later);
+      store.flushNow();
+    });
+    expect([a.style.order, b.style.order]).toEqual(['0', '1']);
+    expect([a.style.zIndex, b.style.zIndex]).toEqual([String(zIndex ?? 0), '1']);
+
+    act(() => {
       store.reorderInParent(first, 1);
       store.flushNow();
     });
