@@ -41,6 +41,28 @@
    "at": "2026-12-14T01:40:30.761Z",
    "matcher": "claude-opus-5-5",
    "findings": 24
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.4280955000000001,
+   "minutes": 2.568583333333333,
+   "at": "2026-12-14T23:23:37.589Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.4465381,
+   "minutes": 2.79425,
+   "at": "2026-12-14T23:26:25.493Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 14
   }
  ],
  "defects": [
@@ -127,7 +149,8 @@
    "scenario": "Pin a strip pane registered with onPlacementChange, then drag its resize seam. The strategy writes the size and the host's undo patch includes the unchanged pinned key. Store.patchPlacement throws on that reserved key, so the proposal remains in the store and the controlled callback never runs.",
    "fix": [
     "src/container-host.placement-control.test.ts",
-    "src/container-host.ts"
+    "src/container-host.ts",
+    "src/react/presets/panel/Panel.tsx"
    ],
    "size": "function",
    "cause": "restoration replays unchanged reserved keys inside a non-rollback transaction",
@@ -136,14 +159,20 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D1"
    }
   },
   {
@@ -168,6 +197,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D2"
    }
   },
   {
@@ -192,6 +225,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D3"
    }
   },
   {
@@ -219,6 +256,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D4"
    }
   },
   {
@@ -237,14 +278,20 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D5"
    }
   },
   {
@@ -272,6 +319,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D6"
    }
   },
   {
@@ -292,14 +343,22 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4,
+    5
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4,
+     5
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D7"
    }
   },
   {
@@ -327,6 +386,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D8"
    }
   },
   {
@@ -351,6 +414,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D9"
    }
   },
   {
@@ -378,6 +445,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D10"
    }
   },
   {
@@ -402,6 +473,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D11"
    }
   },
   {
@@ -427,6 +502,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D12"
    }
   },
   {
@@ -449,6 +528,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D13"
    }
   },
   {
@@ -497,6 +580,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D14"
    }
   },
   {
@@ -521,6 +608,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D15"
    }
   },
   {
@@ -569,6 +660,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D16"
    }
   },
   {
@@ -591,6 +686,10 @@
     "codex": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D17"
    }
   },
   {
@@ -618,6 +717,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D18"
    }
   },
   {
@@ -643,6 +746,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D19"
    }
   },
   {
@@ -662,6 +769,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D20"
    }
   },
   {
@@ -681,6 +792,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D21"
    }
   },
   {
@@ -726,11 +841,400 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D22"
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "An empty pane collapses while its last child is still in the published layout",
+   "where": "src/collapse.ts:48 (isEmptyContainer)",
+   "severity": "medium",
+   "scenario": "In a strip using collapse(), enable a lifecycle publication dwell and hide the sole visible child of a nested container. The child's published lifecycle still says visible and the nested layout still includes it, but the parent immediately gives the nested container zero width. The pane should keep its space until the child leaves the published layout.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/container-host.ts"
+   ],
+   "size": "design",
+   "cause": "collapse eligibility reads truth while layout reads published children",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Empty panes can stay collapsed when drop acceptance changes during a drag",
+   "where": "src/container-host.ts:562 (setDrag)",
+   "severity": "medium",
+   "scenario": "Give an empty strip pane collapse({ dragTo: 200 }) and a drop target whose acceptPolicy reads the app's current permission. Start dragging while permission is denied, then enable it without changing the store. The next hover sample uses the new policy but passes the same CollapseDrag object to the host, which keeps the pane at zero width. The pane should open once the drag becomes acceptable.",
+   "size": "function",
+   "cause": "drag identity used as a cache key for a live acceptance callback",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D65"
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "A reserved placement key that fails later leaves an affordance only partly applied",
+   "where": "src/container-host.ts:692 (#applyPlacements)",
+   "severity": "medium",
+   "scenario": "A custom divider returns two placement proposals, first a new size for one pane and then a new size plus a held pinned index for the other. The proposal type accepts both patches. The first pane resizes and the second patch throws pinned-reserved, leaving the first resize committed. The host should reject the proposal batch before writing either pane.",
+   "fix": [
+    "src/layout-types.ts"
+   ],
+   "size": "function",
+   "cause": "store patch validation runs inside the non-rollback write loop",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D66"
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Preview updates throw away changes to the incoming pane's layout data",
+   "where": "src/container-host.ts:535 (setPreview)",
+   "severity": "medium",
+   "scenario": "A headless grid host previews a card from another container, then supplies a replacement preview whose insertItem span changes from one column to two while the cursor, cell, and insertion index stay fixed. The host keeps the old preview and shows a one-column card. The next layout should use the new span.",
+   "size": "function",
+   "cause": "preview equality omits insertItem",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D67"
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "The grid fast-preview path loses the explicit reorder flag",
+   "where": "src/container-host.ts:987 (#compute)",
+   "severity": "low",
+   "scenario": "A host building a preview from a filtered view supplies reorder: true with insertItem for a grid child absent from the current visible items, such as a hidden pane being reordered by a separate outline. The grid is already at maxItems. Its fast preview infers an insertion and rejects it, although the grid hook explicitly accepts a reorder even above capacity.",
+   "size": "line",
+   "cause": "incomplete forwarding of preview inputs",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D68"
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Moving a mounted pane away and back can permanently lose its content measurement",
+   "where": "src/container-host.ts:317 (#wire)",
+   "severity": "medium",
+   "scenario": "In one synchronous transaction, move a content-sized child to a second container and back to its original slot. React can reconcile just the final tree and retain the original measurement element, but the original host already unobserved it and erased its natural size on the first move. The pane falls back to its unmeasured size and later content resizes go unnoticed.",
+   "size": "function",
+   "cause": "synchronous move cleanup revokes an observation owned by a still-mounted binding",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D69"
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A command can write the old strategy's state into the strategy that replaced it",
+   "where": "src/container-host.ts:807 (command)",
+   "severity": "medium",
+   "scenario": "With throttle.notifyMs configured, switch a container from pageStrategy to floatingStrategy, then invoke host.command({ type: 'next' }) before the publication flush. The host selects the still-published page strategy, initializes its state after setStrategy cleared it, and saves page state into the floating container. The command should use the strategy being mutated.",
+   "size": "line",
+   "cause": "command selects a published strategy and writes to truth",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D70"
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Strategy state that is null gets replaced with the initial state on every read",
+   "where": "src/container-host.ts:855 (#currentState)",
+   "severity": "medium",
+   "scenario": "A custom strategy uses null to represent a cleared selection and initialState to select the first pane. A clear command saves null successfully, but the next layout reselects the first pane. Null is a JSON-safe persisted state and should reach the strategy unchanged.",
+   "size": "line",
+   "cause": "nullish fallback treats stored null as absent",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D71"
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Split previews that succeed can be reported as ordinary layouts",
+   "where": "src/container-host.ts:1027 (#compute)",
+   "severity": "medium",
+   "scenario": "Use a custom parent strategy that places its supplied items and ignores the optional preview input. With strip registered, preview a cross-parent split onto a placed child. The host installs both half-rects but returns isPreview false because the parent did not set that flag. React omits the incoming pane's placeholder because it uses that flag to decide whether to render it.",
+   "size": "line",
+   "cause": "preview status comes from the parent strategy after the host applies the split itself",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D72"
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Destroying a host leaves its cached pointer, scroll and natural measurements visible in the layout",
+   "where": "src/container-host.ts:860 (destroy)",
+   "severity": "low",
+   "scenario": "Read a clean layout after scrolling an observed scroller or measuring a content-sized pane, then call destroy() and read layout() again on the reusable host. Teardown resets the observed inputs and clears measurements, but invalidation is disabled once destroyed and the old clean cache still reports the stale offset or measured pane size.",
+   "size": "line",
+   "cause": "teardown leaves the layout cache valid",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D73"
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Split previews ignore the panes' size hints",
+   "where": "src/container-host.ts:933 (#applySplitPreview)",
+   "severity": "medium",
+   "scenario": "Show a laid-out split preview in a 400px-wide slot for a pane with hints.minSize.w of 300px and an unconstrained pane. The preview runs the new strip with two bare IDs and shows 200px per half. The committed strip receives the original hints and honors the 300px floor, so the divider jumps when dropped.",
+   "fix": [
+    "src/layout/split-preview.ts"
+   ],
+   "size": "function",
+   "cause": "projected split children lack layout hints",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D74"
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "The split preview can use a different axis than the group it commits",
+   "where": "src/container-host.ts:933 (#applySplitPreview)",
+   "severity": "low",
+   "scenario": "Use a DragProvider splitConfig with axis: 'x' and drag onto a split edge that resolves to axis 'y'. The layout preview spreads splitConfig last and draws side-by-side panes. Store.splitInto writes the resolved axis last and commits vertically stacked panes.",
+   "fix": [
+    "src/layout/split-preview.ts"
+   ],
+   "size": "line",
+   "cause": "preview and commit give split configuration different precedence",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D75"
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "A leaf newly promoted to a container can return the cached layout from its old leaf shape",
+   "where": "src/container-host.ts:281 (#wire)",
+   "severity": "low",
+   "scenario": "Create a headless host for a leaf, set its viewport, and read its empty layout. Promote it with ensureContainer and immediately read layout() again. The host misses the synchronous container.added event and returns its old snapshot until the store's deferred notification. A custom strategy that draws container-wide affordances with zero children cannot expose them on that read.",
+   "size": "line",
+   "cause": "container.added missing from synchronous invalidation",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D76"
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "The constructor input advertises automatic pruning for roots, which can never be pruned",
+   "where": "src/constructors.ts:25 (CreateNodeInput)",
+   "severity": "low",
+   "scenario": "Create a root container with autoPrune: true, add a child, then move that child to another zone. The constructor accepts and stores the option, whose documented behavior is to remove the emptied container. Store.coalesceParent deliberately skips roots, so the empty root stays registered. The option's contract needs to describe or enforce its membership requirement.",
+   "size": "design",
+   "cause": "membership-only option exposed without its prerequisite",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A seam can restore placement into a pane that has since moved to another container",
+   "where": "src/container-host.ts:679 (writePlacement)",
+   "severity": "medium",
+   "scenario": "Start an overshoot-hide seam gesture, which captures the row's original sizes, then move one of the captured siblings to another container while keeping the victim and its seam in place. If the moved sibling's size changed, committing the hide asks writePlacement to restore it. The host patches that sibling in its new parent, even though the capture describes its old row. The regular proposal path already checks current membership before applying patches.",
+   "size": "function",
+   "cause": "direct gesture writes omit the child membership check",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "movedTo": {
+    "area": "container-host",
+    "id": "D77"
    }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1380,
- "firstArea": "core_1"
+ "firstArea": "core_1",
+ "reviewAt": "89e3330895531921c89b95c96d9b23b261214b41",
+ "fixMoves": [
+  {
+   "run": 6,
+   "after": 3,
+   "from": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+   "to": "89e3330895531921c89b95c96d9b23b261214b41",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D10",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 5,
+   "from": "89e3330895531921c89b95c96d9b23b261214b41",
+   "to": "89e3330895531921c89b95c96d9b23b261214b41",
+   "changed": false
+  }
+ ]
 }
