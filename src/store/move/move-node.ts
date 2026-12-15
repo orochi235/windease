@@ -12,7 +12,9 @@ import {
   stageMembershipReplacement,
 } from '../core.js';
 import {
+  ADMIT_MOVE,
   APPLY_DOCK_METADATA,
+  CHECK_MOVE_DESTINATION,
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
   STACK_ARRIVAL,
@@ -48,6 +50,7 @@ function moveOne(
   at: number | undefined,
   opts: WrapperMoveOptions | undefined,
 ): void {
+  if (opts?.[ADMIT_MOVE]?.() === false) return;
   const node = requireNode(c, id);
   if (!node.membership) {
     throw new InvariantViolationError('move-unparented', `cannot move unparented node ${id}`, {
@@ -86,7 +89,10 @@ function moveOne(
   const events = c.store.events;
 
   const transit = node.membership.transit;
-  releaseForMove(c, [transit], () => assertMoveTarget(requireNode(c, newParentId), id));
+  releaseForMove(c, [transit], () => {
+    assertMoveTarget(requireNode(c, newParentId), id);
+    opts?.[CHECK_MOVE_DESTINATION]?.();
+  });
 
   const sourceOrder = c.nodes.get(fromParentId)?.container?.childOrder ?? fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);

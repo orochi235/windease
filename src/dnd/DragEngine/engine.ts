@@ -242,7 +242,9 @@ export class DragEngine {
       accepts: (targetId) =>
         checkAccept(this.world, sourceId, {
           targetId,
-          ...(tearStrategyFor(this.world, sourceId, targetId) ? { tear: true } : {}),
+          ...(tearStrategyFor(this.world, sourceId, targetId)
+            ? { tear: true, ...(this.lastSample ? { cursor: this.lastSample } : {}) }
+            : {}),
         }),
     };
     trace(
@@ -323,7 +325,10 @@ export class DragEngine {
       id !== undefined && current();
       id = this.store.getNodeTruth(id)?.membership?.parentId
     ) {
-      const target = this.shut(id) ? undefined : this.dropTargets.get(id);
+      const lifecycle = this.store.getNodeTruth(id)?.lifecycle.state;
+      const registered = this.dropTargets.get(id);
+      if (!lifecycle || lifecycle === 'hidden' || lifecycle === 'destroyed') continue;
+      const target = registered?.present?.() === false || this.shut(id) ? undefined : registered;
       const step = scrollStepFor(target, point, hit === undefined);
       if (!current()) return false;
       if (this.scrollTargetId === undefined && (step || target?.scroll?.bounds()) && current()) {

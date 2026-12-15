@@ -1,0 +1,229 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ContainerHost } from '../container-host/index.js';
+import {
+  asNodeId,
+  createNode,
+  desktopStrategy,
+  floatingStrategy,
+  gridStrategy,
+  Store,
+} from '../index.js';
+import { readFloatSizeRecord } from '../layout/float-size-record.js';
+import { floatNode } from '../tear.js';
+import { DragEngine } from './DragEngine/index.js';
+
+const bounds = { x: 0, y: 0, z: 0, w: 200, h: 200 };
+const zone = asNodeId('zone');
+const other = asNodeId('other');
+const pane = asNodeId('pane');
+const onto = asNodeId('onto');
+
+function setup(strategyId = 'strip') {
+  const store = new Store();
+  for (const id of [zone, other]) {
+    store.registerNode(createNode({ id, container: { strategyId, config: {} } }));
+  }
+  for (const [id, parentId] of [
+    [pane, other],
+    [onto, zone],
+  ] as const) {
+    store.registerNode(createNode({ id, parentId }));
+    store.showNode(id);
+  }
+  return store;
+}
+
+describe('live drop admission', () => {
+  it.each(['moveNode', 'stackDrop', 'splitDrop'] as const)(
+    'rechecks accepts after transaction.begin for %s',
+    (label) => {
+      const store = setup();
+      const engine = new DragEngine(store);
+      engine.addDropTarget(zone, {
+        bounds: () => bounds,
+        getDropIntent: () =>
+          label === 'stackDrop'
+            ? { kind: 'stack', ontoId: onto }
+            : label === 'splitDrop'
+              ? { kind: 'split', ontoId: onto, axis: 'x', edge: 'start' }
+              : undefined,
+      });
+      const began: string[] = [];
+      store.events.on('transaction.begin', (event) => {
+        if (event.label !== label) return;
+        began.push(label);
+        store.updateContainerConfig(zone, { accepts: false });
+      });
+
+      engine.tryBegin(pane);
+      engine.updateHoverByPoint(100, 50);
+      expect(engine.state()?.hover?.accepted).toBe(true);
+      engine.drop();
+
+      expect(began).toEqual([label]);
+      expect(store.getParentTruth(pane)?.id).toBe(other);
+      expect(store.getContainerView(zone)?.childOrder).toEqual([onto]);
+    },
+  );
+
+  it('checks strategy admission for an implicit append in the same parent', () => {
+    const store = setup();
+    store.moveNode(pane, zone, 0);
+    const strategy = { ...gridStrategy, canAccept: vi.fn((items) => items[0]?.id === pane) };
+    const engine = new DragEngine(store, { getStrategy: () => strategy as never });
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(100, 70);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    expect(strategy.canAccept).toHaveBeenCalledOnce();
+    engine.drop();
+    expect(store.getContainerView(zone)?.childOrder).toEqual([pane, onto]);
+  });
+
+  it('refuses a split that would replace the slot in a controlled outer parent', () => {
+    const store = setup();
+    const inner = asNodeId('inner');
+    store.registerNode(
+      createNode({
+        id: inner,
+        parentId: zone,
+        container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+      }),
+    );
+    store.moveNode(pane, inner);
+    store.moveNode(onto, inner);
+    const engine = new DragEngine(store);
+    const commit = vi.fn();
+    engine.registerOrderControl(zone, commit);
+    engine.addDropTarget(inner, {
+      bounds: () => bounds,
+      getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'x', edge: 'start' }),
+    });
+
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(100, 50);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    engine.drop();
+
+    expect(store.getContainerView(zone)?.childOrder).toEqual([inner]);
+    expect(store.getContainerView(inner)?.childOrder).toEqual([pane, onto]);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('stops scrolling a remembered target when the target is hidden', () => {
+    const store = setup();
+    const frames: (() => void)[] = [];
+    const engine = new DragEngine(store, {
+      schedule: { request: (fn) => frames.push(fn), cancel: () => {} },
+    });
+    const by = vi.fn(() => true);
+    engine.addDropTarget(zone, { bounds: () => bounds, scroll: { bounds: () => bounds, by } });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(190, 150);
+    frames.shift()?.();
+    expect(by).toHaveBeenCalledOnce();
+    store.showNode(zone);
+    store.hideNode(zone);
+    engine.updateHoverByPoint(220, 150);
+    frames.shift()?.();
+    expect(by).toHaveBeenCalledOnce();
+  });
+});
+
+describe('float wrapper admission', () => {
+  function floatSlot() {
+    const store = setup('floats');
+    const strategy = floatingStrategy(gridStrategy);
+    store.patchPlacement(onto, { size: { w: 80, h: 60 } });
+    floatNode(store, strategy as never, onto, zone, {
+      at: { x: 50, y: 70 },
+      size: { w: 130, h: 110 },
+    });
+    const host = new ContainerHost(store, zone, new Map([['floats', strategy as never]]));
+    host.setViewport({ w: 200, h: 200 });
+    expect(readFloatSizeRecord(store.getPlacement(onto))).toBeDefined();
+    return { store, host };
+  }
+
+  it('refuses stacking when docking the target would restore its resize-locked size', () => {
+    const { store, host } = floatSlot();
+    try {
+      store.setLock(onto, { resize: true });
+      const engine = new DragEngine(store);
+      engine.addDropTarget(zone, {
+        bounds: () => bounds,
+        getDropIntent: () => ({ kind: 'stack', ontoId: onto }),
+      });
+      engine.tryBegin(pane);
+      engine.updateHoverByPoint(100, 90);
+      expect(engine.state()?.hover?.accepted).toBe(false);
+      engine.drop();
+      expect(store.getParentTruth(onto)?.id).toBe(zone);
+      expect(store.getParentTruth(pane)?.id).toBe(other);
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it.each(['stack', 'split'] as const)(
+    'projects the %s wrapper with the float extent and without the pane record',
+    (kind) => {
+      const { store, host } = floatSlot();
+      try {
+        const engine = new DragEngine(store);
+        engine.addDropTarget(zone, {
+          bounds: () => bounds,
+          getDropIntent: () =>
+            kind === 'stack'
+              ? { kind, ontoId: onto }
+              : { kind, ontoId: onto, axis: 'x', edge: 'start' },
+          acceptPolicy: ({ items }) =>
+            items.some(
+              (item) =>
+                item.id === onto &&
+                item.hints?.preferredSize?.w === 130 &&
+                readFloatSizeRecord(item.placement ?? {}) === undefined,
+            ),
+        });
+        engine.tryBegin(pane);
+        engine.updateHoverByPoint(100, 90);
+        expect(engine.state()?.hover?.accepted).toBe(true);
+        engine.drop();
+
+        const wrapper = store.getParentTruth(onto);
+        expect(wrapper?.hints?.preferredSize).toEqual({ w: 130, h: 110 });
+        expect(readFloatSizeRecord(wrapper?.membership?.placement ?? {})).toBeUndefined();
+      } finally {
+        host.destroy();
+      }
+    },
+  );
+
+  it('evaluates collapse tear admission at the current sampled pointer', () => {
+    const store = setup('desktop');
+    const stack = asNodeId('stack');
+    const desktop = desktopStrategy();
+    store.registerNode(
+      createNode({
+        id: stack,
+        parentId: zone,
+        container: { strategyId: 'stack', config: { tear: 'float' } },
+      }),
+    );
+    store.showNode(stack);
+    store.moveNode(pane, stack);
+    const engine = new DragEngine(store, {
+      getStrategy: (id) => (id === 'desktop' ? (desktop as never) : undefined),
+    });
+    engine.addDropTarget(zone, {
+      bounds: () => bounds,
+      acceptPolicy: ({ items }) =>
+        items.some((item) => item.id === pane && Number(item.placement?.x) >= 80),
+    });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(150, 100);
+
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    expect(engine.collapseDrag()?.accepts(zone)).toBe(true);
+  });
+});

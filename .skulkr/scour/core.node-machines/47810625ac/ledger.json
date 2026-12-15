@@ -9,6 +9,7 @@
   "src/machines/transit.ts",
   "src/move.ts",
   "src/node.ts",
+  "src/paint-rank.ts",
   "src/pinning.ts",
   "src/pixel-ratio.ts",
   "src/policies.ts",
@@ -201,6 +202,28 @@
    "at": "2026-12-15T15:11:31.540Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.4722956,
+   "minutes": 2.3437833333333336,
+   "at": "2026-12-15T16:31:50.699Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.4641497,
+   "minutes": 2.4175666666666666,
+   "at": "2026-12-15T16:34:16.319Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -234,7 +257,7 @@
    "id": "D2",
    "claim": "The core pixel-ratio module reads browser globals",
    "where": "src/pixel-ratio.ts:21 (observePixelRatio)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "A browser host imports the core observer and calls it. The core module directly reads window.devicePixelRatio and installs a MediaQueryList listener. These operations belong in a DOM adapter under the repository's core boundary, even though the server guard makes the function inert headlessly.",
    "fix": [
     "src/index.ts",
@@ -263,7 +286,9 @@
     14,
     15,
     16,
-    17
+    17,
+    18,
+    19
    ],
    "sources": {
     "codex": [
@@ -283,7 +308,9 @@
      14,
      15,
      16,
-     17
+     17,
+     18,
+     19
     ]
    }
   },
@@ -1417,13 +1444,17 @@
    "sightings": [
     13,
     14,
-    17
+    17,
+    18,
+    19
    ],
    "sources": {
     "codex": [
      13,
      14,
-     17
+     17,
+     18,
+     19
     ]
    }
   },
@@ -1731,12 +1762,173 @@
      17
     ]
    }
+  },
+  {
+   "id": "D65",
+   "claim": "A cross-parent drop can remove its own projected wrapper",
+   "where": "src/pinning.ts:167 (projectWrappedOrder)",
+   "severity": "medium",
+   "scenario": "Drag a node with ID `editor:wrap` from another parent onto an unpinned node with ID `editor` for a wrapping drop. The destination order excludes the source ID, so the synthetic wrapper takes that same ID. Removing departing IDs then removes the synthetic wrapper, and restoring its slot throws `pin-nonmember`. The acceptance projection should retain the new wrapper while removing the departing source.",
+   "size": "line",
+   "cause": "the temporary ID can collide with an ID in the departure set",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "A saved move can still target a tab that the layout has withheld",
+   "where": "src/move.ts:227 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve a transfer toward the active tab in another stack, then select a different tab without changing child order before applying the plan. The old tab remains lifecycle-visible and passes `isFocusable`, so the move still commits against that tab's slot. The plan should be refused when its destination is no longer shown.",
+   "size": "function",
+   "cause": "destination revalidation checks lifecycle visibility alone",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "Transfer plans advertise the slot from before the source group prunes",
+   "where": "src/move.ts:156 (resolveMove)",
+   "severity": "low",
+   "scenario": "An outer row holds an auto-pruning group followed by a focusable pane. Resolve a move from the group's only child toward that pane. The plan advertises index 1, but applying it empties and removes the group, leaving the moved child at index 0. The advertised destination should account for the same departure cleanup as the committed order.",
+   "size": "function",
+   "cause": "slot projection stops before structural departure cleanup",
+   "confidence": "sure",
+   "recurs": "D48",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "Overflow documentation gives conflicting units for the right and bottom",
+   "where": "src/layout-types.ts:370 (Overflow)",
+   "severity": "low",
+   "scenario": "A custom strategy lays out 540 pixels of content in a 500-pixel viewport and follows the type comment that calls `w` the right edge, returning `w: 540`. The React host adds 540 to the 500-pixel viewport and creates a 1040-pixel scroll frame. The documented value should be the 40 pixels beyond the viewport.",
+   "size": "line",
+   "cause": "the type comment calls excess extents edge coordinates",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "Switching a declared config setting from a scalar to an object can write deletion markers into the stored config",
+   "where": "src/reconcile.ts:106 (reconcileContainerConfig)",
+   "severity": "low",
+   "scenario": "A custom strategy uses a scalar config in one mode and an object in another. Once its live config is scalar, a later declaration can switch back to an object while the previous declaration is still an object (for example after an imperative mode change). If the new declaration drops an option, configPatch emits an own undefined key for the option. The Store replaces its scalar with the patch verbatim, so the strategy receives an object with an option that should be absent and snapshots can omit it.",
+   "size": "function",
+   "cause": "merge patch used for replacement",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "A saved keyboard transfer still moves a pane out of a group that was hidden after planning",
+   "where": "src/move.ts:200 (applyMove)",
+   "severity": "medium",
+   "scenario": "Resolve a cross-container move for a visible panel nested in a group. Hide the group before applying the plan. Hiding the group leaves the panel's own lifecycle visible, so applyMove still transfers it into the open destination even though the source can no longer be reached. The saved move should become inert as it does when the panel itself hides.",
+   "size": "function",
+   "cause": "source visibility check omits ancestors",
+   "confidence": "sure",
+   "recurs": "D52",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "A strategy can declare required state with no initializer, so it receives undefined state and crashes at its first layout",
+   "where": "src/layout-types.ts:538 (LayoutStrategy)",
+   "severity": "medium",
+   "scenario": "A custom LayoutStrategy with state { offset: number } reads state.offset and omits the optional initialState hook. It typechecks, but a freshly created container passes undefined at first layout and throws. The interface should require an initializer for state types excluding undefined, or expose the absence in the hook input.",
+   "size": "design",
+   "cause": "optional initializer with unconditionally typed state",
+   "confidence": "sure",
+   "recurs": "D33",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "Layout hooks are typed to receive an options record, but the public node config can pass a scalar",
+   "where": "src/layout-types.ts:554 (LayoutStrategy.layout)",
+   "severity": "low",
+   "scenario": "A headless app stores a legitimate string mode in a container's config, then switches its strategy to a custom strategy that uses 'gap' in options, which typechecks against Record<string, unknown>. setStrategy leaves config in place and ContainerHost casts it to a record, so the layout throws on the string. Either the host needs to supply a record or the hook type needs to require narrowing.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "unchecked config cast at strategy boundary",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1470,
- "reviewAt": "7a362c907a917450c0a3429c195fb538ccb3824f",
+ "reviewAt": "62f218454f4f3daafb75707a28e60a237c77a63d",
  "fixMoves": [
   {
    "run": 24,
@@ -1786,6 +1978,13 @@
    "from": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
    "to": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
    "changed": true
+  },
+  {
+   "run": 212,
+   "after": 17,
+   "from": "7a362c907a917450c0a3429c195fb538ccb3824f",
+   "to": "c6e0b1b306af6ca0d28831bfd8834f2a097bb2be",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1824,6 +2023,24 @@
    "from": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
    "to": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
    "changed": false
+  },
+  {
+   "id": "D49",
+   "run": null,
+   "verdict": "fixed",
+   "after": 17,
+   "from": "c6e0b1b306af6ca0d28831bfd8834f2a097bb2be",
+   "to": "5e55f7c1a33e3d3b4c0f97ff2140f5400483fa20",
+   "changed": false
+  },
+  {
+   "id": "D53",
+   "run": null,
+   "verdict": "fixed",
+   "after": 17,
+   "from": "5e55f7c1a33e3d3b4c0f97ff2140f5400483fa20",
+   "to": "5e55f7c1a33e3d3b4c0f97ff2140f5400483fa20",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1832,6 +2049,13 @@
    "from": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
    "to": "7a362c907a917450c0a3429c195fb538ccb3824f",
    "kept": 0.989
+  },
+  {
+   "after": 17,
+   "from": "5e55f7c1a33e3d3b4c0f97ff2140f5400483fa20",
+   "to": "62f218454f4f3daafb75707a28e60a237c77a63d",
+   "kept": 0.942,
+   "gained": 1
   }
  ]
 }

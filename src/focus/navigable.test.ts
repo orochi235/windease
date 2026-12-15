@@ -267,10 +267,23 @@ describe('navigableLeaves', () => {
         activeDrag: () => ({ ids: [id('a')], accepts: (target: NodeId) => target === id('side') }),
       };
       expect(navigableLeaves(s, geometry)).toEqual([id('a'), id('side')]);
+      expect(
+        navigableLeaves(s, {
+          ...geometry,
+          isCollapsed: (id) => id === 'side',
+        }),
+      ).toEqual([id('a'), id('side')]);
     });
 
     it('keeps measured grid tracks open when both are shared with open panes', () => {
-      const store = row([], new Store({ collapsePolicy: collapse() }));
+      const store = row(
+        [],
+        new Store({
+          clock: new FakeClock(),
+          collapsePolicy: collapse(),
+          throttle: { dwell: { lifecycle: 100 } },
+        }),
+      );
       const root = id('z');
       const candidate = id('candidate');
       store.setStrategy(root, 'grid');
@@ -293,6 +306,7 @@ describe('navigableLeaves', () => {
         );
         store.showNode(child);
       }
+      store.flushNow();
       const host = new ContainerHost(store, root, new Map([['grid', gridStrategy as never]]));
       host.setViewport({ w: 200, h: 200 });
       const { placements } = host.layout();
@@ -304,12 +318,42 @@ describe('navigableLeaves', () => {
         expect(navigableLeaves(store, { ...geometry, isCollapsed: () => false })).toContain(
           candidate,
         );
+        store.hideNode(id('below'));
+        expect(store.getNode(id('below'))?.lifecycle.state).toBe('visible');
+        expect(navigableLeaves(store, geometry)).toContain(candidate);
+        store.flushNow();
+        expect(
+          navigableLeaves(store, {
+            rectOf: (id) => host.layout().placements.get(id) ?? null,
+          }),
+        ).not.toContain(candidate);
+        store.showNode(id('below'));
+        store.flushNow();
       } finally {
         host.destroy();
       }
       expect(navigableLeaves(store, { rectOf: (id) => placements.get(id) ?? null })).toContain(
         candidate,
       );
+    });
+
+    it('skips local rectangles under a stack tab its parent withholds', () => {
+      const store = row(['current', 'old']);
+      const parent = id('z');
+      store.setStrategy(parent, 'stack');
+      store.updateContainerConfig(parent, { activeId: 'current' });
+      store.ensureContainer(id('old'), 'strip', {});
+      store.registerNode(createNode({ id: id('editor'), parentId: id('old'), focus: true }));
+      store.showNode(id('editor'));
+      expect(
+        navigableLeaves(
+          store,
+          rects({
+            current: [0, 0, 100, 100],
+            editor: [120, 0, 100, 100],
+          }),
+        ),
+      ).toEqual([id('current')]);
     });
 
     it('skips a positive-size strip rail with rectangle-only host geometry', () => {

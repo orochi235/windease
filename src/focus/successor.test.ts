@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
+import { columnStrategy } from '../layout/column.js';
 import { floatingStrategy } from '../layout/floating.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
 import { shelfStrategy } from '../layout/shelf.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
+import type { LayoutStrategy } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
@@ -272,6 +274,107 @@ describe('focus successor', () => {
     } finally {
       host.destroy();
     }
+  });
+
+  it('skips colliding grid contenders in headless succession', () => {
+    const s = row(['placed', 'editor', 'loser']);
+    const root = id('z');
+    s.setStrategy(root, 'grid');
+    s.updateContainerConfig(root, { cols: 2, maxRows: 1 });
+    s.patchPlacement(id('placed'), { cell: { col: 0, row: 0 } });
+    s.patchPlacement(id('editor'), { cell: { col: 1, row: 0 } });
+    s.patchPlacement(id('loser'), { cell: { col: 0, row: 0 } });
+    s.focusNode(id('editor'));
+    s.hideNode(id('editor'));
+    expect(s.focusedIdTruth).toBe(id('placed'));
+  });
+
+  it('focuses the tab retained by an unbound aliased stack’s prev fallback', () => {
+    const s = row(['before', 'editor', 'after']);
+    const root = id('z');
+    s.setStrategy(root, 'tabs');
+    s.updateContainerConfig(root, { activeId: 'editor', fallback: 'prev' });
+    s.focusNode(id('editor'));
+    s.hideNode(id('editor'));
+    expect(s.getContainerView(root)?.config).toMatchObject({ activeId: 'before' });
+    expect(s.focusedIdTruth).toBe(id('before'));
+  });
+
+  it('consults measured column placement when the strategy has no visibility hook', () => {
+    const s = row(['editor', 'oversize', 'search']);
+    const root = id('z');
+    s.setStrategy(root, 'column');
+    s.updateContainerConfig(root, { overflowMode: 'unplaced' });
+    for (const [name, h] of [
+      ['editor', 40],
+      ['oversize', 180],
+      ['search', 40],
+    ] as const)
+      s.setHints(id(name), { preferredSize: { w: 40, h } });
+    const host = new ContainerHost(s, root, new Map([['column', columnStrategy as never]]));
+    host.setViewport({ w: 100, h: 100 });
+    expect(host.layout().placements.has(id('oversize'))).toBe(false);
+    expect(host.layout().placements.has(id('search'))).toBe(true);
+    s.focusNode(id('editor'));
+    s.hideNode(id('editor'));
+    expect(s.focusedIdTruth).toBe(id('search'));
+    host.destroy();
+  });
+
+  it('passes the active drag into projected collapse for succession', () => {
+    const s = row(['editor', 'open', 'search'], {
+      collapsePolicy: collapse({ to: 0, dragTo: 120 }),
+    });
+    const root = id('z');
+    s.ensureContainer(id('open'), 'strip', {});
+    s.setStrategy(root, 'probe');
+    const visible: NonNullable<LayoutStrategy['shownChildren']> = ({ items }) =>
+      items.filter((item) => (item.collapse?.extent ?? 120) > 0).map(({ id }) => id);
+    const layout: LayoutStrategy = {
+      name: 'probe',
+      layout: (ctx) => ({
+        placements: new Map(visible(ctx)?.map((id) => [id, { x: 0, y: 0, z: 0, w: 120, h: 100 }])),
+        affordances: [],
+      }),
+      shownChildren: visible,
+    };
+    const host = new ContainerHost(s, root, new Map([['probe', layout as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    host.setDrag({ ids: [id('search')], accepts: (id) => id === 'open' });
+    expect(host.layout().placements.has(id('open'))).toBe(true);
+    s.focusNode(id('editor'));
+    s.hideNode(id('editor'));
+    expect(s.focusedIdTruth).toBe(id('open'));
+    host.destroy();
+  });
+
+  it('skips half-pixel Strip panes when choosing a successor', () => {
+    const s = row(['editor', 'thin', 'search']);
+    const root = id('z');
+    s.patchPlacement(id('thin'), { size: { w: 0.5 } });
+    const host = new ContainerHost(s, root, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    expect(host.layout().placements.get(id('thin'))?.w).toBe(0.5);
+    s.focusNode(id('editor'));
+    s.hideNode(id('editor'));
+    expect(s.focusedIdTruth).toBe(id('search'));
+    host.destroy();
+  });
+
+  it('takes focus outside a Strip whose cross-axis space is fully padded', () => {
+    const s = row(['editor', 'sibling']);
+    const root = id('z');
+    const other = id('other');
+    s.registerNode(createNode({ id: other, focus: true }));
+    s.showNode(other);
+    s.updateContainerConfig(root, { padding: 20 });
+    const host = new ContainerHost(s, root, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 300, h: 40 });
+    expect(host.layout().placements.get(id('sibling'))?.h).toBe(0);
+    s.focusNode(id('editor'));
+    s.hideNode(id('editor'));
+    expect(s.focusedIdTruth).toBe(other);
+    host.destroy();
   });
 
   it('skips explicitly colliding and out-of-range grid cells without a viewport', () => {

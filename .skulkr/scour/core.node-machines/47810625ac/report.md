@@ -1,11 +1,11 @@
 # core.node-machines: saturation
 
-Repeated blind reviews of the area `core.node-machines` (12 files, 1470 lines) at the frozen commit
+Repeated blind reviews of the area `core.node-machines` (13 files, 1470 lines) at the frozen commit
 `47810625ac`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Stopped: D49 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.17. `skulkr scour report core.node-machines` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.34, or 40 occasions have run.
+Stopped: D51 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.15. `skulkr scour report core.node-machines` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -32,6 +32,8 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  15 | codex  |        8 |   3 |       61 |  35 |  12 |      108.6 |   47.6 |    29.0% | $0.52 |    $0.10 |     2.8 |
 |  16 | codex  |        8 |   2 |       63 |  36 |  12 |      113.6 |   50.6 |    28.0% | $0.50 |    $0.11 |     2.8 |
 |  17 | codex  |        9 |   1 |       64 |  35 |  12 |      112.0 |   48.0 |    25.4% | $0.42 |    $0.11 |     2.2 |
+|  18 | codex  |        6 |   4 |       68 |  39 |  12 |      127.9 |   59.9 |    27.3% | $0.47 |    $0.11 |     2.3 |
+|  19 | codex  |        7 |   4 |       72 |  42 |  13 |      136.3 |   64.3 |    28.0% | $0.46 |    $0.11 |     2.4 |
 
 ## Estimates
 
@@ -40,8 +42,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       18 |       34.2 |   16.2 |    19.3% |       – |
-| all sources | Chao2     |        17 |       64 |       17.0 |   48.0 |    25.4% |       – |
+| codex       | Chao2     |         2 |       10 |       14.1 |    4.1 |    29.0% |       – |
+| all sources | Chao2     |        19 |       72 |       19.0 |   64.3 |    28.0% |       – |
 
 ## Defects
 
@@ -50,7 +52,7 @@ Each source's column counts the occasions that found the defect.
 | id  | defect                                                                                                                                                     | where                                                        | first | codex | severity |
 |-----|------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------|------:|------:|----------|
 | D1  | A throwing initial pixel-ratio callback leaves a media-query listener installed                                                                            | src/pixel-ratio.ts:59 (observePixelRatio)                    |     1 |     3 | medium   |
-| D2  | The core pixel-ratio module reads browser globals                                                                                                          | src/pixel-ratio.ts:21 (observePixelRatio)                    |     1 |    17 | low      |
+| D2  | The core pixel-ratio module reads browser globals                                                                                                          | src/pixel-ratio.ts:21 (observePixelRatio)                    |     1 |    19 | medium   |
 | D3  | Config equality can match an own key against an inherited property                                                                                         | src/same-config.ts:20 (sameConfig)                           |     1 |     3 | low      |
 | D4  | Directional move planning ignores lock suspension                                                                                                          | src/move.ts:39 (resolveMove)                                 |     1 |     2 | low      |
 | D5  | The documented directional move example fails when checked with strict null checks                                                                         | src/move.ts:17 (ResolveMoveInput)                            |     1 |     3 | low      |
@@ -99,7 +101,7 @@ Each source's column counts the occasions that found the defect.
 | D48 | A keyboard transfer plan reports the slot from before pruning when the move empties a nested group                                                         | src/move.ts:52 (transferSlot), src/move.ts:124 (resolveMove) |    12 |     1 | low      |
 | D49 | Keyboard move resolution proposes cross-parent transfers that the controlled departure policy will then refuse                                             | src/move.ts:73 (resolveMove)                                 |    13 |     5 | medium   |
 | D50 | Config comparison treats configs that differ only in a RegExp value inside custom strategy options as equal, so the change is silently dropped             | src/same-config.ts:21 (sameConfig)                           |    13 |     2 | low      |
-| D51 | A deferred keyboard reorder can move the pane in the opposite direction                                                                                    | src/move.ts:175 (applyMove)                                  |    13 |     3 | medium   |
+| D51 | A deferred keyboard reorder can move the pane in the opposite direction                                                                                    | src/move.ts:175 (applyMove)                                  |    13 |     5 | medium   |
 | D52 | Keyboard moves can use a pane that was hidden after planning                                                                                               | src/move.ts:175 (applyMove), src/move.ts:203 (applyMove)     |    13 |     4 | medium   |
 | D53 | Saved keyboard reorders ignore a changed sibling-reorder policy                                                                                            | src/move.ts:172 (applyMove)                                  |    13 |     5 | medium   |
 | D54 | A deferred keyboard reorder still commits after the neighbouring destination pane has been hidden                                                          | src/move.ts:178 (applyMove)                                  |    14 |     4 | medium   |
@@ -113,3 +115,11 @@ Each source's column counts the occasions that found the defect.
 | D62 | A nested config option kept from an earlier declaration can shadow a new flat config declaration of the same setting                                       | src/reconcile.ts:132 (configPatch)                           |    16 |     1 | medium   |
 | D63 | Strategy documentation promises a container flag that the LayoutItem input type does not have                                                              | src/layout-types.ts:68 (LayoutItem)                          |    16 |     1 | low      |
 | D64 | The documented transit state graph leaves out the transition that every reparent goes through                                                              | src/machines/transit.ts:16 (createTransitMachine)            |    17 |     1 | low      |
+| D65 | A cross-parent drop can remove its own projected wrapper                                                                                                   | src/pinning.ts:167 (projectWrappedOrder)                     |    18 |     1 | medium   |
+| D66 | A saved move can still target a tab that the layout has withheld                                                                                           | src/move.ts:227 (applyMove)                                  |    18 |     2 | medium   |
+| D67 | Transfer plans advertise the slot from before the source group prunes                                                                                      | src/move.ts:156 (resolveMove)                                |    18 |     1 | low      |
+| D68 | Overflow documentation gives conflicting units for the right and bottom                                                                                    | src/layout-types.ts:370 (Overflow)                           |    18 |     1 | low      |
+| D69 | Switching a declared config setting from a scalar to an object can write deletion markers into the stored config                                           | src/reconcile.ts:106 (reconcileContainerConfig)              |    19 |     1 | low      |
+| D70 | A saved keyboard transfer still moves a pane out of a group that was hidden after planning                                                                 | src/move.ts:200 (applyMove)                                  |    19 |     1 | medium   |
+| D71 | A strategy can declare required state with no initializer, so it receives undefined state and crashes at its first layout                                  | src/layout-types.ts:538 (LayoutStrategy)                     |    19 |     1 | medium   |
+| D72 | Layout hooks are typed to receive an options record, but the public node config can pass a scalar                                                          | src/layout-types.ts:554 (LayoutStrategy.layout)              |    19 |     1 | low      |

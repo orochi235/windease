@@ -29,6 +29,18 @@ section below.
 
 ### Fixed
 
+- Drag targets use geometry from the pointer's document, reject hits outside
+  paint-containment clips, and release a standalone drag on window blur.
+  Hidden targets stop edge scrolling.
+- Moves, stacks, and splits recheck drop admission after transaction observers.
+  Wrap previews account for floating size and placement, resize locks, and
+  controlled outer orders. Collapse policies evaluate tear admission at the
+  current pointer.
+- Keyboard move previews account for source-group pruning. Pending moves expire
+  when source order, pin routing, or pane visibility changes.
+- Strategy config changes preserve independently resized tracks. Wrapper
+  projections distinguish temporary slots from similarly named departing panes.
+
 - In a flow container whose config sets `raise`, a raise no longer moves the
   pane to the end of `childOrder`; it writes the pane's placement `rank`, and
   the pane's `z-index` comes from that. `childOrder` stays the on-screen order,
@@ -169,6 +181,10 @@ section below.
   zero extent.
 - Overflow-origin corrections apply immediately inside smooth scrollers.
   Retained JSX panels reattach when their parent returns through the Store.
+- Directional focus uses the attached layout's strategy and filtered children.
+  Rectangle-only navigation follows published visibility and keeps drag-opened
+  panes reachable. Focus succession skips unplaced and subpixel panes, and
+  deferred move announcements follow visible destinations as geometry catches up.
 - Published focus geometry follows nested scrolling, resize, client insets,
   and Suspense visibility. A second renderer can update focus eligibility.
 - `useChildren` keeps the committed array stable during a suspended parent switch.
@@ -245,6 +261,12 @@ section below.
 - Wrapping a floating pane leaves a newly installed strategy’s state alone.
 - Immediate turn retargets win over ticks fired by transaction observers.
   Nested ticks can advance other turns without reentering an easing callback.
+- Tear and dock validate live strategy installations and use current content
+  measurements and sizes. Same-parent docking retains the floating position.
+  Wrapping preserves slots stored entirely in strategy state.
+- Packing test helpers isolate inputs, catch skipped or reordered items, and
+  compare snapshots of results. Direct resize fixtures validate every patch
+  before applying any of them.
 - Split docks size a new tab wrapper from the pane's restored docked hints.
 - Floating and docking recheck current container state and use measured items
   when seeding placement. Docking carries a newer explicit resize with the pane.

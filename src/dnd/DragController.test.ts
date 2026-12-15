@@ -426,6 +426,80 @@ describe('DragController', () => {
     controller.cancel();
   });
 
+  it('uses the registration in the pointer document even when a portal registers later', () => {
+    const store = buildStore();
+    const controller = new DragController(store);
+    const document = {};
+    const targetWindow = Object.assign(new EventTarget(), { document }) as unknown as Window;
+    const dest = asNodeId('z2');
+    const pane = asNodeId('p');
+    controller.registerDropTarget(
+      dest,
+      Object.assign(makeFakeElement(0, 0, 100, 100), {
+        ownerDocument: document,
+      }),
+    );
+    controller.registerDropTarget(
+      dest,
+      Object.assign(makeFakeElement(0, 0, 100, 100), {
+        ownerDocument: {},
+      }),
+    );
+
+    expect(controller.tryBegin(pane, { targetWindow })).toBe(true);
+    controller.drop({ x: 20, y: 20 });
+    expect(store.getParentTruth(pane)?.id).toBe(dest);
+  });
+
+  it('clips hit bounds at an ancestor with paint containment', () => {
+    const store = buildStore();
+    const controller = new DragController(store);
+    const parent = Object.assign(makeFakeElement(10, 10, 40, 40), {
+      clientLeft: 0,
+      clientTop: 0,
+      clientWidth: 40,
+      clientHeight: 40,
+    });
+    const ownerDocument = {
+      defaultView: {
+        HTMLElement: Object,
+        getComputedStyle: (element: Element) => ({
+          width: 'auto',
+          height: 'auto',
+          contain: element === parent ? 'paint' : 'none',
+          overflow: 'visible',
+        }),
+      },
+    };
+    const target = Object.assign(makeFakeElement(10, 10, 140, 140), {
+      parentElement: parent,
+      ownerDocument,
+    });
+    controller.registerDropTarget(asNodeId('z2'), target);
+    const pane = asNodeId('p');
+    controller.tryBegin(pane);
+    controller.drop({ x: 90, y: 90 });
+    expect(store.getParentTruth(pane)?.id).toBe('z1');
+    controller.tryBegin(pane);
+    controller.drop({ x: 30, y: 30 });
+    expect(store.getParentTruth(pane)?.id).toBe('z2');
+  });
+
+  it('cancels on window blur and releases the controller for the next drag', () => {
+    const store = buildStore();
+    const controller = new DragController(store);
+    const document = {};
+    const targetWindow = Object.assign(new EventTarget(), { document }) as unknown as Window;
+    const pane = asNodeId('p');
+
+    expect(controller.tryBegin(pane, { targetWindow })).toBe(true);
+    targetWindow.dispatchEvent(new Event('blur'));
+    expect(controller.state()).toBeNull();
+    expect(store.getParentTruth(pane)?.id).toBe('z1');
+    expect(controller.tryBegin(pane, { targetWindow })).toBe(true);
+    controller.cancel();
+  });
+
   it('does not edge-scroll an ancestor registered in a different document', () => {
     const frames: (() => void)[] = [];
     vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
@@ -819,7 +893,12 @@ describe('DragController — rAF throttle + cursor', () => {
     return new Promise<void>((resolve) => {
       setTimeout(() => {
         controller.drop();
-        expect(moveSpy).toHaveBeenCalledWith('src', 'tgt', 1, { clearCell: true });
+        expect(moveSpy).toHaveBeenCalledWith(
+          'src',
+          'tgt',
+          1,
+          expect.objectContaining({ clearCell: true }),
+        );
         resolve();
       }, 20);
     });
