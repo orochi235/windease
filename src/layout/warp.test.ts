@@ -687,7 +687,12 @@ describe('warp preserves strategy geometry', () => {
         },
       ],
     });
-    const aff = warp(base, [tilt({ tilt: 1 })]).layout(args()).affordances[0]!;
+    const aff = warp(base, [tilt({ tilt: 1 })]).layout({
+      items: [],
+      container: CONTAINER,
+      state: undefined,
+      options: {},
+    }).affordances[0]!;
     expect(aff.bounds).toEqual(bounds);
     expect(aff.buryTravel?.max).toBeCloseTo(30);
     expect(
@@ -705,10 +710,10 @@ describe('warp preserves strategy geometry', () => {
 
   it('keeps a swelled tab band flush with its body and shared by inactive tabs', () => {
     const result = warp(stackStrategy, [swell({ gain: 2, lift: 0 })]).layout({
-      ...args(),
       container: { w: 200, h: 200 },
       items: [item('a'), item('b')],
       pointer: { x: 100, y: 100 },
+      state: undefined,
       options: { headerSize: 40, tabs: 'stacked', tabSize: 20 },
     });
     const body = result.placements.get('a')!;
@@ -721,7 +726,7 @@ describe('warp preserves strategy geometry', () => {
   });
 
   it('leaves a custom strategy without a config spec unchecked', () => {
-    const base = fixedStrategy({});
+    const { configSpec: _configSpec, ...base } = fixedStrategy({});
     expect(warp(base, [bow(0.4)]).configSpec).toBeUndefined();
     expect(
       warp({ ...base, configSpec: { columns: 'number' } }, [bow(0.4)]).configSpec,
