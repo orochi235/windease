@@ -431,7 +431,12 @@ export class DragEngine {
   private commitDrop(hover: DropCandidate): void {
     if (!this.active) return;
     const gesture = this.gesture;
-    const live = () => this.gesture === gesture && this.active !== null;
+    const offered = this.offeredTarget;
+    const live = () =>
+      this.gesture === gesture &&
+      this.active !== null &&
+      offered !== undefined &&
+      this.dropTargets.get(hover.targetId) === offered;
     commitDrop(this.world, this.makers, this.active.draggingId, hover, live);
   }
 

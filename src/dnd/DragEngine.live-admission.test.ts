@@ -34,6 +34,23 @@ function setup(strategyId = 'strip') {
 }
 
 describe('live drop admission', () => {
+  it.each([false, true])('refuses an insert if its target is removed (replaced: %s)', (replace) => {
+    const store = setup();
+    const engine = new DragEngine(store);
+    const target = { bounds: () => bounds };
+    const dispose = engine.addDropTarget(zone, target);
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label !== 'moveNode') return;
+      dispose();
+      if (replace) engine.addDropTarget(zone, target);
+    });
+
+    engine.tryBegin(pane);
+    engine.drop({ x: 100, y: 50 });
+
+    expect(store.getParentTruth(pane)?.id).toBe(other);
+  });
+
   it.each(['moveNode', 'stackDrop', 'splitDrop'] as const)(
     'rechecks accepts after transaction.begin for %s',
     (label) => {
