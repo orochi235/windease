@@ -1,11 +1,12 @@
 import { resolveLiveCollapse } from '../../../collapse.js';
 import { projectDeparture } from '../../../drop-departure.js';
-import { assignedArrivalPage, isPageStrategy } from '../../../layout/page.js';
+import { projectedArrivalPage } from '../../../layout/page.js';
 import { placementOf } from '../../../layout/placement-of.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { Size } from '../../../layout-types.js';
 import { asNodeId, type NodeId } from '../../../node.js';
 import { placeRespectingPins, preservePinsAfterRemoval } from '../../../pinning.js';
+import { containerStateFor, hostedLandStrategy } from '../../../tear.js';
 import { isWithin, orderIndexFor, wraps } from '../tree.js';
 import type { AcceptItem, DropCandidate, DropWorld } from '../types.js';
 
@@ -108,14 +109,16 @@ export function prospectiveItems(
     }
     items.push(item);
   }
-  if (arrival && container && isPageStrategy(world.getStrategy?.(container.strategyId))) {
-    const options = (container.config ?? {}) as Record<string, unknown>;
-    const page = assignedArrivalPage(
-      items.filter((item) => item !== arrival),
-      options,
-      container.state,
-    );
-    if (page !== undefined) arrival.placement = arrival.meta = { ...placementOf(arrival), page };
+  if (arrival && container) {
+    const strategy = hostedLandStrategy(store, targetId);
+    if (strategy) {
+      const staying = items.filter((item) => item !== arrival);
+      const options = (container.config ?? {}) as Record<string, unknown>;
+      const page = projectedArrivalPage(strategy, arrival, staying, options, () =>
+        containerStateFor(store, targetId, strategy, { items: staying, options }),
+      );
+      if (page !== undefined) arrival.placement = arrival.meta = { ...placementOf(arrival), page };
+    }
   }
   return items;
 }

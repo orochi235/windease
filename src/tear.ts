@@ -69,6 +69,18 @@ export function registerFloatHost(store: Store, parentId: NodeId, host: FloatHos
   };
 }
 
+/** The strategy an attached host will use to settle a cross-container arrival. */
+export function hostedLandStrategy(store: Store, parentId: NodeId): AnyStrategy | undefined {
+  const parent = store.getNodeTruth(parentId);
+  const strategyId = parent?.container?.strategyId;
+  if (strategyId === undefined || parent?.hints?.render === 'flow') return undefined;
+  for (const host of floatHosts.get(store)?.get(parentId) ?? []) {
+    const strategy = host.registry.get(strategyId);
+    if (strategy?.land) return strategy;
+  }
+  return undefined;
+}
+
 const lastFloat = new WeakMap<
   Node['lifecycle'],
   { strategyId: string | undefined; strategy: AnyStrategy; viewport: Size | undefined }

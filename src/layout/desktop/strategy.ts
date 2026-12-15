@@ -52,8 +52,10 @@ export function desktopStrategy<TInner>(
   inner?: LayoutStrategy<TInner, string, unknown>,
 ): StatefulLayoutStrategy<DesktopState<TInner | undefined>, string> {
   const hasInner = inner !== undefined;
+  const iconsOf = (items: LayoutItem[], options: Record<string, unknown>) =>
+    layers(items, options, hasInner).icons;
   const fwd = forwardInner<DesktopState<TInner | undefined>, TInner>(inner, {
-    items: ({ items, options }) => layers(items, options, hasInner).icons,
+    items: ({ items, options }) => iconsOf(items, options),
     options: (o) => innerConfig(o, true),
     writeOptions: (patch, options) => innerConfigPatch(patch, options, true),
     owns: isOwnAffordance,
@@ -197,5 +199,5 @@ export function desktopStrategy<TInner>(
       return cellAt(insertItem ? { ...input, insertItem } : input);
     };
   }
-  return withInnerStrategy(strategy, inner, 'flat');
+  return withInnerStrategy(strategy, inner, 'flat', iconsOf);
 }
