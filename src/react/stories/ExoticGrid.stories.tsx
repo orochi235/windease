@@ -48,6 +48,22 @@ function dockDropIntent({ rects, point, visibleIndex }: DropIntentContext) {
   return { kind: 'insert' as const, index: visibleIndex(seam === -1 ? rects.length : seam) };
 }
 
+function columnDropIntent({ rects, point, visibleIndex }: DropIntentContext) {
+  let seam = 0;
+  let across = Infinity;
+  let along = Infinity;
+  for (const [index, { rect }] of rects.entries()) {
+    const x = Math.max(rect.x - point.x, point.x - (rect.x + rect.w), 0);
+    const y = Math.max(rect.y - point.y, point.y - (rect.y + rect.h), 0);
+    if (x < across || (x === across && y < along)) {
+      across = x;
+      along = y;
+      seam = index + (point.y < rect.y + rect.h / 2 ? 0 : 1);
+    }
+  }
+  return { kind: 'insert' as const, index: visibleIndex(seam) };
+}
+
 function GroupFrame({ node }: { node: Node }) {
   const className = useVerdictClass(node.id, withMetaClass('xg-group xg-frame', node));
   return (
@@ -160,13 +176,16 @@ function PresetView({ preset }: { preset: Preset }) {
     .filter((n) => n.strategy === 'grid' || n.strategy === 'page-grid');
   const rootId = asNodeId(preset.mechanics.id);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const scrolls = preset.mechanics.config?.overflowMode === 'scroll';
+  const config = preset.mechanics.config;
+  const scrolls = config?.overflowMode === 'scroll';
+  const columnFlow = preset.mechanics.strategy === 'grid' && config?.flow === 'column';
   const container = (
     <Container
       parentId={rootId}
       chrome={chrome}
       viewport={preset.viewport}
       affordances
+      {...(columnFlow ? { dropIntent: columnDropIntent } : {})}
       {...(scrolls ? { scrollRef } : {})}
     />
   );
@@ -177,9 +196,12 @@ function PresetView({ preset }: { preset: Preset }) {
         <DragProvider>
           <PresetInfo preset={preset} />
           <PresetStyle preset={preset} />
-          <RootFrame id={rootId} className={presetClass(preset)}>
+          <RootFrame
+            id={rootId}
+            className={`${presetClass(preset)}${scrolls ? ' xg-root--scrolling' : ''}`}
+          >
             {scrolls ? (
-              // Sized to the designed viewport, which is the preset's data.
+              // The scrollport shrinks while Container keeps the designed layout extent.
               <div
                 ref={scrollRef}
                 className="xg-scroller"

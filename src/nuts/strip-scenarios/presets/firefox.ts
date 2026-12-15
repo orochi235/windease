@@ -49,7 +49,13 @@ export const FIREFOX_PRESETS: Preset[] = [
       mechanics: {
         id: 'firefox',
         strategy: 'strip',
-        config: { axis: 'x', overflowMode: 'scroll', resizable: false, reorder: true },
+        config: {
+          axis: 'x',
+          overflowMode: 'scroll',
+          resizable: false,
+          reorder: true,
+          touchScroll: 'hold',
+        },
         item: FIREFOX_TAB,
       },
       data: {

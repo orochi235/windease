@@ -49,6 +49,12 @@
   padding: 8px;
 }
 
+.floating-legend--reference {
+  padding: 8px;
+  border-color: #92400e;
+  background: #fef3c7;
+}
+
 .floating-legend__button {
   align-self: flex-start;
   font: inherit;

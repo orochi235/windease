@@ -34,7 +34,13 @@
   background: #f1f5f9;
 }
 
+.xg-root--scrolling {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
 .xg-scroller {
+  max-width: 100%;
   overflow: auto;
 }
 

@@ -168,16 +168,16 @@ test.describe('floating layer', () => {
     );
   }
 
-  test('a legend on the top layer draws over the panes before it in child order', async ({
-    page,
-  }) => {
+  test('a legend on the top layer draws over the later floating reference', async ({ page }) => {
     await openStory(page, TOP_STORY);
     expect(await hitAtLegend(page)).toBe('legend');
   });
 
-  test('a legend with no top layer still draws over the tiles under it', async ({ page }) => {
+  test('a legend with no top layer draws underneath the later floating reference', async ({
+    page,
+  }) => {
     await openStory(page, `${TOP_STORY}&arg-layer=false`);
-    expect(await hitAtLegend(page)).toBe('legend');
+    expect(await hitAtLegend(page)).toBe('legend-reference');
   });
 });
 
