@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
+import { floatingStrategy } from '../layout/floating.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
+import { shelfStrategy } from '../layout/shelf.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId, type NodeId } from '../node.js';
@@ -286,6 +288,82 @@ describe('focus successor', () => {
         options: { ...input.options, overflowMode: 'unplaced' },
       }),
     ).toBeUndefined();
+  });
+
+  it('chooses a visible page successor through a floating wrapper', () => {
+    const store = row(['editor', 'logs', 'search', 'palette']);
+    const root = id('z');
+    store.setStrategy(root, 'floating-pages');
+    store.updateContainerConfig(root, { inner: { pages: 2, inner: { cols: 2 } } });
+    store.patchPlacement(id('logs'), { page: 1 });
+    store.patchPlacement(id('palette'), { floating: true, size: { w: 80, h: 40 } });
+    const strategy = floatingStrategy(pageStrategy(gridStrategy));
+    const host = new ContainerHost(store, root, new Map([['floating-pages', strategy as never]]));
+    host.setViewport({ w: 320, h: 100 });
+    try {
+      expect(host.layout().placements.has(id('logs'))).toBe(false);
+      expect(host.layout().placements.has(id('search'))).toBe(true);
+      expect(host.layout().placements.has(id('palette'))).toBe(true);
+      store.focusNode(id('editor'));
+      store.hideNode(id('editor'));
+      expect(store.focusedIdTruth).toBe(id('search'));
+
+      store.hideNode(id('search'));
+      expect(store.focusedIdTruth).toBe(id('palette'));
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it('skips a shelf successor that does not fit the measured shelf', () => {
+    const store = row(['editor', 'oversize', 'search']);
+    const root = id('z');
+    store.setStrategy(root, 'shelf');
+    store.updateContainerConfig(root, { overflowMode: 'unplaced' });
+    store.setHints(id('editor'), { preferredSize: { w: 45, h: 40 } });
+    store.setHints(id('oversize'), { preferredSize: { w: 150, h: 40 } });
+    store.setHints(id('search'), { preferredSize: { w: 45, h: 40 } });
+    const host = new ContainerHost(store, root, new Map([['shelf', shelfStrategy as never]]));
+    host.setViewport({ w: 100, h: 100 });
+    try {
+      expect(host.layout().placements.has(id('oversize'))).toBe(false);
+      store.focusNode(id('editor'));
+      store.hideNode(id('editor'));
+      expect(store.focusedIdTruth).toBe(id('search'));
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it.each([false, true])('projects a pruned slot before choosing focus, lock=%s', (locked) => {
+    const store = row([]);
+    const root = id('z');
+    const group = id('group');
+    const editor = id('editor');
+    const logs = id('logs');
+    store.updateContainerConfig(root, { maxItems: 1 });
+    store.registerNode(
+      createNode({
+        id: group,
+        parentId: root,
+        container: { strategyId: 'strip', autoPrune: true, config: {} },
+        ...(locked ? { lock: { destroy: true } } : {}),
+      }),
+    );
+    store.registerNode(createNode({ id: editor, parentId: group, focus: true }));
+    store.registerNode(createNode({ id: logs, parentId: root, focus: true }));
+    for (const id of [group, editor, logs]) store.showNode(id);
+    const host = new ContainerHost(store, root, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 320, h: 100 });
+    try {
+      expect(host.layout().placements.has(logs)).toBe(false);
+      store.focusNode(editor);
+      store.unregisterNode(editor);
+      expect(store.getNodeTruth(group) !== undefined).toBe(locked);
+      expect(store.focusedIdTruth).toBe(locked ? null : logs);
+    } finally {
+      host.destroy();
+    }
   });
 
   it('skips a focusable collapsed grid track when the editor closes', () => {
@@ -584,6 +662,24 @@ function nested(policy?: ConstructorParameters<typeof Store>[0]): Store {
 }
 
 describe('focus successor when a container holding focus departs', () => {
+  it('skips a closing group when its policy triggers a nested focus departure', () => {
+    const editor = id('g1');
+    const outside = id('c');
+    const store = nested({
+      successorPolicy: ({ store, reason }) => {
+        if (reason === 'destroyed') store.hideNode(editor);
+        return undefined;
+      },
+    });
+    store.focusNode(editor);
+    const events = recordEvents(store, 'focus.successor');
+
+    store.unregisterNode(id('g'));
+
+    expect(store.focusedIdTruth).toBe(outside);
+    expect(events.of('focus.successor')).toEqual([{ from: editor, to: outside, reason: 'hidden' }]);
+  });
+
   it('moves focus out of a destroyed container, announcing it', () => {
     const s = nested();
     s.focusNode(id('g1'));

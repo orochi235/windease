@@ -12,7 +12,7 @@ import { focusNode } from './focus.js';
 
 export function isDepartingFocus(c: StoreCore, id: NodeId): boolean {
   return (
-    c.focusDepartures.some((root) => isWithin(c.store, id, root)) ||
+    c.focusDepartures.some(({ departing }) => isWithin(c.store, id, departing)) ||
     c.store.getAncestorsTruth(id).some((node) => node.lifecycle.state === 'destroyed')
   );
 }
@@ -28,14 +28,19 @@ export function succeedFocusLeaving(
   if (focused === null || !isWithin(c.store, focused, root)) return;
   if (focused !== root)
     trace('store', `focus successor: ${root} (${reason}) holds focused ${focused}`);
-  c.focusDepartures.push(root);
+  c.focusDepartures.push({ departing: root, removeSlot });
   let reopened = false;
   try {
     reopened = succeedFocus(c, focused, reason, root, removeSlot);
   } finally {
     c.focusDepartures.pop();
   }
-  if (reopened && c.focusedId === null && c.nodes.get(focused)?.focus) {
+  if (
+    reopened &&
+    c.focusedId === null &&
+    c.nodes.get(focused)?.focus &&
+    !isDepartingFocus(c, focused)
+  ) {
     c.store.restoreFocus(focused);
   }
 }
@@ -51,7 +56,15 @@ function succeedFocus(
 ): boolean {
   if (c.focusedId !== from) return false;
   const store = c.store;
-  const departure = { departing: scope, removeSlot };
+  let departure = { departing: scope, removeSlot };
+  for (const pending of c.focusDepartures) {
+    if (pending.departing === departure.departing) {
+      if (pending.removeSlot) departure = pending;
+    } else if (isWithin(store, departure.departing, pending.departing)) {
+      departure = pending;
+    }
+  }
+  const choose = () => chooseSuccessor(store, departure.departing, departure.removeSlot);
   let chosen: NodeId | null | undefined;
   try {
     chosen = runStoreCallback(c, () => c.successorPolicy?.({ store, departing: from, reason }));
@@ -69,21 +82,22 @@ function succeedFocus(
   }
   if (
     chosen != null &&
-    (isWithin(store, chosen, scope) || !isShownSuccessor(store, chosen, departure))
+    (isWithin(store, chosen, departure.departing) || !isShownSuccessor(store, chosen, departure))
   ) {
     trace('store', `successor policy returned unusable ${chosen}, using built-in`);
     chosen = undefined;
   }
-  let candidate = chosen === undefined ? chooseSuccessor(store, scope, removeSlot) : chosen;
+  let candidate = chosen === undefined ? choose() : chosen;
   store.blurAll();
   if (reason === 'hidden' && c.nodes.get(scope)?.lifecycle.state === 'visible') return true;
   // A blur listener may invalidate the candidate while leaving another pane
   // available. Only an explicit refusal prevents choosing a fallback.
   const usable = (id: NodeId | null): id is NodeId =>
-    id !== null && !isWithin(store, id, scope) && isShownSuccessor(store, id, departure);
+    id !== null &&
+    !isWithin(store, id, departure.departing) &&
+    isShownSuccessor(store, id, departure);
   if (c.focusedId === null) {
-    if (chosen !== null && !usable(candidate))
-      candidate = chooseSuccessor(store, scope, removeSlot);
+    if (chosen !== null && !usable(candidate)) candidate = choose();
     if (usable(candidate)) focusNode(c, candidate, departure);
   }
   const to = c.focusedId;

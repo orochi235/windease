@@ -130,7 +130,7 @@ type Reordered = StoreEvents['node.reordered'];
 interface ReorderContext {
   previousOrder: readonly NodeId[];
   raised?: boolean;
-  previousPlacement?: Readonly<Record<string, unknown>>;
+  previousPlacements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
 }
 
 const reorderContext = new WeakMap<Reordered, ReorderContext>();
@@ -153,10 +153,10 @@ export function previousOrderOfReorder(event: Reordered): readonly NodeId[] | un
   return reorderContext.get(event)?.previousOrder;
 }
 
-export function previousPlacementOfReorder(
+export function previousPlacementsOfReorder(
   event: Reordered,
-): Readonly<Record<string, unknown>> | undefined {
-  return reorderContext.get(event)?.previousPlacement;
+): ReadonlyMap<NodeId, Readonly<Record<string, unknown>>> | undefined {
+  return reorderContext.get(event)?.previousPlacements;
 }
 
 export function reorderWasRaise(event: Reordered): boolean {
