@@ -194,6 +194,72 @@
    "at": "2026-12-14T22:52:01.911Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.3351424,
+   "minutes": 1.9986166666666667,
+   "at": "2026-12-15T01:42:19.802Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.4252561,
+   "minutes": 2.7752166666666667,
+   "at": "2026-12-15T01:45:06.987Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.3741508,
+   "minutes": 2.1773,
+   "at": "2026-12-15T01:47:19.870Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.3944099,
+   "minutes": 2.6402333333333337,
+   "at": "2026-12-15T01:49:59.468Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.4166883,
+   "minutes": 3.0507166666666663,
+   "at": "2026-12-15T01:53:03.241Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.4315588,
+   "minutes": 2.8661666666666665,
+   "at": "2026-12-15T01:55:56.147Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -1137,12 +1203,14 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    7
+    7,
+    18
    ],
    "sources": {
     "codex": [
      4,
-     7
+     7,
+     18
     ]
    },
    "movedTo": {
@@ -2121,20 +2189,24 @@
    "severity": "low",
    "scenario": "Mount two renderers for the same nested container under one GeometryProvider, as in the surviving nested renderer test. Give the renderer mounted last a conditional Container chrome map, then remove that child's chrome handler while keeping both containers mounted. The renderer drops its placement and deletes the child's registry entry. The other renderer stays mounted with the same own origin and receives no snapshot change, so consumers can read a missing rect for its still-rendered child until a later refresh. Removing the duplicate renderer entirely already schedules a recovery refresh, and dropping only its placement needs equivalent recovery.",
    "fix": [
-    "src/react/Container.root-origin.test.tsx"
+    "src/react/Container.root-origin.test.tsx",
+    "src/react/focus/usePublishGeometry.ts",
+    "src/react/focus/useGeometrySource.ts"
    ],
-   "size": "function",
+   "size": "design",
    "cause": "surviving publisher recovery runs only on hook cleanup",
    "confidence": "sure",
    "firstOccasion": 15,
    "sightings": [
     15,
-    17
+    17,
+    22
    ],
    "sources": {
     "codex": [
      15,
-     17
+     17,
+     22
     ]
    }
   },
@@ -2213,12 +2285,189 @@
      17
     ]
    }
+  },
+  {
+   "id": "D84",
+   "claim": "Published geometry for positioned children ignores a scrollbar on the left side (e.g. RTL), so their focus rectangles are shifted by the scrollbar width",
+   "where": "src/react/focus/usePublishGeometry.ts:215 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Give a placed Container a fixed viewport and style it with direction: rtl and overflowY: scroll. In browsers with a classic scrollbar on the left, the positioned children's coordinate origin is inset by the scrollbar as well as the border. Publication starts at the measured border box and adds only borderLeftWidth, so the reported focus rectangles are shifted left by the scrollbar width relative to the visible panes.",
+   "size": "function",
+   "cause": "border widths used in place of the DOM client inset",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    20,
+    23
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     20,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "When a duplicate renderer changes whether a child is eligible for placement, geometry subscribers are not notified and keep stale state",
+   "where": "src/react/focus/usePublishGeometry.ts:177 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Mount two Containers for the same store container with different widths, using a capped grid that withholds different numbers of panes at those widths. After one renderer writes its unplaced list, rerender the other with unchanged layout and geometry. It overwrites the live list with its previously written list, so useGeometrySource().isPlaced reports different eligibility while registry subscribers receive no notification.",
+   "size": "line",
+   "cause": "change detection compares against the renderer's last write instead of the live entry",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    21
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "On a window resize where only a nested container's inner inset changes, nested focus geometry is not re-measured and stays stale",
+   "where": "src/react/focus/usePublishGeometry.ts:89 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Give a root and its nested Container fixed viewports. Use a media query to change the nested Container's margin inside its placement wrapper when the window narrows. The root and wrapper keep the same bounds, and the nested Container moves without resizing. The window handler republishes only the root, whose published rectangles are unchanged, so subscribers and direct geometry reads keep the old positions of the nested panes until another refresh runs.",
+   "size": "function",
+   "cause": "viewport resize refreshes the root without remeasuring nested publishers",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    21,
+    23
+   ],
+   "sources": {
+    "codex": [
+     19,
+     21,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "Scrolling inside a shadow tree does not trigger re-measurement, so nested focus geometry stays stale",
+   "where": "src/react/focus/usePublishGeometry.ts:109 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "A root container has nested placed publishers and an intermediate overflow wrapper inside the same shadow root. Scrolling that wrapper moves the nested slots without changing the root's border-box size or any store record. Element scroll events do not cross the shadow boundary, so the window capture listener never calls refreshFlowGeometry and useGeometrySource().rectOf keeps the old positions until another refresh, such as a FocusProvider key press.",
+   "size": "function",
+   "cause": "nested scroll observation attached outside the shadow root",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    23
+   ],
+   "sources": {
+    "codex": [
+     20,
+     23
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "A Suspense fallback hides a container but its published focus geometry stays navigable",
+   "where": "src/react/focus/usePublishGeometry.ts:123 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Put one of two positioned roots under a Suspense boundary inside a shared GeometryProvider. An urgent update makes an already visible child suspend, so React hides that root's DOM and displays the fallback while the store nodes remain visible. The layout-effect teardown unregisters the root's measurement, but its root and child entries are cleared only by passive-effect cleanup. The registry keeps reporting rectangles for the hidden panes, even when keyboard navigation refreshes registered measurements.",
+   "size": "function",
+   "cause": "geometry ownership outlives the layout-effect binding",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     21,
+     22
+    ]
+   },
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ]
+  },
+  {
+   "id": "D89",
+   "claim": "A suspended parent switch invalidates the committed children array returned by useRecords",
+   "where": "src/react/hooks.ts:32 (useRecords)",
+   "severity": "low",
+   "scenario": "A component uses useChildren for parent A and starts a transition to parent B, then a descendant suspends. Reading B's children overwrites the shared cache even though A is still on screen. When a separate store update notifies the committed A subscription with A's records unchanged, its snapshot allocates a fresh A array. A dependent effect runs again or a memoized child rerenders despite the documented identity guarantee.",
+   "size": "function",
+   "cause": "committed and speculative readers share a single-entry cache",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "An inactive duplicate renderer publishes its children's focus geometry at a location different from their root",
+   "where": "src/react/focus/usePublishGeometry.ts:198 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "Render two Containers for the same root at x=0 and x=400 with children, as in the duplicate-root tests. After the x=400 renderer has published, commit a change only in the x=0 renderer that changes a child projection while leaving its root rect unchanged, such as adding a left border at a fixed border-box size. The root keeps its x=400 rect while children get x=0-based geometry. Even a keyboard refresh preserves the mismatched children because the x=400 renderer compares against its own prior writes and only checks that the registry has the keys.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts",
+    "src/react/focus/useGeometrySource.ts"
+   ],
+   "size": "design",
+   "cause": "root and child geometry use independent ownership checks",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "Scrolling inside a placed container republishes its descendants' rects but leaves the scrolled pane's own published rect at its old position",
+   "where": "src/react/focus/usePublishGeometry.ts:237 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Put a container Panel and a focusable leaf Panel inside a positioned overflow wrapper within a placed Zone, using the nested-scroll geometry fixture's DOM arrangement. Scroll the wrapper down 40px. The inner publisher applies the 40px displacement to its children, while the outer publisher still reports both Panels at their original slots. Directional navigation scores the leaf Panel 40px below its visible position.",
+   "size": "function",
+   "cause": "intervening scroll is applied only when composing the pane's descendants",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1571,
- "reviewAt": "c687904fc3513dfba9fa4944455c4529a3b35fc1",
+ "reviewAt": "e1de0e548cf3335f2e133675cbe63b23c24125e9",
  "fixMoves": [
   {
    "run": 4,
@@ -2260,6 +2509,13 @@
    "after": 14,
    "from": "c370d59e14403b0ddf57b42aaed003189a138cb1",
    "to": "c687904fc3513dfba9fa4944455c4529a3b35fc1",
+   "changed": true
+  },
+  {
+   "run": 152,
+   "after": 17,
+   "from": "c687904fc3513dfba9fa4944455c4529a3b35fc1",
+   "to": "e1de0e548cf3335f2e133675cbe63b23c24125e9",
    "changed": true
   }
  ],

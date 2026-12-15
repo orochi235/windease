@@ -100,6 +100,39 @@
    "at": "2026-12-14T23:11:59.988Z",
    "matcher": "claude-opus-5-5",
    "findings": 2
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.267014,
+   "minutes": 1.3639833333333333,
+   "at": "2026-12-15T01:44:33.694Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.29140489999999997,
+   "minutes": 2.005183333333333,
+   "at": "2026-12-15T01:46:36.871Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3341062,
+   "minutes": 2.29555,
+   "at": "2026-12-15T01:48:57.679Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -343,13 +376,18 @@
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
-    1
+    1,
+    10
    ],
    "sources": {
     "codex": [
-     1
+     1,
+     10
     ]
-   }
+   },
+   "fix": [
+    "src/react/stories/board-cards/pool.ts"
+   ]
   },
   {
    "id": "D11",
@@ -364,17 +402,22 @@
    "sightings": [
     1,
     3,
-    5
+    5,
+    10,
+    11
    ],
    "sources": {
     "codex": [
      1,
      3,
-     5
+     5,
+     10,
+     11
     ]
    },
    "fix": [
-    "src/react/stories/ExoticBoard.stories.tsx"
+    "src/react/stories/ExoticBoard.stories.tsx",
+    "src/react/stories/board-cards/expansions.ts"
    ]
   },
   {
@@ -542,6 +585,139 @@
      8
     ]
    }
+  },
+  {
+   "id": "D19",
+   "claim": "Sorting the exported mana list changes the seeded card pool, so the deal depends on the order of an exported array",
+   "where": "src/react/stories/board-cards/pool.ts:94 (cardPool)",
+   "severity": "low",
+   "scenario": "Capture cardPool(30), sort the exported MANA_TYPES in place to render a mana legend alphabetically, then call cardPool(30) again → the same seed selects the same indices from a different order, changing card faces and the mana that lands produce. Display ordering should have no effect on the pool generated for a given seed.",
+   "fix": [
+    "src/react/stories/board-cards/card.ts"
+   ],
+   "size": "line",
+   "cause": "seeded generation reads mutable exported array",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "A card with the same name in a theme can be printed with incompatible identities",
+   "where": "src/react/stories/board-cards/pool.ts:95 (cardPool)",
+   "severity": "low",
+   "scenario": "The default pool deals 42 Dad Jokes slots from 18 names. A name is picked with replacement, independently of kind, cost, subtype, and rules text, so repeated names in Mature Audiences can denote different cards with no version marker. A player who draws another copy of a name they recognize cannot tell from its name and set whether it plays the same way.",
+   "size": "design",
+   "cause": "card identity and properties generated independently per copy",
+   "confidence": "likely",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "A Core Aura's type line names a different playable kind",
+   "where": "src/react/stories/board-cards/generators.ts:147 (typeLineFor)",
+   "severity": "low",
+   "scenario": "A player inspecting a Core aura sees “Enchantment — Aura”, while a themed aura starts with “Aura”. In the duel board, an enchantment can be dropped into the field and an aura must target a unit regardless of its set. The first label identifies the card as two kinds with different drop rules, while both print paths should identify Aura as the playable kind.",
+   "size": "line",
+   "cause": "separate kind labels for themed and Core print paths",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11
+    ]
+   },
+   "fix": [
+    "src/react/stories/board-cards/generators.ts"
+   ]
+  },
+  {
+   "id": "D22",
+   "claim": "Nonland kind rolls hand spells the whole probability of the twelve-miss fallback, skewing the mix of nonland kinds",
+   "where": "src/react/stories/board-cards/generators.ts:92 (kindOfNonLand)",
+   "severity": "low",
+   "scenario": "Card generation uses this selector for every nonland slot. A sequence of twelve land rolls produces a spell regardless of the remaining weights. Renormalizing the nonland weights should assign spells 6/68 of the nonland draws and leave no outcome tied to how many land rolls preceded it.",
+   "fix": [
+    "src/react/stories/board-cards/generators.ts"
+   ],
+   "size": "function",
+   "cause": "capped rejection sampling with a fixed spell fallback",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Themed cards print cost adjustments that the board never applies",
+   "where": "src/react/stories/board-cards/themes/people.ts:130 (DIVORCE)",
+   "severity": "low",
+   "scenario": "The default pool's The House, Briefly (`c5`) shows a cost of three and says it costs two more for each year of control. The Dating, Dad Jokes, Damp and Departures banks also print cost discounts. The board checks and spends the fixed number in `meta.cost` in every case, even when the stated discount condition applies, such as playing a Departures card after eleven. The printed rules should describe the cost the demo actually charges.",
+   "fix": [
+    "src/react/stories/board-cards/themes/things.ts"
+   ],
+   "size": "line",
+   "cause": "generated rules claim adjustments to a fixed cost",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "A Core aura line grants mana production to a unit that cannot produce mana",
+   "where": "src/react/stories/board-cards/words.ts:270 (AURA_LINES)",
+   "severity": "low",
+   "scenario": "Draw a Core aura that says `Attached unit taps for one of any type, badly.`, attach it and turn the host. The unit turns but the mana total never changes because the turn handler credits only lands in the player's land row. The clear-morning enchantment in the same file similarly advertises an extra land credit while the handler always adds one. The rules face should match what turning the card does in the demo.",
+   "fix": [
+    "src/react/stories/board-cards/words.ts"
+   ],
+   "size": "line",
+   "cause": "rules copy promises mana changes outside the turn handler",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -585,5 +761,35 @@
   "after": 3,
   "lines": 1246
  },
- "lines": 1091
+ "lines": 1091,
+ "reviewAt": "5e72ad37e4cf1b219663ec69b11405d0dfca8118",
+ "fixMoves": [
+  {
+   "run": 152,
+   "after": 8,
+   "from": "77edb81fc61138432414a376b43f93d82123aabf",
+   "to": "e1de0e548cf3335f2e133675cbe63b23c24125e9",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D13",
+   "run": null,
+   "verdict": "fixed",
+   "after": 8,
+   "from": "e1de0e548cf3335f2e133675cbe63b23c24125e9",
+   "to": "5e72ad37e4cf1b219663ec69b11405d0dfca8118",
+   "changed": false
+  },
+  {
+   "id": "D11",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 11,
+   "from": "5e72ad37e4cf1b219663ec69b11405d0dfca8118",
+   "to": "5e72ad37e4cf1b219663ec69b11405d0dfca8118",
+   "changed": false
+  }
+ ]
 }
