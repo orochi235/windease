@@ -10,16 +10,15 @@ function id(s: string): NodeId {
   return asNodeId(s);
 }
 
-/** Two root zones side by side, each with a top and a bottom pane. The right
- *  column is staggered so `rBottom` is the farther of the two by raw distance
- *  from `lBottom` — only the cross-axis penalty makes it the straight-ahead win. */
+/** Two staggered root zones. From `lBottom`, `rTop` is closer by straight-line
+ *  distance but scores 400 with drift, while `rBottom` scores 390. */
 function twoRoots(): { store: Store; geometry: GeometrySource } {
   const store = new Store();
   const layout: Record<string, [string, string, number, number]> = {
     lTop: ['zLeft', 'lTop', 0, 0],
     lBottom: ['zLeft', 'lBottom', 0, 200],
     rTop: ['zRight', 'rTop', 300, 0],
-    rBottom: ['zRight', 'rBottom', 400, 200],
+    rBottom: ['zRight', 'rBottom', 390, 200],
   };
 
   for (const zid of ['zLeft', 'zRight']) {
