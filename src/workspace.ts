@@ -155,6 +155,15 @@ function hiddenEndpoint(
   return beforeHidden ? seam.before : seam.after;
 }
 
+function revealAnchor(
+  input: WorkspaceInput,
+  seam: WorkspaceSeam,
+  hiddenId: NodeId,
+): Rect | undefined {
+  const anchor = input.rects.get(hiddenId === seam.before ? seam.after : seam.before);
+  return anchor && anchor.w > 0 && anchor.h > 0 ? anchor : undefined;
+}
+
 /** @internal Revalidate the reveal against the current seam group and live roots. */
 export function canCommitWorkspaceReveal(
   input: WorkspaceInput,
@@ -174,6 +183,7 @@ export function canCommitWorkspaceReveal(
     seam !== undefined &&
     zoomedOf(input, read) === undefined &&
     hiddenEndpoint(input, read, seam) === revealId &&
+    revealAnchor(input, seam, revealId) !== undefined &&
     !resizeLocked(read, seam, input, 'reveal', (id) => input.store.isLocked(id, 'resize'))
   );
 }
@@ -367,7 +377,7 @@ function revealAffordance(
   const hiddenId = hiddenEndpoint(input, read, seam);
   if (hiddenId === undefined) return undefined;
   const beforeHidden = hiddenId === seam.before;
-  const v = input.rects.get(beforeHidden ? seam.after : seam.before);
+  const v = revealAnchor(input, seam, hiddenId);
   if (!v) return undefined;
   const x = seam.axis === 'x';
   const thickness = input.seamSize ?? SEAM_SIZE;
