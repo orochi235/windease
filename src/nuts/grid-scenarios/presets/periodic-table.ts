@@ -51,11 +51,11 @@ function periodicTable(): Halves {
         id: 'main-table',
         kind: 'group',
         strategy: 'grid',
-        config: { cols: 18, gap: 2 },
+        config: { cols: 18, gap: 2, reorder: true, drop: { cell: true } },
         children: [
           ...elementsAt(MAIN_RUNS),
-          at({ id: 'lanthanides-ref' }, 2, 5),
-          at({ id: 'actinides-ref' }, 2, 6),
+          at({ id: 'lanthanides-ref', lock: { move: true } }, 2, 5),
+          at({ id: 'actinides-ref', lock: { move: true } }, 2, 6),
         ],
       },
       {

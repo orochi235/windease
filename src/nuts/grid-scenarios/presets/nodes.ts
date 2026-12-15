@@ -26,3 +26,11 @@ export const APP: NonNullable<PresetNode['item']> = { kind: 'app' };
 
 export const icons = (prefix: string, n: number, names: readonly string[] = []): PresetNode[] =>
   Array.from({ length: n }, (_, i) => tile(`${prefix}-${i + 1}`, 1, 1, names[i] ?? `App ${i + 1}`));
+
+/** Give each icon a color once, so the color follows the app when it moves. */
+export function iconColors(nodes: PresetNode[], classes: readonly string[]): PresetNode[] {
+  return nodes.map((node, i) => ({
+    ...node,
+    meta: { ...node.meta, className: classes[i % classes.length] },
+  }));
+}

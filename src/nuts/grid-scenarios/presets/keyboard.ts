@@ -1,9 +1,14 @@
 import { type Preset, styled, titles } from '../../preset.js';
 import type { Halves } from './nodes.js';
 
-/** One key: its id, its width in quarter units (1u = 4 cells), and its legend. */
-type Key = readonly [id: string, quarters: number, legend: string];
-const key = (id: string, quarters = 4, legend = id): Key => [id, quarters, legend];
+/** One key with its id, quarter units (1u = 4 cells), printed legend and optional title. */
+type Key = readonly [id: string, quarters: number, legend: string, title?: string];
+const key = (id: string, quarters = 4, legend = id, title = legend): Key => [
+  id,
+  quarters,
+  legend,
+  title,
+];
 const letterKeys = (s: string) => [...s].map((c) => key(c, 4, c.toUpperCase()));
 
 const ANSI_60_ROWS: Key[][] = [
@@ -29,22 +34,22 @@ const ANSI_60_ROWS: Key[][] = [
     key('enter', 9, 'Enter'),
   ],
   [
-    key('lshift', 9, 'Shift'),
+    key('lshift', 9, 'Shift', 'Left Shift'),
     ...letterKeys('zxcvbnm'),
     key('comma', 4, ','),
     key('period', 4, '.'),
     key('slash', 4, '/'),
-    key('rshift', 11, 'Shift'),
+    key('rshift', 11, 'Shift', 'Right Shift'),
   ],
   [
-    key('lctrl', 5, 'Ctrl'),
-    key('lwin', 5, 'Win'),
-    key('lalt', 5, 'Alt'),
-    key('space', 25, ''),
-    key('ralt', 5, 'Alt'),
-    key('rwin', 5, 'Win'),
+    key('lctrl', 5, 'Ctrl', 'Left Control'),
+    key('lwin', 5, 'Win', 'Left Windows'),
+    key('lalt', 5, 'Alt', 'Left Alt'),
+    key('space', 25, '', 'Space'),
+    key('ralt', 5, 'Alt', 'Right Alt'),
+    key('rwin', 5, 'Win', 'Right Windows'),
     key('menu', 5, 'Menu'),
-    key('rctrl', 5, 'Ctrl'),
+    key('rctrl', 5, 'Ctrl', 'Right Control'),
   ],
 ];
 
@@ -62,11 +67,13 @@ const keyboard = (id: string, cols: number, quartersPerCell: number, title: stri
   },
   data: {
     nodes: {
-      ...titles({
-        [id]: title,
-        ...Object.fromEntries(ANSI_60_ROWS.flat().map(([k, , legend]) => [`key-${k}`, legend])),
-      }),
-      'key-space': { meta: { title: 'Space', legend: '' } },
+      ...titles({ [id]: title }),
+      ...Object.fromEntries(
+        ANSI_60_ROWS.flat().map(([k, , legend, name = legend]) => [
+          `key-${k}`,
+          { meta: { title: name, legend } },
+        ]),
+      ),
     },
   },
 });

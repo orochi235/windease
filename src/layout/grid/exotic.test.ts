@@ -57,6 +57,7 @@ interface Cfg {
   cell?: { w?: number; h?: number };
   overflowMode?: 'scroll' | 'unplaced' | 'squeeze';
   justify?: 'start' | 'center' | 'end' | 'between' | 'evenly';
+  align?: Cfg['justify'];
   tracks?: { cols?: Track[]; rows?: Track[] };
 }
 
@@ -156,6 +157,12 @@ function cellsOf(s: Scenario, result: LayoutResult<string>) {
   const cellW = cfg.cell?.w ?? Math.max((usableW - gap * (cols - 1)) / cols, floor('w'));
   const cellH =
     cfg.cell?.h ?? Math.max((s.container.h - 2 * pad - gap * (rows - 1)) / rows, floor('h'));
+  const rowSpread = spread(
+    cfg.align,
+    s.container.h - 2 * pad - (rows * cellH + (rows - 1) * gap),
+    rows,
+  );
+  const rowStride = cellH + gap + rowSpread.extra;
   const whole = (v: number) => Math.abs(v - Math.round(v)) < 1e-6;
   // The occupied column count `justify` spread over is not in the result, so
   // try each and keep the one the rects agree with.
@@ -171,10 +178,10 @@ function cellsOf(s: Scenario, result: LayoutResult<string>) {
     let reach = 0;
     for (const [id, r] of result.placements) {
       const col = (r.x - pad - offset) / colStride;
-      const row = (r.y - pad) / (cellH + gap);
+      const row = (r.y - pad - rowSpread.offset) / rowStride;
       const cs = (r.w + gap + extra) / colStride;
-      const rs = (r.h + gap) / (cellH + gap);
-      if (colStride <= 0 || cellH + gap <= 0) continue;
+      const rs = (r.h + gap + rowSpread.extra) / rowStride;
+      if (colStride <= 0 || rowStride <= 0) continue;
       if (![col, row, cs, rs].every(whole)) off.push(`${id} at ${col},${row} ${cs}x${rs}`);
       reach = Math.max(reach, Math.round(col) + Math.round(cs));
       out.set(id, {

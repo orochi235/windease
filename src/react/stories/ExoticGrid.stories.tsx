@@ -4,6 +4,7 @@ import type { Story } from '@ladle/react';
 import { type ReactNode, useMemo, useRef } from 'react';
 import { asNodeId, gridStrategy, type Node, type NodeId, nodeToLayoutItem } from '../../index.js';
 import { GRID_STRATEGIES, PRESETS } from '../../nuts/grid-scenarios/index.js';
+import { pixelPageOrder } from '../../nuts/grid-scenarios/presets/pixel.js';
 import { type Preset, presetNodes, presetToStore } from '../../nuts/preset.js';
 import {
   type ChromeHandler,
@@ -16,6 +17,7 @@ import {
   useChildren,
   useDragState,
   useNode,
+  useStore,
 } from '../index.js';
 import '../styles.css';
 import './exotic-grid.css';
@@ -66,6 +68,8 @@ function columnDropIntent({ rects, point, visibleIndex }: DropIntentContext) {
 
 function GroupFrame({ node }: { node: Node }) {
   const className = useVerdictClass(node.id, withMetaClass('xg-group xg-frame', node));
+  const store = useStore();
+  const onChildOrderChange = useMemo(() => pixelPageOrder(store), [store]);
   return (
     <section className={className} data-testid={`frame-${node.id}`}>
       <header className="xg-group__title">{titleOf(node)}</header>
@@ -74,6 +78,7 @@ function GroupFrame({ node }: { node: Node }) {
           parentId={node.id}
           chrome={chrome}
           affordances
+          {...(node.meta?.fixedPixelIconSlots === true ? { onChildOrderChange } : {})}
           {...(node.id === 'ios-dock' || node.id === 'mac-dock'
             ? { dropIntent: dockDropIntent }
             : {})}

@@ -1,8 +1,9 @@
 import { type Preset, styled, titles } from '../../preset.js';
-import { APP, icons } from './nodes.js';
+import { APP, iconColors, icons } from './nodes.js';
 
 /** An iPhone app icon, in points, which are the viewport's CSS pixels. */
 const IOS_ICON = 60;
+const ICON_COLORS = ['ios-silver', 'ios-green', 'ios-blue'];
 
 const IOS_CSS = `
 & { background: linear-gradient(160deg, #f6a6b2, #b39ddb 45%, #6fb7e8); border-radius: 0; }
@@ -23,8 +24,8 @@ const IOS_CSS = `
   border-radius: 14px;
   background: linear-gradient(#fdfdfd, #d9dde3);
 }
-[data-node]:nth-child(3n + 2) > .xg-tile::before { background: linear-gradient(#5fe07a, #1fb141); }
-[data-node]:nth-child(3n) > .xg-tile::before { background: linear-gradient(#5ac8fa, #0a7aff); }
+.xg-tile.ios-green::before { background: linear-gradient(#5fe07a, #1fb141); }
+.xg-tile.ios-blue::before { background: linear-gradient(#5ac8fa, #0a7aff); }
 .ios-dockbar { border-radius: 30px; background: rgb(255 255 255 / 30%); backdrop-filter: blur(20px); }
 .ios-dockbar .xg-tile__title { display: none; }
 `;
@@ -82,17 +83,23 @@ export const IOS_PRESETS: Preset[] = [
       data: {
         nodes: titles({ 'ios-page': 'Home Screen', 'ios-dock': 'Dock' }),
         children: {
-          'ios-page': icons('ios-app', 8, [
-            'Mail',
-            'Notes',
-            'Maps',
-            'Photos',
-            'Clock',
-            'Weather',
-            'Music',
-            'Podcasts',
-          ]),
-          'ios-dock': icons('ios-dock-app', 3, ['Phone', 'Safari', 'Messages']),
+          'ios-page': iconColors(
+            icons('ios-app', 8, [
+              'Mail',
+              'Notes',
+              'Maps',
+              'Photos',
+              'Clock',
+              'Weather',
+              'Music',
+              'Podcasts',
+            ]),
+            ICON_COLORS,
+          ),
+          'ios-dock': iconColors(
+            icons('ios-dock-app', 3, ['Phone', 'Safari', 'Messages']),
+            ICON_COLORS,
+          ),
         },
       },
     },

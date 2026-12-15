@@ -46,8 +46,8 @@ export function gridContainerIds(preset: Preset): string[] {
 }
 
 /** Each placed grid container of every preset at the size its parent gives it. */
-export function presetGridScenarios(): Scenario[] {
-  return PRESETS.flatMap((preset) => {
+export function presetGridScenarios(presets: readonly Preset[] = PRESETS): Scenario[] {
+  return presets.flatMap((preset) => {
     const grids = new Set(gridContainerIds(preset));
     const store = presetToStore(preset);
     const { passes } = layoutTree(store, preset.mechanics.id, preset.viewport, GRID_STRATEGIES);
@@ -57,16 +57,20 @@ export function presetGridScenarios(): Scenario[] {
         const scenario = presetScenario(preset, id, { w: box.w, h: box.h });
         if (store.getNode(asNodeId(id))?.container?.strategyId !== 'page-grid') return scenario;
         const saved = scenario.state as PageState<unknown> | undefined;
-        const page = GRID_STRATEGIES['page-grid']!.layout({
-          ...scenario,
-          state: { page: 0, inner: saved?.inner },
-        });
+        const page = GRID_STRATEGIES['page-grid']!.layout({ ...scenario, state: saved });
+        // Page channels include members the inner grid could not place.
+        let lastPage = 0;
+        for (const entry of page.channels?.values() ?? []) {
+          lastPage = Math.max(lastPage, entry.page ?? 0);
+        }
+        const savedPage = saved?.page ?? 0;
+        const shown = Number.isInteger(savedPage) ? Math.max(0, Math.min(lastPage, savedPage)) : 0;
         const { state: _state, ...base } = scenario;
         return {
           ...base,
           container: areaOf(scenario.container, scenario.options).size,
           options: innerOptions(scenario.options),
-          items: scenario.items.filter(({ id }) => page.placements.has(id)),
+          items: scenario.items.filter(({ id }) => page.channels?.get(id)?.page === shown),
           ...(saved?.inner === undefined ? {} : { state: saved.inner }),
         };
       });
