@@ -39,7 +39,8 @@ import { ResizeGestureContext } from './resize-gesture.js';
 
 type Register = (id: NodeId, el: HTMLElement | null) => void;
 type ZoomFrame = { id: NodeId; x: number; y: number; w: number; h: number };
-type MeasuredRoot = Rect & { scaleX: number; scaleY: number };
+type Box = Omit<Rect, 'z'>;
+type MeasuredRoot = Rect & { scaleX: number; scaleY: number; clip: Box };
 
 const RegisterContext = createContext<Register | null>(null);
 const LayoutContext = createContext<{
@@ -161,6 +162,18 @@ export interface WorkspaceProps {
   children?: ReactNode;
 }
 
+function clipBox<T extends Box>(box: T, bounds: Box, clipX = true, clipY = true): T {
+  const x = clipX ? Math.max(bounds.x, box.x) : box.x;
+  const y = clipY ? Math.max(bounds.y, box.y) : box.y;
+  return {
+    ...box,
+    x,
+    y,
+    w: clipX ? Math.max(0, Math.min(box.x + box.w, bounds.x + bounds.w) - x) : box.w,
+    h: clipY ? Math.max(0, Math.min(box.y + box.h, bounds.y + bounds.h) - y) : box.h,
+  };
+}
+
 /** Each root's box relative to the workspace's padding box, in its own pixels. */
 function measure(
   wrapper: HTMLElement,
@@ -176,7 +189,7 @@ function measure(
   };
   const parents = new Map<
     HTMLElement,
-    { content: Omit<Rect, 'z'>; padding: Omit<Rect, 'z'>; clipX: boolean; clipY: boolean }
+    { content: Box; padding: Box; clipX: boolean; clipY: boolean }
   >();
   const contentOf = (parent: HTMLElement) => {
     const cached = parents.get(parent);
@@ -225,37 +238,30 @@ function measure(
     parents.set(parent, bounds);
     return bounds;
   };
+  const budget = contentOf(wrapper).content;
   const out = new Map<NodeId, MeasuredRoot>();
   for (const [id, el] of els) {
     const r = el.getBoundingClientRect();
     // A root out of view has no box; a seam must not be drawn against one.
     if (r.width === 0 && r.height === 0) continue;
-    let rect = mapRect(r);
+    const rect = clipBox(mapRect(r), budget);
     // Compare the uncut border boxes at CSS precision. Rounded offsets make
     // the same unscaled pane report different scales during a subpixel drag.
     const scale = elementScale(el);
     const scaleX = relativeScale(scale.x, workspaceScale.x);
     const scaleY = relativeScale(scale.y, workspaceScale.y);
-    const directParent = el.parentElement;
-    for (let parent = directParent; parent; parent = parent.parentElement) {
+    // Overflow frames constrain the handle, while the full pane extent within
+    // the workspace still determines the resize budget and starting size.
+    let clip = budget;
+    for (
+      let parent = el.parentElement;
+      parent && parent !== wrapper;
+      parent = parent.parentElement
+    ) {
       const bounds = contentOf(parent);
-      const direct = parent === directParent;
-      // A directly hosted root also uses the workspace's content box as its budget.
-      const budget = direct && parent === wrapper;
-      const frame = budget ? bounds.content : bounds.padding;
-      const clipX = bounds.clipX || budget;
-      const clipY = bounds.clipY || budget;
-      const x = clipX ? Math.min(frame.x + frame.w, Math.max(frame.x, rect.x)) : rect.x;
-      const y = clipY ? Math.min(frame.y + frame.h, Math.max(frame.y, rect.y)) : rect.y;
-      rect = {
-        x,
-        y,
-        w: clipX ? Math.max(0, Math.min(rect.x + rect.w, frame.x + frame.w) - x) : rect.w,
-        h: clipY ? Math.max(0, Math.min(rect.y + rect.h, frame.y + frame.h) - y) : rect.h,
-      };
-      if (parent === wrapper) break;
+      clip = clipBox(clip, bounds.padding, bounds.clipX, bounds.clipY);
     }
-    out.set(id, { ...rect, z: 0, scaleX, scaleY });
+    out.set(id, { ...rect, z: 0, scaleX, scaleY, clip });
   }
   return out;
 }
@@ -274,11 +280,33 @@ function sameRects(
       o.w !== r.w ||
       o.h !== r.h ||
       o.scaleX !== r.scaleX ||
-      o.scaleY !== r.scaleY
+      o.scaleY !== r.scaleY ||
+      o.clip.x !== r.clip.x ||
+      o.clip.y !== r.clip.y ||
+      o.clip.w !== r.clip.w ||
+      o.clip.h !== r.clip.h
     )
       return false;
   }
   return true;
+}
+
+function affordanceClip(
+  affordance: WorkspaceLayout['affordances'][number],
+  rects: ReadonlyMap<NodeId, MeasuredRoot>,
+): Box | undefined {
+  if (affordance.reveal) {
+    const seam = affordance.meta as WorkspaceSeam | undefined;
+    if (!seam) return undefined;
+    const anchor = affordance.reveal.id === seam.before ? seam.after : seam.before;
+    return rects.get(anchor)?.clip;
+  }
+  let clip: Box | undefined;
+  for (const id of affordance.affects ?? []) {
+    const bounds = rects.get(id as NodeId)?.clip;
+    if (bounds) clip = clip ? clipBox(clip, bounds) : bounds;
+  }
+  return clip;
 }
 
 /** Everything `arrangeWorkspace` reads off the store for `ids`, as a string a
@@ -381,6 +409,19 @@ export function Workspace({
     () => arrangeWorkspace(input),
     [store, roots, seams, rects, zoom, seamSize, buryThreshold, key],
   );
+  const visibleAffordances = useMemo(
+    () =>
+      layout.affordances.flatMap((affordance) => {
+        const clip = affordanceClip(affordance, rects);
+        const rect = clip ? clipBox(affordance.rect, clip) : affordance.rect;
+        return rect.w > 0 && rect.h > 0 ? [{ ...affordance, rect }] : [];
+      }),
+    [layout.affordances, rects],
+  );
+  const clipHitArea = (affordance: WorkspaceLayout['affordances'][number], hit: Rect): Rect => {
+    const clip = affordanceClip(affordance, rects);
+    return clip ? clipBox(hit, clip) : hit;
+  };
   const zoomId = [...layout.roots].find(([, root]) => root.state === 'zoomed')?.[0];
   const zoomed = zoomId !== undefined;
   const remeasure = useCallback(() => {
@@ -511,7 +552,8 @@ export function Workspace({
             {children}
             <AffordanceLayer
               render={affordances}
-              affordances={layout.affordances}
+              affordances={visibleAffordances}
+              clipHitArea={clipHitArea}
               dispatch={dispatch}
               store={store}
               hitPad={affordanceHitPad}

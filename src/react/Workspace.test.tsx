@@ -241,16 +241,16 @@ describe('<Workspace>', () => {
   });
 
   it.each([
-    { overflowX: 'visible', width: '200', position: '198px' },
-    { overflowX: 'hidden', width: '160', position: '178px' },
+    { overflowX: 'visible', shown: true },
+    { overflowX: 'hidden', shown: false },
   ] as const)(
-    'measures a nested workspace root with overflow-x: $overflowX',
-    ({ overflowX, width, position }) => {
+    'keeps the seam at the real boundary with overflow-x: $overflowX',
+    ({ overflowX, shown }) => {
       const store = build();
       stubRects({ ...FRAME, w: 160 });
-      const { getByRole } = render(
+      const { queryByRole } = render(
         <Provider store={store}>
-          <Workspace seams={SEAMS}>
+          <Workspace seams={SEAMS} affordanceHitPad={0}>
             <div className="nested-frame" style={{ overflowX }}>
               <WorkspaceRoot id={SIDE} />
             </div>
@@ -258,8 +258,13 @@ describe('<Workspace>', () => {
           </Workspace>
         </Provider>,
       );
-      expect(getByRole('separator').getAttribute('aria-valuenow')).toBe(width);
-      expect(getByRole('separator').style.left).toBe(position);
+      const seam = queryByRole('separator');
+      if (shown) {
+        expect(seam?.getAttribute('aria-valuenow')).toBe('200');
+        expect(seam?.style.left).toBe('202px');
+      } else {
+        expect(seam).toBeNull();
+      }
     },
   );
 
@@ -299,7 +304,7 @@ describe('<Workspace>', () => {
       {
         ...BOXES,
         side: { x: 30, y: 20, w: 220, h: 400 },
-        main: { x: 270, y: 20, w: 540, h: 400 },
+        main: { x: 250, y: 20, w: 540, h: 400 },
       },
     );
     const { getByRole } = render(
@@ -307,7 +312,7 @@ describe('<Workspace>', () => {
         <Workspace seams={SEAMS} affordanceHitPad={0}>
           <div
             className="nested-frame"
-            style={{ width: 200, paddingInline: 20, overflow: 'hidden' }}
+            style={{ width: 200, paddingInline: 20, overflowX: 'hidden' }}
           >
             <WorkspaceRoot id={SIDE} />
           </div>
@@ -316,7 +321,8 @@ describe('<Workspace>', () => {
       </Provider>,
     );
     const seam = getByRole('separator');
-    expect(seam.style.left).toBe('248px');
+    expect(seam.style.left).toBe('238px');
+    expect(seam.style.width).toBe('2px');
     expect(seam.getAttribute('aria-valuenow')).toBe('220');
   });
 
@@ -327,7 +333,7 @@ describe('<Workspace>', () => {
       {
         ...BOXES,
         side: { x: 30, y: 20, w: 220, h: 400 },
-        main: { x: 270, y: 20, w: 540, h: 400 },
+        main: { x: 234, y: 20, w: 540, h: 400 },
       },
     );
     for (const [prop, value] of [
@@ -359,8 +365,43 @@ describe('<Workspace>', () => {
       </Provider>,
     );
     const seam = getByRole('separator');
-    expect(seam.style.left).toBe('244px');
-    expect(seam.getAttribute('aria-valuenow')).toBe('212');
+    expect(seam.style.left).toBe('230px');
+    expect(seam.style.width).toBe('2px');
+    expect(seam.getAttribute('aria-valuenow')).toBe('220');
+  });
+
+  it('resizes from the full pane width after an overflow frame scrolls', () => {
+    const store = build();
+    stubRects(
+      { x: 110, y: 20, w: 500, h: 400 },
+      {
+        side: { x: 110, y: 20, w: 240, h: 400 },
+        main: { x: 350, y: 20, w: 420, h: 400 },
+      },
+      (el, box) =>
+        el.dataset.workspaceRoot ? { ...box, x: box.x - (el.parentElement?.scrollLeft ?? 0) } : box,
+    );
+    const { container, getByRole, getByTestId } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <div className="nested-frame" data-testid="scroller" style={{ overflowX: 'auto' }}>
+            <WorkspaceRoot id={SIDE} />
+            <WorkspaceRoot id={MAIN} />
+          </div>
+        </Workspace>
+      </Provider>,
+    );
+    const scroller = getByTestId('scroller');
+    scroller.scrollLeft = 80;
+    fireEvent.scroll(scroller);
+    const seam = getByRole('separator');
+    expect(seam.getAttribute('aria-valuenow')).toBe('240');
+    fireEvent.pointerDown(seam, { pointerId: 1, clientX: 270, clientY: 30 });
+    fireEvent.pointerMove(seam, { pointerId: 1, clientX: 278, clientY: 30 });
+    fireEvent.pointerUp(seam, { pointerId: 1, clientX: 278, clientY: 30 });
+    act(() => store.flushNow());
+    expect(store.getNode(SIDE)?.hints?.size).toEqual({ w: 248 });
+    expect(rootEl(container, SIDE).style.width).toBe('248px');
   });
 
   it('draws no seam at a root clipped by a zero-width overflow frame', () => {

@@ -87,6 +87,7 @@ export interface AffordanceLayerProps {
   permitsBuryCommit?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
   permitsReveal?: (affordance: Affordance) => boolean;
   gestureIdentity?: (affordance: Affordance) => string;
+  clipHitArea?: (affordance: Affordance, hit: Rect) => Rect;
   /** The container's scroll in layout pixels (see `toLayoutScroll`), which a
    *  sticky seam is held against. */
   scroll?: { x: number; y: number };
@@ -166,6 +167,7 @@ export function AffordanceLayer({
   permitsBuryCommit,
   permitsReveal,
   gestureIdentity,
+  clipHitArea: clipHostHitArea,
   scroll = NO_SCROLL,
   viewport,
   placements,
@@ -331,6 +333,10 @@ export function AffordanceLayer({
               (area, band) => clipFrozenHit(area, shown, 'y', band),
               clipFrozen?.(hit) ?? hit,
             );
+        }
+        if (clipHostHitArea) {
+          const previousClip = clipHitArea;
+          clipHitArea = (hit) => clipHostHitArea(aff, previousClip?.(hit) ?? hit);
         }
         const onBuryArmChange = (victim: NodeId | null) => reportArm(aff.id, victim);
         const childId = aff.childId;
