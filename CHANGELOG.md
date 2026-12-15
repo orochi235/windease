@@ -231,6 +231,12 @@ section below.
 - Pointer release handles stopped events, canceled gestures preserve redo
   when permission was already revoked, and a history equality callback can
   start a transaction before the pending snapshot is written.
+- Wrappers preserve pinned sibling order and the slot between unpinned
+  siblings. Strict splits preserve the target’s measured width and transfer
+  an implicitly selected tab to its replacement.
+- Wrapping a floating pane leaves a newly installed strategy’s state alone.
+- Immediate turn retargets win over ticks fired by transaction observers.
+  Nested ticks can advance other turns without reentering an easing callback.
 - Split docks size a new tab wrapper from the pane's restored docked hints.
 - Floating and docking recheck current container state and use measured items
   when seeding placement. Docking carries a newer explicit resize with the pane.

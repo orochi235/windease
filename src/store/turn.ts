@@ -13,6 +13,8 @@ export interface PendingTurn {
   elapsed: number;
 }
 
+const busyTurns = new WeakSet<PendingTurn>();
+
 /** Starts and ends at rest, which is what a card turning on a table does. */
 const easeInOutCubic: Ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
@@ -24,8 +26,18 @@ export function turnTo(c: StoreCore, id: NodeId, deg: number, opts: TurnOptions 
   const ms = Number.isFinite(opts.ms) && (opts.ms ?? 0) > 0 ? (opts.ms as number) : 0;
   const existing = c.turning.get(id);
   if (ms === 0) {
-    if (existing) commitTurn(c, id, existing, deg);
-    else if (node.hints?.turn !== deg) {
+    if (existing) {
+      // A transaction observer may tick before this retarget commits. Keep
+      // the earlier history baseline without letting that tick finish it.
+      const immediate = { ...existing };
+      c.turning.set(id, immediate);
+      busyTurns.add(immediate);
+      try {
+        commitTurn(c, id, immediate, deg);
+      } finally {
+        busyTurns.delete(immediate);
+      }
+    } else if (node.hints?.turn !== deg) {
       c.store.transact(() => {
         const live = c.nodes.get(id);
         if (
@@ -66,7 +78,7 @@ export function tick(c: StoreCore, now: number): boolean {
   const generation = ++c.turnTickGeneration;
   for (const [id, t] of [...c.turning]) {
     if (generation !== c.turnTickGeneration) break;
-    if (c.turning.get(id) !== t) continue;
+    if (c.turning.get(id) !== t || busyTurns.has(t)) continue;
     // The first tick establishes the epoch, so a turn registered between
     // frames still gets its whole duration.
     if (t.lastTick !== undefined) t.elapsed += Math.max(0, now - t.lastTick);
@@ -79,19 +91,31 @@ export function tick(c: StoreCore, now: number): boolean {
     if (elapsed === 0) continue;
     let angle: number;
     try {
-      angle = t.from + (t.to - t.from) * t.ease(elapsed / t.ms);
+      angle = easedAngle(t, elapsed);
     } catch (error) {
+      const failedGeneration = c.turnTickGeneration;
       trace('store', `turn: ${id} stopped because its easing callback threw`, error);
-      if (generation === c.turnTickGeneration && c.turning.get(id) === t) {
-        commitTurn(c, id, t, c.nodes.get(id)?.hints?.turn, generation);
+      if (failedGeneration === c.turnTickGeneration && c.turning.get(id) === t) {
+        commitTurn(c, id, t, c.nodes.get(id)?.hints?.turn, failedGeneration);
       }
       continue;
     }
-    if (generation !== c.turnTickGeneration || c.turning.get(id) !== t) continue;
+    // A nested tick skipped this callback's turn. Its sample can still land
+    // unless the callback replaced the turn or wrote its angle directly.
+    if (c.turning.get(id) !== t) continue;
     if (angle === 0 && t.from === 0 && c.nodes.get(id)?.hints?.turn === undefined) continue;
     if (setTurnAngle(c, id, angle)) publishTurnFrame(c, id);
   }
   return c.turning.size > 0;
+}
+
+function easedAngle(turn: PendingTurn, elapsed: number): number {
+  busyTurns.add(turn);
+  try {
+    return turn.from + (turn.to - turn.from) * turn.ease(elapsed / turn.ms);
+  } finally {
+    busyTurns.delete(turn);
+  }
 }
 
 function setTurnAngle(c: StoreCore, id: NodeId, angle: number): boolean {

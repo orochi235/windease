@@ -9,6 +9,56 @@ import { Store } from './store/index.js';
 import { floatNode } from './tear.js';
 
 describe('replacing a floating slot with a wrapper', () => {
+  it.each([
+    ['split', false],
+    ['split', true],
+    ['stack', false],
+    ['stack', true],
+  ] as const)(
+    'discards prepared %s float state after a strategy change (returns: %s)',
+    (kind, again) => {
+      const store = new Store();
+      const root = asNodeId('root');
+      const source = asNodeId('source');
+      const target = asNodeId('target');
+      const wrapper = asNodeId('wrapper');
+      store.registerNode(createNode({ id: root, container: { strategyId: 'floats', config: {} } }));
+      store.registerNode(createNode({ id: source, parentId: root }));
+      store.registerNode(
+        createNode({
+          id: target,
+          parentId: root,
+          placement: { floating: true },
+          hints: { preferredSize: { w: 120, h: 80 } },
+        }),
+      );
+      store.showNode(source);
+      store.showNode(target);
+      const host = new ContainerHost(
+        store,
+        root,
+        new Map([['floats', floatingStrategy(gridStrategy) as never]]),
+      );
+      host.setViewport({ w: 600, h: 500 });
+      expect(host.layout().placements.has(target)).toBe(true);
+      expect(store.getContainerState(root)).toBeUndefined();
+      store.events.on('node.registered', ({ id }) => {
+        if (id !== wrapper) return;
+        store.setStrategy(root, 'strip');
+        if (again) store.setStrategy(root, 'floats');
+      });
+
+      if (kind === 'split')
+        store.splitInto(source, target, { id: wrapper, axis: 'x', edge: 'start' });
+      else store.stackNodes(source, target, { id: wrapper });
+
+      expect(store.getNodeTruth(root)?.container?.strategyId).toBe(again ? 'floats' : 'strip');
+      expect(store.getContainerState(root)).toBeUndefined();
+      expect(store.getParentTruth(target)?.id).toBe(wrapper);
+      host.destroy();
+    },
+  );
+
   it('keeps the dragged floating slot when splitting a pane in place', () => {
     const store = new Store();
     const root = asNodeId('root');

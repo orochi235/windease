@@ -15,6 +15,7 @@ import { tearSizeOf } from './layout/item-place.js';
 import { childToLayoutItem, nodeToLayoutItem } from './layout-node-adapter.js';
 import type { LayoutItem, LayoutStrategy, Size, StrategyRegistry } from './layout-types.js';
 import type { Node, NodeHints, NodeId } from './node.js';
+import { captureContainerStrategy } from './store/container.js';
 import type { MutateOptions, Store } from './store/index.js';
 import { APPLY_DOCK_METADATA } from './store/options.js';
 import { ASSERT_STRUCTURAL_CHANGE } from './store-structure.js';
@@ -170,19 +171,12 @@ function prepareRelease(
 ): (() => void) | undefined {
   const release = strategy?.float?.release;
   if (!source || source === destination || !strategy || !release) return undefined;
-  const sourceNode = store.getNodeTruth(source);
-  const strategyId = sourceNode?.container?.strategyId;
+  const isCurrent = captureContainerStrategy(store, source);
   const before = store.getContainerState(source);
   const state = containerStateFor(store, source, strategy);
   const released = release({ id, state });
   return () => {
-    const live = store.getNodeTruth(source);
-    if (
-      !live ||
-      live.lifecycle !== sourceNode?.lifecycle ||
-      live.container?.strategyId !== strategyId
-    )
-      return;
+    if (!isCurrent()) return;
     const remaining = store.getContainerState(source);
     let next = released === state ? before : released;
     if (remaining !== before) {
@@ -199,7 +193,9 @@ function prepareRelease(
       }
     }
     // Removing a departed position is bookkeeping independent of arrange locks.
-    if (next !== remaining) store.setContainerState(source, next, { ...opts, force: true });
+    if (next !== remaining && isCurrent()) {
+      store.setContainerState(source, next, { ...opts, force: true });
+    }
   };
 }
 
@@ -490,6 +486,7 @@ export function prepareFloatWrap(
   let replaceSlot: (() => void) | undefined;
   if (pane && context && hook) {
     const { parent, strategy, viewport, natural } = context;
+    const isCurrent = captureContainerStrategy(store, parent.id);
     const options = (parent.container?.config ?? {}) as Record<string, unknown>;
     const items = store
       .getChildrenTruth(parent.id)
@@ -527,9 +524,10 @@ export function prepareFloatWrap(
         (position ? { w: position.w, h: position.h } : undefined);
       if (next !== undefined) {
         replaceSlot = () => {
+          if (!isCurrent()) return;
           const last = store.getContainerState(parent.id);
           const moved = last === previous ? next : moveSlot(last ?? seeded);
-          if (moved !== undefined && moved !== last) {
+          if (moved !== undefined && moved !== last && isCurrent()) {
             store.setContainerState(parent.id, moved, { force: true });
           }
         };

@@ -17,11 +17,31 @@ import { arrivalConfig } from './move/arrival-config.js';
 import type { MutateOptions } from './options.js';
 import { clearChildPins } from './pins.js';
 import { getPinnedIndex } from './reads.js';
+import type { Store } from './store.js';
 
 const pendingStrategyResets = new WeakMap<StoreCore, Map<NodeId, () => void>>();
 const containerInstallations = new WeakMap<LifecycleCap, object>();
 const strategyInstallations = new WeakMap<LifecycleCap, object>();
 const selections = new WeakMap<LifecycleCap, object>();
+
+/** Check whether a planned strategy operation still belongs to its installation. */
+export function captureContainerStrategy(store: Store, id: NodeId): () => boolean {
+  const node = store.getNodeTruth(id);
+  if (!node?.container || node.lifecycle.state === 'destroyed') return () => false;
+  const { lifecycle, container } = node;
+  const installation = containerInstallations.get(lifecycle);
+  const strategy = strategyInstallations.get(lifecycle);
+  return () => {
+    const current = store.getNodeTruth(id);
+    return (
+      current?.lifecycle === lifecycle &&
+      lifecycle.state !== 'destroyed' &&
+      current.container?.strategyId === container.strategyId &&
+      containerInstallations.get(lifecycle) === installation &&
+      strategyInstallations.get(lifecycle) === strategy
+    );
+  };
+}
 
 function stageStrategyReset(c: StoreCore, id: NodeId, emit: () => void): () => void {
   let resets = pendingStrategyResets.get(c);
