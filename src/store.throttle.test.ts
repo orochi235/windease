@@ -82,6 +82,34 @@ describe('Store mutation and publication event order', () => {
     },
   );
 
+  it('reports destruction before the former parent becomes pending', () => {
+    const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    const root = nid('root');
+    const child = nid('child');
+    store.registerNode(zone(root));
+    store.registerNode(panel(child, root));
+    store.showNode(child);
+    store.flushNow();
+    const seen: string[] = [];
+    const snapshots: SerializedStore[] = [];
+    store.events.on('node.transitioned', ({ id, to }) => {
+      if (id === child && to === 'destroyed') seen.push('destroyed');
+    });
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id !== root) return;
+      seen.push('parent pending');
+      snapshots.push(serialize(store, { root }));
+      store.flushNow();
+    });
+
+    store.unregisterNode(child);
+
+    expect(seen).toEqual(['destroyed', 'parent pending']);
+    expect(snapshots[0]?.nodes.map(({ id }) => id)).toEqual([root]);
+    expect(store.getNode(child)).toBeUndefined();
+    expect(store.getContainerView(root)?.childOrder).toEqual([]);
+  });
+
   it('reports removal before a pending observer installs another container', () => {
     const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
     const root = nid('root');

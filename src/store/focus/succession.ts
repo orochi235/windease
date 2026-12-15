@@ -52,6 +52,8 @@ function succeedFocus(
     trace('store', `successor policy threw, using built-in: ${err}`);
     chosen = undefined;
   }
+  // The policy can move focus itself, including a nested ancestor departure.
+  if (c.focusedId !== from) return;
   if (reason === 'hidden' && c.nodes.get(scope)?.lifecycle.state !== 'hidden') return;
   if (
     chosen != null &&
@@ -60,16 +62,15 @@ function succeedFocus(
     trace('store', `successor policy returned unusable ${chosen}, using built-in`);
     chosen = undefined;
   }
-  const candidate = chosen === undefined ? chooseSuccessor(store, scope) : chosen;
-  if (c.focusedId === from) store.blurAll();
-  // Blur listeners can remove, hide, or redirect focus before the candidate is applied.
-  if (
-    c.focusedId === null &&
-    candidate !== null &&
-    !isWithin(store, candidate, scope) &&
-    isShownSuccessor(store, candidate, scope)
-  ) {
-    focusNode(c, candidate, scope);
+  let candidate = chosen === undefined ? chooseSuccessor(store, scope) : chosen;
+  store.blurAll();
+  // A blur listener may invalidate the built-in choice while leaving
+  // another pane available. Respect a policy's explicit selection or refusal.
+  const usable = (id: NodeId | null): id is NodeId =>
+    id !== null && !isWithin(store, id, scope) && isShownSuccessor(store, id, scope);
+  if (c.focusedId === null) {
+    if (chosen === undefined && !usable(candidate)) candidate = chooseSuccessor(store, scope);
+    if (usable(candidate)) focusNode(c, candidate, scope);
   }
   const to = c.focusedId;
   store.events.emit('focus.successor', {
