@@ -103,6 +103,20 @@ describe('strip: cross axis', () => {
 });
 
 describe('strip: turn', () => {
+  it('turns a slot-sized pane inside its ordinary placement', () => {
+    const result = stripStrategy.layout({
+      items: [{ id: 'a', placement: { size: { w: 120 } }, hints: { turn: 90 } }],
+      container: { w: 300, h: 200 },
+      options: { fill: true },
+      state: undefined,
+    });
+    expect(result.placements.get('a')).toMatchObject({
+      w: 120,
+      h: 200,
+      turn: { deg: 90, w: 200, h: 120 },
+    });
+  });
+
   it('retains a measured main extent at the exact upright angle', () => {
     const item: LayoutItem = {
       id: 'a',

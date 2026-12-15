@@ -1,5 +1,5 @@
 import type { LayoutItem } from '../../layout-types.js';
-import { readCount, selectByCapacity } from '../capacity.js';
+import { isPinned, readCount, selectByCapacity } from '../capacity.js';
 import { fitsWithin } from '../pack.js';
 import type { StripConfig } from './config.js';
 import { collapseOf } from './extent.js';
@@ -42,24 +42,25 @@ export function placedOf(
 
   const gap = cfg.gap ?? 0;
   const padding = cfg.padding ?? 0;
-  const placed: LayoutItem[] = [];
-  const unplaced = [...byCount.unplaced];
+  const priority = [...open.filter(isPinned), ...open.filter((item) => !isPinned(item))];
+  const retained = new Set<LayoutItem>();
   let used = 2 * padding;
   let firstOversized = false;
-  for (const item of byCount.placed) {
-    const need = intrinsicAxis(item, axis, cfg, true) + (placed.length > 0 ? gap : 0);
+  for (const item of priority) {
+    const need = intrinsicAxis(item, axis, cfg, true) + (retained.size > 0 ? gap : 0);
     // The first pane is placed whatever its extent: an empty container hides
     // the overflow instead of showing it.
-    if (placed.length > 0 && (firstOversized || !fitsWithin(used + need, main))) {
-      unplaced.push(item.id);
-      continue;
-    }
+    if (retained.size > 0 && (firstOversized || !fitsWithin(used + need, main))) continue;
     used += need;
-    if (placed.length === 0 && cfg.oversize !== 'overflow')
+    if (retained.size === 0 && cfg.oversize !== 'overflow')
       firstOversized = !fitsWithin(used, main);
-    placed.push(item);
+    retained.add(item);
   }
-  const retained = new Set(placed);
+  const placed = open.filter((item) => retained.has(item));
+  const unplaced = [
+    ...byCount.unplaced,
+    ...open.filter((item) => !retained.has(item)).map(({ id }) => id),
+  ];
   const before = [0];
   for (const item of open) before.push((before.at(-1) ?? 0) + Number(retained.has(item)));
   return {

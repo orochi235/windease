@@ -85,19 +85,26 @@ export function stepped(
       return Math.abs(stored - nearest) > EPS && Math.abs(out[index]! - nearest) <= EPS;
     }),
   );
-  for (const index of [
-    ...automatic,
-    ...offStep,
-    ...explicit.filter((index) => !offStep.has(index)),
-  ]) {
+  const ordered = [...automatic, ...offStep, ...explicit.filter((index) => !offStep.has(index))];
+  const adjust = (index: number): number => {
     const item = items[index]!;
     const size = out[index]!;
     const min = Math.min(sizes[index]!, effectiveMinAxis(item, axis));
     const max = effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY;
-    const adjusted =
-      drift > 0
-        ? Math.max(size, Math.min(max, size + drift))
-        : Math.min(size, Math.max(min, size + drift));
+    return drift > 0
+      ? Math.max(size, Math.min(max, size + drift))
+      : Math.min(size, Math.max(min, size + drift));
+  };
+  const absorbsDrift = ordered.find(
+    (index) => Math.abs(adjust(index) - out[index]! - drift) <= EPS,
+  );
+  if (absorbsDrift !== undefined) {
+    out[absorbsDrift] = adjust(absorbsDrift);
+    return out;
+  }
+  for (const index of ordered) {
+    const size = out[index]!;
+    const adjusted = adjust(index);
     out[index] = adjusted;
     drift -= adjusted - size;
     if (Math.abs(drift) <= EPS) break;
