@@ -181,10 +181,12 @@ replacement `resolveNavigation` policy already had (`src/focus/resolve.ts`).
 
 ## Playwright e2e suite
 
-Shipped. `npm run test:e2e` drives the Ladle stories in Chromium, Firefox and
-WebKit; the config starts Ladle itself, so there is nothing to run first. A tag
-cannot publish without a green run of it (`scripts/require-green-ci.sh`, called
-from `release.yml`). The specs cover the gestures jsdom
+Shipped. `npm run test:e2e` drives the Ladle stories in Chromium, and
+`npm run test:e2e:engines` in Chromium, Firefox and WebKit; the config starts
+Ladle itself, so there is nothing to run first. The merge gate and CI run
+Chromium only; `e2e-engines.yml` runs all three nightly and on every tag, and a
+tag cannot publish without green runs of both (`scripts/require-green-ci.sh`,
+called from `release.yml`). The specs cover the gestures jsdom
 cannot: gutter resize including pointer-capture tracking after the cursor leaves
 the handle, cross-zone drag with escape-cancel and drop-outside, ResizeObserver
 relayout on viewport change, insertion index against a pinned head, a seam

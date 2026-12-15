@@ -1,14 +1,15 @@
 enlist: 6
 # Lint and typecheck first, the gates release.yml publishes behind, then both
 # suites: vitest over the library and the pack lab, then Playwright driving
-# Ladle. onto runs one command per repository, so they are one script here.
+# Ladle in Chromium (all three engines run nightly in GitHub's e2e-engines.yml).
+# onto runs one command per repository, so they are one script here.
 plugin: node
 # This is `npm run test:all` spelled out, so each runner goes through
 # `onto adapt` and the job draws a bar while it runs. `runner:` cannot do it:
 # it takes one command. Each runner is its own binary rather than an npm
 # script, since npm passes it no fd 3 and the reporter's lines get lost in a
 # redraw. Both report as "tests", so the bar restarts when Playwright begins.
-run: npm run lint && npm run typecheck && onto adapt vitest -- node_modules/.bin/vitest run && onto adapt playwright -- node_modules/.bin/playwright test
+run: npm run lint && npm run typecheck && onto adapt vitest -- node_modules/.bin/vitest run && onto adapt playwright -- node_modules/.bin/playwright test --project chromium
 
 # Without CI, Playwright reuses whatever already answers on port 61000 — which
 # on a node running another tree's Ladle is the wrong app, silently. CI also
@@ -17,5 +18,6 @@ prelude: export CI=1
 
 # Playwright's browsers live outside the tree, so `npm ci` does not bring them
 # and a fresh node needs them once. macOS needs no system packages, so no
-# --with-deps.
+# --with-deps. The gate runs only Chromium; the other two stay installed for
+# one-off engine repros through `onto do`.
 setup: npx playwright install chromium firefox webkit

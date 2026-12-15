@@ -52,12 +52,20 @@ jobs:
       - run: npm test
 
       # Nothing above this runs Playwright, which is how 1.3.0 published while
-      # CI's e2e job was red. Rather than reinstall three browser engines here,
-      # require the CI run at this exact commit — the one that did run them.
+      # CI's e2e job was red. Rather than install browsers here, require the
+      # runs at this exact commit: CI's (Chromium) and e2e-engines.yml's, which
+      # the tag push starts and which runs all three engines.
       - name: CI must be green
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # CI's e2e job alone runs about 30 minutes, the script's default wait.
+          TIMEOUT_SECONDS: 3600
+        run: scripts/require-green-ci.sh "${GITHUB_SHA}"
+
+      - name: All engines must be green
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORKFLOW: e2e-engines.yml
+          # The three-engine run alone takes about 30 minutes.
           TIMEOUT_SECONDS: 3600
         run: scripts/require-green-ci.sh "${GITHUB_SHA}"
 

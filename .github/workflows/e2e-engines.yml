@@ -1,0 +1,44 @@
+name: E2E engines
+
+# The e2e suite in all three engines. Pointer capture is where they disagree,
+# which is what the suite exists for, but CI and the merge gate run only
+# Chromium; this catches the rest nightly, and release.yml waits on it at the
+# tagged commit before publishing.
+on:
+  schedule:
+    # 3am Eastern standard time (4am in daylight time): cron is UTC.
+    - cron: '0 8 * * *'
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # Keep this list in step with playwright.config.ts projects.
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      # Starts Ladle itself via playwright.config.ts webServer.
+      - name: E2E
+        run: npm run test:e2e:engines
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
