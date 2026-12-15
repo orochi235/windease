@@ -5,7 +5,7 @@ Repeated blind reviews of the area `react.dnd` (12 files, 1096 lines) at the fro
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.09. `skulkr scour report react.dnd` rewrites this file from the ledger.
+Stopped: D107 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.09. `skulkr scour report react.dnd` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -30,6 +30,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  13 | codex  |       15 |   7 |       95 |  55 |  23 |      155.7 |   60.7 |    33.2% | $0.52 |    $0.07 |     3.1 |
 |  14 | codex  |        9 |   3 |       98 |  58 |  23 |      165.9 |   67.9 |    34.6% | $0.46 |    $0.07 |     2.6 |
 |  15 | codex  |        9 |   4 |      102 |  62 |  23 |      180.0 |   78.0 |    36.3% | $0.57 |    $0.07 |     3.2 |
+|  16 | codex  |        8 |   8 |      110 |  70 |  23 |      209.9 |   99.9 |    39.4% | $0.52 |    $0.07 |     3.3 |
+|  17 | codex  |        8 |   3 |      113 |  68 |  28 |      190.7 |   77.7 |    36.3% | $0.44 |    $0.08 |     2.5 |
+|  18 | codex  |       10 |   4 |      117 |  70 |  26 |      206.0 |   89.0 |    35.7% | $0.50 |    $0.08 |     2.6 |
+|  19 | codex  |        7 |   2 |      119 |  72 |  25 |      217.2 |   98.2 |    35.6% | $0.48 |    $0.08 |     2.8 |
+|  20 | codex  |       10 |   4 |      123 |  74 |  26 |      223.0 |  100.0 |    34.8% | $0.55 |    $0.08 |     3.2 |
 
 ## Estimates
 
@@ -38,7 +43,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        15 |      102 |       15.0 |   78.0 |    36.3% |       – |
+| codex       | Chao2     |         5 |       21 |       40.2 |   19.2 |    24.8% |       – |
+| all sources | Chao2     |        20 |      123 |       20.0 |  100.0 |    34.8% |       – |
 
 ## Defects
 
@@ -148,3 +154,24 @@ Each source's column counts the occasions that found the defect.
 | D100 | A reflected (mirrored) strip inserts on the wrong side of its children                                                                 | src/react/dnd/useDropIntentTarget.ts:400 (useDropIntentTarget)                                                |    15 |     1 | low      |
 | D101 | A split on a reflected axis opens on the opposite side from the pointer                                                                | src/react/dnd/useDropIntentTarget.ts:418 (useDropIntentTarget)                                                |    15 |     1 | low      |
 | D102 | A drop index still takes effect when a registered intent resolver declines to answer                                                   | src/react/dnd/useDropTarget.ts:101 (useDropTarget)                                                            |    15 |     1 | low      |
+| D103 | Holding the primary button after Escape lets the canceled drag's release click activate controls                                       | src/react/dnd/pointerDrag.ts:93 (consumeReleaseClick)                                                         |    16 |     4 | low      |
+| D104 | Wrapped flex items on the same line can be treated as separate drop rows                                                               | src/react/dnd/useDropIntentTarget.ts:192 (flowDropIntent)                                                     |    16 |     3 | medium   |
+| D105 | A nested stack can lose its selected-tab indicator during an outer drop preview                                                        | src/react/dnd/useStack.ts:64 (useStack)                                                                       |    16 |     4 | medium   |
+| D106 | A stack can hand a drop meant for a custom inner split to an enclosing target                                                          | src/react/dnd/useDropIntentTarget.ts:290 (useDropIntentTarget)                                                |    16 |     1 | medium   |
+| D107 | A drop target stays attached to the old element when a child replaces the ref                                                          | src/react/dnd/useDropTarget.ts:32 (useDropRegistration)                                                       |    16 |     5 | medium   |
+| D108 | The README custom resolver uses the wrong insertion index on a paged container                                                         | src/react/dnd/useDropIntentTarget.ts:430 (useDropIntentTarget)                                                |    16 |     1 | low      |
+| D109 | Imperative drags from an iframe render the overlay in the parent document                                                              | src/react/dnd/DragProvider.tsx:150 (DragOverlayPortal)                                                        |    16 |     5 | medium   |
+| D110 | Insertion beside a single CSS grid child uses the vertical midpoint                                                                    | src/react/dnd/useDropIntentTarget.ts:126 (flowAxis)                                                           |    16 |     2 | medium   |
+| D111 | Marking the reorder wrapper itself as its grip does not start a touch drag                                                             | src/react/dnd/useReorderSources.ts:75 (bindHandlePolicy)                                                      |    17 |     2 | medium   |
+| D112 | A custom resolver sees the child order change when its own preview appears                                                             | src/react/dnd/useDropIntentTarget.ts:351 (useDropIntentTarget)                                                |    17 |     1 | medium   |
+| D113 | A move-locked reorder pane still consumes touch scrolling                                                                              | src/react/dnd/useReorderSources.ts:246 (useReorderSources)                                                    |    17 |     4 | medium   |
+| D114 | Custom split intents open on the opposite side from the pointer when the axis is reflected                                             | src/react/dnd/useDropIntentTarget.ts:431 (useDropIntentTarget)                                                |    18 |     1 | medium   |
+| D115 | A locked drag handle still blocks touch scrolling                                                                                      | src/react/dnd/DragHandle.tsx:40 (DragHandle)                                                                  |    18 |     1 | medium   |
+| D116 | A pending reorder press can still start a drag after its grip changes                                                                  | src/react/dnd/useReorderSources.ts:209 (useReorderSources)                                                    |    18 |     1 | low      |
+| D117 | An empty stack showing an incoming preview loses its tab band                                                                          | src/react/dnd/useStack.ts:59 (useStack)                                                                       |    18 |     2 | low      |
+| D118 | After scrolling, a sticky strip pane offers the wrong trailing insertion seam                                                          | src/react/dnd/useDropIntentTarget.ts:421 (getDropIntent)                                                      |    19 |     1 | medium   |
+| D119 | After a pane is raised, a custom grid hit-test receives stale DOM order                                                                | src/react/dnd/useDropIntentTarget.ts:401 (getDropIntent)                                                      |    19 |     1 | medium   |
+| D120 | Canceling a mouse drag while a secondary button is held loses release-click suppression                                                | src/react/dnd/pointerDrag.ts:82 (consumeReleaseClick)                                                         |    20 |     1 | medium   |
+| D121 | A pen pointer's release can finish an in-progress mouse drag                                                                           | src/react/dnd/pointerDrag.ts:287 (trackPress)                                                                 |    20 |     1 | low      |
+| D122 | Removing a target's insertion callback can silently promote an unrelated drop policy in its place                                      | src/react/dnd/useDropTarget.ts:106 (useDropTarget)                                                            |    20 |     1 | medium   |
+| D123 | A single child in vertical CSS flow is given the wrong insertion axis                                                                  | src/react/dnd/useDropIntentTarget.ts:125 (flowAxis)                                                           |    20 |     1 | medium   |
