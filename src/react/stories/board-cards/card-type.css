@@ -6,3 +6,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.xb-card--zoomed {
+  grid-template-rows: 8.5% 43% 10.5% 1fr;
+}
+
+.xb-card--zoomed .xb-card__type-label {
+  font-size: 4.2cqh;
+  line-height: 1.05;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+}

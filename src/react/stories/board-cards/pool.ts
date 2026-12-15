@@ -98,7 +98,7 @@ export function cardPool(count = 320, seed = 20260921): PoolCard[] {
       power: kind === 'unit' ? `${p}/${t}` : '',
       cost: land ? 0 : 1 + Math.floor(r() * 6),
       type: theme ? `${KIND_LABEL[kind]} — ${pick(r, theme.types)}` : typeLineFor(r, kind),
-      text: `${kind === 'aura' ? 'Attach to a unit. ' : ''}${theme ? pick(r, theme.lines) : textFor(r, kind)}`,
+      text: `${kind === 'aura' ? 'Attach to a unit you control. ' : ''}${theme ? pick(r, theme.lines) : textFor(r, kind)}`,
       rarity,
       expansion: theme ? theme.expansion : pick(r, land ? LAND_EXPANSIONS : OPEN_EXPANSIONS),
       foil: r() < 0.04,
@@ -106,8 +106,8 @@ export function cardPool(count = 320, seed = 20260921): PoolCard[] {
     };
     // Keep the seeded draw stream stable while reusing the first printing.
     const key = `${card.expansion}:${card.name}`;
-    const first = theme ? printings.get(key) : undefined;
-    if (theme && !first) printings.set(key, card);
+    const first = printings.get(key);
+    if (!first) printings.set(key, card);
     out.push(first ? { ...first, id: card.id, foil: card.foil, hue: card.hue } : card);
   }
   return out;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MOTIFS, motifFor } from './board-art.js';
 import { kindOfNonLand, typeLineFor } from './board-cards/generators.js';
 import { cardPool, MANA_TYPES } from './board-cards/index.js';
-import { TYPES } from './board-cards/words.js';
+import { SPELL_LINES, TYPES } from './board-cards/words.js';
 
 describe('the duel board card pool', () => {
   it('assigns a single draw to the normalized nonland weights', () => {
@@ -36,11 +36,10 @@ describe('the duel board card pool', () => {
     expect(cards.filter((card) => !card.land && card.expansion === 'joint-filing')).toHaveLength(2);
   });
 
-  it('reuses a card’s printed identity for every themed copy in the same set', () => {
+  it('reuses a card’s printed identity for every copy in the same set', () => {
     const first = new Map<string, object>();
     let copies = 0;
-    for (const { id: _id, hue: _hue, foil: _foil, ...card } of cardPool()) {
-      if (card.land || card.expansion === 'core') continue;
+    for (const { id: _id, hue: _hue, foil: _foil, ...card } of cardPool(1_200)) {
       const key = `${card.expansion}:${card.name}`;
       if (first.has(key)) {
         expect(card).toEqual(first.get(key));
@@ -60,7 +59,7 @@ describe('the duel board card pool', () => {
     expect(themedAuras.length).toBeGreaterThan(0);
     for (const aura of themedAuras) {
       expect(aura.type).toMatch(/^Aura — /);
-      expect(aura.text).toMatch(/^Attach to a unit\./);
+      expect(aura.text).toMatch(/^Attach to a unit you control\./);
     }
   });
 
@@ -70,13 +69,17 @@ describe('the duel board card pool', () => {
     expect(coreAuras.length).toBeGreaterThan(0);
     for (const aura of coreAuras) {
       expect(aura.type).toBe('Aura');
-      expect(aura.text).toMatch(/^Attach to a unit\./);
+      expect(aura.text).toMatch(/^Attach to a unit you control\./);
     }
     for (const land of cards.filter((card) => card.kind === 'land')) {
       expect(land.text).toMatch(/^Turn for one\./);
       expect(land.text).not.toMatch(/yield|damage|block|upkeep|draw a card/i);
     }
     const coreUnits = cards.filter((card) => card.kind === 'unit' && card.expansion === 'core');
+    const coreSpells = cards.filter((card) => card.kind === 'spell' && card.expansion === 'core');
+    expect(coreSpells.length).toBeGreaterThan(0);
+    expect(coreSpells.every((card) => SPELL_LINES.includes(card.text))).toBe(true);
+    expect(cards.some((card) => /pay one to lime/i.test(card.text))).toBe(false);
     const sentinel = (TYPES.indexOf('Artifact Sentinel') + 0.5) / TYPES.length;
     expect(typeLineFor(() => sentinel, 'unit')).toBe('Unit — Artifact Sentinel');
     for (const unit of coreUnits) expect(unit.type).toMatch(/^Unit — /);

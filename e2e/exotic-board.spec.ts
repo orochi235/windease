@@ -684,6 +684,24 @@ test.describe('duel board', () => {
     const bounds = await settledBox(frame);
     expect(bounds.x).toBeGreaterThanOrEqual(0);
     expect(bounds.x + bounds.w).toBeLessThanOrEqual(320);
+
+    const label = frame.locator('.xb-card__type-label');
+    expect(
+      await label.evaluate((element) => {
+        element.textContent = 'Enchantment — Provision — Legendary';
+        const bounds = element.parentElement!.getBoundingClientRect();
+        const labelBounds = element.getBoundingClientRect();
+        const range = element.ownerDocument.createRange();
+        range.selectNodeContents(element);
+        return [...range.getClientRects()].every(
+          (line) =>
+            line.left >= labelBounds.left - 1 &&
+            line.right <= labelBounds.right + 1 &&
+            line.top >= bounds.top - 1 &&
+            line.bottom <= bounds.bottom + 1,
+        );
+      }),
+    ).toBe(true);
   });
 
   test('keyboard reorder respects the opponent band lock', async ({ page }) => {
