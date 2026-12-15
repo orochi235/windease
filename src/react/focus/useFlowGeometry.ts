@@ -51,7 +51,9 @@ export function useFlowGeometry(
     const key = CSS.escape(nodeId);
     const placementBox = el.closest(`[data-placement-box="${key}"]`);
     const wrapper = el.parentElement?.closest(`[data-node="${key}"]`);
-    const outer = (placementBox ?? wrapper)?.getBoundingClientRect();
+    const slot = placementBox?.getBoundingClientRect();
+    const outer =
+      slot && (slot.width > 0 || slot.height > 0) ? slot : wrapper?.getBoundingClientRect();
     // The placing parent has already accounted for scrollers around this slot.
     const originX =
       isRoot || !selfOrigin ? (window?.scrollX ?? 0) : selfOrigin.x - (outer?.x ?? self.x - shiftX);
