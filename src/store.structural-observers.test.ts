@@ -63,7 +63,9 @@ describe('Store structural observers', () => {
     const stack = id('stack');
     store.registerNode(zone(stack));
     const target = panel(store, 'target', stack).id;
-    const source = panel(store, 'source').id;
+    const from = id('from');
+    store.registerNode(zone(from));
+    const source = panel(store, 'source', from).id;
     store.events.on('transaction.begin', ({ label }) => {
       if (label !== 'stackNodes') return;
       store.unregisterNode(stack);
@@ -72,7 +74,7 @@ describe('Store structural observers', () => {
     });
 
     expect(() => store.stackNodes(source, target, { id: id('unused') })).toThrow(/left stack/);
-    expect(store.getParentTruth(source)).toBeUndefined();
+    expect(store.getParentTruth(source)?.id).toBe(from);
     expect(store.getContainerView(stack)?.childOrder).toEqual([target]);
   });
 
