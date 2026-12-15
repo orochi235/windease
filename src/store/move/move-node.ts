@@ -103,18 +103,7 @@ function moveOne(
     childOrder: cap.childOrder.filter((cid) => cid !== id),
   }));
 
-  // Transit: releasing → claiming
-  runStoreCallback(c, () => transit.send('settle'));
-  runStoreCallback(c, () => transit.send('beginClaim'));
-  replaceNode(c, id);
-  events.emit('node.transitioned', {
-    id,
-    machine: 'transit',
-    from: 'releasing',
-    to: 'claiming',
-  });
-
-  // Add to new parent, set new parentId on the membership
+  // Complete both parent links before a claiming observer reads the tree.
   replaceMembership(c, id, (s) => ({ ...s, parentId: newParentId }));
   c.publisher.markDirty(fromParentId, { bypass: true });
   c.publisher.markDirty(newParentId, { bypass: true });
@@ -128,6 +117,18 @@ function moveOne(
     };
   });
   c.publisher.joinStructuralChanges([id, fromParentId, newParentId]);
+
+  // Transit: releasing → claiming
+  runStoreCallback(c, () => transit.send('settle'));
+  runStoreCallback(c, () => transit.send('beginClaim'));
+  replaceNode(c, id);
+  events.emit('node.transitioned', {
+    id,
+    machine: 'transit',
+    from: 'releasing',
+    to: 'claiming',
+  });
+
   const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
   if (!(arrival && 'cell' in arrival)) releaseCell(c, id);
   if (arrival) applyPlacementPatch(c, id, arrival);

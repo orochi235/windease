@@ -81,8 +81,7 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
   if (node.container) markPopulating(c, node.id);
   const { id, lifecycle, focus } = node;
   const offLifecycle = observeTransitions(lifecycle, (to, from) => {
-    // Destroy is reported by the enclosing unregister cascade.
-    if (to === 'destroyed' || c.nodes.get(id)?.lifecycle !== lifecycle) return;
+    if (c.nodes.get(id)?.lifecycle !== lifecycle) return;
     replaceNode(c, id);
     c.publisher.markDirty(id, { machine: 'lifecycle' });
     c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to });
@@ -258,7 +257,6 @@ function collectDescendants(c: StoreCore, parentId: NodeId, out: NodeId[]): void
 function detachAndRemove(c: StoreCore, id: NodeId): void {
   const node = c.nodes.get(id);
   if (!node) return;
-  const from = node.lifecycle.state;
   const { membership } = node;
   if (membership) {
     const parent = c.nodes.get(membership.parentId);
@@ -275,13 +273,11 @@ function detachAndRemove(c: StoreCore, id: NodeId): void {
   }
   forgetFocus(c, membership?.parentId, id);
   if (c.turning.delete(id)) trace('store', `turn: ${id} dropped mid-turn (unregistered)`);
-  c.lifecycleSubscriptions.get(id)?.();
-  c.lifecycleSubscriptions.delete(id);
   if (c.focusedId === id) c.focusedId = null;
   // Release observers still read the departing node and its former membership.
-  if (from !== 'destroyed' && runStoreCallback(c, () => node.lifecycle.send('destroy'))) {
-    c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to: 'destroyed' });
-  }
+  runStoreCallback(c, () => node.lifecycle.send('destroy'));
+  c.lifecycleSubscriptions.get(id)?.();
+  c.lifecycleSubscriptions.delete(id);
   c.nodes.delete(id);
   if (node.focus?.state === 'focused') {
     const focus = node.focus;
