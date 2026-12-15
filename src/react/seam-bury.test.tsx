@@ -350,6 +350,22 @@ describe('seam bury — abandoning the gesture', () => {
     expect(widthOf(store, 'c')).toBe(200);
   });
 
+  it('checks the live seam participants before a pending reorder renders', () => {
+    const store = seed();
+    const { seam } = mount(store);
+    down(seam);
+    move(seam, 20);
+    expect(widthOf(store, 'a')).toBe(220);
+
+    act(() => {
+      store.setChildOrder(asNodeId('root'), ['a', 'c', 'b'].map(asNodeId));
+      move(seam, 40, 20);
+    });
+
+    expect(widthOf(store, 'a')).toBe(220);
+    expect(widthOf(store, 'c')).toBe(200);
+  });
+
   it('rechecks a newly locked armed victim at release', () => {
     const store = seed();
     const { container, seam } = mount(store);

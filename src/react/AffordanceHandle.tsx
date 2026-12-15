@@ -147,12 +147,11 @@ export function AffordanceHandle({
     }
   }, [hides, store, affordance]);
   const dispatch = useCallback(
-    (event: LayoutEvent, delta = 0) => {
+    (event: LayoutEvent, delta = 0, permits?: (live: Affordance | undefined) => boolean) => {
       const written = captured.current?.written;
       const retreat = delta * (overshoot.current ?? 0) < 0;
       const applied = retreat ? new Set<NodeId>() : written;
-      if (applied) dispatchAffordance(event, applied, captured.current?.held);
-      else dispatchAffordance(event);
+      dispatchAffordance(event, applied, captured.current?.held, permits);
       if (retreat && applied?.size) {
         // Once a reverse move resizes a pane, the seam has left the clamp.
         // A stepped move that writes nothing still unwinds overshoot normally.
@@ -339,8 +338,13 @@ export function AffordanceHandle({
           },
         },
         along,
+        (live) => {
+          if (live && samePress(grab, store, live)) return true;
+          finish(pointerId, false, 'resize participants changed');
+          return false;
+        },
       );
-      advanceBury(along, true);
+      if (pointer.current === grab) advanceBury(along, true);
     },
     [dispatch, store, affordance, finish, advanceBury],
   );

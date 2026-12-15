@@ -63,7 +63,12 @@ export interface ContainerLayout extends HostLayout {
    * lives in the node's container state and is included in snapshots.
    * No-op when the strategy has no `reduce`.
    */
-  dispatchAffordance: (event: LayoutEvent, written?: Set<NodeId>, held?: Set<NodeId>) => void;
+  dispatchAffordance: (
+    event: LayoutEvent,
+    written?: Set<NodeId>,
+    held?: Set<NodeId>,
+    permits?: (live: Affordance | undefined) => boolean,
+  ) => void;
   /**
    * Measure `el` as `id`'s content extent for `hints.sizing`. Returns a
    * teardown. Pass an element the layout does not size — see
@@ -303,8 +308,8 @@ export function useDropContainerLayout(
   }, [host, preview, pointerRef, layout.view]);
 
   const dispatchAffordance = useCallback(
-    (event: LayoutEvent, written?: Set<NodeId>, held?: Set<NodeId>) =>
-      host?.dispatchAffordance(event, written, held),
+    (...args: Parameters<ContainerLayout['dispatchAffordance']>) =>
+      host?.dispatchAffordance(...args),
     [host],
   );
 

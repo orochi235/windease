@@ -196,6 +196,7 @@ export function dispatchAffordance(
   input: LayoutEvent,
   written?: Set<NodeId>,
   held?: Set<NodeId>,
+  permits?: (live: Affordance | undefined) => boolean,
 ): void {
   if (s.destroyed) return;
   const event = s.pointer ? { ...input, layoutPointer: s.pointer } : input;
@@ -226,7 +227,7 @@ export function dispatchAffordance(
     ...(s.pointer ? { pointer: s.pointer } : {}),
   }) as LayoutResult<NodeId, unknown>;
   const aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
-  if (!aff || s.destroyed) return;
+  if (s.destroyed || (permits && !permits(aff)) || !aff) return;
   if (affectsResizeLocked(s.store, aff.affects)) {
     trace('layout', `dispatchAffordance ${event.affordanceId}: REJECTED (pane lock.resize)`);
     return;

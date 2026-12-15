@@ -290,8 +290,13 @@ export class ContainerHost {
    * Feed a strategy event (e.g. a gutter drag delta) into the container's
    * `reduce()` and persist the result. No-op when a lock forbids it.
    */
-  dispatchAffordance(input: LayoutEvent, written?: Set<NodeId>, held?: Set<NodeId>): void {
-    dispatchAffordance(this.#s, input, written, held);
+  dispatchAffordance(
+    input: LayoutEvent,
+    written?: Set<NodeId>,
+    held?: Set<NodeId>,
+    permits?: (live: Affordance | undefined) => boolean,
+  ): void {
+    dispatchAffordance(this.#s, input, written, held, permits);
   }
 
   /**
