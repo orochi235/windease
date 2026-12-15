@@ -286,6 +286,12 @@ section below.
 - Saved placements keep independent nested values. Indexed grafts keep the
   saved cell and lock, and legacy split snapshots retain direction, gutter
   spacing, and the translated slots of their pinned panes.
+- Snapshots copy nested data, keep stable tree order, and check focus before
+  replacing a store. Hydration also restores unlisted roots before their children.
+- Older snapshots retain vertical stacks, binary split capacity, and nested
+  split layouts whose saved state omitted hidden panes. Grafts preserve saved
+  IDs and respect the destination's pin rules. Standalone restores ignore
+  legacy parent-relative locks.
 
 ### Added
 

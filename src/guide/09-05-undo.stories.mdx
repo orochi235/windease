@@ -35,9 +35,8 @@ The restore callback hydrates the same store, keeping its subscribers
 History suppresses their pushes while the callback runs so undo retains the
 redo tail. An `equals` comparison skips snapshots that match the current step.
 
-Treat stored snapshots as immutable. Serialized container config and state,
-along with nested metadata and hints, can share values with the live store.
-Copy the fields you intend to change before editing an export.
+`serialize` copies the live store's data. The history controller keeps each
+snapshot by reference, so copy a history entry before editing it for export.
 
 ## The cursor
 

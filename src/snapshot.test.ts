@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { DuplicateNodeError, InvariantViolationError, WindeaseError } from './errors.js';
+import { stripStrategy } from './layout/strip/index.js';
 import { asNodeId, type NodeHints } from './node.js';
-import { deserialize, type SerializedStore, serialize } from './snapshot/index.js';
+import {
+  deserialize,
+  graft,
+  type SerializedNode,
+  type SerializedStore,
+  serialize,
+} from './snapshot/index.js';
 import { Store } from './store/index.js';
 
 function buildSampleStore(): Store {
@@ -45,6 +52,77 @@ function buildSampleStore(): Store {
 }
 
 describe('serialize / deserialize — v4 round-trip', () => {
+  it('uses stable root and child order rather than node registration order', () => {
+    const store = new Store();
+    for (const id of ['left', 'right']) {
+      store.registerNode(
+        createNode({ id: asNodeId(id), container: { strategyId: 'strip', config: {} } }),
+      );
+    }
+    store.registerNode(createNode({ id: asNodeId('child'), parentId: asNodeId('left') }));
+    const snapshot = serialize(store);
+    expect(snapshot.nodes.map(({ id }) => id)).toEqual(['left', 'child', 'right']);
+    expect(JSON.stringify(serialize(deserialize(snapshot)))).toBe(JSON.stringify(snapshot));
+  });
+
+  it('hydrates child-first records for an admitted extra root in place', () => {
+    const root = 'extra';
+    const child = 'child';
+    const target = buildSampleStore();
+    const snapshot: SerializedStore = {
+      version: 5,
+      focusedId: null,
+      rootIds: ['listed'],
+      nodes: [
+        { id: child, lifecycle: 'mounted', membership: { parentId: root, placement: {} } },
+        { id: 'listed', lifecycle: 'mounted' },
+        {
+          id: root,
+          lifecycle: 'mounted',
+          container: { strategyId: 'strip', config: {}, childOrder: [child], allowsPinning: true },
+        },
+      ],
+    };
+    deserialize(target, snapshot);
+    expect(target.rootIdsTruth).toEqual(['listed', root]);
+    expect(target.getNodeTruth(asNodeId('z'))).toBeUndefined();
+    expect(target.getNodeTruth(asNodeId(child))?.membership?.parentId).toBe(root);
+  });
+
+  it('captures copies of nested node data, config and strategy state', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const child = asNodeId('child');
+    store.registerNode(
+      createNode({ id: root, container: { strategyId: 'strip', config: { options: { gap: 4 } } } }),
+    );
+    store.registerNode(
+      createNode({
+        id: child,
+        parentId: root,
+        placement: { size: { w: 80 } },
+        meta: { info: { text: 'original' } },
+        hints: { minSize: { w: 20, h: 10 } },
+      }),
+    );
+    store.patchActivity(child, { nested: { status: 'idle' } });
+    store.setContainerState(root, { pair: { split: 0.5 } });
+    const snap = serialize(store);
+    const [savedRoot, savedChild] = snap.nodes;
+    (savedRoot!.container!.config as { options: { gap: number } }).options.gap = 12;
+    (savedRoot!.container!.state as { pair: { split: number } }).pair.split = 0.25;
+    (savedChild!.meta!.info as { text: string }).text = 'edited';
+    (savedChild!.activity!.nested as { status: string }).status = 'busy';
+    savedChild!.hints!.minSize!.w = 9;
+    (savedChild!.membership!.placement.size as { w: number }).w = 42;
+    expect(store.getContainerView(root)?.config).toEqual({ options: { gap: 4 } });
+    expect(store.getContainerState(root)).toEqual({ pair: { split: 0.5 } });
+    expect(store.getNodeTruth(child)?.meta?.info).toEqual({ text: 'original' });
+    expect(store.getNodeTruth(child)?.activity?.nested).toEqual({ status: 'idle' });
+    expect(store.getNodeTruth(child)?.hints?.minSize?.w).toBe(20);
+    expect(store.getNodeTruth(child)?.membership?.placement.size).toEqual({ w: 80 });
+  });
+
   it('preserves tree structure and capabilities', () => {
     const original = buildSampleStore();
     const snap = serialize(original);
@@ -80,6 +158,36 @@ describe('serialize / deserialize — v4 round-trip', () => {
     const restored = deserialize(snap);
     expect(restored.focusedId).toBe('p');
     expect(restored.getNode(asNodeId('p'))?.focus?.state).toBe('focused');
+  });
+
+  it('round-trips focus on an empty-string ID', () => {
+    const store = new Store();
+    const id = asNodeId('');
+    store.registerNode(createNode({ id, focus: true }));
+    store.showNode(id);
+    store.focusNode(id);
+    const restored = deserialize(serialize(store));
+    expect(restored.focusedIdTruth).toBe('');
+    expect(restored.getNodeTruth(id)?.focus?.state).toBe('focused');
+  });
+
+  it.each([
+    { second: 'blurred', active: 'editor', code: 'conflicting-focus' },
+    { second: 'focused', active: '', code: 'multi-focus' },
+  ] as const)('rejects $code before replacing a live store', ({ second, active, code }) => {
+    const target = buildSampleStore();
+    const before = serialize(target);
+    const snapshot: SerializedStore = {
+      version: 5,
+      rootIds: ['', 'editor'],
+      focusedId: active,
+      nodes: [
+        { id: '', lifecycle: 'visible', focus: { state: 'focused' } },
+        { id: 'editor', lifecycle: 'visible', focus: { state: second } },
+      ],
+    };
+    expect(() => deserialize(target, snapshot)).toThrow(expect.objectContaining({ code }));
+    expect(serialize(target)).toEqual(before);
   });
 
   it("restores focus without raising, keeping a raise: 'focus' container's order", () => {
@@ -1022,6 +1130,84 @@ describe('v4 → v5 split migration', () => {
     }
   });
 
+  it('retains nested topology when the initialized split omitted a hidden child', () => {
+    const snap = v4WithSplit();
+    snap.nodes[0]!.container!.childOrder.push('hidden');
+    snap.nodes.push({
+      id: 'hidden',
+      kind: 'panel',
+      lifecycle: 'hidden',
+      membership: { parentId: 'z', placement: {} },
+      focus: 'blurred',
+    });
+    const store = deserialize(snap);
+    const root = asNodeId('z');
+    const hidden = asNodeId('hidden');
+    expect(store.getContainerView(root)?.childOrder).toEqual(['a', 'z:s1', hidden]);
+    expect(store.getContainerView(asNodeId('z:s1'))?.childOrder).toEqual(['b', 'c']);
+    expect(store.getNodeTruth(hidden)?.lifecycle.state).toBe('hidden');
+    store.showNode(hidden);
+    expect(store.getNodeTruth(hidden)?.lifecycle.state).toBe('visible');
+  });
+
+  it('retains a strict legacy split’s cap on incoming panes', () => {
+    const snapshot = v4WithSplit();
+    const container = snapshot.nodes[0]!.container!;
+    container.childOrder = ['a', 'b'];
+    snapshot.nodes = snapshot.nodes.filter(({ id }) => id !== 'c');
+    Object.assign(container.state, { b: { kind: 'leaf', id: 'b' } });
+    Object.assign(container.config, { recursive: false });
+    const migrated = deserialize(snapshot).getContainerView(asNodeId('z'))!;
+    const options = migrated.config as Record<string, unknown>;
+    expect(options).toMatchObject({ axis: 'x', fill: true, maxItems: 2 });
+    expect(stripStrategy.canAccept?.([{ id: 'a' }, { id: 'b' }], options)).toBe(true);
+    expect(stripStrategy.canAccept?.([{ id: 'a' }, { id: 'b' }, { id: 'new' }], options)).toBe(
+      false,
+    );
+  });
+
+  it('migrates legacy stacks to full-height vertical strips and keeps native tab stacks', () => {
+    const root: SerializedNode = {
+      id: 'stack',
+      lifecycle: 'visible',
+      container: {
+        strategyId: 'stack',
+        config: { gap: 6, padding: 8 },
+        childOrder: ['a', 'b'],
+        allowsPinning: true,
+      },
+    };
+    const snapshot: SerializedStore = {
+      version: 5,
+      rootIds: ['stack'],
+      focusedId: null,
+      nodes: [
+        root,
+        ...['a', 'b'].map(
+          (id): SerializedNode => ({
+            id,
+            lifecycle: 'visible',
+            membership: { parentId: root.id, placement: {} },
+          }),
+        ),
+      ],
+    };
+    const migrated = deserialize({ ...snapshot, version: 4 }).getNodeTruth(asNodeId(root.id))!
+      .container!;
+    expect(migrated.strategyId).toBe('strip');
+    expect(migrated.config).toEqual({ axis: 'y', fill: true, gap: 6, padding: 8 });
+    const layout = stripStrategy.layout({
+      items: [{ id: 'a' }, { id: 'b' }],
+      container: { w: 100, h: 200 },
+      options: migrated.config as Record<string, unknown>,
+      state: undefined,
+    });
+    expect(Array.from(layout.placements.values()).map((rect) => rect.h)).toEqual([89, 89]);
+    expect(deserialize(snapshot).getNodeTruth(asNodeId(root.id))?.container?.strategyId).toBe(
+      'stack',
+    );
+  });
+
   it('leaves a v4 snapshot with no split container alone', () => {
     const snap = v4WithSplit();
     snap.nodes[0]!.container!.strategyId = 'strip';
@@ -1175,19 +1361,34 @@ describe('v4 → v5 split migration', () => {
       id: 'z:s1',
       kind: 'zone',
       lifecycle: 'visible',
-      container: { strategyId: 'stack', config: {}, childOrder: [], allowsPinning: true },
+      container: { strategyId: 'grid', config: {}, childOrder: [], allowsPinning: true },
     } as never);
     snap.rootIds.push('z:s1');
 
     expect(() => deserialize(snap as never)).not.toThrow();
     const store = deserialize(snap as never);
     // The pre-existing 'z:s1' root is untouched...
-    expect(store.getNode(asNodeId('z:s1'))?.container?.strategyId).toBe('stack');
+    expect(store.getNode(asNodeId('z:s1'))?.container?.strategyId).toBe('grid');
     // ...and the nested split still got its own group, under a different id.
     const top = store.getContainerView(asNodeId('z'))?.childOrder ?? [];
     expect(top).toHaveLength(2);
     expect(top[1]).not.toBe('z:s1');
     expect(store.getContainerView(top[1] as never)?.childOrder).toEqual(['b', 'c']);
+  });
+
+  it('avoids the graft destination’s existing IDs without remapping saved nodes', () => {
+    const store = new Store();
+    const target = asNodeId('target');
+    const collision = asNodeId('z:s1');
+    store.registerNode(createNode({ id: target, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ id: collision, meta: { title: 'keep me' } }));
+    const root = graft(store, v4WithSplit(), target);
+    expect(root).toBe('z');
+    expect(store.getNodeTruth(collision)?.meta?.title).toBe('keep me');
+    const [first, group] = store.getContainerView(root)!.childOrder;
+    expect(first).toBe('a');
+    expect(group).not.toBe(collision);
+    expect(store.getContainerView(group!)?.childOrder).toEqual(['b', 'c']);
   });
 });
 
