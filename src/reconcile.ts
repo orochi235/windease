@@ -66,8 +66,12 @@ export function reconcilePinned(store: Store, id: NodeId, pinned: number | boole
     return;
   }
   if (pinned === false) store.unpin(id);
-  else if (store.getNodeTruth(parentId)?.container?.allowsPinning) {
-    store.setPinned(id, pinned === true ? undefined : pinned);
+  else {
+    const parent = store.getNodeTruth(parentId)?.container;
+    if (parent?.allowsPinning) {
+      const at = pinned === true ? undefined : Math.min(pinned, parent.childOrder.length - 1);
+      store.setPinned(id, at);
+    }
   }
 }
 
@@ -113,28 +117,29 @@ function configPatch(next: unknown, prev: unknown, current?: unknown): unknown {
   if (!isRecord(prev) || (next !== undefined && !isRecord(next))) return next;
   const declared = next ?? {};
   const patch: Record<string, unknown> = Object.create(null);
-  for (const key of Object.keys(declared)) {
-    const value = declared[key];
-    if (!Object.hasOwn(prev, key) || !sameConfig(value, prev[key])) {
-      const live = isRecord(current) ? current[key] : undefined;
-      if ((key === 'tracks' || key === 'inner') && isRecord(value) && isRecord(live)) {
-        // These bags can carry independently written strategy options.
-        // Merge only the changes between declarations over the live bag.
-        const edited: Record<string, unknown> = Object.assign(Object.create(null), live);
-        const changes = configPatch(value, isRecord(prev[key]) ? prev[key] : {}, live);
-        if (isRecord(changes)) {
-          for (const [field, entry] of Object.entries(changes)) {
-            if (entry === undefined) delete edited[field];
-            else edited[field] = entry;
-          }
+  for (const key of new Set([...Object.keys(declared), ...Object.keys(prev)])) {
+    const value = Object.hasOwn(declared, key) ? declared[key] : undefined;
+    if (Object.hasOwn(prev, key) && sameConfig(value, prev[key])) continue;
+    const live = isRecord(current) ? current[key] : undefined;
+    if (
+      (key === 'tracks' || key === 'inner') &&
+      (value === undefined || isRecord(value)) &&
+      isRecord(live)
+    ) {
+      // These bags can carry independently written strategy options.
+      const edited: Record<string, unknown> = Object.assign(Object.create(null), live);
+      const changes = configPatch(value, isRecord(prev[key]) ? prev[key] : {}, live);
+      if (isRecord(changes)) {
+        for (const [field, entry] of Object.entries(changes)) {
+          if (entry === undefined) delete edited[field];
+          else edited[field] = entry;
         }
-        patch[key] = edited;
-      } else {
-        patch[key] = value;
       }
+      patch[key] = value === undefined && Object.keys(edited).length === 0 ? undefined : edited;
+    } else {
+      patch[key] = value;
     }
   }
-  for (const key of Object.keys(prev)) if (!Object.hasOwn(declared, key)) patch[key] = undefined;
   return patch;
 }
 

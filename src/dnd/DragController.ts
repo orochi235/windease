@@ -153,7 +153,7 @@ export class DragController {
   ) {
     const options: DragEngineOptions = {
       schedule: rafScheduler,
-      naturalSizeOf: (parentId, id) => this.naturalReaders.get(parentId)?.at(-1)?.read(id),
+      naturalSizeOf: (parentId, id) => this.naturalSizeOf(parentId, id),
     };
     this.splitConfig = splitConfig;
     if (getStrategy) options.getStrategy = getStrategy;
@@ -189,6 +189,11 @@ export class DragController {
   /** Resolve the live layered policy for a destination, including keyboard moves. */
   acceptPolicyFor(id: NodeId): AcceptPolicy | undefined {
     return this.engine.acceptPolicyFor(id);
+  }
+
+  /** Read the content size last measured by this pane's current host. */
+  naturalSizeOf(parentId: NodeId, id: NodeId): Size | undefined {
+    return this.naturalReaders.get(parentId)?.at(-1)?.read(id);
   }
 
   /** Read prospective drag sizes even from hosts that do not accept drops. */

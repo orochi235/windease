@@ -110,7 +110,40 @@ describe('strip: turn', () => {
       hints: { sizing: { h: 'content' }, turn: 0 },
     };
     expect(rect([item], {}, 'a')).toMatchObject({ w: 100 });
-    expect(rect([item], {}, 'a').turn).toBeUndefined();
+    expect(rect([item], {}, 'a').turn).toEqual({ deg: 0, w: 100, h: 50 });
+  });
+
+  it('preserves the drawn aspect when a turn reaches upright in a stretched or zoomed strip', () => {
+    const item: LayoutItem = {
+      id: 'a',
+      hints: { preferredSize: { w: 100, h: 50 }, turn: 0 },
+    };
+    const layout = (options: Record<string, unknown>) =>
+      stripStrategy
+        .layout({
+          items: [item],
+          container: { w: 300, h: 300 },
+          options,
+          state: undefined,
+        })
+        .placements.get('a');
+    expect(layout({})?.turn).toEqual({ deg: 0, w: 100, h: 50 });
+    expect(layout({ zoom: 'a' })?.turn).toEqual({ deg: 0, w: 300, h: 150 });
+  });
+
+  it('reserves the turned width beside a fixed pane in a scrolling row', () => {
+    const result = stripStrategy.layout({
+      items: [
+        { id: 'fixed', placement: { size: { w: 120 } } },
+        { id: 'card', hints: { preferredSize: { w: 100, h: 240 }, turn: 90 } },
+      ],
+      container: { w: 300, h: 240 },
+      options: { overflowMode: 'scroll' },
+      state: undefined,
+    });
+    expect(result.placements.get('fixed')?.w).toBe(120);
+    expect(result.placements.get('card')).toMatchObject({ x: 120, w: 240 });
+    expect(result.overflow).toEqual({ w: 60, h: 0 });
   });
 
   it('fits the intrinsic aspect at the exact zoomed quarter turn', () => {

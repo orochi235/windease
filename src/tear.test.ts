@@ -144,6 +144,37 @@ describe('floatNode', () => {
     expect((s.getContainerState(second) as FloatingState).at.a).toMatchObject({ x: 40, y: 30 });
   });
 
+  it('clears position from the former float strategy during a transfer', () => {
+    const s = makeStore('desktop');
+    const a = id('a');
+    const second = id('second');
+    s.registerNode(
+      createNode({ id: second, container: { strategyId: 'floating-strip', config: {} } }),
+    );
+    floatNode(s, desktop as never, a, ROOT, { at: { x: 40, y: 50 } });
+    floatNode(s, floating as never, a, second, { at: { x: 10, y: 20 }, from: desktop as never });
+    expect(s.getPlacement(a)).toEqual({ floating: true });
+    dockNode(s, a, STACK, { from: floating as never });
+    expect(s.getPlacement(a)).toEqual({});
+  });
+
+  it('retains state cleanup that occurred during departure', () => {
+    const s = makeStore();
+    const a = id('a');
+    const second = id('second');
+    s.registerNode(
+      createNode({ id: second, container: { strategyId: 'floating-strip', config: {} } }),
+    );
+    floatNode(s, floating as never, a, ROOT, { at: { x: 10, y: 10 } });
+    const before = s.getContainerState(ROOT) as FloatingState;
+    s.setContainerState(ROOT, { ...before, inner: 'stale' });
+    s.events.on('node.moved', ({ id }) => {
+      if (id === a) s.setContainerState(ROOT, { at: {}, inner: 'cleaned' });
+    });
+    floatNode(s, floating as never, a, second, { at: { x: 40, y: 30 }, from: floating as never });
+    expect(s.getContainerState(ROOT)).toEqual({ at: {}, inner: 'cleaned' });
+  });
+
   it('floats a tab in a desktop at placement x / y', () => {
     const s = makeStore('desktop');
     floatNode(s, desktop as never, id('a'), ROOT, {
@@ -343,6 +374,37 @@ describe('dockNode', () => {
     expect(s.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 80, h: 60 });
     expect(s.getPlacement(id('a'))).toEqual({});
   });
+
+  it.each([false, true])(
+    'docks the newest resize and exposes restored hints on arrival (refloat %s)',
+    (refloat) => {
+      const s = makeStore('desktop');
+      const a = id('a');
+      const resized = { w: 280, h: 180 };
+      const original = { w: 100, h: 90 };
+      s.setHints(a, { preferredSize: original });
+      s.patchPlacement(a, { size: { w: 240 } });
+      const tear = { at: { x: 0, y: 0 }, size: { w: 300, h: 200 } };
+      floatNode(s, desktop as never, a, ROOT, tear);
+      s.patchPlacement(a, { size: resized });
+      if (refloat) floatNode(s, desktop as never, a, ROOT, tear);
+
+      const observations: unknown[] = [];
+      const strategy: LayoutStrategy<undefined> = {
+        name: 'inspect arrival',
+        layout: () => ({ placements: new Map(), affordances: [] }),
+        land: ({ ids }) => {
+          observations.push(ids, s.getPlacement(a), s.getNodeTruth(a)?.hints?.preferredSize);
+          return undefined;
+        },
+      };
+      const host = new ContainerHost(s, STACK, new Map([['stack', strategy as never]]));
+      dockNode(s, a, STACK, { from: desktop as never });
+
+      expect(observations).toEqual([[a], { size: resized }, original]);
+      host.destroy();
+    },
+  );
 
   it('clears a preferredSize the float wrote onto a child that had none', () => {
     const s = makeStore('desktop');

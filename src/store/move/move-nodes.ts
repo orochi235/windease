@@ -135,7 +135,6 @@ export function moveNodes(
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;
       if (!transit) continue;
-      runStoreCallback(c, () => transit.send('settle'));
       runStoreCallback(c, () => transit.send('beginClaim'));
       replaceNode(c, id);
       events.emit('node.transitioned', {

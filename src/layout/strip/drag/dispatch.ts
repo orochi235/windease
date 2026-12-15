@@ -88,9 +88,10 @@ export function dispatchStrip({
 
   const free = usableMain - sizes.reduce((s, v) => s + v, 0);
   const roomy = free > PACK_EPSILON;
+  const trailing = !overlapped && resizesTrailing(cfg, free);
 
   const after = placedItems[index + 1];
-  if (after && !overlapped && resizesTrailing(cfg, free) && (roomy || travel > 0)) {
+  if (after && trailing && (roomy || travel > 0)) {
     if (after.lock?.resize) return;
     const from = sizes[index + 1] ?? 0;
     const floor = Math.min(from, effectiveMinAxis(after, axis));
@@ -116,11 +117,11 @@ export function dispatchStrip({
 
   if (item.lock?.resize) return;
   const floor =
-    !overlapped && !roomy && resizesTrailing(cfg, free)
+    !roomy && trailing
       ? fullEndFloor(placedItems, sizes, index, axis)
       : Math.min(base, effectiveMinAxis(item, axis));
   const cap = resizeCeiling(item, base, placedItems, sizes, axis, usableMain, cfg);
-  if (cfg.overflowMode === 'overlap') {
+  if (cfg.overflowMode === 'overlap' && !trailing) {
     const limit = travel < 0 ? floor : Math.max(base, cap);
     const want = overlapTarget(cfg, sizes, index, usableMain, travel, limit);
     const next = resizeTarget(want, base, floor, cap, step);

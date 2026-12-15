@@ -24,6 +24,18 @@ section below.
 
 ### Fixed
 
+- Strips keep rotated pane sizing through upright, report overflow from
+  negative gaps, and keep proportional panes free of fixed toolbar defaults.
+- Unplaced strips admit panes within the pixel tolerance and refuse drag
+  previews whose source is withheld. Strip drag and step sizing follow the
+  published limits, including full end-aligned overlap rows.
+- Assigned pages preserve drop order and keep reordered panes on their own
+  page. Flowed pages preview the page count consistently and forward arrivals
+  before measurement. Page bars no longer add scroll space they already occupy.
+- Bounded justified galleries preserve the row height band when it fits and
+  apply the ragged-row rule to the final visible row. Pocketed packers retain
+  rotation channels when empty, and nested wrappers report ignored flat options.
+
 - Split-drop previews use the geometry of the configured incoming wrapper.
 
 - The `dnd` trace logs each drop refusal (`checkAccept …: REJECT`) once per

@@ -23,6 +23,31 @@ function rows(placements: Map<string, Rect>): Rect[][] {
 const right = (row: Rect[]) => row[row.length - 1]!.x + row[row.length - 1]!.w;
 
 describe('justifiedStrategy', () => {
+  it('keeps bounded row heights in their band when the whole prefix fits inside it', () => {
+    const result = runPack(
+      justifiedStrategy,
+      ['a', 'b', 'c', 'd'].map((id) => shaped(id, 1)),
+      { w: 300, h: 260 },
+      { rowHeight: 150, minRowHeight: 100, overflowMode: 'unplaced' },
+    );
+    expect(rows(result.placements).map((row) => row.map(({ h }) => h))).toEqual([
+      [100, 100, 100],
+      [150],
+    ]);
+    expect(result.unplaced).toBeUndefined();
+  });
+
+  it('treats the final visible row as the last when the bounded gallery truncates', () => {
+    const result = runPack(
+      justifiedStrategy,
+      [shaped('a', 0.5), shaped('b', 0.5), shaped('c', 2.5)],
+      { w: 300, h: 150 },
+      { rowHeight: 100, gap: 160, overflowMode: 'unplaced' },
+    );
+    expect(rows(result.placements).map((row) => row.map(({ h }) => h))).toEqual([[100, 100]]);
+    expect(result.unplaced).toEqual(['c']);
+  });
+
   it('uses tighter breaks when the preferred rows would leave a bounded page empty', () => {
     const r = runPack(
       justifiedStrategy,

@@ -205,6 +205,14 @@ describe('pageStrategy — bar', () => {
     expect(r.overflow).toBeUndefined();
   });
 
+  it('only reports bottom overflow that reaches beyond the viewport and its bar', () => {
+    const window = { id: 'a', natural: { w: 60, h: 20 }, placement: { x: 0, y: 70 } };
+    const options = { bar: 20, barSide: 'bottom' };
+    expect(run(desktopStrategy(), [window], options).overflow).toBeUndefined();
+    const taller = { ...window, natural: { w: 60, h: 40 } };
+    expect(run(desktopStrategy(), [taller], options).overflow).toMatchObject({ h: 10 });
+  });
+
   it('lays inner out in the area the bar leaves, below a top bar', () => {
     const r = run(gridStrategy, [win('a')], { bar: 20, barSide: 'top' });
     expect(r.placements.get('a')).toMatchObject({ x: 0, y: 20, w: 100, h: 80 });
@@ -334,6 +342,21 @@ describe('pageStrategy — drops under assigned', () => {
     expect(s.canAccept?.(items, GRID, { state: state(1), sourceId: 'new' })).toBe(false);
   });
 
+  it('asks the wrapped policy about the prospective order on the shown page', () => {
+    const strategy = pageStrategy({
+      ...gridStrategy,
+      canAccept: (items) => items.map(({ id }) => id).join(',') === 'header,body',
+    });
+    const items = [win('header', 3), win('offscreen'), win('body', 1)];
+    expect(strategy.canAccept?.(items, GRID, { state: state(1), sourceId: 'header' })).toBe(true);
+    expect(
+      strategy.canAccept?.([...items.slice(1), items[0]!], GRID, {
+        state: state(1),
+        sourceId: 'header',
+      }),
+    ).toBe(false);
+  });
+
   it('accepts everything under flowed, where a full page spills onto the next', () => {
     const flowed = { ...GRID, mode: 'flowed' };
     expect(s.canAccept?.([...full, win('new')], flowed, { state: state(0) })).toBe(true);
@@ -357,6 +380,65 @@ describe('pageStrategy — drops under assigned', () => {
 });
 
 describe('page layout and preview use matching geometry', () => {
+  it('keeps a same-parent reorder on its original assigned page after a page switch', () => {
+    const strategy = pageStrategy(gridStrategy);
+    const items = [win('dragged'), win('shown', 1)];
+    const options = { bar: 20, inner: { cols: 2 } };
+    const initial = strategy.initialState(items, options);
+    const context = { items, container, options };
+    const state = strategy.command?.(initial, { type: 'next' }, context) ?? initial;
+    const cursor = { x: 75, y: 30 };
+    const result = strategy.getDropPreview?.({
+      ...context,
+      state,
+      cursor,
+      insertId: 'dragged',
+      insertIndex: 1,
+      reorder: true,
+    });
+    const final = strategy.layout({ ...context, items: [...items].reverse(), state });
+    expect(result?.accepted).toBe(true);
+    expect(result?.placements).toEqual(final.placements);
+    expect(result?.channels?.get('dragged')).toEqual({ page: 0 });
+    expect([...result!.placements.keys()]).toEqual(['shown']);
+  });
+
+  it('accepts an oversized flowed arrival from any shown page', () => {
+    const items = ['before', 'after'].map((id) => ({ id, natural: { w: 80, h: 80 } }));
+    const insertItem = { id: 'oversized', natural: { w: 120, h: 60 } };
+    const options = { mode: 'flowed' };
+    const strategy = pageStrategy({
+      ...shelfStrategy,
+      getDropPreview: () => ({ accepted: false, placements: new Map() }),
+    });
+    const cursor = { x: 50, y: 50 };
+    for (const page of [0, 1, 2]) {
+      const state = { ...strategy.initialState(items, options), page };
+      const input = { container, options, state };
+      const fast = strategy.getDropPreview?.({
+        ...input,
+        items,
+        insertId: insertItem.id,
+        insertIndex: 1,
+        insertItem,
+        cursor,
+      });
+      const draft = [items[0]!, insertItem, items[1]!];
+      const slow = strategy.layout({
+        ...input,
+        items: draft,
+        preview: { insertId: insertItem.id, insertIndex: 1, cursor, reorder: false },
+      });
+      const committed = strategy.layout({ ...input, items: draft });
+      expect(fast?.accepted).toBe(true);
+      expect(slow.isPreview).toBe(true);
+      expect(fast?.placements).toEqual(committed.placements);
+      expect(slow.placements).toEqual(committed.placements);
+      expect(fast?.channels?.get('oversized')).toEqual({ page: 1 });
+      expect(fast?.channels?.get('after')).toEqual({ page: 2 });
+    }
+  });
+
   it('uses the inner fast preview for a draft that fits the shown flowed page', () => {
     const rect = { x: 0, y: 0, z: 0, w: 40, h: 40 };
     const inner: LayoutStrategy = {
@@ -486,6 +568,41 @@ describe('page layout and preview use matching geometry', () => {
     host.dispatchAffordance({ affordanceId: 'track-x-0', kind: 'drag', payload: { dx: 8 } });
     expect(host.layout().placements.get(asNodeId('one'))?.w).toBeCloseTo(88);
     host.destroy();
+  });
+
+  it('resizes a grid row by one pixel beneath the top page bar', () => {
+    const store = new Store();
+    const zone = asNodeId('page');
+    const strategy = pageStrategy(gridStrategy);
+    const options = {
+      bar: 40,
+      barSide: 'top',
+      inner: { cols: 1, resizable: true, tracks: { rows: [80, 80] } },
+    };
+    store.registerNode(
+      createNode({ id: zone, container: { strategyId: 'page', config: options } }),
+    );
+    for (const id of ['one', 'two'].map(asNodeId)) {
+      store.registerNode(createNode({ id, parentId: zone }));
+      store.showNode(id);
+    }
+    const host = new ContainerHost(store, zone, new Map([['page', strategy as never]]));
+    try {
+      host.setViewport({ w: 200, h: 300 });
+      const seam = host.layout().affordances.find(({ id }) => id === 'track-y-0')!;
+      const center = seam.rect.y + seam.rect.h / 2;
+      expect(center).toBe(120);
+      host.dispatchAffordance({
+        affordanceId: seam.id,
+        kind: 'drag',
+        payload: { dy: 1, point: { x: 100, y: center + 1 }, grabOffset: { x: 0, y: 0 } },
+      });
+      expect(store.getNodeTruth(zone)?.container?.config).toMatchObject({
+        inner: { tracks: { rows: [81, 80] } },
+      });
+    } finally {
+      host.destroy();
+    }
   });
 
   it('passes preview context to a flowed grid so no displaced seam is interactive', () => {
