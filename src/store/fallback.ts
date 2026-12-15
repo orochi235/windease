@@ -1,6 +1,18 @@
 import type { NodeId } from '../node.js';
 import { configKey } from './core.js';
 
+/** Resolve the tab a stack displays, including when the configured tab is absent. */
+export function effectiveStackActive(
+  config: unknown,
+  order: readonly NodeId[],
+  wasVisible: (id: NodeId) => boolean,
+): NodeId | undefined {
+  const configured = configKey(config, 'activeId') as NodeId | undefined;
+  return configured !== undefined && order.includes(configured) && wasVisible(configured)
+    ? configured
+    : order.find(wasVisible);
+}
+
 /** Select the active tab after a departure, using the order before it left. */
 export function stackFallback(
   config: unknown,
@@ -9,7 +21,12 @@ export function stackFallback(
   visible: ReadonlySet<NodeId>,
   defaultActive?: NodeId,
 ): { activeId: NodeId | undefined; mode: 'next' | 'prev' | 'first' } | undefined {
-  if ((configKey(config, 'activeId') ?? defaultActive) !== departing) return undefined;
+  const configured = configKey(config, 'activeId') as NodeId | undefined;
+  const active =
+    configured !== undefined && (configured === departing || visible.has(configured))
+      ? configured
+      : defaultActive;
+  if (active !== departing) return undefined;
   const mode = configKey(config, 'fallback');
   // Selection changes, including clearing the stale ID, are opt-in.
   if (mode !== 'next' && mode !== 'prev' && mode !== 'first') return undefined;

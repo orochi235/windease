@@ -224,7 +224,7 @@ export function stackNodes(
         const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, false);
         const hints = replacementSizingHints(live.onto);
         if (floating.recordKey) delete placement[floating.recordKey];
-        registerVisibleWrapper(
+        const activateWrapper = registerVisibleWrapper(
           c,
           createNode({
             id: opts.id,
@@ -256,6 +256,7 @@ export function stackNodes(
           showArrival(c, opts.id, sourceId, 'moved', true);
         }
         restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned, promoted);
+        activateWrapper();
         trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${at}`);
       }),
     operation,
@@ -385,7 +386,7 @@ export function splitInto(
         const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, true);
         const hints = replacementSizingHints(live.onto);
         if (floating.recordKey) delete placement[floating.recordKey];
-        registerVisibleWrapper(
+        const activateWrapper = registerVisibleWrapper(
           c,
           createNode({
             id: opts.id,
@@ -402,9 +403,10 @@ export function splitInto(
           operation,
         );
         // Both registrations must survive before moving a pane or replacing its slot.
+        let activateSourceWrapper: (() => void) | undefined;
         if (sourceWrapper) {
           try {
-            registerVisibleWrapper(
+            activateSourceWrapper = registerVisibleWrapper(
               c,
               createNode({
                 id: sourceWrapper.id,
@@ -455,6 +457,8 @@ export function splitInto(
         }
         floating.release();
         restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned, promoted);
+        activateSourceWrapper?.();
+        activateWrapper();
         trace(
           'store',
           `splitInto: ${sourceId} onto ${ontoId} ${opts.axis}/${opts.edge} as ${opts.id}@${at}`,

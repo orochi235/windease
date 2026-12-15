@@ -412,6 +412,45 @@ describe('Store.splitInto', () => {
     },
   );
 
+  it.each([
+    ['split', 'registered'],
+    ['split', 'shown'],
+    ['stack', 'registered'],
+    ['stack', 'shown'],
+  ] as const)('keeps the selected tab when a %s wrapper is rejected as it is %s', (kind, phase) => {
+    const { s, z, a, b, c } = seeded();
+    const wrapper = id('wrapper');
+    const selected: unknown[] = [];
+    s.setStrategy(z, 'stack');
+    s.updateContainerConfig(z, { show: 'dropped', activeId: c });
+    s.events.on('container.configChanged', ({ id, to }) => {
+      if (id === z) selected.push((to as { activeId?: NodeId }).activeId);
+    });
+    if (phase === 'registered') {
+      s.events.on('node.registered', ({ id }) => {
+        if (id === wrapper) s.getNodeTruth(id)?.lifecycle.send('destroy');
+      });
+    } else {
+      s.events.on('node.transitioned', ({ id, machine, to }) => {
+        if (id === wrapper && machine === 'lifecycle' && to === 'visible')
+          s.getNodeTruth(id)?.lifecycle.send('destroy');
+      });
+    }
+
+    expect(() =>
+      kind === 'split'
+        ? s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' })
+        : s.stackNodes(a, b, { id: wrapper }),
+    ).toThrow(`did not survive ${phase === 'registered' ? 'registration' : 'show'}`);
+
+    expect(s.getNodeTruth(wrapper)).toBeUndefined();
+    expect(order(s, z)).toEqual([a, b, c]);
+    expect(s.getParentTruth(a)?.id).toBe(z);
+    expect(s.getParentTruth(b)?.id).toBe(z);
+    expect(s.getContainerView(z)?.config).toMatchObject({ activeId: c });
+    expect(selected).toEqual([]);
+  });
+
   it.each([0, 24])(
     'checks strict split collapse against the new parent with extent %s',
     (extent) => {
