@@ -851,6 +851,188 @@ describe('Store structural observers', () => {
     ]);
   });
 
+  it('uses the slots at removal when a releasing observer reorders a batch source', () => {
+    const s = new Store();
+    s.registerNode(zone('source'));
+    s.registerNode(zone('target'));
+    const a = panel(s, 'a', id('source')).id;
+    const b = panel(s, 'b', id('source')).id;
+    panel(s, 'c', id('source'));
+    s.events.on('node.transitioned', (event) => {
+      if (event.id === a && event.machine === 'transit' && event.to === 'releasing') {
+        s.setChildOrder(id('source'), [b, a, id('c')]);
+      }
+    });
+    const events = recordEvents(s, 'node.moved');
+    s.moveNodes([a, b], id('target'));
+    expect(s.getContainerView(id('target'))?.childOrder).toEqual([b, a]);
+    expect(
+      events.of('node.moved').map(({ id, fromIndex, toIndex }) => [id, fromIndex, toIndex]),
+    ).toEqual([
+      [b, 0, 0],
+      [a, 1, 1],
+    ]);
+  });
+
+  describe.each(['moveNode', 'moveNodes'] as const)('%s arrival', (method) => {
+    const move = (s: Store, node: NodeId) => {
+      if (method === 'moveNode') s.moveNode(node, id('target'), 0);
+      else s.moveNodes([node], id('target'), 0);
+    };
+
+    it.each([true, false])(
+      'settles destination pins before claiming with pinning %s',
+      (allowsPinning) => {
+        const s = new Store();
+        s.registerNode(zone('source'));
+        s.registerNode(zone('target'));
+        const source = panel(s, 'moving', id('source')).id;
+        const first = panel(s, 'first', id('target')).id;
+        const peer = panel(s, 'peer', id('target')).id;
+        s.setPinned(source, 0);
+        s.setPinned(first, 0);
+        if (!allowsPinning) s.setAllowsPinning(id('target'), false);
+        const pins = () => [s.getPinnedIndex(first), s.getPinnedIndex(source)];
+        const claim = vi.fn();
+        const moved = vi.fn();
+        s.events.on('node.transitioned', ({ id: child, machine, to }) => {
+          if (child !== source || machine !== 'transit' || to !== 'claiming') return;
+          claim(pins());
+          if (allowsPinning) s.reorderInParent(peer, 1);
+        });
+        s.events.on('node.moved', ({ id: child }) => {
+          if (child === source) moved(pins());
+        });
+        move(s, source);
+        const expected = allowsPinning ? [0, 1] : [null, null];
+        expect(claim).toHaveBeenCalledExactlyOnceWith(expected);
+        expect(moved).toHaveBeenCalledExactlyOnceWith(expected);
+        if (allowsPinning)
+          expect(s.getContainerView(id('target'))?.childOrder).toEqual([first, source, peer]);
+      },
+    );
+
+    it('reports the index after a placement observer reorders the destination', () => {
+      const s = new Store();
+      s.registerNode(zone('source'));
+      s.registerNode(zone('target'));
+      const moving = panel(s, 'moving', id('source')).id;
+      const existing = panel(s, 'existing', id('target')).id;
+      s.patchPlacement(moving, { cell: { col: 2, row: 0 } });
+      s.events.on('node.placementChanged', ({ id: child, changes }) => {
+        if (child === moving && 'cell' in changes)
+          s.setChildOrder(id('target'), [existing, moving]);
+      });
+      const events = recordEvents(s, 'node.moved');
+      move(s, moving);
+      expect(s.getContainerView(id('target'))?.childOrder).toEqual([existing, moving]);
+      expect(events.of('node.moved')).toEqual([
+        expect.objectContaining({ id: moving, toIndex: 1 }),
+      ]);
+    });
+
+    it('does not activate an arrival its moved listener hides', () => {
+      const s = new Store();
+      s.registerNode(zone('source'));
+      s.registerNode(zone('target', { show: 'dropped', activeId: 'selected' }));
+      panel(s, 'selected', id('target'));
+      const moving = panel(s, 'moving', id('source')).id;
+      s.events.on('node.moved', ({ id: child }) => {
+        if (child === moving) s.hideNode(child);
+      });
+      move(s, moving);
+      expect(s.getNodeTruth(moving)?.lifecycle.state).toBe('hidden');
+      expect(s.getContainerView(id('target'))?.config).toMatchObject({ activeId: 'selected' });
+    });
+  });
+
+  it('repairs every pin before a pin observer reorders another sibling', () => {
+    const s = new Store();
+    s.registerNode(zone('parent'));
+    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((child) => panel(s, child, id('parent')).id) as [
+      NodeId,
+      NodeId,
+      NodeId,
+      NodeId,
+    ];
+    for (const child of [a, b, c]) s.setPinned(child);
+    const seen = vi.fn();
+    s.events.on('node.pinnedChanged', ({ id: child, to }) => {
+      if (child === c && to === 0) {
+        seen([a, b, c].map((child) => s.getPinnedIndex(child)));
+        s.reorderInParent(d, 2);
+      }
+    });
+    s.setChildOrder(id('parent'), [c, b, a, d]);
+    expect(seen).toHaveBeenCalledExactlyOnceWith([2, 1, 0]);
+    const order = s.getContainerView(id('parent'))!.childOrder;
+    for (const child of [a, b, c]) expect(s.getPinnedIndex(child)).toBe(order.indexOf(child));
+  });
+
+  it('checks the arrange lock when unpinning under an empty-string parent ID', () => {
+    const s = new Store();
+    s.registerNode(zone(''));
+    const child = panel(s, 'child', id('')).id;
+    s.setPinned(child, 0);
+    s.setLock(id(''), { arrange: true });
+    expect(() => s.unpin(child)).toThrow(
+      expect.objectContaining({ code: 'locked', axis: 'arrange' }),
+    );
+    expect(s.getPinnedIndex(child)).toBe(0);
+  });
+
+  it('reports an unpin before a pending listener pins the child again', () => {
+    const s = new Store({ throttle: { notifyMs: 250 } });
+    s.registerNode(zone('parent'));
+    const child = panel(s, 'child', id('parent')).id;
+    s.setPinned(child, 0);
+    s.flushNow();
+    const events = recordEvents(s, 'node.pinnedChanged');
+    s.events.on('throttle.pending', ({ id: pending }) => {
+      if (pending === child) s.setPinned(child, 0);
+    });
+    s.unpin(child);
+    expect(events.of('node.pinnedChanged')).toEqual([
+      { id: child, from: 0, to: null },
+      { id: child, from: null, to: 0 },
+    ]);
+    expect(s.getPinnedIndex(child)).toBe(0);
+  });
+
+  it('keeps the cell assigned by a nested reorder in a pending listener', () => {
+    const s = new Store({ throttle: { notifyMs: 250 } });
+    s.registerNode(zone('parent'));
+    const child = panel(s, 'child', id('parent')).id;
+    panel(s, 'peer', id('parent'));
+    s.patchPlacement(child, { cell: { col: 0, row: 0 } });
+    s.flushNow();
+    const cell = { col: 1, row: 2 };
+    s.events.on('throttle.pending', ({ id: pending }) => {
+      if (pending === id('parent')) s.reorderInParent(child, 0, { arrivalPlacement: { cell } });
+    });
+    s.reorderInParent(child, 1, { clearCell: true });
+    expect(s.getNodeTruth(child)?.membership?.placement.cell).toEqual(cell);
+  });
+
+  it('stops reporting a child order superseded by a reorder listener', () => {
+    const s = new Store();
+    s.registerNode(zone('parent'));
+    const original = ['a', 'b', 'c'].map((child) => panel(s, child, id('parent')).id);
+    const [a, b, c] = original as [NodeId, NodeId, NodeId];
+    const reported: [number, number][] = [];
+    let restored = false;
+    s.events.on('node.reordered', ({ id: child, toIndex }) => {
+      reported.push([toIndex, s.getContainerView(id('parent'))!.childOrder.indexOf(child)]);
+      if (!restored) {
+        restored = true;
+        s.setChildOrder(id('parent'), original);
+      }
+    });
+    s.setChildOrder(id('parent'), [b, c, a]);
+    expect(reported).toHaveLength(4);
+    for (const [announced, actual] of reported) expect(announced).toBe(actual);
+  });
+
   it('rejects thenables and unwinds synchronous transaction and lock scope', () => {
     const store = new Store();
     const root = zone('root');

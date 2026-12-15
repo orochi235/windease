@@ -15,13 +15,12 @@ import {
   assertUnlocked,
   configKey,
   isDescendantOf,
-  replaceContainer,
   requireNode,
   runStructuralChange,
   type StoreCore,
 } from './core.js';
-import { emitReordered } from './events.js';
 import { assertMoveUnlocked } from './move/move-node.js';
+import { emitOrderChanges, stageChildOrder } from './move/order.js';
 import { reorderInParent } from './move/reorder.js';
 import { clampPins, showArrival } from './move/settle.js';
 import {
@@ -33,7 +32,6 @@ import {
   STACK_STRATEGY_ID,
   type WrapperMoveOptions,
 } from './options.js';
-import { changePin } from './pins.js';
 import { getPinnedIndex } from './reads.js';
 import type { Store } from './store.js';
 
@@ -525,21 +523,9 @@ export function restoreWrappedSlot(
     return index === pin ? null : index;
   };
   const order = placeRespectingPins(childOrder, wrapperId, pin ?? slot, held);
-  if (order.some((id, index) => id !== childOrder[index])) {
-    replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: order }));
-    c.publisher.markDirty(parentId, { bypass: true });
-    const prior = new Map(childOrder.map((id, index) => [id, index]));
-    order.forEach((id, toIndex) => {
-      const fromIndex = prior.get(id);
-      if (fromIndex !== undefined && fromIndex !== toIndex) {
-        emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, childOrder);
-      }
-    });
-  }
-  const live = c.nodes.get(parentId)?.container;
-  const slotNow = live?.childOrder.indexOf(wrapperId) ?? -1;
-  if (pin !== null && live?.allowsPinning && slotNow >= 0) {
-    changePin(c, wrapperId, slotNow);
-    clampPins(c, parentId);
-  }
+  const changed = order.some((id, index) => id !== childOrder[index]);
+  const reportPending = changed ? stageChildOrder(c, parentId, order) : undefined;
+  clampPins(c, parentId, false, { id: wrapperId, pinned: pin !== null });
+  if (changed) emitOrderChanges(c, parentId, childOrder, order);
+  reportPending?.();
 }

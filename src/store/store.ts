@@ -631,7 +631,7 @@ export class Store {
    * several children the group's placement is simply dropped.
    */
   unsplit(groupId: NodeId, opts?: MutateOptions): void {
-    unsplitNode(this, groupId, opts);
+    unsplitNode(this.#c, groupId, opts);
   }
 
   /**

@@ -7,16 +7,16 @@ import {
   clampIndex,
   configKey,
   isDescendantOf,
-  replaceContainer,
-  replaceMembership,
   replaceNode,
   requireNode,
   runStoreCallback,
   type StoreCore,
+  stageMembershipReplacement,
 } from '../core.js';
 import { emitReordered } from '../events.js';
 import type { MoveOptions } from '../options.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
+import { stageChildOrder } from './order.js';
 import { clampPins, fallback, settle, showArrival } from './settle.js';
 
 /** See `Store.moveNodes`. */
@@ -83,6 +83,26 @@ export function moveNodes(
 
   c.store.transact(() => {
     assertMoveAllowed();
+    const sourceIndex = (id: NodeId) =>
+      c.nodes.get(sourceOf.get(id)!)?.container?.childOrder.indexOf(id) ?? -1;
+    const releasing = run.filter((id) => sourceOf.get(id) !== toParentId);
+    if (sources.size === 1) releasing.sort((a, b) => sourceIndex(a) - sourceIndex(b));
+    for (const id of releasing) {
+      const transit = c.nodes.get(id)?.membership?.transit;
+      if (!transit) continue;
+      const prev = transit.state;
+      runStoreCallback(c, () => transit.send('beginRelease'));
+      replaceNode(c, id);
+      events.emit('node.transitioned', {
+        id,
+        machine: 'transit',
+        from: prev,
+        to: transit.state,
+      });
+    }
+
+    // A releasing observer may reorder the source. Use the slots that are
+    // actually being removed, including their order for a single-source run.
     const sourceOrders = new Map<NodeId, readonly NodeId[]>();
     for (const p of sources) sourceOrders.set(p, c.nodes.get(p)?.container?.childOrder ?? []);
     const fromIndexOf = new Map<NodeId, number>();
@@ -97,41 +117,29 @@ export function moveNodes(
     const moving = new Set(ordered);
     const crossing = ordered.filter((id) => sourceOf.get(id) !== toParentId);
     const insertAt = clampIndex(at, c.nodes.get(toParentId)?.container?.childOrder.length ?? 0);
+    const reports = [...sources]
+      .filter((p) => p !== toParentId)
+      .map((p) =>
+        stageChildOrder(
+          c,
+          p,
+          (sourceOrders.get(p) ?? []).filter((cid) => !moving.has(cid)),
+        ),
+      );
     for (const id of crossing) {
-      const transit = c.nodes.get(id)?.membership?.transit;
-      if (!transit) continue;
-      const prev = transit.state;
-      runStoreCallback(c, () => transit.send('beginRelease'));
-      replaceNode(c, id);
-      events.emit('node.transitioned', {
-        id,
-        machine: 'transit',
-        from: prev,
-        to: transit.state,
-      });
+      reports.push(stageMembershipReplacement(c, id, (m) => ({ ...m, parentId: toParentId })));
     }
-
-    for (const p of new Set([...sources, toParentId])) {
-      replaceContainer(c, p, (cap) => ({
-        ...cap,
-        childOrder: cap.childOrder.filter((cid) => !moving.has(cid)),
-      }));
-      c.publisher.markDirty(p, { bypass: true });
-    }
-
-    for (const id of crossing) replaceMembership(c, id, (m) => ({ ...m, parentId: toParentId }));
-
-    replaceContainer(c, toParentId, (cap) => {
-      const spliced = [...cap.childOrder];
-      const desired = Math.min(insertAt, spliced.length);
-      spliced.splice(desired, 0, ...ordered);
-      return {
-        ...cap,
-        childOrder: placeRunRespectingPins(spliced, ordered, desired, c.pinnedIndexOf),
-      };
-    });
+    const spliced = (c.nodes.get(toParentId)?.container?.childOrder ?? []).filter(
+      (cid) => !moving.has(cid),
+    );
+    const desired = Math.min(insertAt, spliced.length);
+    spliced.splice(desired, 0, ...ordered);
+    const order = placeRunRespectingPins(spliced, ordered, desired, c.pinnedIndexOf);
+    reports.push(stageChildOrder(c, toParentId, order));
 
     c.publisher.joinStructuralChanges([...ordered, ...sources, toParentId]);
+    clampPins(c, toParentId);
+    for (const report of reports) report();
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;
       if (!transit) continue;
@@ -158,11 +166,11 @@ export function moveNodes(
       }
       if (arrival) applyPlacementPatch(c, id, arrival);
     }
-    clampPins(c, toParentId);
     for (const id of ordered) {
       const from = sourceOf.get(id) as NodeId;
       const fromIndex = fromIndexOf.get(id) ?? -1;
-      const toIndex = landed.indexOf(id);
+      const toIndex = c.nodes.get(toParentId)?.container?.childOrder.indexOf(id) ?? -1;
+      if (toIndex < 0) continue;
       if (from === toParentId) {
         if (fromIndex !== toIndex) {
           emitReordered(
