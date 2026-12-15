@@ -29,12 +29,13 @@ export function useImperativeChildren(
   const renderedImperative = useRef(new Set<NodeId>());
   const mayPlaceImperative = placesChildren && layout.mode === 'placed';
   const flow = layout.mode === 'flow';
+  const stableDOMOrder = !flow || flowLayout.flowOrder !== undefined;
   const imperativeChildren = useMemo(() => {
+    const rendered = allChildren.filter((node) => !hasJSXOwner(store, node));
+    if (!stableDOMOrder) return rendered;
     const seen = imperativeOrder.current;
-    return allChildren
-      .filter((node) => !hasJSXOwner(store, node))
-      .sort((a, b) => (seen.get(a.id) ?? seen.size) - (seen.get(b.id) ?? seen.size));
-  }, [allChildren, store]);
+    return rendered.sort((a, b) => (seen.get(a.id) ?? seen.size) - (seen.get(b.id) ?? seen.size));
+  }, [allChildren, store, stableDOMOrder]);
   useLayoutEffect(() => {
     imperativeOrder.current = new Map(imperativeChildren.map((node, index) => [node.id, index]));
   }, [imperativeChildren]);
@@ -113,7 +114,7 @@ export function useImperativeChildren(
 }
 
 /** Locally declared children and store-owned panes this host actually draws. */
-export function renderedPresetLayout<T extends Pick<ContainerLayout, 'placements'>>(
+export function renderedPresetLayout<T extends Pick<ContainerLayout, 'placements' | 'unplaced'>>(
   layout: T,
   registry: ChildRegistryAPI,
   imperative: ReadonlySet<NodeId>,
@@ -121,5 +122,8 @@ export function renderedPresetLayout<T extends Pick<ContainerLayout, 'placements
   const placements = new Map(
     [...layout.placements].filter(([id]) => registry.entry(id) || imperative.has(id)),
   );
-  return placements.size === layout.placements.size ? layout : { ...layout, placements };
+  if (placements.size === layout.placements.size) return layout;
+  const unplaced = new Set(layout.unplaced);
+  for (const id of layout.placements.keys()) if (!placements.has(id)) unplaced.add(id);
+  return { ...layout, placements, unplaced: [...unplaced] };
 }

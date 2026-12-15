@@ -303,6 +303,14 @@ section below.
 - Container Panels can render store-owned panes with `renderImperative`.
   Preset focus and drop previews skip panes without local chrome. Destroyed
   presets are concealed, and locked drag grips leave touch scrolling available.
+- Flow presets preserve visual slots when panes are raised, added, or removed
+  and follow explicit Store reorders. Custom sorts rerun when membership or
+  pins change, and flow drops follow the CSS axis.
+- Zones and container Panels reserve layout space for undrawn Store panes and
+  report them as unplaced. Panes waiting for a locked Panel to become a
+  container stay concealed.
+- A pane zoomed before placement control was enabled can restore when the host
+  accepts the proposed placement bag.
 - Duplicate root renderers keep their child focus geometry with the active root.
 - The duel board keeps a card name and set's printed identity consistent across
   copies.

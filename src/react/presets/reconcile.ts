@@ -31,6 +31,15 @@ export function reconcileStrategy(store: Store, id: NodeId, next: string, prev: 
   return next;
 }
 
+interface PlacementProposal {
+  store: Store;
+  id: NodeId;
+  lifecycle: Node['lifecycle'];
+  parent: NodeId;
+  declared: CommonBindingProps['placement'];
+  removed: [string, unknown][];
+}
+
 export function usePresetReconciler(props: CommonBindingProps, controlledPlacement = false) {
   const declaredLock = useRef<
     { lifecycle: Node['lifecycle']; lock: LockSet | undefined } | undefined
@@ -39,6 +48,28 @@ export function usePresetReconciler(props: CommonBindingProps, controlledPlaceme
   const declaredPlacement = useRef<{ store: Store; id: NodeId; keys: string[] } | undefined>(
     undefined,
   );
+  const placementProposals = useRef(new WeakMap<object, PlacementProposal>());
+  const latestProposal = useRef<{ next: object; proposal: PlacementProposal } | undefined>(
+    undefined,
+  );
+  const rememberPlacement = (store: Store, id: NodeId, next: Readonly<Record<string, unknown>>) => {
+    const node = store.getNodeTruth(id);
+    const membership = node?.membership;
+    if (!membership) return;
+    const removed = Object.entries(membership.placement).filter(
+      ([key]) => key !== 'pinned' && !Object.hasOwn(next, key),
+    );
+    const proposal: PlacementProposal = {
+      store,
+      id,
+      lifecycle: node.lifecycle,
+      parent: membership.parentId,
+      declared: props.placement,
+      removed,
+    };
+    latestProposal.current = { next, proposal };
+    if (removed.length !== 0) placementProposals.current.set(next, proposal);
+  };
   const reconcileLock = (store: Store, id: NodeId) => {
     const node = store.getNodeTruth(id);
     if (!node) return;
@@ -64,27 +95,64 @@ export function usePresetReconciler(props: CommonBindingProps, controlledPlaceme
       store.setHints(id, { render: undefined });
     }
     declaredRender.current = props.hints?.render;
-    if (props.placement !== undefined && store.getNodeTruth(id)?.membership) {
+    const node = store.getNodeTruth(id);
+    if (props.placement !== undefined && node?.membership) {
       const before = declaredPlacement.current;
       let patch = props.placement;
-      if (controlledPlacement && before?.store === store && before.id === id) {
-        // A complete callback bag can omit keys a previous controlled value
-        // supplied. Leave other keys with the store, including its reserved pin.
+      let accepted: PlacementProposal | undefined;
+      if (controlledPlacement) {
+        // Only remove prior declarations and deletions from a proposal the
+        // host fed back. Unrelated placement state, including its pin, remains.
         patch = Object.assign(Object.create(null), patch);
-        for (const key of before.keys) {
-          if (!Object.hasOwn(patch, key)) patch[key] = undefined;
+        if (before?.store === store && before.id === id) {
+          for (const key of before.keys) {
+            if (!Object.hasOwn(patch, key)) patch[key] = undefined;
+          }
+        }
+        const latest = latestProposal.current;
+        const proposal =
+          placementProposals.current.get(props.placement) ??
+          (latest &&
+          props.placement !== latest.proposal.declared &&
+          sameConfig(props.placement, latest.next)
+            ? latest.proposal
+            : undefined);
+        if (
+          proposal?.store === store &&
+          proposal.id === id &&
+          proposal.lifecycle === node.lifecycle &&
+          proposal.parent === node.membership.parentId
+        ) {
+          accepted = proposal;
+          for (const [key, value] of proposal.removed) {
+            if (!Object.hasOwn(patch, key) && Object.is(node.membership.placement[key], value)) {
+              patch[key] = undefined;
+            }
+          }
         }
       }
       reconcilePlacement(store, id, patch);
+      if (accepted) {
+        placementProposals.current.delete(props.placement);
+        const latest = latestProposal.current;
+        if (latest?.proposal === accepted) {
+          placementProposals.current.delete(latest.next);
+          latestProposal.current = undefined;
+        }
+      }
       declaredPlacement.current = controlledPlacement
         ? { store, id, keys: Object.keys(props.placement) }
         : undefined;
     } else {
       declaredPlacement.current = undefined;
     }
+    if (!controlledPlacement && latestProposal.current) {
+      placementProposals.current = new WeakMap();
+      latestProposal.current = undefined;
+    }
     reconcileLock(store, id);
   };
-  return { reconcile, reconcileLock };
+  return { reconcile, reconcileLock, rememberPlacement };
 }
 
 /** The `hidden` prop, applied to the store. Passed to `useNodeBinding` as its

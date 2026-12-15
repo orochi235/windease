@@ -349,6 +349,63 @@ describe('controlled placement in the declarative path', () => {
     expect(store.getPlacement(A)).toEqual({});
   });
 
+  it.each(['exact', 'cloned', 'refused'] as const)(
+    'restores an uncontrolled zoom after controlled placement is enabled (%s)',
+    (reply) => {
+      const store = new Store();
+      const strategies = { desktop: desktopStrategy() as never };
+      function Host({ controlled, tick }: { controlled: boolean; tick: number }) {
+        const [placement, setPlacement] = useState<Readonly<Record<string, unknown>>>({});
+        return (
+          <Provider store={store}>
+            <StrategyRegistryProvider strategies={strategies}>
+              <Zone
+                id={Z}
+                strategyId="desktop"
+                config={{ controls: ['zoom'] }}
+                viewport={{ w: 200, h: 150 }}
+                affordances
+              >
+                <Panel
+                  id={A}
+                  meta={{ tick }}
+                  hints={{ preferredSize: { w: 80, h: 60 } }}
+                  {...(controlled
+                    ? {
+                        placement,
+                        onPlacementChange: (next: Readonly<Record<string, unknown>>) => {
+                          if (reply !== 'refused')
+                            setPlacement(reply === 'cloned' ? { ...next } : next);
+                        },
+                      }
+                    : {})}
+                />
+              </Zone>
+            </StrategyRegistryProvider>
+          </Provider>
+        );
+      }
+      const { container, rerender } = render(<Host controlled={false} tick={0} />);
+      const toggle = () => container.querySelector('[data-affordance-hit="desktop:zoom:a"]')!;
+      fireEvent.click(toggle());
+      expect(store.getPlacement(A)).toMatchObject({ size: { w: 200, h: 150 } });
+
+      rerender(<Host controlled tick={0} />);
+      expect(store.getPlacement(A)?.zoomRecord).toBeDefined();
+      fireEvent.click(toggle());
+      rerender(<Host controlled tick={1} />);
+
+      if (reply === 'refused') {
+        expect(store.getPlacement(A)?.zoomRecord).toBeDefined();
+      } else {
+        expect(store.getPlacement(A)).toEqual({});
+        act(() => store.patchPlacement(A, { x: 0 }));
+        rerender(<Host controlled tick={2} />);
+        expect(store.getPlacement(A)).toEqual({ x: 0 });
+      }
+    },
+  );
+
   it('leaves the store untouched, so the host is the only writer', () => {
     const store = new Store();
     const { container } = render(

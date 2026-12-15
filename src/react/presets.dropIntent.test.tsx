@@ -150,6 +150,36 @@ describe('preset DOM contract, imperative children', () => {
 });
 
 describe('a preset resolves a drop intent', () => {
+  it('uses the CSS flow axis when a dormant strip has the opposite axis', async () => {
+    let c!: DragController;
+    const { container } = render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <DragProvider>
+            <CaptureController into={(ctl) => (c = ctl)} />
+            <Zone
+              id={asNodeId('z')}
+              strategyId="strip"
+              config={{ axis: 'y', fill: true }}
+              hints={{ render: 'flow' }}
+              style={{ display: 'flex', flexDirection: 'row' }}
+              acceptsDrops
+            >
+              <Panel id={asNodeId('a')} />
+              <Panel id={asNodeId('b')} />
+            </Zone>
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+
+    await hoverAt(c, container, { x: 120, y: 25 });
+    expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+    c.updateHoverByPoint(180, 25);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  });
+
   it('reports the insertion index the cursor is nearest', async () => {
     const store = new Store();
     let c!: DragController;

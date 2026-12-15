@@ -2,7 +2,7 @@ import { act, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GeometrySource } from '../index.js';
-import { asNodeId, Store, stripStrategy } from '../index.js';
+import { asNodeId, createNode, Store, stripStrategy } from '../index.js';
 import { FocusProvider } from './focus/FocusProvider.js';
 import { GeometryProvider, useGeometrySource } from './focus/useGeometrySource.js';
 import { Provider } from './Provider.js';
@@ -89,10 +89,71 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe('preset geometry', () => {
+  it.each(['Zone', 'Panel'] as const)(
+    'reserves the %s strip slot of an undrawn pane and publishes it as unplaced',
+    async (kind) => {
+      const store = new Store();
+      const undrawn = asNodeId('undrawn');
+      let geometry!: GeometrySource;
+      const child = <Panel id={A} />;
+      const config = { axis: 'y' as const, fill: true };
+      class TestResizeObserver {
+        constructor(private callback: ResizeObserverCallback) {}
+        observe(target: Element) {
+          this.callback(
+            [{ target, contentRect: { width: 100, height: 200 } } as ResizeObserverEntry],
+            this,
+          );
+        }
+        unobserve() {}
+        disconnect() {}
+      }
+      vi.stubGlobal('ResizeObserver', TestResizeObserver);
+      const { container } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <GeometryProvider>
+              {kind === 'Zone' ? (
+                <Zone id={ZONE} strategyId="strip" config={config} viewport={{ w: 100, h: 200 }}>
+                  {child}
+                </Zone>
+              ) : (
+                <Zone
+                  id={asNodeId('outer')}
+                  strategyId="strip"
+                  config={config}
+                  viewport={{ w: 100, h: 200 }}
+                >
+                  <Panel id={ZONE} container={{ strategyId: 'strip', config }}>
+                    {child}
+                  </Panel>
+                </Zone>
+              )}
+              <Probe onSource={(source) => (geometry = source)} />
+            </GeometryProvider>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      await act(async () => {
+        store.registerNode(createNode({ id: undrawn, parentId: ZONE, kind: 'panel', focus: true }));
+        store.showNode(undrawn);
+        store.setPinned(undrawn, 0);
+      });
+      await waitFor(() => {
+        const box = container.querySelector<HTMLElement>(`[data-placement-box="${A}"]`);
+        expect(box?.style.top).toBe('100px');
+        expect(box?.style.height).toBe('100px');
+        expect(geometry.rectOf(undrawn)).toBeNull();
+        expect(geometry.isPlaced?.(undrawn)).toBe(false);
+      });
+    },
+  );
+
   it('publishes a preset root own rect in document coordinates', () => {
     const { geometry } = mount();
     expect(geometry.rectOf(ZONE)).toEqual({ x: 40, y: 10, z: 0, w: 100, h: 200 });
