@@ -757,34 +757,36 @@ function CardFace({ nodeId }: { nodeId: NodeId }) {
   ]);
 
   return (
-    <div className="xb-card-drag" style={cardStyle(channels)}>
-      <button
-        type="button"
-        className={className}
-        style={{ '--xb-hue': String(meta.hue ?? 200) } as CSSProperties}
-        data-testid={`xb-card-${nodeId}`}
-        aria-pressed={tapped}
-        data-tapped={tapped ? 'true' : undefined}
-        data-kind={String(meta.cardKind ?? 'unit')}
-        data-mana={mana}
-        onClick={() => turn(nodeId)}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          zoom({ id: nodeId, opener: e.currentTarget });
-        }}
-      >
-        <CardPrint meta={meta} mana={mana} />
-      </button>
-      <button
-        type="button"
-        className="xb-card__inspect"
-        aria-label={`Inspect ${String(meta.title ?? 'card')}`}
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={(e) => zoom({ id: nodeId, opener: e.currentTarget })}
-      >
-        <span aria-hidden="true">⌕</span>
-      </button>
-      {node.container ? <AuraSlot nodeId={nodeId} /> : null}
+    <div className="xb-card-drag">
+      <div className="xb-card-frame" style={cardStyle(channels)}>
+        <button
+          type="button"
+          className={className}
+          style={{ '--xb-hue': String(meta.hue ?? 200) } as CSSProperties}
+          data-testid={`xb-card-${nodeId}`}
+          aria-pressed={tapped}
+          data-tapped={tapped ? 'true' : undefined}
+          data-kind={String(meta.cardKind ?? 'unit')}
+          data-mana={mana}
+          onClick={() => turn(nodeId)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            zoom({ id: nodeId, opener: e.currentTarget });
+          }}
+        >
+          <CardPrint meta={meta} mana={mana} />
+        </button>
+        <button
+          type="button"
+          className="xb-card__inspect"
+          aria-label={`Inspect ${String(meta.title ?? 'card')}`}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(e) => zoom({ id: nodeId, opener: e.currentTarget })}
+        >
+          <span aria-hidden="true">⌕</span>
+        </button>
+        {node.container ? <AuraSlot nodeId={nodeId} /> : null}
+      </div>
     </div>
   );
 }

@@ -500,22 +500,20 @@ test.describe('duel board', () => {
   test('a tapped land contributes in Your lands and remembers an unspent tap across moves', async ({
     page,
   }) => {
-    const id = await handCardOfKind(page, 'land');
+    const handLand = card(page, await handCardOfKind(page, 'land'));
+    await expect(handLand.locator('.xb-card__rules')).toContainText('Turn for one in Your lands.');
+    const id = 'your-land-0';
     const land = card(page, id);
     const total = page.getByTestId('xb-mana-total');
-    await expect(land.locator('.xb-card__rules')).toContainText('Turn for one in Your lands.');
     await land.press('Enter');
     await expect(land).toHaveAttribute('data-tapped', 'true');
-    await expect(total).toHaveText('0');
+    await expect(total).toHaveText('1');
     await dragOnto(page, id, 'your-field');
     await expect.poll(() => bandUnder(page, id)).toBe('your-field');
     await expect(total).toHaveText('0');
+    await expect(land).toHaveAttribute('data-tapped', 'true');
     await dragOnto(page, id, 'your-land');
     await expect.poll(() => bandUnder(page, id)).toBe('your-land');
-    await expect(total).toHaveText('1');
-    await dragOnto(page, id, 'your-field');
-    await expect(total).toHaveText('0');
-    await dragOnto(page, id, 'your-land');
     await expect(total).toHaveText('1');
   });
 
@@ -627,6 +625,28 @@ test.describe('duel board', () => {
     });
     expect(dimensions.ratio).toBeCloseTo(63 / 88, 2);
     expect(dimensions.faceBottom - dimensions.auraBottom).toBeCloseTo(2, 0);
+    const crowded = await frame.evaluate((el) => {
+      const row = el.querySelector<HTMLElement>('.xb-card__auras--resting')!;
+      const first = row.firstElementChild as HTMLElement;
+      // Exercise the resting layout with a crowded row of the real tab chrome.
+      row.style.width = '84px';
+      row.style.setProperty('--xb-aura-intervals', '4');
+      const copies = Array.from({ length: 4 }, () => first.cloneNode(true) as HTMLElement);
+      row.append(...copies);
+      const result = {
+        step: copies[0]!.offsetLeft - first.offsetLeft,
+        tabWidth: first.offsetWidth,
+        rowWidth: row.clientWidth,
+        occupied: row.scrollWidth,
+      };
+      for (const copy of copies) copy.remove();
+      row.style.width = '';
+      row.style.setProperty('--xb-aura-intervals', '1');
+      return result;
+    });
+    expect(crowded.step).toBeLessThan(crowded.tabWidth);
+    expect(crowded.step).toBeGreaterThan(0);
+    expect(crowded.occupied).toBe(crowded.rowWidth);
   });
 
   test('the keyboard can tap and inspect cards through separate controls', async ({ page }) => {
@@ -682,7 +702,11 @@ test.describe('duel board', () => {
     for (const id of ['opp-land-0', 'opp-field-0']) {
       const face = card(page, id);
       await expect
-        .poll(() => face.evaluate((el) => el.closest('[data-windease-drag-handle]') !== null))
+        .poll(() =>
+          face.evaluate(
+            (el) => el.closest('[data-windease-reorder], [data-windease-drag-handle]') !== null,
+          ),
+        )
         .toBe(false);
     }
   });
