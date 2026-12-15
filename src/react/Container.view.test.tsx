@@ -111,19 +111,23 @@ const placementOf = (store: Store, id: string) =>
 
 describe('container element bindings', () => {
   it('corrects both overflow-origin axes in one instant scroll on a smooth scroller', () => {
-    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollTo');
+    const scroll = vi.fn();
     function Probe() {
       const ref = useRef<HTMLDivElement>(null);
       useOverflowOrigin(ref, { marginLeft: 60, marginTop: 25 });
-      return <div ref={ref} style={{ scrollBehavior: 'smooth' }} />;
+      return (
+        <div
+          ref={(el) => {
+            ref.current = el;
+            if (el) el.scrollTo = scroll;
+          }}
+          style={{ scrollBehavior: 'smooth' }}
+        />
+      );
     }
-    try {
-      render(<Probe />);
-      expect(scroll).toHaveBeenCalledTimes(1);
-      expect(scroll).toHaveBeenCalledWith({ left: 60, top: 25, behavior: 'instant' });
-    } finally {
-      scroll.mockRestore();
-    }
+    render(<Probe />);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledWith({ left: 60, top: 25, behavior: 'instant' });
   });
 
   it('clears a fixed viewport and rebinds scrolling when the committed element changes', () => {

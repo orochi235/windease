@@ -573,7 +573,12 @@ export function useOverflowOrigin(
     }
     // The layout margin already changed in this frame, even on a smooth
     // scroller. Keep both axes in sync with a single immediate correction.
-    el.scrollTo({ left: nextLeft, top: nextTop, behavior: 'instant' });
+    if (typeof el.scrollTo === 'function') {
+      el.scrollTo({ left: nextLeft, top: nextTop, behavior: 'instant' });
+    } else {
+      if (dx !== 0) el.scrollLeft = nextLeft;
+      if (dy !== 0) el.scrollTop = nextTop;
+    }
     known.current = { el, left: el.scrollLeft, top: el.scrollTop };
     trace(
       'zone',
