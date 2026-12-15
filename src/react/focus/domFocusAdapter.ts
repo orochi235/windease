@@ -13,16 +13,28 @@ export interface DomFocusAdapterOptions {
 /** Find the DOM wrapper for a node inside the bound subtree. */
 export function focusWrapper(root: HTMLElement, id: NodeId): HTMLElement | null {
   // A cross-parent drop preview stamps a placeholder with the source id.
-  const wrappers = root.querySelectorAll(
+  return findInFocusScope(
+    root,
     `[data-node="${CSS.escape(String(id))}"]:not([data-preview-source]:not([tabindex]))`,
   );
+}
+
+/** Search the light DOM first, then open shadow roots in this focus scope. */
+export function findInFocusScope(root: HTMLElement, selector: string): HTMLElement | null {
   const HTMLElementHere = root.ownerDocument.defaultView?.HTMLElement;
-  for (const wrapper of wrappers) {
-    if (HTMLElementHere && wrapper instanceof HTMLElementHere && inFocusScope(root, wrapper)) {
-      return wrapper;
+  if (!HTMLElementHere) return null;
+  const find = (scope: HTMLElement | ShadowRoot): HTMLElement | null => {
+    for (const wrapper of scope.querySelectorAll(selector)) {
+      if (wrapper instanceof HTMLElementHere && inFocusScope(root, wrapper)) return wrapper;
     }
-  }
-  return null;
+    for (const host of scope.querySelectorAll('*')) {
+      if (!host.shadowRoot || !inFocusScope(root, host)) continue;
+      const wrapper = find(host.shadowRoot);
+      if (wrapper) return wrapper;
+    }
+    return null;
+  };
+  return find(root) ?? (root.shadowRoot ? find(root.shadowRoot) : null);
 }
 
 export function closestInComposedTree(element: Element | null, selector: string): Element | null {

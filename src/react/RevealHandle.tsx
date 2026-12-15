@@ -22,6 +22,7 @@ import {
 import type { Store } from '../store/index.js';
 import { CLICK_RESET, hitArea } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
+import { closestInComposedTree, findInFocusScope, focusWrapper } from './focus/domFocusAdapter.js';
 import { useGesture } from './useGesture.js';
 
 export interface RevealHandleProps {
@@ -35,10 +36,10 @@ export interface RevealHandleProps {
   onActiveChange: (active: boolean) => void;
 }
 
-function focusRevealed(store: Store, id: NodeId): boolean {
+function focusRevealed(store: Store, id: NodeId, binding: HTMLElement | null): boolean {
   const node = store.getNodeTruth(id);
   if (node?.lifecycle.state !== 'visible') return false;
-  if (store.canFocus(id)) {
+  if (store.canFocus(id) && (!binding || focusWrapper(binding, id))) {
     store.focusNode(id);
     return true;
   }
@@ -46,8 +47,72 @@ function focusRevealed(store: Store, id: NodeId): boolean {
   return store
     .getChildrenTruth(id)
     .some(
-      (child) => (shown === undefined || shown.has(child.id)) && focusRevealed(store, child.id),
+      (child) =>
+        (shown === undefined || shown.has(child.id)) && focusRevealed(store, child.id, binding),
     );
+}
+
+function revealAndFocus(
+  store: Store,
+  id: NodeId,
+  button: HTMLButtonElement,
+  show: () => void,
+): void {
+  const doc = button.ownerDocument;
+  const view = doc.defaultView;
+  // Showing the pane can synchronously remove its reveal control.
+  const binding = closestInComposedTree(button, '.windease-focus-root') as HTMLElement | null;
+  const workspace = closestInComposedTree(button, '.windease-workspace');
+  show();
+  if (
+    store.getNodeTruth(id)?.lifecycle.state !== 'visible' ||
+    focusRevealed(store, id, binding) ||
+    !view
+  ) {
+    return;
+  }
+  const rootSelector = `[data-workspace-root="${CSS.escape(id)}"]`;
+  const selected = store.focusedIdTruth;
+  let fallback: HTMLElement | null = null;
+  let frame: number | undefined;
+  let remaining = 10;
+  let cancelled = false;
+  const cancel = () => {
+    cancelled = true;
+    if (frame !== undefined) view.cancelAnimationFrame(frame);
+    doc.removeEventListener('focusin', onFocus, true);
+    doc.removeEventListener('pointerdown', cancel, true);
+  };
+  const onFocus = (event: FocusEvent) => {
+    const target = event.composedPath()[0];
+    if (target !== button && target !== fallback && target !== doc.body) cancel();
+  };
+  const retry = () => {
+    if (cancelled) return;
+    if (
+      store.focusedIdTruth !== selected ||
+      store.getNodeTruth(id)?.lifecycle.state !== 'visible' ||
+      focusRevealed(store, id, binding)
+    ) {
+      cancel();
+      return;
+    }
+    if (!fallback) {
+      const root = binding
+        ? (findInFocusScope(binding, rootSelector) ?? focusWrapper(binding, id))
+        : workspace?.querySelector<HTMLElement>(rootSelector);
+      if (root && !closestInComposedTree(root, '[data-workspace-state="hidden"]')) {
+        fallback = root;
+        if (!root.hasAttribute('tabindex')) root.tabIndex = -1;
+        root.focus({ preventScroll: true });
+      }
+    }
+    if (--remaining > 0) frame = view.requestAnimationFrame(retry);
+    else cancel();
+  };
+  doc.addEventListener('focusin', onFocus, true);
+  doc.addEventListener('pointerdown', cancel, true);
+  queueMicrotask(retry);
 }
 
 /**
@@ -83,12 +148,14 @@ export function RevealHandle({
   const show = useCallback(() => {
     if (canCommit?.() ?? true) commitReveal(store, affordance);
   }, [store, affordance, canCommit]);
-  const revealWithKeyboard = useCallback(() => {
-    const id = reveal?.id as NodeId | undefined;
-    if (id === undefined || store.getNodeTruth(id)?.lifecycle.state !== 'hidden') return;
-    show();
-    focusRevealed(store, id);
-  }, [store, reveal, show]);
+  const revealWithKeyboard = useCallback(
+    (button: HTMLButtonElement) => {
+      const id = reveal?.id as NodeId | undefined;
+      if (id === undefined || store.getNodeTruth(id)?.lifecycle.state !== 'hidden') return;
+      revealAndFocus(store, id, button, show);
+    },
+    [store, reveal, show],
+  );
   const [gesture, { armed, message }] = useGesture<string>({
     name: `reveal ${affordance.id}`,
     permits: () => canCommit?.() ?? true,
@@ -257,7 +324,7 @@ export function RevealHandle({
     (e: ReactKeyboardEvent<HTMLButtonElement>) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      revealWithKeyboard();
+      revealWithKeyboard(e.currentTarget);
     },
     [revealWithKeyboard],
   );
@@ -276,7 +343,7 @@ export function RevealHandle({
         draggable={false}
         onDragStart={preventNativeDrag}
         onClick={(event) => {
-          if (event.detail === 0 && !press.current) revealWithKeyboard();
+          if (event.detail === 0 && !press.current) revealWithKeyboard(event.currentTarget);
         }}
         onKeyDown={onKeyDown}
         tabIndex={tabStop ? 0 : -1}

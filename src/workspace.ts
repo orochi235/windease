@@ -216,6 +216,9 @@ function resolveSeam(
   const b = rects.get(seam.after);
   if (!a || !b) return undefined;
   const x = seam.axis === 'x';
+  const extentA = x ? a.w : a.h;
+  const extentB = x ? b.w : b.h;
+  if (extentA <= 0 || extentB <= 0) return undefined;
   const thickness = input.seamSize ?? SEAM_SIZE;
 
   const crossStart = Math.max(x ? a.y : a.x, x ? b.y : b.x);
@@ -228,8 +231,6 @@ function resolveSeam(
     ? { x: at, y: crossStart, z: 0, w: thickness, h: cross }
     : { x: crossStart, y: at, z: 0, w: cross, h: thickness };
 
-  const extentA = x ? a.w : a.h;
-  const extentB = x ? b.w : b.h;
   const total = extentA + extentB;
   const min = Math.max(
     floorOf(read, seam.before, seam.axis),
