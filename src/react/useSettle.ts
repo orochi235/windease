@@ -1,4 +1,11 @@
-import { useContext, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { ResizeGestureContext } from './resize-gesture.js';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -20,8 +27,11 @@ function useReducedMotion(): boolean {
 }
 
 /**
- * Whether the viewport changed in this render or in one the browser has not yet
- * styled. A resize moves every placement at once and keeps moving it while the
+ * Whether a viewport change or the end of a resize still needs to paint.
+ * The release itself can update placement, so hold the resize suppression
+ * until those final sizes are styled too.
+ *
+ * A resize moves every placement at once and keeps moving it while the
  * edge is dragged, so easing toward each new rect only makes the tiles trail the
  * edge. A rearrange landing in the same render as a resize goes unanimated too.
  *
@@ -30,16 +40,20 @@ function useReducedMotion(): boolean {
  * the resize animate after all. A resize committed outside a frame's
  * ResizeObserver delivery is styled in the next frame, after its rAF callbacks.
  */
-function useViewportResized(viewport: { w: number; h: number } | null): boolean {
-  const committed = useRef(viewport);
+function useResizePaintPending(
+  viewport: { w: number; h: number } | null,
+  finalResize: number,
+): boolean {
+  const committed = useRef({ viewport, finalResize });
   const held = useRef(false);
   const frame = useRef(0);
-  const prev = committed.current;
+  const prev = committed.current.viewport;
   const resized =
     prev !== null && viewport !== null && (prev.w !== viewport.w || prev.h !== viewport.h);
+  const needsPaint = resized || committed.current.finalResize !== finalResize;
   useLayoutEffect(() => {
-    committed.current = viewport;
-    if (!resized || typeof requestAnimationFrame !== 'function') return;
+    committed.current = { viewport, finalResize };
+    if (!needsPaint || typeof requestAnimationFrame !== 'function') return;
     held.current = true;
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
@@ -55,7 +69,7 @@ function useViewportResized(viewport: { w: number; h: number } | null): boolean 
     },
     [],
   );
-  return resized || held.current;
+  return needsPaint || held.current;
 }
 
 /** What {@link useSettle} decides for one container's render. */
@@ -67,23 +81,28 @@ export interface Settle {
   /** The affordance this container's own layer is dragging, or null. */
   draggingAffordanceId: string | null;
   /** Hand to the affordance layer's `onActiveChange`. */
-  setDraggingAffordanceId: (id: string | null) => void;
+  setDraggingAffordanceId: (id: string | null, finalResize?: boolean) => void;
 }
 
 /**
  * The settle-animation rule every container host follows: animate children by
  * `settleMs`, except while a resize gesture runs here or in an ancestor (the
  * pointer is the motion), while the user prefers reduced motion, or on a render
- * whose viewport changed.
+ * whose viewport changed or still needs to paint the final resize.
  */
 export function useSettle(settleMs: number, viewport: { w: number; h: number } | null): Settle {
-  const [draggingAffordanceId, setDraggingAffordanceId] = useState<string | null>(null);
+  const [draggingAffordanceId, setDragging] = useState<string | null>(null);
+  const [finalResize, setFinalResize] = useState(0);
+  const setDraggingAffordanceId = useCallback((id: string | null, wroteFinalResize?: boolean) => {
+    setDragging(id);
+    if (wroteFinalResize) setFinalResize((revision) => revision + 1);
+  }, []);
   const ancestorResizing = useContext(ResizeGestureContext);
   const reducedMotion = useReducedMotion();
-  const viewportResized = useViewportResized(viewport);
   const resizing = draggingAffordanceId !== null || ancestorResizing;
+  const resizePaintPending = useResizePaintPending(viewport, finalResize);
   return {
-    settleMs: resizing || reducedMotion || viewportResized ? 0 : settleMs,
+    settleMs: resizing || reducedMotion || resizePaintPending ? 0 : settleMs,
     resizing,
     draggingAffordanceId,
     setDraggingAffordanceId,

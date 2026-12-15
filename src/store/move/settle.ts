@@ -4,7 +4,7 @@ import { preservePinsAfterRemoval } from '../../pinning.js';
 import { trace } from '../../trace.js';
 import { stageArrival } from '../container.js';
 import { configKey, isDescendantOf, type StoreCore, scheduleNotify } from '../core.js';
-import { stackFallback } from '../fallback.js';
+import { effectiveStackActive, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus } from '../focus/succession.js';
 import { changePins } from '../pins.js';
 import { getPinnedIndex } from '../reads.js';
@@ -102,7 +102,14 @@ export function coalesceParent(
   // permission to dissolve another group or rearrange its parent as an
   // automatic side effect.
   const grandparent = c.nodes.get(node.membership.parentId);
-  if (node.lock?.destroy || node.lock?.dragOut || grandparent?.lock?.arrange) return;
+  if (
+    node.lock?.destroy ||
+    node.lock?.dragOut ||
+    !grandparent?.container ||
+    grandparent.lifecycle.state === 'destroyed' ||
+    grandparent.lock?.arrange
+  )
+    return;
   c.coalescing = true;
   try {
     c.store.unsplit(parentId);
@@ -190,8 +197,8 @@ export function fallback(
   const container = c.nodes.get(parentId)?.container;
   if (!container) return;
   const active = configKey(container.config, 'activeId');
-  if (active !== id && (active !== undefined || container.strategyId !== 'stack' || !wasVisible))
-    return;
+  const stack = container.strategyId === 'stack';
+  if (stack ? !wasVisible : active !== id) return;
   const visible = new Set(
     container.childOrder.filter(
       (cid) =>
@@ -199,11 +206,15 @@ export function fallback(
         c.nodes.get(cid)?.lifecycle.state === 'visible',
     ),
   );
-  const defaultActive =
-    active === undefined
-      ? siblings.find((sibling) => sibling === id || visible.has(sibling))
-      : undefined;
-  const selection = stackFallback(container.config, id, siblings, visible, defaultActive);
+  const beforeActive = stack
+    ? effectiveStackActive(
+        container.config,
+        siblings,
+        (sibling) => sibling === id || visible.has(sibling),
+      )
+    : undefined;
+  if (stack && beforeActive !== id) return;
+  const selection = stackFallback(container.config, id, siblings, visible, beforeActive);
   if (!selection) return;
   const { activeId, mode } = selection;
   c.store.updateContainerConfig(parentId, { activeId }, { force: true });

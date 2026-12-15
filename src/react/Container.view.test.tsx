@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { useRef } from 'react';
+import { type CSSProperties, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
@@ -26,6 +26,7 @@ import {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const ZONE = asNodeId('z');
@@ -112,6 +113,74 @@ const placementOf = (store: Store, id: string) =>
   store.getNode(asNodeId(id))?.membership?.placement ?? {};
 
 describe('container element bindings', () => {
+  it('retains a hook-owned view after an unrelated strategy is registered', () => {
+    const store = new Store();
+    store.registerNode(
+      createNode({ id: ZONE, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+    );
+    let setView!: (view: View) => void;
+    function Probe() {
+      const layout = useContainerLayout(ZONE, null, { w: 150, h: 100 });
+      setView = layout.setView;
+      return <output>{`${layout.view.x}:${layout.view.y}:${layout.view.scale}`}</output>;
+    }
+    const view = (extra: boolean) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={extra ? STRATEGIES : { strip: STRATEGIES.strip }}>
+          <Probe />
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { getByRole, rerender } = render(view(false));
+    act(() => setView({ x: 18, y: -6, scale: 0.7 }));
+    expect(getByRole('status').textContent).toBe('18:-6:0.7');
+    rerender(view(true));
+    expect(getByRole('status').textContent).toBe('18:-6:0.7');
+  });
+
+  it.each([
+    {
+      style: { direction: 'inherit', marginInlineEnd: 24 } as CSSProperties,
+      direction: 'rtl',
+      writingMode: 'horizontal-tb',
+    },
+    {
+      style: { writingMode: 'inherit', marginBlockEnd: 24 } as CSSProperties,
+      direction: 'ltr',
+      writingMode: 'vertical-rl',
+    },
+  ])(
+    'resolves logical margins against the inherited $writingMode $direction axes',
+    ({ style, direction, writingMode }) => {
+      const getComputedStyle = window.getComputedStyle.bind(window);
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+        const css = getComputedStyle(element);
+        if (!element.hasAttribute('data-logical')) return css;
+        Object.defineProperties(css, {
+          direction: { value: direction },
+          writingMode: { value: writingMode },
+        });
+        return css;
+      });
+      function Probe() {
+        const ref = useRef<HTMLDivElement>(null);
+        const extent = useOverflowExtent(
+          {
+            overflow: { w: 10, h: 10, left: 40 },
+            viewport: { w: 100, h: 100 },
+            view: { x: 0, y: 0, scale: 1 },
+          },
+          ref,
+          undefined,
+          style,
+        );
+        return <div ref={ref} data-logical data-testid="logical" style={{ ...extent, ...style }} />;
+      }
+      const { getByTestId } = render(<Probe />);
+      expect(getByTestId('logical').style.marginLeft).toBe('');
+    },
+  );
+
   it('leaves an authored inline-start margin out of physical scroll compensation', () => {
     function Probe({ left }: { left: number }) {
       const ref = useRef<HTMLDivElement>(null);
@@ -304,6 +373,140 @@ describe('container element bindings', () => {
     rerender(<Probe w={90} />);
     expect(setView).toHaveBeenLastCalledWith({ x: 0, y: 0, scale: 0.75 });
     width.mockRestore();
+  });
+
+  it('keeps reversed scroll anchored when the scroller resizes before a margin update', () => {
+    const scrollTo = vi.fn();
+    let clientWidth = 100;
+    let contentWidth = 400;
+    function Probe({ margin }: { margin: number }) {
+      const ref = useRef<HTMLDivElement>(null);
+      useOverflowOrigin(ref, { marginLeft: margin });
+      return (
+        <div
+          data-testid="rtl"
+          style={{ direction: 'rtl' }}
+          ref={(el) => {
+            ref.current = el;
+            if (!el) return;
+            el.scrollTo = scrollTo;
+            Object.defineProperties(el, {
+              scrollWidth: { configurable: true, get: () => contentWidth },
+              clientWidth: { configurable: true, get: () => clientWidth },
+            });
+          }}
+        />
+      );
+    }
+    const { getByTestId, rerender } = render(<Probe margin={0} />);
+    const scroller = getByTestId('rtl');
+    scroller.scrollLeft = -100;
+    fireEvent.scroll(scroller);
+    clientWidth = 150;
+    contentWidth = 440;
+    rerender(<Probe margin={40} />);
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: -100, top: 0, behavior: 'instant' });
+  });
+});
+
+describe('zoomed scroll frame', () => {
+  it.each(['container', 'zone'] as const)(
+    'uses the authored box and its flex/grid placement in a %s',
+    (mode) => {
+      class RO {
+        constructor(private readonly cb: ResizeObserverCallback) {}
+        observe(el: Element) {
+          if (!el.hasAttribute('data-zoom-scroller')) return;
+          this.cb(
+            [{ contentRect: new DOMRect(0, 0, 300, 100) } as ResizeObserverEntry],
+            this as never,
+          );
+        }
+        disconnect() {}
+      }
+      vi.stubGlobal('ResizeObserver', RO);
+      const store = new Store();
+      if (mode === 'container') {
+        store.registerNode(
+          createNode({ id: ZONE, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
+        );
+        store.showNode(ZONE);
+      }
+      function Probe() {
+        const scroll = useRef<HTMLDivElement>(null);
+        const common = {
+          scrollRef: scroll,
+          view: { x: 0, y: 0, scale: 0.5 },
+          style: { width: 600, order: -1, alignSelf: 'center', gridArea: 'board' },
+        } as const;
+        return (
+          <div
+            ref={scroll}
+            data-zoom-scroller
+            style={{ display: 'flex', width: 300, overflow: 'auto' }}
+          >
+            <div>sibling</div>
+            {mode === 'zone' ? (
+              <Zone id={ZONE} strategyId="strip" {...common} />
+            ) : (
+              <Container parentId={ZONE} {...common} />
+            )}
+          </div>
+        );
+      }
+      const { container } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={STRATEGIES}>
+            <Probe />
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      const box = container.querySelector<HTMLElement>('[data-node-container="z"]')!;
+      const frame = box.parentElement!;
+      expect(frame.style).toMatchObject({
+        width: '300px',
+        order: '-1',
+        alignSelf: 'center',
+        gridArea: 'board',
+      });
+      expect(box.style.width).toBe('600px');
+      expect(box.style.order).toBe('');
+      expect(box.style.gridArea).toBe('');
+    },
+  );
+
+  it('includes the border inset preceding overflowing content', () => {
+    const store = new Store();
+    store.registerNode(
+      createNode({ id: ZONE, kind: 'zone', container: { strategyId: 'overflowing', config: {} } }),
+    );
+    store.showNode(ZONE);
+    store.registerNode(createNode({ id: asNodeId('a'), kind: 'window', parentId: ZONE }));
+    store.showNode(asNodeId('a'));
+    function Probe() {
+      const scroll = useRef<HTMLDivElement>(null);
+      return (
+        <div ref={scroll}>
+          <Container
+            parentId={ZONE}
+            chrome={CHROME}
+            scrollRef={scroll}
+            viewport={{ w: 300, h: 100 }}
+            view={{ x: 0, y: 0, scale: 0.5 }}
+            style={{ border: '10px solid' }}
+          />
+        </div>
+      );
+    }
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Probe />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const box = container.querySelector<HTMLElement>('[data-node-container="z"]')!;
+    expect(box.parentElement?.style.width).toBe('455px');
   });
 });
 

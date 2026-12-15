@@ -34,12 +34,15 @@ export function projectDeparture(store: Store, source: NodeId, destination?: Nod
     }
     const survivor = soleChild === undefined ? undefined : store.getNodeTruth(soleChild);
     const membership = survivor?.membership;
+    const grandparent = store.getNodeTruth(group.membership.parentId);
     if (
       survivor &&
       membership &&
       group.container.autoUnsplit &&
       !group.lock?.dragOut &&
-      !store.getNodeTruth(group.membership.parentId)?.lock?.arrange
+      grandparent?.container &&
+      grandparent.lifecycle.state !== 'destroyed' &&
+      !grandparent.lock?.arrange
     ) {
       // Unsplit clears the survivor's old placement and gives it the group's slot.
       replacement = {

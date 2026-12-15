@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
+import { ContainerHost } from './container-host/index.js';
 import {
   asNodeId,
   deserialize,
@@ -10,6 +11,7 @@ import {
   Store,
   serialize,
 } from './index.js';
+import { stripStrategy } from './layout/strip/index.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 import { recordEvents } from './test-utils/record-events.js';
 
@@ -51,6 +53,23 @@ describe("config raise: 'focus'", () => {
     const s = seeded({ raise: 'focus' });
     s.focusNode(id('a'));
     expect(order(s, id('z'))).toEqual(['b', 'c', 'a']);
+  });
+
+  it('keeps the newly focused Strip pane in view when raising would withhold it', () => {
+    const s = seeded({ raise: 'focus', maxItems: 1 }, ['a', 'b'], 'strip');
+    const parent = id('z');
+    const a = id('a');
+    const b = id('b');
+    const host = new ContainerHost(s, parent, new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 200, h: 100 });
+    expect([...host.layout().placements.keys()]).toEqual([a]);
+
+    s.focusNode(a);
+
+    expect(s.focusedIdTruth).toBe(a);
+    expect(order(s, parent)).toEqual([a, b]);
+    expect([...host.layout().placements.keys()]).toEqual([a]);
+    host.destroy();
   });
 
   it('leaves the order alone without the key', () => {

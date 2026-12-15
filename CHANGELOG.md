@@ -63,6 +63,13 @@ section below.
   when the seam changes its sizing target or axis. Keyboard focus keeps a Tab
   entry when the selected pane's wrapper disappears and leaves shadow-hosted
   editors in charge of their arrow keys.
+- Zoomed scroll frames preserve flex and grid placement, authored sizes, and
+  border offsets. Registry updates keep hook-owned views, and scroll origin
+  compensation follows inherited writing modes and resized scrollers.
+- Zoomed workspace roots clear their original grid area. Inline reorder grips
+  can claim touch drags, and the last resize sample paints without a transition.
+- Unmounted presets cascade when their rehome destination is destroyed, and
+  waiting children mount after their parent is promoted through the Store.
 
 - Strip seam drags stop when the next panes cannot give up width, snap to
   the nearest stepped position in overlap rows, and preserve content-sized
@@ -191,6 +198,17 @@ section below.
 - Moves and reorders report the live slots and settle destination pins
   before observers run. A move keeps the active tab if a listener hides
   the arriving pane, and a nested grid reorder retains its new cell.
+- Stack fallback follows the visible selection when the configured tab is
+  stale and applies to the original stack when a hide listener moves the tab.
+  Rejected wrappers leave the prior selection intact.
+- Automatic unsplit keeps the surviving pane in its group when the parent
+  that would receive it has been destroyed.
+- Tab-activation and container-lock changes reach observers even when a
+  listener edits other settings. Structural callbacks cannot add a container
+  capability, and state writes expire when the installed strategy changes.
+- Focus-triggered raises keep the selected pane visible. Focus succession
+  retries when a candidate disappears and preserves a pane moved out of a
+  hiding group by its blur listener.
 - Unsplit restores a survivor’s inherited slot and pin before publication.
 - Stacking into an existing stack revalidates the source, and a failed
   animation frame leaves any newer turn frame in place.

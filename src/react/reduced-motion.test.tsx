@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import { Suspense } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store, stripStrategy } from '../index.js';
@@ -168,6 +168,31 @@ it('resumes settling after Suspense hides a viewport with a pending resize frame
     expect(cancel).toHaveBeenCalledWith(1);
     rerender(tree(250));
     expect(getByTestId('settle').textContent).toBe('200');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('suppresses settle movement until the final resize has painted', () => {
+  stubReducedMotion(false);
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  try {
+    const viewport = { w: 200, h: 100 };
+    const { result, rerender } = renderHook(() => useSettle(200, viewport));
+    act(() => result.current.setDraggingAffordanceId('resize'));
+    expect(result.current.settleMs).toBe(0);
+
+    act(() => result.current.setDraggingAffordanceId(null, true));
+    expect(result.current.draggingAffordanceId).toBeNull();
+    expect(result.current.settleMs).toBe(0);
+    act(() => frames.shift()?.(16));
+    rerender();
+    expect(result.current.settleMs).toBe(0);
+    act(() => frames.shift()?.(32));
+    rerender();
+    expect(result.current.settleMs).toBe(200);
   } finally {
     vi.unstubAllGlobals();
   }

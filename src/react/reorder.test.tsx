@@ -310,6 +310,18 @@ describe('config.reorder on <Container>', () => {
     fireEvent.pointerCancel(window, { pointerType: 'touch', pointerId: 1 });
   });
 
+  it('gives an inline icon grip a touch-action box', () => {
+    const { getAllByTestId } = containerTree(makeStore('handle'), () => (
+      <i data-testid="inline-grip" data-windease-handle style={{ display: 'inline' }}>
+        Grip
+      </i>
+    ));
+    for (const grip of getAllByTestId('inline-grip')) {
+      expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
+      expect(grip.getAttribute('data-windease-grip-policy')).toBe('claim');
+    }
+  });
+
   it('does not begin a pending drag after its grip is unmarked', () => {
     const { getByTestId, controller } = containerTree(
       makeStore('handle'),

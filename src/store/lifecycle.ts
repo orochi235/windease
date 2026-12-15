@@ -14,6 +14,7 @@ import { markPopulating, stageArrival } from './container.js';
 import {
   assertStructuralChange,
   assertUnlocked,
+  configKey,
   holdPublication,
   isDescendantOf,
   requireNode,
@@ -33,7 +34,7 @@ import {
   type MutateOptions,
 } from './options.js';
 
-export function registerNode(c: StoreCore, node: Node): void {
+export function registerNode(c: StoreCore, node: Node, activate = true): void {
   if (node.membership && 'pinned' in node.membership.placement) {
     throw new InvariantViolationError(
       'pinned-reserved',
@@ -41,11 +42,11 @@ export function registerNode(c: StoreCore, node: Node): void {
       { id: node.id },
     );
   }
-  registerSnapshotNode(c, node);
+  registerSnapshotNode(c, node, activate);
 }
 
 /** `registerNode` for a snapshot's hydrate, which may carry `pinned`: kept when the parent allows pinning. */
-export function registerSnapshotNode(c: StoreCore, input: Node): void {
+export function registerSnapshotNode(c: StoreCore, input: Node, activate = true): void {
   assertStructuralChange(c, 'registerNode');
   let node = input;
   if (c.nodes.has(node.id)) {
@@ -101,6 +102,11 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
     c.nodes.set(id, { ...live });
     const reportPending = c.publisher.stageDirty(id, { machine: 'lifecycle' });
     if (to === 'destroyed') c.turning.delete(id);
+    const parentId = live.membership?.parentId;
+    const oldParent =
+      (to === 'hidden' || to === 'destroyed') && parentId !== undefined
+        ? c.nodes.get(parentId)
+        : undefined;
     c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to });
     const current = c.nodes.get(id);
     if (
@@ -109,14 +115,12 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
       lifecycle.state === to &&
       !c.focusDepartures.some(({ departing }) => departing === id)
     ) {
-      const parentId = current.membership?.parentId;
-      if (parentId !== undefined) {
-        const siblings = c.nodes.get(parentId)?.container?.childOrder ?? [];
+      if (oldParent?.container && c.nodes.get(oldParent.id)?.lifecycle === oldParent.lifecycle) {
         fallback(
           c,
-          parentId,
+          oldParent.id,
           id,
-          siblings,
+          oldParent.container.childOrder,
           to === 'hidden' ? 'hidden' : 'unregistered',
           from === 'visible',
         );
@@ -142,7 +146,7 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
     if (registered?.lifecycle !== lifecycle) return;
     const parentId = registered.membership?.parentId;
     const reportArrival =
-      parentId === undefined ? undefined : stageArrival(c, parentId, id, 'registered');
+      activate && parentId !== undefined ? stageArrival(c, parentId, id, 'registered') : undefined;
     c.store.events.emit('node.registered', { id });
     reportArrival?.();
   };
@@ -204,18 +208,47 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
 }
 
 /** Register a replacement before moving its panes, and remove a rejected provisional wrapper. */
-export function registerVisibleWrapper(c: StoreCore, wrapper: Node, operation: string): void {
-  c.store.registerNode(wrapper);
-  const live = c.nodes.get(wrapper.id);
-  if (live?.lifecycle !== wrapper.lifecycle || wrapper.lifecycle.state === 'destroyed') {
-    if (live?.lifecycle === wrapper.lifecycle) unregisterNodeInner(c, wrapper.id, live);
+export function registerVisibleWrapper(c: StoreCore, wrapper: Node, operation: string): () => void {
+  const { id, lifecycle, membership } = wrapper;
+  const parentId = membership?.parentId;
+  const parent = parentId === undefined ? undefined : c.nodes.get(parentId);
+  const active = configKey(parent?.container?.config, 'activeId');
+  const cleanup = () => {
+    const live = c.nodes.get(id);
+    if (live?.lifecycle === lifecycle) unregisterNodeInner(c, id, live);
+  };
+  const reject = (phase: 'registration' | 'show') => {
+    cleanup();
     throw new InvariantViolationError(
       'wrap-registration-rejected',
-      `${operation}: wrapper ${wrapper.id} did not survive registration`,
-      { id: wrapper.id, operation },
+      `${operation}: wrapper ${id} did not survive ${phase}`,
+      { id, operation },
     );
+  };
+
+  registerNode(c, wrapper, false);
+  if (c.nodes.get(id)?.lifecycle !== lifecycle || lifecycle.state === 'destroyed') {
+    reject('registration');
   }
-  c.store.showNode(wrapper.id);
+  try {
+    c.store.showNode(id);
+  } catch (error) {
+    cleanup();
+    throw error;
+  }
+  if (c.nodes.get(id)?.lifecycle !== lifecycle || lifecycle.state !== 'visible') reject('show');
+
+  // A provisional group becomes eligible for selection once the wrap succeeds.
+  return () => {
+    if (parentId === undefined || c.nodes.get(id)?.lifecycle !== lifecycle) return;
+    const current = c.nodes.get(parentId);
+    if (
+      current?.lifecycle === parent?.lifecycle &&
+      configKey(current?.container?.config, 'activeId') === active
+    ) {
+      stageArrival(c, parentId, id, 'registered')?.();
+    }
+  };
 }
 
 export function showNode(c: StoreCore, id: NodeId): void {

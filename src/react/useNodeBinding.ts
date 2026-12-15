@@ -115,8 +115,10 @@ function declaredDescendants(store: Store, scope: BindingScope, node: Node): Nod
 /** `rehome` when it can take `id`'s children: an unmount must not throw, so a
  *  target already torn down, or one inside `id`, falls back to the cascade. */
 function rehomeTarget(store: Store, id: NodeId, rehome: NodeId | undefined): NodeId | undefined {
-  if (rehome === undefined || !store.isContainer(rehome)) return undefined;
-  if (store.getAncestorsTruth(rehome).some((n) => n.id === id)) {
+  if (rehome === undefined) return undefined;
+  const destination = store.getNodeTruth(rehome);
+  if (!destination?.container || destination.lifecycle.state === 'destroyed') return undefined;
+  if (rehome === id || store.getAncestorsTruth(rehome).some((n) => n.id === id)) {
     trace('store', `rehome: ${rehome} sits inside ${id}; cascading instead`);
     return undefined;
   }
@@ -247,12 +249,8 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
             unwait();
             if (scope.pendingParents.get(id) === pending) scope.pendingParents.delete(id);
           };
-          if (!recovery) {
-            cancelWait = cancelParentWait;
-            return;
-          }
-          // An imperative replacement may arrive without a React commit.
-          // Reattach after registration completes and its child list is writable.
+          // An imperative registration or promotion may arrive without a React
+          // commit. Reattach once its child list is writable.
           const wake = ({ id }: { id: NodeId }) => {
             if (id !== parent) return;
             queueMicrotask(() => {
@@ -367,13 +365,12 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     writeDuringRender(() => {
       if (opts.prepareContainer && !node.container) {
         scope.pendingContainers.add(id);
-        opts.prepareContainer?.(store, id);
-        if (store.getNodeTruth(id)?.container) ready(scope.parents, id);
+        opts.prepareContainer(store, id);
       }
+      const hasContainer = store.getNodeTruth(id)?.container !== undefined;
+      if (hasContainer) ready(scope.parents, id);
       opts.reconcileLock?.(store, id);
-      if (!opts.prepareContainer || store.getNodeTruth(id)?.container) {
-        scope.pendingContainers.delete(id);
-      }
+      if (!opts.prepareContainer || hasContainer) scope.pendingContainers.delete(id);
     });
   });
 

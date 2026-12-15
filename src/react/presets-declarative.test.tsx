@@ -434,42 +434,50 @@ describe('declarative presets', () => {
     expect(store.isLocked(tray, 'arrange')).toBe(false);
   });
 
-  it('waits for grandchildren when an arrange lock defers panel promotion', () => {
-    const store = new Store();
-    const tray = asNodeId('tray');
-    const zone = asNodeId('nested');
-    const child = asNodeId('nested-child');
-    const tree = (promoted: boolean, locked: boolean) => (
-      <Provider store={store}>
-        <Zone strategyId="grid">
-          <Panel
-            id={tray}
-            lock={{ arrange: locked }}
-            {...(promoted ? { container: { strategyId: 'grid' } } : {})}
-          >
-            {promoted && (
-              <Zone id={zone} strategyId="grid">
-                <Panel id={child}>
-                  <input aria-label="Waiting pane" />
-                </Panel>
-              </Zone>
-            )}
-          </Panel>
-        </Zone>
-      </Provider>
-    );
-    const { rerender, queryByRole, getByRole } = render(tree(false, true));
-    rerender(tree(true, true));
-    expect(store.getNodeTruth(zone)).toBeUndefined();
-    expect(store.getNodeTruth(child)).toBeUndefined();
-    expect(queryByRole('textbox', { name: 'Waiting pane' })).toBeNull();
+  it.each(['jsx', 'store'] as const)(
+    'waits for grandchildren until a deferred promotion through %s',
+    async (through) => {
+      const store = new Store();
+      const tray = asNodeId('tray');
+      const zone = asNodeId('nested');
+      const child = asNodeId('nested-child');
+      const tree = (promoted: boolean, locked: boolean) => (
+        <Provider store={store}>
+          <Zone strategyId="grid">
+            <Panel
+              id={tray}
+              lock={{ arrange: locked }}
+              {...(promoted ? { container: { strategyId: 'grid' } } : {})}
+            >
+              {promoted && (
+                <Zone id={zone} strategyId="grid">
+                  <Panel id={child}>
+                    <input aria-label="Waiting pane" />
+                  </Panel>
+                </Zone>
+              )}
+            </Panel>
+          </Zone>
+        </Provider>
+      );
+      const { rerender, queryByRole, getByRole } = render(tree(false, true));
+      rerender(tree(true, true));
+      expect(store.getNodeTruth(zone)).toBeUndefined();
+      expect(store.getNodeTruth(child)).toBeUndefined();
+      expect(queryByRole('textbox', { name: 'Waiting pane' })).toBeNull();
 
-    rerender(tree(true, false));
+      if (through === 'store') {
+        await act(async () => store.ensureContainer(tray, 'grid', {}, { force: true }));
+        expect(store.isLocked(tray, 'arrange')).toBe(true);
+      } else {
+        rerender(tree(true, false));
+      }
 
-    expect(store.getNodeTruth(zone)?.membership?.parentId).toBe(tray);
-    expect(store.getNodeTruth(child)?.membership?.parentId).toBe(zone);
-    expect(getByRole('textbox', { name: 'Waiting pane' })).toBeTruthy();
-  });
+      expect(store.getNodeTruth(zone)?.membership?.parentId).toBe(tray);
+      expect(store.getNodeTruth(child)?.membership?.parentId).toBe(zone);
+      expect(getByRole('textbox', { name: 'Waiting pane' })).toBeTruthy();
+    },
+  );
 
   it('demotes a Panel after its declared children unmount', () => {
     const store = new Store();

@@ -5,13 +5,11 @@
   "src/store/container.ts",
   "src/store/core.ts",
   "src/store/events.ts",
+  "src/store/fallback.ts",
   "src/store/focus/focus.ts",
   "src/store/focus/succession.ts",
   "src/store/index.ts",
-  "src/store/lifecycle.ts",
-  "src/store/move/move-node.ts",
-  "src/store/move/move-nodes.ts",
-  "src/store/move/reorder.ts"
+  "src/store/lifecycle.ts"
  ],
  "occasions": [
   {
@@ -330,6 +328,61 @@
    "costUsd": 0.5129211,
    "minutes": 2.6066000000000003,
    "at": "2026-12-15T11:21:58.818Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.43393970000000004,
+   "minutes": 2.0698,
+   "at": "2026-12-15T15:20:59.083Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.4669039,
+   "minutes": 2.6936500000000003,
+   "at": "2026-12-15T15:23:41.276Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.5337332,
+   "minutes": 3.1458166666666667,
+   "at": "2026-12-15T15:26:50.688Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.422648,
+   "minutes": 1.9603833333333334,
+   "at": "2026-12-15T15:28:48.915Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.4985786,
+   "minutes": 2.5772166666666667,
+   "at": "2026-12-15T15:31:25.066Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
   }
@@ -3951,6 +4004,468 @@
      29
     ]
    }
+  },
+  {
+   "id": "D146",
+   "claim": "A queued registration is treated as part of a stack's synchronous build, so the initial population rule applies to it wrongly",
+   "where": "src/store/container.ts:98 (markPopulating)",
+   "severity": "medium",
+   "scenario": "Queue a microtask to register tab B in a stack, then synchronously create that stack with activeId A and show: 'dropped' and add A before the microtask runs. B registers after the documented synchronous build, but its callback runs before the cleanup scheduled by markPopulating. The store leaves A selected instead of activating the arriving B.",
+   "size": "function",
+   "cause": "population lifetime depends on microtask queue order",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D147",
+   "claim": "A nested transaction can report focus transitions in reverse order",
+   "where": "src/store/core.ts:219 (transact)",
+   "severity": "medium",
+   "scenario": "With A focused, send 'focus' directly to B's focus machine. The store queues B's focus notification and then A's blur notification. In the listener for B's focus, start a transaction that focuses A again. The nested transaction emits A's new focus before the outer queue emits A's earlier blur, leaving an event-driven observer with A blurred while truth has A focused.",
+   "fix": [
+    "src/store/focus/focus.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "nested transaction bypasses earlier queued focus transitions",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D148",
+   "claim": "A container-state write can survive after the container switches to a different strategy and back",
+   "where": "src/store/container.ts:150 (setContainerState)",
+   "severity": "medium",
+   "scenario": "Change a strip with existing state to grid. In the strategy-change listener, initialize grid state. The reset notification runs first. If its listener switches grid to stack and then back to grid, the original initialization resumes and writes into the replacement grid installation because the lifecycle, strategy ID and installation token still match. The old initialization belongs to the grid installation that already ended.",
+   "size": "function",
+   "cause": "installation token changes on capability removal only",
+   "confidence": "sure",
+   "recurs": "D130",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31,
+    32,
+    33,
+    34
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31,
+     32,
+     33,
+     34
+    ]
+   }
+  },
+  {
+   "id": "D149",
+   "claim": "Rehoming can destroy some children before a callback invalidates the destination, leaving a partial unregister",
+   "where": "src/store/lifecycle.ts:160 (unregisterNode)",
+   "severity": "medium",
+   "scenario": "Unmount a JSX group configured to rehome its children, with a locally declared child and an imperatively added child. The binding marks the locally declared child for destruction first. A listener for that child's unregistration destroys the destination through its lifecycle machine. The following moveNodes call rejects the destroyed destination after the first child is gone, leaving the imperatively added child in the unmounting group.",
+   "size": "design",
+   "cause": "destruction callbacks run between rehome validation and transfer",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31,
+    32,
+    33
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31,
+     32,
+     33
+    ]
+   },
+   "fix": [
+    "src/react/useNodeBinding.ts",
+    "src/store/move/move-nodes.ts"
+   ]
+  },
+  {
+   "id": "D150",
+   "claim": "A wrapper destroyed on show survives when the stack or split operation fails",
+   "where": "src/store/lifecycle.ts:207 (registerVisibleWrapper)",
+   "severity": "medium",
+   "scenario": "A node.transitioned listener sends destroy directly to the new group's lifecycle when stackNodes or splitInto shows it. The helper only verifies survival before showing the group, so wrapping continues and later fails on the destroyed destination, leaving the provisional group in the parent order. The rejected wrapper should be cleaned up before any slot or pane work.",
+   "size": "function",
+   "cause": "wrapper survival check precedes the visible transition",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31,
+    32,
+    34
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31,
+     32,
+     34
+    ]
+   },
+   "fix": [
+    "src/store/wrap.ts"
+   ]
+  },
+  {
+   "id": "D151",
+   "claim": "Reopening a tab during blur can make focus succession put focus on a withheld (not shown) tab",
+   "where": "src/store/focus/succession.ts:38 (succeedFocusLeaving)",
+   "severity": "medium",
+   "scenario": "A stack uses fallback: 'next' with tab A active and focused and tab B next. Hiding A activates B before focus succession. If A's blur listener shows A again, succession restores focus to A solely because its lifecycle reopened, even though the stack still selects B and A remains unplaced.",
+   "size": "design",
+   "cause": "reopening check ignores strategy visibility",
+   "confidence": "sure",
+   "recurs": "D136",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    33
+   ],
+   "sources": {
+    "codex": [
+     30,
+     33
+    ]
+   },
+   "fix": [
+    "src/store/focus/succession.ts"
+   ]
+  },
+  {
+   "id": "D152",
+   "claim": "A stale activeId disables fallback for the tab the stack actually shows",
+   "where": "src/store/fallback.ts:12 (stackFallback)",
+   "severity": "medium",
+   "scenario": "A stack has activeId A and tabs A, B and C. Unregister A while fallback is unset, then set fallback: 'next' and hide B. The stack shows B before the hide because its configured ID is absent, but fallback only recognizes A and leaves that stale ID in config. C appears temporarily and then loses selection when B is shown again, whereas the hide should have selected C explicitly.",
+   "fix": [
+    "src/store/move/settle.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "function",
+   "cause": "departure checks the configured ID instead of the effective selection",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31,
+    32,
+    33,
+    34
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31,
+     32,
+     33,
+     34
+    ]
+   }
+  },
+  {
+   "id": "D153",
+   "claim": "A registration listener can suppress the event for a tab activation",
+   "where": "src/store/container.ts:90 (stageContainerConfig)",
+   "severity": "medium",
+   "scenario": "Register B into an existing stack with show: 'dropped' and A active. The store stages activeId B before node.registered. A registration listener changes headerSize, producing a fresh config object. The header event has B as active on both sides and the original A-to-B event is discarded because its config object is no longer current. An observer tracking selection changes never sees the activation.",
+   "size": "function",
+   "cause": "deferred config event is invalidated by any new config identity",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D154",
+   "claim": "Losing the chosen successor at transaction begin can strand focus",
+   "where": "src/store/focus/succession.ts:102 (succeedFocus)",
+   "severity": "medium",
+   "scenario": "A is focused in a raise-on-focus strip ordered A, B, C. Hide A. The built-in chooses B and opens a raise transaction because B can move past C. If a transaction.begin listener synchronously hides B, focusInner correctly rejects B but succeedFocus reports null without trying C, which remains visible and focusable.",
+   "size": "function",
+   "cause": "candidate validity is checked before focusNode but succession is not retried if that call declines",
+   "confidence": "sure",
+   "recurs": "D145",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    32,
+    33
+   ],
+   "sources": {
+    "codex": [
+     31,
+     32,
+     33
+    ]
+   },
+   "fix": [
+    "src/store/focus/focus.ts"
+   ]
+  },
+  {
+   "id": "D155",
+   "claim": "Removing a container can silently clear accept and drag-out locks",
+   "where": "src/store/container.ts:271 (removeContainer)",
+   "severity": "low",
+   "scenario": "Remove the empty container capability from a node with accept and dragOut locked. A container.removed listener calls setLock to set resize on the remaining node. The nested lock event starts from the already-stripped lock set, and removeContainer then skips its own lock event because the lock reference changed. Subscribers to node.lockChanged never see accept or dragOut clear.",
+   "size": "function",
+   "cause": "an unrelated nested lock write suppresses the pending lock-removal event",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D156",
+   "claim": "Removing a pane can throw after deletion when auto-unsplit would promote into a destroyed parent",
+   "where": "src/store/lifecycle.ts:201 (unregisterNode)",
+   "severity": "medium",
+   "scenario": "A root contains an autoUnsplit group with two panes. Send destroy to the root's lifecycle machine, which leaves its records registered, then unregister one pane. The pane is deleted and its removal is announced. Coalescence then tries to promote the survivor into the destroyed root, and moveNodes throws move-destroyed-parent. The pane removal should succeed with the group left intact, since promotion has no valid destination.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "automatic coalescence does not check whether the promotion destination is alive",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D157",
+   "claim": "Nested strategy switches can deliver strategy change events in reverse order",
+   "where": "src/store/container.ts:214 (setStrategy)",
+   "severity": "medium",
+   "scenario": "An early container.strategyChanged listener redirects a switch from stack to grid by calling setStrategy for strip, a case covered by src/store.structural-observers.test.ts. A later listener receives grid → strip before stack → grid, so a mirror that applies each event's destination finishes on grid while the store is on strip.",
+   "fix": [
+    "src/store/events.ts"
+   ],
+   "size": "design",
+   "cause": "reentrant delivery overtakes the current strategy event",
+   "confidence": "sure",
+   "recurs": "D84",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D158",
+   "claim": "Hiding a tab can apply stack fallback to its new stack even though the tab was never shown there",
+   "where": "src/store/lifecycle.ts:112 (registerSnapshotNode lifecycle observer)",
+   "severity": "medium",
+   "scenario": "In a lifecycle transition listener, move a just-hidden tab from its old stack to slot zero of a stack with `fallback: 'next'` and no explicit active ID. The hide handler uses the new membership but passes the old parent's visible state into fallback, which selects the destination's first visible tab explicitly. If the user then reorders a different visible tab into first place, the destination keeps showing the old first tab. The destination never showed the arriving hidden tab and should retain its implicit selection.",
+   "size": "function",
+   "cause": "departure evaluated against post-listener membership",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D159",
+   "claim": "Adding a container through ensureContainer bypasses the structural listener guard",
+   "where": "src/store/container.ts:221 (ensureContainer)",
+   "severity": "low",
+   "scenario": "During unregisterNode's transaction.begin, a listener promotes the departing leaf with ensureContainer. The promotion succeeds and reports container.added even though the same listener would be refused by removeContainer or registerNode. The new container is then destroyed by the in-progress removal. The topology guard should reject capability addition as it rejects removal.",
+   "size": "line",
+   "cause": "missing structural reentrancy check",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D160",
+   "claim": "A later transaction can reach a history listener before the previous transaction has ended",
+   "where": "src/store/core.ts:237 (transact)",
+   "severity": "medium",
+   "scenario": "Register a transaction.end listener that starts a second transaction when the first label ends, then attach the history begin/end listeners documented for Store. By the time the first end listener runs, txnDepth is zero, so history sees begin(first), begin(second), end(second), end(first). The second transaction mutates inside history's still-open first step and the two changes can be grouped into one undo step. The pair for the first transaction should finish delivery before a new pair reaches those observers.",
+   "size": "design",
+   "cause": "transaction depth resets before end event delivery",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33,
+    34
+   ],
+   "sources": {
+    "codex": [
+     33,
+     34
+    ]
+   },
+   "fix": [
+    "src/store/events.ts"
+   ]
+  },
+  {
+   "id": "D161",
+   "claim": "Ordinary focus changes emit a raise transaction even when the child order is unchanged",
+   "where": "src/store/focus/focus.ts:36 (focusNode)",
+   "severity": "low",
+   "scenario": "In a desktop with raise: 'focus', A has focus and B is already last in childOrder, with no listeners changing either pane. Focus B. pendingRaises includes all eligible ancestors merely because A currently has focus, so transaction.begin/end with label raise fire even though raisedOrder won't move B. The same call with no prior focus emits no transaction, and the no-op raise test in src/store.policies.test.ts establishes that nothing moving should open no transaction.",
+   "size": "design",
+   "cause": "prospective ancestor list treated as proof of a reorder",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D162",
+   "claim": "A pane that its blur listener moves out of a hiding group still loses focus when the group hides",
+   "where": "src/store/focus/succession.ts:92 (succeedFocus)",
+   "severity": "medium",
+   "scenario": "A visible group contains focused pane A. On A's blurred event, move A to another visible container that also contains a focusable pane. Hide the group. The pre-blur successor policy path already preserves focus when A is moved out, but the post-blur path only checks whether the old group reopened, so it proceeds with succession and can focus the other pane despite A having escaped the same departure.",
+   "size": "function",
+   "cause": "post-blur guard omits subtree membership revalidation",
+   "confidence": "sure",
+   "recurs": "D139",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D163",
+   "claim": "When an active group auto-prunes during unregister, focus succession projects the wrong tab as the successor",
+   "where": "src/store/lifecycle.ts:293 (unregisterSubtree)",
+   "severity": "medium",
+   "scenario": "A stack has visible children A, B, G and C in that order, with activeId G and fallback 'prev'. G is an autoPrune container whose only child is focused. Unregister that child. The succession pass excludes G and sees A as the first available tab while the stack still names G. When G is pruned, the stack applies its fallback and shows B. Focus remains on A, which is now withheld.",
+   "fix": [
+    "src/store/focus/succession.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "departure projection omits the ancestor stack's fallback",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D164",
+   "claim": "A rejected wrapper registration can discard the destination stack's selected (active) tab",
+   "where": "src/store/lifecycle.ts:207 (registerVisibleWrapper)",
+   "severity": "medium",
+   "scenario": "In an existing stack with tabs A, B and C, activeId C and show 'dropped', split B with another pane. A node.registered listener rejects the provisional wrapper by sending its lifecycle 'destroy', as in the wrapper rejection tests. Registration has already changed activeId to the wrapper. With no fallback policy, removing the rejected wrapper leaves its stale ID and the stack now displays A instead of the previously selected C even though neither pane moved.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "provisional registration activates the wrapper before it survives",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D165",
+   "claim": "Raising triggered by focus can hide the pane that was just focused",
+   "where": "src/store/focus/focus.ts:110 (raiseIn)",
+   "severity": "medium",
+   "scenario": "A strip with maxItems 1 and raise 'focus' has two unpinned visible children. Focus its currently rendered first child via focusNode. Raising moves that child to the end, so the strip renders the other child while focusedId still names the withheld pane. This path skips the projected visibility check already applied when succession raises a pane.",
+   "size": "function",
+   "cause": "projected visibility checked only for successor focus",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3996,7 +4511,7 @@
   "lines": 2244
  },
  "lines": 1383,
- "reviewAt": "8f7a63a0cb426686b8e2b1b2e54a0483a6e198b2",
+ "reviewAt": "6a2bd71ec0a3c7c7334b34f61d2044f69e16c15e",
  "fixMoves": [
   {
    "run": 36,
@@ -4073,6 +4588,13 @@
    "after": 29,
    "from": "33433ea426ec12c1566055da831c22b9f63b2289",
    "to": "b6d1442d9d5b3d3fa3adede8b8925efdb3897b1c",
+   "changed": true
+  },
+  {
+   "run": 203,
+   "after": 29,
+   "from": "8f7a63a0cb426686b8e2b1b2e54a0483a6e198b2",
+   "to": "12dcb871df6e72b6de94be8d0bcb30c0c67853e4",
    "changed": true
   }
  ],
@@ -4211,6 +4733,14 @@
    "from": "8f1f6c9a452902aac39ff14acd0222a984a3cee5",
    "to": "8f7a63a0cb426686b8e2b1b2e54a0483a6e198b2",
    "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 29,
+   "from": "12dcb871df6e72b6de94be8d0bcb30c0c67853e4",
+   "to": "6a2bd71ec0a3c7c7334b34f61d2044f69e16c15e",
+   "kept": 0.974
   }
  ]
 }

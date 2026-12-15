@@ -1677,16 +1677,16 @@ describe('Store structural observers', () => {
     expect(events.of('node.lockChanged')).toEqual([]);
   });
 
-  it('does not apply a successor that a raise begin listener hides', () => {
+  it('retries when a raise begin listener hides the chosen successor', () => {
     const store = new Store();
     const root = zone('root', { raise: 'focus' });
     store.registerNode(root);
     store.showNode(root.id);
     const next = panel(store, 'next', root.id);
-    panel(store, 'other', root.id);
+    const other = panel(store, 'other', root.id);
     const departing = panel(store, 'departing', root.id);
     store.focusNode(departing.id);
-    store.setChildOrder(root.id, [departing.id, next.id, id('other')]);
+    store.setChildOrder(root.id, [departing.id, next.id, other.id]);
     const events = recordEvents(store, 'focus.successor');
     store.events.on('transaction.begin', ({ label }) => {
       if (label === 'raise') store.hideNode(next.id);
@@ -1694,9 +1694,9 @@ describe('Store structural observers', () => {
 
     store.hideNode(departing.id);
 
-    expect(store.focusedId).toBeNull();
+    expect(store.focusedIdTruth).toBe(other.id);
     expect(events.of('focus.successor')).toEqual([
-      { from: departing.id, to: null, reason: 'hidden' },
+      { from: departing.id, to: other.id, reason: 'hidden' },
     ]);
   });
 

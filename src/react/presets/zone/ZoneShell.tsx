@@ -20,8 +20,8 @@ import {
   useOverflowOrigin,
   useScrollOffset,
   useViewBinding,
+  useZoomedScrollFrame,
   viewStyle,
-  zoomedScrollFrame,
 } from '../../useContainerLayout.js';
 import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
@@ -103,10 +103,13 @@ export function ZoneShell(props: ZoneShellProps) {
   // a root, the viewport prop (or style) sets its size.
   const overflowExtent = useOverflowExtent(layout, ref, props.fit, props.style);
   const extent = placesChildren ? overflowExtent : undefined;
-  const scrollFrame =
-    placesChildren && props.scrollRef && !props.fit && layout.mode === 'placed'
-      ? zoomedScrollFrame(layout, extent, props.style)
-      : undefined;
+  const scrollFrame = useZoomedScrollFrame(
+    layout,
+    extent,
+    ref,
+    props.style,
+    placesChildren && props.scrollRef !== undefined && !props.fit && layout.mode === 'placed',
+  );
   const boxExtent = scrollFrame
     ? {
         width: layout.viewport?.w,

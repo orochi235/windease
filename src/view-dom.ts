@@ -14,7 +14,7 @@ export function composedParent(el: Element): Element | null {
 }
 
 /** Inline HTML boxes normally ignore transforms and declared width/height. */
-function isOrdinaryInline(el: Element, style: CSSStyleDeclaration): boolean {
+export function isOrdinaryInline(el: Element, style: CSSStyleDeclaration): boolean {
   return (
     style.display === 'inline' &&
     el.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
@@ -23,7 +23,7 @@ function isOrdinaryInline(el: Element, style: CSSStyleDeclaration): boolean {
 }
 
 /** The untransformed border box at CSS precision where the DOM exposes it. */
-function borderBoxSize(box: Element): { w: number; h: number } {
+export function borderBoxSize(box: Element): { w: number; h: number } {
   const html = box as HTMLElement;
   let w = html.offsetWidth || 0;
   let h = html.offsetHeight || 0;

@@ -1,4 +1,4 @@
-import { chooseSuccessor, isShownSuccessor, isWithin } from '../../focus/successor.js';
+import { chooseSuccessor, isFocusable, isShownSuccessor, isWithin } from '../../focus/successor.js';
 import type { NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import {
@@ -29,14 +29,14 @@ export function succeedFocusLeaving(
   if (focused !== root)
     trace('store', `focus successor: ${root} (${reason}) holds focused ${focused}`);
   c.focusDepartures.push({ departing: root, removeSlot });
-  let reopened = false;
+  let restorePrevious = false;
   try {
-    reopened = succeedFocus(c, focused, reason, root, removeSlot);
+    restorePrevious = succeedFocus(c, focused, reason, root, removeSlot);
   } finally {
     c.focusDepartures.pop();
   }
   if (
-    reopened &&
+    restorePrevious &&
     c.focusedId === null &&
     c.nodes.get(focused)?.focus &&
     !isDepartingFocus(c, focused)
@@ -89,16 +89,28 @@ function succeedFocus(
   }
   let candidate = chosen === undefined ? choose() : chosen;
   store.blurAll();
-  if (reason === 'hidden' && c.nodes.get(scope)?.lifecycle.state === 'visible') return true;
+  if (
+    reason === 'hidden' &&
+    (c.nodes.get(scope)?.lifecycle.state === 'visible' ||
+      (!isWithin(store, from, departure.departing) && isFocusable(store, from)))
+  ) {
+    return true;
+  }
   // A blur listener may invalidate the candidate while leaving another pane
   // available. Only an explicit refusal prevents choosing a fallback.
   const usable = (id: NodeId | null): id is NodeId =>
     id !== null &&
     !isWithin(store, id, departure.departing) &&
     isShownSuccessor(store, id, departure);
-  if (c.focusedId === null) {
-    if (chosen !== null && !usable(candidate)) candidate = choose();
-    if (usable(candidate)) focusNode(c, candidate, departure);
+  if (chosen !== null && c.focusedId === null && !usable(candidate)) candidate = choose();
+  const attempted = new Set<NodeId>();
+  while (c.focusedId === null && usable(candidate) && !attempted.has(candidate)) {
+    attempted.add(candidate);
+    focusNode(c, candidate, departure);
+    // The raise transaction can decline a candidate that its begin listener
+    // just hid. Re-run selection against the current tree without reasking
+    // the successor policy.
+    if (c.focusedId === null) candidate = choose();
   }
   const to = c.focusedId;
   store.events.emit('focus.successor', {
