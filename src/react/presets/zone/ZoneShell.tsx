@@ -105,7 +105,7 @@ export function ZoneShell(props: ZoneShellProps) {
   const extent = placesChildren ? overflowExtent : undefined;
   const scrollFrame =
     placesChildren && props.scrollRef && !props.fit && layout.mode === 'placed'
-      ? zoomedScrollFrame(layout, extent)
+      ? zoomedScrollFrame(layout, extent, props.style)
       : undefined;
   const boxExtent = scrollFrame
     ? {
@@ -129,7 +129,7 @@ export function ZoneShell(props: ZoneShellProps) {
       ? { width: props.style?.width, height: props.style?.height, overflow: 'visible' }
       : null),
     ...viewStyle(view),
-    ...props.style,
+    ...(scrollFrame?.boxStyle ?? props.style),
   };
   useOverflowOrigin(props.scrollRef, extent, props.style);
 
@@ -190,7 +190,7 @@ export function ZoneShell(props: ZoneShellProps) {
           ref: frameRef,
           style: props.fit
             ? fitFrameStyle(props.fit, props.viewport, view, props.unclipped)
-            : (scrollFrame ?? { display: 'contents' }),
+            : (scrollFrame?.frameStyle ?? { display: 'contents' }),
         }}
       >
         {props.children}

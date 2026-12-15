@@ -566,6 +566,10 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
           ),
           position: 'absolute',
           margin: 0,
+          minInlineSize: 0,
+          minBlockSize: 0,
+          maxInlineSize: 'none',
+          maxBlockSize: 'none',
           height: shared.zoomHeight,
           ...(frame
             ? {

@@ -498,7 +498,7 @@ function StoreContainer({
   const extent = viewport || scrollRef ? overflowExtent : undefined;
   const scrollFrame =
     scrollRef && !effectiveFit && layout.mode === 'placed'
-      ? zoomedScrollFrame(layout, extent)
+      ? zoomedScrollFrame(layout, extent, style)
       : undefined;
   const boxExtent = scrollFrame
     ? { marginLeft: extent?.marginLeft, marginTop: extent?.marginTop }
@@ -512,7 +512,7 @@ function StoreContainer({
         ...boxExtent,
         ...(scrollFrame ? { overflow: 'visible' } : null),
         ...viewStyle(layout.view),
-        ...style,
+        ...(scrollFrame?.boxStyle ?? style),
       }
     : {
         marginLeft: leadingOverflow?.marginLeft,
@@ -524,7 +524,7 @@ function StoreContainer({
         ...boxExtent,
         ...(scrollFrame ? { overflow: 'visible' } : null),
         ...viewStyle(layout.view),
-        ...style,
+        ...(scrollFrame?.boxStyle ?? style),
       };
   useOverflowOrigin(scrollRef, extent, style);
   const framed = (box: ReactNode) => (
@@ -536,7 +536,7 @@ function StoreContainer({
           ? { display: 'none' }
           : effectiveFit
             ? fitFrameStyle(effectiveFit, viewport, layout.view, unclipped)
-            : (scrollFrame ?? { display: 'contents' })
+            : (scrollFrame?.frameStyle ?? { display: 'contents' })
       }
     >
       {box}

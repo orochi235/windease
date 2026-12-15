@@ -218,9 +218,8 @@ export const KeyboardNav: Story<{ settleMs: number }> = ({ settleMs }) => {
             >
               <Zone
                 id={asNodeId('kb-left')}
-                lock={{ accept: true }}
                 strategyId="stack"
-                config={{ axis: 'y', fill: true, gap: 8, padding: 8 }}
+                config={{ axis: 'y', fill: true, gap: 8, padding: 8, accepts: { max: 3 } }}
                 sort={preserveStoreOrder}
                 className="kb-col"
                 settleMs={settleMs}
@@ -246,12 +245,18 @@ export const KeyboardNav: Story<{ settleMs: number }> = ({ settleMs }) => {
               </Zone>
               <Panel
                 id={asNodeId('kb-right')}
-                lock={{ accept: true }}
                 className="kb-col"
                 settleMs={settleMs}
                 container={{
                   strategyId: 'stack',
-                  config: { axis: 'y', fill: true, gap: 8, padding: 8, reorder: true },
+                  config: {
+                    axis: 'y',
+                    fill: true,
+                    gap: 8,
+                    padding: 8,
+                    reorder: true,
+                    accepts: { max: 2 },
+                  },
                 }}
               >
                 <Panel

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import type { GeometrySource } from './focus/types.js';
+import { stripStrategy } from './layout/strip/index.js';
 import type { Rect } from './layout-types.js';
 import { applyMove, resolveMove } from './move.js';
 import { asNodeId, type NodeId } from './node.js';
@@ -187,6 +188,20 @@ describe('resolveMove — within one parent', () => {
     expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
   });
 
+  it.each(['accept', 'dragOut'] as const)(
+    'refuses sibling moves under the parent %s lock',
+    (axis) => {
+      const { store, geometry } = row();
+      const input = { store, from: id('a'), direction: 'right' as const, geometry };
+      const plan = resolveMove(input)!;
+      expect(plan.kind).toBe('reorder');
+      store.setLock(id('z'), { [axis]: true });
+      expect(resolveMove(input)).toBeNull();
+      applyMove(store, plan);
+      expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+    },
+  );
+
   it('ignores a saved reorder after another child takes the displayed destination', () => {
     const { store, geometry } = row();
     const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry })!;
@@ -284,6 +299,38 @@ describe('resolveMove — across parents', () => {
     const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry });
     if (plan) applyMove(store, plan);
     expect(order(store, 'z1')).toEqual(['a']);
+    expect(order(store, 'z2')).toEqual(['b', 'c', 'd']);
+  });
+
+  it('ignores a deferred transfer if the previewed destination was hidden', () => {
+    const { store, geometry } = twoZones();
+    const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry })!;
+    expect(plan).toMatchObject({ kind: 'reparent', occupant: id('c'), at: 0 });
+    store.hideNode(id('c'));
+    expect(order(store, 'z2')).toEqual(['c', 'd']);
+    applyMove(store, plan);
+    expect(store.getParentTruth(id('b'))?.id).toBe(id('z1'));
+  });
+
+  it('does not consult a dormant strategy when moving into a CSS-flow zone', () => {
+    const { store, geometry } = twoZones();
+    store.updateContainerConfig(id('z2'), { maxItems: 2 });
+    const input = {
+      store,
+      from: id('b'),
+      direction: 'right' as const,
+      geometry,
+      strategies: new Map([['strip', stripStrategy]]),
+    };
+    expect(resolveMove(input)).toBeNull();
+    store.setHints(id('z2'), { render: 'flow' });
+    const plan = resolveMove(input)!;
+    expect(plan.kind).toBe('reparent');
+    store.updateContainerConfig(id('z2'), { accepts: { max: 2 } });
+    applyMove(store, plan, input);
+    expect(order(store, 'z2')).toEqual(['c', 'd']);
+    store.updateContainerConfig(id('z2'), { accepts: undefined });
+    applyMove(store, plan, input);
     expect(order(store, 'z2')).toEqual(['b', 'c', 'd']);
   });
 

@@ -185,6 +185,12 @@ section below.
 - Zoomed workspace roots overlay the rest of the workspace even when the host
   styles the normal root position. Custom seam renderers can report active
   pointer drags through `onActive` so panes suspend settle animations.
+- Zoomed roots clear authored logical size limits. Scroll compensation follows
+  both writing-mode axes, and declared grandchildren wait for locked panel promotion.
+- Container hosts compare repeated measurements by value and ignore affordance
+  dispatch after destruction. Unmounted React gestures become inactive.
+- Keyboard moves recheck hidden destinations and current permissions. Floating
+  panes preserve caller placement data and wait for allowed structural writes.
 - Declarative panels update their drop-policy kind and promote to containers
   on commit. Flow Zones honor pan and fit, and overflowing Zones let their
   scrolling wrapper reach the extra panes.

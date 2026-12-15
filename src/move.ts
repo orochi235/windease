@@ -6,7 +6,7 @@ import {
 import { checkReparentPolicy } from './dnd/DragEngine/accept/check.js';
 import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
 import { resolveNavigation } from './focus/resolve.js';
-import { isWithin } from './focus/successor.js';
+import { isFocusable, isWithin } from './focus/successor.js';
 import type { GeometrySource, NavDirection } from './focus/types.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeId } from './node.js';
@@ -61,6 +61,10 @@ function transferSlot(store: Store, id: NodeId, order: readonly NodeId[], at: nu
   return placeRespectingPins(draft, id, at, (id) => store.getPinnedIndex(id)).indexOf(id);
 }
 
+function allowsMoveBetween(store: Store, from: NodeId, to: NodeId): boolean {
+  return !store.isLocked(from, 'dragOut') && !store.isLocked(to, 'accept');
+}
+
 /**
  * Resolve a directional move by asking navigation where the arrow would have
  * gone, then taking that node's slot. Every refusal returns null rather than
@@ -105,7 +109,7 @@ export function resolveMove({
     if (!sourceOrder || !publishedOrderMatches(store, fromParentId, sourceOrder)) return null;
   }
   const at = order.indexOf(target);
-  if (at < 0) return null;
+  if (at < 0 || !allowsMoveBetween(store, fromParentId, parentId)) return null;
 
   if (parentId === fromParentId) {
     // `reorderInParent` would throw on this; resolved here so the key is inert
@@ -128,7 +132,6 @@ export function resolveMove({
     return { kind: 'reorder', id: from, parentId, at: slot, occupant: order[slot]! };
   }
 
-  if (store.isLocked(parentId, 'accept') || store.isLocked(fromParentId, 'dragOut')) return null;
   if (isWithin(store, parentId, from)) return null;
   const slot = transferSlot(store, from, order, at);
   const getStrategy = strategies ? (id: string) => strategies.get(id) : undefined;
@@ -176,6 +179,7 @@ export function applyMove(
         (order?.[plan.at] === plan.occupant && store.getPinnedIndex(plan.occupant) === null)) &&
       !store.isLocked(plan.id, 'move') &&
       !store.isLocked(plan.parentId, 'arrange') &&
+      allowsMoveBetween(store, plan.parentId, plan.parentId) &&
       !(
         orderControlFor && commitControlled(store, orderControlFor, plan.id, plan.parentId, plan.at)
       )
@@ -189,7 +193,9 @@ export function applyMove(
     const order = store.getNodeTruth(plan.parentId)?.container?.childOrder;
     const anchor = plan.anchorAt ?? plan.at;
     return (
-      order?.[anchor] === plan.occupant && transferSlot(store, plan.id, order, anchor) === plan.at
+      order?.[anchor] === plan.occupant &&
+      isFocusable(store, plan.occupant) &&
+      transferSlot(store, plan.id, order, anchor) === plan.at
     );
   };
   const canTransfer = () =>
@@ -197,8 +203,7 @@ export function applyMove(
     store.getNodeTruth(plan.parentId)?.container !== undefined &&
     holdsDestination() &&
     !store.isLocked(plan.id, 'move') &&
-    !store.isLocked(plan.fromParentId, 'dragOut') &&
-    !store.isLocked(plan.parentId, 'accept') &&
+    allowsMoveBetween(store, plan.fromParentId, plan.parentId) &&
     !isWithin(store, plan.parentId, plan.id) &&
     !(
       orderControlFor &&

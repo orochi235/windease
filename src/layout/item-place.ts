@@ -1,12 +1,12 @@
 import type { LayoutItem, Size } from '../layout-types.js';
 import { trace } from '../trace.js';
+import { readFloatSizeRecord } from './float-size-record.js';
 import { placementOf } from './placement-of.js';
 
 /** The explicit tear size for an item whose preferred hint still matches it. */
 export function tearSizeOf(item: LayoutItem): Size | undefined {
   const preferred = item.hints?.preferredSize;
-  const record = placementOf(item).sizeRecord as { wrote?: Size } | undefined;
-  const wrote = record?.wrote;
+  const wrote = readFloatSizeRecord(placementOf(item))?.record.wrote;
   return wrote && preferred?.w === wrote.w && preferred.h === wrote.h ? preferred : undefined;
 }
 

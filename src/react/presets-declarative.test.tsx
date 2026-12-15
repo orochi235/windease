@@ -434,6 +434,39 @@ describe('declarative presets', () => {
     expect(store.isLocked(tray, 'arrange')).toBe(false);
   });
 
+  it('waits for grandchildren when an arrange lock defers panel promotion', () => {
+    const store = new Store();
+    const tray = asNodeId('tray');
+    const zone = asNodeId('nested');
+    const child = asNodeId('nested-child');
+    const tree = (promoted: boolean, locked: boolean) => (
+      <Provider store={store}>
+        <Zone strategyId="grid">
+          <Panel
+            id={tray}
+            lock={{ arrange: locked }}
+            {...(promoted ? { container: { strategyId: 'grid' } } : {})}
+          >
+            {promoted && (
+              <Zone id={zone} strategyId="grid">
+                <Panel id={child} />
+              </Zone>
+            )}
+          </Panel>
+        </Zone>
+      </Provider>
+    );
+    const { rerender } = render(tree(false, true));
+    rerender(tree(true, true));
+    expect(store.getNodeTruth(zone)).toBeUndefined();
+    expect(store.getNodeTruth(child)).toBeUndefined();
+
+    rerender(tree(true, false));
+
+    expect(store.getNodeTruth(zone)?.membership?.parentId).toBe(tray);
+    expect(store.getNodeTruth(child)?.membership?.parentId).toBe(zone);
+  });
+
   it('demotes a Panel after its declared children unmount', () => {
     const store = new Store();
     const tray = asNodeId('tray');
