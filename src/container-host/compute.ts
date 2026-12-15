@@ -1,5 +1,9 @@
 import { checkStrategyConfig } from '../layout/config-check.js';
-import { insertionDissolvesTarget, projectContainerChildren } from '../layout-node-adapter.js';
+import {
+  insertionDissolvesTarget,
+  previewIncomingPin,
+  projectContainerChildren,
+} from '../layout-node-adapter.js';
 import type { Affordance, LayoutStrategy, PlacedRect, StickyInset } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
@@ -73,9 +77,18 @@ export function compute(s: HostState): ContainerLayout {
   checkConfig(s, strategy, container.config);
 
   const projected = s.preview;
+  const sourceId = projected?.insertId as NodeId | undefined;
+  const source = sourceId === undefined ? undefined : s.store.getNodeTruth(sourceId);
+  const nestedSource =
+    source &&
+    source.membership?.parentId !== s.parentId &&
+    s.store.getAncestorsTruth(source.id).some((ancestor) => ancestor.id === s.parentId);
   const incoming =
     projected && !projected.split
-      ? (projected.insertItem ?? incomingLayoutItem(s, projected.insertId as NodeId))
+      ? (projected.insertItem ??
+        (source && source.lifecycle.state !== 'destroyed'
+          ? incomingLayoutItem(s, source.id)
+          : undefined))
       : undefined;
   const preview = projected && incoming ? { ...projected, insertItem: incoming } : projected;
   const { items, hidden } = projectContainerChildren(
@@ -91,12 +104,16 @@ export function compute(s: HostState): ContainerLayout {
     preview &&
     !preview.split &&
     !preview.insertOrder &&
+    (preview.insertItem !== undefined || (source && source.lifecycle.state !== 'destroyed')) &&
+    !nestedSource &&
     strategy.getDropPreview &&
     !insertionDissolvesTarget(s.store, s.parentId, preview.insertId as NodeId)
   ) {
     // A cell drop patches an existing child in place and appends an arrival.
     const from = preview.cell ? items.findIndex((item) => item.id === preview.insertId) : -1;
     const insertIndex = preview.cell ? (from < 0 ? undefined : from) : preview.insertIndex;
+    const insertItem =
+      preview.insertItem && previewIncomingPin(s.store, s.parentId, preview, preview.insertItem);
     const fast = strategy.getDropPreview({
       items,
       ...(hidden.length ? { hidden } : {}),
@@ -107,7 +124,7 @@ export function compute(s: HostState): ContainerLayout {
       cursor: preview.cursor,
       state,
       ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
-      ...(preview.insertItem ? { insertItem: preview.insertItem } : {}),
+      ...(insertItem ? { insertItem } : {}),
       ...(preview.cell ? { cell: preview.cell } : {}),
       ...(s.pointer ? { pointer: s.pointer } : {}),
     });

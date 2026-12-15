@@ -3,6 +3,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { orderIndexOfSeam } from './dnd/seamIndex.js';
 import { desktopStrategy } from './layout/desktop/index.js';
+import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { shelfStrategy } from './layout/shelf.js';
 import { stackStrategy } from './layout/stack.js';
@@ -13,6 +14,265 @@ import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 
 describe('runStrategyForContainer — preview', () => {
+  const viewport = { w: 300, h: 100 };
+  const cursor = { x: 20, y: 30 };
+
+  function previewTree() {
+    const store = new Store();
+    const add = (
+      name: string,
+      parentId?: ReturnType<typeof asNodeId>,
+      container?: NonNullable<Parameters<typeof createNode>[0]['container']>,
+    ) => {
+      const id = asNodeId(name);
+      store.registerNode(
+        createNode({
+          id,
+          ...(parentId !== undefined ? { parentId } : {}),
+          ...(container ? { container } : {}),
+        }),
+      );
+      store.showNode(id);
+      return id;
+    };
+    const strip = { strategyId: 'strip', config: { fill: true, overshoot: 'hide' } };
+    return { store, add, strip };
+  }
+
+  it.each(['start', 'end'] as const)(
+    'suppresses a split preview at the %s edge inside a group that will dissolve',
+    (edge) => {
+      const { store, add, strip } = previewTree();
+      const root = add('root', undefined, strip);
+      const a = add('a', root);
+      const b = add('b', root);
+      const group = asNodeId('group');
+      store.splitInto(a, b, { id: group, axis: 'x', edge: 'start', config: { padding: 15 } });
+      const split = { ontoId: b, axis: 'y', edge } as const;
+      const preview = runStrategyForContainer(
+        store,
+        group,
+        viewport,
+        stripStrategy,
+        undefined,
+        { insertId: a, cursor, split },
+        undefined,
+        undefined,
+        undefined,
+        stripStrategy,
+      );
+      expect(preview.isPreview).toBe(false);
+      expect(preview.placements).toEqual(
+        runStrategyForContainer(store, group, viewport, stripStrategy, undefined).placements,
+      );
+      const wrapper = asNodeId('wrapper');
+      store.splitInto(a, b, { id: wrapper, ...split });
+      expect(store.getNodeTruth(group)).toBeUndefined();
+      expect(store.getParentTruth(wrapper)?.id).toBe(root);
+    },
+  );
+
+  it('drops a stale insert index and cell before passing a split preview to the strategy', () => {
+    const { store, add, strip } = previewTree();
+    const root = add('root', undefined, strip);
+    const source = add('source', root);
+    const target = add('target', root);
+    const strategy: LayoutStrategy<void> = {
+      ...stripStrategy,
+      layout(input) {
+        expect(input.preview?.split?.ontoId).toBe(target);
+        expect(input.preview?.insertIndex).toBeUndefined();
+        expect(input.preview?.cell).toBeUndefined();
+        return stripStrategy.layout(input);
+      },
+    };
+    const preview = runStrategyForContainer(
+      store,
+      root,
+      viewport,
+      strategy,
+      undefined,
+      {
+        insertId: source,
+        cursor,
+        insertIndex: 9,
+        cell: { col: 4, row: 7 },
+        split: { ontoId: target, axis: 'x', edge: 'end' },
+      },
+      undefined,
+      undefined,
+      undefined,
+      stripStrategy,
+    );
+    expect(preview.isPreview).toBe(true);
+  });
+
+  it('clamps destination pins after the incoming pane lands and its old group prunes', () => {
+    const { store, add, strip } = previewTree();
+    const root = add('root', undefined, strip);
+    const group = add('group', root, { ...strip, autoPrune: true });
+    const first = add('first', root);
+    const pinned = add('pinned', root);
+    const source = add('source', group);
+    store.setPinned(pinned, 2);
+
+    const proposed = runStrategyForContainer(store, root, viewport, stripStrategy, undefined, {
+      insertId: source,
+      cursor,
+    });
+    store.moveNode(source, root);
+    expect(store.getContainerView(root)?.childOrder).toEqual([first, source, pinned]);
+    expect(proposed.placements).toEqual(
+      runStrategyForContainer(store, root, viewport, stripStrategy, undefined).placements,
+    );
+    expect([...proposed.placements.keys()]).toEqual([first, source, pinned]);
+  });
+
+  it.each(['projected hidden survivor', 'stale order missing a hidden child'] as const)(
+    'places the correct reveal gap for a %s',
+    (mode) => {
+      const { store, add, strip } = previewTree();
+      const root = add('root', undefined, strip);
+      const projected = mode === 'projected hidden survivor';
+      const group = projected ? add('group', root, { ...strip, autoUnsplit: true }) : root;
+      const source = add('a', group);
+      const hidden = add('hidden', group);
+      const b = add('b', root);
+      store.hideNode(hidden);
+      const strategy: LayoutStrategy<void> = {
+        ...stripStrategy,
+        layout(input) {
+          expect(input.hidden).toEqual([
+            expect.objectContaining({ id: hidden, before: projected ? 1 : 0 }),
+          ]);
+          return stripStrategy.layout(input);
+        },
+      };
+      const proposed = runStrategyForContainer(store, root, viewport, strategy, undefined, {
+        insertId: source,
+        insertIndex: projected ? 0 : 1,
+        ...(projected ? {} : { insertOrder: [b, source] }),
+        cursor,
+      });
+      store.moveNode(source, root, projected ? 0 : 2);
+      expect(store.getContainerView(root)?.childOrder).toEqual(
+        projected ? [source, hidden, b] : [hidden, b, source],
+      );
+      expect(proposed.affordances.some((affordance) => affordance.reveal?.id === hidden)).toBe(
+        true,
+      );
+      expect(proposed.affordances).toEqual(
+        runStrategyForContainer(store, root, viewport, strategy, undefined).affordances,
+      );
+    },
+  );
+
+  it.each([false, true])(
+    'drops a missing source unless an explicit synthetic item is supplied (fast: %s)',
+    (fast) => {
+      const { store, add, strip } = previewTree();
+      const sourceParent = add('source-parent', undefined, strip);
+      const root = add('root', undefined, { strategyId: 'grid', config: {} });
+      const incumbent = add('incumbent', root);
+      const source = add('source', sourceParent);
+      const { getDropPreview: _fast, ...slow } = gridStrategy;
+      const strategy = fast ? gridStrategy : slow;
+      const host = new ContainerHost(store, root, new Map([['grid', strategy as never]]));
+      host.setViewport(viewport);
+      const preview = { insertId: source, cursor };
+      host.setPreview(preview);
+      expect(host.layout().placements.has(source)).toBe(true);
+      store.unregisterNode(source);
+      expect([...host.layout().placements.keys()]).toEqual([incumbent]);
+      expect(host.layout().isPreview).toBe(false);
+      host.setPreview({ ...preview, insertItem: { id: source } });
+      expect(host.layout().placements.has(source)).toBe(true);
+      host.destroy();
+    },
+  );
+
+  it.each([false, true])(
+    'projects the incoming pane’s destination pin policy (allows pinning: %s)',
+    (allowsPinning) => {
+      const { store, add, strip } = previewTree();
+      const sourceParent = add('source-parent', undefined, strip);
+      for (const id of ['first', 'second']) add(id, sourceParent);
+      const source = add('source', sourceParent);
+      store.setPinned(source, 2);
+      const root = add('root', undefined, { ...strip, allowsPinning, config: { maxItems: 1 } });
+      const incumbent = allowsPinning ? undefined : add('incumbent', root);
+      const seen: (number | undefined)[] = [];
+      const strategy: LayoutStrategy<void> = {
+        ...stripStrategy,
+        layout(input) {
+          const item = input.items.find((child) => child.id === source);
+          seen.push(item?.placement?.pinned);
+          expect(item?.meta?.pinned).toBe(item?.placement?.pinned);
+          if (input.preview)
+            expect(input.preview.insertItem?.placement?.pinned).toBe(item?.placement?.pinned);
+          return stripStrategy.layout(input);
+        },
+      };
+      const proposed = runStrategyForContainer(store, root, viewport, strategy, undefined, {
+        insertId: source,
+        cursor,
+      });
+      store.moveNode(source, root);
+      const actual = runStrategyForContainer(store, root, viewport, strategy, undefined);
+      expect(seen).toEqual(allowsPinning ? [0, 0] : [undefined, undefined]);
+      expect(proposed.placements).toEqual(actual.placements);
+      expect([...proposed.placements.keys()]).toEqual([incumbent ?? source]);
+    },
+  );
+
+  it.each([false, true])(
+    'rejects an arrival at grid capacity in both preview paths (fast: %s)',
+    (fast) => {
+      const { store, add, strip } = previewTree();
+      const root = add('root', undefined, { strategyId: 'grid', config: { maxItems: 1 } });
+      const incumbent = add('incumbent', root);
+      const sourceParent = add('source-parent', undefined, strip);
+      const source = add('source', sourceParent);
+      const host = new ContainerHost(store, root, new Map([['grid', gridStrategy as never]]));
+      host.setViewport(viewport);
+      host.setPreview({
+        insertId: source,
+        cursor,
+        insertIndex: 0,
+        ...(fast ? {} : { insertOrder: [source, incumbent] }),
+      });
+      expect(host.layout().isPreview).toBe(false);
+      expect([...host.layout().placements.keys()]).toEqual([incumbent]);
+      host.destroy();
+    },
+  );
+
+  it('infers a preview when only the numeric channels change', () => {
+    const { store, add, strip } = previewTree();
+    const root = add('root', undefined, strip);
+    const a = add('a', root);
+    const b = add('b', root);
+    const strategy: LayoutStrategy<void> = {
+      name: 'opacity',
+      layout({ items }) {
+        return {
+          placements: new Map(items.map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 100, h: 100 }])),
+          affordances: [],
+          channels: new Map(items.map(({ id }, index) => [id, { opacity: index / 2 }])),
+        };
+      },
+    };
+    const ordinary = runStrategyForContainer(store, root, viewport, strategy, undefined);
+    const proposed = runStrategyForContainer(store, root, viewport, strategy, undefined, {
+      insertId: b,
+      insertIndex: 0,
+      cursor,
+    });
+    expect(proposed.placements).toEqual(ordinary.placements);
+    expect(proposed.channels?.get(a)).toEqual({ opacity: 0.5 });
+    expect(proposed.isPreview).toBe(true);
+  });
+
   it.each([false, true])(
     'keeps the committed layout when the insertion target will dissolve (fast: %s)',
     (fast) => {
@@ -548,6 +808,7 @@ describe('runStrategyForContainer — preview', () => {
       undefined,
       {
         insertId: 'ghost',
+        insertItem: { id: 'ghost' },
         insertIndex: 1,
         cursor: { x: 50, y: 100 },
       },
@@ -582,6 +843,7 @@ describe('runStrategyForContainer — preview', () => {
       undefined,
       {
         insertId: 'ghost',
+        insertItem: { id: 'ghost' },
         cursor: { x: 50, y: 50 },
       },
     );

@@ -69,9 +69,12 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     return { ...layoutGrid(accepted ? projected : items, container, cfg, true), accepted };
   },
   layout({ items, container, options, preview }): LayoutResult<string> {
+    const cfg = options as GridConfig;
     const laid = preview ? projectGridDrop(items, preview) : items;
-    const result = layoutGrid(laid, container, options as GridConfig, preview !== undefined);
-    if (preview) result.isPreview = true;
+    const rejected = preview?.reorder === false && !fitsCapacity(cfg, laid);
+    const rendered = rejected ? items.filter((item) => item.id !== preview.insertId) : laid;
+    const result = layoutGrid(rendered, container, cfg, preview !== undefined);
+    if (preview) result.isPreview = !rejected;
     return result;
   },
 
