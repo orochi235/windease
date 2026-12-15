@@ -96,6 +96,7 @@ export interface AffordanceHandleProps {
   label: string | undefined;
   onActiveChange: (active: boolean) => void;
   canBury?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
+  canCommitBury?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
   onBuryArmChange: (victimId: NodeId | null) => void;
   writePlacement: WritePlacement | undefined;
   childRect?: Rect | undefined;
@@ -115,6 +116,7 @@ export function AffordanceHandle({
   onActiveChange,
   onBuryArmChange,
   canBury,
+  canCommitBury,
   writePlacement,
   childRect,
   clipHitArea,
@@ -178,7 +180,9 @@ export function AffordanceHandle({
       if (victim !== bury.atMin && victim !== bury.atMax) return;
       if (!store.getNodeTruth(victim)) return;
       if (!permitsBury(victim)) return;
-      if (!canBury) {
+      if (canCommitBury) {
+        if (!canCommitBury(affordance, victim)) return;
+      } else if (!canBury) {
         const { atMin, atMax } = affordance.bounds ?? {};
         if (
           atMin === atMax ||
@@ -280,7 +284,7 @@ export function AffordanceHandle({
   }, [store, affordance, finish]);
 
   useLayoutEffect(() => {
-    if (armedId === null) return;
+    if (armedId === null || pointer.current) return;
     const { atMin, atMax } = affordance.bounds ?? {};
     if (
       atMin === atMax ||

@@ -52,7 +52,7 @@ export function PanelShell(props: PanelShellProps) {
   const dropPreview = useDropPreview(props.id, props.splitPreview ?? 'layout');
   const declaredChild = useCallback((node: Node) => hasJSXOwner(store, node), [store]);
   const renderImperative = props.renderImperative;
-  const { layout, readBaseLayout, permitsBury, permitsReveal } = useDropContainerLayout(
+  const { layout, readBaseLayout, permitsBuryCommit, permitsReveal } = useDropContainerLayout(
     props.id,
     props.scrollRef ?? ref,
     undefined,
@@ -166,7 +166,7 @@ export function PanelShell(props: PanelShellProps) {
           dispatch={layout.dispatchAffordance}
           store={store}
           parentId={props.id}
-          permitsBury={permitsBury}
+          permitsBuryCommit={permitsBuryCommit}
           permitsReveal={permitsReveal}
           hitPad={props.affordanceHitPad ?? 4}
           keyStep={props.affordanceKeyStep ?? 8}

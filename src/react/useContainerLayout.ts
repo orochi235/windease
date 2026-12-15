@@ -203,7 +203,7 @@ export function useDropContainerLayout(
 ): {
   layout: ContainerLayout;
   readBaseLayout: () => HostLayout | undefined;
-  permitsBury: (affordance: Affordance, victim: NodeId) => boolean;
+  permitsBuryCommit: (affordance: Affordance, victim: NodeId) => boolean;
   permitsReveal: (affordance: Affordance) => boolean;
 } {
   const store = useStore();
@@ -355,7 +355,7 @@ export function useDropContainerLayout(
     [host],
   );
   const readBaseLayout = useCallback(() => host?.[layoutBeforePreview](), [host]);
-  const permitsBury = useCallback(
+  const permitsBuryCommit = useCallback(
     (affordance: Affordance, victim: NodeId) =>
       host?.[permitsLiveBury](affordance, victim) ?? false,
     [host],
@@ -378,7 +378,7 @@ export function useDropContainerLayout(
       cellAt,
     },
     readBaseLayout,
-    permitsBury,
+    permitsBuryCommit,
     permitsReveal,
   };
 }

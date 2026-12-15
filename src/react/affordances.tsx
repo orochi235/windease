@@ -83,6 +83,7 @@ export interface AffordanceLayerProps {
    *  with no per-pane element to mark still gets the destroy. */
   onBuryArmChange?: (victimId: NodeId | null) => void;
   permitsBury?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
+  permitsBuryCommit?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
   permitsReveal?: (affordance: Affordance) => boolean;
   gestureIdentity?: (affordance: Affordance) => string;
   /** The container's scroll in layout pixels (see `toLayoutScroll`), which a
@@ -148,6 +149,7 @@ export function AffordanceLayer({
   onActiveChange,
   onBuryArmChange: publishBuryArm = noBuryArmChange,
   permitsBury,
+  permitsBuryCommit,
   permitsReveal,
   gestureIdentity,
   scroll = NO_SCROLL,
@@ -328,6 +330,7 @@ export function AffordanceLayer({
             onActiveChange={(active) => reportActive(aff.id, active)}
             onBuryArmChange={onBuryArmChange}
             canBury={permitsBury}
+            canCommitBury={permitsBuryCommit}
             clipHitArea={clipHitArea}
             writePlacement={writePlacement}
             childRect={child && stuckRect(child, childInset, scroll, viewport)}

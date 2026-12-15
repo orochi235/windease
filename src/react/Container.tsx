@@ -416,7 +416,7 @@ function StoreContainer({
   // otherwise the container lays out what the store says.
   const dropPreview = useDropPreview(parentId, splitPreview);
 
-  const { layout, readBaseLayout, permitsBury, permitsReveal } = useDropContainerLayout(
+  const { layout, readBaseLayout, permitsBuryCommit, permitsReveal } = useDropContainerLayout(
     parentId,
     scrollRef ?? ref,
     viewport,
@@ -787,7 +787,7 @@ function StoreContainer({
         dispatch={layout.dispatchAffordance}
         store={store}
         parentId={parentId}
-        permitsBury={permitsBury}
+        permitsBuryCommit={permitsBuryCommit}
         permitsReveal={permitsReveal}
         hitPad={affordanceHitPad}
         keyStep={affordanceKeyStep}
