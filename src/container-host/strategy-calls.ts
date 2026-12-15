@@ -10,7 +10,7 @@ import type {
 } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { trace } from '../trace.js';
-import { affectsResizeLocked, applyPlacements } from './placement.js';
+import { affectsResizeLocked, applyPlacements, writePlacement } from './placement.js';
 import { currentState, type HostState, incomingLayoutItem, visibleItems } from './state.js';
 
 function renderedChildren(s: HostState) {
@@ -94,7 +94,7 @@ export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId
       child?.membership?.parentId === parentId &&
       hasImplicitPosition(child)
     ) {
-      store.patchPlacement(id, placement, { force: true });
+      writePlacement(s, id, placement, 'raise', { force: true });
     }
   }
   if (state !== initial && store.getNodeTruth(parentId)?.container?.childOrder === order) {
@@ -258,9 +258,7 @@ export function dispatchAffordance(
     });
     if (next === current) return;
     return () => {
-      if (isCurrent() && !s.store.isLocked(s.parentId, 'arrange')) {
-        s.store.setContainerState(s.parentId, next);
-      }
+      if (isCurrent()) s.store.setContainerState(s.parentId, next, { force: true });
     };
   };
   applyPlacements(

@@ -224,6 +224,13 @@ export function elementTransform(
   el: Element,
   rect = el.getBoundingClientRect(),
 ): LinearTransform & { x: number; y: number } {
+  if (el.namespaceURI === 'http://www.w3.org/2000/svg') {
+    const native = (el as SVGGraphicsElement).getScreenCTM?.();
+    if (native) {
+      const { a, b, c, d, e: x, f: y } = native;
+      return { a, b, c, d, x, y };
+    }
+  }
   const matrix = linearTransform(el);
   if (matrix.b === 0 && matrix.c === 0 && matrix.a >= 0 && matrix.d >= 0) {
     // The axis-aligned path also accounts for CSS zoom and headless DOMs
@@ -338,11 +345,33 @@ export function observeFit(
 ): () => void {
   const report = (w: number, h: number) => onView(fitView(viewport, { w, h }, mode));
   const style = frame.ownerDocument.defaultView?.getComputedStyle(frame);
-  const content = (client: number, start = '', end = '') =>
-    Math.max(0, client - (pixels(start) || 0) - (pixels(end) || 0));
+  const content = (client: number, declared: string, padding: string[], border: string[]) => {
+    const pad = padding.reduce((sum, side) => sum + (pixels(side) || 0), 0);
+    const size = pixels(declared);
+    if (!Number.isFinite(size)) return Math.max(0, client - pad);
+    const paddingBox =
+      style?.boxSizing === 'border-box'
+        ? size - border.reduce((sum, side) => sum + (pixels(side) || 0), 0)
+        : size + pad;
+    // Preserve fractional layout dimensions while accounting for a scrollbar
+    // that made the client box narrower than the CSS padding box.
+    const omitted = paddingBox - client;
+    const scrollbar = omitted >= 1 ? Math.round(omitted) : 0;
+    return Math.max(0, paddingBox - pad - scrollbar);
+  };
   report(
-    content(frame.clientWidth, style?.paddingLeft, style?.paddingRight),
-    content(frame.clientHeight, style?.paddingTop, style?.paddingBottom),
+    content(
+      frame.clientWidth,
+      style?.width ?? '',
+      [style?.paddingLeft ?? '', style?.paddingRight ?? ''],
+      [style?.borderLeftWidth ?? '', style?.borderRightWidth ?? ''],
+    ),
+    content(
+      frame.clientHeight,
+      style?.height ?? '',
+      [style?.paddingTop ?? '', style?.paddingBottom ?? ''],
+      [style?.borderTopWidth ?? '', style?.borderBottomWidth ?? ''],
+    ),
   );
   if (typeof ResizeObserver === 'undefined') return () => {};
   const ro = new ResizeObserver((entries) => {
@@ -360,26 +389,49 @@ export function contentRectMapper(el: Element) {
   const inverse = inverseFrame(frame);
   const inset = clientInsets(el);
   const offset = { x: (el.scrollLeft ?? 0) - inset.x, y: (el.scrollTop ?? 0) - inset.y };
-  if (inverse) {
-    return (rect: DOMRectReadOnly) => {
-      const local = transformedBounds(inverse, {
-        x: rect.x - frame.x,
-        y: rect.y - frame.y,
-        w: rect.width,
-        h: rect.height,
-      });
-      return { ...local, x: local.x + offset.x, y: local.y + offset.y };
-    };
-  }
-  const scale = elementScale(el);
-  const origin = layoutOrigin(outer, scale);
-  return (rect: DOMRectReadOnly) => {
-    const local = toLocalPoint(layoutOrigin(rect, scale), origin, scale);
-    return {
-      x: local.x + offset.x,
-      y: local.y + offset.y,
-      w: rect.width / Math.abs(scale.x),
-      h: rect.height / Math.abs(scale.y),
-    };
-  };
+  const mapRect = inverse
+    ? (rect: DOMRectReadOnly) => {
+        const local = transformedBounds(inverse, {
+          x: rect.x - frame.x,
+          y: rect.y - frame.y,
+          w: rect.width,
+          h: rect.height,
+        });
+        return { ...local, x: local.x + offset.x, y: local.y + offset.y };
+      }
+    : (() => {
+        const scale = elementScale(el);
+        const origin = layoutOrigin(outer, scale);
+        return (rect: DOMRectReadOnly) => {
+          const local = toLocalPoint(layoutOrigin(rect, scale), origin, scale);
+          return {
+            x: local.x + offset.x,
+            y: local.y + offset.y,
+            w: rect.width / Math.abs(scale.x),
+            h: rect.height / Math.abs(scale.y),
+          };
+        };
+      })();
+  return Object.assign(mapRect, {
+    mapElement(child: Element) {
+      const rect = child.getBoundingClientRect();
+      if (
+        !inverse ||
+        (inverse.b === 0 && inverse.c === 0) ||
+        (rect.width === 0 && rect.height === 0)
+      )
+        return mapRect(rect);
+
+      // The outer bounds retain the center of the affine-transformed box.
+      const dx = rect.x + rect.width / 2 - frame.x;
+      const dy = rect.y + rect.height / 2 - frame.y;
+      const { w, h } = borderBoxSize(child);
+      return {
+        x: inverse.a * dx + inverse.c * dy + offset.x - w / 2,
+        y: inverse.b * dx + inverse.d * dy + offset.y - h / 2,
+        w,
+        h,
+      };
+    },
+  });
 }

@@ -63,7 +63,7 @@ export interface ContainerLayout {
 
 /** What produced a controlled child's proposed placement. */
 export interface PlacementChange {
-  /** The affordance whose gesture produced it. */
+  /** The gesture affordance, or `raise` when preserving a pane position during a raise. */
   affordanceId: string;
   /** The container the gesture ran in. */
   parentId: NodeId;

@@ -79,6 +79,12 @@ section below.
 - Locked grips leave touch scrolling available. Pending reorder presses check
   that their grip is still eligible, and canceled drags suppress their release
   click even after a pause or while another mouse button is held.
+- Workspace seams remain usable at a zero-size floor. Reveal handles use a
+  visible anchor and ignore locks on neighbors that no longer share the edge.
+- SVG drop coordinates follow their viewport transform. Rotated flow previews
+  and workspace measurements use the pane’s original box, and initial viewport
+  fitting preserves fractional dimensions.
+- The frozen `IDENTITY_VIEW` constant is typed as read-only.
 - Workspace resize handles respect clipping ancestors and cancel held gestures
   when the seam changes its sizing target or axis. Keyboard focus keeps a Tab
   entry when the selected pane's wrapper disappears and leaves shadow-hosted
@@ -127,6 +133,10 @@ section below.
   for cell targeting, and clear drag previews on teardown. Content sizing
   tracks changes to pane chrome.
 
+- Desktop order and focus raises honor live placement owners. Affordances
+  that change placement and state keep both writes together. Stationary
+  pointers follow ancestor scroll and zoom, and cross-host previews follow
+  changes to the source pane’s measurements.
 - Container hosts reproject a stationary pointer after a view change, publish
   immutable scroll offsets, and expose grid cell displacement priority.
 - Grid previews account for departing groups and refresh when displacement

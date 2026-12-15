@@ -460,10 +460,59 @@ describe('arrangeWorkspace — hiding a root', () => {
     store.hideNode(MAIN);
     const workspace = input(store, {
       seams: [HIDE, { before: SIDE, after: DOCK, axis: 'x' }],
+      rects: new Map([...RECTS, [DOCK, rect(208, 200, 592, 200)]]),
     });
     expect(canCommitWorkspaceReveal(workspace, HIDE, MAIN)).toBe(true);
     store.setLock(DOCK, { resize: true });
     expect(canCommitWorkspaceReveal(workspace, HIDE, MAIN)).toBe(false);
+  });
+
+  it('can reveal beside a locked neighbor that no longer shares the resized axis', () => {
+    const store = build();
+    store.hideNode(MAIN);
+    store.setLock(DOCK, { resize: true });
+    const workspace = input(store, {
+      seams: [HIDE, { before: SIDE, after: DOCK, axis: 'x' }],
+    });
+
+    expect(arrangeWorkspace(workspace).affordances[0]?.reveal?.id).toBe(MAIN);
+    expect(canCommitWorkspaceReveal(workspace, HIDE, MAIN)).toBe(true);
+  });
+
+  it('uses the next reveal anchor when a clip hides the first handle', () => {
+    const store = build();
+    store.hideNode(SIDE);
+    const dockSeam = { ...HIDE, after: DOCK };
+    const workspace = input(store, {
+      seams: [HIDE, dockSeam],
+      rects: new Map([
+        [MAIN, rect(0, 0, 800, 200)],
+        [DOCK, rect(0, 208, 800, 192)],
+      ]),
+      clips: new Map([[MAIN, rect(0, 0, 0, 200)]]),
+    });
+    const handles = arrangeWorkspace(workspace).affordances;
+    expect(handles).toHaveLength(1);
+    expect(handles[0]).toMatchObject({ meta: dockSeam, reveal: { id: SIDE } });
+    expect(canCommitWorkspaceReveal(workspace, HIDE, SIDE)).toBe(false);
+    expect(canCommitWorkspaceReveal(workspace, dockSeam, SIDE)).toBe(true);
+  });
+
+  it('can reopen or finish hiding a zero-width pane after remeasurement', () => {
+    const store = build({ side: { minSize: { w: 0, h: 0 }, size: { w: 0 } } });
+    const workspace = input(store, {
+      seams: [HIDE],
+      rects: new Map([
+        [SIDE, rect(0, 0, 0, 400)],
+        [MAIN, rect(0, 0, 800, 400)],
+      ]),
+    });
+
+    const handle = arrangeWorkspace(workspace).affordances[0]!;
+    expect(handle.id).toBe('workspace-seam-side-main');
+    expect(canCommitWorkspaceBury(workspace, handle.id, SIDE)).toBe(true);
+    dispatchWorkspaceSeam(workspace, drag(handle.id, 45));
+    expect(store.getNodeTruth(SIDE)?.hints?.size).toEqual({ w: 45 });
   });
 
   it('rejects a stale reveal after its visible anchor goes into a hidden dwell', () => {

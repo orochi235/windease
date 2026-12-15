@@ -78,6 +78,8 @@ describe('ContainerHost pointer input', () => {
   it('reprojects a stationary pointer after the DOM binding applies the view', () => {
     const { host: h } = host();
     let scale = 1;
+    const parent = new EventTarget();
+    const observe = vi.fn();
     let observeTransform: () => void = () => {};
     const box = vi.fn(() => ({ left: 30, top: 20, width: 200 * scale, height: 100 * scale }));
     vi.stubGlobal(
@@ -86,7 +88,7 @@ describe('ContainerHost pointer input', () => {
         constructor(read: () => void) {
           observeTransform = read;
         }
-        observe = vi.fn();
+        observe = observe;
         disconnect = vi.fn();
       },
     );
@@ -95,10 +97,15 @@ describe('ContainerHost pointer input', () => {
         offsetWidth: 200,
         offsetHeight: 100,
         getBoundingClientRect: box,
+        parentElement: parent,
       });
       h.observePointer(el as unknown as Element);
       el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 110, clientY: 60 }));
       expect(seen(h)).toMatchObject({ x: 80, y: 40 });
+      expect(observe).toHaveBeenCalledWith(parent, {
+        attributes: true,
+        attributeFilter: ['style', 'class'],
+      });
       box.mockClear();
       h.setView({ x: 0, y: 0, scale: 2 });
       expect(h.layout().view.scale).toBe(2);
@@ -166,6 +173,38 @@ describe('ContainerHost pointer input', () => {
     wrapper.dispatchEvent(new Event('scroll'));
 
     expect(seen(h)).toMatchObject({ x: 20, y: 50 });
+    h.destroy();
+  });
+
+  it('reads captured scroll from a parked pointer’s ancestor until cancellation', () => {
+    const { host: h } = host();
+    const doc = new EventTarget();
+    const ancestor = new EventTarget();
+    let top = 20;
+    const readBox = vi.fn(() => ({ left: 30, top, width: 200, height: 100 }));
+    const el = Object.assign(new EventTarget(), {
+      ownerDocument: doc,
+      offsetWidth: 200,
+      offsetHeight: 100,
+      getBoundingClientRect: readBox,
+    });
+    Object.assign(ancestor, { contains: (child: unknown) => child === el });
+    const scroll = () => {
+      const ev = new Event('scroll');
+      Object.defineProperty(ev, 'target', { value: ancestor });
+      doc.dispatchEvent(ev);
+    };
+    h.observePointer(el as unknown as Element);
+    el.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 50, clientY: 40 }));
+    expect(seen(h)).toMatchObject({ x: 20, y: 20 });
+    top = -10;
+    scroll();
+    expect(seen(h)).toMatchObject({ x: 20, y: 50 });
+    el.dispatchEvent(new Event('pointercancel'));
+    readBox.mockClear();
+    scroll();
+    expect(readBox).not.toHaveBeenCalled();
+    expect(seen(h).x).toBe(-1);
     h.destroy();
   });
 

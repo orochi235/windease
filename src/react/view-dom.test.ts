@@ -113,6 +113,40 @@ describe('DOM view measurements', () => {
     expect(elementTransform(layout)).toEqual({ a: 0, b: 2, c: -3, d: 0, x: 100, y: 20 });
   });
 
+  it('maps SVG drop coordinates through the group’s own screen transform', () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const group = document.createElementNS(svg.namespaceURI, 'g');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.append(group);
+    vi.spyOn(group, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 30, 200, 200));
+    Object.defineProperty(group, 'getScreenCTM', {
+      value: () => ({ a: 2, b: 0, c: 0, d: 2, e: 20, f: 30 }),
+    });
+
+    expect(layoutPointIn({ x: 60, y: 70 }, group)).toEqual({ x: 20, y: 20 });
+  });
+
+  it('maps a rotated child from its center and untransformed size', () => {
+    const frame = document.createElement('div');
+    const child = document.createElement('div');
+    frame.style.cssText = 'width: 300px; height: 300px; rotate: 45deg';
+    child.style.cssText = 'width: 100px; height: 100px';
+    frame.append(child);
+    const k = Math.SQRT1_2;
+    vi.spyOn(frame, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100 - 300 * k, 80, 600 * k, 600 * k),
+    );
+    vi.spyOn(child, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100 - 120 * k, 80 + 60 * k, 200 * k, 200 * k),
+    );
+
+    const { x, y, w, h } = contentRectMapper(frame).mapElement(child);
+
+    expect(x).toBeCloseTo(20);
+    expect(y).toBeCloseTo(40);
+    expect({ w, h }).toEqual({ w: 100, h: 100 });
+  });
+
   it('measures an SVG handle through its nearest HTML ancestor', () => {
     const frame = document.createElement('div');
     frame.style.cssText = 'width: 40px; height: 20px;';
@@ -305,6 +339,20 @@ describe('DOM view measurements', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('preserves fractional CSS content dimensions in the first fit report', () => {
+    const frame = document.createElement('div');
+    frame.style.cssText =
+      'box-sizing: border-box; width: 344.5px; height: 244px; padding: 20px; border: 2px solid';
+    vi.spyOn(frame, 'clientWidth', 'get').mockReturnValue(341);
+    vi.spyOn(frame, 'clientHeight', 'get').mockReturnValue(240);
+    const seen = vi.fn();
+    const stop = observeFit(frame, { w: 300, h: 200 }, 'width', seen);
+
+    expect(seen).toHaveBeenCalledOnce();
+    expect(seen.mock.lastCall?.[0].scale).toBeCloseTo(300.5 / 300, 10);
+    stop();
   });
 
   it('fits to the content box before the observer delivers its first value', () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   fitScale,
   fitView,
@@ -6,9 +6,15 @@ import {
   toLayoutDelta,
   toLayoutScroll,
   toLocalPoint,
+  type View,
   viewTransform,
   zoomView,
 } from './view.js';
+
+it('types the frozen identity view as read-only', () => {
+  expectTypeOf(IDENTITY_VIEW).toEqualTypeOf<Readonly<View>>();
+  expect(Object.isFrozen(IDENTITY_VIEW)).toBe(true);
+});
 
 describe('fitScale', () => {
   it('contain picks the tighter axis', () => {

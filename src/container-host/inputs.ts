@@ -1,6 +1,7 @@
 import { type CollapseDrag, resolveCollapse } from '../collapse.js';
 import type { LayoutPreview } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
 import { placementEqual } from './placement.js';
@@ -16,12 +17,14 @@ export function writeNatural(
     if (!prev) return;
     s.natural.delete(key);
     invalidate(s);
+    notifyNaturalSizeChange(s.store, s.parentId, key);
     return;
   }
   if (prev && Math.abs(prev.w - size.w) < 0.5 && Math.abs(prev.h - size.h) < 0.5) return;
   s.natural.set(key, { w: size.w, h: size.h });
   trace('layout', `natural: ${key} → ${Math.round(size.w)}×${Math.round(size.h)}`);
   invalidate(s);
+  notifyNaturalSizeChange(s.store, s.parentId, key);
 }
 
 export function forgetNatural(s: HostState, key: string): void {
