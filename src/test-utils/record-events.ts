@@ -1,4 +1,4 @@
-import { TypedEmitter } from '../events.js';
+import { StoreEmitter } from '../store/events.js';
 import type { Store, StoreEvents } from '../store/index.js';
 
 export type EventName = keyof StoreEvents;
@@ -32,7 +32,7 @@ export function recordEvents<K extends EventName>(store: Store, ...names: K[]): 
   const events = store.events;
   const existing = recorders.get(events);
   const captures = existing ?? new Set<Capture>();
-  if (!existing || events.emit === TypedEmitter.prototype.emit) {
+  if (!existing || events.emit === StoreEmitter.prototype.emit) {
     const original = events.emit;
     // Restoring a spy installed before the first recorder returns the emitter
     // to its prototype method. Reinstall while keeping any active captures.
