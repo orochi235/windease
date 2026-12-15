@@ -1,13 +1,9 @@
-import { createNode } from '../constructors.js';
-import { readDropConfig, type WrapConfig } from '../container-config.js';
+import { readDropConfig } from '../container-config.js';
 import type { LayoutStrategy } from '../layout-types.js';
 import type { NodeHints, NodeId } from '../node.js';
 import { STACK_STRATEGY_ID, type Store } from '../store/index.js';
-import {
-  APPLY_DOCK_METADATA,
-  FILL_NEW_WRAPPER,
-  type WrapperMoveOptions,
-} from '../store/options.js';
+import { APPLY_DOCK_METADATA } from '../store/options.js';
+import { SPLIT_SOURCE_WRAPPER } from '../store/wrap.js';
 import { dockedWrapperHints, prepareDock } from '../tear.js';
 import { trace } from '../trace.js';
 
@@ -129,12 +125,18 @@ export function dropSplit(store: Store, d: SplitDrop): void {
         axis: d.axis,
         edge: d.edge,
         ...(Object.keys(config).length > 0 ? { config } : {}),
+        ...(wrapper !== undefined && wrap
+          ? {
+              [SPLIT_SOURCE_WRAPPER]: {
+                ...wrap,
+                id: wrapper,
+                hints: splitWrapperHints(dockedWrapperHints(store, d.draggingId, d.from)),
+                applyMetadata: dock?.applyMetadata,
+              },
+            }
+          : {}),
       });
-      // After the split, whose checks have all run: `transact` does not roll back.
-      if (wrapper !== undefined && wrap) {
-        wrapInPlace(store, d.draggingId, wrapper, wrap, dock?.applyMetadata, d.from);
-        dock?.release();
-      }
+      dock?.release();
     }, 'splitDrop');
     trace(
       'dnd',
@@ -143,46 +145,4 @@ export function dropSplit(store: Store, d: SplitDrop): void {
   } catch (err) {
     trace('dnd', `drop failed: ${(err as Error).message}`);
   }
-}
-
-/** Put `nodeId` alone in a new `wrap`-shaped container at its own index. */
-function wrapInPlace(
-  store: Store,
-  nodeId: NodeId,
-  id: NodeId,
-  wrap: WrapConfig,
-  applyMetadata?: (id: NodeId) => void,
-  from?: LayoutStrategy<unknown, string, unknown>,
-): void {
-  const node = store.getNodeTruth(nodeId);
-  if (!node?.membership) return;
-  const { parentId } = node.membership;
-  const at = store.getNodeTruth(parentId)?.container?.childOrder.indexOf(nodeId) ?? -1;
-  store.registerNode(
-    createNode({
-      id,
-      kind: wrap.kind ?? 'group',
-      parentId,
-      hints: splitWrapperHints(dockedWrapperHints(store, nodeId, from)),
-      container: {
-        strategyId: wrap.strategyId,
-        config: {
-          ...wrap.config,
-          // A stack shows the pane just dropped, as `stackNodes` does.
-          ...(wrap.strategyId === STACK_STRATEGY_ID ? { activeId: nodeId } : {}),
-        },
-        ...(wrap.allowsPinning !== undefined ? { allowsPinning: wrap.allowsPinning } : {}),
-        ...(wrap.autoPrune ? { autoPrune: true } : {}),
-      },
-    }),
-  );
-  store.showNode(id);
-  if (at >= 0) store.reorderInParent(id, at, { force: true });
-  const fill: WrapperMoveOptions = {
-    force: true,
-    [FILL_NEW_WRAPPER]: id,
-    [APPLY_DOCK_METADATA]: applyMetadata,
-  };
-  store.moveNode(nodeId, id, undefined, fill);
-  trace('dnd', `drop: wrapped ${nodeId} in ${wrap.strategyId} ${id}`);
 }

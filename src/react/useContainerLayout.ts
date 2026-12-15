@@ -19,6 +19,7 @@ import type {
   LayoutEvent,
   LayoutPreview,
   MutateOptions,
+  NaturalOptions,
   Node,
   NodeId,
   PlacedRect,
@@ -74,7 +75,12 @@ export interface ContainerLayout extends HostLayout {
    * teardown. Pass an element the layout does not size — see
    * `ContainerHost.observeNatural`.
    */
-  observeNatural: (id: NodeId, el: Element, chrome?: Element) => () => void;
+  observeNatural: (
+    id: NodeId,
+    el: Element,
+    chrome?: Element,
+    options?: NaturalOptions,
+  ) => () => void;
   /**
    * Make `id`'s placement controlled: a gesture hands the bag to `commit`
    * instead of writing the store. See `ContainerHost.registerPlacementControl`.
@@ -314,8 +320,8 @@ export function useDropContainerLayout(
   );
 
   const observeNatural = useCallback(
-    (id: NodeId, el: Element, chrome?: Element) =>
-      host?.observeNatural(id, el, chrome) ?? noBinding(),
+    (id: NodeId, el: Element, chrome?: Element, options?: NaturalOptions) =>
+      host?.observeNatural(id, el, chrome, options) ?? noBinding(),
     [host],
   );
 

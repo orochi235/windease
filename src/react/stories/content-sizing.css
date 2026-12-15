@@ -36,3 +36,21 @@
   background: #64748b;
   border-radius: 2px;
 }
+
+.cs-note-frame {
+  width: 520px;
+  height: 160px;
+}
+
+.cs-note {
+  margin: 0;
+  padding: 4px 8px;
+  font:
+    13px / 1.4 system-ui,
+    sans-serif;
+}
+
+.cs-note-frame [data-node] {
+  background: #fff;
+  outline: 1px solid rgb(0 0 0 / 0.15);
+}

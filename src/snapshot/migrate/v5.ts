@@ -46,12 +46,13 @@ function stripConfigFor(
   direction: 'horizontal' | 'vertical',
   gap: number,
   strict: boolean,
+  savedCount = 2,
 ): Record<string, unknown> {
   return {
     axis: direction === 'horizontal' ? 'x' : 'y',
     fill: true,
     gap,
-    ...(strict ? { maxItems: 2 } : {}),
+    ...(strict ? { maxItems: Math.max(2, savedCount) } : {}),
   };
 }
 
@@ -170,7 +171,11 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
     delete container.state;
 
     const flatten = (reason: string): void => {
-      container.config = stripConfigFor(defaultDirection, gap, strict);
+      const savedCount = originalChildOrder.filter((id) => {
+        const state = byId.get(id)?.lifecycle;
+        return state === 'mounted' || state === 'visible';
+      }).length;
+      container.config = stripConfigFor(defaultDirection, gap, strict, savedCount);
       trace('store', `snapshot: split container ${sn.id} kept flat — ${reason}`);
     };
 

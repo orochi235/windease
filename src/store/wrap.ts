@@ -1,4 +1,5 @@
 import { createNode } from '../constructors.js';
+import type { WrapConfig } from '../container-config.js';
 import { projectDeparture } from '../drop-departure.js';
 import {
   CapabilityMissingError,
@@ -6,7 +7,7 @@ import {
   DuplicateNodeError,
   InvariantViolationError,
 } from '../errors.js';
-import type { Node, NodeId } from '../node.js';
+import type { Node, NodeHints, NodeId } from '../node.js';
 import { placeRespectingPins } from '../pinning.js';
 import { applyStrictFloor, assertSplitIntoFits } from '../split.js';
 import { replacementSizingHints } from '../split-fit.js';
@@ -29,6 +30,8 @@ import { reorderInParent } from './move/reorder.js';
 import { clampPins, showArrival } from './move/settle.js';
 import {
   APPLY_DOCK_METADATA,
+  type BindingRehomeOptions,
+  DEFER_PARENT_COALESCENCE,
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
   type MutateOptions,
@@ -294,12 +297,20 @@ export function stackDestinationGuard(
   };
 }
 
-type SplitWrapOptions = {
+export const SPLIT_SOURCE_WRAPPER = Symbol('splitSourceWrapper');
+
+export type SplitWrapOptions = {
   id: NodeId;
   axis: 'x' | 'y';
   edge: 'start' | 'end';
   config?: Record<string, unknown>;
+  /** Refuse a split that leaves either pane below its floor. */
   strict?: SplitStrict;
+  [SPLIT_SOURCE_WRAPPER]?: WrapConfig & {
+    id: NodeId;
+    hints: NodeHints;
+    applyMetadata?: ((id: NodeId) => void) | undefined;
+  };
 } & MutateOptions;
 
 function splitPlan(
@@ -354,6 +365,7 @@ export function splitInto(
   const { parentId } = t;
   const store = c.store;
   splitPlan(c, sourceId, ontoId, opts, t);
+  const sourceWrapper = opts[SPLIT_SOURCE_WRAPPER];
   const force = { force: true };
   const fill: WrapperMoveOptions = {
     ...force,
@@ -367,6 +379,9 @@ export function splitInto(
       runStructuralChange(c, operation, () => {
         const live = liveWrapTargets(c, t, operation);
         const { at, originalOrder, pinned, placement } = splitPlan(c, sourceId, ontoId, opts, live);
+        if (sourceWrapper && (sourceWrapper.id === opts.id || c.nodes.has(sourceWrapper.id))) {
+          throw new DuplicateNodeError(sourceWrapper.id);
+        }
         const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, true);
         const hints = replacementSizingHints(live.onto);
         if (floating.recordKey) delete placement[floating.recordKey];
@@ -386,6 +401,39 @@ export function splitInto(
           }),
           operation,
         );
+        // Both registrations must survive before moving a pane or replacing its slot.
+        if (sourceWrapper) {
+          try {
+            registerVisibleWrapper(
+              c,
+              createNode({
+                id: sourceWrapper.id,
+                kind: sourceWrapper.kind ?? 'group',
+                parentId: opts.id,
+                hints: sourceWrapper.hints,
+                container: {
+                  strategyId: sourceWrapper.strategyId,
+                  config: {
+                    ...sourceWrapper.config,
+                    ...(sourceWrapper.strategyId === STACK_STRATEGY_ID
+                      ? { activeId: sourceId }
+                      : {}),
+                  },
+                  allowsPinning: sourceWrapper.allowsPinning,
+                  ...(sourceWrapper.autoPrune ? { autoPrune: true } : {}),
+                },
+              }),
+              operation,
+            );
+          } catch (error) {
+            const cleanup: BindingRehomeOptions = {
+              ...force,
+              [DEFER_PARENT_COALESCENCE]: () => {},
+            };
+            store.unregisterNode(opts.id, cleanup);
+            throw error;
+          }
+        }
         if (pinned === null) reorderInParent(c, opts.id, at, force, true);
         applyStrictFloor(store, sourceId, opts.strict);
         applyStrictFloor(store, ontoId, opts.strict);
@@ -395,6 +443,16 @@ export function splitInto(
           ...fill,
           [APPLY_DOCK_METADATA]: floating.applyMetadata,
         });
+        if (sourceWrapper) {
+          const slot = opts.edge === 'start' ? 0 : 1;
+          reorderInParent(c, sourceWrapper.id, slot, force, true);
+          const sourceFill: WrapperMoveOptions = {
+            ...force,
+            [FILL_NEW_WRAPPER]: sourceWrapper.id,
+            [APPLY_DOCK_METADATA]: sourceWrapper.applyMetadata,
+          };
+          store.moveNode(sourceId, sourceWrapper.id, undefined, sourceFill);
+        }
         floating.release();
         restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned, promoted);
         trace(

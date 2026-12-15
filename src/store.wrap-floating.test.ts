@@ -2,13 +2,53 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { readFloatSizeRecord } from './layout/float-size-record.js';
-import { floatingStrategy } from './layout/floating.js';
+import { FLOATING_DRAG_PREFIX, floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
 import { floatNode } from './tear.js';
 
 describe('replacing a floating slot with a wrapper', () => {
+  it('keeps the dragged floating slot when splitting a pane in place', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const pane = asNodeId('pane');
+    const wrapper = asNodeId('wrapper');
+    const strategy = floatingStrategy(gridStrategy) as never;
+    store.registerNode(createNode({ id: root, container: { strategyId: 'floats', config: {} } }));
+    store.registerNode(
+      createNode({ id: pane, parentId: root, hints: { preferredSize: { w: 120, h: 80 } } }),
+    );
+    store.showNode(pane);
+    floatNode(store, strategy, pane, root, { at: { x: 5, y: 10 }, size: { w: 240, h: 160 } });
+
+    const host = new ContainerHost(store, root, new Map([['floats', strategy]]));
+    try {
+      host.setViewport({ w: 600, h: 500 });
+      host.dispatchAffordance({
+        affordanceId: `${FLOATING_DRAG_PREFIX}${pane}`,
+        kind: 'drag',
+        payload: { dx: 130, dy: 85 },
+      });
+      expect(host.layout().placements.get(pane)).toMatchObject({ x: 135, y: 95, w: 240, h: 160 });
+
+      store.split(pane, { direction: 'y', groupId: wrapper, newIds: [asNodeId('other')] });
+
+      expect(host.layout().placements.get(wrapper)).toMatchObject({
+        x: 135,
+        y: 95,
+        w: 240,
+        h: 160,
+      });
+      expect(store.getContainerState(root)).not.toHaveProperty(['at', pane]);
+      expect(readFloatSizeRecord(store.getPlacement(wrapper))).toBeUndefined();
+      expect(store.getPlacement(pane)).not.toHaveProperty('floating');
+      expect(readFloatSizeRecord(store.getPlacement(pane))).toBeUndefined();
+      expect(store.getNodeTruth(pane)?.hints?.preferredSize).toEqual({ w: 120, h: 80 });
+    } finally {
+      host.destroy();
+    }
+  });
   it.each(['stack', 'split'] as const)(
     'keeps a floated pane’s slot when wrapping with %s',
     (kind) => {

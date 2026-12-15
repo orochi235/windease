@@ -1,5 +1,6 @@
 import { readDropConfig } from '../../container-config.js';
 import { projectDeparture } from '../../drop-departure.js';
+import { nodeToLayoutItem } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
 import { placeRespectingPins } from '../../pinning.js';
@@ -88,11 +89,15 @@ export function sourceFloatStrategy(
   targetId?: NodeId,
 ): LayoutStrategy<unknown, string, unknown> | undefined {
   const { store, getStrategy } = world;
-  const parentId = store.getNodeTruth(draggingId)?.membership?.parentId;
-  if (parentId === undefined || parentId === targetId) return undefined;
-  const strategyId = store.getNodeTruth(parentId)?.container?.strategyId;
-  const strategy = strategyId ? getStrategy?.(strategyId) : undefined;
-  return strategy?.float ? strategy : undefined;
+  const child = store.getNodeTruth(draggingId);
+  const parentId = child?.membership?.parentId;
+  if (!child || parentId === undefined || parentId === targetId) return undefined;
+  const parent = store.getNodeTruth(parentId)?.container;
+  const strategy = parent ? getStrategy?.(parent.strategyId) : undefined;
+  const float = strategy?.float;
+  if (!parent || !float) return undefined;
+  const options = (parent.config ?? {}) as Record<string, unknown>;
+  return float.floats?.(nodeToLayoutItem(child), options) === false ? undefined : strategy;
 }
 
 /** Whether committing `intent` wraps the onto-child in a new group, rather

@@ -596,6 +596,7 @@ export function floatingStrategy<TInner>(
 
     float: {
       keys: ['floating'],
+      floats,
       // Tiles reflow on reorder and floating positions already live in state.
       hasImplicitPosition: () => false,
       place: ({ id, at, state: savedState, items, options }) => {

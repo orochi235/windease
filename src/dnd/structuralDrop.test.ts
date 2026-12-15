@@ -180,6 +180,35 @@ describe('dropSplit under drop.wrap', () => {
     expect(s.getNodeTruth(id('w1'))?.membership).toBeUndefined();
   });
 
+  it('protects both wrappers from a synchronous registration observer during a split', () => {
+    const s = buildStore(wrap);
+    const rejections: unknown[] = [];
+    s.events.on('node.registered', ({ id: registered }) => {
+      if (registered !== id('w1')) return;
+      try {
+        s.unregisterNode(registered);
+      } catch (error) {
+        rejections.push(error);
+      }
+    });
+    split(s, 'p');
+    expect(rejections).toEqual([expect.objectContaining({ code: 'structural-reentrancy' })]);
+    expect(order(s, 'g1')).toEqual(['sa', 'w1']);
+    expect(order(s, 'w1')).toEqual(['p']);
+  });
+
+  it('leaves both original panes in place if the inner wrapper is destroyed before moving', () => {
+    const s = buildStore(wrap);
+    s.events.on('node.registered', ({ id: registered }) => {
+      if (registered === id('w1')) s.getNodeTruth(registered)?.lifecycle.send('destroy');
+    });
+    split(s, 'p');
+    expect(s.getNodeTruth(id('g1'))).toBeUndefined();
+    expect(s.getNodeTruth(id('w1'))).toBeUndefined();
+    expect(s.getParentTruth(id('sa'))?.id).toBe('z');
+    expect(s.getParentTruth(id('p'))?.id).toBe('other');
+  });
+
   it('lets the first pane enter its newly registered wrapper despite that wrapper’s locks', () => {
     const s = buildStore(wrap);
     s.events.on('node.registered', ({ id: registered }) => {

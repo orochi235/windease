@@ -9,7 +9,7 @@ import { asNodeId, type Node, type NodeId } from '../node.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { ORDER_GRAFT_ROOT } from '../store-structure.js';
 import { trace } from '../trace.js';
-import { buildNodeFromSerialized } from './build-node.js';
+import { buildNodeFromSerialized, isLiveSnapshotContainer } from './build-node.js';
 import { parseSnapshot } from './parse.js';
 import type { SerializedNode } from './types.js';
 import { validateSnapshot } from './validate.js';
@@ -103,21 +103,13 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
   store.transact(() => {
     // The begin event is synchronous and can reserve IDs or change permissions.
     const destination = checkDestination();
-    const liveContainer = (node: Node): boolean => {
-      const live = store.getNodeTruth(node.id);
-      return (
-        live?.lifecycle === node.lifecycle &&
-        live.lifecycle.state !== 'destroyed' &&
-        !!live.container
-      );
-    };
     const visit = (id: string): Node => {
       const sn = byId.get(id)!;
       const node = buildNodeFromSerialized(sn, { emptyChildOrder: true });
       store[REGISTER_SNAPSHOT_NODE](node);
       for (const cid of sn.container?.childOrder ?? []) {
         // Registration callbacks may reject a subtree or replace its parent.
-        if (!liveContainer(node)) break;
+        if (!isLiveSnapshotContainer(store, node)) break;
         visit(cid);
       }
       return node;
@@ -129,7 +121,7 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
         live?.lifecycle === root.lifecycle &&
         live.lifecycle.state !== 'destroyed' &&
         live.membership?.parentId === parentId &&
-        liveContainer(destination)
+        isLiveSnapshotContainer(store, destination)
       );
     };
     if (opts?.at !== undefined && stillAttached() && mayArrange()) {

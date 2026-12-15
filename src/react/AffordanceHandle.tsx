@@ -128,6 +128,10 @@ export function AffordanceHandle({
   const scale = useRef<AxisScale>({ x: 1, y: 1 });
   const grabRatio = useRef<{ x: number; y: number } | null>(null);
   const overshoot = useRef<number | null>(null);
+  const workspaceTravel = useRef<{
+    bounds: NonNullable<Affordance['bounds']>;
+    position: number;
+  } | null>(null);
   const pointer = useRef<AffordancePress | null>(null);
   const [dragging, setDragging] = useState(false);
   const stopReleaseWatch = useRef<(() => void) | null>(null);
@@ -138,6 +142,7 @@ export function AffordanceHandle({
   );
   const bury = buryOf(affordance);
   const hides = bury?.action === 'hide';
+  const tracksWorkspaceTravel = hides && parentId === undefined;
   const buryAction = useRef<'hide' | 'destroy' | null>(null);
   const capture = useCallback(() => {
     if (hides && captured.current === null) {
@@ -149,17 +154,23 @@ export function AffordanceHandle({
     }
   }, [hides, store, affordance]);
   const dispatch = useCallback(
-    (event: LayoutEvent, delta = 0, permits?: (live: Affordance | undefined) => boolean) => {
+    (
+      event: LayoutEvent,
+      delta = 0,
+      permits?: (live: Affordance | undefined) => boolean,
+      trackWrite = false,
+    ) => {
       const written = captured.current?.written;
       const retreat = delta * (overshoot.current ?? 0) < 0;
-      const applied = retreat ? new Set<NodeId>() : written;
+      const applied = retreat || trackWrite ? new Set<NodeId>() : written;
       dispatchAffordance(event, applied, captured.current?.held, permits);
       if (retreat && applied?.size) {
         // Once a reverse move resizes a pane, the seam has left the clamp.
         // A stepped move that writes nothing still unwinds overshoot normally.
         overshoot.current = 0;
-        if (written) for (const id of applied) written.add(id);
       }
+      if (written && applied && applied !== written) for (const id of applied) written.add(id);
+      return !!applied?.size;
     },
     [dispatchAffordance],
   );
@@ -209,6 +220,7 @@ export function AffordanceHandle({
     onArm: onBuryArmChange,
     onEnd: () => {
       overshoot.current = null;
+      workspaceTravel.current = null;
       captured.current = null;
       buryAction.current = null;
     },
@@ -227,23 +239,34 @@ export function AffordanceHandle({
   );
 
   const advanceBury = useCallback(
-    (delta: number, pointer = false) => {
+    (delta: number, pointer = false, wrote = false) => {
       const b = affordance.bounds;
       if (!bury || !b) return;
       const travel = pointer ? affordance.buryTravel : undefined;
+      const trackWorkspace = pointer && tracksWorkspaceTravel;
+      const pending = trackWorkspace ? workspaceTravel.current : null;
+      const position = pending?.bounds === b ? pending.position : b.valueNow;
+      if (trackWorkspace && wrote) {
+        // A workspace drag clamps linearly against truth while this published
+        // value may still be waiting for the Store's notification window.
+        workspaceTravel.current = {
+          bounds: b,
+          position: Math.max(b.valueMin, Math.min(b.valueMax, position + delta)),
+        };
+      }
       // The lock check is the gesture's, asked only of a candidate past the
       // threshold.
       const state = trackBury({
         bury,
         overshoot: overshoot.current ?? 0,
         delta,
-        atMin: b.atMin,
-        atMax: b.atMax,
+        atMin: position === b.valueNow ? b.atMin : position <= b.valueMin,
+        atMax: position === b.valueNow ? b.atMax : position >= b.valueMax,
         travelToEnd: Math.max(
           0,
           delta > 0
-            ? (travel?.max ?? b.valueMax - b.valueNow)
-            : (travel?.min ?? b.valueNow - b.valueMin),
+            ? (travel?.max ?? b.valueMax - position)
+            : (travel?.min ?? position - b.valueMin),
         ),
         canDestroy: () => true,
       });
@@ -251,7 +274,7 @@ export function AffordanceHandle({
       buryAction.current = state.armed ? (bury.action ?? 'destroy') : null;
       gesture.offer(state.armed ? ((state.candidateId as NodeId | undefined) ?? null) : null);
     },
-    [bury, affordance.bounds, affordance.buryTravel, gesture],
+    [bury, affordance.bounds, affordance.buryTravel, gesture, tracksWorkspaceTravel],
   );
 
   const finish = useCallback(
@@ -327,7 +350,7 @@ export function AffordanceHandle({
       const grabAlong =
         bounds?.orientation === 'vertical' ? grabOffset.current.y : grabOffset.current.x;
       const along = bounds?.orientation === 'vertical' ? dy : dx;
-      dispatch(
+      const wrote = dispatch(
         {
           affordanceId: affordance.id,
           kind: 'drag',
@@ -347,10 +370,11 @@ export function AffordanceHandle({
           finish(pointerId, false, 'resize participants changed');
           return false;
         },
+        tracksWorkspaceTravel,
       );
-      if (pointer.current === grab) advanceBury(along, true);
+      if (pointer.current === grab) advanceBury(along, true, wrote);
     },
-    [dispatch, store, affordance, finish, advanceBury],
+    [dispatch, store, affordance, finish, advanceBury, tracksWorkspaceTravel],
   );
   const latestMove = useRef(movePointer);
   useLayoutEffect(() => {

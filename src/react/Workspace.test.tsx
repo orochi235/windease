@@ -11,6 +11,7 @@ import {
   stripStrategy,
   type WorkspaceSeam,
 } from '../index.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { Container } from './Container.js';
 import { FocusProvider } from './focus/FocusProvider.js';
 import {
@@ -70,8 +71,7 @@ function stubRects(nestedFrame?: Box, boxes = BOXES, mapBox?: (el: HTMLElement, 
   });
 }
 
-function build(): Store {
-  const s = new Store();
+function build(s = new Store()): Store {
   for (const [id, title] of [
     [SIDE, 'Sidebar'],
     [MAIN, 'Main'],
@@ -153,7 +153,7 @@ describe('<Workspace>', () => {
     expect(element.style.minHeight).toBe('min-content');
     expect(element.style.containIntrinsicSize).toBe('800px 360px');
     expect(element.style.contain).toBe('size layout paint');
-    expect(side.style.transform).toBe('');
+    expect(side.style.transform).toBe('none');
     act(() => {
       store.setHints(SIDE, { zoom: false });
       store.flushNow();
@@ -696,6 +696,23 @@ describe('<Workspace>', () => {
     press('Enter');
     expect(store.getNode(SIDE)?.lifecycle.state).toBe('hidden');
     expect(store.getNode(SIDE)?.hints?.size).toBeUndefined();
+  });
+
+  it('counts successive pointer moves past a workspace floor before size publication', () => {
+    const clock = new FakeClock();
+    const store = build(new Store({ clock, throttle: { notifyMs: 100 } }));
+    store.setHints(SIDE, { size: { w: 140 } });
+    store.flushNow();
+    const { getByRole, container } = mount(store);
+    const seam = getByRole('separator');
+    fireEvent.pointerDown(seam, { pointerId: 1, clientX: 150 });
+    for (const clientX of [130, 115, 100]) fireEvent.pointerMove(seam, { pointerId: 1, clientX });
+
+    expect(store.getNode(SIDE)?.hints?.size?.w).toBe(140);
+    expect(store.getNodeTruth(SIDE)?.hints?.size?.w).toBe(120);
+    expect(rootEl(container, 'side').getAttribute('data-bury-armed')).toBe('true');
+    fireEvent.pointerUp(seam, { pointerId: 1, clientX: 100 });
+    expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
   });
 
   it('keeps a dragged size when a root zone re-declares its other hints', () => {

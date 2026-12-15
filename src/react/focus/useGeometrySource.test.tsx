@@ -49,10 +49,24 @@ function Probe({ onSource }: { onSource: (g: GeometrySource) => void }) {
   return null;
 }
 
-function Flow({ id, placed, children }: { id: NodeId; placed?: boolean; children: ReactNode }) {
+function Flow({
+  id,
+  placed,
+  shell,
+  children,
+}: {
+  id: NodeId;
+  placed?: boolean;
+  shell?: boolean;
+  children: ReactNode;
+}) {
   const element = useRef<HTMLDivElement>(null);
   useFlowGeometry(id, element, true, undefined, placed);
-  return <div ref={element}>{children}</div>;
+  return (
+    <div ref={element} data-node={shell ? id : undefined}>
+      {children}
+    </div>
+  );
 }
 
 function RegistryProbe({ onRegistry }: { onRegistry: (registry: GeometryRegistry) => void }) {
@@ -160,6 +174,37 @@ describe('useGeometrySource', () => {
     expect(container.querySelector('.narrow-1')).not.toBeNull();
     expect(geometry!.rectOf(child)).not.toBeNull();
     expect(geometry!.isPlaced?.(child)).toBe(true);
+  });
+
+  it('keeps a flow shell inset when its outer placement slot is still settling', () => {
+    const store = makeStore();
+    const flow = asNodeId('flow');
+    const child = asNodeId('child');
+    store.registerNode(
+      createNode({
+        id: flow,
+        parentId: asNodeId('z'),
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.registerNode(createNode({ id: child, parentId: flow }));
+    const fixture = flowRegistry(store);
+    const view = render(
+      fixture.tree(
+        <div data-placement-box={flow} data-testid="slot">
+          <Flow id={flow} placed shell>
+            <div data-node={child} data-testid="child" />
+          </Flow>
+        </div>,
+      ),
+    );
+    const slot = view.getByTestId('slot');
+    slot.getBoundingClientRect = () => new DOMRect(0, 80, 80, 70);
+    slot.firstElementChild!.getBoundingClientRect = () => new DOMRect(0, 92, 80, 58);
+    view.getByTestId('child').getBoundingClientRect = () => new DOMRect(0, 99, 80, 20);
+    fixture.registry.rects.set(flow, { x: 0, y: 100, z: 0, w: 80, h: 70 });
+    fixture.registry.refreshFlowGeometry();
+    expect(fixture.registry.rects.get(child)?.y).toBe(119);
   });
 
   it('moves flow children with a scroller inside a placed parent', () => {

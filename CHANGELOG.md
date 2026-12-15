@@ -39,6 +39,14 @@ section below.
   registration and hydration, honor the notify window for subscriber edits, and
   publish large grouped removals without repeatedly scanning the same group.
 
+- A pane sized by its content's width (`sizing.w: 'content'`) now wraps its
+  text at the width layout gives it, under a `maxSize` cap or after a gutter
+  drag, instead of drawing one unwrapped line past its edge; its measured height
+  is the wrapped height. The measurement box no longer carries
+  `.windease-measure--w`. `ContainerHost.observeNatural` takes an optional
+  `{ width: 'max-content' }` (`NaturalOptions`) to report the unwrapped width
+  from a box that wraps.
+
 - React drag previews follow the displayed panes during delayed publication and
   read current layout order. Wrapped and right-to-left flow tracks use the CSS
   insertion axis and direction. A new pointer drag samples the drop target as
@@ -415,6 +423,8 @@ section below.
 - Loading a snapshot in place records one history step. Indexed grafts
   recheck IDs and locks after transaction listeners run and respect registration
   callbacks. Snapshots preserve saved pin slots and migrated split limits and locks.
+- Flat migrations keep all saved visible panes in strict splits. Loading a
+  snapshot skips the remaining children of a parent rejected by a callback.
 - Snapshots copy nested data, keep stable tree order, and check focus before
   replacing a store. Hydration also restores unlisted roots before their children.
 - Older snapshots retain vertical stacks, binary split capacity, and nested
