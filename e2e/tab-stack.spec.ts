@@ -184,11 +184,20 @@ test.describe('tabs and side', () => {
     });
   }
 
-  test('stops adding stacked tabs before the next one would be clipped', async ({ page }) => {
-    await openStory(page, SIDED);
-    const add = page.getByTestId('add-pane');
-    for (let i = 0; i < 7; i++) await add.click();
-    await expect(page.getByTestId('ts-band').getByRole('tab')).toHaveCount(10);
-    await expect(add).toBeDisabled();
-  });
+  for (const side of ['top', 'bottom']) {
+    test(`preserves usable pane space when the ${side} stack reaches capacity`, async ({
+      page,
+    }) => {
+      await openStory(page, `${SIDED}&arg-side=${side}`);
+      const add = page.getByTestId('add-pane');
+      for (let i = 0; i < 4; i++) await add.click();
+      const tabs = page.getByTestId('ts-band').getByRole('tab');
+      await expect(tabs).toHaveCount(7);
+      await expect(add).toBeDisabled();
+      await tabs.last().click();
+      const panel = await settledBox(page.getByRole('tabpanel'));
+      const text = await settledBox(page.getByText('The body sits beside the band'));
+      expect(text.y + text.h).toBeLessThanOrEqual(panel.y + panel.h);
+    });
+  }
 });

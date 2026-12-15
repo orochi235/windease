@@ -277,6 +277,61 @@
    "at": "2026-12-15T05:36:03.887Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5727285,
+   "minutes": 3.00095,
+   "at": "2026-12-15T11:11:48.512Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.4679299,
+   "minutes": 2.47005,
+   "at": "2026-12-15T11:14:17.237Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.43949050000000006,
+   "minutes": 2.0799166666666666,
+   "at": "2026-12-15T11:16:22.480Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.5835089,
+   "minutes": 2.9659,
+   "at": "2026-12-15T11:19:22.001Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.5129211,
+   "minutes": 2.6066000000000003,
+   "at": "2026-12-15T11:21:58.818Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -344,17 +399,11 @@
     "src/store/lifecycle.ts"
    ],
    "sightings": [
-    6,
-    7,
-    8,
-    9
+    6
    ],
    "sources": {
     "codex": [
-     6,
-     7,
-     8,
-     9
+     6
     ]
    },
    "carried": {
@@ -367,7 +416,12 @@
      3
     ]
    },
-   "firstOccasion": 6
+   "firstOccasion": 6,
+   "late": [
+    7,
+    8,
+    9
+   ]
   },
   {
    "id": "D4",
@@ -635,18 +689,19 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    4,
-    5
+    4
    ],
    "sources": {
     "codex": [
      1,
-     4,
-     5
+     4
     ]
    },
    "fix": [
     "src/store/focus/focus.ts"
+   ],
+   "late": [
+    5
    ]
   },
   {
@@ -663,22 +718,21 @@
     1,
     2,
     3,
-    4,
-    10,
-    13,
-    15
+    4
    ],
    "sources": {
     "codex": [
      1,
      2,
      3,
-     4,
-     10,
-     13,
-     15
+     4
     ]
-   }
+   },
+   "late": [
+    10,
+    13,
+    15
+   ]
   },
   {
    "id": "D16",
@@ -746,18 +800,19 @@
     1,
     2,
     3,
-    4,
-    8
+    4
    ],
    "sources": {
     "codex": [
      1,
      2,
      3,
-     4,
-     8
+     4
     ]
-   }
+   },
+   "late": [
+    8
+   ]
   },
   {
    "id": "D19",
@@ -857,7 +912,7 @@
    "id": "D23",
    "claim": "A batch move that leaves the pane in its original slot announces that it moved",
    "where": "src/store/move/move-nodes.ts:148 (moveNodes)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "A host sends a focused pane that is already first in the dock to index zero again using the documented multi-pane command. The pane has no explicit grid cell and neither its parent nor position changes, yet node.reordered fires with equal indexes and bindAnnouncer says it moved. The single-node move and the pinned or pin-routed paths through reorderInParent can emit the same false notification.",
    "fix": [
     "src/store/move/move-node.ts",
@@ -868,11 +923,13 @@
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
-    1
+    1,
+    27
    ],
    "sources": {
     "codex": [
-     1
+     1,
+     27
     ]
    },
    "movedTo": {
@@ -1059,18 +1116,18 @@
    "firstOccasion": 3,
    "sightings": [
     3,
-    4,
-    9,
-    10
+    4
    ],
    "sources": {
     "codex": [
      3,
-     4,
-     9,
-     10
+     4
     ]
-   }
+   },
+   "late": [
+    9,
+    10
+   ]
   },
   {
    "id": "D32",
@@ -1102,18 +1159,23 @@
    "severity": "medium",
    "scenario": "While moving panels into a temporary dock, a transit-release listener closes that dock. The outer move continues from preflight, removes the panels from their source order, writes the deleted dock's ID into their memberships, and emits node.moved. Destination insertion silently skips the missing container, so the panels become unreachable from the tree.",
    "fix": [
-    "src/store/core.ts"
+    "src/store/core.ts",
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts",
+    "src/store/lifecycle.ts"
    ],
    "size": "design",
    "cause": "mutable tree exposed to callbacks between validation and commit",
    "confidence": "sure",
    "firstOccasion": 3,
    "sightings": [
-    3
+    3,
+    25
    ],
    "sources": {
     "codex": [
-     3
+     3,
+     25
     ]
    },
    "movedTo": {
@@ -1170,23 +1232,21 @@
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
-    4,
-    5,
-    6,
-    7,
-    8
+    4
    ],
    "sources": {
     "codex": [
-     4,
-     5,
-     6,
-     7,
-     8
+     4
     ]
    },
    "fix": [
     "src/store/lifecycle.ts"
+   ],
+   "late": [
+    5,
+    6,
+    7,
+    8
    ]
   },
   {
@@ -1644,15 +1704,16 @@
    "confidence": "sure",
    "firstOccasion": 8,
    "sightings": [
-    8,
-    10
+    8
    ],
    "sources": {
     "codex": [
-     8,
-     10
+     8
     ]
-   }
+   },
+   "late": [
+    10
+   ]
   },
   {
    "id": "D55",
@@ -1847,18 +1908,19 @@
    "firstOccasion": 9,
    "sightings": [
     9,
-    10,
-    17
+    10
    ],
    "sources": {
     "codex": [
      9,
-     10,
-     17
+     10
     ]
    },
    "fix": [
     "src/store/focus/focus.ts"
+   ],
+   "late": [
+    17
    ]
   },
   {
@@ -2284,17 +2346,17 @@
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11,
-    16,
-    20
+    11
    ],
    "sources": {
     "codex": [
-     11,
-     16,
-     20
+     11
     ]
-   }
+   },
+   "late": [
+    16,
+    20
+   ]
   },
   {
    "id": "D80",
@@ -2838,11 +2900,13 @@
    "confidence": "sure",
    "firstOccasion": 16,
    "sightings": [
-    16
+    16,
+    27
    ],
    "sources": {
     "codex": [
-     16
+     16,
+     27
     ]
    },
    "movedTo": {
@@ -3313,18 +3377,21 @@
    "severity": "medium",
    "scenario": "In a throttled grid, reorder a pane out of a fixed cell. The parent is marked to bypass dwell while the cell clear is published separately. A stagger wave, or a pending focus dwell on the pane, can expose the new order while the pane still occupies its old cell. A same-parent moveNodes can do the same when the pane was clean at the initial join and only becomes dirty when its cell is cleared.",
    "fix": [
-    "src/store/move/move-nodes.ts"
+    "src/store/move/move-nodes.ts",
+    "src/store/patches.ts"
    ],
    "size": "function",
    "cause": "order and dependent placement are not joined after both are staged",
    "confidence": "sure",
    "firstOccasion": 21,
    "sightings": [
-    21
+    21,
+    28
    ],
    "sources": {
     "codex": [
-     21
+     21,
+     28
     ]
    },
    "movedTo": {
@@ -3498,6 +3565,392 @@
      24
     ]
    }
+  },
+  {
+   "id": "D129",
+   "claim": "A listener that redirects a strategy change can stop the state-reset event from being emitted",
+   "where": "src/store/container.ts:149 (setStrategy)",
+   "severity": "medium",
+   "scenario": "A container starts on strip with saved state. A synchronous strategyChanged listener redirects grid to stack before grid initializes state. The strip state is cleared, but the nested switch sees undefined and schedules no reset, and the outer reset skips its event because stack is now current. A stateChanged subscriber never hears that the saved state was cleared.",
+   "size": "function",
+   "cause": "strategy reset delivery depends on the intermediate strategy still being current",
+   "confidence": "sure",
+   "recurs": "D117",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    27,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     27,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "A container-state write still in progress can survive after its container is replaced",
+   "where": "src/store/container.ts:114 (setContainerState)",
+   "severity": "low",
+   "scenario": "A strategyChanged listener initializes the new strategy's state. The pending reset is reported first, and its stateChanged listener removes the empty container and promotes the same node again with the same strategy ID. The original setter writes its initialization into the replacement container because the node's lifecycle and the strategy ID both still match.",
+   "size": "function",
+   "cause": "lifecycle and strategy ID don't identify a container installation",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "Nested focus transactions can end before their focus events are emitted",
+   "where": "src/store/focus/focus.ts:194 (observeFocus)",
+   "severity": "medium",
+   "scenario": "A node.transitioned listener redirects a newly focused pane inside store.transact with a label. Both focus transitions happen in truth while the nested transaction is open, but their events join the outer focus notification queue and arrive after transaction.end. A history listener that brackets event-driven pushes with the documented transaction events receives the redirected focus changes outside their transaction.",
+   "fix": [
+    "src/store/focus/focus.ts",
+    "src/store/core.ts"
+   ],
+   "size": "design",
+   "cause": "focus notifications drain after nested transaction boundaries",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "When the first tab to arrive in a batch move is hidden, the batch fails to activate a visible tab",
+   "where": "src/store/move/move-nodes.ts:196 (moveNodes)",
+   "severity": "medium",
+   "scenario": "Send two panes in source order to a stack configured with show: 'dropped'. The first pane is hidden and the second is visible. The batch tries only the first pane, which showArrival skips, so the stack stays on its old tab. A visible arrival should be eligible for activation even when an earlier arrival is hidden.",
+   "size": "function",
+   "cause": "the batch selects an arrival before checking whether it can be shown",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    27,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     27,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "Moves publish pin indices on the source container's remaining children that are out of date",
+   "where": "src/store/move/move-node.ts:95 (moveOne)",
+   "severity": "medium",
+   "scenario": "The source order is [A, B, C], with C pinned at index 2. Move A to another container and read the source from a claiming or node.moved listener. The order is already [B, C], but C still reports pin 2, which is outside the order. The batch path exposes the same mismatch. Both paths settle target pins before observers run and defer source pins until after the move notifications.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "source order is changed before its dependent pin slots are repaired",
+   "confidence": "sure",
+   "recurs": "D71",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    27,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     27,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "A raise found during blur starts its history entry after focus has already changed",
+   "where": "src/store/focus/focus.ts:37 (focusNode)",
+   "severity": "medium",
+   "scenario": "A is focused and B is already last in a raise-on-focus container. A's blur listener raises A, placing B behind it. Focusing B blurs A and runs that reorder before opening the raise transaction, then focuses and raises B inside it. A snapshot taken at transaction.begin has no focused pane, so undoing the focus-and-raise step cannot restore focus to A.",
+   "size": "function",
+   "cause": "the initial blur happens outside the transaction when no raise was predicted",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "A tab destroyed directly through its lifecycle machine can still become a stack's active tab when it arrives",
+   "where": "src/store/move/move-node.ts:132 (moveOne)",
+   "severity": "low",
+   "scenario": "A host's synchronous node.moved listener ends the incoming pane's lifecycle with lifecycle.send('destroy'). This leaves the destroyed record registered. Arrival processing then picks it as activeId in a show: 'dropped' stack because showArrival only excludes hidden records. If the previously active tab was the second of two surviving tabs, the stack falls back to the first instead of keeping the prior selection. The same problem affects the batch path.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "line",
+   "cause": "arrival visibility guard omits destroyed nodes",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "Reopening a pane during its focus blur still transfers focus away from it",
+   "where": "src/store/focus/succession.ts:66 (succeedFocus)",
+   "severity": "low",
+   "scenario": "Focus A with B visible beside it. When A's focus transition to blurred fires, a listener calls showNode(A), for example after a synchronous close confirmation refuses the hide. The code checks whether A is still hidden before blurAll but never checks again after that callback. It selects B even though A is visible again and the hide was reversed.",
+   "fix": [
+    "src/store/focus/focus.ts"
+   ],
+   "size": "function",
+   "cause": "departure state is revalidated before the blur callback only",
+   "confidence": "sure",
+   "recurs": "D36",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "Unregister observers can read a child order whose pins do not match it",
+   "where": "src/store/lifecycle.ts:268 (unregisterSubtree)",
+   "severity": "medium",
+   "scenario": "A parent holds [A, B, C], with B pinned at 1. Unregister A. During A's destroyed transition the parent order already reads [B, C], while getPinnedIndex(B) still returns 1. The pin repair runs only after the transition and removal, so a synchronous observer sees B at index 0 in the same state that advertises its pin at index 1.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "child detachment is observable before source pin repair",
+   "confidence": "sure",
+   "recurs": "D71",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "A move can place live children under a container whose lifecycle is already destroyed",
+   "where": "src/store/move/move-node.ts:55 (moveOne)",
+   "severity": "medium",
+   "scenario": "A caller destroys a destination with destination.lifecycle.send('destroy'), leaving its record in the store. Moving a visible pane from another container into that destination succeeds because the destination still has a container capability. The pane disappears from layout and from serialize(store), which omits the destroyed subtree. Registration already rejects the same destroyed parent, and a move should also refuse before detaching the pane.",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "destination validation ignores terminal lifecycle state",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    27,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     26,
+     27,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "Hiding a group still blurs a pane that the successor policy has already moved out of the hidden subtree",
+   "where": "src/store/focus/succession.ts:56 (succeedFocus)",
+   "severity": "medium",
+   "scenario": "Focus a pane inside a visible group. When the group is hidden, have the successor policy move the pane into a visible root and defer to the built-in policy. The move preserves focus and the pane is now outside the hidden group. The old handoff still calls blurAll and can redirect or clear focus because it only rechecks the focused ID and the group's lifecycle.",
+   "size": "line",
+   "cause": "subtree membership is not revalidated after the policy callback",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "Rehome accepts a destroyed container as the new parent, so live panes end up under it",
+   "where": "src/store/lifecycle.ts:223 (assertRehome)",
+   "severity": "medium",
+   "scenario": "Destroy an empty target with its public lifecycle machine, which intentionally leaves the record registered. Move a visible pane into it, or unregister another container with rehome pointing to it. The moves accept the terminal container, showNode cannot revive it, and the next full snapshot drops the pane along with its new parent. Registering a new child directly under the same target is already refused.",
+   "size": "function",
+   "cause": "destination validation ignores lifecycle state",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "A deferred focus raise can clear the existing focus after its target has been removed",
+   "where": "src/store/focus/focus.ts:135 (focusInner)",
+   "severity": "medium",
+   "scenario": "Focus pane a, then call focusNode(b) where b has a pending raise. A transaction.begin listener unregisters b before the raise callback starts. focusInner blurs a before checking that b still has a focus machine, leaving no focused pane even though the currently focused pane survived and the requested target had already vanished.",
+   "size": "function",
+   "cause": "live target is looked up after blurring the previous focus",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "The rest of a move erases a grid cell that a claiming listener assigned at the destination",
+   "where": "src/store/move/move-node.ts:116 (moveOne), src/store/move/move-nodes.ts:148 (moveNodes)",
+   "severity": "medium",
+   "scenario": "A host listens for the claiming transition and calls patchPlacement with a destination grid cell for the arriving pane. Both parent links already point to the destination, but the following releaseCell deletes the cell the listener just installed. The automatic clear should remove the carried source cell and preserve the listener's destination assignment, as indexed reorder preserves a replacement cell.",
+   "size": "function",
+   "cause": "cell cleanup runs after claiming and does not distinguish old and new cell values",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D143",
+   "claim": "Batch reorder events pair the starting index from before the batch with the order a listener produced later, so they report an inconsistent move",
+   "where": "src/store/move/move-nodes.ts:155 (moveNodes)",
+   "severity": "low",
+   "scenario": "With A, B, C, D in one container, moveNodes([A, B], parent, 2) installs C, D, A, B. The first node.reordered listener changes the order to C, D, B, A with setChildOrder. After the nested operation reports B moving from 3 to 2, the outer operation reports B moving from 1 to 2, a transition that neither edit performed. The original batch should report its own order version, or stop reporting it once replaced, as setChildOrder does.",
+   "size": "function",
+   "cause": "event loop combines captured source indices with a live order reread",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D144",
+   "claim": "A tab closed by its own activation listener is unregistered without a registration event ever being emitted",
+   "where": "src/store/lifecycle.ts:130 (registerSnapshotNode)",
+   "severity": "low",
+   "scenario": "Register a pane into an already populated stack with show: 'dropped'. A container.configChanged listener rejects the newly selected tab by calling unregisterNode for that ID. The removal emits node.unregistered, then the outer registration skips node.registered because the record is gone. A listener that maintains registered nodes from the two events gets a removal without its matching registration.",
+   "size": "function",
+   "cause": "synchronous arrival notification runs before registration is announced",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "When a blur listener makes the chosen successor unusable, focus is left empty even though another usable pane is available",
+   "where": "src/store/focus/succession.ts:72 (succeedFocus)",
+   "severity": "low",
+   "scenario": "A successor policy selects visible pane B when focused pane A is hidden. A's blur listener hides B, with visible pane C still available. The code revalidates B and discards it, but skips the built-in choice because the policy originally selected an ID. It emits a null successor even though the policy did not refuse and C can receive focus.",
+   "size": "line",
+   "cause": "fallback after revalidation runs only for an initially deferred choice",
+   "confidence": "sure",
+   "recurs": "D125",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3543,7 +3996,7 @@
   "lines": 2244
  },
  "lines": 1383,
- "reviewAt": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
+ "reviewAt": "33433ea426ec12c1566055da831c22b9f63b2289",
  "fixMoves": [
   {
    "run": 36,
@@ -3606,6 +4059,13 @@
    "after": 20,
    "from": "ed5c61ec1bf2593fe154574eb3e4d1a35e20e7b2",
    "to": "1a4e6283d16d2188f76492e336760f853a23112a",
+   "changed": true
+  },
+  {
+   "run": 181,
+   "after": 24,
+   "from": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
+   "to": "33433ea426ec12c1566055da831c22b9f63b2289",
    "changed": true
   }
  ],

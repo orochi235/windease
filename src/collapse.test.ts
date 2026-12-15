@@ -100,6 +100,28 @@ describe('resolveCollapse', () => {
     expect(resolveCollapse({ store, id: SIDE })).toBeNull();
   });
 
+  it('gives layout the published policy inputs and strict split the live ones', () => {
+    const store = scene(({ id, getNode }) => ({ extent: getNode(id)?.meta?.keepRail ? 24 : 0 }), {
+      clock: new FakeClock(),
+    });
+    const extra = asNodeId('extra');
+    const split = () =>
+      store.split(ROOT, {
+        direction: 'x',
+        newIds: [extra],
+        strict: { size: { w: 100, h: 100 }, minSize: { w: 100, h: 0 } },
+      });
+    store.setMeta(SIDE, { keepRail: true });
+    store.flushNow();
+    expect(split).toThrow(expect.objectContaining({ code: 'no-space' }));
+    expect(store.getNodeTruth(extra)).toBeUndefined();
+
+    store.setMeta(SIDE, { keepRail: false });
+    expect(resolveCollapse({ store, id: SIDE })).toEqual({ extent: 24 });
+    split();
+    expect(store.getNodeTruth(extra)?.membership?.parentId).toBe(ROOT);
+  });
+
   it('reads null as a refusal and undefined as a deferral, both leaving the container open', () => {
     expect(resolveCollapse({ store: scene(() => null), id: SIDE })).toBeNull();
     expect(resolveCollapse({ store: scene(() => undefined), id: SIDE })).toBeNull();
@@ -130,12 +152,15 @@ describe('resolveCollapse', () => {
     expect(asked).toBe(0);
   });
 
-  it('treats a policy that throws as a deferral', () => {
-    const store = scene(() => {
-      throw new Error('boom');
-    });
-    expect(resolveCollapse({ store, id: SIDE })).toBeNull();
-  });
+  it.each([new Error('boom'), Symbol('boom')])(
+    'treats a policy that throws %s as a deferral',
+    (thrown) => {
+      const store = scene(() => {
+        throw thrown;
+      });
+      expect(resolveCollapse({ store, id: SIDE })).toBeNull();
+    },
+  );
 
   it.each([
     ['negative', -1],

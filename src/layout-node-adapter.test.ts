@@ -33,8 +33,9 @@ describe('nodeToLayoutItem', () => {
       focus: true,
       id: asNodeId('p'),
       parentId: asNodeId('z'),
-      placement: { pinned: 0, column: 'left' },
+      placement: { column: 'left' },
     });
+    n.membership!.placement.pinned = 0;
     const item = nodeToLayoutItem(n);
     expect(item.placement).toEqual({ pinned: 0, column: 'left' });
     expect(item.meta).toBe(item.placement);
@@ -80,8 +81,9 @@ describe('nodeToLayoutItem', () => {
       focus: true,
       id: asNodeId('p'),
       parentId: asNodeId('z'),
-      placement: { pinned: true, size: { h: 180 } },
+      placement: { size: { h: 180 } },
     });
+    n.membership!.placement.pinned = true;
     const item = nodeToLayoutItem(n);
     expect(item.placement).toEqual({ pinned: true, size: { h: 180 } });
   });
@@ -106,9 +108,9 @@ describe('nodeToLayoutNode', () => {
       parentId: asNodeId('z'),
       meta: { title: 't' },
       hints: { maxSize: { w: 100, h: 60 }, aspect: 2 },
-      placement: { pinned: true },
       container: { strategyId: 'stack', config: {} },
     });
+    recursive.membership!.placement.pinned = true;
     const ln = nodeToLayoutNode(recursive);
     expect(ln.id).toBe('p');
     expect(ln.kind).toBe('panel');

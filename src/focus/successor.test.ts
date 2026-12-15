@@ -29,6 +29,28 @@ function row(children: string[], options?: ConstructorParameters<typeof Store>[0
 }
 
 describe('focus successor', () => {
+  it.each(['hide', 'unregister'] as const)(
+    'takes the next standalone root when the middle root leaves by %s',
+    (operation) => {
+      const store = new Store();
+      const editor = id('editor');
+      const preview = id('preview');
+      const consolePane = id('console');
+      for (const id of [editor, preview, consolePane]) {
+        store.registerNode(createNode({ id, focus: true }));
+        store.showNode(id);
+      }
+      store.focusNode(preview);
+
+      if (operation === 'hide') store.hideNode(preview);
+      else store.unregisterNode(preview);
+
+      expect(store.focusedIdTruth).toBe(consolePane);
+      store.hideNode(consolePane);
+      expect(store.focusedIdTruth).toBe(editor);
+    },
+  );
+
   it('leaves the newly shown stack successor in front when a raise would hide it', () => {
     const s = row(['a', 'b', 'c']);
     s.setStrategy(id('z'), 'stack');

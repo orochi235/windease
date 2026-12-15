@@ -1,0 +1,401 @@
+{
+ "run": 196,
+ "areas": [
+  {
+   "area": "core.containers",
+   "ledgerCommit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+   "size": 5,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8dd3e82af8511b40873fb344a1f6974aa7411e57",
+     "defects": [
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/constructors.ts"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/constructors.ts"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/close.ts"
+       ]
+      },
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "src/split.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/collapse.test.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] (scour): fixed e3a1d06949 (guided)",
+       "sha": "e3a1d06949"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] (scour): fixed e3a1d06949 (guided)",
+       "sha": "e3a1d06949"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] (scour): fixed e3a1d06949 (guided)",
+       "sha": "e3a1d06949"
+      },
+      {
+       "id": "D53",
+       "verdict": "fixed",
+       "line": "[D53] (scour): fixed e3a1d06949 (guided)",
+       "sha": "e3a1d06949"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] (scour): fixed e3a1d06949 (guided)",
+       "sha": "e3a1d06949"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour196-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 35,
+      "testFiles": {
+       "failed": 0,
+       "passed": 179,
+       "total": 179
+      },
+      "tip": "e3a1d06949d269bd1873b71d931fa831c1f5553e"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 170.10655,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "focus",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 5,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8dd3e82af8511b40873fb344a1f6974aa7411e57",
+     "defects": [
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D75",
+       "recurrent": false,
+       "files": [
+        "src/focus/navigable.ts"
+       ]
+      },
+      {
+       "id": "D77",
+       "recurrent": false,
+       "files": [
+        "src/store/move/reorder.ts",
+        "src/store/events.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D76",
+       "recurrent": false,
+       "files": [
+        "src/focus/successor.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D78",
+       "verdict": "fixed",
+       "line": "[D78] (scour): fixed 4e18206a5b (guided)",
+       "sha": "4e18206a5b"
+      },
+      {
+       "id": "D75",
+       "verdict": "fixed",
+       "line": "[D75] (scour): fixed 4e18206a5b (guided)",
+       "sha": "4e18206a5b"
+      },
+      {
+       "id": "D77",
+       "verdict": "fixed",
+       "line": "[D77] (scour): fixed 4e18206a5b (guided)",
+       "sha": "4e18206a5b"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] (scour): fixed 4e18206a5b (guided)",
+       "sha": "4e18206a5b"
+      },
+      {
+       "id": "D76",
+       "verdict": "fixed",
+       "line": "[D76] (scour): fixed 4e18206a5b (guided)",
+       "sha": "4e18206a5b"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour196-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 35,
+      "testFiles": {
+       "failed": 0,
+       "passed": 179,
+       "total": 179
+      },
+      "tip": "e3a1d06949d269bd1873b71d931fa831c1f5553e"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 170.10701666666668,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "stories.strip-tabs",
+   "ledgerCommit": "e632a70ae260096e6282c994765c784805fd115e",
+   "size": 5,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8dd3e82af8511b40873fb344a1f6974aa7411e57",
+     "defects": [
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Strip.stories.tsx"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Strip.stories.tsx"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/StrategyMap.tsx"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TabStack.stories.tsx"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "e2e/tab-stack.spec.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] (scour): fixed ec6830dcaa (guided)",
+       "sha": "ec6830dcaa"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] (scour): fixed ec6830dcaa (guided)",
+       "sha": "ec6830dcaa"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed ec6830dcaa (guided)",
+       "sha": "ec6830dcaa"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] (scour): fixed ec6830dcaa (guided)",
+       "sha": "ec6830dcaa"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] (scour): fixed ec6830dcaa (guided)",
+       "sha": "ec6830dcaa"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour196-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 35,
+      "testFiles": {
+       "failed": 0,
+       "passed": 179,
+       "total": 179
+      },
+      "tip": "e3a1d06949d269bd1873b71d931fa831c1f5553e"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 170.10745,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "stories.tear-workspace",
+   "ledgerCommit": "3a19b3123e443d6ffee5c66f355e266c2fba511b",
+   "size": 5,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8dd3e82af8511b40873fb344a1f6974aa7411e57",
+     "defects": [
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/react/Container.tsx",
+        "src/react/stories/TearOut.stories.tsx"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TearOut.stories.tsx"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/TearOut.stories.tsx"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Workspace.stories.tsx",
+        "src/react/stories/workspace.css"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/Workspace.stories.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] (scour): fixed 3b873d3f3f (guided)",
+       "sha": "3b873d3f3f"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] (scour): fixed 3b873d3f3f (guided)",
+       "sha": "3b873d3f3f"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] (scour): fixed 3b873d3f3f (guided)",
+       "sha": "3b873d3f3f"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] (scour): fixed 3b873d3f3f (guided)",
+       "sha": "3b873d3f3f"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] (scour): fixed 3b873d3f3f (guided)",
+       "sha": "3b873d3f3f"
+      }
+     ],
+     "commits": 6,
+     "branch": "scour196-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 35,
+      "testFiles": {
+       "failed": 0,
+       "passed": 179,
+       "total": 179
+      },
+      "tip": "e3a1d06949d269bd1873b71d931fa831c1f5553e"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 170.10778333333334,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "8dd3e82af8511b40873fb344a1f6974aa7411e57",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-15T11:13:53.636Z"
+}

@@ -18,9 +18,12 @@ import {
   asNodeId,
   createNode,
   type DropIntent,
+  dockNode,
   floatingStrategy,
+  floatNode,
   type Node,
   type NodeId,
+  type Size,
   Store,
   stackStrategy,
   stripStrategy,
@@ -35,13 +38,16 @@ import {
   StrategyRegistryProvider,
   useChildren,
   useDragHandle,
+  useLayoutContext,
   useStack,
+  useStore,
 } from '../index.js';
 import '../styles.css';
 import './tear-out.css';
 
+const FLOATING = floatingStrategy(stripStrategy);
 const STRATEGIES = {
-  'floating-strip': floatingStrategy(stripStrategy) as never,
+  'floating-strip': FLOATING as never,
   stack: stackStrategy as never,
 };
 
@@ -57,10 +63,11 @@ const TABS = [
   { id: 'paths', title: 'Paths' },
 ];
 
-type Size = 'body' | 'fixed';
+type TearSizeMode = 'body' | 'fixed';
+type MoveFocus = RefObject<{ id: NodeId; target: 'tab' | 'dock' } | undefined>;
 const FIXED_TEAR_SIZE = { w: 240, h: 200 };
 
-function makeStore(size: Size): Store {
+function makeStore(size: TearSizeMode): Store {
   const s = new Store();
   s.registerNode(
     createNode({
@@ -116,6 +123,7 @@ function Tab({
   panelId,
   title,
   active,
+  focusable,
   onPick,
   tabRef,
 }: {
@@ -124,6 +132,7 @@ function Tab({
   panelId: string;
   title: string;
   active: boolean;
+  focusable: boolean;
   onPick: () => void;
   tabRef: RefCallback<HTMLButtonElement>;
 }) {
@@ -139,7 +148,8 @@ function Tab({
       data-tab={id}
       data-testid={`tab-${id}`}
       aria-selected={active}
-      tabIndex={active ? 0 : -1}
+      tabIndex={focusable ? 0 : -1}
+      aria-keyshortcuts="Shift+Enter"
       onClick={onPick}
       {...drag}
     >
@@ -149,7 +159,7 @@ function Tab({
 }
 
 /** The stack's chrome: a tab strip over the body, which the stack's own `headerSize` leaves room for. */
-function PanelStack({ node }: { node: Node }) {
+function PanelStack({ node, moveFocus }: { node: Node; moveFocus: MoveFocus }) {
   const stackId = useId();
   const tabChrome: ChromeMap = useMemo(
     () => ({
@@ -197,7 +207,12 @@ function PanelStack({ node }: { node: Node }) {
         overlay={
           stripHost &&
           createPortal(
-            <PanelStackTabs id={node.id} stackId={stackId} stripRef={stripRef} />,
+            <PanelStackTabs
+              id={node.id}
+              stackId={stackId}
+              stripRef={stripRef}
+              moveFocus={moveFocus}
+            />,
             stripHost,
           )
         }
@@ -210,12 +225,17 @@ function PanelStackTabs({
   id,
   stackId,
   stripRef,
+  moveFocus,
 }: {
   id: NodeId;
   stackId: string;
   stripRef: RefObject<HTMLDivElement | null>;
+  moveFocus: MoveFocus;
 }) {
+  const store = useStore();
+  const { placements } = useLayoutContext();
   const { tabs, activeId, activate } = useStack(id);
+  const focusableId = activeId ?? tabs[0]?.id;
   const lostFocusedTab = useRef(false);
   const tabRef = useCallback<RefCallback<HTMLButtonElement>>((element) => {
     if (!element) return;
@@ -224,30 +244,46 @@ function PanelStackTabs({
     };
   }, []);
   useLayoutEffect(() => {
-    if (!lostFocusedTab.current) return;
-    lostFocusedTab.current = false;
     const strip = stripRef.current;
     if (!strip) return;
+    const requested = moveFocus.current;
+    if (requested?.target === 'tab') {
+      const tab = strip.querySelector<HTMLButtonElement>(
+        `[data-tab="${CSS.escape(requested.id)}"]`,
+      );
+      if (tab) {
+        moveFocus.current = undefined;
+        tab.focus({ preventScroll: true });
+      }
+    }
+    if (!lostFocusedTab.current) return;
+    lostFocusedTab.current = false;
+    if (requested?.target === 'dock') return;
     const doc = strip.ownerDocument;
     if (doc.activeElement && doc.activeElement !== doc.body) return;
-    strip
-      .querySelector<HTMLButtonElement>('[aria-selected="true"]')
-      ?.focus({ preventScroll: true });
+    strip.querySelector<HTMLButtonElement>('[tabindex="0"]')?.focus({ preventScroll: true });
   });
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (
-      event.defaultPrevented ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey
-    ) {
-      return;
-    }
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     const source = (event.target as HTMLElement).closest<HTMLElement>('[data-tab]');
     const at = tabs.findIndex((tab) => tab.id === source?.dataset.tab);
-    if (at < 0) return;
+    const current = tabs[at];
+    if (!current) return;
+    if (event.shiftKey && event.key === 'Enter') {
+      event.preventDefault();
+      const config = store.getNodeTruth(id)?.container?.config as { tearSize?: Size } | undefined;
+      const body = placements.get(current.id);
+      const size = config?.tearSize ?? (body ? { w: body.w, h: body.h } : undefined);
+      moveFocus.current = { id: current.id, target: 'dock' };
+      floatNode(store, FLOATING as never, current.id, STUDIO, {
+        at: { x: 40, y: 40 },
+        container: VIEWPORT,
+        ...(size ? { size } : {}),
+      });
+      return;
+    }
+    if (event.shiftKey) return;
     let index: number;
     switch (event.key) {
       case 'ArrowLeft':
@@ -289,6 +325,7 @@ function PanelStackTabs({
             panelId={`${stackId}-panel-${tab.id}`}
             title={tab.title}
             active={tab.id === activeId}
+            focusable={tab.id === focusableId}
             onPick={() => activate(tab.id)}
             tabRef={tabRef}
           />
@@ -310,7 +347,14 @@ function PanelStackTabs({
 }
 
 /** A torn-out tab: the top band moves it, the chip under it docks it back. */
-function Palette({ node }: { node: Node }) {
+function Palette({ node, moveFocus }: { node: Node; moveFocus: MoveFocus }) {
+  const store = useStore();
+  const dock = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (moveFocus.current?.target !== 'dock' || moveFocus.current.id !== node.id) return;
+    moveFocus.current = undefined;
+    dock.current?.focus({ preventScroll: true });
+  }, [moveFocus, node.id]);
   return (
     <div className="to-palette" data-testid={`palette-${node.id}`}>
       <div className="to-palette__bar" />
@@ -318,8 +362,20 @@ function Palette({ node }: { node: Node }) {
         <DragHandle nodeId={node.id} className="to-tab to-tab--chip">
           <span data-testid={`chip-${node.id}`}>{titleOf(node)}</span>
         </DragHandle>
+        <button
+          ref={dock}
+          type="button"
+          className="to-dock"
+          aria-label={`Dock ${titleOf(node)}`}
+          onClick={() => {
+            moveFocus.current = { id: node.id, target: 'tab' };
+            dockNode(store, node.id, PANELS, { from: FLOATING as never });
+          }}
+        >
+          Dock
+        </button>
       </div>
-      <div className="to-palette__body">Drag the tab back into the stack to dock it.</div>
+      <div className="to-palette__body">Drag the tab back into the stack or choose Dock.</div>
     </div>
   );
 }
@@ -341,10 +397,11 @@ function Readout() {
 
 /**
  * A panel stack docked beside a canvas, as in Photoshop. The stack says `tear: 'float'`, so
- * dragging a tab out onto the canvas floats it there, and dragging it back docks it. No host
- * code moves anything: the drag engine reads the config.
+ * dragging a tab out onto the canvas floats it there, and dragging it back docks it. The
+ * keyboard shortcuts use the same public float and dock operations.
  */
-export const TearOut: Story<{ size: Size }> = ({ size }) => {
+export const TearOut: Story<{ size: TearSizeMode }> = ({ size }) => {
+  const moveFocus = useRef<MoveFocus['current']>(undefined);
   const [store] = useState(() => makeStore(size));
   useEffect(() => {
     store.updateContainerConfig(PANELS, {
@@ -359,8 +416,8 @@ export const TearOut: Story<{ size: Size }> = ({ size }) => {
           {titleOf(node)}
         </div>
       ),
-      tabs: ({ node }) => <PanelStack node={node} />,
-      tab: ({ node }) => <Palette node={node} />,
+      tabs: ({ node }) => <PanelStack node={node} moveFocus={moveFocus} />,
+      tab: ({ node }) => <Palette node={node} moveFocus={moveFocus} />,
     };
     return map;
   }, []);
@@ -388,8 +445,9 @@ export const TearOut: Story<{ size: Size }> = ({ size }) => {
               {size === 'body'
                 ? 'at the size of the tab body'
                 : 'at the stack’s configured tearSize of 240×200'}
-              . Move it by its top band. Drag its tab chip back onto the stack’s tab strip to dock
-              it again.
+              . Move it by its top band or drag its tab chip back onto the stack to dock it. With a
+              tab focused, press <kbd>Shift</kbd>+<kbd>Enter</kbd> to float it. Choose Dock to
+              return it to the stack.
             </p>
           </div>
         </DragProvider>

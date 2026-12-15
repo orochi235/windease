@@ -175,6 +175,7 @@ section below.
 - Reentrant Store listeners preserve the live focus handoff and lifecycle event
   order. A destroyed container rejects new child registrations.
 - DesktopConfig and FloatingConfig accept nested options for their wrapped strategies.
+- Stack tab models leave their tabs unselected while previewing an incoming panel.
 - Dragging a floating tab into a tear-enabled stack with `onChildOrderChange`
   is refused because docking also restores the tab's size and placement.
 - Floating a pane into a new container preserves the destination cell supplied

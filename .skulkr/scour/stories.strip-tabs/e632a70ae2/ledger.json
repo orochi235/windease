@@ -72,6 +72,17 @@
    "at": "2026-12-14T22:58:03.337Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4021688,
+   "minutes": 1.8707333333333334,
+   "at": "2026-12-15T06:28:30.687Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -236,17 +247,18 @@
    "sightings": [
     1,
     2,
-    3,
-    4
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     4
+     3
     ]
-   }
+   },
+   "late": [
+    4
+   ]
   },
   {
    "id": "D8",
@@ -285,19 +297,19 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2,
-    4,
-    5,
-    6
+    2
    ],
    "sources": {
     "codex": [
-     2,
-     4,
-     5,
-     6
+     2
     ]
-   }
+   },
+   "late": [
+    4,
+    5,
+    6,
+    7
+   ]
   },
   {
    "id": "D10",
@@ -310,17 +322,18 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2,
-    4,
-    5
+    2
    ],
    "sources": {
     "codex": [
-     2,
-     4,
-     5
+     2
     ]
-   }
+   },
+   "late": [
+    4,
+    5,
+    7
+   ]
   },
   {
    "id": "D11",
@@ -514,12 +527,133 @@
      6
     ]
    }
+  },
+  {
+   "id": "D20",
+   "claim": "The Firefox preset map scrolls pinned tabs away with the rest when the live tab bar keeps them fixed in place",
+   "where": "src/react/stories/StrategyMap.tsx:69 (mapTree)",
+   "severity": "low",
+   "scenario": "Open the Firefox strip preset's Properties and scroll its live tab bar horizontally. The pinned tabs stay by the leading edge in the live bar, while the map keeps drawing the original unscrolled positions for pinned and ordinary tabs. It still shows the initial arrangement even after a different set of ordinary tabs is visible.",
+   "fix": [
+    "src/react/stories/presetCode.tsx",
+    "src/react/stories/ExoticStrip.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "map recomputes raw placements without the host's scroll offset or sticky insets",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "The map clips the outer half of pane outlines drawn at its edges",
+   "where": "src/react/stories/StrategyMap.tsx:98 (StrategyMap)",
+   "severity": "low",
+   "scenario": "Open Properties for a preset whose root defines the map bounds and whose labels fit inside. The SVG viewBox ends at the root rectangle's edges, so the viewport clips the outer half of the root's centered stroke. A pane or container that defines an overflow edge gets the same treatment. The bounds should include the painted outlines.",
+   "size": "function",
+   "cause": "rectangle stroke extents are omitted from the viewBox",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Zoom's stack tab buttons are not linked to any tab panel",
+   "where": "src/react/stories/Strip.stories.tsx:465 (ZoomStackTabs)",
+   "severity": "low",
+   "scenario": "Switch Zoom to stack and select editor with a keyboard or screen reader. The button exposes its selected state, but has no aria-controls target, and the shared chrome renders the editor body as a generic div with no tabpanel role or label from the tab. The selected tab should identify its panel.",
+   "size": "function",
+   "cause": "incomplete tab and panel accessibility wiring",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Zoom's tabs handle navigation keys even when a modifier is held, so they override browser and OS shortcuts",
+   "where": "src/react/stories/Strip.stories.tsx:445 (ZoomStackTabs)",
+   "severity": "low",
+   "scenario": "In stack mode, focus a tab and press Alt+Left in a browser that uses it for Back. The handler selects the previous tab and calls preventDefault, taking over the browser shortcut. The unmodified arrow should switch tabs, as in the Tab Stack story, while the modified shortcut should remain available to the browser.",
+   "size": "line",
+   "cause": "missing modifier guard",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "The Stack on Drop instructions never say where to drop a tab to tear it out of the stack",
+   "where": "src/react/stories/TabStack.stories.tsx:193 (StackOnDrop)",
+   "severity": "low",
+   "scenario": "Drop Editor onto Preview to make a two-tab stack, then follow the instruction to drag the active pane by its header below the tabs. Releasing farther down inside the same stack keeps it in the stack. Dropping outside the stack near Console's outer edge dissolves it. The instruction should specify where to drop.",
+   "size": "line",
+   "cause": "drag source described without the required drop destination",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Adding tabs to a top- or bottom-docked stack can grow the tab band over the selected pane's content and hide it",
+   "where": "src/react/stories/TabStack.stories.tsx:478 (TabsAndSide)",
+   "severity": "low",
+   "scenario": "Keep the default stacked tabs on top and click Add a pane seven times. Ten 24px bars consume 240px of the stack's roughly 244px height. Selecting a tab then shows only a sliver of its pane, with its title and body text clipped. The add limit should reserve usable space for the pane as well as room for the bars.",
+   "fix": [
+    "e2e/tab-stack.spec.ts"
+   ],
+   "size": "line",
+   "cause": "capacity calculation reserves space only for tab bars",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
  "lines": 1506,
- "reviewAt": "b7dec289ed3d5955e7bdbd012ed35df9d94976d4",
+ "reviewAt": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
  "fixMoves": [
   {
    "run": 32,
@@ -527,6 +661,24 @@
    "from": "e632a70ae260096e6282c994765c784805fd115e",
    "to": "b7dec289ed3d5955e7bdbd012ed35df9d94976d4",
    "changed": true
+  },
+  {
+   "run": 150,
+   "after": 6,
+   "from": "b7dec289ed3d5955e7bdbd012ed35df9d94976d4",
+   "to": "941fbfd3a82dc733c36fb6f1946decef12708764",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D9",
+   "run": null,
+   "verdict": "fixed",
+   "after": 7,
+   "from": "941fbfd3a82dc733c36fb6f1946decef12708764",
+   "to": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
+   "changed": false
   }
  ]
 }

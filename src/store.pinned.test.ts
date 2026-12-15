@@ -42,9 +42,9 @@ it('requires a store pin operation after registration', () => {
   const second = asNodeId('second');
   store.registerNode(createNode({ id: root, container: { strategyId: 'strip', config: {} } }));
   store.registerNode(createNode({ id: first, parentId: root }));
-  expect(() =>
-    store.registerNode(createNode({ id: second, parentId: root, placement: { pinned: 0 } })),
-  ).toThrow(/use setPinned/);
+  const forged = createNode({ id: second, parentId: root });
+  forged.membership!.placement.pinned = 0;
+  expect(() => store.registerNode(forged)).toThrow(/use setPinned/);
   expect(store.getNodeTruth(second)).toBeUndefined();
   store.registerNode(createNode({ id: second, parentId: root }));
   store.setPinned(second);

@@ -5,7 +5,7 @@ Repeated blind reviews of the area `stories.tear-workspace` (4 files, 1976 lines
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Stopped: D48 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.32. `skulkr scour report stories.tear-workspace` rewrites this file from the ledger.
+Stopped: D48 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr scour report stories.tear-workspace` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -29,15 +29,15 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  12 | codex  |        2 |   0 |       33 |  16 |   6 |       52.6 |   19.6 |    22.7% | $0.43 |    $0.15 |     1.9 |
 |  13 | codex  |        4 |   3 |       36 |  19 |   6 |       63.8 |   27.8 |    25.8% | $0.55 |    $0.15 |     2.7 |
 |  14 | codex  |        5 |   5 |       41 |  24 |   6 |       85.6 |   44.6 |    30.8% | $0.48 |    $0.15 |     2.4 |
-|  15 | codex  |        3 |   2 |       43 |  25 |   7 |       84.7 |   41.7 |    30.8% | $0.56 |    $0.15 |     4.3 |
-|  16 | codex  |        4 |   2 |       45 |  25 |   9 |       77.6 |   32.6 |    29.1% | $0.48 |    $0.16 |     5.0 |
-|  17 | codex  |        5 |   2 |       47 |  27 |   6 |      104.2 |   57.2 |    30.2% | $0.54 |    $0.16 |     2.8 |
-|  18 | codex  |        4 |   3 |       50 |  29 |   7 |      106.7 |   56.7 |    31.0% | $0.44 |    $0.16 |     1.9 |
-|  19 | codex  |        5 |   2 |       52 |  28 |   9 |       93.3 |   41.3 |    27.9% | $0.51 |    $0.16 |     2.6 |
-|  20 | codex  |        5 |   3 |       55 |  29 |  11 |       91.3 |   36.3 |    27.3% | $0.69 |    $0.17 |     3.9 |
-|  21 | codex  |        5 |   0 |       55 |  25 |  14 |       76.3 |   21.3 |    22.1% | $0.53 |    $0.18 |     2.6 |
-|  22 | codex  |        5 |   2 |       57 |  26 |  14 |       80.0 |   23.0 |    22.1% | $0.52 |    $0.18 |     2.6 |
-|  23 | codex  |        2 |   0 |       57 |  26 |  14 |       80.1 |   23.1 |    21.7% | $0.51 |    $0.19 |     2.3 |
+|  15 | codex  |        3 |   2 |       43 |  26 |   6 |       95.6 |   52.6 |    32.7% | $0.56 |    $0.15 |     4.3 |
+|  16 | codex  |        4 |   2 |       45 |  26 |   8 |       84.6 |   39.6 |    30.8% | $0.48 |    $0.16 |     5.0 |
+|  17 | codex  |        5 |   2 |       47 |  28 |   6 |      108.5 |   61.5 |    32.1% | $0.54 |    $0.16 |     2.8 |
+|  18 | codex  |        4 |   3 |       50 |  30 |   7 |      110.7 |   60.7 |    32.8% | $0.44 |    $0.16 |     1.9 |
+|  19 | codex  |        5 |   2 |       52 |  29 |  10 |       91.8 |   39.8 |    29.7% | $0.51 |    $0.16 |     2.6 |
+|  20 | codex  |        5 |   3 |       55 |  30 |  12 |       90.6 |   35.6 |    29.1% | $0.69 |    $0.17 |     3.9 |
+|  21 | codex  |        5 |   0 |       55 |  26 |  15 |       76.5 |   21.5 |    23.6% | $0.53 |    $0.18 |     2.6 |
+|  22 | codex  |        5 |   2 |       57 |  27 |  15 |       80.2 |   23.2 |    23.5% | $0.52 |    $0.18 |     2.6 |
+|  23 | codex  |        2 |   0 |       57 |  27 |  15 |       80.2 |   23.2 |    23.2% | $0.51 |    $0.19 |     2.3 |
 
 ## Estimates
 
@@ -46,8 +46,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |        10 |       23 |       26.6 |    3.6 |    16.4% |       – |
-| all sources | Chao2     |        23 |       57 |       23.0 |   23.1 |    21.7% |       – |
+| all sources | Chao2     |        23 |       57 |       23.0 |   23.2 |    23.2% |       – |
 
 ## Defects
 
@@ -69,7 +68,7 @@ Each source's column counts the occasions that found the defect.
 | D12 | Tear-out tabs have no accessible relationship (e.g. aria-controls/tabpanel) to the content they display                                 | src/react/stories/TearOut.stories.tsx:116 (Tab)                                                    |     4 |     5 | low      |
 | D13 | Bounce keeps an unbounded transition history that grows without limit                                                                   | src/react/stories/Throttling.stories.tsx:145 (BounceDemo)                                          |     4 |     4 | low      |
 | D14 | Changing flood controls leaves the old store running its reveal schedule                                                                | src/react/stories/Throttling.stories.tsx:416 (ColdStartFlood)                                      |     4 |     2 | low      |
-| D15 | Workspace toggles announce a state opposite to their action labels                                                                      | src/react/stories/Workspace.stories.tsx:116 (Toggle)                                               |     4 |     3 | low      |
+| D15 | Workspace toggles announce a state opposite to their action labels                                                                      | src/react/stories/Workspace.stories.tsx:116 (Toggle)                                               |     4 |     2 | low      |
 | D16 | Worktree removal buttons share accessible names, so assistive tech cannot tell them apart                                               | src/react/stories/Workspace.stories.tsx:299 (WorktreeColumn)                                       |     4 |     1 | low      |
 | D17 | A longer noun inside an "of" phrase overrides the card's primary noun when picking a motif                                              | src/react/stories/board-art.ts:720 (motifFor)                                                      |     4 |     4 | low      |
 | D18 | Adding worktrees makes the Remove controls in neighboring rows overlap each other                                                       | src/react/stories/Workspace.stories.tsx:372 (WorktreeRow)                                          |     5 |     2 | low      |
@@ -87,7 +86,7 @@ Each source's column counts the occasions that found the defect.
 | D30 | Even the largest flood batch size leaves one panel over for a second wave, so the story never shows a single-wave flood                 | src/react/stories/Throttling.stories.tsx:454 (ColdStartFlood.argTypes)                             |     9 |     3 | low      |
 | D31 | The Dish Rack motif's artwork stops above the ground line instead of resting on it                                                      | src/react/stories/board-art.ts:31 (MOTIFS.rack)                                                    |     9 |     1 | low      |
 | D32 | ASizedRootLeftAlone leaves an invisible Dock node in the store                                                                          | src/react/stories/Workspace.stories.tsx:249 (ASizedRootLeftAlone)                                  |    10 |     1 | low      |
-| D33 | During a tab reorder, the tab marked as selected can differ from the panel body being shown                                             | src/react/stories/TearOut.stories.tsx:146 (PanelStack)                                             |    11 |     3 | low      |
+| D33 | During a tab reorder, the tab marked as selected can differ from the panel body being shown                                             | src/react/stories/TearOut.stories.tsx:146 (PanelStack)                                             |    11 |     1 | low      |
 | D34 | Sequential keyboard focus skips the selected tab's body                                                                                 | src/react/stories/TearOut.stories.tsx:152 (PanelStack)                                             |    13 |     1 | low      |
 | D35 | A drop outside the worktree row can move a panel into a clipped column                                                                  | src/react/stories/Workspace.stories.tsx:308 (WorktreeColumn)                                       |    13 |     1 | medium   |
 | D36 | The scroll motif is drawn floating above the advertised ground line                                                                     | src/react/stories/board-art.ts:252 (MOTIFS.scroll)                                                 |    13 |     1 | low      |
