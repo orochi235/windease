@@ -752,7 +752,7 @@ describe('DragEngine — the items canAccept sees', () => {
     store.reorderInParent(group, 0);
     store.setPinned(siblings[0]!, 1);
     store.setPinned(siblings[1]!, 2);
-    const expected = pinArrival ? [0, 1, 2] : [0, 1, undefined];
+    const expected = pinArrival ? [0, 1, 2] : [undefined, 1, 2];
     const observed: unknown[][] = [];
     const engine = engineWith(store, {
       acceptPolicy: ({ items }) => {
@@ -998,7 +998,10 @@ describe('DragEngine — wrap drops', () => {
     expect(engine.state()?.hover?.accepted).toBe(true);
     engine.drop();
     expect(orders.at(-1)).toEqual(['b', inner]);
-    expect(store.getContainerView(outer)?.childOrder).toEqual(['b', inner]);
+    const wrapper = store.getParentTruth(source)?.id;
+    expect(wrapper).toBeDefined();
+    expect(store.getParentTruth(asNodeId('a'))?.id).toBe(wrapper);
+    expect(store.getContainerView(outer)?.childOrder).toEqual(['b', wrapper]);
   });
 
   it('restores the projected wrapper slot around a pinned sibling and colliding synthetic ids', () => {
