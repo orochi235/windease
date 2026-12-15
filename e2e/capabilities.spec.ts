@@ -133,8 +133,11 @@ test.describe('flow mode on a preset', () => {
   });
 });
 
+const flowZonePanes = (page: import('@playwright/test').Page) =>
+  page.locator('[data-node-container="flow-reorder-zone"] [data-node]');
+
 const flowZoneOrder = (page: import('@playwright/test').Page) =>
-  page.locator('[data-node-container="flow-reorder-zone"] [data-node]').evaluateAll((elements) =>
+  flowZonePanes(page).evaluateAll((elements) =>
     elements
       .map(
         (element) =>
@@ -170,7 +173,9 @@ test('flow Zone drag reorders what CSS draws and can reorder it again', async ({
   });
   await expect.poll(xyOrder).toEqual(['third', 'second', 'first']);
   expect(
-    await panes.evaluateAll((elements) => elements.map((el) => el.getAttribute('data-node'))),
+    await flowZonePanes(page).evaluateAll((elements) =>
+      elements.map((el) => el.getAttribute('data-node')),
+    ),
   ).toEqual(['first', 'second', 'third']);
 });
 
