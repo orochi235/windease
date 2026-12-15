@@ -316,6 +316,26 @@ describe('ContainerHost land', () => {
     h.destroy();
   });
 
+  it('assigns arrivals to the page clamped against the residents this host shows', () => {
+    const store = build();
+    const excluded = asNodeId('b');
+    const arrival = asNodeId('stray');
+    store.updateContainerConfig(DESK, { pages: undefined });
+    store.patchPlacement(excluded, { page: 3 });
+    store.setContainerState(DESK, { page: 3 });
+    const h = new ContainerHost(store, DESK, REGISTRY, {
+      includeChild: (child) => child.id !== excluded,
+    });
+    h.setViewport({ w: 200, h: 200 });
+    expect(shown(h)).toEqual(['a']);
+
+    store.moveNode(arrival, DESK);
+
+    expect(store.getPlacement(arrival).page).toBe(0);
+    expect(shown(h)).toEqual(['a', arrival]);
+    h.destroy();
+  });
+
   it('lands a throttled desktop icon on the page shown by the inner strategy', () => {
     const clock = new FakeClock();
     const store = build(new Store({ throttle: { notifyMs: 100 }, clock }));

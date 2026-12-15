@@ -106,6 +106,7 @@ export function applyPlacements(
   proposals: AtomicPlacementProposals,
   affordanceId: string,
   rendered: ReadonlyMap<NodeId, PlacedRect>,
+  isCurrent: () => boolean,
   written?: Set<NodeId>,
   prepareState?: () => (() => void) | undefined,
   held?: Set<NodeId>,
@@ -133,7 +134,7 @@ export function applyPlacements(
     else uncontrolled.push({ id, patch, hold: locked });
   }
   const commitState = prepareState?.();
-  const mayArrange = () => !s.destroyed && !s.store.isLocked(s.parentId, 'arrange');
+  const mayArrange = () => !s.destroyed && isCurrent() && !s.store.isLocked(s.parentId, 'arrange');
   const resizeLocked = (id: NodeId, patch: Record<string, unknown>) =>
     ('size' in patch || 'share' in patch || 'span' in patch) && s.store.isLocked(id, 'resize');
   const validResize = ({ id, patch }: PlacementProposal) => {

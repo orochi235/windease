@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { desktopStrategy } from './layout/desktop/index.js';
+import { gridStrategy } from './layout/grid/index.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
@@ -93,6 +94,24 @@ describe('ContainerHost', () => {
 
     expect(store.getNodeTruth(asNodeId('p1'))?.membership?.placement.size).toEqual({ w: 230 });
     expect(store.getNodeTruth(asNodeId('p2'))?.membership?.placement.size).toEqual({ w: 170 });
+    h.destroy();
+  });
+
+  it('discards outgoing seam patches when transaction begin installs a different strategy', () => {
+    const store = build();
+    store.updateContainerConfig(Z, { axis: 'x', resizeMode: 'neighbor' });
+    const registry = new Map([...REGISTRY, ['grid', gridStrategy as never]]);
+    const h = new ContainerHost(store, Z, registry);
+    h.setViewport({ w: 400, h: 400 });
+    const seam = h.layout().affordances[0]!;
+    const off = store.events.on('transaction.begin', () => store.setStrategy(Z, 'grid'));
+
+    h.dispatchAffordance({ affordanceId: seam.id, kind: 'drag', payload: { dx: 30 } });
+
+    expect(store.getNodeTruth(Z)?.container?.strategyId).toBe('grid');
+    expect(store.getPlacement(asNodeId('p1'))).toEqual({});
+    expect(store.getPlacement(asNodeId('p2'))).toEqual({});
+    off();
     h.destroy();
   });
 
@@ -258,6 +277,35 @@ describe('ContainerHost', () => {
     s.moveNode(a, source);
     s.moveNode(a, Z);
     expect(calls[1]).toEqual({ ids: [a], residents: ['p1', 'p2', b] });
+    h.destroy();
+  });
+
+  it('seeds a landing from only the residents included in the host’s layout', () => {
+    const store = build();
+    const source = asNodeId('source');
+    const arrival = asNodeId('arrival');
+    const excluded = asNodeId('p2');
+    store.registerNode(createNode({ id: source, container: { strategyId: 'stack', config: {} } }));
+    store.registerNode(createNode({ id: arrival, parentId: source }));
+    store.showNode(arrival);
+    const contacts: { state: number; residents: readonly string[] }[] = [];
+    const strategy: LayoutStrategy<number> = {
+      name: 'filtered lane',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      initialState: (items) => items.length,
+      land: ({ state, items }) => {
+        contacts.push({ state, residents: items.map(({ id }) => id) });
+        return state + 1;
+      },
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]), {
+      includeChild: (node) => node.id !== excluded,
+    });
+
+    store.moveNode(arrival, Z);
+
+    expect(contacts).toEqual([{ state: 1, residents: ['p1'] }]);
+    expect(store.getContainerState(Z)).toBe(2);
     h.destroy();
   });
 
