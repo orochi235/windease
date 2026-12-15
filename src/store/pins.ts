@@ -9,6 +9,7 @@ import {
   scheduleNotify,
 } from './core.js';
 import type { StoreEvents } from './events.js';
+import { reorderInParent } from './move/reorder.js';
 import type { MutateOptions } from './options.js';
 import { getPinnedIndex } from './reads.js';
 
@@ -41,26 +42,12 @@ function applyPin(c: StoreCore, id: NodeId, at?: number, opts?: MutateOptions): 
   const target = at ?? current;
   if (target < 0 || target >= length) throw new PinIndexError(id, target, length);
 
-  const from = getPinnedIndex(c, id);
   if (target !== current) {
-    c.store.reorderInParent(id, target, { force: true });
-    // Reorder writes the new slot for an existing pin. Its observers own
-    // any later changes to that pin.
-    if (from !== null) return;
-  }
-  const currentParent = c.nodes.get(parentId)?.container;
-  const live = c.nodes.get(id);
-  if (
-    !currentParent?.allowsPinning ||
-    live?.lifecycle !== node.lifecycle ||
-    live.membership?.parentId !== parentId
-  )
+    reorderInParent(c, id, target, { force: true, pinOnReorder: true });
     return;
-  const actual = currentParent.childOrder.indexOf(id);
-  if (actual < 0) return;
-  changePin(c, id, actual);
-  if (from === actual) return;
-  trace('store', `setPinned: ${id} @ ${actual}`);
+  }
+  if (!changePin(c, id, current)) return;
+  trace('store', `setPinned: ${id} @ ${current}`);
   scheduleNotify(c);
 }
 

@@ -18,11 +18,16 @@ import { getPinnedIndex } from '../reads.js';
 import { emitOrderChanges, stageChildOrder } from './order.js';
 import { clampPins } from './settle.js';
 
+interface ReorderOptions extends MoveOptions {
+  /** A first pin claims its resolved slot before observers see the reorder. */
+  pinOnReorder?: boolean;
+}
+
 export function reorderInParent(
   c: StoreCore,
   id: NodeId,
   at: number,
-  opts?: MoveOptions,
+  opts?: ReorderOptions,
   preserveCell = false,
 ): void {
   holdPublication(c, () => applyReorder(c, id, at, opts, preserveCell));
@@ -32,7 +37,7 @@ function applyReorder(
   c: StoreCore,
   id: NodeId,
   at: number,
-  opts: MoveOptions | undefined,
+  opts: ReorderOptions | undefined,
   preserveCell: boolean,
 ): void {
   const node = requireNode(c, id);
@@ -67,7 +72,7 @@ function applyReorder(
   const keepCell = preserveCell || (arrival !== undefined && 'cell' in arrival);
   const oldCell = node.membership.placement.cell;
   const targetIndex = clampIndex(at, parent.container.childOrder.length - 1);
-  if (targetIndex === fromIndex && getPinnedIndex(c, id) === null) {
+  if (targetIndex === fromIndex && !opts?.pinOnReorder && getPinnedIndex(c, id) === null) {
     if (!keepCell && opts?.clearCell && 'cell' in node.membership.placement) {
       releaseCell(c, id);
       scheduleNotify(c);
@@ -79,23 +84,20 @@ function applyReorder(
   const reportPending = stageChildOrder(c, parentId, order);
   const finalIndex = order.indexOf(id);
   if (finalIndex < 0 || !stillHere()) return;
-  if (getPinnedIndex(c, id) !== null) changePin(c, id, finalIndex);
+  const sameOrder = () => stillHere() && c.nodes.get(parentId)?.container?.childOrder === order;
+  if (opts?.pinOnReorder || getPinnedIndex(c, id) !== null) changePin(c, id, finalIndex);
   reportPending();
   if (
-    stillHere() &&
+    sameOrder() &&
     !keepCell &&
     (opts?.clearCell || finalIndex !== fromIndex) &&
     c.nodes.get(id)?.membership?.placement.cell === oldCell
   )
     releaseCell(c, id);
-  if (arrival && stillHere()) applyPlacementPatch(c, id, arrival);
-  if (stillHere() && c.nodes.get(id)?.membership?.placement !== node.membership.placement)
+  if (arrival && sameOrder()) applyPlacementPatch(c, id, arrival);
+  if (sameOrder() && c.nodes.get(id)?.membership?.placement !== node.membership.placement)
     c.publisher.joinStructuralChanges([id, parentId]);
-  if (
-    finalIndex !== fromIndex &&
-    stillHere() &&
-    c.nodes.get(parentId)?.container?.childOrder === order
-  ) {
+  if (finalIndex !== fromIndex && sameOrder()) {
     emitReordered(
       c.store.events,
       { parentId, id, fromIndex, toIndex: finalIndex },
