@@ -290,7 +290,7 @@ describe('bindAnnouncer', () => {
     const zone = id('z');
     const editor = id('editor');
     store.setStrategy(zone, 'grid');
-    store.updateContainerConfig(zone, { cols: 2, rows: 1 });
+    store.updateContainerConfig(zone, { cols: 2, maxRows: 1 });
     store.patchPlacement(editor, { cell: { col: 1, row: 0 } });
     const host = new ContainerHost(store, zone, new Map([['grid', gridStrategy as never]]));
     host.setViewport({ w: 200, h: 100 });
