@@ -59,7 +59,6 @@ export function reset(s: PublisherState): void {
 
   const dirty = s.dirty;
   if (dirty !== null && dirty.size > 0) {
-    const drainedAt = s.clock.now();
     for (const [id, entry] of [...dirty]) {
       // A nested reset or flush may have drained the original episode.
       if (dirty.get(id) !== entry) continue;
@@ -71,6 +70,7 @@ export function reset(s: PublisherState): void {
       // that writes `truth` and re-dirties a later one. Sync this id's
       // slot individually, the same way flush()'s wave loop does, so the
       // published view can't go stale with nothing left pending to heal it.
+      const drainedAt = s.clock.now();
       const node = s.truth.get(id);
       if (node === undefined) s.publishedNodes?.delete(id);
       else s.publishedNodes?.set(id, publishedRecord(node));

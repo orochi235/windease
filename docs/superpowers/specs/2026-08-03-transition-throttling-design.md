@@ -208,7 +208,7 @@ export interface ThrottlePolicy {
   dwell?: Partial<Record<MachineName, number>>;
   /** Starvation cap. Defaults to 4× the largest configured dwell. */
   maxWaitMs?: number;
-  /** Publish at most `batch` newly-eligible nodes every `ms`. */
+  /** Start groups until `batch` nodes have published in this wave. Linked records publish together. */
   stagger?: { batch: number; ms: number };
 }
 

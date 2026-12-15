@@ -115,7 +115,7 @@ function publishWave(
       if (
         group.some(
           ([memberId, member]) =>
-            snapshot.get(memberId) !== member || (!full && !isEligible(s, member, now)),
+            !full && (snapshot.get(memberId) !== member || !isEligible(s, member, now)),
         )
       )
         continue entriesLoop;
@@ -127,6 +127,7 @@ function publishWave(
 
     // Commit every member before emitting synchronous events, so a reader
     // sees a matching parent and child order or a complete focus handoff.
+    const publishedAt = s.clock.now();
     const affectedOrders = new Set<NodeId>();
     const notices = group.map(([memberId, member]) => {
       const node = s.truth.get(memberId);
@@ -150,7 +151,7 @@ function publishWave(
     // observer can start a fresh episode for one of those members.
     s.batchEpisodeEvents(() => {
       for (const { memberId, member, removed } of notices) {
-        emitPublished(s, memberId, member, now, removed);
+        emitPublished(s, memberId, member, publishedAt, removed);
       }
     });
   }

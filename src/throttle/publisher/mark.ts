@@ -4,6 +4,7 @@ import type { PendingPublish } from '../payloads.js';
 import type { MachineName } from '../policy.js';
 import { schedule } from './flush.js';
 import { eligibleAt, emitPending } from './gate.js';
+import { linkedEntries } from './globals.js';
 import type { DirtyEntry, PublisherState } from './state.js';
 
 /**
@@ -15,7 +16,8 @@ import type { DirtyEntry, PublisherState } from './state.js';
  */
 export function pendingOf(s: PublisherState, id: NodeId): PendingPublish | null {
   if (s.passthrough) return null;
-  const entry = (s.dirty as Map<NodeId, DirtyEntry>).get(id);
+  const dirty = s.dirty as Map<NodeId, DirtyEntry>;
+  const entry = dirty.get(id);
   if (entry === undefined) return null;
   return {
     since: entry.since,
@@ -24,7 +26,10 @@ export function pendingOf(s: PublisherState, id: NodeId): PendingPublish | null 
     machine: entry.machine,
     bypass: entry.bypass,
     coalesced: entry.coalesced,
-    eligibleAt: eligibleAt(s, entry),
+    eligibleAt: linkedEntries(s, id, entry, dirty).reduce(
+      (latest, [, member]) => Math.max(latest, eligibleAt(s, member)),
+      eligibleAt(s, entry),
+    ),
   };
 }
 
@@ -81,10 +86,8 @@ export function markDirty(
       };
       dirty.set(id, entry);
       created = entry;
-      // No dwell in the message: this fires on entry creation, and the
-      // gate is raised by a later mark in the same mutation. The mark
-      // that created the entry is named instead — usually 'untagged',
-      // since that's the mark that typically wins the race.
+      // Name the mark that started the episode. Its gate can later grow
+      // when additional changes join.
       trace(
         'throttle',
         `pending: ${id} withheld from ${now} (mark: ${opts?.machine ?? 'untagged'}${opts?.bypass ? ', bypass' : ''})`,

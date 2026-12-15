@@ -2683,9 +2683,10 @@ dirty — the starvation cap that stops a permanently-noisy node from never
 updating (defaults to 4x the largest configured dwell). Only an FSM
 transition on a configured machine starts or restarts a dwell; ordinary
 field writes (activity, placement, meta) never gate on it. `stagger`
-publishes at most `batch` newly-eligible nodes per `ms`-spaced wave,
-oldest-dirty-first, so a mass transition (e.g. a cold-start flood) animates
-in deterministic batches instead of all at once.
+starts eligible groups oldest-dirty-first in `ms`-spaced waves. It stops
+starting groups once a wave has published `batch` nodes. The last group
+can exceed that count because parent, child, and focus records that depend
+on one another publish together.
 
 ### Introspecting what's withheld
 
@@ -2701,10 +2702,10 @@ if (pending) {
 }
 ```
 
-`eligibleAt` is when the dwell/`maxWaitMs` gate *opens*, not when the node
-will actually publish — `notifyMs` coalescing and stagger waves can both
-defer the real flush past it. `coalesced` counts internal dirty-marks, not
-store operations — it's a churn indicator, not a change tally.
+`eligibleAt` is the latest dwell or `maxWaitMs` deadline among the node
+and its linked pending records. Notify windows and stagger waves can
+defer publication past that time. `coalesced` counts dirty marks joined
+after the episode's first mark.
 
 Two paired events on `store.events` mark the same episode's edges:
 
@@ -2716,9 +2717,9 @@ store.events.on('throttle.published', ({ id, heldMs, coalesced, forced }) => { .
 Here too, `coalesced` is the number of internal dirty-marks folded into
 this publish, not a count of store operations.
 
-`throttle.pending` fires when a node first goes dirty, before the dwell
-gate has settled, so it carries no `dwellMs`/`eligibleAt` — read
-`getPending` for those. Exactly one `throttle.published` follows each
+`throttle.pending` fires when a node first goes dirty. Read `getPending`
+for `dwellMs` and `eligibleAt`, which can already be set when the event
+fires. Exactly one `throttle.published` follows each
 `throttle.pending` for the same id, including a node unregistered while
 pending or dropped by `deserialize`, so a consumer maintaining a
 `Set<NodeId>` of withheld nodes is correct at every point, not merely
