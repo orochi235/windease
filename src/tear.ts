@@ -107,18 +107,18 @@ export function floatNode(
   input: FloatInput,
   opts?: MutateOptions,
 ): void {
-  if (!strategy.float) {
-    throw new InvariantViolationError(
-      'strategy-cannot-float',
-      `strategy ${strategy.name} of ${parentId} does not float children`,
-      { id, parentId },
-    );
-  }
   const validate = () => {
     const node = store.getNodeTruth(id);
     if (!node?.membership) throw new CapabilityMissingError(id, 'membership', 'floatNode');
     const parent = store.getNodeTruth(parentId);
     if (!parent?.container) throw new CapabilityMissingError(parentId, 'container', 'floatNode');
+    if (!strategy.float) {
+      throw new InvariantViolationError(
+        'strategy-cannot-float',
+        `strategy ${strategy.name} of ${parentId} does not float children`,
+        { id, parentId },
+      );
+    }
     if (id === parentId || store.getAncestors(parentId).some((a) => a.id === id)) {
       throw new CycleError(id, parentId);
     }
