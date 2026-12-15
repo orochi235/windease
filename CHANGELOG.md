@@ -245,6 +245,12 @@ section below.
 - Wrapping a floating pane leaves a newly installed strategy’s state alone.
 - Immediate turn retargets win over ticks fired by transaction observers.
   Nested ticks can advance other turns without reentering an easing callback.
+- Tear and dock validate live strategy installations and use current content
+  measurements and sizes. Same-parent docking retains the floating position.
+  Wrapping preserves slots stored entirely in strategy state.
+- Packing test helpers isolate inputs, catch skipped or reordered items, and
+  compare snapshots of results. Direct resize fixtures validate every patch
+  before applying any of them.
 - Split docks size a new tab wrapper from the pane's restored docked hints.
 - Floating and docking recheck current container state and use measured items
   when seeding placement. Docking carries a newer explicit resize with the pane.
