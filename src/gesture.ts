@@ -166,11 +166,18 @@ export class Gesture<T> {
     this.releasing = generation;
     try {
       const label = undo?.label(target);
-      const apply = () => {
+      const targetNow = () => {
         const current = this.current;
         const armed = current.armed;
         if (!this.isCurrent(generation) || armed === null || !same(target, armed)) return;
-        if (this.current !== current || this.releasing !== generation || committed) return;
+        if (this.current === current && this.releasing === generation && !committed) {
+          return { current, armed };
+        }
+      };
+      const apply = () => {
+        const attempt = targetNow();
+        if (!attempt) return;
+        const { current, armed } = attempt;
         this.reportArm(current);
         if (this.current !== current || this.releasing !== generation) return;
         if (permits && !permits(armed)) return;
@@ -180,11 +187,19 @@ export class Gesture<T> {
         runSynchronous('Gesture.commit', () => commit(armed));
         committed = true;
       };
-      if (this.isCurrent(generation)) {
-        if (undo && label !== undefined) {
+      if (undo && label !== undefined) {
+        // A refused release has no edit to bracket. Check again inside the
+        // transaction, where its observers may have changed the target.
+        const attempt = targetNow();
+        if (
+          attempt &&
+          (!permits || permits(attempt.armed)) &&
+          this.current === attempt.current &&
+          this.releasing === generation
+        ) {
           runSynchronous('Gesture.undo.transact', () => undo.transact(apply, label));
-        } else apply();
-      }
+        }
+      } else apply();
     } catch (error) {
       try {
         this.finishRelease(generation, 'cancel', 'commit threw');

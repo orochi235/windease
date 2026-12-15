@@ -30,6 +30,8 @@ export interface ReleaseHandlers {
 /**
  * Read one pointer's release and cancel off the window until the returned
  * function is called, so a lost pointer capture cannot strand a gesture.
+ * Uses capture by default so a descendant stopping propagation cannot hide
+ * the release. Pass `capture: false` to listen during bubbling.
  * Either side not naming a pointer counts as a match; any other pointer's
  * events are ignored.
  *
@@ -47,7 +49,7 @@ export function watchRelease(
         : window
       : options.targetWindow;
   if (!targetWindow) return () => {};
-  const capture = options?.capture ?? false;
+  const capture = options?.capture ?? true;
   const ours = (e: PointerEvent) => {
     const id = e.pointerId;
     if (pointerId === undefined || id === undefined || id === pointerId) return true;

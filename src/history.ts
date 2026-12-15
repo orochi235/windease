@@ -148,8 +148,14 @@ export class HistoryController<TSnapshot> {
   private commit(snapshot: TSnapshot): void {
     const { stack, cursor, commitRevision } = this;
     const equal = cursor >= 0 && this.equals?.(stack[cursor] as TSnapshot, snapshot);
-    if (this.stack !== stack || this.cursor !== cursor || this.commitRevision !== commitRevision)
+    if (
+      this.stack !== stack ||
+      this.cursor !== cursor ||
+      this.commitRevision !== commitRevision ||
+      this.txnDepth !== 0
+    ) {
       return;
+    }
     if (equal) {
       trace('history', 'commit skipped (unchanged snapshot)');
       return;
