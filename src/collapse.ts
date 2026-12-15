@@ -1,4 +1,4 @@
-import type { NodeId } from './node.js';
+import type { Node, NodeId } from './node.js';
 import type { Store } from './store/index.js';
 import { trace } from './trace.js';
 
@@ -44,13 +44,21 @@ export function isEmptyContainer(
   id: NodeId,
   departing?: ReadonlySet<NodeId>,
 ): boolean {
-  const container = store.getNode(id)?.container;
+  return emptyContainer((nodeId) => store.getNode(nodeId), id, departing);
+}
+
+function emptyContainer(
+  read: (id: NodeId) => Node | undefined,
+  id: NodeId,
+  departing?: ReadonlySet<NodeId>,
+): boolean {
+  const container = read(id)?.container;
   if (!container) return false;
   // Runs for every target under the cursor on each hover sample, so it stops
   // at the first shown child rather than building the child list.
   for (const cid of container.childOrder) {
     if (departing?.has(cid)) continue;
-    if (store.getNode(cid)?.lifecycle.state === 'visible') return false;
+    if (read(cid)?.lifecycle.state === 'visible') return false;
   }
   return true;
 }
@@ -70,9 +78,25 @@ export function resolveCollapse(
   input: CollapseInput,
   departing?: ReadonlySet<NodeId>,
 ): CollapseAnswer | null {
+  return resolveCollapseFor(input, (id) => input.store.getNode(id), departing);
+}
+
+/** @internal Match truth-based structural projections under publication throttling. */
+export function resolveLiveCollapse(
+  input: CollapseInput,
+  departing?: ReadonlySet<NodeId>,
+): CollapseAnswer | null {
+  return resolveCollapseFor(input, (id) => input.store.getNodeTruth(id), departing);
+}
+
+function resolveCollapseFor(
+  input: CollapseInput,
+  read: (id: NodeId) => Node | undefined,
+  departing?: ReadonlySet<NodeId>,
+): CollapseAnswer | null {
   const { store, id } = input;
   const policy = store.collapsePolicy;
-  if (!policy || !store.getNodeTruth(id)?.membership || !isEmptyContainer(store, id, departing)) {
+  if (!policy || !store.getNodeTruth(id)?.membership || !emptyContainer(read, id, departing)) {
     return null;
   }
 
