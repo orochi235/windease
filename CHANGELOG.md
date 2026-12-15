@@ -104,6 +104,8 @@ section below.
 - DesktopConfig and FloatingConfig accept nested options for their wrapped strategies.
 - Dragging a floating tab into a tear-enabled stack with `onChildOrderChange`
   is refused because docking also restores the tab's size and placement.
+- Floating a pane into a new container preserves the destination cell supplied
+  by its floating strategy.
 
 - Strip seam drags leave resize-locked panes at their rendered extent, keep
   proportional shares, and assign step remainders to the pane that stores them.

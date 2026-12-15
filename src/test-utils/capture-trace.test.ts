@@ -21,6 +21,23 @@ describe('captureTrace', () => {
     expect(cap.lines).toEqual([]);
   });
 
+  it('keeps ordinary console calls separate even when they resemble trace calls', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      const cap = captureTrace('store');
+      console.log('[windease:store] application diagnostic');
+      console.log('[windease:store]', 'application event', { id: 'a' });
+      trace('store', 'library trace');
+      expect(log.mock.calls).toEqual([
+        ['[windease:store] application diagnostic'],
+        ['[windease:store]', 'application event', { id: 'a' }],
+      ]);
+      expect(cap.lines).toEqual(['[windease:store] library trace']);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it('matching() filters to lines hitting a pattern', () => {
     const cap = captureTrace('throttle');
     trace('throttle', 'published: a held 0ms (removed)');
