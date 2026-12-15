@@ -5,7 +5,7 @@ import { zoomedOf } from '../../zoom.js';
 import type { StripConfig } from '../config.js';
 import { placedOf } from '../placed.js';
 import { mainSizes, overlapSpacing, resizesTrailing } from '../row.js';
-import { resizeTarget, stepOf } from '../step.js';
+import { resizeTarget, stepDown, stepOf, stepUp } from '../step.js';
 import { admittedTarget, neighborResize, redistributeResize, trailingResize } from './admission.js';
 import { pinRest, placementWrites } from './stored.js';
 import { extentForTravel, overlapResizeTarget, seamGrowth, steppedTarget } from './travel.js';
@@ -68,6 +68,12 @@ export function dispatchStrip({
         ? overlapResizeTarget(cfg, sizes, index, usableMain, travel, base + lo, base + hi, true)
         : resizeTarget(want, base, base + lo, base + hi, step);
     if ((target - base) * travel <= 0) return;
+    if (
+      step !== undefined &&
+      cfg.overflowMode !== 'overlap' &&
+      Math.abs(target - want) > Math.abs(travel)
+    )
+      return;
 
     const admitted = admit(target);
     if (admitted === base) return;
@@ -97,12 +103,8 @@ export function dispatchStrip({
   }
 
   if (item.lock?.resize) return;
-  const { floor, cap, share, spreadsAt, seamAfterShrink, proposalsAt } = redistributeResize(
-    row,
-    index,
-    free,
-    trailing,
-  );
+  const { floor, cap, share, spreadsAt, seamAfterShrink, proposalsAt, positionAt } =
+    redistributeResize(row, index, free, trailing);
   if (cfg.overflowMode === 'overlap' && !trailing) {
     const next = overlapResizeTarget(cfg, sizes, index, usableMain, travel, floor, cap);
     if ((next - base) * travel <= 0) return;
@@ -113,7 +115,8 @@ export function dispatchStrip({
   const sizeFor = (grow: number): number => resizeTarget(base + grow, base, floor, cap, step);
   // `justify` re-spreads whatever free space the pane takes or gives back, so
   // the pane must move further than the seam.
-  const spreads = (roomy || travel < 0) && spreadsAt(sizeFor(travel));
+  const trial = resizeTarget(want, base, floor, cap, undefined);
+  const spreads = (roomy || travel < 0) && spreadsAt(trial);
   const grow =
     spreads && !roomy && travel < 0
       ? extentForTravel(seamAfterShrink, base, travel, floor) - base
@@ -126,7 +129,18 @@ export function dispatchStrip({
       `strip: ${cfg.justify} seam after ${childId} (${index + 1}/${placedItems.length}) travels ${travel}, pane grows ${grow} with ${free} free`,
     );
   const propose = (extent: number) => proposalsAt(extent, spreads);
-  const next = admittedTarget(row, base, sizeFor(grow), propose);
+  let extent = sizeFor(grow);
+  if (spreads && step !== undefined) {
+    const origin = positionAt(base, spreads);
+    const distance = (candidate: number) =>
+      Math.abs(positionAt(candidate, spreads) - origin - travel);
+    extent = base;
+    for (const candidate of [stepDown(base + grow, step), stepUp(base + grow, step)]) {
+      const clamped = sizeFor(candidate - base);
+      if (distance(clamped) < distance(extent)) extent = clamped;
+    }
+  }
+  const next = admittedTarget(row, base, extent, propose);
   if ((next - base) * travel <= 0) return;
   return propose(next);
 }

@@ -8,7 +8,8 @@ import { resizeTarget, stepDown, stepOf, stepUp } from '../step.js';
  * New sizes for every pane but `index` that together give up `delta` — take it
  * when positive, absorb it when negative. The panes after the seam go first, so
  * the seam follows the pointer and the panes before it stay put; those reach
- * in only for what the rest cannot give. Each pane moves in proportion to its
+ * in only for what the rest cannot give and when the seam can still move.
+ * Each pane moves in proportion to its
  * rendered `sizes`, none past its own floor or cap, or past where it already was.
  * Empty recipients split the remainder evenly when no nonzero weight can take it.
  */
@@ -18,6 +19,7 @@ export function shareOut(
   index: number,
   delta: number,
   axis: 'x' | 'y',
+  useLeading: boolean,
 ): Map<string, number> {
   const out = new Map<string, number>();
   items.forEach((it, i) => {
@@ -50,7 +52,8 @@ export function shareOut(
   const unlocked = items.flatMap((it, i) => (it.lock?.resize === true ? [] : [i]));
   const after = unlocked.filter((i) => i > index);
   const before = unlocked.filter((i) => i < index);
-  spread(before, spread(after, delta));
+  const remaining = spread(after, delta);
+  if (useLeading) spread(before, remaining);
   return out;
 }
 
@@ -80,13 +83,15 @@ export function extentForTravel(
   const direction = Math.sign(travel);
   const need = Math.abs(travel);
   const reach = (width: number) => direction * (seam(width) - from);
-  const direct = base + travel;
-  if ((limit - direct) * direction >= 0 && reach(direct) === need) return direct;
   const reachable = reach(limit);
   if (reachable <= 1e-7) return base;
-  if (reachable <= need) return limit;
-  // Layout constraints can change as the pane resizes. Bracket the target
-  // between the current extent and the reachable limit.
+  const desired = Math.min(need, reachable);
+  const direct = base + travel;
+  if (need < reachable && (limit - direct) * direction >= 0 && reach(direct) === need) {
+    return direct;
+  }
+  // Choose the first extent that reaches the requested position. If travel
+  // saturates, the far edge of the flat segment would resize without moving.
   let near = base;
   let far = limit;
   let nearTravel = 0;
@@ -94,8 +99,7 @@ export function extentForTravel(
   for (let i = 0; i < 32; i++) {
     const middle = (near + far) / 2;
     const moved = reach(middle);
-    if (moved === need) return middle;
-    if (moved < need) {
+    if (moved < desired) {
       near = middle;
       nearTravel = moved;
     } else {
@@ -104,7 +108,7 @@ export function extentForTravel(
     }
   }
   // Within one sizing segment the seam moves linearly with the extent.
-  return near + ((far - near) * (need - nearTravel)) / (farTravel - nearTravel);
+  return near + ((far - near) * (desired - nearTravel)) / (farTravel - nearTravel);
 }
 
 /** In overlap mode a width step can move the seam by a different distance. */
@@ -126,7 +130,8 @@ export function overlapResizeTarget(
   const lower = resizeTarget(stepDown(target, step), base, min, max, step);
   const upper = resizeTarget(stepUp(target, step), base, min, max, step);
   const aim = seam(base) + travel;
-  return Math.abs(seam(lower) - aim) < Math.abs(seam(upper) - aim) ? lower : upper;
+  const targetStep = Math.abs(seam(lower) - aim) < Math.abs(seam(upper) - aim) ? lower : upper;
+  return Math.abs(seam(targetStep) - aim) > Math.abs(travel) ? base : targetStep;
 }
 
 /** How much a pane grows for its trailing seam to travel `travel` while every

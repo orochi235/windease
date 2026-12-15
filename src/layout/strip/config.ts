@@ -12,8 +12,9 @@ export interface StripConfig {
    * Main-axis size assigned to panes without a preferred size, measured
    * extent, placement size, or share when fill=false. Setting 0 gives these
    * panes no extent beyond their minimum. When unset, the fallback is 0 in
-   * a row sized by preferred hints. In a row with stored sizes, measurements,
-   * or shares, hintless panes divide what remains. Ignored when fill=true.
+   * a row sized by preferred hints or using `overflowMode: 'unplaced'`. In
+   * other rows with stored sizes, measurements, or shares, hintless panes
+   * divide what remains. Ignored when fill=true.
    */
   defaultItemSize?: number;
   /**
@@ -24,9 +25,9 @@ export interface StripConfig {
   /**
    * How a resize affordance distributes its delta.
    *
-   * `'redistribute'` (default) writes only the dragged child; the delta is
-   * absorbed by whichever siblings are unconstrained, spread across all of
-   * them. Right for a fill row.
+   * `'redistribute'` (default) resizes the dragged child and may propose
+   * placement updates for siblings to keep the seam on track. A controlled
+   * placement handler should accept those sibling proposals as well.
    *
    * `'neighbor'` writes the dragged child and the one after it, leaving the
    * rest alone — the seam moves and nothing beyond it does, which is how a

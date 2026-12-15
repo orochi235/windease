@@ -203,6 +203,10 @@ section below.
   drop policy. Focus visibility uses measured pane sizes, and an outer pager
   keeps ownership of page assignment through nested wrappers.
 - Warped desktops preserve the displayed origin of a held floating pane.
+- Strip resize steps follow the rendered seam. Overlap stops at the first
+  extent that uses up its travel, and scroll strips preserve untouched sizes.
+- Rotated content maps pointers and rectangles through the same transform.
+  Reflected SVG targets measure their own box.
 - Flowed pagination builds each page in child order and ends it at the first
   child that does not fit. If the inner strategy sorts items, page boundaries
   can change.
