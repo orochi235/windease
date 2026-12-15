@@ -254,7 +254,7 @@ describe('Store.splitInto', () => {
   });
 
   it.each(['split', 'stack'] as const)(
-    'keeps an unpinned %s replacement after the target’s preceding pin',
+    'keeps the unpinned %s replacement ahead of its trailing sibling',
     (kind) => {
       const { s, z, a: source, b: before, c: pinned } = seeded();
       const target = id('target');
@@ -269,11 +269,79 @@ describe('Store.splitInto', () => {
       if (kind === 'split') s.splitInto(source, target, { id: wrapper, axis: 'x', edge: 'start' });
       else s.stackNodes(source, target, { id: wrapper });
 
-      expect(order(s, z)).toEqual([before, after, pinned, wrapper]);
+      expect(order(s, z)).toEqual([before, wrapper, pinned, after]);
       expect(s.getPinnedIndex(pinned)).toBe(2);
       expect(s.getPinnedIndex(wrapper)).toBeNull();
     },
   );
+
+  it('keeps surviving pins in order when a replacement inherits the last held slot', () => {
+    const { s, z, a: source, b: first, c: free } = seeded();
+    const middle = id('middle');
+    const last = id('last');
+    const onto = id('onto');
+    const wrapper = id('wrapper');
+    for (const pane of [middle, last, onto]) {
+      s.registerNode(createNode({ id: pane, parentId: z }));
+      s.showNode(pane);
+    }
+    for (const [pane, pin] of [
+      [first, 1],
+      [middle, 3],
+      [last, 4],
+      [onto, 5],
+    ] as const)
+      s.setPinned(pane, pin);
+
+    s.stackNodes(source, onto, { id: wrapper });
+
+    expect(order(s, z)).toEqual([free, first, middle, last, wrapper]);
+    expect([first, middle, last, wrapper].map((pane) => s.getPinnedIndex(pane))).toEqual([
+      1, 2, 3, 4,
+    ]);
+  });
+
+  it('keeps the implicitly selected tab when a split replaces its held slot', () => {
+    const { s, z, a: target, b: neighbor, c: source } = seeded();
+    const outside = id('outside');
+    const wrapper = id('wrapper');
+    s.registerNode(createNode({ id: outside, container: { strategyId: 'strip', config: {} } }));
+    s.moveNode(source, outside);
+    s.setStrategy(z, 'stack');
+    s.updateContainerConfig(z, { fallback: 'next' });
+    s.setPinned(target, 0);
+
+    s.splitInto(source, target, { id: wrapper, axis: 'x', edge: 'start' });
+
+    expect(order(s, z)).toEqual([wrapper, neighbor]);
+    expect(s.getPinnedIndex(wrapper)).toBe(0);
+    expect(s.getContainerView(z)?.config).toMatchObject({ activeId: wrapper });
+  });
+
+  it('completes a split without promoting a survivor into a destroyed ancestor', () => {
+    const { s, a: source, b: survivor, c: target, z } = seeded();
+    const root = id('source-root');
+    const group = id('group');
+    const wrapper = id('wrapper');
+    s.registerNode(createNode({ id: root, container: { strategyId: 'strip', config: {} } }));
+    s.registerNode(
+      createNode({
+        id: group,
+        parentId: root,
+        container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+      }),
+    );
+    s.moveNodes([source, survivor], group);
+    s.getNodeTruth(root)?.lifecycle.send('destroy');
+    expect(s.getNodeTruth(root)?.lifecycle.state).toBe('destroyed');
+
+    s.splitInto(source, target, { id: wrapper, axis: 'y', edge: 'start' });
+
+    expect(order(s, wrapper)).toEqual([source, target]);
+    expect(s.getParentTruth(wrapper)?.id).toBe(z);
+    expect(s.getParentTruth(survivor)?.id).toBe(group);
+    expect(order(s, group)).toEqual([survivor]);
+  });
 
   it.each([
     ['shelf', 'split'],
@@ -303,36 +371,51 @@ describe('Store.splitInto', () => {
     }
   });
 
-  it('keeps the preferred parent width that made a strict splitInto fit', () => {
-    const { s, z, a: source, b: target, c: sibling } = seeded();
-    const dock = id('dock');
-    const wrapper = id('wrapper');
-    s.registerNode(createNode({ id: dock, container: { strategyId: 'strip', config: {} } }));
-    s.moveNode(source, dock);
-    s.updateContainerConfig(z, { fill: true });
-    s.setHints(target, { preferredSize: { w: 500, h: 140 } });
-    const registry = new Map([['strip', stripStrategy as never]]);
-    const parent = new ContainerHost(s, z, registry);
-    parent.setViewport({ w: 800, h: 140 });
-    const slot = parent.layout().placements.get(target)!;
-    expect(slot.w).toBe(500);
-    expect(parent.layout().placements.get(sibling)?.w).toBe(300);
-    s.splitInto(source, target, {
-      id: wrapper,
-      axis: 'x',
-      edge: 'start',
-      strict: { size: { w: slot.w, h: slot.h }, minSize: { w: 220, h: 0 } },
-    });
-    const replacement = parent.layout().placements.get(wrapper)!;
-    expect(replacement.w).toBe(500);
-    const inner = new ContainerHost(s, wrapper, registry);
-    inner.setViewport({ w: replacement.w, h: replacement.h });
-    expect(inner.layout().overflow?.w ?? 0).toBe(0);
-    expect(inner.layout().placements.get(source)!.w).toBeGreaterThanOrEqual(220);
-    expect(inner.layout().placements.get(target)!.w).toBeGreaterThanOrEqual(220);
-    inner.destroy();
-    parent.destroy();
-  });
+  it.each([false, true])(
+    'keeps the width that made a strict splitInto fit (measured: %s)',
+    (measured) => {
+      const { s, z, a: source, b: target, c: sibling } = seeded();
+      const dock = id('dock');
+      const wrapper = id('wrapper');
+      s.registerNode(createNode({ id: dock, container: { strategyId: 'strip', config: {} } }));
+      s.moveNode(source, dock);
+      s.updateContainerConfig(z, { fill: !measured });
+      const natural = { w: 500, h: 140 };
+      if (measured) {
+        s.setHints(target, { sizing: { w: 'content' } });
+        s.setHints(sibling, { preferredSize: { w: 300, h: 140 } });
+      } else {
+        s.setHints(target, { preferredSize: natural });
+      }
+      const registry = new Map([['strip', stripStrategy as never]]);
+      const parent = new ContainerHost(s, z, registry);
+      parent.setViewport({ w: 800, h: 140 });
+      if (measured) parent.setNaturalSize(target, natural);
+      const slot = parent.layout().placements.get(target)!;
+      expect(slot.w).toBe(500);
+      expect(parent.layout().placements.get(sibling)?.w).toBe(300);
+      s.splitInto(source, target, {
+        id: wrapper,
+        axis: 'x',
+        edge: 'start',
+        strict: {
+          size: { w: slot.w, h: slot.h },
+          minSize: { w: 220, h: 0 },
+          ...(measured ? { naturalSizes: new Map([[target, natural]]) } : {}),
+        },
+      });
+      expect(s.getNodeTruth(wrapper)?.hints?.preferredSize?.w).toBe(500);
+      const replacement = parent.layout().placements.get(wrapper)!;
+      expect(replacement.w).toBe(500);
+      const inner = new ContainerHost(s, wrapper, registry);
+      inner.setViewport({ w: replacement.w, h: replacement.h });
+      expect(inner.layout().overflow?.w ?? 0).toBe(0);
+      expect(inner.layout().placements.get(source)!.w).toBeGreaterThanOrEqual(220);
+      expect(inner.layout().placements.get(target)!.w).toBeGreaterThanOrEqual(220);
+      inner.destroy();
+      parent.destroy();
+    },
+  );
 
   it('clears old sizing before arrival listeners size the new split', () => {
     const { s, a, b } = seeded();

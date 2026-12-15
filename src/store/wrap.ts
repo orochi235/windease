@@ -8,7 +8,7 @@ import {
   InvariantViolationError,
 } from '../errors.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
-import { placeRespectingPins } from '../pinning.js';
+import { placeReplacementInSlot } from '../pinning.js';
 import { applyStrictFloor, assertSplitIntoFits } from '../split.js';
 import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
@@ -23,6 +23,7 @@ import {
   runStructuralChange,
   type StoreCore,
 } from './core.js';
+import { effectiveStackActive } from './fallback.js';
 import { registerVisibleWrapper } from './lifecycle.js';
 import { assertMoveUnlocked } from './move/move-node.js';
 import { emitOrderChanges, stageChildOrder } from './move/order.js';
@@ -384,7 +385,7 @@ export function splitInto(
           throw new DuplicateNodeError(sourceWrapper.id);
         }
         const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, true);
-        const hints = replacementSizingHints(live.onto);
+        const hints = replacementSizingHints(live.onto, opts.strict);
         if (floating.recordKey) delete placement[floating.recordKey];
         const activateWrapper = registerVisibleWrapper(
           c,
@@ -533,8 +534,14 @@ function transferWrappedSelection(
   ) {
     patch.zoom = wrapperId;
   }
-  if (strategy === STACK_STRATEGY_ID && configKey(live.config, 'activeId') === ontoId) {
-    patch.activeId = wrapperId;
+  if (strategy === STACK_STRATEGY_ID) {
+    const priorTabs = live.childOrder.filter((id) => id !== wrapperId);
+    const active = effectiveStackActive(
+      live.config,
+      priorTabs,
+      (id) => store.getNodeTruth(id)?.lifecycle.state === 'visible',
+    );
+    if (active === ontoId) patch.activeId = wrapperId;
   }
   if (Object.keys(patch).length) store.updateContainerConfig(parent.id, patch, { force: true });
 }
@@ -626,22 +633,11 @@ export function restoreWrappedSlot(
   const parent = c.nodes.get(parentId)?.container;
   if (!parent || c.nodes.get(wrapperId)?.membership?.parentId !== parentId) return;
   const { childOrder, allowsPinning } = parent;
-  const pin =
-    allowsPinning && inheritedPin !== null ? Math.min(inheritedPin, childOrder.length - 1) : null;
-  const stillThere = new Set(childOrder);
-  const slot = originalOrder
+  const pin = allowsPinning ? inheritedPin : null;
+  const predecessors = originalOrder
     .slice(0, at)
-    .filter(
-      (id) =>
-        stillThere.has(id) || (promoted?.group.id === id && stillThere.has(promoted.survivor.id)),
-    ).length;
-  // The replacement takes the original held slot even when an intermediate
-  // removal already clamped a different pin into it.
-  const held = (id: NodeId) => {
-    const index = c.pinnedIndexOf(id);
-    return index === pin ? null : index;
-  };
-  const order = placeRespectingPins(childOrder, wrapperId, pin ?? slot, held);
+    .map((id) => (promoted?.group.id === id ? promoted.survivor.id : id));
+  const order = placeReplacementInSlot(childOrder, wrapperId, predecessors, pin, c.pinnedIndexOf);
   const changed = order.some((id, index) => id !== childOrder[index]);
   const reportPending = changed ? stageChildOrder(c, parentId, order) : undefined;
   clampPins(c, parentId, false, { id: wrapperId, pinned: pin !== null });

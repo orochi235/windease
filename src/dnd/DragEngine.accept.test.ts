@@ -1149,7 +1149,7 @@ describe('DragEngine — wrap drops', () => {
       store.registerNode(createNode({ id: asNodeId(name), parentId: destination }));
       store.showNode(asNodeId(name));
     }
-    const expected = ['other', 'a', 'b', 'b:wrap', 'b:wrap:', 'b:wrap::'];
+    const expected = ['b', 'a', 'other', 'b:wrap', 'b:wrap:', 'b:wrap::'];
     const proposals: string[][] = [];
     const engine = engineWith(store, {
       getDropIntent: () => ({ kind: 'split', ontoId: 'b', axis: 'y', edge: 'start' }),

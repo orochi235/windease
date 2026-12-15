@@ -109,6 +109,50 @@ export function preservePinsAfterRemoval(order: NodeId[], pinnedIndexOf: PinnedI
   return placeRunRespectingPins(order, [], 0, (id) => positions.get(id) ?? null);
 }
 
+/** Place a replacement without changing the order of held or unpinned siblings. */
+export function placeReplacementInSlot(
+  order: readonly NodeId[],
+  replacement: NodeId,
+  predecessors: readonly NodeId[],
+  inheritedPin: number | null,
+  pinnedIndexOf: PinnedIndexOf,
+): NodeId[] {
+  const pinned = new Map<NodeId, number>();
+  for (const id of order) {
+    if (id === replacement) continue;
+    const index = pinnedIndexOf(id);
+    if (index !== null) pinned.set(id, index);
+  }
+  if (inheritedPin === null) {
+    const residents = new Set(order);
+    const held = new Set(pinned.values());
+    const free = order.map((_, index) => index).filter((index) => !held.has(index));
+    const rank = predecessors.filter((id) => residents.has(id) && !pinned.has(id)).length;
+    return placeRespectingPins(
+      order,
+      replacement,
+      free[rank] ?? order.length - 1,
+      (id) => pinned.get(id) ?? null,
+    );
+  }
+
+  // Reserve the inherited slot first. Fit incumbent pins into the remaining
+  // indices in their existing order, shifting a collision with its neighbors.
+  const slot = Math.min(inheritedPin, order.length - 1);
+  const free = order.map((_, index) => index).filter((index) => index !== slot);
+  let previous = -1;
+  let offset = 0;
+  for (const [id, index] of pinned) {
+    const desired = index < slot ? index : index - 1;
+    const at = Math.min(Math.max(desired, previous + 1), free.length - pinned.size + offset);
+    pinned.set(id, free[at]!);
+    previous = at;
+    offset++;
+  }
+  pinned.set(replacement, slot);
+  return placeRunRespectingPins(order, [], 0, (id) => pinned.get(id) ?? null);
+}
+
 /** Project the two removals and final slot restoration of a new wrapper.
  * The returned order identifies the wrapper by its original target's ID. */
 export function projectWrappedOrder(
@@ -146,11 +190,6 @@ export function projectWrappedOrder(
     remove(new Set([onto]));
     remove(departing);
   }
-  const held = wrapperPin === null ? null : Math.min(wrapperPin, order.length - 1);
-  const remaining = new Set(order);
-  const slot = original.slice(0, orderAt).filter((id) => remaining.has(id)).length;
-  order = placeRespectingPins(order, wrapper, held ?? slot, (id) =>
-    pinOf(id) === held ? null : pinOf(id),
-  );
+  order = placeReplacementInSlot(order, wrapper, original.slice(0, orderAt), wrapperPin, pinOf);
   return order.map((id) => (id === wrapper ? onto : id));
 }
