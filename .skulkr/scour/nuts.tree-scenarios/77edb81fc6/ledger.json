@@ -1,0 +1,1102 @@
+{
+ "area": "nuts.tree-scenarios",
+ "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+ "files": [
+  "src/nuts/tree-scenarios/index.ts",
+  "src/nuts/tree-scenarios/layout-tree.ts",
+  "src/nuts/tree-scenarios/presets/dockview.ts",
+  "src/nuts/tree-scenarios/presets/emacs.ts",
+  "src/nuts/tree-scenarios/presets/golden-layout.ts",
+  "src/nuts/tree-scenarios/presets/i3.ts",
+  "src/nuts/tree-scenarios/presets/ids.ts",
+  "src/nuts/tree-scenarios/presets/index.ts",
+  "src/nuts/tree-scenarios/presets/trading-desk.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.3892487,
+   "minutes": 2.553183333333333,
+   "at": "2026-12-15T06:41:38.173Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 20
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.3416514,
+   "minutes": 2.0686,
+   "at": "2026-12-15T06:43:42.483Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.3581691,
+   "minutes": 2.414716666666667,
+   "at": "2026-12-15T06:46:07.686Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 15
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.3583113,
+   "minutes": 2.0924,
+   "at": "2026-12-15T06:48:13.401Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 19
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.33163319999999996,
+   "minutes": 1.9652666666666667,
+   "at": "2026-12-15T06:50:11.483Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Generated suffixes can duplicate an existing node ID",
+   "where": "src/nuts/tree-scenarios.ts:104 (idMint)",
+   "severity": "medium",
+   "scenario": "Import an i3 split with windows titled Terminal, Terminal, and Terminal 2. The second and third windows both get `terminal-2`, so one metadata entry overwrites the other and `presetToStore` throws. Each window should get a globally unique ID.",
+   "size": "function",
+   "cause": "suffix counters are tracked per base without reserving emitted IDs",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D1",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1,
+   "fix": [
+    "src/nuts/tree-scenarios/presets/ids.ts"
+   ]
+  },
+  {
+   "id": "D2",
+   "claim": "layoutTree initializes strategies with children that cannot participate in layout",
+   "where": "src/nuts/tree-scenarios.ts:72 (layoutTree)",
+   "severity": "medium",
+   "scenario": "Register two children and show only the second. A custom strategy whose `initialState` selects the first item receives the mounted first child, then `layout` receives only the visible second child. The container host initializes with the visible second child and can place it. Both paths should initialize from the visible children.",
+   "size": "function",
+   "cause": "initialization excludes hidden children but includes mounted children",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     4,
+     5
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D2",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1,
+   "fix": [
+    "src/nuts/tree-scenarios/layout-tree.ts"
+   ]
+  },
+  {
+   "id": "D3",
+   "claim": "i3 shares disappear when the parent uses the default layout",
+   "where": "src/nuts/tree-scenarios.ts:148 (fromI3Layout)",
+   "severity": "medium",
+   "scenario": "Import a node with omitted `layout` and children with `percent: 0.25` and `percent: 0.75`. The importer makes a horizontal strip but drops both shares, producing equal widths. The shares should apply on the default horizontal axis.",
+   "size": "function",
+   "cause": "share translation and strategy selection resolve the parent's default differently",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D3",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1,
+   "fix": [
+    "src/nuts/tree-scenarios/presets/i3.ts"
+   ]
+  },
+  {
+   "id": "D4",
+   "claim": "layoutTree lays out descendants of a hidden root",
+   "where": "src/nuts/tree-scenarios.ts:67 (layoutTree)",
+   "severity": "medium",
+   "scenario": "Build the i3 preset, hide its root with `store.hideNode`, then call `layoutTree` for that root. The function still reports passes and rects for the visible children under it. The renderer suppresses the entire hidden subtree, so the corresponding headless tree should have no passes or rects.",
+   "size": "line",
+   "cause": "the traversal never checks the visited container's lifecycle",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     4,
+     5
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D4",
+    "sightings": [
+     1,
+     2
+    ]
+   },
+   "firstOccasion": 1,
+   "fix": [
+    "src/nuts/tree-scenarios/layout-tree.ts"
+   ]
+  },
+  {
+   "id": "D5",
+   "claim": "Golden Layout's per-item minimum size is discarded",
+   "where": "src/nuts/tree-scenarios.ts:350 (fromGoldenLayout)",
+   "severity": "medium",
+   "scenario": "Import a Golden Layout row with an editor component carrying `minSize: '200px'`. Shrink its slot with the strip seam. The importer never reads `minSize`, so the slot can shrink below 200 px. The minimum should apply to the item that the row actually resizes.",
+   "size": "design",
+   "cause": "accepted item minimum is never translated to the split axis",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D5",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1,
+   "fix": [
+    "src/nuts/tree-scenarios/presets/golden-layout.ts"
+   ]
+  },
+  {
+   "id": "D6",
+   "claim": "Golden Layout's configured default minima do not constrain split slots",
+   "where": "src/nuts/tree-scenarios.ts:351 (fromGoldenLayout)",
+   "severity": "medium",
+   "scenario": "In `GOLDEN_IDE_CONFIG`, drag a root seam to shrink a column under the configured 80 px minimum, or shrink a stack in a column below the configured 60 px body minimum. The translator puts those floors on the tab leaves only. The strip reads the immediate child's hints, and the stack assigns its whole body without reading the tab's minimum.",
+   "size": "design",
+   "cause": "floor hints live below the containers whose sizes the strips control",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3,
+     4,
+     5
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D6",
+    "sightings": [
+     1,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D7",
+   "claim": "A single-component Golden Layout import has no layout root",
+   "where": "src/nuts/tree-scenarios.ts:364 (fromGoldenLayout)",
+   "severity": "medium",
+   "scenario": "Import `{ root: { type: 'component', title: 'Editor' } }` and pass it to `presetScenario` with its default container or render it through the exotic-tree preset host. The returned root is a panel with no strategy, so scenario creation throws and the host has no children to render. The single editor should occupy the imported layout.",
+   "size": "function",
+   "cause": "root component bypasses the one-tab wrapper",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D7",
+    "sightings": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Golden Layout and Dockview edge drops create stacks whose tabs cannot be dragged out in the preset host",
+   "where": "src/nuts/tree-scenarios.ts:405 (fromGoldenLayout), src/nuts/tree-scenarios.ts:627 (fromDockview)",
+   "severity": "medium",
+   "scenario": "Drag a pane by its title onto a stack edge in either preset. The split creates a stack using `drop.wrap.config`. Try to drag its new tab again by the same title handle. The existing stacks got `reorder: 'handle'` through `withReorder`, but the wrap config never did, and the host binds no independent drag source on the tab strip. The dynamically created stack should support the same drag gesture as the existing ones.",
+   "fix": [
+    "src/nuts/preset.ts"
+   ],
+   "size": "function",
+   "cause": "reorder configuration is applied to declared containers only",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D8",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Dockview panel IDs can collide with generated container IDs",
+   "where": "src/nuts/tree-scenarios.ts:599 (fromDockview)",
+   "severity": "medium",
+   "scenario": "Import a panel with ID `group-1` in a saved group with ID `1`. Dockview stores those in separate namespaces. Both translate to node ID `group-1`, so `presetToStore` throws on the duplicate. The panel and container should each get a distinct node ID and the active view should still point to the translated panel.",
+   "size": "function",
+   "cause": "raw panel IDs and synthetic group and branch IDs share a namespace",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D9",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1,
+   "fix": [
+    "src/nuts/tree-scenarios/presets/dockview.ts",
+    "src/nuts/tree-scenarios/presets/ids.ts"
+   ]
+  },
+  {
+   "id": "D10",
+   "claim": "Dockview's saved active group is discarded on import",
+   "where": "src/nuts/tree-scenarios.ts:638 (fromDockview)",
+   "severity": "medium",
+   "scenario": "Load `DOCKVIEW_LAYOUT`, whose saved active group is `2` and whose active view in that group is `util.ts`. The imported store restores which tab each stack shows but leaves `focusedId` unset. Changing the serialized active group alone yields the same preset, so consumers cannot restore which group's selected panel has focus.",
+   "fix": [
+    "src/nuts/preset.ts",
+    "src/nuts/tree-scenarios/presets/dockview.ts"
+   ],
+   "size": "design",
+   "cause": "preset carries selected tabs but has no translated initial focus",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     4,
+     5
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D10",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D11",
+   "claim": "Distinct Emacs windows can receive the same ID",
+   "where": "src/nuts/tree-scenarios.ts:767 (emacsFrame)",
+   "severity": "medium",
+   "scenario": "Show the same buffer in two side windows or use two different buffers named `*Help*` and `Help`. Both windows receive ID `help`, their metadata is overwritten, and `presetToStore` throws. The same failure occurs when a generated ID, such as `frame-middle`, matches a supplied main-tree ID. Every window and container should have its own store ID.",
+   "size": "function",
+   "cause": "buffer slugs and structural IDs are used without collision checks",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D11",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1,
+   "fix": [
+    "src/nuts/tree-scenarios/presets/emacs.ts",
+    "src/nuts/tree-scenarios/presets/ids.ts"
+   ]
+  },
+  {
+   "id": "D12",
+   "claim": "An Emacs side's configured width can disappear when an earlier slot is added",
+   "where": "src/nuts/tree-scenarios.ts:764 (emacsFrame)",
+   "severity": "medium",
+   "scenario": "Start with a left window at slot 0 and `fraction: 0.3`. Add another left window at slot -1 with no fraction. The whole left side changes from 30% to 20% because only the first sorted slot is consulted. The explicit width should still determine the side's extent, or its scope should be represented on the side itself.",
+   "size": "design",
+   "cause": "a side-wide extent is stored on whichever window sorts first",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D12",
+    "sightings": [
+     1,
+     2
+    ]
+   },
+   "firstOccasion": 1,
+   "fix": [
+    "src/nuts/tree-scenarios/presets/emacs.ts"
+   ]
+  },
+  {
+   "id": "D13",
+   "claim": "The trading desk fails to restore several saved docked sizes at its original resolution",
+   "where": "src/nuts/tree-scenarios.ts:933 (TRADING_DESK_PRESET), src/nuts/tree-scenarios.ts:950 (TRADING_DESK_PRESET), src/nuts/tree-scenarios.ts:970 (TRADING_DESK_PRESET)",
+   "severity": "medium",
+   "scenario": "Lay out `TRADING_DESK_PRESET` at 3840×2160. Time & sales asks for 1200 of 2144 usable vertical pixels, but the other two panes are unsized and the strip assigns them the same mean share, giving all three about 715 px. The 1440 px chart area and the 420 px ladders lose their saved proportions for the same reason. These rows should restore the saved shares at the original extent and scale from there.",
+   "size": "function",
+   "cause": "omitted remainder shares trigger the strip's mean-share fallback",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4,
+     5
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D13",
+    "sightings": [
+     1,
+     2
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D14",
+   "claim": "Deleting the last Emacs side window leaves its frame space reserved",
+   "where": "src/nuts/tree-scenarios.ts:768 (emacsFrame)",
+   "severity": "medium",
+   "scenario": "Start with one left side window and an ordinary main area, then unregister the side window. The empty side strip remains a visible child with its 20% width share, leaving a blank column. The main area should recover the space when the side has no windows.",
+   "size": "line",
+   "cause": "generated side containers do not prune when emptied",
+   "confidence": "sure",
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D14",
+    "sightings": [
+     1
+    ]
+   },
+   "firstOccasion": 2,
+   "fix": [
+    "src/nuts/tree-scenarios/presets/emacs.ts"
+   ]
+  },
+  {
+   "id": "D15",
+   "claim": "Empty Dockview groups keep their saved slot after the last tab moves out",
+   "where": "src/nuts/tree-scenarios.ts:603 (fromDockview), src/nuts/tree-scenarios.ts:627 (fromDockview)",
+   "severity": "medium",
+   "scenario": "Move Explorer, the only tab in `group-1`, into the editor group. The empty group stays in the root strip and still reserves 280 px at the saved viewport. A normal Dockview tab move removes the emptied group and lets the remaining groups fill the grid. Stacks created by edge drops have the same missing cleanup.",
+   "size": "function",
+   "cause": "neither imported nor drop-created groups opt into empty-group pruning",
+   "confidence": "sure",
+   "sightings": [
+    2,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     5
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D15",
+    "sightings": [
+     1
+    ]
+   },
+   "firstOccasion": 2,
+   "fix": [
+    "src/nuts/tree-scenarios/presets/dockview.ts"
+   ]
+  },
+  {
+   "id": "D16",
+   "claim": "A Golden Layout percentage loses its saved size beside a flex item",
+   "where": "src/nuts/tree-scenarios.ts:319 (goldenShare), src/nuts/tree-scenarios.ts:408 (fromGoldenLayout)",
+   "severity": "medium",
+   "scenario": "Import a row with `size: '70%'` on the editor and `size: '1fr'` on its sibling. The flex item should take the remaining 30%. Instead it is left unsized, and the strip gives it the editor's mean share before normalizing both panes to 50%.",
+   "size": "function",
+   "cause": "flex sizing is delegated to strip's unsized-item fallback",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D16",
+    "sightings": [
+     1
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D17",
+   "claim": "Dockview loses the title of a panel whose ID is __proto__",
+   "where": "src/nuts/tree-scenarios.ts:584 (fromDockview)",
+   "severity": "low",
+   "scenario": "Import a JSON-parsed Dockview save with a panel named `__proto__` and title `Prototype inspector`. The translated panel keeps the ID, but assignment to `nodes[v]` changes the metadata object's prototype. The preset loader checks for an own property and renders the ID in place of the title.",
+   "size": "line",
+   "cause": "raw imported IDs are assigned into an ordinary object",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D17",
+    "sightings": [
+     1,
+     2
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D18",
+   "claim": "layoutTree treats inherited object properties as registered strategies",
+   "where": "src/nuts/tree-scenarios.ts:70 (layoutTree)",
+   "severity": "low",
+   "scenario": "A container with strategyId \"constructor\" and no matching strategy registration gets Object.prototype.constructor from the default registry. The missing-strategy guard passes and the adapter throws because the value has no layout method. The helper should report the same missing registration error as for any other unregistered strategy ID.",
+   "size": "line",
+   "cause": "registry lookup accepts inherited properties",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     4
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D18",
+    "sightings": [
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1,
+   "fix": [
+    "src/nuts/tree-scenarios/layout-tree.ts"
+   ]
+  },
+  {
+   "id": "D19",
+   "claim": "Golden Layout flex weights are discarded on import",
+   "where": "src/nuts/tree-scenarios.ts:319 (goldenShare)",
+   "severity": "medium",
+   "scenario": "A Golden Layout row with two components sized \"1fr\" and \"2fr\" translates both to unconstrained strip children. They split the width evenly instead of dividing it one-third and two-thirds. A row sized \"75%\" and \"1fr\" also splits evenly because the strip's mean-share rule kicks in for the flex child.",
+   "size": "function",
+   "cause": "percentage-only conversion leaves flex children to the strip's default share rule",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3,
+     4,
+     5
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D19",
+    "sightings": [
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D20",
+   "claim": "A turned container lays out its descendants at the size of its reserved footprint",
+   "where": "src/nuts/tree-scenarios.ts:90 (layoutTree)",
+   "severity": "medium",
+   "scenario": "Give a container child a 90-degree turn in a strip that honors it. For a child drawn at 120 by 60, its reserved box is 60 by 120. layoutTree recurses with the reserved dimensions, so a nested grid gets the wrong viewport. React's Container mounts the child at the dimensions in rect.turn.",
+   "size": "function",
+   "cause": "recursion discards turn geometry and uses the outer placement as the child's viewport",
+   "confidence": "sure",
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D20",
+    "sightings": [
+     2
+    ]
+   },
+   "firstOccasion": 3
+  },
+  {
+   "id": "D21",
+   "claim": "Emacs side fractions change even when they fit in the frame",
+   "where": "src/nuts/tree-scenarios.ts:791 (emacsFrame)",
+   "severity": "medium",
+   "scenario": "Request left and right sides each at 0.4 of the frame width, leaving 0.2 for the editor. The middle strip has two explicit 0.4 shares and one unspecified child. It assigns the editor the mean share and normalizes all three to one-third, changing both requested side widths. The same occurs with top and bottom fractions at line 805.",
+   "size": "function",
+   "cause": "unspecified editor share invokes the strip's mean-share fallback instead of preserving the remainder",
+   "confidence": "sure",
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "carried": {
+    "area": "nuts.trees",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D21",
+    "sightings": [
+     2
+    ]
+   },
+   "firstOccasion": 5
+  },
+  {
+   "id": "D22",
+   "claim": "Tree layout strips sizing and placement data from the items it passes to strategy initialization",
+   "where": "src/nuts/tree-scenarios/layout-tree.ts:65 (layoutTree)",
+   "severity": "medium",
+   "scenario": "Register floatingStrategy with a stateful inner strategy that seeds a slot per tiled item. A child with placement.floating set to true is counted as tiled at initialization and omitted from the tiled layout pass. The saved slots should be seeded from the same tiled children that the inner strategy will lay out.",
+   "size": "function",
+   "cause": "ID-only layout item projection",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "src/nuts/tree-scenarios/layout-tree.ts"
+   ]
+  },
+  {
+   "id": "D23",
+   "claim": "Tree layout runs a layout strategy for containers that use native flow and should not get one",
+   "where": "src/nuts/tree-scenarios/layout-tree.ts:59 (layoutTree)",
+   "severity": "medium",
+   "scenario": "Set hints.render to flow on a strip container. ContainerHost skips its strategy because the host owns native flow, but layoutTree synthesizes placements and gutters for it and recursively uses those synthetic extents. It should skip the strategy pass for a flow container.",
+   "size": "line",
+   "cause": "tree layout omits the flow-mode check",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Emacs side windows lose their requested frame fractions when both sides are wide",
+   "where": "src/nuts/tree-scenarios/presets/emacs.ts:69 (emacsFrame)",
+   "severity": "medium",
+   "scenario": "Request left and right sides each at fraction 0.4 with an unshared main window. Strip assigns the middle the mean share 0.4 because 0.2 is below the mean, then normalizes all three to thirds. The sides should each take 40% of the frame and the main should take 20%.",
+   "size": "function",
+   "cause": "main is left unshared instead of reserving the complementary fraction",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "i3 floating containers are accepted on import and laid out as tiled panes",
+   "where": "src/nuts/tree-scenarios/presets/i3.ts:42 (fromI3Layout)",
+   "severity": "medium",
+   "scenario": "Pass a floating_con with a child window alongside a tiled editor in the supplied workspace nodes. The converter ignores the floating type and puts its subtree in a horizontal strip, taking space from the editor. If the converter supports only tiled layouts, its input should reject floating containers.",
+   "size": "design",
+   "cause": "floating node type is accepted but never read",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Tree layout can pair the old strategy with the new strategy's options when the strategy changes",
+   "where": "src/nuts/tree-scenarios/layout-tree.ts:57 (layoutTree)",
+   "severity": "medium",
+   "scenario": "During a throttled publication, change a container from strip to grid and set the grid's columns. While its published record is still the strip, layoutTree selects strip and its old state, then runStrategyForContainer passes in the grid options from truth. ContainerHost selects the strategy, state, and options from truth together.",
+   "size": "function",
+   "cause": "strategy selection and layout options read different versions of the parent",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "An i3 workspace with no children is imported as a panel instead of a container",
+   "where": "src/nuts/tree-scenarios/presets/i3.ts:44 (fromI3Layout)",
+   "severity": "medium",
+   "scenario": "Import `{ type: 'workspace', layout: 'splith', nodes: [] }`. The empty workspace becomes a focusable leaf with no layout strategy, so `layoutTree` cannot lay it out and a host cannot add a window under it. It should remain an empty horizontal container.",
+   "fix": [
+    "src/nuts/tree-scenarios/presets/i3.ts"
+   ],
+   "size": "function",
+   "cause": "node classification uses child count alone",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Dockview split sizes lose their saved proportions when a sibling omits its size",
+   "where": "src/nuts/tree-scenarios/presets/dockview.ts:54 (fromDockview)",
+   "severity": "medium",
+   "scenario": "Translate a horizontal 1,000px branch with child sizes 200, 300, and omitted → the first two get shares 0.4 and 0.6 and strip renormalizes when it allocates the unsized child. The sized children lose their 20% and 30% proportions.",
+   "size": "function",
+   "cause": "known sizes are normalized as if they cover the entire branch",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A native Golden Layout v1 config, which has no root field, cannot be walked on import",
+   "where": "src/nuts/tree-scenarios/presets/golden-layout.ts:123 (fromGoldenLayout)",
+   "severity": "medium",
+   "scenario": "Pass a saved 1.x config with a top-level content array containing a row with width-sized panes → the input is rejected by GoldenConfig, or walk receives undefined if the JSON was parsed without a type check. The v1 fixture uses a root wrapper while advertising the saved v1 shape.",
+   "size": "design",
+   "cause": "legacy item dimensions are accepted through a v2-only config envelope",
+   "confidence": "likely",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Emacs import creates two side windows for a single slot",
+   "where": "src/nuts/tree-scenarios/presets/emacs.ts:56 (emacsFrame)",
+   "severity": "low",
+   "scenario": "Give two buffers on the same edge slot 0 → the preset creates two independently pinned windows at indices 0 and 1, both reporting windowSlot 0. Displaying a second buffer in the same Emacs side and slot reuses the first window.",
+   "size": "function",
+   "cause": "slot numbers are used only for sorting and never for slot identity",
+   "confidence": "likely",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Emacs wrapper container IDs can reuse IDs already present in the main window tree",
+   "where": "src/nuts/tree-scenarios/presets/emacs.ts:68 (emacsFrame)",
+   "severity": "medium",
+   "scenario": "Pass a main strip with ID frame, a natural name for a standalone layout. emacsFrame nests it inside its own frame and presetToStore throws on the duplicate instead of building the wrapper.",
+   "size": "function",
+   "cause": "generated wrapper IDs are not reserved against the supplied subtree",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Golden Layout import accepts a stack with nested non-component content and silently erases its descendants",
+   "where": "src/nuts/tree-scenarios/presets/golden-layout.ts:87 (fromGoldenLayout)",
+   "severity": "low",
+   "scenario": "Pass a GoldenItem stack whose content includes a row with two components. The public type accepts the tree, but children.map(leaf) converts the whole row to one generic panel and discards the components. If only component tabs are supported, the stack's content type should express that.",
+   "size": "design",
+   "cause": "the recursive item type allows structures the stack translator cannot represent",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "carried": {
+  "area": "nuts.trees",
+  "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.30125640000000004,
+    "minutes": 2.4911333333333334,
+    "at": "2026-12-14T03:22:11.602Z",
+    "findings": 17
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.40432560000000006,
+    "minutes": 1.9136833333333332,
+    "at": "2026-12-14T03:24:06.593Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 15
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.3810276,
+    "minutes": 1.6973166666666668,
+    "at": "2026-12-14T03:25:48.590Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 11
+   }
+  ],
+  "after": 0,
+  "lines": 1051
+ },
+ "lines": 1081,
+ "spotFixes": [
+  {
+   "id": "D1",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "77edb81fc61138432414a376b43f93d82123aabf",
+   "to": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
+   "changed": true
+  },
+  {
+   "id": "D3",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
+   "to": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
+   "changed": false
+  },
+  {
+   "id": "D9",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
+   "to": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
+   "changed": false
+  },
+  {
+   "id": "D11",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
+   "to": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
+   "changed": false
+  },
+  {
+   "id": "D12",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
+   "to": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
+   "changed": false
+  }
+ ],
+ "reviewAt": "eaf6dd725e1fd7f63079844cb0a1a365f564423b"
+}
