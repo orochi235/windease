@@ -38,7 +38,13 @@ function mount(
     <Provider store={store}>
       {channels || layout ? (
         <LayoutScope
-          value={{ placements: new Map(), unplaced: [], settleMs: 0, channels, ...layout }}
+          value={{
+            placements: new Map(),
+            unplaced: [],
+            settleMs: 0,
+            ...(channels ? { channels } : {}),
+            ...layout,
+          }}
         >
           <Probe />
         </LayoutScope>
