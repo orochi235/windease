@@ -20,6 +20,7 @@ function win10Start(groupCols: 6 | 8): Halves {
       cols: groupCols,
       gap: WIN10_TILE_GAP,
       cell: { h: WIN10_TILE_HEIGHT },
+      overflowMode: 'scroll',
       resizable: true,
       reorder: true,
     },

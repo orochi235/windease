@@ -35,6 +35,24 @@ function seeded(): Store {
 
 describe('Store — moveNodes', () => {
   it.each(['single', 'batch'] as const)(
+    'repairs source pins before observers of a %s move can reorder the source',
+    (mode) => {
+      const s = seeded();
+      const source = id('src');
+      s.setPinned(id('c'), 2);
+      s.setPinned(id('d'), 3);
+      s.events.on('node.moved', () => s.reorderInParent(id('b'), 2));
+
+      if (mode === 'single') s.moveNode(id('a'), id('dst'));
+      else s.moveNodes([id('a')], id('dst'));
+
+      expect(order(s, source)).toEqual(['b', 'c', 'd']);
+      expect(s.getPinnedIndex(id('c'))).toBe(1);
+      expect(s.getPinnedIndex(id('d'))).toBe(2);
+    },
+  );
+
+  it.each(['single', 'batch'] as const)(
     'emits idle to the transit machine only after a %s move arrives',
     (mode) => {
       const store = new Store();

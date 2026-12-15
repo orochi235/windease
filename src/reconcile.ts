@@ -79,7 +79,7 @@ export function reconcilePinned(store: Store, id: NodeId, pinned: number | boole
  *  does not name is left alone, which is what keeps the `size` a workspace seam
  *  wrote. A declared `size` is re-asserted on every render and reverts a drag. */
 export function reconcileHints(store: Store, id: NodeId, hints: NodeHints): void {
-  store.setHints(id, hints as Record<string, unknown>);
+  store.setHints(id, hints);
 }
 
 /**

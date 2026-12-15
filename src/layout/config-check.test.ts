@@ -39,6 +39,21 @@ describe('checkStrategyConfig', () => {
     ]);
   });
 
+  it('checks shared flat options against both desktop and column', () => {
+    const strategy = desktopStrategy(columnStrategy);
+    const check = (config: unknown) =>
+      checkStrategyConfig(strategy.name, config, strategy.configSpec!, strategy.configConflicts);
+
+    expect(check({ overflowMode: 'clip' })).toEqual([
+      `column: config 'overflowMode' is "clip", expected 'scroll' | 'unplaced'`,
+    ]);
+    expect(check({ overflowMode: 'unplaced' })).toEqual([
+      `desktop(column): config 'overflowMode' is "unplaced", expected 'clip' | 'scroll'`,
+    ]);
+    expect(check({ overflowMode: 'scroll' })).toEqual([]);
+    expect(check({ overflowMode: 'clip', inner: { overflowMode: 'unplaced' } })).toEqual([]);
+  });
+
   it('reports ignored flat keys when an inner wrapper also declares inner', () => {
     const strategy = floatingStrategy(pageStrategy(gridStrategy));
     expect(
@@ -76,6 +91,7 @@ describe('checkStrategyConfig', () => {
     const strategy = compositeSpec(
       {},
       {
+        name: 'test-inner',
         configSpec: { cols: 'number', columnWidth: 'number' },
         configConflicts: [{ kind: 'exclusive', keys: ['cols', 'columnWidth'] }],
       },
@@ -94,6 +110,7 @@ describe('checkStrategyConfig', () => {
     const strategy = compositeSpec(
       {},
       {
+        name: 'test-inner',
         configSpec: { cols: 'number', columnWidth: 'number' },
         configConflicts: [{ kind: 'exclusive', keys: ['cols', 'columnWidth'] }],
       },

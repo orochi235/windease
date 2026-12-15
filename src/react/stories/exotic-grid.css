@@ -67,6 +67,10 @@
   min-height: 0;
 }
 
+.xg-group__body--scroll {
+  overflow: auto;
+}
+
 .xg-tile {
   box-sizing: border-box;
   width: 100%;

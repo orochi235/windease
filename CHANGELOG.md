@@ -10,6 +10,9 @@ section below.
 
 ### Breaking changes
 
+- `Store.setHints` accepts a typed `NodeHintsPatch`. Pass a `NodeHints` object
+  directly, or set an individual hint to `undefined` to remove it.
+
 - Store tree lookups (`getRoot`, `getAncestors`, `getParent`, and `getChildren`)
   read the published tree. Use the corresponding `*Truth` methods when a
   mutation needs topology that may still be pending publication.
@@ -183,6 +186,10 @@ section below.
 
 - Strip seam drags leave resize-locked panes at their rendered extent, keep
   proportional shares, and assign step remainders to the pane that stores them.
+- Zoom leaves collapsed Strip and Stack children in the regular layout.
+  Coincident Strip seams each retain their own pointer target.
+- Seam hides take effect before placement owners receive restored sizes.
+- Grid drops can use a free cell beside a non-compact cell collision.
 - Hiding a pane with a seam restores temporary size holds on resize-locked
   neighbors. Custom hosts can pass the optional hold set to `commitBury`.
 - Drop targets stay active when their parent displays them at full size.
@@ -241,6 +248,8 @@ section below.
   columns preserve the active row cap.
 - Zooming a desktop window holds move-locked cascade siblings in place.
   Nested controls and exclusive config groups report each conflict once.
+- Flat desktop config diagnostics name the icon layer when it rejects a
+  shared option.
 - Workspace reveal handles require an anchor with visible area. DOM mapping
   preserves fractional borders and ignores transforms on ordinary inline boxes.
 - Strict splits can use measured content to check available space and preserve

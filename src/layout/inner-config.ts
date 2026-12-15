@@ -1,22 +1,29 @@
-import type { LayoutStrategy } from '../layout-types.js';
+import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
 import {
   type ConfigConflict,
   type ConfigSpec,
   isOptionBag,
   optionBagSpec,
+  registerSharedFlatFields,
 } from './config-check.js';
 
 type WrapperOptions = 'shared' | 'flat';
 
-const wrapped = new WeakMap<object, { inner: object; options: WrapperOptions }>();
+type ForwardedItems = (items: LayoutItem[], options: Record<string, unknown>) => LayoutItem[];
+
+const wrapped = new WeakMap<
+  object,
+  { inner: object; options: WrapperOptions; items: ForwardedItems | undefined }
+>();
 
 /** Record how a built-in wrapper passes its options to the strategy inside it. */
 export function withInnerStrategy<T extends object>(
   wrapper: T,
   inner: object | undefined,
   options: WrapperOptions,
+  items?: ForwardedItems,
 ): T {
-  if (inner) wrapped.set(wrapper, { inner, options });
+  if (inner) wrapped.set(wrapper, { inner, options, items });
   return wrapper;
 }
 
@@ -78,7 +85,7 @@ export function innerConfigPatch(
 export function compositeSpec(
   own: ConfigSpec,
   inner:
-    | Pick<LayoutStrategy<unknown, string, unknown>, 'configSpec' | 'configConflicts'>
+    | Pick<LayoutStrategy<unknown, string, unknown>, 'name' | 'configSpec' | 'configConflicts'>
     | undefined,
 ): { configSpec: ConfigSpec; configConflicts: ConfigConflict[] } {
   if (!inner) return { configSpec: own, configConflicts: [] };
@@ -102,8 +109,7 @@ export function compositeSpec(
     );
     if (!unique.has(key)) unique.set(key, conflict);
   }
-  return {
-    configSpec: { ...innerSpec, ...own, inner: optionBagSpec(inner.configSpec) },
-    configConflicts: [...unique.values()],
-  };
+  const configSpec = { ...innerSpec, ...own, inner: optionBagSpec(inner.configSpec) };
+  registerSharedFlatFields(configSpec, own, inner);
+  return { configSpec, configConflicts: [...unique.values()] };
 }

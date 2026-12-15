@@ -673,3 +673,48 @@ Fit.argTypes = {
   fit: { options: ['contain', 'width', 'pan'], control: { type: 'radio' } },
   frameWidth: { control: { type: 'range', min: 256, max: 1024, step: 16 } },
 };
+
+/** A narrow utility window keeps a draggable title between its resize handles. */
+export const NarrowWindow: Story = () => {
+  const [store] = useState(() => {
+    const s = new Store();
+    s.registerNode(
+      createNode({
+        kind: 'zone',
+        id: ZONE_ID,
+        container: {
+          strategyId: 'desktop',
+          config: { drag: true, resizable: true, handleSize: 6 },
+        },
+      }),
+    );
+    const id = asNodeId('narrow-window');
+    s.registerNode(
+      createNode({
+        kind: 'window',
+        id,
+        parentId: ZONE_ID,
+        placement: { x: 56, y: 45 },
+        hints: { preferredSize: { w: 12, h: 80 } },
+      }),
+    );
+    s.showNode(id);
+    return s;
+  });
+  const chrome: ChromeMap = {
+    window: () => <div className="desktop-window" />,
+  };
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <Container
+          parentId={ZONE_ID}
+          chrome={chrome}
+          viewport={{ w: 300, h: 180 }}
+          className="desktop-surface"
+          affordances
+        />
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};

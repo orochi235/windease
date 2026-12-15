@@ -146,11 +146,12 @@ export function composeDesktop<TInner>(
     const rect = windowLayer === 0 ? geometry : { ...geometry, z: geometry.z + windowLayer };
     placements.set(item.id, rect);
     const axes = item.lock?.move ? null : dragAxes(item, cfg);
+    const titleBand = Math.min(handleSize, rect.h);
     if (axes) {
       affordances.push({
         id: `${DESKTOP_DRAG_PREFIX}${item.id}`,
         kind: DRAG_KIND[axes],
-        rect: { ...rect, h: Math.min(handleSize, rect.h) },
+        rect: { ...rect, h: titleBand },
         cursor: 'grab',
         label: 'move',
         childId: item.id,
@@ -159,7 +160,7 @@ export function composeDesktop<TInner>(
     }
     const resize = minimized
       ? []
-      : resizeAffordances(item, rect, container, cfg, resizeEdges(item, cfg));
+      : resizeAffordances(item, rect, container, cfg, resizeEdges(item, cfg), axes ? titleBand : 0);
     affordances.push(...resize);
     const resizeRect = (edge: Edge) =>
       resize.find(({ id }) => id === `${DESKTOP_RESIZE_PREFIX}${edge}:${item.id}`)?.rect;

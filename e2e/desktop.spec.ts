@@ -26,6 +26,20 @@ function overlapCenter(a: Box, b: Box): { x: number; y: number } {
   return { x: (left + right) / 2, y: (top + bottom) / 2 };
 }
 
+test('drags the title of a narrow window at its resize floor', async ({ page }) => {
+  await openStory(page, 'desktop--narrow-window&mode=preview');
+  const window = node(page, 'narrow-window');
+  const before = await settledBox(window);
+  expect(before.w).toBe(12);
+  const title = page.locator('[data-affordance="desktop:drag:narrow-window"]');
+  const band = await settledBox(title);
+  const from = { x: band.x + band.w / 2, y: band.y + band.h / 2 };
+  await dragMouse(page, from, { x: from.x + 40, y: from.y + 20 });
+  await expect.poll(async () => (await boxOf(window)).x).toBeCloseTo(before.x + 40, 0);
+  await expect.poll(async () => (await boxOf(window)).y).toBeCloseTo(before.y + 20, 0);
+  expect((await settledBox(window)).w).toBe(before.w);
+});
+
 test.describe('desktop stacking', () => {
   test('a window draws over the icon beneath it', async ({ page }) => {
     await openStory(page, SHADE);

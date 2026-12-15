@@ -140,6 +140,9 @@ export function moveNodes(
       false,
       vacating !== undefined ? { id: vacating, pinned: false } : undefined,
     );
+    for (const parentId of sources) {
+      if (parentId !== toParentId) clampPins(c, parentId, true);
+    }
     for (const report of reports) report();
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;

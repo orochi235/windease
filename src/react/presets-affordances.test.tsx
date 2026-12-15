@@ -12,6 +12,7 @@ import {
   serialize,
   stripStrategy,
 } from '../index.js';
+import { hitArea } from './affordance-hit.js';
 import { type ChromeMap, Container } from './index.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
@@ -55,6 +56,28 @@ const sizeH = (s: Store, id: NodeId) =>
   (s.getNode(id)?.membership?.placement?.size as { h?: number } | undefined)?.h;
 
 describe('affordances in the declarative path', () => {
+  it.each(['x', 'y'] as const)('keeps both coincident %s seams pointer-reachable', (axis) => {
+    const extent = axis === 'x' ? 'w' : 'h';
+    const point = axis === 'x' ? 'left' : 'top';
+    const { affordances } = stripStrategy.layout({
+      items: [120, 0, 120].map((size, i) => ({
+        id: String(i),
+        placement: { size: { [extent]: size } },
+      })),
+      container: axis === 'x' ? { w: 240, h: 90 } : { w: 90, h: 240 },
+      options: { axis, resizeMode: 'neighbor' },
+      state: undefined,
+    });
+    const [before, after] = affordances;
+    expect(before?.rect).toMatchObject({ [axis]: 118, [extent]: 2 });
+    expect(after?.rect).toMatchObject({ [axis]: 120, [extent]: 2 });
+    const leading = hitArea(before!, 4).outerStyle;
+    const trailing = hitArea(after!, 4).outerStyle;
+    const dimension = axis === 'x' ? 'width' : 'height';
+    expect(leading).toMatchObject({ [point]: 114, [dimension]: 6 });
+    expect(trailing).toMatchObject({ [point]: 120, [dimension]: 6 });
+  });
+
   it('renders a seam for a Zone that asked for one', () => {
     const { container } = render(tree(new Store()));
     const g = gutter(container);

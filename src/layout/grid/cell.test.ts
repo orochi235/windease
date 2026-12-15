@@ -66,6 +66,16 @@ describe('grid cell capacity', () => {
     expect([...out.placements.keys()]).toEqual(['first']);
   });
 
+  it('leaves capacity for a drop beside a cell collision in a non-compact grid', () => {
+    const items = [cell('a'), cell('b'), { id: 'incoming' }];
+    const options = { cols: 2, maxRows: 1 };
+    expect(gridStrategy.canAccept?.(items, options)).toBe(true);
+    expect(gridStrategy.canAccept?.(items, { ...options, compact: 'up' })).toBe(false);
+    const out = gridStrategy.layout({ items, container, options, state: undefined });
+    expect([...out.placements.keys()]).toEqual(['a', 'incoming']);
+    expect(out.unplaced).toEqual(['b']);
+  });
+
   it('counts the span clipped to the edge when checking capacity', () => {
     const items = [
       { id: 'edge', placement: { cell: { col: 2, row: 0 }, span: { cols: 3 } } },

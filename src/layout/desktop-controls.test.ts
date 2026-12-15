@@ -69,6 +69,14 @@ describe('desktop window controls', () => {
     expect(affordance(s, 'desktop:drag:a').rect).toEqual({ x: 10, y: 20, z: 1, w: 100, h: 22 });
   });
 
+  it('offers close and minimize when the north edge fills the title band', () => {
+    const s = desktop({ resizable: ['n'], handleSize: 6, controls: ['close', 'minimize'] }, [
+      { id: 'a', placement: { size: { w: 200, h: 100 } } },
+    ]);
+    expect(affordance(s, 'desktop:close:a').rect).toMatchObject({ y: 0, w: 6, h: 6 });
+    expect(affordance(s, 'desktop:minimize:a').rect).toMatchObject({ y: 0, w: 6, h: 6 });
+  });
+
   it('keeps minimizable as one minimize box at the band end', () => {
     const s = desktop({ minimizable: true }, [{ id: 'a', placement: { x: 10, y: 20 } }]);
     expect(clicks(s)).toEqual([

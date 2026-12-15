@@ -49,6 +49,22 @@ const drag = (
   });
 
 describe('stripStrategy with a collapsed child', () => {
+  it('lays out siblings and honors the collapse extent when its zoomed child goes empty', () => {
+    const items: LayoutItem[] = [
+      { id: 'left' },
+      { id: 'zoomed', collapse: { extent: 24 } },
+      { id: 'right' },
+    ];
+    const options = { zoom: 'zoomed', axis: 'x', fill: true, gap: 10 };
+    const out = layout(items, options);
+    expect(out.placements.get('zoomed')).toMatchObject({ w: 24, collapsed: true });
+    expect(out.placements.get('left')?.w).toBeGreaterThan(0);
+    expect(out.placements.get('right')?.w).toBeGreaterThan(0);
+    expect(
+      stripStrategy.shownChildren?.({ items, options, container: CONTAINER, state: undefined }),
+    ).toEqual(['left', 'right']);
+  });
+
   it('lays the row out as if a child collapsed to zero were not in it', () => {
     const side: LayoutItem = {
       id: 'side',

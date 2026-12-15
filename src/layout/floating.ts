@@ -336,8 +336,9 @@ export function floatingStrategy<TInner>(
 ): StatefulLayoutStrategy<FloatingState<TInner | undefined>, string> {
   const floats = inner ? isFloating : () => true;
   const owns = (id: string) => id.startsWith(FLOATING_DRAG_PREFIX);
+  const tiledItems = (items: LayoutItem[]) => items.filter((item) => !isFloating(item));
   const fwd = forwardInner<FloatingState<TInner | undefined>, TInner>(inner, {
-    items: ({ items }) => items.filter((i) => !isFloating(i)),
+    items: ({ items }) => tiledItems(items),
     options: (o) => innerConfig(o, true),
     writeOptions: (patch, options) => innerConfigPatch(patch, options, true),
     owns,
@@ -614,5 +615,5 @@ export function floatingStrategy<TInner>(
       },
     },
   };
-  return withInnerStrategy(strategy, inner, 'flat');
+  return withInnerStrategy(strategy, inner, 'flat', tiledItems);
 }

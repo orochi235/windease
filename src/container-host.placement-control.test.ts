@@ -210,6 +210,32 @@ describe('controlled placement', () => {
     h.destroy();
   });
 
+  it('hides first and completes both restorations when the first observer adds locks', () => {
+    const s = build({ resizeMode: 'neighbor', overshoot: 'hide' });
+    s.patchPlacement(P1, { size: { h: 200 } });
+    s.patchPlacement(P2, { size: { h: 200 } });
+    const h = host(s);
+    const aff = h.layout().affordances.find((item) => item.id === 'resize-y-p1')!;
+    const before = captureSeam(s, aff);
+    s.patchPlacement(P1, { size: { h: 100 } });
+    s.patchPlacement(P2, { size: { h: 300 } });
+    const seen = vi.fn();
+    s.events.on('node.placementChanged', ({ id }) => {
+      if (id !== P1) return;
+      seen(s.getNodeTruth(P1)?.lifecycle.state);
+      s.setLock(P1, { hide: true });
+      s.setLock(P2, { resize: true });
+    });
+
+    commitBury(s, aff, P1, before, undefined, new Set([P1, P2]));
+
+    expect(seen).toHaveBeenCalledWith('hidden');
+    expect(s.getNodeTruth(P1)?.lifecycle.state).toBe('hidden');
+    expect(s.getPlacement(P1).size).toEqual({ h: 200 });
+    expect(s.getPlacement(P2).size).toEqual({ h: 200 });
+    h.destroy();
+  });
+
   it('does not write the store, so the host is the only writer', () => {
     const s = build();
     const h = host(s);

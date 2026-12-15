@@ -1,4 +1,4 @@
-import { createElement, type ReactElement, useId, useState } from 'react';
+import { createElement, type ReactElement, useEffect, useId, useState } from 'react';
 import type { Size } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import {
@@ -9,7 +9,7 @@ import {
   presetToStore,
   presetTree,
 } from '../../nuts/preset.js';
-import { Panel, Zone } from '../index.js';
+import { Panel, useStore, Zone } from '../index.js';
 import { StrategyMap } from './StrategyMap.js';
 
 /** Children shown per container before a listing elides the rest. */
@@ -71,13 +71,26 @@ export function presetElement(preset: Preset): ReactElement {
       ...(node.children ?? []).map((c) => build(c, node.id)),
     );
   };
-  return build(presetTree(preset));
+  const tree = build(presetTree(preset));
+  const focus = preset.data?.initialFocus;
+  return focus === undefined ? tree : <PresetInitialFocus id={focus}>{tree}</PresetInitialFocus>;
+}
+
+function PresetInitialFocus({ id, children }: { id: string; children: ReactElement }) {
+  const store = useStore();
+  useEffect(() => {
+    store.focusNode(asNodeId(id));
+  }, [store, id]);
+  return children;
 }
 
 /** Source text for {@link presetElement}, eliding long child lists. */
 export function presetJsx(preset: Preset, shown = SHOWN_CHILDREN): string {
   const lines: string[] = [];
   const limit = Math.max(1, Math.trunc(shown));
+  const focus = preset.data?.initialFocus;
+  const containsFocus = (node: PresetNode): boolean =>
+    node.id === focus || (node.children?.some(containsFocus) ?? false);
   let resolved: ReturnType<typeof presetToStore> | undefined;
   const emit = (node: PresetNode, depth: number, parentId?: string, shownSlot?: number) => {
     const pad = '  '.repeat(depth);
@@ -122,6 +135,10 @@ export function presetJsx(preset: Preset, shown = SHOWN_CHILDREN): string {
         included.delete(limit === 1 ? last : limit - 2);
         included.add(activeIndex);
       }
+      if (focus !== undefined) {
+        const focusedBranch = ordered.findIndex(containsFocus);
+        if (focusedBranch >= 0) included.add(focusedBranch);
+      }
       const omitted = (count: number) => {
         if (count > 0) lines.push(`${pad}  {/* …${count} more like these */}`);
       };
@@ -138,6 +155,12 @@ export function presetJsx(preset: Preset, shown = SHOWN_CHILDREN): string {
     lines.push(`${pad}</${tag}>`);
   };
   emit(presetTree(preset), 0);
+  if (focus !== undefined) {
+    lines.push(
+      '',
+      `// After mounting the tree: store.focusNode(asNodeId(${literal(focus, 0, Infinity)}));`,
+    );
+  }
   return lines.join('\n');
 }
 

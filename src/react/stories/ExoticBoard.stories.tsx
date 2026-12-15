@@ -17,6 +17,8 @@ import {
   bow,
   createNode,
   driveWithRaf,
+  type LayoutItem,
+  type LayoutStrategy,
   type NodeId,
   Store,
   stripStrategy,
@@ -74,6 +76,33 @@ import './board-cards/card-type.css';
  */
 const CAMERA = { tilt: 0.42, horizon: 0.45 };
 
+/** An aura riding on a unit is drawn as a tab on its host. */
+const CHIP = { w: 20, h: 26 };
+const CHIP_ASPECT = CHIP.w / CHIP.h;
+
+function auraPreviewItem(item: LayoutItem): LayoutItem {
+  return { ...item, hints: { ...item.hints, preferredSize: CHIP, aspect: CHIP_ASPECT } };
+}
+
+const auraStrip: LayoutStrategy<void, string> = {
+  ...stripStrategy,
+  name: 'aura-strip',
+  layout(input) {
+    const { preview } = input;
+    if (!preview) return stripStrategy.layout(input);
+    return stripStrategy.layout({
+      ...input,
+      items: input.items.map((item) =>
+        item.id === preview.insertId ? auraPreviewItem(item) : item,
+      ),
+      preview: {
+        ...preview,
+        ...(preview.insertItem ? { insertItem: auraPreviewItem(preview.insertItem) } : {}),
+      },
+    });
+  },
+};
+
 const STRATEGIES = {
   /**
    * The table: one surface carrying every row, projected once. All four rows
@@ -94,6 +123,7 @@ const STRATEGIES = {
   hand: warp(stripStrategy, [bow(0.3), swell({ reach: 80, gain: 3.4, lift: 178 })]) as never,
   /** Bands, columns and the pile rail, which are ordinary strips. */
   strip: stripStrategy as never,
+  'aura-strip': auraStrip as never,
 };
 
 const TABLE = asNodeId('table');
@@ -207,9 +237,6 @@ function deal(): { hands: Map<NodeId, PoolCard[]>; library: PoolCard[] } {
 
 const DEALT_HANDS = deal();
 
-/** An aura riding on a unit is drawn as a tab on its host, not as a card. */
-const CHIP = { w: 20, h: 26 };
-
 /** Attached cards belong to the player who owns their host's band. */
 function ownedCard(store: Store, id: NodeId): boolean {
   const parentId = store.getNodeTruth(id)?.membership?.parentId;
@@ -252,7 +279,7 @@ function cardNode(id: NodeId, parentId: NodeId, card: PoolCard) {
     ...(card.kind === 'unit'
       ? {
           container: {
-            strategyId: 'strip',
+            strategyId: 'aura-strip',
             config: {
               axis: 'x',
               gap: 2,
@@ -1220,7 +1247,7 @@ export const DuelBoard: Story = () => {
         const onCard = store.getNode(toParentId)?.kind === 'card';
         store.setHints(id, {
           preferredSize: onCard ? { ...CHIP } : { ...HAND_CARD },
-          aspect: onCard ? undefined : CARD_RATIO,
+          aspect: onCard ? CHIP_ASPECT : CARD_RATIO,
         });
       }),
     [store],

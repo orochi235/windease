@@ -89,6 +89,9 @@ export interface NodeHints {
   order?: number;
 }
 
+/** Hint values to set. An explicit undefined removes the corresponding hint. */
+export type NodeHintsPatch = { [K in keyof NodeHints]?: NodeHints[K] | undefined };
+
 /** Every node's state machine: `mounted → visible ↔ hidden → destroyed`. */
 export type LifecycleCap = Machine<LifecycleState, LifecycleEvent>;
 /** Guards a node's move between parents so a reparent is atomic. Carried on

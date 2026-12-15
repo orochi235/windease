@@ -79,15 +79,23 @@ export function hitArea(
   // edge or the seam before the slot.
   const id = unscopedAffordanceId(affordance.id);
   const edge = id.startsWith(DESKTOP_RESIZE_PREFIX) ? id.split(':')[2] : undefined;
-  const directionX = toward ?? (edge?.includes('w') ? -1 : edge?.includes('e') ? 1 : undefined);
-  const directionY = toward ?? (edge?.includes('n') ? -1 : edge?.includes('s') ? 1 : undefined);
+  const slice = affordance.seamSlice;
+  const sliceDirection =
+    slice?.index === 0 ? -1 : slice && slice.index === slice.count - 1 ? 1 : undefined;
+  const directionX = slice
+    ? sliceDirection
+    : (toward ?? (edge?.includes('w') ? -1 : edge?.includes('e') ? 1 : undefined));
+  const directionY = slice
+    ? sliceDirection
+    : (toward ?? (edge?.includes('n') ? -1 : edge?.includes('s') ? 1 : undefined));
+  const pad = slice && sliceDirection === undefined ? 0 : hitPad;
   const rect = affordance.rect;
   const padded = {
     ...rect,
-    x: rect.x - (isXish && directionX !== 1 ? hitPad : 0),
-    y: rect.y - (isYish && directionY !== 1 ? hitPad : 0),
-    w: rect.w + (isXish ? hitPad * (directionX === undefined ? 2 : 1) : 0),
-    h: rect.h + (isYish ? hitPad * (directionY === undefined ? 2 : 1) : 0),
+    x: rect.x - (isXish && directionX !== 1 ? pad : 0),
+    y: rect.y - (isYish && directionY !== 1 ? pad : 0),
+    w: rect.w + (isXish ? pad * (directionX === undefined ? 2 : 1) : 0),
+    h: rect.h + (isYish ? pad * (directionY === undefined ? 2 : 1) : 0),
   };
   const hit = clip?.(padded) ?? padded;
   const padX = rect.x - hit.x;

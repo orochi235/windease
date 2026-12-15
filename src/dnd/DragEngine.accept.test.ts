@@ -6,6 +6,7 @@ import {
   asNodeId,
   configureTrace,
   createNode,
+  desktopStrategy,
   type LayoutItem,
   type LayoutStrategy,
   type Rect,
@@ -510,6 +511,62 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(e.state()?.hover?.accepted).toBe(true);
     e.drop();
     expect(s.getPlacement(source)?.page).toBe(1);
+    host.destroy();
+  });
+
+  it('keeps the carried page when the destination has no pager host', () => {
+    const store = fullStore();
+    const destination = asNodeId('z2');
+    const source = asNodeId('p');
+    store.setStrategy(destination, 'pager');
+    store.updateContainerConfig(destination, { pages: 3 });
+    store.patchPlacement(source, { page: 2 });
+    const pager = pageStrategy(stripStrategy) as LayoutStrategy<unknown, string, unknown>;
+    const engine = new DragEngine(store, { getStrategy: () => pager });
+    engine.addDropTarget(
+      destination,
+      at(SQUARE, {
+        acceptPolicy: ({ items }) => items.find(({ id }) => id === source)?.placement?.page === 2,
+      }),
+    );
+    engine.tryBegin(source);
+    engine.drop({ x: 50, y: 50 });
+
+    expect(store.getParentTruth(source)?.id).toBe(destination);
+    expect(store.getPlacement(source).page).toBe(2);
+  });
+
+  it.each([
+    { icon: true, page: 1 },
+    { icon: false, page: 2 },
+  ])('projects the hosted pager through desktop for icon=$icon', ({ icon, page }) => {
+    const store = fullStore();
+    const destination = asNodeId('z2');
+    const source = asNodeId('p');
+    store.setStrategy(destination, 'desktop-pager');
+    store.updateContainerConfig(destination, { inner: { pages: 2 } });
+    store.patchPlacement(source, { page: 2, icon });
+    const desktop = desktopStrategy(pageStrategy(stripStrategy)) as LayoutStrategy<
+      unknown,
+      string,
+      unknown
+    >;
+    const host = new ContainerHost(store, destination, new Map([['desktop-pager', desktop]]));
+    host.setViewport({ w: 300, h: 100 });
+    host.command({ type: 'page', to: 1 });
+    const engine = new DragEngine(store, { getStrategy: () => desktop });
+    engine.addDropTarget(
+      destination,
+      at(SQUARE, {
+        acceptPolicy: ({ items }) =>
+          items.find(({ id }) => id === source)?.placement?.page === page,
+      }),
+    );
+    engine.tryBegin(source);
+    engine.drop({ x: 50, y: 50 });
+
+    expect(store.getParentTruth(source)?.id).toBe(destination);
+    expect(store.getPlacement(source).page).toBe(page);
     host.destroy();
   });
 

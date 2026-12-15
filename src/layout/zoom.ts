@@ -1,11 +1,15 @@
 import type { LayoutItem, LayoutResult, Rect, Size } from '../layout-types.js';
 import { trace } from '../trace.js';
 
-/** The child `zoom` names, when it names one of `items`. */
+/** The open child `zoom` names, when it names one of `items`. */
 export function zoomedOf(items: LayoutItem[], zoom: unknown): LayoutItem | undefined {
   if (typeof zoom !== 'string') return undefined;
   const hit = items.find((it) => it.id === zoom);
   if (!hit) trace('layout', `zoom: ${zoom} is not a visible child; laying out unzoomed`);
+  if (hit?.collapse !== undefined) {
+    trace('layout', `zoom: ${zoom} is collapsed; laying out unzoomed`);
+    return undefined;
+  }
   return hit;
 }
 

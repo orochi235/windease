@@ -94,7 +94,12 @@ describe('desktop affordances in <Container>', () => {
     const controlsStart = Number.parseFloat(hit('desktop:close:a').style.left);
     const westEnd = Number.parseFloat(west.style.left) + Number.parseFloat(west.style.width);
     expect(Number.parseFloat(west.style.left)).toBeLessThan(0);
-    expect(westEnd).toBe(12);
+    const drawnWest = west.firstElementChild as HTMLElement;
+    expect(westEnd).toBe(
+      Number.parseFloat(west.style.left) +
+        Number.parseFloat(drawnWest.style.left) +
+        Number.parseFloat(drawnWest.style.width),
+    );
     expect(westEnd).toBeLessThan(controlsStart);
     expect(
       Number.parseFloat(drag.style.left) + Number.parseFloat(drag.style.width),
