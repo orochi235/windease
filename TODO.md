@@ -171,6 +171,7 @@ Still open:
   makes a coordinated change a two-release sequence. Worth stealing regardless
   of the outcome: the `GESTURE_DESCRIPTORS` shape, one table every consumer
   reflects off, so adding an entry updates the matcher and the UI together.
+- [ ] A split drop's preview asks the collapse policy about the outer parent, not the group the split will create (src/layout-node-adapter.ts:584), so a parent-sensitive policy previews a size the drop does not keep; the group has no id until commit calls the public makeSplitId, so fixing it needs the preview and commit to share an allocated id (LayoutPreview.split gains it) without changing when consumers' makeSplitId runs (scour core.events-history D137). (scour core.events-history D137)
 
 ## Focus bookkeeping
 
