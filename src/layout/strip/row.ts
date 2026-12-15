@@ -1,5 +1,5 @@
 import type { LayoutItem } from '../../layout-types.js';
-import { PACK_EPSILON } from '../pack.js';
+import { fitsWithin, PACK_EPSILON } from '../pack.js';
 import { clampExplicitSizes } from '../resize.js';
 import type { StripConfig } from './config.js';
 import {
@@ -31,7 +31,7 @@ export function mainSizes(
     cfg.overflowMode === 'unplaced' &&
     cfg.oversize !== 'overflow' &&
     collapseOf(first) === undefined &&
-    intrinsicAxis(first, axis, cfg, true) > usableMain + PACK_EPSILON
+    !fitsWithin(intrinsicAxis(first, axis, cfg, true), usableMain)
   ) {
     return [Math.max(0, usableMain)];
   }
@@ -132,7 +132,7 @@ export function intrinsicAxis(
 ): number {
   const v =
     requestedAxis(item, axis) ??
-    (shareAxis(item, axis) === undefined
+    (cfg.overflowMode === 'unplaced' || shareAxis(item, axis) === undefined
       ? hinted
         ? hintedAxis(item, axis, cfg)
         : unhintedAxis(item, axis, cfg)
