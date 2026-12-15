@@ -39,13 +39,16 @@ export function orderIndexOfVisibleSeam(
   if (visible.length === 0) return seam;
   const at = Math.max(0, Math.min(seam, visible.length));
   const indices = new Map(order.map((id, index) => [id, index]));
-  for (const id of visible.slice(at)) {
-    const index = indices.get(id);
-    if (index !== undefined) return index;
-  }
+  const anchor = visible[at];
+  const drawnIndex = anchor === undefined ? undefined : indices.get(anchor);
+  if (drawnIndex !== undefined) return drawnIndex;
   for (const id of visible.slice(0, at).reverse()) {
     const index = indices.get(id);
     if (index !== undefined) return index + 1;
+  }
+  for (const id of visible.slice(at + 1)) {
+    const index = indices.get(id);
+    if (index !== undefined) return index;
   }
   return Math.min(at, order.length);
 }
@@ -56,8 +59,8 @@ export function seamOfOrderIndex(
   parentId: NodeId,
   sourceId: NodeId,
   index: number,
+  order = store.getNodeTruth(parentId)?.container?.childOrder ?? [],
 ): number {
-  const order = store.getNodeTruth(parentId)?.container?.childOrder ?? [];
   const visible = new Set(publishedVisibleOrder(store, parentId, sourceId));
   let seam = 0;
   let others = 0;

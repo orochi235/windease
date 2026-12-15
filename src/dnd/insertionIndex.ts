@@ -67,9 +67,24 @@ export function childRectsForContainer(container: Element): { id: string; rect: 
  * Compares the first two children: a wrapping grid reads as `'x'`, which is
  * what its first row does.
  */
-export function axisFromRects(rects: readonly { rect: Pick<DOMRect, 'x' | 'y'> }[]): 'x' | 'y' {
+type AxisRect = Pick<DOMRect, 'x' | 'y'> &
+  Partial<Pick<DOMRect, 'width' | 'height'>> & {
+    w?: number;
+    h?: number;
+  };
+
+export function axisFromRects(rects: readonly { rect: AxisRect }[]): 'x' | 'y' {
   const a = rects[0]?.rect;
   const b = rects[1]?.rect;
   if (!a || !b) return 'y';
+  const aw = a.w ?? a.width ?? 0;
+  const ah = a.h ?? a.height ?? 0;
+  const bw = b.w ?? b.width ?? 0;
+  const bh = b.h ?? b.height ?? 0;
+  if (aw > 0 && ah > 0 && bw > 0 && bh > 0) {
+    const overlapX = Math.max(a.x, b.x) < Math.min(a.x + aw, b.x + bw);
+    const overlapY = Math.max(a.y, b.y) < Math.min(a.y + ah, b.y + bh);
+    if (overlapX !== overlapY) return overlapY ? 'x' : 'y';
+  }
   return Math.abs(b.x - a.x) > Math.abs(b.y - a.y) ? 'x' : 'y';
 }

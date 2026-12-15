@@ -44,6 +44,21 @@ export function controlsDeparture(
   );
 }
 
+/** Settle departure against a tentative order, using the source’s new pin. */
+export function settleInsertOrder(
+  ordered: NodeId[],
+  sourceId: NodeId,
+  removed: ReadonlySet<NodeId>,
+  pinnedIndexOf: (id: NodeId) => number | null,
+): NodeId[] {
+  const retained = ordered.filter((id) => id === sourceId || !removed.has(id));
+  if (retained.length === ordered.length) return ordered;
+  const arrivalPin = pinnedIndexOf(sourceId) === null ? null : ordered.indexOf(sourceId);
+  return preservePinsAfterRemoval(retained, (id) =>
+    id === sourceId ? arrivalPin : pinnedIndexOf(id),
+  );
+}
+
 /**
  * Hand a controlled parent the order this drop would have produced, and
  * report whether the store write was suppressed.
@@ -96,11 +111,13 @@ export function commitControlled(
     const departure =
       fromParentId === toParentId ? undefined : projectDeparture(store, movedId, toParentId);
     const replacement = departure?.replacement;
-    const retained = ordered.filter((id) => id === movedId || !departure?.removed.has(id));
-    const settled =
-      retained.length === ordered.length
-        ? retained
-        : preservePinsAfterRemoval(retained, pinnedIndexOf);
+    const settled = departure
+      ? settleInsertOrder(ordered, movedId, departure.removed, (id) =>
+          id === movedId && store.getNodeTruth(toParentId)?.container?.allowsPinning === false
+            ? null
+            : pinnedIndexOf(id),
+        )
+      : ordered;
     toCommit(
       settled.map((id) => (id === replacement?.group.id ? replacement.survivor.id : id)),
       change,

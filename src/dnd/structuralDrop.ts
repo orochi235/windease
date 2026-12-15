@@ -85,13 +85,30 @@ export function splitDropWrap(config: unknown, sourceStrategyId: string | undefi
 export function dropSplit(store: Store, d: SplitDrop): void {
   // The group takes a slot of the container that split, so its children
   // drag and split the way that container's did.
-  const from = (store.getNodeTruth(d.targetId)?.container?.config ?? {}) as Record<string, unknown>;
+  const parent = store.getNodeTruth(d.targetId);
+  const onto = store.getNodeTruth(d.ontoId);
+  const from = (parent?.container?.config ?? {}) as Record<string, unknown>;
   const inherited = Object.fromEntries(
     SPLIT_INHERITS.filter((k) => from[k] !== undefined).map((k) => [k, from[k]]),
   );
   const config = { ...inherited, ...d.splitConfig };
   const wrap = splitDropWrap(from, store.getNodeTruth(d.draggingId)?.container?.strategyId);
   try {
+    const assertDestination = () => {
+      const live = store.getNodeTruth(d.targetId);
+      const target = store.getNodeTruth(d.ontoId);
+      if (
+        !live?.container ||
+        live.lifecycle !== parent?.lifecycle ||
+        live.container.strategyId !== parent.container?.strategyId ||
+        !target ||
+        target.lifecycle !== onto?.lifecycle ||
+        target.membership?.parentId !== d.targetId
+      ) {
+        throw new Error(`split target ${d.ontoId} left destination ${d.targetId}`);
+      }
+    };
+    assertDestination();
     const wrapper = wrap ? d.wrapId() : undefined;
     const assertWrapperAvailable = () => {
       if (wrapper !== undefined && (wrapper === d.id || store.getNodeTruth(wrapper))) {
@@ -104,6 +121,7 @@ export function dropSplit(store: Store, d: SplitDrop): void {
         ? prepareDock(store, d.draggingId, wrapper, d.from)
         : undefined;
     store.transact(() => {
+      assertDestination();
       assertWrapperAvailable();
       dock?.recheck();
       store.splitInto(d.draggingId, d.ontoId, {
