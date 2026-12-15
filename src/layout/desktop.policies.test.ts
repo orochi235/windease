@@ -146,8 +146,18 @@ describe('desktop drag', () => {
 
   it('refuses to move a window whose lock forbids moving', () => {
     const s = desktop({ drag: true }, [{ id: 'a', placement: { x: 10, y: 20 } }]);
+    const held = affordance(s, 'desktop:drag:a');
     s.setLock(asNodeId('a'), { move: true });
-    drag(s, 'a', 50, 40);
+    expect(layoutOf(s).affordances).toEqual([]);
+    dispatchStrategyAffordance(strategy, {
+      event: { affordanceId: held.id, kind: 'drag', payload: { dx: 50, dy: 40 } },
+      affordance: held,
+      store: s,
+      parentId: Z,
+      container: CONTAINER,
+      options: { drag: true },
+      items: itemsOf(s),
+    });
     expect(placementOf(s, 'a')).toMatchObject({ x: 10, y: 20 });
   });
 
