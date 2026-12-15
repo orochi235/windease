@@ -99,6 +99,17 @@
    "at": "2026-12-14T21:58:39.824Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.5691152,
+   "minutes": 3.5633833333333333,
+   "at": "2026-12-15T04:27:55.337Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -226,14 +237,16 @@
     5,
     6,
     7,
-    8
+    8,
+    9
    ],
    "sources": {
     "codex": [
      5,
      6,
      7,
-     8
+     8,
+     9
     ]
    },
    "carried": {
@@ -700,11 +713,13 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2
+    2,
+    9
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     9
     ]
    },
    "movedTo": {
@@ -1982,6 +1997,394 @@
      8
     ]
    }
+  },
+  {
+   "id": "D76",
+   "claim": "Serializing from inside a claiming transition produces a snapshot that cannot be hydrated",
+   "where": "src/store/move/move-node.ts:105 (moveOne), src/store/move/move-nodes.ts:130 (moveNodes)",
+   "severity": "medium",
+   "scenario": "Subscribe to node.transitioned and save serialize(store) when a pane moves into claiming between two roots. The source has already removed the pane from childOrder, while the pane's membership still names that source. The full snapshot preserves both halves and deserialize rejects it. A snapshot taken from a transit observer should represent a consistent committed parent, as the transit guide describes.",
+   "fix": [
+    "src/snapshot/serialize.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "design",
+   "cause": "transit callbacks exposed between the two parent-link edits",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D78",
+    "sightings": [
+     11,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "A batch move reports source indices from before the transaction after a begin listener reorders the source",
+   "where": "src/store/move/move-nodes.ts:94 (moveNodes)",
+   "severity": "medium",
+   "scenario": "Move A and B from a source ordered [A, B] into another container. In transaction.begin for moveNodes, use setChildOrder to change the source to [B, A]. The call is allowed inside the callback and emits its reorders, but the outer batch still inserts [A, B] and reports fromIndex 0 for A. The source order at release is [B, A], with A at 1.",
+   "size": "function",
+   "cause": "The batch snapshots source order and indices before transaction.begin calls synchronous listeners.",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D87",
+    "sightings": [
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "A placement listener can change the order mid-reorder, so an indexed reorder announces the wrong target slot",
+   "where": "src/store/move/reorder.ts:67 (reorderInParent)",
+   "severity": "low",
+   "scenario": "In a grid ordered `[a, b, c]`, give a a cell and reorder it to index 2. A `node.placementChanged` listener reacting to cell removal restores the controlled order to `[a, b, c]` with `setChildOrder`. The outer reorder then announces a move to index 2 after the restoring reorder events have already run. A consumer applying the events in delivery order ends with the wrong slot.",
+   "size": "function",
+   "cause": "final index cached across a synchronous placement notification",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D90",
+    "sightings": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "A batch reorder publishes a pinned child's new position before its pin index is updated to follow it",
+   "where": "src/store/move/move-nodes.ts:170 (moveNodes)",
+   "severity": "low",
+   "scenario": "Pin a at index 0 in order `[a, b, c]` and call `moveNodes([a], parent, 2)`. The `node.reordered` listener sees a at 2 in the order and a pin index of 0. The batch updates the pin only in settlement, while `reorderInParent(a, 2)` updates it before reporting that same reorder.",
+   "size": "function",
+   "cause": "batch reorder events precede pin reconciliation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D91",
+    "sightings": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "A nested reorder can make the indices that setChildOrder reports out of date",
+   "where": "src/store/move/reorder.ts:166 (applyChildOrder)",
+   "severity": "medium",
+   "scenario": "Set order from [A,B,C] to [B,C,A]. On the first node.reordered event have a listener set order back to [A,B,C]. After the nested operation finishes, the outer call still reports C and A at their obsolete indices from [B,C,A]. An event-driven position mirror processes these after the events describing the final order.",
+   "size": "function",
+   "cause": "reorder notification loop keeps emitting after a nested order replacement",
+   "confidence": "sure",
+   "fix": [
+    "src/store/move/reorder.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D96",
+    "sightings": [
+     16,
+     17,
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "A batch move reports the old source slots when a releasing listener reorders the source",
+   "where": "src/store/move/move-nodes.ts:89 (moveNodes)",
+   "severity": "medium",
+   "scenario": "Move A and B from a source ordered [A,B,C]. On A's releasing transition, a listener changes the source order to [B,A,C] through setChildOrder. The batch still lands [A,B] and reports their source indices as 0 and 1. Those indices describe the order before the listener's already-reported change. The single-node path reads the source order after releasing listeners and reports the actual slot at removal.",
+   "size": "function",
+   "cause": "source order and event indices are captured before releasing observers run",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D99",
+    "sightings": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "A reorder can erase a grid cell that a nested reorder assigned",
+   "where": "src/store/move/reorder.ts:86 (applyReorder)",
+   "severity": "medium",
+   "scenario": "A same-parent grid drop reorders A with clearCell: true, using the options passed by DragEngine's ordinary flow drop. On the parent's throttle.pending event a host snaps A to a specific cell with reorderInParent and arrivalPlacement.cell. When the outer reorder resumes, A is still under the same parent, so the outer releaseCell deletes the new cell and places A in flow.",
+   "fix": [
+    "src/store/core.ts"
+   ],
+   "size": "function",
+   "cause": "placement cleanup only checks node identity and parent after a nested mutation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D101",
+    "sightings": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Single and batch moves report different pin state for the same arrival",
+   "where": "src/store/move/move-node.ts:138 (moveOne), src/store/move/move-nodes.ts:161 (moveNodes)",
+   "severity": "medium",
+   "scenario": "Move a child pinned at source index 2 into an empty target. In the single move's node.moved listener, the child is at target index 0 but getPinnedIndex still returns 2. A one-item batch reports the same move with pin 0 already applied. If the target disallows pins, a single move still reports pin 2 while the batch reports null.",
+   "fix": [
+    "src/store/move/settle.ts",
+    "src/store/move/move-node.ts"
+   ],
+   "size": "function",
+   "cause": "single move reports arrival before clamping destination pins",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D103",
+    "sightings": [
+     16,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "A placement listener can make the destination index out of date before node.moved fires",
+   "where": "src/store/move/move-node.ts:133 (moveOne), src/store/move/move-nodes.ts:146 (moveNodes)",
+   "severity": "medium",
+   "scenario": "Move a celled pane A to index 0 in a target already containing B. When the cell is cleared, a node.placementChanged listener puts the existing pane B first using setChildOrder. The store then reports A moved to index 0, although the target is already [B,A]. A consumer applying the event's toIndex records the wrong order.",
+   "size": "function",
+   "cause": "destination indices are captured before placement observers run",
+   "confidence": "sure",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/move/move-node.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D104",
+    "sightings": [
+     16,
+     17,
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "A move can make a tab active after its own move listener has hidden that tab",
+   "where": "src/store/move/move-node.ts:159 (moveOne)",
+   "severity": "medium",
+   "scenario": "Move a visible pane into a stack with show: 'dropped' and a visible selection C. A node.moved listener hides the arriving pane, for example to enforce a host visibility rule. The late arrival hook selects that hidden pane and the layout can fall back to the first visible tab, replacing C. Registration explicitly preserves the selection for a hidden arrival. A batch can also select its first crossing pane after that pane was hidden.",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "move arrival bypasses the hidden-child check used for registration",
+   "confidence": "sure",
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   },
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D112",
+    "sightings": [
+     18,
+     20
+    ]
+   },
+   "firstOccasion": 9
+  },
+  {
+   "id": "D86",
+   "claim": "A cross-parent move can leave the destination showing two conflicting pin indices",
+   "where": "src/store/move/move-node.ts:120 (moveOne)",
+   "severity": "medium",
+   "scenario": "Pin A at index 0 in the destination and X at index 0 in the source, then move X to destination index 0. The insertion correctly puts X at index 1 around A, but claiming and moved listeners still read both A and X as pinned at 0. A claiming listener that reorders an unpinned sibling can displace X because the routing helper treats the two pins as contending for one slot. The batch also exposes the conflict during claiming, before it clamps the destination.",
+   "fix": [
+    "src/store/move/move-nodes.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "membership carries its source pin until after the destination order is observable",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store_1",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D114",
+    "sightings": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "unpin reports a pin removal after a listener has already restored the pin",
+   "where": "src/store/pins.ts:71 (unpin)",
+   "severity": "medium",
+   "scenario": "Flush a throttled store, then unpin a child. A throttle.pending listener for that child pins it again at its current index. The nested pinnedChanged reports null → index first, then the outer event reports index → null even though the child is pinned.",
+   "size": "function",
+   "cause": "pin writes announce throttle.pending before their own change event",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "unpin skips the arrange-lock check when the parent ID is an empty string",
+   "where": "src/store/pins.ts:67 (unpin)",
+   "severity": "low",
+   "scenario": "Use asNodeId('') for a root container, pin a child, then lock the root's arrange axis. unpin(child) releases the pin without force, while setPinned on the same child honors the lock. The ID constructor accepts any plain string.",
+   "size": "line",
+   "cause": "parent presence checked by truthiness",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D89",
+   "claim": "A pin-change observer firing during clampPins can leave later pins pointing at the wrong slots",
+   "where": "src/store/move/settle.ts:169 (clampPins)",
+   "severity": "medium",
+   "scenario": "Start with [A,B,C,D] and pins A@0, B@1, C@2. Set child order to [C,B,A,D]. In C's pinnedChanged listener, reorder unpinned D to index 2. The nested reorder sees C and A both claiming 0 and puts A last. The outer clamp stops because the order changed, leaving A's stored pin at 0 instead of 3.",
+   "fix": [
+    "src/store/pins.ts"
+   ],
+   "size": "function",
+   "cause": "pin repair emits observers between dependent writes",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "A destruction observer can schedule a turn that then rotates the replacement node",
+   "where": "src/store/turn.ts:41 (turnTo)",
+   "severity": "medium",
+   "scenario": "In a node.transitioned listener for destruction, schedule a timed turn for that ID. Teardown has already deleted the old turn but still exposes the destroyed record. Re-register a new node with the same ID before ticking. The queued turn writes its frames and final angle to the new node.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "pending turns are keyed by ID and can be enrolled after teardown cleanup",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "Explicit unsplit throws after a reorder observer removes its survivor, leaving a partial unsplit",
+   "where": "src/store/store.ts:633 (unsplit)",
+   "severity": "medium",
+   "scenario": "Put a pinned group at slot 0 beside a sibling, and pin its only child inside it. Explicitly unsplit the group. Removing the group preserves the survivor's temporary pin at slot 1, so restoring slot 0 emits node.reordered. A listener unregistering the survivor succeeds because the public unsplit has no encompassing structural guard. The subsequent placement patch throws for the missing survivor after the group has already been dissolved.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "structural guard ends before replacement-slot restoration",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "restoreWrappedSlot carries an inner pin into a wrapper slot that was not pinned",
+   "where": "src/store/wrap.ts:539 (restoreWrappedSlot)",
+   "severity": "medium",
+   "scenario": "In a parent that allows pinning, explicitly unsplit an unpinned group with one child pinned inside the group. Moving the child carries its pin into the outer parent, and restoring the group's slot leaves that pin in place. A later insertion routes around a slot the group never held.",
+   "size": "function",
+   "cause": "slot restoration applies inherited pins but does not clear an inherited absence of pinning",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2027,7 +2430,7 @@
   "lines": 2244
  },
  "lines": 1509,
- "reviewAt": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+ "reviewAt": "5aa0099bef2bc03a9957adaffb243a67fffeba3c",
  "fixMoves": [
   {
    "run": 40,
@@ -2055,6 +2458,24 @@
    "after": 8,
    "from": "1cce97af3733365b3072c3acfa62b3eeb6044eb2",
    "to": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+   "changed": true
+  },
+  {
+   "run": 155,
+   "after": 8,
+   "from": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+   "to": "57a9614863fdd98cc1cb6deb0bf1038153561572",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D5",
+   "run": null,
+   "verdict": "fixed",
+   "after": 9,
+   "from": "57a9614863fdd98cc1cb6deb0bf1038153561572",
+   "to": "5aa0099bef2bc03a9957adaffb243a67fffeba3c",
    "changed": true
   }
  ]
