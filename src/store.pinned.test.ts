@@ -119,6 +119,23 @@ describe('Store — setPinned', () => {
     expect(s.getPinnedIndex(id('p1'))).toBeNull();
   });
 
+  it('respects a synchronous unpin of a child being repinned at a new slot', () => {
+    const { s } = strip(3);
+    const child = id('p0');
+    s.setPinned(child, 0);
+    const slots: (number | null)[] = [];
+    s.events.on('node.pinnedChanged', ({ id: changed, to }) => {
+      if (changed !== child) return;
+      slots.push(to);
+      if (to === 1) s.unpin(child);
+    });
+
+    s.setPinned(child, 1);
+
+    expect(slots).toEqual([1, null]);
+    expect(s.getPinnedIndex(child)).toBeNull();
+  });
+
   it('does not promote a pinned node to the front', () => {
     const { s, z } = strip(4);
     s.setPinned(id('p2'));
