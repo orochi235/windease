@@ -1,3 +1,4 @@
+import { isPlainObject } from '../../../layout/config-check.js';
 import type { ContainerCap, NodeId } from '../../../node.js';
 import { dockPlacementFor, dockPreferredSize, floatPlacementFor } from '../../../tear.js';
 import { trace } from '../../../trace.js';
@@ -58,9 +59,14 @@ export function checkAccept(
     traceReject(targetId, `tear into a controlled parent`);
     return false;
   }
-  const container = store.getNodeTruth(targetId)?.container;
+  const target = store.getNodeTruth(targetId);
+  const container = target?.container;
   if (!container || targetId === draggingId || isWithin(world, targetId, draggingId)) {
     traceReject(targetId, `missing container or cyclic drop`);
+    return false;
+  }
+  if (target.lifecycle.state === 'hidden' || target.lifecycle.state === 'destroyed') {
+    traceReject(targetId, 'destination is hidden or destroyed');
     return false;
   }
 
@@ -235,9 +241,29 @@ function policyVerdict(
   context: Parameters<AcceptPolicy>[0],
 ): boolean | undefined {
   try {
-    return policy?.({ ...context, items: context.items.slice() });
+    return policy?.(copyPolicyData(context));
   } catch (err) {
     trace('dnd', `checkAccept ${targetId}: acceptPolicy threw, deferring: ${err}`);
     return undefined;
   }
+}
+
+/** Policies may normalize their layout data without editing the offered drop. */
+function copyPolicyData<T>(value: T, seen = new WeakMap<object, object>()): T {
+  if (!Array.isArray(value) && !isPlainObject(value)) return value;
+  const prior = seen.get(value);
+  if (prior) return prior as T;
+  const copy: object = Array.isArray(value)
+    ? new Array(value.length)
+    : Object.create(Object.getPrototypeOf(value));
+  seen.set(value, copy);
+  for (const [key, entry] of Object.entries(value)) {
+    Object.defineProperty(copy, key, {
+      value: copyPolicyData(entry, seen),
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+  }
+  return copy as T;
 }

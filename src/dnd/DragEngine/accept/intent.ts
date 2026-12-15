@@ -35,8 +35,10 @@ export function checkIntent(
     traceReject(targetId, `${intent.kind} onto the dragged node`);
     return false;
   }
-  const onto = store.getNodeTruth(ontoId)?.membership;
-  if (!onto) return false;
+  const target = store.getNodeTruth(ontoId);
+  const onto = target?.membership;
+  if (!onto || target.lifecycle.state === 'hidden' || target.lifecycle.state === 'destroyed')
+    return false;
   const wrap = wraps(world, intent);
   if (wrap && !wrapKeepsTarget(store, draggingId, ontoId)) return false;
   if (!wrap && !stackKeepsDestination(store, draggingId, onto.parentId)) return false;

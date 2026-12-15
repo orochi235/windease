@@ -103,6 +103,35 @@ describe('DragEngine', () => {
     expect(s.getNodeTruth(asNodeId('p'))?.membership?.parentId).toBe('z2');
   });
 
+  it('keeps the initial drag sample when its caller reuses the point', () => {
+    const store = buildStore();
+    const engine = new DragEngine(store);
+    engine.addDropTarget(asNodeId('z2'), at(SQUARE));
+    const cursor = { x: 50, y: 50 };
+    engine.tryBegin(asNodeId('p'), cursor);
+    cursor.x = 500;
+
+    engine.drop();
+
+    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z2');
+  });
+
+  it('refuses a registered drop target hidden before release', () => {
+    const store = buildStore();
+    const engine = new DragEngine(store);
+    const destination = asNodeId('z2');
+    store.showNode(destination);
+    engine.addDropTarget(destination, at(SQUARE));
+    engine.tryBegin(asNodeId('p'));
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+
+    store.hideNode(destination);
+    engine.drop();
+
+    expect(store.getParentTruth(asNodeId('p'))?.id).toBe('z1');
+  });
+
   it('checks the truth parent when publication still exposes the old drag-out lock', () => {
     const s = buildStore();
     const node = asNodeId('p');
