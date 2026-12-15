@@ -9,6 +9,8 @@ export interface DirtyEntry {
   group?: ReadonlySet<DirtyEntry>;
   /** clock.now() when this node first went dirty and has stayed dirty. */
   since: number;
+  /** A staged mutation may be flushed before its pending event is announced. */
+  pendingAnnounced: boolean;
   /**
    * clock.now() of the most recent dwell-restarting change; the debounce
    * restarts here.

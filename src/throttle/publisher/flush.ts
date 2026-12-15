@@ -1,6 +1,6 @@
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { eligibleAt, emitPublished, isEligible, publishedRecord } from './gate.js';
+import { eligibleAt, emitPending, emitPublished, isEligible, publishedRecord } from './gate.js';
 import { linkedEntries, publishGlobals } from './globals.js';
 import type { DirtyEntry, PublisherState, ScheduledFlush } from './state.js';
 
@@ -103,19 +103,27 @@ function publishWave(
   const batch = full ? Infinity : (s.policy?.stagger?.batch ?? Infinity);
   let publishedCount = 0;
 
-  for (const [id, entry] of entries) {
+  entriesLoop: for (const [id, entry] of entries) {
     if (publishedCount >= batch) break;
     // A listener earlier in this wave may have re-entered flushNow/reset and
     // already drained this episode.
     if (dirty.get(id) !== entry) continue;
-    const group = linkedEntries(s, id, entry, dirty);
-    if (
-      group.some(
-        ([memberId, member]) =>
-          snapshot.get(memberId) !== member || (!full && !isEligible(s, member, now)),
+    let group: [NodeId, DirtyEntry][];
+    for (;;) {
+      if (dirty.get(id) !== entry) continue entriesLoop;
+      group = linkedEntries(s, id, entry, dirty);
+      if (
+        group.some(
+          ([memberId, member]) =>
+            snapshot.get(memberId) !== member || (!full && !isEligible(s, member, now)),
+        )
       )
-    )
-      continue;
+        continue entriesLoop;
+      const unannounced = group.find(([, member]) => !member.pendingAnnounced);
+      if (!unannounced) break;
+      // A pending listener can alter or drain this whole group.
+      emitPending(s, unannounced[1]);
+    }
 
     // Commit every member before emitting synchronous events, so a reader
     // sees a matching parent and child order or a complete focus handoff.
@@ -144,7 +152,9 @@ function publishWave(
   }
 
   publishGlobals(s);
-  if (publishedCount > 0 || dirty.size === 0) {
+  // If an announcement triggered a nested drain of this wave, that drain
+  // already notified subscribers. An explicitly empty flush still notifies.
+  if (publishedCount > 0 || (entries.length === 0 && dirty.size === 0)) {
     trace('throttle', `flush: published ${publishedCount}, still held ${dirty.size}`);
     notify(s);
   }

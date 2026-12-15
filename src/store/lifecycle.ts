@@ -14,13 +14,12 @@ import {
   assertUnlocked,
   isDescendantOf,
   replaceContainer,
-  replaceNode,
   requireNode,
   runStoreCallback,
   type StoreCore,
   scheduleNotify,
 } from './core.js';
-import { adoptFocus, observeFocus } from './focus/focus.js';
+import { adoptFocus, observeFocus, withFocusNotifications } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
 import { clampPins, coalesceParent, fallback, markPopulating, showArrival } from './move/settle.js';
 import {
@@ -86,21 +85,29 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
   if (node.container) markPopulating(c, node.id);
   const { id, lifecycle, focus } = node;
   const offLifecycle = observeTransitions(lifecycle, (to, from) => {
-    if (c.nodes.get(id)?.lifecycle !== lifecycle) return;
-    replaceNode(c, id);
-    c.publisher.markDirty(id, { machine: 'lifecycle' });
+    const live = c.nodes.get(id);
+    if (live?.lifecycle !== lifecycle) return;
+    c.nodes.set(id, { ...live });
+    const reportPending = c.publisher.stageDirty(id, { machine: 'lifecycle' });
+    if (to === 'destroyed') c.turning.delete(id);
     c.store.events.emit('node.transitioned', { id, machine: 'lifecycle', from, to });
     const current = c.nodes.get(id);
-    if (to === 'hidden' && current?.lifecycle === lifecycle && lifecycle.state === 'hidden') {
+    if (
+      (to === 'hidden' || to === 'destroyed') &&
+      current?.lifecycle === lifecycle &&
+      lifecycle.state === to &&
+      !c.focusDepartures.includes(id)
+    ) {
       const parentId = current.membership?.parentId;
       if (parentId !== undefined) {
         const siblings = c.nodes.get(parentId)?.container?.childOrder ?? [];
-        fallback(c, parentId, id, siblings, 'hidden');
+        fallback(c, parentId, id, siblings, to === 'hidden' ? 'hidden' : 'unregistered');
       }
-      if (c.nodes.get(id)?.lifecycle === lifecycle && lifecycle.state === 'hidden') {
-        succeedFocusLeaving(c, id, 'hidden');
+      if (c.nodes.get(id)?.lifecycle === lifecycle && lifecycle.state === to) {
+        succeedFocusLeaving(c, id, to);
       }
     }
+    reportPending();
     scheduleNotify(c);
   });
   const offFocus = focus && observeFocus(c, id, focus);
@@ -108,14 +115,20 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
     offLifecycle();
     offFocus?.();
   });
-  if (focus?.state === 'focused') adoptFocus(c, id, focus);
-  if (c.nodes.get(id)?.lifecycle !== lifecycle) return;
-  c.publisher.markRegistration(id, c.nodes.get(id)?.membership?.parentId);
-  const registered = c.nodes.get(id);
-  if (registered?.lifecycle !== lifecycle) return;
-  if (registered.membership) showArrival(c, registered.membership.parentId, id, 'registered');
-  if (c.nodes.get(id)?.lifecycle !== lifecycle) return;
-  c.store.events.emit('node.registered', { id });
+  const reportPending = c.publisher.stageRegistration(id, node.membership?.parentId);
+  const announceRegistration = () => {
+    const registered = c.nodes.get(id);
+    if (registered?.lifecycle !== lifecycle) return;
+    if (registered.membership) showArrival(c, registered.membership.parentId, id, 'registered');
+    if (c.nodes.get(id)?.lifecycle === lifecycle) c.store.events.emit('node.registered', { id });
+  };
+  if (focus?.state === 'focused') {
+    withFocusNotifications(c, () => {
+      adoptFocus(c, id, focus);
+      announceRegistration();
+    });
+  } else announceRegistration();
+  reportPending();
   trace('store', `register: ${node.id} (kind=${node.kind})`);
   scheduleNotify(c);
 }
@@ -180,7 +193,7 @@ export function showNode(c: StoreCore, id: NodeId): void {
 export function hideNode(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
   const node = requireNode(c, id);
   const prev = node.lifecycle.state;
-  if (prev === 'hidden') return;
+  if (prev !== 'visible') return;
   assertUnlocked(c, id, 'hide', 'hideNode', opts);
   if (!runStoreCallback(c, () => node.lifecycle.send('hide'))) {
     throw new InvariantViolationError('illegal-transition', `cannot hide node ${id} from ${prev}`, {

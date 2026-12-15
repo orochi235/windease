@@ -3,7 +3,11 @@ import type { Node, NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import type { SerializedNode, SerializedStore } from './types.js';
 
-function serializeNode(node: Node, turn: number | undefined): SerializedNode {
+function serializeNode(
+  node: Node,
+  turn: number | undefined,
+  included: ReadonlySet<NodeId>,
+): SerializedNode {
   const out: SerializedNode = {
     id: node.id,
     lifecycle: node.lifecycle.state as 'mounted' | 'visible' | 'hidden',
@@ -22,7 +26,7 @@ function serializeNode(node: Node, turn: number | undefined): SerializedNode {
     const c: SerializedNode['container'] = {
       strategyId: node.container.strategyId,
       config: node.container.config,
-      childOrder: [...node.container.childOrder],
+      childOrder: node.container.childOrder.filter((id) => included.has(id)),
       allowsPinning: node.container.allowsPinning,
     };
     // Written only when on, so an old snapshot and a default container read
@@ -43,6 +47,20 @@ function serializeNode(node: Node, turn: number | undefined): SerializedNode {
   }
   if (node.lock && Object.keys(node.lock).length > 0) out.lock = { ...node.lock };
   return out;
+}
+
+/** Direct lifecycle destruction leaves the record and its links in truth. */
+function retainedNodes(store: Store, roots: readonly NodeId[]): Map<NodeId, Node> {
+  const retained = new Map<NodeId, Node>();
+  const stack = [...roots].reverse();
+  for (let id = stack.pop(); id !== undefined; id = stack.pop()) {
+    const node = store.getNodeTruth(id);
+    if (!node || node.lifecycle.state === 'destroyed' || retained.has(id)) continue;
+    retained.set(id, node);
+    const children = node.container?.childOrder ?? [];
+    for (let index = children.length - 1; index >= 0; index--) stack.push(children[index]!);
+  }
+  return retained;
 }
 
 /** Options for {@link serialize}.
@@ -68,16 +86,17 @@ export function serialize(store: Store, opts?: SerializeOptions): SerializedStor
   const readTurn = (node: Node) =>
     opts?.settledTurns ? store.getCommittedTurn(node.id) : node.hints?.turn;
   if (opts?.root !== undefined) return serializeSubtree(store, opts.root, readTurn);
+  const included = new Set(retainedNodes(store, store.rootIdsTruth).keys());
   const nodes: SerializedNode[] = [];
   for (const node of store.nodesTruth.values()) {
-    if (node.lifecycle.state === 'destroyed') continue;
-    nodes.push(serializeNode(node, readTurn(node)));
+    if (included.has(node.id)) nodes.push(serializeNode(node, readTurn(node), included));
   }
+  const focused = store.focusedIdTruth;
   return {
     version: 5,
     nodes,
-    rootIds: [...store.rootIdsTruth],
-    focusedId: store.focusedIdTruth,
+    rootIds: store.rootIdsTruth.filter((id) => included.has(id)),
+    focusedId: focused !== null && included.has(focused) ? focused : null,
   };
 }
 
@@ -89,18 +108,9 @@ function serializeSubtree(
   const root = store.getNodeTruth(rootId);
   if (!root || root.lifecycle.state === 'destroyed') throw new NodeNotFoundError(rootId);
 
-  const nodes: SerializedNode[] = [];
-  const ids = new Set<string>();
-  const visit = (id: NodeId): void => {
-    const node = store.getNodeTruth(id);
-    if (!node || node.lifecycle.state === 'destroyed') return;
-    ids.add(node.id);
-    nodes.push(serializeNode(node, readTurn(node)));
-    if (node.container) {
-      for (const cid of node.container.childOrder) visit(cid);
-    }
-  };
-  visit(rootId);
+  const retained = retainedNodes(store, [rootId]);
+  const ids = new Set(retained.keys());
+  const nodes = Array.from(retained.values(), (node) => serializeNode(node, readTurn(node), ids));
 
   // Within this snapshot the subtree root IS a root: its parent is not here.
   const rootEntry = nodes[0] as SerializedNode;

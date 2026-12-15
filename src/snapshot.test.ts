@@ -45,6 +45,26 @@ function buildSampleStore(): Store {
 }
 
 describe('serialize / deserialize — v4 round-trip', () => {
+  it('omits retained destroyed roots and their descendants', () => {
+    const store = buildSampleStore();
+    const root = asNodeId('z');
+    store.getNodeTruth(root)?.lifecycle.send('destroy');
+    const snapshot = serialize(store);
+    expect(snapshot.rootIds).toEqual([]);
+    expect(snapshot.nodes).toEqual([]);
+    expect(deserialize(snapshot).rootIdsTruth).toEqual([]);
+  });
+
+  it('omits destroyed child links from full and scoped snapshots', () => {
+    const store = buildSampleStore();
+    const root = asNodeId('z');
+    store.getNodeTruth(asNodeId('p2'))?.lifecycle.send('destroy');
+    for (const snapshot of [serialize(store), serialize(store, { root })]) {
+      expect(snapshot.nodes.map(({ id }) => id)).toEqual(['z', 'p1']);
+      expect(snapshot.nodes[0]?.container?.childOrder).toEqual(['p1']);
+      expect(deserialize(snapshot).getNodeTruth(root)?.container?.childOrder).toEqual(['p1']);
+    }
+  });
   it('preserves tree structure and capabilities', () => {
     const original = buildSampleStore();
     const snap = serialize(original);

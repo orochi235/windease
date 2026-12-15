@@ -10,11 +10,11 @@ import {
   assertUnlocked,
   configKey,
   isDescendantOf,
-  replaceContainer,
   requireNode,
   runStoreCallback,
   type StoreCore,
   scheduleNotify,
+  stageContainerReplacement,
 } from '../core.js';
 import { emitReordered } from '../events.js';
 import type { MutateOptions } from '../options.js';
@@ -104,9 +104,14 @@ function raiseIn(c: StoreCore, parentId: NodeId, id: NodeId, departing?: NodeId)
   }
   const fromIndex = order.indexOf(id);
   const toIndex = next.indexOf(id);
-  replaceContainer(c, parentId, (cap) => ({ ...cap, childOrder: next }));
-  c.publisher.markDirty(parentId, { bypass: true });
+  const reportPending = stageContainerReplacement(
+    c,
+    parentId,
+    (cap) => ({ ...cap, childOrder: next }),
+    { bypass: true },
+  );
   emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order, true);
+  reportPending();
   trace('store', `raise: ${id} in ${parentId} ${fromIndex} → ${toIndex}`);
   scheduleNotify(c);
 }
@@ -173,26 +178,34 @@ export function observeFocus(c: StoreCore, id: NodeId, focus: NonNullable<Node['
     if (live?.focus !== focus) return;
     c.nodes.set(id, { ...live });
 
-    const outermost = c.focusNotifications === null;
-    c.focusNotifications ??= [];
-    const notifications = c.focusNotifications;
     const reportPending = c.publisher.stageDirty(id, { machine: 'focus' });
-    notifications.push(() => {
-      c.store.events.emit('node.transitioned', { id, machine: 'focus', from, to });
-      reportPending();
-    });
-    try {
+    withFocusNotifications(c, () => {
+      c.focusNotifications?.push(() => {
+        c.store.events.emit('node.transitioned', { id, machine: 'focus', from, to });
+        reportPending();
+      });
       if (to === 'focused') adoptFocus(c, id, focus);
       else if (c.focusedId === id) setFocusedId(c, null);
-    } finally {
-      if (outermost) {
-        try {
-          for (const notify of notifications) notify();
-        } finally {
-          c.focusNotifications = null;
-          scheduleNotify(c);
-        }
-      }
-    }
+    });
   });
+}
+
+/** Publish a focus handoff's notifications only after the operation that owns it. */
+export function withFocusNotifications(c: StoreCore, update: () => void): void {
+  if (c.focusNotifications !== null) {
+    update();
+    return;
+  }
+  const notifications: (() => void)[] = [];
+  c.focusNotifications = notifications;
+  try {
+    update();
+  } finally {
+    try {
+      for (const notify of notifications) notify();
+    } finally {
+      c.focusNotifications = null;
+      scheduleNotify(c);
+    }
+  }
 }

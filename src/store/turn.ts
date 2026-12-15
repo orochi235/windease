@@ -18,7 +18,7 @@ const easeInOutCubic: Ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) 
 
 export function turnTo(c: StoreCore, id: NodeId, deg: number, opts: TurnOptions = {}): void {
   const node = requireNode(c, id);
-  if (!Number.isFinite(deg)) return;
+  if (node.lifecycle.state === 'destroyed' || !Number.isFinite(deg)) return;
   const from = node.hints?.turn ?? 0;
   const ms = Number.isFinite(opts.ms) && (opts.ms ?? 0) > 0 ? (opts.ms as number) : 0;
   const existing = c.turning.get(id);
@@ -29,6 +29,7 @@ export function turnTo(c: StoreCore, id: NodeId, deg: number, opts: TurnOptions 
         const live = c.nodes.get(id);
         if (
           live?.lifecycle !== node.lifecycle ||
+          live.lifecycle.state === 'destroyed' ||
           live.hints?.turn !== node.hints?.turn ||
           c.turning.has(id)
         )

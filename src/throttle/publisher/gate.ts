@@ -3,6 +3,13 @@ import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import type { DirtyEntry, PublisherState } from './state.js';
 
+/** Announce the start of an episode once, before any observer can drain it. */
+export function emitPending(s: PublisherState, entry: DirtyEntry): void {
+  if (entry.pendingAnnounced) return;
+  entry.pendingAnnounced = true;
+  s.onPending?.({ id: entry.id, since: entry.since });
+}
+
 /**
  * The record a throttled store publishes for `node`: the same fields, with
  * each machine frozen at its current state. Truth's machines mutate in place,

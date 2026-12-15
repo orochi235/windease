@@ -134,11 +134,20 @@ export function replaceContainer(
   id: NodeId,
   fn: (cap: ContainerCap) => ContainerCap,
 ): void {
+  stageContainerReplacement(c, id, fn)();
+}
+
+export function stageContainerReplacement(
+  c: StoreCore,
+  id: NodeId,
+  fn: (cap: ContainerCap) => ContainerCap,
+  opts?: { bypass?: boolean },
+): () => void {
   const prev = c.nodes.get(id);
-  if (!prev?.container) return;
+  if (!prev?.container) return () => {};
   const nextContainer = fn(prev.container);
   c.nodes.set(id, { ...prev, container: nextContainer });
-  c.publisher.markDirty(id);
+  return c.publisher.stageDirty(id, opts);
 }
 
 export function replaceMembership(
