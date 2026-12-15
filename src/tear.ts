@@ -60,6 +60,7 @@ interface FloatHost {
   registry: StrategyRegistry;
   viewport: () => Size | null;
   natural: () => ReadonlyMap<string, Size>;
+  naturalChanged?: (key: string) => void;
 }
 
 const floatHosts = new WeakMap<Store, Map<NodeId, Set<FloatHost>>>();
@@ -71,6 +72,14 @@ export function naturalSizeFromHosts(store: Store, parentId: NodeId, id: NodeId)
     const size = host.natural().get(id);
     if (size) return size;
   }
+}
+
+/** @internal Invalidate incoming previews that depend on a measurement from another host. */
+export function notifyNaturalSizeChange(store: Store, parentId: NodeId, key: string): void {
+  const peers = [...(floatHosts.get(store) ?? [])].flatMap(([id, hosts]) =>
+    id === parentId ? [] : [...hosts],
+  );
+  for (const host of peers) host.naturalChanged?.(key);
 }
 
 /** Make the live strategy and measurements available to a Store wrap. */

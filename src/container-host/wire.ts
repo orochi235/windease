@@ -25,6 +25,9 @@ export function wire(s: HostState): void {
       registry: s.registry,
       viewport: () => s.viewport,
       natural: () => s.natural,
+      naturalChanged: (key) => {
+        if (s.preview?.insertId === key) invalidate(s);
+      },
     }),
   );
   let publishedChild = false;

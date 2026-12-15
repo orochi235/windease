@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
@@ -287,6 +287,47 @@ describe('desktop window depth', () => {
     expect(s.getNode(Z)?.container?.childOrder).toEqual(['front', 'back', 'utility']);
     expect(s.getPinnedIndex(asNodeId('back'))).toBe(1);
     expect(layoutOf(s).placements.get('utility')?.z).toBe(3);
+  });
+
+  it('commits held coordinates before notifying an owner installed during depth reorder', () => {
+    const { strategy } = harness();
+    const front = asNodeId('front');
+    const s = desktop({ controls: ['depth'] }, [{ id: 'back' }, { id: front }]);
+    s.setLock(front, { move: true });
+    const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport(CONTAINER);
+    const notified = vi.fn();
+    s.events.on('node.reordered', () => host.registerPlacementControl(front, notified));
+
+    host.dispatchAffordance({ affordanceId: 'desktop:depth:front', kind: 'click', payload: {} });
+
+    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['front', 'back']);
+    expect(host.layout().placements.get(front)).toMatchObject({ x: 24, y: 24, z: 1 });
+    expect(notified).toHaveBeenCalledOnce();
+    expect(notified).toHaveBeenCalledWith(s.getPlacement(front), {
+      affordanceId: 'desktop:depth:front',
+      parentId: Z,
+    });
+    host.destroy();
+  });
+
+  it('passes an implicit hold from a focus raise to its placement owner', () => {
+    const { strategy } = harness();
+    const a = asNodeId('a');
+    const s = desktop({ raise: 'focus' }, [{ id: a, focus: true }, { id: 'b' }]);
+    const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport(CONTAINER);
+    const commit = vi.fn();
+    host.registerPlacementControl(a, commit);
+    s.focusNode(a);
+
+    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['b', a]);
+    expect(s.getPlacement(a)).toEqual({});
+    expect(commit).toHaveBeenCalledWith(expect.objectContaining({ x: 0, y: 0 }), {
+      affordanceId: 'raise',
+      parentId: Z,
+    });
+    host.destroy();
   });
 
   it('reorders before a holding write can remove the depth target', () => {
