@@ -114,6 +114,83 @@
    "at": "2026-12-14T23:20:41.457Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.3359521,
+   "minutes": 1.4294,
+   "at": "2026-12-15T06:30:24.383Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.4080279,
+   "minutes": 2.0593333333333335,
+   "at": "2026-12-15T06:32:28.137Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.4409323,
+   "minutes": 1.919,
+   "at": "2026-12-15T06:34:23.454Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.41734669999999996,
+   "minutes": 2.3021166666666666,
+   "at": "2026-12-15T06:36:41.869Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.4039663,
+   "minutes": 2.0795,
+   "at": "2026-12-15T06:38:47.158Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.45086930000000003,
+   "minutes": 2.5594,
+   "at": "2026-12-15T06:41:22.040Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.3620287,
+   "minutes": 1.8484833333333333,
+   "at": "2026-12-15T06:43:13.117Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -723,6 +800,349 @@
      9
     ]
    }
+  },
+  {
+   "id": "D28",
+   "claim": "Extracting the Launchpad grids can hide a placement failure on the first page",
+   "where": "src/nuts/grid-scenarios/presets/index.ts:69 (presetGridScenarios)",
+   "severity": "medium",
+   "scenario": "The exotic grid suite uses these scenarios to detect children lost by layout. If a grid regression leaves the first Launchpad icon unplaced even by itself, flowed paging still assigns that icon to page 0, but the extractor emits an empty scenario because the icon has no rect. The generic invariants then run without the child that failed. The first-page input should include every item assigned to that page, irrespective of placement success.",
+   "size": "function",
+   "cause": "page membership inferred from successful placements",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     10,
+     13,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Windows 10 Start accepts more rows of tiles than its group can display",
+   "where": "src/nuts/grid-scenarios/presets/windows.ts:19 (win10Start)",
+   "severity": "medium",
+   "scenario": "In win10-start-6, drag the Explore tiles into Productivity. Both groups allow transfers and Productivity has no row cap. The combined 73 cells need at least 13 six-column rows, or 776px with the fixed row height and gaps. The root is only 560px tall and the nested group has no scrolling viewport. Tiles extend past the group and its drop target into the content below the demo, instead of remaining reachable inside a scrollable group or being refused when the group is full.",
+   "fix": [
+    "src/react/stories/ExoticGrid.stories.tsx",
+    "src/react/stories/exotic-grid.css"
+   ],
+   "size": "design",
+   "cause": "fixed-height demo with unbounded tile rows",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    12,
+    13,
+    16
+   ],
+   "sources": {
+    "codex": [
+     10,
+     12,
+     13,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Windows 8 Start tiles have no resize interaction, so they cannot be resized",
+   "where": "src/nuts/grid-scenarios/presets/windows.ts:142 (WINDOWS_START_PRESETS)",
+   "severity": "low",
+   "scenario": "Open win8-start-screen and try to resize Desktop from a 4×2 tile. The preset describes resizing tiles, but the grid only enables reordering. It produces no resize handles and the stock tile chrome has no size menu, so there is no way to exercise the size changes in the demo.",
+   "size": "line",
+   "cause": "resize affordances omitted from grid config",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Launchpad leaves all spare vertical space below its app rows instead of distributing it",
+   "where": "src/nuts/grid-scenarios/presets/launchpad.ts:39 (launchpad)",
+   "severity": "low",
+   "scenario": "Open the 35-app Launchpad preset at its 1440×900 viewport. The page distributes spare width around its fixed-size cells, but the five app rows start at the top padding and keep the base 16px gaps, leaving the full vertical remainder beneath the last row. The preset describes evenly spaced fixed cells across the available page. The grid supports the same distribution on the row axis through `align`.",
+   "fix": [
+    "src/nuts/grid-scenarios/presets/launchpad.ts"
+   ],
+   "size": "line",
+   "cause": "row alignment omitted",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Grid scenario extraction discards a preset's saved page selection",
+   "where": "src/nuts/grid-scenarios/presets/index.ts:60 (presetGridScenarios)",
+   "severity": "medium",
+   "scenario": "Set `lp-page.state` to `{ page: 1 }` in the exported 40-app preset, using the same page state the story produces when the user clicks Page 2. The preset store and `layoutTree` show apps 36–40. The extractor reruns the wrapper with page 0 and gives the flat scenario apps 1–35. The extracted grid should correspond to the page the preset lays out, with page 0 as the default for presets without a saved selection.",
+   "fix": [
+    "src/nuts/grid-scenarios/presets/index.ts"
+   ],
+   "size": "line",
+   "cause": "hard-coded page index discards persisted state",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Periodic-table elements listed individually do not get their category colors",
+   "where": "src/nuts/grid-scenarios/presets/periodic-table.ts:81 (periodicTable)",
+   "severity": "medium",
+   "scenario": "Opening the periodic table leaves single-symbol entries such as Li, C, Cl and He without their category classes because a bare symbol produces an undefined end, indexOf(undefined) returns -1, and the slice ends at 0. Each should get the color of its listed category.",
+   "size": "line",
+   "cause": "missing singleton range endpoint",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Pixel app icons can be resized into multi-cell tiles, though app icons should stay one cell",
+   "where": "src/nuts/grid-scenarios/presets/pixel.ts:71 (pixelHome)",
+   "severity": "medium",
+   "scenario": "In Android Fragmented, drag the top-left app icon into the empty bottom-left cell, then drag its right resize seam one column to the right. Grid resizing applies to all unlocked children, so the app now takes two cells. The preset describes apps as single-cell icons and widgets as the items that can span and resize.",
+   "size": "function",
+   "cause": "resize enabled without locking app spans",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Grafana row headers can be resized out of their full-width bands",
+   "where": "src/nuts/grid-scenarios/presets/grafana.ts:60 (GRAFANA_PRESETS)",
+   "severity": "medium",
+   "scenario": "Drag the right resize seam of Quick CPU / Mem / Disk left by one column. The row header is an ordinary unlocked panel, so grid writes a 23-column span and leaves a hole in the full-width row. The heading should continue to divide the full dashboard width while the graph panels remain resizable.",
+   "size": "line",
+   "cause": "row header receives panel resize behavior",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Left and right modifier keys on the keyboard preset expose identical accessible names, so the two sides cannot be told apart",
+   "where": "src/nuts/grid-scenarios/presets/keyboard.ts:67 (keyboard)",
+   "severity": "low",
+   "scenario": "Navigate either ANSI keyboard preset with a screen reader → both Shift keys announce as Shift, and the left and right Control, Windows, and Alt keys also announce identical names. Each side should have a distinct accessible name while keeping the short printed legend.",
+   "size": "function",
+   "cause": "using the printed key legend as the accessible title",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Windows 8 tile background colors give small white tile labels too little contrast to read",
+   "where": "src/nuts/grid-scenarios/presets/windows.ts:83 (WIN8_CSS)",
+   "severity": "low",
+   "scenario": "Open the Windows 8.1 Start screen → tiles with the green and teal backgrounds inherit the story's white foreground for their 12px labels. White on #00a300 is about 3.3:1 and white on #00aba9 is about 2.9:1, below 4.5:1 for normal text.",
+   "size": "line",
+   "cause": "bright tile fills paired with inherited white text",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "The Periodic table story cannot perform the cell-drop example given in the README",
+   "where": "src/nuts/grid-scenarios/presets/periodic-table.ts:54 (periodicTable)",
+   "severity": "medium",
+   "scenario": "Follow the README's pointer to the Periodic table story and try dragging a tile into a gap in the main table → the grid only configures its dimensions and gap. Its tiles are not drag sources and its target does not opt into cell drops, so the example cannot write a new placement.cell.",
+   "size": "line",
+   "cause": "missing reorder and cell-drop configuration",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Dragging a Grafana panel near the right edge narrows it without any notice instead of rejecting or clamping the move",
+   "where": "src/nuts/grid-scenarios/presets/grafana.ts:51 (GRAFANA_PRESETS)",
+   "severity": "medium",
+   "scenario": "Drag the three-column Pressure panel by its title into column 23 of the 24-column dashboard → the cell drop accepts and the compacting grid draws it only one column wide, even though the gesture only moved it and its span still asks for three columns. The title drag should refuse a position that cannot hold the existing width or land the panel at the last column that can.",
+   "size": "function",
+   "cause": "displacing drops allow edge clipping",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "In the full-by-count Pixel preset, removing one icon shifts icons that were not touched",
+   "where": "src/nuts/grid-scenarios/presets/pixel.ts:187 (PIXEL_PRESETS)",
+   "severity": "medium",
+   "scenario": "Drag the first icon from android-full-by-count into the picker → all 19 remaining apps repack forward and the last cell becomes empty. The page's stated model is to keep icons where the user left them, so the first cell should be the vacancy. The other Pixel variants assign explicit cells and preserve those positions.",
+   "size": "function",
+   "cause": "initial icons use flow instead of explicit cells",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Reordering Dock apps leaves the visible icons in the same order",
+   "where": "src/nuts/grid-scenarios/presets/ios.ts:26 (IOS_CSS)",
+   "severity": "low",
+   "scenario": "Drag Safari before Phone in the iOS Dock. The drop changes child order, but the same white, green, and blue icons still appear in the same slots. The labels are hidden and the icon colors come from sibling position, so neither icon visually follows its app. Finder and Safari behave the same way in the Launchpad Dock.",
+   "fix": [
+    "src/nuts/grid-scenarios/presets/launchpad.ts"
+   ],
+   "size": "function",
+   "cause": "icon appearance keyed by sibling position",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "The full-by-cells Pixel page accepts icon reorders that leave the icon in place",
+   "where": "src/nuts/grid-scenarios/presets/pixel.ts:159 (PIXEL_PRESETS)",
+   "severity": "medium",
+   "scenario": "In android-full-by-cells, drag app-1 onto app-2. The target cell is occupied, so the same-parent drag falls back to inserting in child order. The reorder clears app-1's cell, but the grid reserves the other 19 cells first and flows app-1 back into its old cell. An accepted reorder should change the icon's position while keeping the widget footprints and the page's 20-cell capacity.",
+   "size": "function",
+   "cause": "all movable icons reserve explicit cells",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "After a resize, the Pixel Weather widget's title still shows its original dimensions",
+   "where": "src/nuts/grid-scenarios/presets/pixel.ts:114 (pixelHome)",
+   "severity": "low",
+   "scenario": "In the fragmented preset, move the clock to the picker to make room, drag the 3×3 Weather widget onto the home screen, then shrink it a row using its resize affordance. The title still says “Weather 3×3” while the story's live span label says “Requested 3×2.” The title should identify the widget without reporting stale dimensions.",
+   "size": "line",
+   "cause": "initial span embedded in persistent title",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -767,13 +1187,20 @@
   "lines": 1331
  },
  "lines": 1222,
- "reviewAt": "5860a6127cbbf80470be5cf83d24db35027ad8b8",
+ "reviewAt": "061ccebb2d82e574e711767a220c25326c2011ed",
  "fixMoves": [
   {
    "run": 48,
    "after": 3,
    "from": "77edb81fc61138432414a376b43f93d82123aabf",
    "to": "5860a6127cbbf80470be5cf83d24db35027ad8b8",
+   "changed": true
+  },
+  {
+   "run": 148,
+   "after": 9,
+   "from": "5860a6127cbbf80470be5cf83d24db35027ad8b8",
+   "to": "061ccebb2d82e574e711767a220c25326c2011ed",
    "changed": true
   }
  ]

@@ -1,0 +1,294 @@
+{
+ "area": "nuts.pack-scenarios",
+ "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+ "files": [
+  "src/nuts/pack-scenarios/catalog.ts",
+  "src/nuts/pack-scenarios/helpers.ts",
+  "src/nuts/pack-scenarios/index.ts",
+  "src/nuts/pack-scenarios/pathological.ts",
+  "src/nuts/pack-scenarios/presets/atlases.ts",
+  "src/nuts/pack-scenarios/presets/cargo.ts",
+  "src/nuts/pack-scenarios/presets/feeds.ts",
+  "src/nuts/pack-scenarios/presets/glyphs.ts",
+  "src/nuts/pack-scenarios/presets/index.ts",
+  "src/nuts/pack-scenarios/presets/justified.ts",
+  "src/nuts/pack-scenarios/presets/pages.ts",
+  "src/nuts/pack-scenarios/strategies.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.2796198,
+   "minutes": 1.26825,
+   "at": "2026-12-15T06:38:39.728Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "The TexturePacker preset omits its stated area tie-break",
+   "where": "src/nuts/pack-scenarios.ts:107 (texturePackerPow2)",
+   "severity": "low",
+   "scenario": "The generated sheet contains sprites with the same longest side and different areas. With `sort: 'max-side'`, the pack queue keeps them in file order. The preset’s stated max-side-then-area order would place the larger-area sprites first within each tie, changing the order fed to the bounded skyline pass.",
+   "size": "line",
+   "cause": "secondary sort key omitted",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D7",
+    "sightings": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Switching a bounded pallet preset to Justified drops the floor boundary",
+   "where": "src/nuts/pack-scenarios.ts:80 (withStrategy)",
+   "severity": "medium",
+   "scenario": "Pick the 235×590 EUR-pallet preset and switch its strategy to Justified in the pack story. The returned preset still declares `overflowMode: 'unplaced'` and `rotate: true`. Justified ignores both. Five two-pallet rows at 176.25 and the final single pallet at the default row height of 200 extend well past the 590cm floor boundary.",
+   "fix": [
+    "src/react/stories/ExoticPack.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "strategy switch retains unsupported config",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D8",
+    "sightings": [
+     1,
+     2
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D3",
+   "claim": "ownStrategy returns strategy IDs outside its declared return type",
+   "where": "src/nuts/pack-scenarios.ts:75 (ownStrategy)",
+   "severity": "medium",
+   "scenario": "Pass the shipped Windows 3.1 preset to the public `ownStrategy` function. The call typechecks because it accepts any `Preset`. It returns `desktop-shelf`, which the signature promises is a pack strategy ID. A caller indexing a complete `Record<PackStrategyId, LayoutStrategy>` with that result gets undefined and can throw when it calls layout.",
+   "size": "design",
+   "cause": "unchecked cast of generic preset strategy",
+   "confidence": "sure",
+   "fix": [
+    "src/nuts/index.ts",
+    "src/react/stories/ExoticPack.stories.tsx"
+   ],
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D9",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D4",
+   "claim": "packItemCount omits items declared in the root mechanics",
+   "where": "src/nuts/pack-scenarios.ts:85 (packItemCount)",
+   "severity": "low",
+   "scenario": "Build a column preset using the public `Preset` shape and declare two cards in `mechanics.children`. Both cards reach `packScenario(preset, 'column')`, but `packItemCount(preset)` reports zero because it looks only at `data.children`. A caller using the count the way the story does can admit an oversized preset.",
+   "size": "function",
+   "cause": "counts only data children",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D10",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D5",
+   "claim": "Unsplash keeps three columns at widths where the preset says it drops columns",
+   "where": "src/nuts/pack-scenarios.ts:274 (unsplashGrid)",
+   "severity": "low",
+   "scenario": "Set the story’s width to 600px with the Unsplash preset selected. `cols: 3` keeps three column tracks at 184px each, making each 416px photo span across the three tracks. The preset description says narrower windows get fewer columns. The tests explicitly expect a fixed three-track configuration at any width.",
+   "size": "line",
+   "cause": "description promises responsive column count",
+   "confidence": "sure",
+   "fix": [
+    "src/layout/pack.exotic.test.ts"
+   ],
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D11",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D6",
+   "claim": "The one-pixel-over fixture overshoots by four pixels",
+   "where": "src/nuts/pack-scenarios.ts:767 (PATHOLOGY_PRESETS)",
+   "severity": "low",
+   "scenario": "Run `width-plus-gap-one-over` to check the first pixel beyond an exact fit. Four 245px cards and three 8px gaps total 1004px in the 1000px container. A fit check that accidentally tolerates one to three pixels of overflow still passes the fixture’s wrap expectation.",
+   "size": "line",
+   "cause": "one-pixel increase applied to each card",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D12",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1,
+   "fix": [
+    "src/layout/pack.exotic.test.ts"
+   ]
+  },
+  {
+   "id": "D7",
+   "claim": "Cards in the Google Keep preset can't be reordered by dragging",
+   "where": "src/nuts/pack-scenarios.ts:292 (googleKeep)",
+   "severity": "low",
+   "scenario": "Try the described card drag in the Google Keep pack story → the cards stay in place. The preset does not enable reorder, and the pack story supplies neither a DragProvider nor card drag handles.",
+   "fix": [
+    "src/react/stories/ExoticPack.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "documented drag interaction has no configured drag path",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D19",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "The Explorer preset cannot demonstrate wrapping file names",
+   "where": "src/nuts/pack-scenarios/presets/pages.ts:43 (explorerAt125)",
+   "severity": "low",
+   "scenario": "Open the Explorer at 125% story → every tile shows a short label such as \"file 40\", although the preset assigns different tile heights to simulate one to three lines of wrapped file names. The displayed content should include names of matching lengths so the extra rows of space correspond to visible text.",
+   "size": "function",
+   "cause": "uniform short labels paired with random line counts",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "carried": {
+  "area": "nuts.overlap-pack",
+  "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.3669368,
+    "minutes": 2.3139833333333333,
+    "at": "2026-12-14T03:15:04.315Z",
+    "findings": 12
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.5171576,
+    "minutes": 2.2565,
+    "at": "2026-12-14T03:17:19.824Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 12
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.520242,
+    "minutes": 2.351983333333333,
+    "at": "2026-12-14T03:19:41.065Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 15
+   }
+  ],
+  "after": 0,
+  "lines": 1768
+ },
+ "lines": 930
+}

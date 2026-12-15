@@ -1,0 +1,282 @@
+{
+ "run": 188,
+ "areas": [
+  {
+   "area": "nuts.grid-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 15,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8d4318a21bad2d73682264f9cc3039c5ce69b671",
+     "defects": [
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/pixel.ts"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/pixel.ts"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/pixel.ts"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/pixel.ts"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/grafana.ts"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/grafana.ts"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/index.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": true,
+       "files": [
+        "src/nuts/grid-scenarios/presets/index.ts"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/launchpad.ts"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/launchpad.ts"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/periodic-table.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/periodic-table.ts"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/windows.ts"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/windows.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/keyboard.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] (scour): fixed 479fc79d09 (guided)",
+       "sha": "479fc79d09"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] (scour): fixed 479fc79d09 (guided)",
+       "sha": "479fc79d09"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] (scour): fixed 479fc79d09 (guided)",
+       "sha": "479fc79d09"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] (scour): fixed 479fc79d09 (guided)",
+       "sha": "479fc79d09"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] (scour): fixed 479fc79d09 (guided)",
+       "sha": "479fc79d09"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] (scour): fixed 479fc79d09 (guided)",
+       "sha": "479fc79d09"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] (scour): fixed 479fc79d09 (guided)",
+       "sha": "479fc79d09"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] (scour): fixed 479fc79d09 (guided)",
+       "sha": "479fc79d09"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] (scour): fixed 479fc79d09 (guided)",
+       "sha": "479fc79d09"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] (scour): fixed 479fc79d09 (guided)",
+       "sha": "479fc79d09"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] (scour): fixed 479fc79d09 (guided)",
+       "sha": "479fc79d09"
+      },
+      {
+       "id": "D33",
+       "verdict": "not fixed",
+       "line": "[D33] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] (scour): fixed 479fc79d09 (guided)",
+       "sha": "479fc79d09"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] (scour): fixed 479fc79d09 (guided)",
+       "sha": "479fc79d09"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] (scour): fixed 479fc79d09 (guided)",
+       "sha": "479fc79d09"
+      }
+     ],
+     "commits": 87,
+     "branch": "scour188-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 19,
+      "testFiles": {
+       "failed": 0,
+       "passed": 65,
+       "total": 65
+      },
+      "tip": "15f3973c7e1b2723ef7ecd44a136cb0522d658c6"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 17.032133333333334,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "nuts.pack-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 1,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8d4318a21bad2d73682264f9cc3039c5ce69b671",
+     "defects": [
+      {
+       "id": "D8",
+       "recurrent": false,
+       "files": [
+        "src/nuts/pack-scenarios/presets/pages.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D8",
+       "verdict": "fixed",
+       "line": "[D8] (scour): fixed 4294a5742b (guided)",
+       "sha": "4294a5742b"
+      }
+     ],
+     "commits": 87,
+     "branch": "scour188-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 19,
+      "testFiles": {
+       "failed": 0,
+       "passed": 65,
+       "total": 65
+      },
+      "tip": "15f3973c7e1b2723ef7ecd44a136cb0522d658c6"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 17.032316666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "8d4318a21bad2d73682264f9cc3039c5ce69b671",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-15T10:41:20.081Z"
+}
