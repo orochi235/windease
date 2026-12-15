@@ -280,26 +280,34 @@ function zoneNode(id: NodeId, title: string) {
   return createNode({
     kind: 'zone',
     id,
-    container: { strategyId: 'strip', config: { axis: 'y', fill: true, gap: 6 } },
+    container: {
+      strategyId: 'strip',
+      config: { axis: 'y', fill: true, gap: 6, overflowMode: 'scroll' },
+    },
     meta: { title },
   });
 }
 
 function panelNode(id: string, parentId: NodeId, title: string) {
-  return createNode({ kind: 'panel', focus: true, id: asNodeId(id), parentId, meta: { title } });
+  return createNode({
+    kind: 'panel',
+    focus: true,
+    id: asNodeId(id),
+    parentId,
+    meta: { title },
+    hints: { minSize: { w: 0, h: 28 } },
+  });
 }
 
 function WorktreeColumn({
   store,
   id,
   rehome,
-  scrollRef,
   addButton,
 }: {
   store: Store;
   id: NodeId;
   rehome: boolean;
-  scrollRef: RefObject<HTMLDivElement | null>;
   addButton: RefObject<HTMLButtonElement | null>;
 }) {
   const title = String(useNode(id)?.meta?.title ?? id);
@@ -342,7 +350,7 @@ function WorktreeColumn({
             chrome={CHROME}
             className="ws-zone"
             viewport={viewport}
-            scrollRef={scrollRef}
+            scrollRef={bodyRef}
           />
         )}
       </div>
@@ -385,25 +393,30 @@ export const WorktreeZones: Story = () => {
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
-          <div className="ws-controls">
-            <button ref={addButton} type="button" data-testid="wz-add" onClick={add}>
-              Add worktree
-            </button>
-            <label>
-              <input
-                type="checkbox"
-                data-testid="wz-rehome"
-                checked={rehome}
-                onChange={(e) => setRehome(e.currentTarget.checked)}
-              />{' '}
-              Keep its panels when a worktree is removed
-            </label>
-          </div>
-          <WorktreeRow store={store} rehome={rehome} addButton={addButton} />
-          <p className="ws-prose">
-            Add a worktree or two, drag panels between the zones, then remove one. With the box
-            checked its panels land in main; unchecked, they are destroyed with it.
-          </p>
+          <GeometryProvider>
+            <FocusProvider>
+              <div className="ws-controls">
+                <button ref={addButton} type="button" data-testid="wz-add" onClick={add}>
+                  Add worktree
+                </button>
+                <label>
+                  <input
+                    type="checkbox"
+                    data-testid="wz-rehome"
+                    checked={rehome}
+                    onChange={(e) => setRehome(e.currentTarget.checked)}
+                  />{' '}
+                  Keep its panels when a worktree is removed
+                </label>
+              </div>
+              <WorktreeRow store={store} rehome={rehome} addButton={addButton} />
+              <p className="ws-prose">
+                Add a worktree or two, drag panels between the zones, then remove one. With the box
+                checked its panels land in main; unchecked, they are destroyed with it. Use the
+                arrow keys to move focus between panels.
+              </p>
+            </FocusProvider>
+          </GeometryProvider>
         </DragProvider>
       </StrategyRegistryProvider>
     </Provider>
@@ -420,18 +433,10 @@ function WorktreeRow({
   addButton: RefObject<HTMLButtonElement | null>;
 }) {
   const roots = useRootNodes();
-  const scrollRef = useRef<HTMLDivElement>(null);
   return (
-    <div className="wz-row" ref={scrollRef}>
+    <div className="wz-row">
       {roots.map((r) => (
-        <WorktreeColumn
-          key={r.id}
-          store={store}
-          id={r.id}
-          rehome={rehome}
-          scrollRef={scrollRef}
-          addButton={addButton}
-        />
+        <WorktreeColumn key={r.id} store={store} id={r.id} rehome={rehome} addButton={addButton} />
       ))}
     </div>
   );
