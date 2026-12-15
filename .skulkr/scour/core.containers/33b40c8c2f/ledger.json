@@ -96,6 +96,39 @@
    "at": "2026-12-15T03:53:58.719Z",
    "matcher": "claude-opus-5-5",
    "findings": 3
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.30846789999999996,
+   "minutes": 1.2673666666666668,
+   "at": "2026-12-15T10:52:16.122Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.41582189999999997,
+   "minutes": 1.6749333333333332,
+   "at": "2026-12-15T10:53:56.964Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3153227,
+   "minutes": 1.49635,
+   "at": "2026-12-15T10:55:27.187Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -846,15 +879,17 @@
    "confidence": "sure",
    "firstOccasion": 3,
    "sightings": [
-    3,
-    7
+    3
    ],
    "sources": {
     "codex": [
-     3,
-     7
+     3
     ]
-   }
+   },
+   "late": [
+    7,
+    9
+   ]
   },
   {
    "id": "D28",
@@ -1308,13 +1343,17 @@
    "sightings": [
     6,
     7,
-    8
+    8,
+    9,
+    11
    ],
    "sources": {
     "codex": [
      6,
      7,
-     8
+     8,
+     9,
+     11
     ]
    }
   },
@@ -1362,13 +1401,119 @@
      8
     ]
    }
+  },
+  {
+   "id": "D49",
+   "claim": "A close request can reach an unregister listener even when a descendant blocks the close cascade",
+   "where": "src/close.ts:24 (requestClose)",
+   "severity": "medium",
+   "scenario": "A desktop window contains a child with lock.destroy. The app uses a documented close listener that answers by calling store.unregisterNode(id). Closing the visible, unlocked window returns true, but the listener's unregister call throws LockedError for the child and the emitter logs it. The close gate should account for the same cascade lock that the documented unregister response checks.",
+   "size": "function",
+   "cause": "destroy check only examines the requested node",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Formatting a policy exception can throw instead of leaving the container open",
+   "where": "src/collapse.ts:114 (resolveCollapseFor)",
+   "severity": "low",
+   "scenario": "A custom policy throws a Symbol sentinel for an empty child container. Template interpolation in the catch throws TypeError before trace runs, even with tracing disabled. Layout fails instead of leaving the container open as documented.",
+   "size": "line",
+   "cause": "implicit conversion of an arbitrary thrown value",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11
+    ]
+   },
+   "fix": [
+    "src/collapse.test.ts"
+   ]
+  },
+  {
+   "id": "D51",
+   "claim": "The CreateNodeInput documentation says a node's capabilities cannot change after creation, which is wrong",
+   "where": "src/constructors.ts:9 (CreateNodeInput)",
+   "severity": "low",
+   "scenario": "Create a leaf with `createNode`, register it, then call `store.ensureContainer(id, 'stack', {})`. This adds the container capability to the existing node, as the Playground story does, so the constructor's lifetime guarantee gives callers incorrect guidance about caching capability checks.",
+   "size": "line",
+   "cause": "initial capabilities documented as immutable",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "The CreateNodeInput type accepts a placement with a pin index, but a node created with one cannot be registered",
+   "where": "src/constructors.ts:37 (CreateNodeInput)",
+   "severity": "low",
+   "scenario": "To start a pane at a fixed index, call `store.registerNode(createNode({ id, parentId, placement: { pinned: 0 } }))` with an existing parent. The public input accepts the documented pin value, but the store throws `pinned-reserved` before registering the pane. The constructor input should reject a `pinned` field and direct callers to register first and use `setPinned`.",
+   "size": "design",
+   "cause": "reserved pin key allowed in constructor placement",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Live collapse checks combine the current child list with stale policy inputs, so the collapse answer mixes two generations of state",
+   "where": "src/collapse.ts:89 (resolveLiveCollapse), src/collapse.ts:112 (resolveCollapseFor)",
+   "severity": "medium",
+   "scenario": "An app enables `notifyMs` and uses a custom collapse policy that reads the pane's `meta.keepRail` through `input.store.getNode(id)`, returning 24px when true and zero otherwise. The app clears the flag and immediately runs a strict split beside the empty pane in the same strip, before publication catches up. The live check uses current child records to decide whether to consult the policy, but the policy still reads the old flag and charges 24px to the split. A split that fits the current state can fail with `NoSpaceError`. The policy input needs to expose the record view used for the calculation.",
+   "fix": [
+    "src/split.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "policy receives the same store interface for published and truth projections",
+   "confidence": "likely",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1380,
  "firstArea": "core_1",
- "reviewAt": "9a788eedaf92073994b336efa7374e795af0a06a",
+ "reviewAt": "d6ae7f8ee50b8ec56e675bb5c1638b1191c61a58",
  "fixMoves": [
   {
    "run": 6,
@@ -1383,6 +1528,13 @@
    "from": "89e3330895531921c89b95c96d9b23b261214b41",
    "to": "9a788eedaf92073994b336efa7374e795af0a06a",
    "changed": true
+  },
+  {
+   "run": 173,
+   "after": 8,
+   "from": "9a788eedaf92073994b336efa7374e795af0a06a",
+   "to": "d6ae7f8ee50b8ec56e675bb5c1638b1191c61a58",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1393,6 +1545,15 @@
    "after": 5,
    "from": "89e3330895531921c89b95c96d9b23b261214b41",
    "to": "89e3330895531921c89b95c96d9b23b261214b41",
+   "changed": false
+  },
+  {
+   "id": "D46",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 11,
+   "from": "d6ae7f8ee50b8ec56e675bb5c1638b1191c61a58",
+   "to": "d6ae7f8ee50b8ec56e675bb5c1638b1191c61a58",
    "changed": false
   }
  ]
