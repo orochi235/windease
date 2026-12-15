@@ -635,6 +635,30 @@ it('leaves text selection to an input inside a nested reorder source', () => {
   fireEvent.pointerCancel(window, { pointerId: 1 });
 });
 
+it('does not cancel a native drag in an exempt nested reorder region', () => {
+  const store = new Store();
+  const { getByRole } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Zone hints={{ render: 'flow' }}>
+          <Panel
+            id={asNodeId('outer')}
+            container={{ strategyId: 'flow', config: { reorder: 'handle' } }}
+            draggable
+          >
+            <Panel id={asNodeId('inner')}>
+              <a href="/draft" draggable>
+                Draft
+              </a>
+            </Panel>
+          </Panel>
+        </Zone>
+      </DragProvider>
+    </Provider>,
+  );
+  expect(fireEvent.dragStart(getByRole('link', { name: 'Draft' }))).toBe(true);
+});
+
 it('does not start a handle drag from a control portaled outside its element', () => {
   const store = makeStore(true);
   let c!: DragController;
