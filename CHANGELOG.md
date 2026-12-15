@@ -24,6 +24,8 @@ section below.
 
 ### Fixed
 
+- Strip seam bounds stop before an unplaced pane would replace a displayed one.
+
 - Strips keep rotated pane sizing through upright, report overflow from
   negative gaps, and keep proportional panes free of fixed toolbar defaults.
 - Unplaced strips admit panes within the pixel tolerance and refuse drag
