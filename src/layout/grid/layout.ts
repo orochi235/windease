@@ -1,23 +1,17 @@
 import type { Affordance, LayoutItem, LayoutResult, PlacedRect, Size } from '../../layout-types.js';
 import { trace } from '../../trace.js';
-import type { ReservedCell } from '../cell-packer.js';
 import { placementOf } from '../placement-of.js';
 import { hasHeldTrack } from './axis.js';
 import { explicitCell } from './cells.js';
 import type { GridConfig } from './config.js';
-import { gridGeometry } from './geometry.js';
+import { type GridGeometry, gridGeometry } from './geometry.js';
 import { spanLimits } from './resize.js';
 import { trackSeams } from './seams.js';
 import { stickCells } from './sticky.js';
 
 /** Says why an explicit cell was ignored or went unplaced. Off the hot path:
  *  each branch only runs for an item holding a cell. */
-function traceCells(
-  items: LayoutItem[],
-  cells: Map<string, ReservedCell>,
-  cols: number,
-  rowCap: number | undefined,
-): void {
+function traceCells(items: LayoutItem[], { cells, cols, rowCap, pixelCulled }: GridGeometry): void {
   for (const item of items) {
     const raw = placementOf(item).cell;
     if (!raw) continue;
@@ -31,7 +25,9 @@ function traceCells(
     }
     if (cells.has(item.id)) continue;
     const where = `grid: ${item.id} cell (${at.col}, ${at.row})`;
-    if (at.col >= cols || (rowCap !== undefined && at.row >= rowCap)) {
+    if (pixelCulled.has(item.id)) {
+      trace('layout', `${where} exceeds the available height; unplaced`);
+    } else if (at.col >= cols || (rowCap !== undefined && at.row >= rowCap)) {
       trace('layout', `${where} is outside the ${cols}×${rowCap ?? '∞'} grid; unplaced`);
     } else {
       trace('layout', `${where} collides with a cell already taken, or the grid is full; unplaced`);
@@ -53,8 +49,8 @@ export function layoutGrid(
   }
 
   const geom = gridGeometry(items, container, cfg);
-  const { cols, rowCap, cells, unplaced, x, y } = geom;
-  traceCells(items, cells, cols, rowCap);
+  const { cells, unplaced, x, y } = geom;
+  traceCells(items, geom);
 
   for (const item of items) {
     const cell = cells.get(item.id);

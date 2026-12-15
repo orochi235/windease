@@ -211,9 +211,12 @@ export function heldAxis(
 /** The track `p` falls in, a gap counting as the track before it so a drop
  *  a few pixels off a cell still lands in one; undefined past either end. */
 export function trackAt(axis: Axis, p: number): number | undefined {
-  for (let i = 0; i < axis.count; i++) {
+  // Later tracks take precedence where they overlap, without hiding a
+  // preceding track's edge after the overlapping track ends.
+  for (let i = axis.count - 1; i >= 0; i--) {
     const start = axis.start(i);
-    const end = i < axis.count - 1 ? axis.start(i + 1) : start + axis.size(i);
+    const edge = start + axis.size(i);
+    const end = i < axis.count - 1 ? Math.max(axis.start(i + 1), edge) : edge;
     if (p >= start && p < end) return i;
   }
   return undefined;

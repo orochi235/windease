@@ -286,6 +286,16 @@ describe('gridStrategy — placement.cell', () => {
       expect(logged.join('\n')).toMatch(/b.*cell \(1, 1\).*collides/);
     });
 
+    it('traces the available height when geometry withholds a reserved row', () => {
+      const r = run(
+        [at('a', { col: 0, row: 0 }), at('b', { col: 0, row: 1 })],
+        { cols: 1, cell: { h: 60 }, overflowMode: 'unplaced' },
+        { w: 100, h: 100 },
+      );
+      expect(r.unplaced).toEqual(['b']);
+      expect(logged.join('\n')).toMatch(/b.*cell \(0, 1\).*exceeds the available height/);
+    });
+
     it('counts an overlap with a celled span as a collision', () => {
       const r = run(
         [at('a', { col: 0, row: 0 }, { cols: 2, rows: 2 }), at('b', { col: 1, row: 1 })],
@@ -351,6 +361,24 @@ describe('gridStrategy — placement.cell', () => {
   });
 
   describe('drop preview', () => {
+    it('places an ordinary incoming preview passed directly to layout', () => {
+      const result = gridStrategy.layout({
+        items: [flow('incumbent')],
+        container: { w: 200, h: 100 },
+        options: { cols: 2 },
+        state: undefined,
+        preview: {
+          insertId: 'arrival',
+          insertItem: flow('arrival'),
+          insertIndex: 0,
+          cursor: { x: 0, y: 0 },
+        },
+      });
+      expect(result.isPreview).toBe(true);
+      expect(result.placements.get('arrival')?.x).toBe(0);
+      expect(result.placements.get('incumbent')?.x).toBe(100);
+    });
+
     it('clears a flow reorder cell supplied through legacy metadata', () => {
       const items: LayoutItem[] = [{ id: 'a', meta: { cell: { col: 0, row: 0 } } }, flow('b')];
       const result = gridStrategy.getDropPreview?.({

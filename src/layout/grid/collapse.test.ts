@@ -79,6 +79,21 @@ describe('gridStrategy and a collapsed child', () => {
     expect(r.overflow).toBeUndefined();
   });
 
+  it('honors the floors of a collapse candidate when both tracks stay open', () => {
+    const r = run(
+      [
+        at('candidate', 0, 0, { ...shut(), hints: { minSize: { w: 150, h: 150 } } }),
+        at('beside', 1, 0),
+        at('below', 0, 1),
+      ],
+      { cols: 2, overflowMode: 'scroll' },
+      200,
+      200,
+    );
+    expect(r.placements.get('candidate')).toEqual({ x: 0, y: 0, z: 0, w: 150, h: 150 });
+    expect(r.overflow).toEqual({ w: 100, h: 100 });
+  });
+
   it('marks a partial collapse when a later column in the span is held', () => {
     const items = [
       {

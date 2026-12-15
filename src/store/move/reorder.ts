@@ -89,6 +89,8 @@ function applyReorder(
   )
     releaseCell(c, id);
   if (arrival && stillHere()) applyPlacementPatch(c, id, arrival);
+  if (stillHere() && c.nodes.get(id)?.membership?.placement !== node.membership.placement)
+    c.publisher.joinStructuralChanges([id, parentId]);
   if (
     finalIndex !== fromIndex &&
     stillHere() &&

@@ -34,6 +34,12 @@ describe('gridStrategy — justify', () => {
     expect(xs(ids(4), { ...DOCK, justify: 'end' })).toEqual([120, 192, 264, 336]);
   });
 
+  it('does not report overflow for empty trailing fixed-width columns', () => {
+    const out = run(ids(1), { cols: 4, cell: { w: 80 }, justify: 'end' }, 200);
+    expect(out.placements.get('i0')).toMatchObject({ x: 120, w: 80 });
+    expect(out.overflow).toBeUndefined();
+  });
+
   it('between spreads it between columns, flush with both edges', () => {
     expect(xs(ids(4), { ...DOCK, justify: 'between' })).toEqual([0, 112, 224, 336]);
   });

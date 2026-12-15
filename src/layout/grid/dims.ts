@@ -107,12 +107,18 @@ export function requestedArea(
  * that reach the best cell win — a tie between 3x4 and 4x3 in a square
  * container takes the narrower grid rather than letting the last pass decide.
  */
-function fittedCols(count: number, container: Size, gap: number, padding: number): number {
+function fittedCols(
+  count: number,
+  container: Size,
+  gap: number,
+  padding: number,
+  colLimit: number,
+): number {
   const usableW = container.w - 2 * padding;
   const usableH = container.h - 2 * padding;
   let best = 1;
   let bestSide = -Infinity;
-  for (let cols = 1; cols <= count; cols++) {
+  for (let cols = 1; cols <= Math.min(count, colLimit); cols++) {
     const rows = Math.ceil(count / cols);
     const side = Math.min((usableW - gap * (cols - 1)) / cols, (usableH - gap * (rows - 1)) / rows);
     if (side > bestSide) {
@@ -137,10 +143,10 @@ export function resolveDims(
   cfg: GridConfig,
   container: Size | undefined,
 ): { cols: number; rowCap: number | undefined; colLimit: number } {
-  if (dims.cols !== undefined) {
-    return { cols: dims.cols, rowCap: dims.maxRows, colLimit: dims.cols };
-  }
   const rowCap = dims.rows ?? dims.maxRows;
+  if (dims.cols !== undefined) {
+    return { cols: dims.cols, rowCap, colLimit: dims.cols };
+  }
   const colLimit = dims.maxCols ?? Number.POSITIVE_INFINITY;
   // fill=false with max dimensions: lock to the full max grid.
   if (!fill && dims.maxCols !== undefined) return { cols: dims.maxCols, rowCap, colLimit };
@@ -150,18 +156,18 @@ export function resolveDims(
       : items.filter((item) => (explicitCell(item)?.row ?? 0) < rowCap);
   let cols = 1;
   if (dims.rows === undefined) {
-    const fitting = orientation === 'fit' && container !== undefined && eligible.length > 0;
+    const count = Math.min(eligible.length, dims.maxItems ?? eligible.length);
+    const fitting = orientation === 'fit' && container !== undefined && count > 0;
     if (orientation === 'fit' && container === undefined) {
       trace('layout', "grid: orientation 'fit' needs a container; auto-balancing wide");
     }
     if (fitting) {
-      const count = Math.min(eligible.length, dims.maxItems ?? eligible.length);
-      cols = fittedCols(count, container, cfg.gap ?? 0, cfg.padding ?? 0);
+      cols = fittedCols(count, container, cfg.gap ?? 0, cfg.padding ?? 0, colLimit);
       trace('layout', `grid: fitted ${count} items to ${cols} cols`, {
         container,
       });
     } else {
-      const root = Math.sqrt(eligible.length);
+      const root = Math.sqrt(count);
       cols = orientation === 'tall' ? Math.floor(root) || 1 : Math.ceil(root);
     }
   }
@@ -175,7 +181,7 @@ export function fitsCapacity(cfg: GridConfig, items: LayoutItem[]): boolean {
   const dims = readDims(cfg);
   if (dims.maxItems !== undefined) return items.length <= dims.maxItems;
   const colLimit = dims.cols ?? dims.maxCols;
-  const rowCap = dims.cols !== undefined ? dims.maxRows : (dims.rows ?? dims.maxRows);
+  const rowCap = dims.rows ?? dims.maxRows;
   if (colLimit === undefined || rowCap === undefined) return true;
   // O(n) approximation: sums requested cells against total grid capacity,
   // ignoring row-wrap fragmentation. `canAccept` runs on every drag

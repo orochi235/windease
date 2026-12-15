@@ -201,6 +201,8 @@ section below.
 
 - Tilted grids draw each column resize seam in row-sized segments that follow
   the projected track edges.
+- Grid layout and cell drops honor admission limits, occupied track bounds,
+  and fractional row fits. A reorder publishes its new placement with its order.
 - Grid drop previews clear legacy cell assignments, and wrapped strategies
   can accept an incoming preview through their ordinary layout. Fixed grid
   columns preserve the active row cap.
