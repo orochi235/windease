@@ -176,6 +176,28 @@
    "at": "2026-12-15T05:01:54.974Z",
    "matcher": "claude-opus-5-5",
    "findings": 16
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.7007187,
+   "minutes": 3.85895,
+   "at": "2026-12-15T10:47:27.133Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.6003178,
+   "minutes": 3.227333333333333,
+   "at": "2026-12-15T10:50:41.302Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
   }
  ],
  "defects": [
@@ -361,17 +383,11 @@
    "cause": "release rechecks a cached candidate rather than resolving current geometry",
    "confidence": "sure",
    "sightings": [
-    2,
-    9,
-    10,
-    12
+    2
    ],
    "sources": {
     "codex": [
-     2,
-     9,
-     10,
-     12
+     2
     ]
    },
    "carried": {
@@ -387,6 +403,12 @@
    "firstOccasion": 2,
    "fix": [
     "src/dnd/DragEngine/engine.ts"
+   ],
+   "late": [
+    9,
+    10,
+    12,
+    17
    ]
   },
   {
@@ -676,7 +698,8 @@
     4,
     7,
     11,
-    14
+    14,
+    16
    ],
    "sources": {
     "codex": [
@@ -684,7 +707,8 @@
      4,
      7,
      11,
-     14
+     14,
+     16
     ]
    },
    "carried": {
@@ -799,13 +823,11 @@
    "cause": "prospective source placement ignores the candidate's cell operation",
    "confidence": "sure",
    "sightings": [
-    1,
-    3
+    1
    ],
    "sources": {
     "codex": [
-     1,
-     3
+     1
     ]
    },
    "carried": {
@@ -816,7 +838,10 @@
      3
     ]
    },
-   "firstOccasion": 1
+   "firstOccasion": 1,
+   "late": [
+    3
+   ]
   },
   {
    "id": "D27",
@@ -853,16 +878,17 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    3,
-    6
+    3
    ],
    "sources": {
     "codex": [
      1,
-     3,
-     6
+     3
     ]
-   }
+   },
+   "late": [
+    6
+   ]
   },
   {
    "id": "D29",
@@ -875,15 +901,16 @@
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
-    1,
-    12
+    1
    ],
    "sources": {
     "codex": [
-     1,
-     12
+     1
     ]
-   }
+   },
+   "late": [
+    12
+   ]
   },
   {
    "id": "D30",
@@ -997,20 +1024,20 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    2,
-    8,
-    14
+    2
    ],
    "sources": {
     "codex": [
      1,
-     2,
-     8,
-     14
+     2
     ]
    },
    "fix": [
     "src/dnd/DragController.ts"
+   ],
+   "late": [
+    8,
+    14
    ]
   },
   {
@@ -1169,16 +1196,17 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    2,
-    9
+    2
    ],
    "sources": {
     "codex": [
      1,
-     2,
-     9
+     2
     ]
-   }
+   },
+   "late": [
+    9
+   ]
   },
   {
    "id": "D42",
@@ -1444,20 +1472,19 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    6,
-    7,
-    8,
-    10
+    6
    ],
    "sources": {
     "codex": [
      4,
-     6,
-     7,
-     8,
-     10
+     6
     ]
-   }
+   },
+   "late": [
+    7,
+    8,
+    10
+   ]
   },
   {
    "id": "D54",
@@ -1575,7 +1602,15 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    6,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6
+    ]
+   },
+   "late": [
     7,
     8,
     9,
@@ -1583,20 +1618,7 @@
     11,
     12,
     14
-   ],
-   "sources": {
-    "codex": [
-     4,
-     6,
-     7,
-     8,
-     9,
-     10,
-     11,
-     12,
-     14
-    ]
-   }
+   ]
   },
   {
    "id": "D59",
@@ -1855,17 +1877,19 @@
    "confidence": "sure",
    "firstOccasion": 7,
    "sightings": [
-    7,
-    11
+    7
    ],
    "sources": {
     "codex": [
-     7,
-     11
+     7
     ]
    },
    "fix": [
     "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "late": [
+    11,
+    17
    ]
   },
   {
@@ -2086,15 +2110,16 @@
    "confidence": "sure",
    "firstOccasion": 10,
    "sightings": [
-    10,
-    14
+    10
    ],
    "sources": {
     "codex": [
-     10,
-     14
+     10
     ]
-   }
+   },
+   "late": [
+    14
+   ]
   },
   {
    "id": "D81",
@@ -2111,19 +2136,18 @@
    "confidence": "sure",
    "firstOccasion": 10,
    "sightings": [
-    10,
-    11,
-    14,
-    15
+    10
    ],
    "sources": {
     "codex": [
-     10,
-     11,
-     14,
-     15
+     10
     ]
-   }
+   },
+   "late": [
+    11,
+    14,
+    15
+   ]
   },
   {
    "id": "D82",
@@ -2179,13 +2203,15 @@
    "sightings": [
     10,
     12,
-    15
+    15,
+    17
    ],
    "sources": {
     "codex": [
      10,
      12,
-     15
+     15,
+     17
     ]
    }
   },
@@ -2270,7 +2296,8 @@
    "scenario": "Drop a floating pane onto an existing tear-enabled stack's tab and have a transaction.begin listener change that stack to a strip or move the onto-tab elsewhere → the specialized dock branch still moves the pane to the recorded parent and sets activeId there. The ordinary stackNodes path validates that the same onto-tab still belongs to the same live stack before moving.",
    "fix": [
     "src/store/wrap.ts",
-    "src/dnd/structuralDrop.ts"
+    "src/dnd/structuralDrop.ts",
+    "src/dnd/DragEngine/commit/drop.ts"
    ],
    "size": "function",
    "cause": "direct dock bypasses stackNodes destination revalidation",
@@ -2280,18 +2307,21 @@
     11,
     12,
     13,
-    14,
-    15
+    14
    ],
    "sources": {
     "codex": [
      11,
      12,
      13,
-     14,
-     15
+     14
     ]
-   }
+   },
+   "late": [
+    15,
+    16,
+    17
+   ]
   },
   {
    "id": "D89",
@@ -2497,7 +2527,10 @@
      13,
      15
     ]
-   }
+   },
+   "late": [
+    17
+   ]
   },
   {
    "id": "D98",
@@ -2991,9 +3024,9 @@
    "id": "D121",
    "claim": "An exception from a resolver at release escapes through the pointerup handler",
    "where": "src/dnd/DragEngine/engine.ts:348 (drop)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "A custom getDropIntent resolver throws when the target's host invalidates its geometry between the last pointermove and pointerup. A pointermove through that same resolver would cancel and trace the failure. The release re-sample cancels and rethrows, so DragController's window pointerup callback surfaces an uncaught exception from a refused drop.",
-   "size": "line",
+   "size": "function",
    "cause": "inconsistent error handling for hover and release sampling",
    "confidence": "sure",
    "firstOccasion": 15,
@@ -3003,6 +3036,336 @@
    "sources": {
     "codex": [
      15
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "late": [
+    16
+   ]
+  },
+  {
+   "id": "D122",
+   "claim": "Edge scrolling stalls at the origin of a column-reverse scroller",
+   "where": "src/dnd/DragController.ts:126 (scrollAxis)",
+   "severity": "low",
+   "scenario": "Register a column-reverse flex viewport with overflow and a drop target inside it. At its bottom, scrollTop is zero and travel toward the top is negative. With the cursor just inside the scroll ramp, a subpixel write can round to zero. The remaining-room check requires scrollTop > 0 for negative travel, so it throws away the fractional step and stops scheduling frames although the list can scroll up.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "function",
+   "cause": "vertical scrolling assumes a nonnegative offset range",
+   "confidence": "likely",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "A headless drop's acceptance projection assigns a page that the move never writes",
+   "where": "src/dnd/DragEngine/accept/prospective.ts:86 (prospectiveItems)",
+   "severity": "medium",
+   "scenario": "Use DragEngine with an assigned pager and no attached ContainerHost. Drag an item carrying page 2 into the pager while it shows page 0. The acceptance policy sees the item on page 0, but a successful move carries page 2 across. With no host, the pager's land hook never runs. The policy can approve an arrival assuming it will be visible on the current page when it lands on another.",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "size": "design",
+   "cause": "unconditional projection of a host-only landing hook",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "A forwarded pager's drop policy is shown the wrong arrival page",
+   "where": "src/dnd/DragEngine/accept/prospective.ts:114 (prospectiveItems)",
+   "severity": "medium",
+   "scenario": "Attach a ContainerHost using desktopStrategy(pageStrategy(...)), show page 1, and drag an icon into it. Desktop forwards the pager's landing hook, which assigns the icon to page 1. The prospective list deletes the carried page and only assigns a replacement when the registered strategy object is itself a pager. An acceptPolicy that inspects the arriving icon's page receives undefined and can refuse an arrival it would allow on page 1.",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts",
+    "src/layout/page.ts"
+   ],
+   "size": "design",
+   "cause": "page projection recognizes only a top-level pager",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "A structural drop can wrap a pane that is already hidden in the store",
+   "where": "src/dnd/DragEngine/accept/intent.ts:38 (checkIntent)",
+   "severity": "medium",
+   "scenario": "With lifecycle publication throttled, hide the pane under a split drop just before pointerup. The React resolver still uses the published visible child and its measured rect, so it returns a split onto that pane again on release. The intent check reads its live membership but never checks live visibility. The store creates a visible wrapper around the dragged pane and the hidden pane. The structural drop should be refused once the pane is hidden in truth.",
+   "fix": [
+    "src/dnd/DragEngine/accept/intent.ts"
+   ],
+   "size": "line",
+   "cause": "onto-child truth read checks membership only",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "Ordinary destinations evaluate acceptance with a different page value from the one the move preserves",
+   "where": "src/dnd/DragEngine/accept/prospective.ts:87 (prospectiveItems)",
+   "severity": "medium",
+   "scenario": "Move a pane carrying page 2 from an assigned pager into an ordinary strip. A destination acceptPolicy uses the retained placement metadata to distinguish panes assigned to different pages. The projected item has no page, but moveNode into a strip keeps page 2. This can wrongly accept or refuse the move.",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "size": "line",
+   "cause": "clearing a carried placement key regardless of destination strategy",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "The stored drag start point can drift away from the drag's published cursor",
+   "where": "src/dnd/DragEngine/engine.ts:219 (DragEngine.tryBegin)",
+   "severity": "low",
+   "scenario": "A headless pointer adapter reuses a typed Point object for event samples. It passes that object to tryBegin, then updates its coordinates during a below-threshold press or on an unrelated pointer event without calling updateHoverByPoint. Calling drop() without a point before the next sample uses the mutated coordinates and can drop into a different target from the cursor stored in the drag state.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "line",
+   "cause": "lastSample retains the caller's mutable start point",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "Overflow clipping excludes fixed-position targets that visibly escape their clipping ancestors",
+   "where": "src/dnd/DragController.ts:108 (targetBounds)",
+   "severity": "medium",
+   "scenario": "Register a drop target on a position: fixed overlay mounted inside an overflow: hidden panel whose ancestors establish no fixed containing block. The overlay is viewport-relative and can be visible outside the panel. Hit-testing intersects its rect with every overflow ancestor anyway, so dropping on the visible portion outside the panel misses it.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "function",
+   "cause": "overflow clipping follows ancestry without regard to the containing block",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "A deferring acceptance policy can mutate the intent and rewrite the cell that gets committed",
+   "where": "src/dnd/DragEngine/accept/check.ts:235 (policyVerdict)",
+   "severity": "medium",
+   "scenario": "A grid drop resolver returns cell (2, 1). An acceptPolicy normalizes the projected item's cell to column 0 while testing its own rule, then returns undefined to defer. The projected placement's cell is the candidate's own cell object. Copying the items array leaves that object shared, so the built-in strategy checks column 0 and drop commits column 0 even though the resolver selected column 2.",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "size": "function",
+   "cause": "acceptance policy receives aliases into the armed drop",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "An acceptance policy that edits projected size hints mutates store state during hover",
+   "where": "src/dnd/DragEngine/accept/check.ts:235 (policyVerdict)",
+   "severity": "medium",
+   "scenario": "An acceptPolicy rounds a projected child's preferredSize.w to the nearest unit for its own capacity calculation. The hints wrapper is fresh but preferredSize is the store's nested object. Changing it through the typed policy context edits live node data even if the policy rejects the drop, without replacing the node or notifying subscribers.",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "size": "function",
+   "cause": "projected hints share nested objects with live node records",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "A registered drop target keeps accepting drops after its container is hidden",
+   "where": "src/dnd/DragEngine/accept/check.ts:61 (checkAccept)",
+   "severity": "medium",
+   "scenario": "A store with delayed lifecycle publication hides a destination during a drag. Its DOM registration still reports the prior visible rectangle at release. The engine reads the destination from truth but takes only its container capability, so the drop reparents the pane into the hidden container. As soon as publication catches up the pane disappears with its new parent. The target should stop accepting when its live lifecycle becomes hidden.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "line",
+   "cause": "destination lifecycle omitted from live acceptance checks",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "A drop onto an existing stack calls the ID factory meant for creating a new stack",
+   "where": "src/dnd/DragEngine/commit/drop.ts:68 (commitDrop)",
+   "severity": "low",
+   "scenario": "Supply a sequential makeStackId for IDs persisted by the host. Drop onto a tab in an existing stack and then make a new stack. The first drop burns an ID and the first new stack gets the second ID. The factory is documented as providing IDs for groups a drop creates.",
+   "fix": [
+    "src/dnd/structuralDrop.ts"
+   ],
+   "size": "function",
+   "cause": "the wrapper ID is allocated before the existing-stack path is selected",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "Autoscroll can scroll a target that lives in a different document",
+   "where": "src/dnd/DragController.ts:323 (registerDropTarget)",
+   "severity": "low",
+   "scenario": "A host registers a child drop target in the drag's window and portals its store parent into another same-origin window with a scroller. Hover the child near the corresponding edge of that scroller. The parent's hit bounds reject the foreign document, but ancestor autoscroll reads its unguarded scroll bounds and scrolls it using coordinates from the grip's window.",
+   "size": "function",
+   "cause": "the document guard covers hit geometry only",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "Leftover fractional autoscroll travel carries over into the next drag",
+   "where": "src/dnd/DragController.ts:336 (registerDropTarget)",
+   "severity": "low",
+   "scenario": "On a scroller that rounds assignments to whole pixels, move into the edge ramp far enough to accumulate a subpixel step, then release or cancel before the next frame. Start another drag against the same registered scroller. Its first step in the same direction adds the previous drag's remainder and can scroll one pixel where a fresh step would round to zero.",
+   "size": "function",
+   "cause": "scroll remainders live for the element registration and survive gesture teardown",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "A tear can commit at a different cursor position from the one the acceptance check evaluated",
+   "where": "src/dnd/DragEngine/engine.ts:372 (commitDrop)",
+   "severity": "medium",
+   "scenario": "A drag-state subscriber rounds the published cursor for a snapped ghost, analogously to the mutable subscriber in the cell-drop test. The release's permission check projects the tear at the armed candidate's actual cursor. The commit reads the subscriber-modified public cursor and writes the other location, even when a policy would refuse it.",
+   "size": "line",
+   "cause": "committing from the public cursor instead of the armed candidate",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "Docking into an existing stack ignores a refusal or lock set when the transaction begins",
+   "where": "src/dnd/DragEngine/commit/drop.ts:57 (commitDrop)",
+   "severity": "medium",
+   "scenario": "Tear a panel into a floating parent, then drag it onto a tab in a tear-enabled stack. A synchronous `transaction.begin` observer for `dockStack` sets that stack's `accepts` config to false, for example as the workspace starts a layout change. The inner recheck confirms the same stack and tab still exist, then moves the panel and clears its floating metadata despite the live refusal.",
+   "fix": [
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "the in-transaction guard checks destination identity but omits drop acceptance rules",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
     ]
    }
   }
@@ -3050,7 +3413,7 @@
   "lines": 1914
  },
  "lines": 1171,
- "reviewAt": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
+ "reviewAt": "7fd246c6b3236b0991df0646b6883ca933f57129",
  "fixMoves": [
   {
    "run": 38,
@@ -3100,6 +3463,13 @@
    "from": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
    "to": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
    "changed": true
+  },
+  {
+   "run": 177,
+   "after": 15,
+   "from": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
+   "to": "238b4076859d8072f30dfce9e5fc7a95df0431d4",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -3138,6 +3508,15 @@
    "from": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
    "to": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
    "changed": false
+  },
+  {
+   "id": "D8",
+   "run": null,
+   "verdict": "fixed",
+   "after": 17,
+   "from": "238b4076859d8072f30dfce9e5fc7a95df0431d4",
+   "to": "7fd246c6b3236b0991df0646b6883ca933f57129",
+   "changed": true
   }
  ]
 }

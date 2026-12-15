@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.accept-controlled` (8 files, 1423 li
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
-Stopped: D14 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.22. `skulkr scour report stories.accept-controlled` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.32. `skulkr scour report stories.accept-controlled` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -24,7 +24,13 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   7 | codex  |        2 |   1 |       17 |  10 |   2 |       38.4 |   21.4 |    24.7% | $0.41 |    $0.18 |     2.0 |
 |   8 | codex  |        3 |   1 |       18 |  10 |   2 |       39.9 |   21.9 |    23.1% | $0.44 |    $0.19 |     2.5 |
 |   9 | codex  |        5 |   3 |       21 |  12 |   3 |       42.3 |   21.3 |    24.6% | $0.40 |    $0.19 |     1.9 |
-|  10 | codex  |        5 |   1 |       22 |  12 |   3 |       43.6 |   21.6 |    22.3% | $0.38 |    $0.19 |     1.8 |
+|  10 | codex  |        5 |   1 |       22 |  12 |   3 |       43.6 |   21.6 |    22.7% | $0.38 |    $0.19 |     1.8 |
+|  11 | codex  |        2 |   1 |       23 |  13 |   3 |       48.6 |   25.6 |    24.4% | $0.40 |    $0.20 |     2.0 |
+|  12 | codex  |        4 |   2 |       25 |  14 |   4 |       47.5 |   22.5 |    24.6% | $0.56 |    $0.21 |     2.7 |
+|  13 | codex  |        5 |   3 |       28 |  15 |   6 |       45.3 |   17.3 |    23.8% | $0.45 |    $0.20 |     2.3 |
+|  14 | codex  |        4 |   2 |       30 |  15 |   8 |       43.1 |   13.1 |    22.0% | $0.42 |    $0.20 |     2.2 |
+|  15 | codex  |        4 |   2 |       32 |  16 |   8 |       46.9 |   14.9 |    22.3% | $0.45 |    $0.20 |     2.2 |
+|  16 | codex  |        4 |   0 |       32 |  16 |   5 |       56.0 |   24.0 |    21.6% | $0.40 |    $0.22 |     2.2 |
 
 ## Estimates
 
@@ -33,8 +39,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       10 |       17.2 |    7.2 |    28.6% |       – |
-| all sources | Chao2     |        10 |       22 |       10.0 |   21.6 |    22.3% |       – |
+| codex       | Chao2     |         6 |       10 |       13.3 |    3.3 |    15.9% |       – |
+| all sources | Chao2     |        16 |       32 |       16.0 |   24.0 |    21.6% |       – |
 
 ## Defects
 
@@ -42,11 +48,11 @@ Each source's column counts the occasions that found the defect.
 
 | id  | defect                                                                                                       | where                                                               | first | codex | severity |
 |-----|--------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------|------:|------:|----------|
-| D1  | Closing a focused pane transfers focus in the announcements story                                            | src/react/stories/Announcements.stories.tsx:136 (LiveRegion)        |     1 |     6 | low      |
+| D1  | Closing a focused pane transfers focus in the announcements story                                            | src/react/stories/Announcements.stories.tsx:136 (LiveRegion)        |     1 |     5 | low      |
 | D2  | The keyboard-step input can disable the demo’s arrow keys                                                    | src/react/stories/AffordanceTuning.stories.tsx:117 (Tuning)         |     1 |     5 | low      |
 | D3  | Negative hit padding can remove the pointer hit area                                                         | src/react/stories/AffordanceTuning.stories.tsx:106 (Tuning)         |     1 |     5 | low      |
 | D4  | The canvas paints at one backing pixel per CSS pixel on high-density displays                                | src/react/stories/CanvasHost.stories.tsx:71 (Scene)                 |     1 |     4 | low      |
-| D5  | The sidebar can be resized out of reach while it still holds Files                                           | src/react/stories/CollapsePolicy.stories.tsx:115 (Workspace)        |     1 |     1 | low      |
+| D5  | The sidebar can be resized out of reach while it still holds Files                                           | src/react/stories/CollapsePolicy.stories.tsx:115 (Workspace)        |     1 |     1 | medium   |
 | D6  | Repeatedly adding rows hides the new content in the content-sizing demo                                      | src/react/stories/ContentSizing.stories.tsx:78 (ContentSizedDock)   |     1 |     5 | low      |
 | D7  | On narrow screens, the accept-policy boards place drop targets where a touch drag cannot reach them          | src/react/stories/AcceptPolicy.stories.tsx:157 (Board)              |     2 |     1 | medium   |
 | D8  | In Lenient, accepting a third pane can push out a pane that was already visible                              | src/react/stories/AcceptPolicy.stories.tsx:196 (WideningTheCap)     |     2 |     1 | low      |
@@ -64,3 +70,13 @@ Each source's column counts the occasions that found the defect.
 | D20 | The sidebar resize handle has no visible seam, so the resize affordance cannot be seen                       | src/react/stories/CollapsePolicy.stories.tsx:115 (Workspace)        |     9 |     1 | low      |
 | D21 | The content-sizing demo's resize controls are invisible                                                      | src/react/stories/ContentSizing.stories.tsx:88 (ContentSizedDock)   |     9 |     1 | low      |
 | D22 | The announcement story's instructions tell the user to trigger a reorder in a way that does not produce one  | src/react/stories/Announcements.stories.tsx:140 (LiveRegion)        |    10 |     1 | low      |
+| D23 | A palette with a fixed height can paint over the palette that follows it                                     | src/react/stories/ContentSizing.stories.tsx:64 (ContentSizedDock)   |    11 |     2 | medium   |
+| D24 | The announcements story treats pane selection as if it were keyboard focus                                   | src/react/stories/Announcements.stories.tsx:145 (LiveRegion)        |    12 |     3 | low      |
+| D25 | The overlay story gives the wrong reason why its labels do not intercept gestures                            | src/react/stories/AffordanceTuning.stories.tsx:213 (LayoutOverlay)  |    12 |     3 | low      |
+| D26 | Close and move controls stay enabled when no pane is selected                                                | src/react/stories/Announcements.stories.tsx:77 (Controls)           |    13 |     4 | low      |
+| D27 | Releasing a palette that is already content-sized still writes a new placement                               | src/react/stories/ContentSizing.stories.tsx:78 (ContentSizedDock)   |    13 |     1 | low      |
+| D28 | The card count controls stay enabled at their minimum and maximum                                            | src/react/stories/Channels.stories.tsx:77 (RecedingRow)             |    13 |     2 | low      |
+| D29 | The tuning inputs mark decimal values as invalid, yet the demo applies those values anyway                   | src/react/stories/AffordanceTuning.stories.tsx:112 (Tuning)         |    14 |     3 | low      |
+| D30 | The controlled placement story's instructions promise proposals beyond how far the seam can actually travel  | src/react/stories/Controlled.stories.tsx:90 (Placement)             |    14 |     1 | low      |
+| D31 | The channels row clips the last card's right border and every card's bottom border                           | src/react/stories/Channels.stories.tsx:92 (RecedingRow)             |    15 |     1 | low      |
+| D32 | The second gutter can pin Palette 2 to a fixed size, and nothing restores its content sizing                 | src/react/stories/ContentSizing.stories.tsx:78 (ContentSizedDock)   |    15 |     1 | low      |
