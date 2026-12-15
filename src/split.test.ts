@@ -1267,6 +1267,27 @@ describe('Store.split — geometry', () => {
 });
 
 describe('Store.unsplit', () => {
+  it('leaves a pane that a begin listener docks in another container', () => {
+    const store = seeded();
+    const root = asNodeId('z');
+    const group = asNodeId('g');
+    const pane = asNodeId('p1');
+    const docked = asNodeId('p2');
+    const dock = asNodeId('dock');
+    store.registerNode(createNode({ id: dock, container: { strategyId: 'strip', config: {} } }));
+    store.split(pane, { direction: 'y', groupId: group, newIds: [docked] });
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'unsplit') store.moveNode(docked, dock);
+    });
+
+    store.unsplit(group);
+
+    expect(store.getNodeTruth(group)).toBeUndefined();
+    expect(store.getContainerView(root)?.childOrder).toEqual([pane]);
+    expect(store.getContainerView(dock)?.childOrder).toEqual([docked]);
+    expect(store.getNodeTruth(docked)?.membership?.parentId).toBe(dock);
+  });
+
   it('rechecks a destroy lock added when the unsplit transaction begins', () => {
     const store = seeded();
     const group = asNodeId('g');

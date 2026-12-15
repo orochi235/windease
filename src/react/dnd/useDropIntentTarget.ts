@@ -294,7 +294,7 @@ export function useDropIntentTarget(
           const height = box.height / Math.abs(scale.y);
           const sourceId = controller.state()?.draggingId;
           const members = store
-            .getChildren(parentId)
+            .getChildrenTruth(parentId)
             .filter((child) => child.lifecycle.state === 'visible')
             .map(({ id }) => id);
           const liveIds = new Set<string>(members);

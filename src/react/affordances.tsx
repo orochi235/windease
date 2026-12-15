@@ -80,6 +80,7 @@ export interface AffordanceLayerProps {
   /** The node a release would destroy right now, or null. Optional: a host
    *  with no per-pane element to mark still gets the destroy. */
   onBuryArmChange?: (victimId: NodeId | null) => void;
+  permitsBury?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
   permitsReveal?: (affordance: Affordance) => boolean;
   revealIdentity?: (affordance: Affordance) => string;
   /** The container's scroll in layout pixels (see `toLayoutScroll`), which a
@@ -144,6 +145,7 @@ export function AffordanceLayer({
   tabStop,
   onActiveChange,
   onBuryArmChange: publishBuryArm = noBuryArmChange,
+  permitsBury,
   permitsReveal,
   revealIdentity,
   scroll = NO_SCROLL,
@@ -318,6 +320,7 @@ export function AffordanceLayer({
             label={affordanceLabel(store, aff)}
             onActiveChange={(active) => reportActive(aff.id, active)}
             onBuryArmChange={onBuryArmChange}
+            canBury={permitsBury}
             clipHitArea={clipHitArea}
             writePlacement={writePlacement}
             childRect={

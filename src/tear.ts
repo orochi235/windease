@@ -24,7 +24,7 @@ export function containerStateFor(
   const items =
     seed?.items ??
     store
-      .getChildren(parentId)
+      .getChildrenTruth(parentId)
       .filter((c) => c.lifecycle.state === 'visible')
       .map(nodeToLayoutItem);
   const options =
@@ -119,7 +119,7 @@ export function floatNode(
       { id, parentId },
     );
   }
-  if (id === parentId || store.getAncestors(parentId).some((a) => a.id === id)) {
+  if (id === parentId || store.getAncestorsTruth(parentId).some((a) => a.id === id)) {
     throw new CycleError(id, parentId);
   }
   if (opts?.force !== true) {
@@ -170,7 +170,7 @@ export function floatPlacementFor(
   const items =
     input.items ??
     store
-      .getChildren(parentId)
+      .getChildrenTruth(parentId)
       .filter((child) => child.id !== id && child.lifecycle.state === 'visible')
       .map(nodeToLayoutItem);
   const placed = strategy.float?.place({
