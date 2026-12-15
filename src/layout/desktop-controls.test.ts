@@ -262,6 +262,17 @@ describe('desktop zoom box', () => {
     expect(affordance(s, 'desktop:zoom:a').label).toBe('zoom');
   });
 
+  it('holds a move-locked cascade sibling while another window zooms', () => {
+    const s = desktop({ controls: ['zoom'], cascade: 24 }, [{ id: 'a' }, { id: 'b' }]);
+    s.setLock(asNodeId('b'), { move: true });
+    expect(layoutOf(s).placements.get('b')).toMatchObject({ x: 24, y: 24 });
+
+    send(s, 'desktop:zoom:a', 'click');
+
+    expect(layoutOf(s).placements.get('a')).toMatchObject({ x: 0, y: 0, w: 400, h: 300 });
+    expect(layoutOf(s).placements.get('b')).toMatchObject({ x: 24, y: 24 });
+  });
+
   it('returns a zoomed window and its sibling to their cascade slots', () => {
     const s = desktop({ controls: ['zoom'], cascade: 24 }, [
       { id: 'a', placement: { size: { w: 150, h: 90 } } },

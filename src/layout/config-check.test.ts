@@ -51,6 +51,27 @@ describe('checkStrategyConfig', () => {
     ).toEqual(["floating(page(grid)): config 'pages' is ignored when 'inner' is set"]);
   });
 
+  it('reports a flat controls conflict only once for a nested desktop', () => {
+    const strategy = desktopStrategy(desktopStrategy());
+    const issues = checkStrategyConfig(
+      strategy.name,
+      { controls: ['zoom'], minimizable: true },
+      strategy.configSpec!,
+      strategy.configConflicts,
+    );
+    expect(
+      issues.filter((issue) => issue.includes("'minimizable' is ignored when 'controls'")),
+    ).toHaveLength(1);
+  });
+
+  it('counts distinct active keys in an exclusive group', () => {
+    const conflicts: ConfigConflict[] = [{ kind: 'exclusive', keys: ['gap', 'fill', 'gap'] }];
+    expect(checkStrategyConfig('layout', { gap: 4 }, SPEC, conflicts)).toEqual([]);
+    expect(checkStrategyConfig('layout', { gap: 4, fill: true }, SPEC, conflicts)).toEqual([
+      "layout: config 'gap' and 'fill' are mutually exclusive — set one",
+    ]);
+  });
+
   it('checks nested conflicts and keeps flat keys active when inner is malformed', () => {
     const strategy = compositeSpec(
       {},

@@ -67,6 +67,16 @@ export interface DesktopControlsConfig {
 
 /** Adds what `controls` makes of the older shorthand to a composite's spec. */
 export function withControlConflicts<T extends { configConflicts: ConfigConflict[] }>(spec: T): T {
+  if (
+    spec.configConflicts.some(
+      (conflict) =>
+        conflict.kind === 'ignored' &&
+        conflict.key === 'minimizable' &&
+        conflict.when.length === 1 &&
+        conflict.when[0] === 'controls',
+    )
+  )
+    return spec;
   return {
     ...spec,
     configConflicts: [

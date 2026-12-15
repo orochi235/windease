@@ -54,9 +54,11 @@ export function readDims(cfg: GridConfig): GridDims {
     return n;
   };
   const listed = cfg.tracks?.cols;
+  const cols = read('cols');
+  const rows = read('rows');
   const dims: GridDims = {
-    cols: read('cols') ?? (Array.isArray(listed) && listed.length > 0 ? listed.length : undefined),
-    rows: read('rows'),
+    cols: cols ?? (Array.isArray(listed) && listed.length > 0 ? listed.length : undefined),
+    rows: cols === undefined ? rows : undefined,
     maxCols: read('maxCols'),
     maxRows: read('maxRows'),
     maxItems: read('maxItems'),
