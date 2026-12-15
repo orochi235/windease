@@ -306,6 +306,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         ...(drag
           ? {
               acceptPolicyFor: (parentId: NodeId) => drag.acceptPolicyFor(parentId),
+              orderControlFor: (parentId: NodeId) => drag.orderControlFor(parentId),
               naturalSizeOf: (parentId: NodeId, id: NodeId) => drag.naturalSizeOf(parentId, id),
             }
           : {}),

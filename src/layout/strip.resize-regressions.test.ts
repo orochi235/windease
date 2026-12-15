@@ -113,6 +113,51 @@ describe('strip resize regressions', () => {
     expect(moved.placements.get('c')?.w).toBe(100);
   });
 
+  it.each([
+    ['start', 100],
+    ['end', 200],
+  ] as const)('reports the last admitted extent for Home in a %s row', (justify, last) => {
+    const row = strip([sized('a', 100), sized('b', 250), sized('c', last)], 300, {
+      overflowMode: 'unplaced',
+      justify,
+    });
+    const { valueMin, valueNow } = row.seam!.bounds!;
+    expect(valueMin).toBeGreaterThan(50);
+    expect(valueMin).toBeCloseTo(50, 5);
+
+    const moved = row.drag(valueMin - valueNow).layout;
+    expect(moved.unplaced).toEqual(['b']);
+    expect(moved.placements.get('a')?.w).toBeCloseTo(valueMin, 8);
+    expect(moved.affordances[0]?.bounds?.atMin).toBe(true);
+  });
+
+  it('keeps a whole step clear of the next admitted pane', () => {
+    const row = strip([sized('a', 100), sized('b', 250), sized('c', 100)], 300, {
+      overflowMode: 'unplaced',
+      step: 10,
+    });
+    const bounds = row.seam!.bounds!;
+    expect(bounds.valueMin).toBe(60);
+    const moved = row.drag(bounds.valueMin - bounds.valueNow).layout;
+    expect(moved.unplaced).toEqual(['b']);
+    expect(moved.placements.get('a')?.w).toBe(60);
+  });
+
+  it('limits the roomy trailing seam when shrinking its next pane would admit another', () => {
+    const row = strip([sized('a', 100), sized('b', 100), sized('c', 150)], 300, {
+      overflowMode: 'unplaced',
+      justify: 'end',
+    });
+    const { valueMax, valueNow } = row.seam!.bounds!;
+    expect(valueMax).toBeLessThan(250);
+    expect(valueMax).toBeCloseTo(250, 5);
+
+    const moved = row.drag(valueMax - valueNow).layout;
+    expect(moved.unplaced).toEqual(['c']);
+    expect(moved.affordances[0]?.bounds?.valueNow).toBeCloseTo(valueMax, 8);
+    expect(moved.affordances[0]?.bounds?.atMax).toBe(true);
+  });
+
   it('accounts for the part of a centered shrink that removes overflow', () => {
     const row = strip([sized('a', 200), sized('b', 200)], 300, {
       overflowMode: 'scroll',
