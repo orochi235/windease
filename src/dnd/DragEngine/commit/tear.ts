@@ -1,4 +1,4 @@
-import { type CollapseAnswer, resolveLiveCollapse } from '../../../collapse.js';
+import { resolveLiveCollapse } from '../../../collapse.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { LayoutStrategy, Size } from '../../../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
@@ -85,7 +85,7 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
         initialState: LayoutStrategy<unknown>['initialState'];
         children: readonly Node[];
         measured: readonly (Size | undefined)[];
-        collapsed: readonly (CollapseAnswer | null)[];
+        collapsed: readonly (number | undefined)[];
         size: Size | undefined;
       }
     | undefined;
@@ -119,7 +119,7 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
         previous.initialState !== strategy.initialState ||
         previous.children.length !== children.length ||
         children.some((child, i) => previous?.children[i] !== child) ||
-        collapsed.some((held, i) => held?.extent !== previous?.collapsed[i]?.extent) ||
+        collapsed.some((held, i) => held?.extent !== previous?.collapsed[i]) ||
         measured.some(
           (size, i) => size?.w !== previous?.measured[i]?.w || size?.h !== previous?.measured[i]?.h,
         )
@@ -146,6 +146,7 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
           initialState: strategy.initialState,
           children,
           measured: measured.map((size) => size && { ...size }),
+          collapsed: collapsed.map((held) => held?.extent),
           size: body && body.w > 0 && body.h > 0 ? { w: body.w, h: body.h } : undefined,
         };
       }
