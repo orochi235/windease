@@ -140,7 +140,9 @@ function flowAxis(
   return followsBlock ? block : block === 'x' ? 'y' : 'x';
 }
 
-function isFlex(css: CSSStyleDeclaration | undefined): css is CSSStyleDeclaration {
+function isFlex(
+  css: CSSStyleDeclaration | undefined,
+): css is CSSStyleDeclaration & { display: 'flex' | 'inline-flex' | 'inline flex' | 'block flex' } {
   return !!css && ['flex', 'inline-flex', 'inline flex', 'block flex'].includes(css.display);
 }
 
@@ -458,17 +460,19 @@ export function useDropIntentTarget(
             ...(splitOnDrop ? { split: true } : {}),
           };
           const custom = dropIntent !== undefined && sourceId !== undefined;
-          const stickyAt =
-            !custom && !isFlow
-              ? mapped.findLastIndex(
-                  ({ id, rect }) =>
-                    sticky?.get(id as NodeId)?.[axis] !== undefined &&
-                    point.x >= rect.x &&
-                    point.x <= rect.x + rect.w &&
-                    point.y >= rect.y &&
-                    point.y <= rect.y + rect.h,
-                )
-              : -1;
+          let stickyAt = -1;
+          if (!custom && !isFlow && sticky?.size) {
+            for (const [index, { id, rect }] of mapped.entries()) {
+              if (
+                sticky.get(id as NodeId)?.[axis] !== undefined &&
+                point.x >= rect.x &&
+                point.x <= rect.x + rect.w &&
+                point.y >= rect.y &&
+                point.y <= rect.y + rect.h
+              )
+                stickyAt = index;
+            }
+          }
           const targetRects = stickyAt === -1 ? mapped : [mapped[stickyAt]!];
           const intent = custom
             ? dropIntent({ rects: mapped, point, axis, sourceId, visibleIndex })
