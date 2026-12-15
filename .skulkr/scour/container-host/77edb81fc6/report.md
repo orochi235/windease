@@ -4,7 +4,7 @@ Repeated blind reviews of the area `container-host` (10 files, 1300 lines) at th
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
+finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
 Not stopped yet. The next defect should cost about $0.14. `skulkr scour report container-host` rewrites this file from the ledger.
 
 ## Yield by occasion
@@ -35,7 +35,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         1 |       10 |          – |      – |        – |       – |
 | all sources | Chao2     |        15 |      103 |       12.0 |   29.1 |    19.6% |       – |
 
 ## Defects

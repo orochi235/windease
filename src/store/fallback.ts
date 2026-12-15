@@ -7,8 +7,9 @@ export function stackFallback(
   departing: NodeId,
   before: readonly NodeId[],
   visible: ReadonlySet<NodeId>,
+  defaultActive?: NodeId,
 ): { activeId: NodeId | undefined; mode: 'next' | 'prev' | 'first' } | undefined {
-  if (configKey(config, 'activeId') !== departing) return undefined;
+  if ((configKey(config, 'activeId') ?? defaultActive) !== departing) return undefined;
   const mode = configKey(config, 'fallback');
   // Selection changes, including clearing the stale ID, are opt-in.
   if (mode !== 'next' && mode !== 'prev' && mode !== 'first') return undefined;

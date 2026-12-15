@@ -370,6 +370,7 @@ test.describe('workspace: a sized root whose neighbor is hidden', () => {
     await page.getByTestId('ws-toggle-ws-main').click();
     await expect(root(page, 'side')).toHaveAttribute('data-workspace-fill', 'w');
     await expect.poll(widthOf(page, 'side')).toBe(800);
+    await expect(page.getByText('Sidebar saved size', { exact: false })).toBeVisible();
     await expect(size(page, 'side')).toHaveText('w 260');
 
     await page.getByTestId('ws-toggle-ws-main').click();
@@ -421,6 +422,46 @@ test.describe('Workspace: zones that come and go', () => {
     await expect(
       page.getByTestId('wz-column-wz-main').locator('[data-node="wz-wt1-notes"]'),
     ).toHaveCount(1);
+  });
+
+  test('a touch swipe on a panel scrolls the worktree row', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Touch swipes use the Chromium DevTools protocol.');
+    await openStory(page, ZONES);
+    for (let i = 0; i < 6; i++) await page.getByTestId('wz-add').click();
+    const editor = await settledBox(page.locator('[data-node="wz-editor"]'));
+    const x = editor.x + editor.w * 0.8;
+    const y = editor.y + editor.h / 2;
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    try {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      for (let step = 1; step <= 10; step++) {
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: x - step * 12, y }],
+        });
+      }
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect
+        .poll(() => page.locator('.wz-row').evaluate((el) => el.scrollLeft))
+        .toBeGreaterThan(40);
+      await expect(panelsIn(page, 'wz-main')).toHaveText('Editor');
+    } finally {
+      await touch.detach();
+    }
+  });
+
+  test('removing a worktree with the keyboard returns focus to a surviving control', async ({
+    page,
+  }) => {
+    await openStory(page, ZONES);
+    const add = page.getByTestId('wz-add');
+    await add.click();
+    await add.click();
+    await page.getByRole('button', { name: 'Remove worktree 1', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('wz-column-wz-wt1')).toHaveCount(0);
+    await expect(add).toBeFocused();
   });
 
   test('worktree headers remain independently operable in a crowded row', async ({ page }) => {

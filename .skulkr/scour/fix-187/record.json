@@ -1,0 +1,284 @@
+{
+ "run": 187,
+ "areas": [
+  {
+   "area": "store_2",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 15,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8d4318a21bad2d73682264f9cc3039c5ce69b671",
+     "defects": [
+      {
+       "id": "D96",
+       "recurrent": true,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D100",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D104",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D102",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D101",
+       "recurrent": false,
+       "files": [
+        "src/store/turn.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/store/turn.ts"
+       ]
+      },
+      {
+       "id": "D107",
+       "recurrent": false,
+       "files": [
+        "src/store/fallback.ts"
+       ]
+      },
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/store/patches.ts"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/store/pins.ts"
+       ]
+      },
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-node.ts"
+       ]
+      },
+      {
+       "id": "D103",
+       "recurrent": false,
+       "files": [
+        "src/split.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "[D96] (scour): fixed d1bd27598b (guided)",
+       "sha": "d1bd27598b"
+      },
+      {
+       "id": "D100",
+       "verdict": "fixed",
+       "line": "[D100] (scour): fixed d1bd27598b (guided)",
+       "sha": "d1bd27598b"
+      },
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] (scour): fixed d1bd27598b (guided)",
+       "sha": "d1bd27598b"
+      },
+      {
+       "id": "D104",
+       "verdict": "fixed",
+       "line": "[D104] (scour): fixed d1bd27598b (guided)",
+       "sha": "d1bd27598b"
+      },
+      {
+       "id": "D99",
+       "verdict": "fixed",
+       "line": "[D99] (scour): fixed d1bd27598b (guided)",
+       "sha": "d1bd27598b"
+      },
+      {
+       "id": "D102",
+       "verdict": "fixed",
+       "line": "[D102] (scour): fixed d1bd27598b (guided)",
+       "sha": "d1bd27598b"
+      },
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "[D101] (scour): fixed 186c8e2f06 (guided)",
+       "sha": "186c8e2f06"
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] (scour): fixed 186c8e2f06 (guided)",
+       "sha": "186c8e2f06"
+      },
+      {
+       "id": "D107",
+       "verdict": "fixed",
+       "line": "[D107] (scour): fixed 17e4046b2b (guided)",
+       "sha": "17e4046b2b"
+      },
+      {
+       "id": "D97",
+       "verdict": "fixed",
+       "line": "[D97] (scour): fixed 17e4046b2b (guided)",
+       "sha": "17e4046b2b"
+      },
+      {
+       "id": "D95",
+       "verdict": "fixed",
+       "line": "[D95] (scour): fixed 186c8e2f06 (guided)",
+       "sha": "186c8e2f06"
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] (scour): fixed d01a336866 (guided)",
+       "sha": "d01a336866"
+      },
+      {
+       "id": "D98",
+       "verdict": "fixed",
+       "line": "[D98] (scour): fixed 17e4046b2b (guided)",
+       "sha": "17e4046b2b"
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] (scour): fixed d1bd27598b (guided)",
+       "sha": "d1bd27598b"
+      },
+      {
+       "id": "D103",
+       "verdict": "fixed",
+       "line": "[D103] (scour): fixed d1bd27598b (guided)",
+       "sha": "d1bd27598b"
+      }
+     ],
+     "commits": 7,
+     "branch": "scour187-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 171,
+       "total": 171
+      },
+      "tip": "4965dd7ed77d6d5063587f7b63428a4d15f33676"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 14.1123,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "nuts.overlap-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 1,
+   "batches": [
+    {
+     "n": 1,
+     "on": "8d4318a21bad2d73682264f9cc3039c5ce69b671",
+     "defects": [
+      {
+       "id": "D13",
+       "recurrent": false,
+       "files": [
+        "src/nuts/overlap-scenarios/presets/macos9.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D13",
+       "verdict": "fixed",
+       "line": "[D13] (scour): fixed b80610850f (guided)",
+       "sha": "b80610850f"
+      }
+     ],
+     "commits": 7,
+     "branch": "scour187-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 171,
+       "total": 171
+      },
+      "tip": "4965dd7ed77d6d5063587f7b63428a4d15f33676"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 14.112466666666666,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "8d4318a21bad2d73682264f9cc3039c5ce69b671",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-15T10:40:55.057Z",
+ "verifyRefused": "2026-12-15T10:49:31.868Z",
+ "relanded": "2026-12-15T10:55:01.946Z"
+}

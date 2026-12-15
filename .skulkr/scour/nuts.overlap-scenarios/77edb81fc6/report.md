@@ -1,0 +1,48 @@
+# nuts.overlap-scenarios: saturation
+
+Repeated blind reviews of the area `nuts.overlap-scenarios` (16 files, 961 lines) at the frozen commit
+`77edb81fc6`, with no fixes between them, from `codex`.
+Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
+defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
+finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
+Stopped: the next occasion's chance of a new finding is under 20% (5.3%); the next defect would cost about $0.57, over the limit of $0.33 (4× the $0.08 going rate). The next defect should cost about $0.57. `skulkr scour report nuts.overlap-scenarios` rewrites this file from the ledger.
+
+## Yield by occasion
+
+The estimates on each row are Chao2 over every occasion up to it. "Unseen" is the estimated number of defects no
+occasion has found; "next-new" is the chance the next occasion's finding is one of them. "$/defect" is what every
+occasion up to the row has cost, divided by the distinct defects found so far.
+
+|   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
+|----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
+|   1 | codex  |       11 |   1 |       11 |  11 |   0 |          – |      – |        – | $0.36 |    $0.03 |     2.1 |
+
+## Estimates
+
+Chao2 over one source is a floor for what that reviewer can find: its reviews resemble each other, so it misses
+the same things every time. Chapman between two sources is better while they find different kinds of defect.
+
+| over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
+|-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
+| codex       | Chao2     |         4 |       13 |       14.1 |    1.1 |     5.3% |       – |
+| all sources | Chao2     |         4 |       13 |        1.0 |    1.1 |     5.3% |       – |
+
+## Defects
+
+Each source's column counts the occasions that found the defect.
+
+| id  | defect                                                                                                  | where                                                                | first | codex | severity |
+|-----|---------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------|------:|------:|----------|
+| D1  | Closing Chrome’s active last tab jumps to the first tab                                                 | src/nuts/overlap-scenarios.ts:547 (CHROME_150_TABS)                  |     1 |     1 | medium   |
+| D2  | Photoshop drops a panel into a tab group without showing it                                             | src/nuts/overlap-scenarios.ts:583 (PS_GROUP)                         |     1 |     1 | medium   |
+| D3  | The Amiga screen depth buttons are decorative                                                           | src/nuts/overlap-scenarios.ts:343 (AMIGA_CSS)                        |     1 |     1 | medium   |
+| D4  | Mac OS 9 WindowShade’s documented title-bar double-click does nothing                                   | src/nuts/overlap-scenarios.ts:119 (MACOS9_WINDOWSHADE)               |     1 |     1 | low      |
+| D5  | FancyZones silently ignores its configured corner restrictions and snap distance                        | src/nuts/overlap-scenarios.ts:692 (FANCYZONES)                       |     1 |     1 | low      |
+| D6  | Windows 3.1 icons restore on the first click of the documented double-click                             | src/nuts/overlap-scenarios.ts:228 (WIN31_ICONS)                      |     1 |     1 | low      |
+| D7  | Several Windows 3.1 minimized icons start hidden under the initial windows, where they can't be reached | src/nuts/overlap-scenarios.ts:255 (WIN31_ICONS)                      |     1 |     1 | medium   |
+| D8  | The Mac OS 9 grow-box preset turns on resizing from every edge and corner instead of only the grow box  | src/nuts/overlap-scenarios.ts:135 (MACOS9_WINDOWSHADE)               |     1 |     1 | low      |
+| D9  | The Windows 3.1 icon shelf ignores its configured desktop inset                                         | src/nuts/overlap-scenarios.ts:238 (WIN31_ICONS)                      |     1 |     1 | low      |
+| D10 | The unplugged-monitor description leaves out the oversized-window case the scenario demonstrates        | src/nuts/overlap-scenarios.ts:455 (UNPLUGGED_MONITOR)                |     – |     0 | low      |
+| D11 | Chrome's tab that starts active sits outside the visible tab strip                                      | src/nuts/overlap-scenarios.ts:525 (CHROME_CSS)                       |     1 |     1 | low      |
+| D12 | The twm icon manager wraps its entries horizontally                                                     | src/nuts/overlap-scenarios.ts:751 (TWM_ICON_MANAGER)                 |     – |     0 | low      |
+| D13 | Mac OS 9's floating Application Switcher can fall behind an ordinary window                             | src/nuts/overlap-scenarios/presets/macos9.ts:81 (MACOS9_WINDOWSHADE) |     1 |     1 | low      |

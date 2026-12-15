@@ -17,6 +17,7 @@ import type {
 import type { Node, NodeId } from './node.js';
 import { placeRespectingPins, preservePinsAfterRemoval } from './pinning.js';
 import { sameConfig } from './same-config.js';
+import { replacementSizingHints } from './split-fit.js';
 import { stackFallback } from './store/fallback.js';
 import type { Store } from './store/index.js';
 
@@ -251,7 +252,12 @@ function projectDropChildren(
     if (child?.lifecycle.state !== 'visible') continue;
     if (id === ontoId) {
       const { placement } = nodeToLayoutItem(child);
-      items.push({ id, ...(placement ? { placement, meta: placement } : {}) });
+      const hints = replacementSizingHints(child);
+      items.push({
+        id,
+        ...(placement ? { placement, meta: placement } : {}),
+        ...(hints ? { hints } : {}),
+      });
       continue;
     }
     const losesChild = child.container?.childOrder.some((childId) => removed.has(childId));

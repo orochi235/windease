@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
-import { asNodeId, DuplicateNodeError, LockedError, type NodeId, Store } from './index.js';
+import { ContainerHost } from './container-host/index.js';
+import {
+  asNodeId,
+  DuplicateNodeError,
+  floatingStrategy,
+  gridStrategy,
+  LockedError,
+  type NodeId,
+  NoSpaceError,
+  Store,
+  shelfStrategy,
+} from './index.js';
 import { serialize } from './snapshot/index.js';
 
 const id = (s: string) => asNodeId(s);
@@ -239,6 +250,96 @@ describe('Store.splitInto', () => {
     const { s, z, a, c } = seeded();
     s.splitInto(a, c, { id: id('g1'), axis: 'y', edge: 'start' });
     expect(order(s, z)).toEqual([id('b'), id('g1')]);
+  });
+
+  it.each(['split', 'stack'] as const)(
+    'keeps an unpinned %s replacement after the target’s preceding pin',
+    (kind) => {
+      const { s, z, a: source, b: before, c: pinned } = seeded();
+      const target = id('target');
+      const after = id('after');
+      for (const pane of [target, after]) {
+        s.registerNode(createNode({ id: pane, parentId: z }));
+        s.showNode(pane);
+      }
+      s.setPinned(pinned, 2);
+      const wrapper = id('wrapper');
+
+      if (kind === 'split') s.splitInto(source, target, { id: wrapper, axis: 'x', edge: 'start' });
+      else s.stackNodes(source, target, { id: wrapper });
+
+      expect(order(s, z)).toEqual([before, after, pinned, wrapper]);
+      expect(s.getPinnedIndex(pinned)).toBe(2);
+      expect(s.getPinnedIndex(wrapper)).toBeNull();
+    },
+  );
+
+  it.each([
+    ['shelf', 'split'],
+    ['shelf', 'stack'],
+    ['floating-grid', 'split'],
+    ['floating-grid', 'stack'],
+  ] as const)('keeps the replaced %s slot sized when wrapping with %s', (strategy, kind) => {
+    const { s, z, a, b } = seeded();
+    s.setStrategy(z, strategy);
+    s.setHints(b, { preferredSize: { w: 240, h: 160 } });
+    if (strategy === 'floating-grid') s.patchPlacement(b, { floating: true, at: { x: 20, y: 30 } });
+    const registry = new Map([
+      [strategy, (strategy === 'shelf' ? shelfStrategy : floatingStrategy(gridStrategy)) as never],
+    ]);
+    const host = new ContainerHost(s, z, registry);
+    host.setViewport({ w: 480, h: 320 });
+    try {
+      expect(host.layout().placements.get(b)).toMatchObject({ w: 240, h: 160 });
+      const wrapper = id('wrapper');
+
+      if (kind === 'split') s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' });
+      else s.stackNodes(a, b, { id: wrapper });
+
+      expect(host.layout().placements.get(wrapper)).toMatchObject({ w: 240, h: 160 });
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it('clears old sizing before arrival listeners size the new split', () => {
+    const { s, a, b } = seeded();
+    const wrapper = id('split');
+    s.patchPlacement(a, { size: { w: 200 } });
+    s.patchPlacement(b, { share: 0.75 });
+    const arrivals: unknown[] = [];
+    s.events.on('node.moved', ({ id: pane, toParentId }) => {
+      if (toParentId !== wrapper) return;
+      const { size, share } = s.getPlacement(pane);
+      arrivals.push({ size, share });
+      s.patchPlacement(pane, { size: { w: 140 } });
+    });
+
+    s.splitInto(a, b, { id: wrapper, axis: 'x', edge: 'start' });
+
+    expect(arrivals).toEqual([
+      { size: undefined, share: undefined },
+      { size: undefined, share: undefined },
+    ]);
+    expect(s.getPlacement(a).size).toEqual({ w: 140 });
+    expect(s.getPlacement(b).size).toEqual({ w: 140 });
+  });
+
+  it('rejects a strict split that would put an impossible minimum on a hidden pane', () => {
+    const { s, a, b } = seeded();
+    s.setHints(a, { maxSize: { w: 100, h: 200 } });
+    s.hideNode(a);
+    const before = serialize(s);
+
+    expect(() =>
+      s.splitInto(a, b, {
+        id: id('wrapper'),
+        axis: 'x',
+        edge: 'start',
+        strict: { size: { w: 300, h: 200 }, minSize: { w: 150, h: 0 } },
+      }),
+    ).toThrow(NoSpaceError);
+    expect(serialize(s)).toEqual(before);
   });
 
   it('gives the group the placement the onto-child was carrying', () => {

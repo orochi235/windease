@@ -2,7 +2,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { memo, Suspense, startTransition, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ChildSort } from '../child-sort.js';
+import { type ChildSort, defaultChildSort } from '../child-sort.js';
 import { asNodeId, createNode, Store } from '../index.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
@@ -185,6 +185,44 @@ describe('sibling order reconciliation', () => {
       asNodeId('b'),
       asNodeId('a'),
     ]);
+  });
+
+  it('keeps a flow pane raised until the explicit sort declaration changes', () => {
+    const store = new Store();
+    const z = asNodeId('z');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const sorted = (order: number) => (
+      <Provider store={store}>
+        <Zone
+          id={z}
+          strategyId="grid"
+          hints={{ render: 'flow' }}
+          config={{ raise: 'focus' }}
+          sort={defaultChildSort}
+          style={{ display: 'flex' }}
+        >
+          <Panel id={a} order={order} />
+          <Panel id={b} order={2} />
+        </Zone>
+      </Provider>
+    );
+    const { container, rerender } = render(sorted(1));
+    const paneA = container.querySelector<HTMLElement>('[data-node="a"]')!;
+    const paneB = container.querySelector<HTMLElement>('[data-node="b"]')!;
+    expect(paneA.style.order).toBe('0');
+
+    act(() => store.focusNode(a));
+    rerender(sorted(1));
+    expect(store.getNodeTruth(z)?.container?.childOrder).toEqual([b, a]);
+    expect(paneA.style.order).toBe('0');
+    expect(Number(paneA.style.zIndex)).toBeGreaterThan(Number(paneB.style.zIndex));
+
+    // The updated declaration already matches store order, but it changes the CSS slots.
+    rerender(sorted(3));
+    expect(store.getNodeTruth(z)?.container?.childOrder).toEqual([b, a]);
+    expect(paneA.style.order).toBe('1');
+    expect(paneB.style.order).toBe('0');
   });
 
   it('mixed JSX + imperative children: JSX first (sorted by order), imperative tail in store order', () => {

@@ -160,6 +160,13 @@ export function desktopStrategy<TInner>(
 
     float: {
       keys: ['x', 'y'],
+      hasImplicitPosition(item, options) {
+        const placement = placementOf(item);
+        return (
+          !isIcon(placement, options as DesktopConfig) &&
+          (!Number.isFinite(placement.x) || !Number.isFinite(placement.y))
+        );
+      },
       place: ({ at }) => ({ placement: { x: at.x, y: at.y } }),
     },
   };

@@ -12,6 +12,7 @@ import {
   serialize,
   stripStrategy,
 } from '../index.js';
+import { type ChromeMap, Container } from './index.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -181,6 +182,46 @@ describe('controlled placement in the declarative path', () => {
     expect(onA).toHaveBeenCalledTimes(1);
     expect(onA.mock.calls[0]?.[0]).toEqual({ size: { h: 208 } });
     expect(onA.mock.calls[0]?.[1]).toEqual({ affordanceId: 'resize-y-a', parentId: Z });
+  });
+
+  it('routes placement changes through the actual parent of an externally declared Panel', () => {
+    const store = new Store();
+    const other = asNodeId('other');
+    for (const id of [Z, other]) {
+      store.registerNode(createNode({ id, container: { strategyId: 'strip', config: CONFIG } }));
+      store.showNode(id);
+    }
+    const strategies = { strip: stripStrategy as never };
+    const chrome: ChromeMap = { panel: () => <span /> };
+    const commit = vi.fn();
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={strategies}>
+          <Panel id={A} parentId={Z} onPlacementChange={commit} placement={{ size: { h: 100 } }} />
+          <Panel id={B} parentId={Z} />
+          <Panel id={asNodeId('other-child')} parentId={other} />
+          <Container parentId={Z} chrome={chrome} viewport={{ w: 200, h: 400 }} affordances />
+          <Container parentId={other} chrome={chrome} viewport={{ w: 200, h: 400 }} affordances />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const host = (id: NodeId) =>
+      container.querySelector<HTMLElement>(`[data-node-container="${id}"]`)!;
+    fireEvent.keyDown(gutter(host(Z)), { key: 'ArrowDown' });
+    expect(commit).toHaveBeenLastCalledWith(
+      { size: { h: 108 } },
+      { affordanceId: 'resize-y-a', parentId: Z },
+    );
+    expect(sizeH(store, A)).toBe(100);
+
+    act(() => store.moveNode(A, other, 0));
+    fireEvent.keyDown(gutter(host(other)), { key: 'ArrowDown' });
+    expect(commit).toHaveBeenLastCalledWith(
+      { size: { h: 108 } },
+      { affordanceId: 'resize-y-a', parentId: other },
+    );
+    expect(commit).toHaveBeenCalledTimes(2);
+    expect(sizeH(store, A)).toBe(100);
   });
 
   it('keeps a mounted placement owner after in-place hydration', () => {

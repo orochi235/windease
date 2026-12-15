@@ -14,6 +14,7 @@ import {
   APPLY_DOCK_METADATA,
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
+  STACK_ARRIVAL,
   type WrapperMoveOptions,
 } from '../options.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
@@ -80,6 +81,7 @@ function moveOne(
     const index = at ?? fromContainer.childOrder.length - 1;
     reorderInParent(c, id, index, { ...opts, force: true });
     opts?.[APPLY_DOCK_METADATA]?.(id);
+    if (opts?.[STACK_ARRIVAL] === true) showArrival(c, newParentId, id, 'moved', true);
     return;
   }
   const events = c.store.events;
@@ -129,7 +131,9 @@ function moveOne(
     moved: [id],
     keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
   });
-  showArrival(c, newParentId, id);
+  if (opts?.[STACK_ARRIVAL] !== false) {
+    showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL]);
+  }
 }
 
 /** The locks `moveNode` honors. Not the parent's `arrange`, even within one

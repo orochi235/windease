@@ -148,11 +148,14 @@ describe('turnTo', () => {
     expect(turnOf(store)).toBe(50);
     const changed = vi.fn();
     store.events.on('node.hintsChanged', changed);
+    const frames: (number | undefined)[] = [];
+    store.events.on('turn.frame', () => frames.push(turnOf(store)));
 
     store.setHints(ID, { turn: 10 });
 
     expect(turnOf(store)).toBe(10);
     expect(changed).not.toHaveBeenCalled();
+    expect(frames).toEqual([10]);
     expect(store.tick(100)).toBe(false);
   });
 
@@ -173,6 +176,49 @@ describe('turnTo', () => {
       { from: 30, to: 45 },
     ]);
     expect(throttled.getNodeTruth(ID)?.hints?.turn).toBe(45);
+  });
+
+  it('reports a turn frame before a pending listener overrides it', () => {
+    const store = new Store({ throttle: { notifyMs: 20 }, clock: new FakeClock() });
+    store.registerNode(createNode({ id: ID, hints: { turn: 10 } }));
+    store.flushNow();
+    store.turnTo(ID, 90, { ms: 100, ease: (t) => t });
+    store.tick(0);
+    const frames: (number | undefined)[] = [];
+    store.events.on('turn.frame', () => frames.push(store.getNodeTruth(ID)?.hints?.turn));
+    store.events.on('throttle.pending', ({ id }) => {
+      if (id === ID) store.setHints(ID, { turn: 25 });
+    });
+
+    store.tick(50);
+
+    expect(frames).toEqual([50]);
+    expect(store.getNodeTruth(ID)?.hints?.turn).toBe(25);
+    expect(store.tick(100)).toBe(false);
+  });
+
+  it('reports a turn frame before a pending listener reuses its node ID', () => {
+    const store = new Store({ throttle: { notifyMs: 20 }, clock: new FakeClock() });
+    const original = createNode({ id: ID });
+    const replacement = createNode({ id: ID });
+    store.registerNode(original);
+    store.flushNow();
+    store.turnTo(ID, 90, { ms: 100, ease: (t) => t });
+    store.tick(0);
+    const frames = vi.fn();
+    store.events.on('turn.frame', () => frames(store.getNodeTruth(ID)?.lifecycle));
+    const remove = store.events.on('throttle.pending', ({ id }) => {
+      if (id !== ID) return;
+      remove();
+      store.unregisterNode(ID);
+      store.registerNode(replacement);
+    });
+
+    store.tick(50);
+
+    expect(frames).toHaveBeenCalledExactlyOnceWith(original.lifecycle);
+    expect(store.getNodeTruth(ID)?.lifecycle).toBe(replacement.lifecycle);
+    expect(store.getNodeTruth(ID)?.hints?.turn).toBeUndefined();
   });
 
   it('keeps a retargeted angle on the first frame of an unanchored easing curve', () => {

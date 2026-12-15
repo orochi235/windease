@@ -122,6 +122,7 @@ export function setHints(c: StoreCore, id: NodeId, patch: Record<string, unknown
   c.nodes.set(id, { ...node, hints: next as NodeHints });
   const reportPending = c.publisher.stageDirty(id);
   if (changedHints) c.store.events.emit('node.hintsChanged', { id, changes });
+  else if (turn) c.store.events.emit('turn.frame', { id });
   reportPending();
   scheduleNotify(c);
 }

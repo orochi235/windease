@@ -94,6 +94,49 @@ describe('<Zone rehome>', () => {
     expect(store.getNode(asNodeId('own'))).toBeUndefined();
   });
 
+  it('rehomes an explicitly parented sibling that remains mounted', () => {
+    const store = new Store();
+    const own = asNodeId('own');
+    const nest = asNodeId('nest');
+    const treeWithPanel = (showWorktree: boolean) => (
+      <Provider store={store}>
+        <Zone id={MAIN} strategyId="strip" />
+        {showWorktree && (
+          <Zone id={WT} strategyId="strip" rehome={MAIN}>
+            <Zone id={nest} strategyId="strip">
+              <Panel id={own} parentId={WT} />
+            </Zone>
+          </Zone>
+        )}
+        <Panel id={TERM} parentId={WT} />
+      </Provider>
+    );
+    const { rerender } = render(treeWithPanel(true));
+    act(() => {
+      store.setMeta(TERM, { session: 'connected' });
+      store.patchPlacement(TERM, { size: { w: 135 } });
+    });
+    const unregistered: NodeId[] = [];
+    const moved: NodeId[] = [];
+    const offUnregistered = store.events.on('node.unregistered', ({ id }) => unregistered.push(id));
+    const offMoved = store.events.on('node.moved', ({ id }) => moved.push(id));
+
+    rerender(treeWithPanel(false));
+
+    expect(store.getNodeTruth(MAIN)?.container?.childOrder).toEqual([TERM]);
+    expect(store.getNodeTruth(TERM)).toMatchObject({
+      meta: { session: 'connected' },
+      membership: { parentId: MAIN, placement: { size: { w: 135 } } },
+      lifecycle: { state: 'visible' },
+    });
+    expect(store.getNodeTruth(own)).toBeUndefined();
+    expect(unregistered).toContain(own);
+    expect(unregistered).not.toContain(TERM);
+    expect(moved).toEqual([TERM]);
+    offUnregistered();
+    offMoved();
+  });
+
   it('does not recreate a dragged-in JSX panel in its original zone', () => {
     const store = new Store();
     const treeWithPanel = (worktree: boolean) => (
