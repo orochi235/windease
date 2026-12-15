@@ -3,7 +3,7 @@
  *  `reconcile` both compare configs and `reconcile` imports `store`. */
 
 export function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
+  return typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof Date);
 }
 
 /** Structural equality, so a config literal rebuilt each render with the same

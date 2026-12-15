@@ -170,7 +170,10 @@ function checkTargetPolicy(
     return false;
   }
 
-  const strategy = world.getStrategy?.(container.strategyId);
+  const strategy =
+    store.getNodeTruth(targetId)?.hints?.render === 'flow'
+      ? undefined
+      : world.getStrategy?.(container.strategyId);
 
   if (acceptPolicy || strategy?.canAccept) {
     const items = prospective();
