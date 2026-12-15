@@ -145,6 +145,10 @@ export const PackedBoxes: Story<Args> = ({
   columnSize,
   justify,
 }) => {
+  const columnCount =
+    strategy === 'column' && columnSizing === 'count'
+      ? Math.min(columnSize, Math.max(1, Math.floor((width + gap) / (1 + gap))))
+      : undefined;
   const store = useMemo(() => {
     const s = new Store();
     s.registerNode(
@@ -158,7 +162,7 @@ export const PackedBoxes: Story<Args> = ({
             sort: sort !== 'none' && thenBy !== 'none' ? [sort, thenBy] : sort,
             rotate,
             overflowMode,
-            ...(strategy === 'column' && columnSizing === 'count' ? { cols: columnSize } : {}),
+            ...(columnCount !== undefined ? { cols: columnCount } : {}),
             ...(strategy === 'column' && columnSizing === 'width'
               ? { columnWidth: columnSize, justify }
               : {}),
@@ -182,7 +186,18 @@ export const PackedBoxes: Story<Args> = ({
       s.showNode(id);
     });
     return s;
-  }, [strategy, gap, sort, thenBy, rotate, overflowMode, columnSizing, columnSize, justify]);
+  }, [
+    strategy,
+    gap,
+    sort,
+    thenBy,
+    rotate,
+    overflowMode,
+    columnSizing,
+    columnSize,
+    columnCount,
+    justify,
+  ]);
   // A Provider captures its store on first render, so without this key every control above
   // builds a store nothing reads and the zone keeps showing the first one.
   const storeKey = [
@@ -194,6 +209,7 @@ export const PackedBoxes: Story<Args> = ({
     overflowMode,
     columnSizing,
     columnSize,
+    columnCount,
     justify,
   ].join(':');
 
@@ -212,6 +228,11 @@ export const PackedBoxes: Story<Args> = ({
     <Provider key={storeKey} store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <PackViewport width={width} height={height} chrome={chrome} overlay={PackOverlay} />
+        {columnCount !== undefined && columnCount < columnSize && (
+          <p role="status">
+            Only {columnCount} of the requested {columnSize} columns fit at this width and gap.
+          </p>
+        )}
       </StrategyRegistryProvider>
     </Provider>
   );
@@ -289,9 +310,7 @@ function PocketOverlay(layout: OverlayContext) {
           className="pack-demo__pocket"
           data-testid="pack-pocket"
           style={{ left: box.x, top: box.y, width: box.right - box.x, height: box.bottom - box.y }}
-        >
-          <span className="pack-demo__pocket-label">pocket</span>
-        </div>
+        />
       ) : null}
       <p
         className="pack-demo__readout"
@@ -299,6 +318,7 @@ function PocketOverlay(layout: OverlayContext) {
         style={{ top: readoutTop(layout) }}
       >
         {placements.size} placed, {unplaced.length} unplaced, {ids.length} pocketed
+        {box && ' (dashed outline)'}
       </p>
     </>
   );
