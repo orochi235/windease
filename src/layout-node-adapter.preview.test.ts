@@ -1012,8 +1012,8 @@ describe('runStrategyForContainer — preview', () => {
     );
     store.splitInto(source, target, { ...split, id: wrapper });
     const committed = runStrategyForContainer(store, parent, viewport, stripStrategy, undefined);
-    expect(committed.placements.get(wrapper)?.w).toBe(100);
-    expect(preview.placements.get(target)?.w).toBe(100);
+    expect(committed.placements.get(wrapper)?.w).toBe(200);
+    expect(preview.placements.get(target)?.w).toBe(200);
     expect(preview.placements.get(sibling)).toEqual(committed.placements.get(sibling));
   });
 });

@@ -1,4 +1,41 @@
 import type { LayoutItem, LayoutResult, Size } from './layout-types.js';
+import type { Node, NodeHints } from './node.js';
+import type { SplitStrict } from './split-types.js';
+
+/** The larger of each axis. */
+export function floorOf(...sizes: (Partial<Size> | undefined)[]): Size {
+  return {
+    w: Math.max(0, ...sizes.map((s) => s?.w ?? 0)),
+    h: Math.max(0, ...sizes.map((s) => s?.h ?? 0)),
+  };
+}
+
+/** The sizing hints that describe a replacement's outer slot. */
+export function replacementSizingHints(
+  node: Node | undefined,
+  strict?: SplitStrict,
+): NodeHints | undefined {
+  const { preferredSize, minSize, maxSize, aspect, sizing, turn } = node?.hints ?? {};
+  const measured = node && strict?.naturalSizes?.get(node.id);
+  const outerMin = strict?.minSize ? floorOf(minSize, strict.minSize) : minSize;
+  const outerPreferred =
+    sizing && measured
+      ? {
+          w: sizing.w && Number.isFinite(measured.w) ? measured.w : (preferredSize?.w ?? 0),
+          h: sizing.h && Number.isFinite(measured.h) ? measured.h : (preferredSize?.h ?? 0),
+        }
+      : preferredSize;
+  const outerHints: NodeHints = {
+    ...(outerPreferred ? { preferredSize: outerPreferred } : {}),
+    ...(outerMin ? { minSize: outerMin } : {}),
+    ...(maxSize ? { maxSize } : {}),
+    ...(aspect === undefined ? {} : { aspect }),
+    ...(sizing ? { sizing } : {}),
+    ...(turn === undefined ? {} : { turn }),
+  };
+
+  return Object.keys(outerHints).length ? outerHints : undefined;
+}
 
 /** Which axis a split runs out of room on, how much its panes' floors need
  *  there, and how much there is. */

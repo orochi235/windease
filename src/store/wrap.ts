@@ -8,7 +8,8 @@ import {
 } from '../errors.js';
 import type { Node, NodeId } from '../node.js';
 import { placeRespectingPins } from '../pinning.js';
-import { applyStrictFloor, assertSplitIntoFits, replacementSizingHints } from '../split.js';
+import { applyStrictFloor, assertSplitIntoFits } from '../split.js';
+import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
 import { trace } from '../trace.js';
 import {
