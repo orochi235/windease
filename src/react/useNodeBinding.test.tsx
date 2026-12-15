@@ -394,6 +394,34 @@ it.each([false, true])(
   },
 );
 
+it('cascades unmount when its rehome destination is destroyed but still registered', () => {
+  const store = setupStore();
+  const nested = asNodeId('nested');
+  const destination = asNodeId('destination');
+  const child = asNodeId('imperative-child');
+  store.registerNode(
+    createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+  );
+  const tree = (shown: boolean) => (
+    <Provider store={store}>
+      {shown && (
+        <Zone id={nested} parentId={asNodeId('root')} strategyId="strip" rehome={destination} />
+      )}
+    </Provider>
+  );
+  const { rerender } = render(tree(true));
+  store.registerNode(createNode({ id: child, parentId: nested }));
+  act(() => {
+    store.getNodeTruth(destination)?.lifecycle.send('destroy');
+    store.flushNow();
+  });
+
+  expect(() => rerender(tree(false))).not.toThrow();
+  expect(store.getNodeTruth(destination)?.lifecycle.state).toBe('destroyed');
+  expect(store.getNodeTruth(nested)).toBeUndefined();
+  expect(store.getNodeTruth(child)).toBeUndefined();
+});
+
 it('keeps memoized siblings in their slots while reordering observed children', () => {
   const a = asNodeId('a');
   const b = asNodeId('b');
