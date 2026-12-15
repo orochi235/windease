@@ -20,6 +20,11 @@ section below.
 
 ### Fixed
 
+- Strip seam drags stop when the next panes cannot give up width, snap to
+  the nearest stepped position in overlap rows, and preserve content-sized
+  siblings that did not resize. Scroll panes with no maximum can grow past
+  the viewport.
+
 - The `dnd` trace logs each drop refusal (`checkAccept …: REJECT`) once per
   drag for each target and reason, rather than on every pointer sample.
 

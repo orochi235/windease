@@ -6,18 +6,17 @@ import { fullEndFloor, resizeCeiling } from '../bounds.js';
 import type { StripConfig } from '../config.js';
 import { effectiveMaxAxis, effectiveMinAxis } from '../extent.js';
 import { placedOf } from '../placed.js';
-import {
-  freeOf,
-  leadShare,
-  mainSizes,
-  overlapSpacing,
-  paneStart,
-  resizesTrailing,
-} from '../row.js';
+import { leadShare, mainSizes, overlapSpacing, paneStart, resizesTrailing } from '../row.js';
 import { resizeTarget, stepOf } from '../step.js';
 import { admittedTarget, neighborResize } from './admission.js';
 import { pinRest, placementWrites, withNominalWrites } from './stored.js';
-import { overlapTarget, seamGrowth, shareOut, steppedTarget } from './travel.js';
+import {
+  extentForTravel,
+  overlapResizeTarget,
+  seamGrowth,
+  shareOut,
+  steppedTarget,
+} from './travel.js';
 
 type Dispatch = NonNullable<LayoutStrategy<void, string>['dispatchAffordance']>;
 type DispatchContext = Parameters<Dispatch>[0];
@@ -71,11 +70,10 @@ export function dispatchStrip({
       range: { lo, hi },
       proposalsAt,
     } = neighborResize(row, index);
-    const desired =
+    const target =
       cfg.overflowMode === 'overlap'
-        ? overlapTarget(cfg, sizes, index, usableMain, travel, base + (travel < 0 ? lo : hi), true)
-        : want;
-    const target = resizeTarget(desired, base, base + lo, base + hi, step);
+        ? overlapResizeTarget(cfg, sizes, index, usableMain, travel, base + lo, base + hi, true)
+        : resizeTarget(want, base, base + lo, base + hi, step);
     if ((target - base) * travel <= 0) return;
 
     const admitted = admittedTarget(row, base, target, proposalsAt);
@@ -122,9 +120,7 @@ export function dispatchStrip({
       : Math.min(base, effectiveMinAxis(item, axis));
   const cap = resizeCeiling(item, base, placedItems, sizes, axis, usableMain, cfg);
   if (cfg.overflowMode === 'overlap' && !trailing) {
-    const limit = travel < 0 ? floor : Math.max(base, cap);
-    const want = overlapTarget(cfg, sizes, index, usableMain, travel, limit);
-    const next = resizeTarget(want, base, floor, cap, step);
+    const next = overlapResizeTarget(cfg, sizes, index, usableMain, travel, floor, cap);
     if ((next - base) * travel <= 0) return;
     const writes = new Map([[item.id, next]]);
     pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
@@ -132,18 +128,27 @@ export function dispatchStrip({
   }
   const sizeFor = (grow: number): number => resizeTarget(base + grow, base, floor, cap, step);
   const share = leadShare(cfg, index, placedItems.length);
-  // `justify` re-spreads whatever free space the pane takes or gives back, so
-  // the pane must move further than the seam. A full row only opens free
-  // space when the others hold rather than fill what the pane gives up.
-  const opens = (size: number) =>
-    freeOf(
-      withNominalWrites(placedItems, new Map([[childId as string, size]]), cfg, axis, usableMain),
-      cfg,
-      axis,
-      usableMain,
-    ) > PACK_EPSILON;
-  const spreads = share > 0 && share < 1 && (roomy || (travel < 0 && opens(sizeFor(travel))));
-  const grow = spreads ? seamGrowth(travel, free, share) : travel;
+  const seamAt = (s: number[]) => paneStart(cfg, s, index, usableMain) + (s[index] ?? 0);
+  const nominal = (writes: ReadonlyMap<string, number>) =>
+    mainSizes(withNominalWrites(placedItems, writes, cfg, axis, usableMain), cfg, axis, usableMain);
+  const seamAfterShrink = (extent: number) =>
+    extent === base ? seamAt(sizes) : seamAt(nominal(new Map([[childId, extent]])));
+  // A centered or distributed row only opens slack after its fill panes hit
+  // their limits. Find where the seam lands across that change in slope.
+  const shrinking = sizeFor(travel);
+  const opensSlack =
+    share > 0 &&
+    share < 1 &&
+    !roomy &&
+    travel < 0 &&
+    seamAfterShrink(shrinking) > seamAt(sizes) + shrinking - base + PACK_EPSILON;
+  const spreads = share > 0 && share < 1 && (roomy || opensSlack);
+  const grow =
+    spreads && !roomy && travel < 0
+      ? extentForTravel(seamAfterShrink, base, travel, floor) - base
+      : spreads && roomy
+        ? seamGrowth(travel, free, share)
+        : travel;
   if (spreads)
     trace(
       'layout',
@@ -152,21 +157,19 @@ export function dispatchStrip({
   const proposalsAt = (next: number) => {
     // A pane stored under its floor (a minimized group) sits outside the range
     // above; clamping into it would move the seam against the pointer.
-    const writes = new Map<string, number>([[childId as string, next]]);
-    const landed = mainSizes(
-      withNominalWrites(placedItems, writes, cfg, axis, usableMain),
-      cfg,
-      axis,
-      usableMain,
-    );
-    const seamAt = (s: number[]) => paneStart(cfg, s, index, usableMain) + (s[index] ?? 0);
+    const writes = new Map<string, number>([[childId, next]]);
+    const landed = nominal(writes);
     if (roomy) {
       // Outside scroll mode, growth beyond the free space comes from other panes.
       const over = next - base - free;
       if (cfg.overflowMode !== 'scroll' && over > 1e-6) {
-        for (const [id, size] of shareOut(placedItems, sizes, index, over, axis)) {
-          writes.set(id, size);
-        }
+        const out = shareOut(placedItems, sizes, index, over, axis);
+        placedItems.forEach((pane, i) => {
+          const size = out.get(pane.id);
+          if (size !== undefined && Math.abs(size - sizes[i]!) > PACK_EPSILON) {
+            writes.set(pane.id, size);
+          }
+        });
       }
       pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
     } else if (

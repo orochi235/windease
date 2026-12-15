@@ -2,7 +2,7 @@ import type { LayoutItem } from '../../../layout-types.js';
 import type { StripConfig } from '../config.js';
 import { effectiveMaxAxis, effectiveMinAxis } from '../extent.js';
 import { paneStart } from '../row.js';
-import { stepOf } from '../step.js';
+import { resizeTarget, stepDown, stepOf, stepUp } from '../step.js';
 
 /**
  * New sizes for every pane but `index` that together give up `delta` — take it
@@ -69,18 +69,13 @@ export function overlapSeamAt(
   return paneStart(cfg, next, index, usableMain) + width;
 }
 
-/** Convert a seam's requested travel back into pane extent. */
-export function overlapTarget(
-  cfg: StripConfig,
-  sizes: number[],
-  index: number,
-  usableMain: number,
+/** Invert the seam's position for a requested travel, up to its reachable limit. */
+export function extentForTravel(
+  seam: (extent: number) => number,
+  base: number,
   travel: number,
   limit: number,
-  neighbor = false,
 ): number {
-  const base = sizes[index]!;
-  const seam = (width: number) => overlapSeamAt(cfg, sizes, index, usableMain, width, neighbor);
   const from = seam(base);
   const direction = Math.sign(travel);
   const need = Math.abs(travel);
@@ -90,8 +85,8 @@ export function overlapTarget(
   const reachable = reach(limit);
   if (reachable <= 1e-7) return base;
   if (reachable <= need) return limit;
-  // Gap floors bind at different widths, so invert the piecewise travel by
-  // bracketing it between the current extent and the reachable limit.
+  // Layout constraints can change as the pane resizes. Bracket the target
+  // between the current extent and the reachable limit.
   let near = base;
   let far = limit;
   for (let i = 0; i < 32; i++) {
@@ -102,6 +97,28 @@ export function overlapTarget(
     else far = middle;
   }
   return (near + far) / 2;
+}
+
+/** In overlap mode a width step can move the seam by a different distance. */
+export function overlapResizeTarget(
+  cfg: StripConfig,
+  sizes: number[],
+  index: number,
+  usableMain: number,
+  travel: number,
+  min: number,
+  max: number,
+  neighbor = false,
+): number {
+  const base = sizes[index]!;
+  const seam = (width: number) => overlapSeamAt(cfg, sizes, index, usableMain, width, neighbor);
+  const target = extentForTravel(seam, base, travel, travel < 0 ? min : Math.max(base, max));
+  const step = stepOf(cfg);
+  if (step === undefined) return resizeTarget(target, base, min, max, step);
+  const lower = resizeTarget(stepDown(target, step), base, min, max, step);
+  const upper = resizeTarget(stepUp(target, step), base, min, max, step);
+  const aim = seam(base) + travel;
+  return Math.abs(seam(lower) - aim) < Math.abs(seam(upper) - aim) ? lower : upper;
 }
 
 /** How much a pane grows for its trailing seam to travel `travel` while every
