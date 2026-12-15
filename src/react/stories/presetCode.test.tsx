@@ -120,6 +120,43 @@ describe('listings', () => {
     expect(presetJsx(preset, 9)).toContain("id={asNodeId('pane-8')} pinned={8}");
   });
 
+  it('uses a surviving resolved pin slot even when it differs from declaration order', () => {
+    const { data: _data, ...base } = STRIP[0]!;
+    const preset: Preset = {
+      ...base,
+      mechanics: {
+        id: 'root',
+        strategy: 'strip',
+        children: Array.from({ length: 10 }, (_, index) => ({
+          id: `pane-${index}`,
+          ...(index === 0 ? { placement: { pinned: 2 } } : {}),
+        })),
+      },
+    };
+    const jsx = presetJsx(preset);
+    expect(jsx).toContain("id={asNodeId('pane-0')} pinned={2}");
+    expect(jsx.indexOf("id={asNodeId('pane-2')}")).toBeLessThan(
+      jsx.indexOf("id={asNodeId('pane-0')}"),
+    );
+  });
+
+  it('keeps the selected tab when abbreviation would otherwise elide it', () => {
+    const { data: _data, ...base } = STRIP[0]!;
+    const preset: Preset = {
+      ...base,
+      mechanics: {
+        id: 'root',
+        strategy: 'stack',
+        config: { activeId: 'tab-8' },
+        children: Array.from({ length: 10 }, (_, index) => ({ id: `tab-${index}` })),
+      },
+    };
+    expect(presetJsx(preset)).toContain("id={asNodeId('tab-8')}");
+    expect(presetJsx(preset)).toContain("id={asNodeId('tab-9')}");
+    expect(presetJsx(preset, 1)).toContain("id={asNodeId('tab-8')}");
+    expect(presetJsx(preset, 1)).not.toContain("id={asNodeId('tab-9')}");
+  });
+
   it('prints an own prototype-named key as a computed property', () => {
     expect(presetLiteral({ nodes: { ['__proto__']: { title: 'Editor' } } })).toContain(
       "['__proto__']: { title: 'Editor' }",
@@ -251,6 +288,29 @@ describe('the Mechanics and Data tabs', () => {
     const mechanics = open(preset, 'Mechanics');
     expect(mechanics).toContain('cols: [10, 11, 12, 13, 14, 15, 16, 17, 18]');
     expect(mechanics).toContain("/* …1 more */ { id: 'pane-8' }");
+  });
+
+  it('abbreviates data children and keeps every track inside a retained child', () => {
+    const { data: _data, ...base } = GRID[0]!;
+    const preset: Preset = {
+      ...base,
+      mechanics: { id: 'root', strategy: 'strip' },
+      data: {
+        children: {
+          root: [
+            {
+              id: 'grid',
+              strategy: 'grid',
+              config: { tracks: { cols: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19] } },
+              children: Array.from({ length: 9 }, (_, index) => ({ id: `pane-${index}` })),
+            },
+          ],
+        },
+      },
+    };
+    const data = open(preset, 'Data');
+    expect(data).toContain('cols: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19]');
+    expect(data).toContain("/* …1 more */ { id: 'pane-8' }");
   });
 
   it('say so when a preset has no data', () => {
