@@ -7,6 +7,28 @@ export function advanceTransit(c: StoreCore, transit: TransitCap, event: Transit
   runStoreCallback(c, () => transit.send(event));
 }
 
+/** A destination can become invalid while release listeners run. */
+export function releaseForMove(
+  c: StoreCore,
+  transits: readonly TransitCap[],
+  validateDestination: () => void,
+): void {
+  const releasing: TransitCap[] = [];
+  try {
+    for (const transit of transits) {
+      if (transit.state !== 'idle') advanceTransit(c, transit, 'settle');
+      releasing.push(transit);
+      advanceTransit(c, transit, 'beginRelease');
+    }
+    validateDestination();
+  } catch (error) {
+    for (const transit of releasing) {
+      if (transit.state === 'releasing') advanceTransit(c, transit, 'settle');
+    }
+    throw error;
+  }
+}
+
 export function observeTransit(c: StoreCore, id: NodeId, transit: TransitCap): () => void {
   return observeTransitions(transit, (to, from, event) => {
     const live = c.nodes.get(id);

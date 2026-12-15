@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from './constructors.js';
-import { asNodeId, CycleError, LockedError, type NodeId, Store } from './index.js';
+import { ContainerHost } from './container-host/index.js';
+import {
+  asNodeId,
+  CycleError,
+  deserialize,
+  HistoryController,
+  LockedError,
+  type NodeId,
+  type SerializedStore,
+  Store,
+  serialize,
+} from './index.js';
+import { stackStrategy } from './layout/stack.js';
 import { recordEvents } from './test-utils/record-events.js';
 
 const id = (s: string) => asNodeId(s);
@@ -122,6 +134,169 @@ describe('Store — moveNodes', () => {
     expect(s.getParentTruth(child)?.id).toBe(id('src'));
     expect(order(s, id('src'))).toEqual(['a', 'b', 'c', 'd']);
     expect(s.getNodeTruth(child)?.membership?.transit.state).toBe('idle');
+  });
+
+  it.each(['single', 'batch'] as const)(
+    'settles a refused %s move when a release listener destroys its target',
+    (mode) => {
+      const s = seeded();
+      const source = id('src');
+      const target = id('dst');
+      const a = id('a');
+      const moving = mode === 'single' ? [a] : [a, id('b')];
+      const targetMachine = s.getNodeTruth(target)!.lifecycle;
+      s.getNodeTruth(a)!.membership!.transit.subscribe((to) => {
+        if (to === 'releasing') targetMachine.send('destroy');
+      });
+      const rec = recordEvents(s, 'node.moved');
+
+      const move = () => (mode === 'single' ? s.moveNode(a, target) : s.moveNodes(moving, target));
+      expect(move).toThrow('target dst is destroyed');
+
+      expect(targetMachine.state).toBe('destroyed');
+      expect(order(s, source)).toEqual(['a', 'b', 'c', 'd']);
+      expect(order(s, target)).toEqual(['x', 'y']);
+      for (const id of moving) {
+        expect(s.getParentTruth(id)?.id).toBe(source);
+        expect(s.getNodeTruth(id)?.membership?.transit.state).toBe('idle');
+      }
+      expect(rec.of('node.moved')).toEqual([]);
+      rec.stop();
+    },
+  );
+
+  it('keeps a move and a prune enabled by its listener in one history step', () => {
+    const s = seeded();
+    const source = id('src');
+    const destination = id('dst');
+    const moving = id('a');
+    for (const other of ['b', 'c', 'd']) s.unregisterNode(id(other));
+    const before = serialize(s);
+    const history = new HistoryController<SerializedStore>();
+    history.push(before);
+    s.events.on('transaction.begin', () => history.beginTransaction());
+    s.events.on('transaction.end', () => history.endTransaction(serialize(s)));
+    s.events.on('node.moved', () => history.push(serialize(s)));
+    s.events.on('node.unregistered', () => history.push(serialize(s)));
+    s.events.on('node.moved', ({ id }) => {
+      if (id === moving) s.setAutoPrune(source, true);
+    });
+
+    s.moveNode(moving, destination);
+
+    expect(s.getNodeTruth(source)).toBeUndefined();
+    expect(deserialize(history.undo()!).getParentTruth(moving)?.id).toBe(source);
+    expect(history.undo()).toBeUndefined();
+  });
+
+  it.each(['single', 'batch'] as const)(
+    'falls back from the visible source tab even when a %s arrival immediately hides',
+    (mode) => {
+      const s = seeded();
+      const source = id('src');
+      const destination = id('dst');
+      const a = id('a');
+      const b = id('b');
+      s.setStrategy(source, 'stack');
+      s.updateContainerConfig(source, { fallback: 'next' });
+      s.setPinned(b, 1);
+      s.events.on('node.moved', ({ id }) => {
+        if (id === a) s.hideNode(a);
+      });
+
+      if (mode === 'single') s.moveNode(a, destination);
+      else s.moveNodes([a], destination);
+
+      expect(order(s, source)).toEqual(['c', 'b', 'd']);
+      expect(s.getNodeTruth(a)?.lifecycle.state).toBe('hidden');
+      expect(s.getContainerView(source)?.config).toMatchObject({ activeId: b });
+    },
+  );
+
+  it.each(['single', 'batch'] as const)(
+    'retains a selection reasserted by a %s arrival listener',
+    (mode) => {
+      const s = seeded();
+      const destination = id('dst');
+      const arrival = id('a');
+      const selected = id('y');
+      s.setStrategy(destination, 'stack');
+      s.updateContainerConfig(destination, { show: 'dropped', activeId: selected });
+      s.events.on('node.moved', ({ id }) => {
+        if (id === arrival) s.setActiveChild(destination, selected);
+      });
+
+      if (mode === 'single') s.moveNode(arrival, destination);
+      else s.moveNodes([arrival], destination);
+
+      expect(s.getParentTruth(arrival)?.id).toBe(destination);
+      expect(s.getContainerView(destination)?.config).toMatchObject({ activeId: selected });
+    },
+  );
+
+  it.each(['inactive', 'active'] as const)(
+    'preserves the selected tab when replacing an %s stack slot through promotion',
+    (mode) => {
+      const s = seeded();
+      const stack = id('r');
+      const group = id('src');
+      const selected = mode === 'active' ? group : id('dst');
+      const remaining = id('a');
+      const to = id('outer');
+      s.registerNode(createNode({ id: to, container: { strategyId: 'strip', config: {} } }));
+      s.setStrategy(stack, 'stack');
+      s.updateContainerConfig(stack, { show: 'dropped', activeId: selected });
+      for (const moving of ['c', 'd']) s.unregisterNode(id(moving));
+      s.setAutoUnsplit(group, true);
+
+      s.moveNodes([id('b')], to);
+
+      expect(s.getNodeTruth(group)).toBeUndefined();
+      expect(s.getParentTruth(remaining)?.id).toBe(stack);
+      expect(order(s, stack)).toEqual([remaining, id('dst')]);
+      expect(s.getContainerView(stack)?.config).toMatchObject({
+        activeId: mode === 'active' ? remaining : selected,
+      });
+    },
+  );
+
+  it.each(['single', 'batch'] as const)(
+    'selects a fallback for a stack registered under an alias after a %s move',
+    (mode) => {
+      const s = seeded();
+      const source = id('src');
+      const destination = id('dst');
+      const a = id('a');
+      const b = id('b');
+      s.setStrategy(source, 'tabs');
+      s.updateContainerConfig(source, { fallback: 'next' });
+      const h = new ContainerHost(s, source, new Map([['tabs', stackStrategy as never]]));
+      h.setViewport({ w: 300, h: 200 });
+      expect([...h.layout().placements.keys()]).toEqual([a]);
+
+      if (mode === 'single') s.moveNode(a, destination);
+      else s.moveNodes([a], destination);
+
+      expect(s.getContainerView(source)?.config).toMatchObject({ activeId: b });
+      s.reorderInParent(id('c'), 0);
+      expect([...h.layout().placements.keys()]).toEqual([b]);
+      h.destroy();
+    },
+  );
+
+  it('keeps a stack selection while its container temporarily uses a strip', () => {
+    const s = seeded();
+    const destination = id('dst');
+    const selected = id('y');
+    s.setStrategy(destination, 'stack');
+    s.updateContainerConfig(destination, { show: 'dropped', activeId: selected });
+    s.setStrategy(destination, 'strip');
+
+    s.moveNode(id('a'), destination);
+    s.moveNodes([id('b')], destination);
+    s.setStrategy(destination, 'stack');
+
+    expect(s.getContainerView(destination)?.config).toMatchObject({ activeId: selected });
   });
 
   it.each(['single', 'batch'] as const)(

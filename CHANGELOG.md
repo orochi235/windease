@@ -290,6 +290,13 @@ section below.
 - Seam changes discard proposals when their strategy is replaced during
   transaction begin. Landing seeds state and assigns pages from the host's
   filtered residents. Detached hosts ignore late window raises.
+- Move history keeps listener-enabled pruning with the move, and moves
+  refuse a target destroyed by a release listener. Stack arrivals preserve
+  a listener's tab selection, and departures remember the visible source tab.
+  Aliased stacks apply fallback, and promoted survivors keep their old slot's
+  selection.
+- Superseded reorders retain newer placement, and pins are installed before
+  reorder listeners run.
 - Container hosts compare repeated measurements by value and ignore affordance
   dispatch after destruction. Unmounted React gestures become inactive.
 - Keyboard moves recheck hidden destinations and current permissions. Floating

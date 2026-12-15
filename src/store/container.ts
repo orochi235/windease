@@ -1,4 +1,5 @@
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
+import { usesStackStrategy } from '../focus/strategy-visibility.js';
 import { resolveLock } from '../lock.js';
 import type { LifecycleCap, NodeId } from '../node.js';
 import { isRecord, sameConfig } from '../same-config.js';
@@ -23,6 +24,7 @@ const pendingStrategyResets = new WeakMap<StoreCore, Map<NodeId, () => void>>();
 const containerInstallations = new WeakMap<LifecycleCap, object>();
 const strategyInstallations = new WeakMap<LifecycleCap, object>();
 const selections = new WeakMap<LifecycleCap, object>();
+const activeSelectionWrites = new WeakMap<LifecycleCap, object>();
 
 /** Check whether a planned strategy operation still belongs to its installation. */
 export function captureContainerStrategy(store: Store, id: NodeId): () => boolean {
@@ -102,6 +104,7 @@ function stageContainerConfig(
   }
   if (isRecord(patch) && 'activeId' in patch) {
     c.populating.delete(id);
+    activeSelectionWrites.set(node.lifecycle, {});
   }
   // Value equality, not reference: the merge branch always allocates, so a
   // host recomputing config from a ResizeObserver would otherwise emit and
@@ -140,6 +143,27 @@ export function markPopulating(c: StoreCore, id: NodeId): void {
   c.populating.add(id);
 }
 
+/** Whether observers left the arrival's stack installation and selection alone. */
+export function captureArrivalSelection(c: StoreCore, parentId: NodeId): () => boolean {
+  const parent = c.nodes.get(parentId);
+  if (!parent?.container) return () => false;
+  const { lifecycle } = parent;
+  const selection = activeSelectionWrites.get(lifecycle);
+  const installation = containerInstallations.get(lifecycle);
+  const strategy = strategyInstallations.get(lifecycle);
+  return () => {
+    const current = c.nodes.get(parentId);
+    return (
+      current?.lifecycle === lifecycle &&
+      lifecycle.state !== 'destroyed' &&
+      current.container !== undefined &&
+      containerInstallations.get(lifecycle) === installation &&
+      strategyInstallations.get(lifecycle) === strategy &&
+      activeSelectionWrites.get(lifecycle) === selection
+    );
+  };
+}
+
 /** Select the arriving child before exposing its new config to observers. */
 export function stageArrival(
   c: StoreCore,
@@ -155,8 +179,9 @@ export function stageArrival(
     child.lifecycle.state === 'destroyed'
   )
     return undefined;
-  const container = c.nodes.get(parentId)?.container;
-  const config = container && arrivalConfig(container, id, stacked);
+  const parent = c.nodes.get(parentId);
+  if (!parent?.container || !usesStackStrategy(c.store, parent)) return undefined;
+  const config = arrivalConfig(parent.container, id, stacked);
   if (!config) return undefined;
   if (how === 'registered' && c.populating.has(parentId)) {
     trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);

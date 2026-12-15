@@ -8,6 +8,8 @@ import {
 } from './errors.js';
 import { asNodeId, type NodeId } from './node.js';
 import { Store } from './store/index.js';
+import { FakeClock } from './test-utils/fake-clock.js';
+import { recordEvents } from './test-utils/record-events.js';
 
 const id = (s: string) => asNodeId(s);
 
@@ -65,21 +67,40 @@ describe('Store — setPinned', () => {
     expect(order(s, z)).toEqual(['p1', 'p0']);
   });
 
-  it('does not apply the old parent’s pin after a reorder observer moves the pane', () => {
+  it('keeps the destination pin slot when a reorder observer moves the newly pinned pane', () => {
     const { s, z } = strip(2);
     const pane = id('p1');
     const other = id('other');
     s.registerNode(createNode({ id: other, container: { strategyId: 'strip', config: {} } }));
+    const existing = id('existing');
+    s.registerNode(createNode({ id: existing, parentId: other }));
     s.events.on('node.reordered', ({ id }) => {
       if (id === pane) s.moveNode(pane, other);
     });
 
     s.setPinned(pane, 0);
 
-    expect(order(s, other)).toEqual([pane]);
+    expect(order(s, other)).toEqual([existing, pane]);
     expect(order(s, z)).toEqual(['p0']);
+    expect(s.getPinnedIndex(pane)).toBe(1);
+  });
+  it('reports the first pin with its reordered slot and keeps an observer’s unpin', () => {
+    const { s, z } = strip(2);
+    const pane = id('p1');
+    const observed = vi.fn();
+    s.events.on('node.reordered', ({ id }) => {
+      if (id !== pane) return;
+      observed(order(s, z), s.getPinnedIndex(pane));
+      s.unpin(pane);
+    });
+
+    s.setPinned(pane, 0);
+
+    expect(observed).toHaveBeenCalledExactlyOnceWith([pane, id('p0')], 0);
+    expect(order(s, z)).toEqual([pane, id('p0')]);
     expect(s.getPinnedIndex(pane)).toBeNull();
   });
+
   it('pins to the current index by default and does not move the node', () => {
     const { s, z } = strip(4);
     s.setPinned(id('p2'));
@@ -395,4 +416,26 @@ describe('Store — moveNode pinned displacement', () => {
     expect(order(s, id('dst'))).toEqual(['d0', 'm', 'd1']);
     expect(s.getPinnedIndex(id('d0'))).toBe(0);
   });
+});
+
+it('keeps a newer reorder’s placement when a pending observer supersedes the order', () => {
+  const store = new Store({ throttle: { notifyMs: 10 }, clock: new FakeClock() });
+  const parent = id('grid');
+  const pane = id('pane');
+  const sibling = id('sibling');
+  store.registerNode(createNode({ id: parent, container: { strategyId: 'grid', config: {} } }));
+  for (const child of [pane, sibling])
+    store.registerNode(createNode({ id: child, parentId: parent }));
+  store.flushNow();
+  const changes = recordEvents(store, 'node.reordered');
+  store.events.on('throttle.pending', ({ id }) => {
+    if (id === parent)
+      store.reorderInParent(pane, 0, { arrivalPlacement: { cell: { col: 2, row: 1 } } });
+  });
+
+  store.reorderInParent(pane, 1, { arrivalPlacement: { cell: { col: 1, row: 0 } } });
+
+  expect(store.getNodeTruth(parent)?.container?.childOrder).toEqual([pane, sibling]);
+  expect(store.getPlacement(pane)?.cell).toEqual({ col: 2, row: 1 });
+  expect(changes.of('node.reordered').map(({ id, toIndex }) => [id, toIndex])).toEqual([[pane, 0]]);
 });
