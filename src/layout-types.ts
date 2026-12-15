@@ -344,12 +344,12 @@ export interface LayoutPreview {
   /** Whether the child already belonged to this container before splicing. */
   reorder?: boolean;
   cursor: { x: number; y: number };
-  /** Present when the drop places the child in this cell (`drop.cell`). */
+  /** Cell targeted by a cell drop (`drop.cell`). Ignored when `split` is present. */
   cell?: LayoutCell;
   /**
    * Present when the drop splits `ontoId`'s slot instead of inserting a
-   * sibling. `insertIndex` means nothing then — the parent's child list keeps
-   * its length, because the group takes the slot `ontoId` already held.
+   * sibling. `insertIndex` and `cell` are ignored because the group takes
+   * the slot `ontoId` already held.
    *
    * `config` is the prospective group's strategy config, which the host cannot
    * derive; without it the halves are off by whatever `gap` and `padding` the
@@ -526,8 +526,12 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
    * the strategy ignoring a setting for no reason.
    */
   configConflicts?: readonly ConfigConflict[];
-  /** Seed state for a container that has none persisted yet. `options` is the
-   *  container's strategy config, so the seed can honor it. */
+  /**
+   * Seed an uninitialized container. Without this hook, the host passes
+   * `undefined` until state is persisted. Implement it when `TState` excludes
+   * `undefined`, or declare the strategy as `StatefulLayoutStrategy`.
+   * `options` is the container's strategy config.
+   */
   initialState?(items: LayoutItem[], options?: Record<string, unknown>): TState;
   /** Which children can receive focus in the current layout. Return
    *  undefined when visibility requires a layout run. This query is pure. */
@@ -535,10 +539,13 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     items: LayoutItem[];
     state: TState;
     options: Record<string, unknown>;
+    container?: Size;
   }): readonly TId[] | undefined;
   layout(input: {
     items: LayoutItem[];
     container: Size;
+    /** Persisted or seeded state. The host passes `undefined` before the first
+     * write if the strategy has no `initialState` hook. */
     state: TState;
     options: Record<string, unknown>;
     /**
@@ -677,6 +684,9 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
    */
   getDropPreview?(input: {
     items: LayoutItem[];
+    /** Hidden children in child order, with slots indexed against `items`
+     * before the candidate is inserted. Absent when none are hidden. */
+    hidden?: HiddenItem[];
     container: Size;
     options: Record<string, unknown>;
     insertId: TId;

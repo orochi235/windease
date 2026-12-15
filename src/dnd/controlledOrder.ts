@@ -34,7 +34,7 @@ export type ChildOrderCommit = (nextChildIds: NodeId[], change: ChildOrderChange
  */
 export function commitControlled(
   store: Store,
-  orderControls: ReadonlyMap<NodeId, ChildOrderCommit>,
+  orderControlFor: (parentId: NodeId) => ChildOrderCommit | undefined,
   movedId: NodeId,
   toParentId: NodeId,
   insertIndex: number | undefined,
@@ -42,8 +42,8 @@ export function commitControlled(
   const membership = store.getNodeTruth(movedId)?.membership;
   const fromParentId = membership?.parentId;
   if (fromParentId === undefined) return false;
-  const toCommit = orderControls.get(toParentId);
-  const fromCommit = fromParentId === toParentId ? undefined : orderControls.get(fromParentId);
+  const toCommit = orderControlFor(toParentId);
+  const fromCommit = fromParentId === toParentId ? undefined : orderControlFor(fromParentId);
   if (!toCommit && !fromCommit) return false;
 
   const change: ChildOrderChange = {

@@ -1,17 +1,12 @@
 import { checkStrategyConfig } from '../layout/config-check.js';
+import { projectContainerChildren } from '../layout-node-adapter.js';
 import type { Affordance, LayoutStrategy, PlacedRect, StickyInset } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { IDENTITY_VIEW } from '../view.js';
 import { collapseKey } from './inputs.js';
 import { affectsResizeLocked } from './placement.js';
-import {
-  type HostState,
-  incomingLayoutItem,
-  NO_SCROLL,
-  runStrategy,
-  visibleItems,
-} from './state.js';
+import { type HostState, incomingLayoutItem, NO_SCROLL, runStrategy } from './state.js';
 import type { ContainerLayout } from './types.js';
 
 const emptyLayout = (): ContainerLayout => ({
@@ -83,7 +78,12 @@ export function compute(s: HostState): ContainerLayout {
       ? (projected.insertItem ?? incomingLayoutItem(s, projected.insertId as NodeId))
       : undefined;
   const preview = projected && incoming ? { ...projected, insertItem: incoming } : projected;
-  const items = visibleItems(s);
+  const { items, hidden } = projectContainerChildren(
+    s.store,
+    s.parentId,
+    s.natural,
+    s.drag ?? undefined,
+  );
   const options = (container.config ?? {}) as Record<string, unknown>;
   const state =
     container.state === undefined ? strategy.initialState?.(items, options) : container.state;
@@ -93,6 +93,7 @@ export function compute(s: HostState): ContainerLayout {
     const insertIndex = preview.cell ? (from < 0 ? undefined : from) : preview.insertIndex;
     const fast = strategy.getDropPreview({
       items,
+      ...(hidden.length ? { hidden } : {}),
       container: viewport,
       options,
       insertId: preview.insertId,

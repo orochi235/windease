@@ -85,6 +85,11 @@ export class DragEngine {
     return this.dropTargets.get(id)?.acceptPolicy;
   }
 
+  /** The host callback currently responsible for committing the parent's order. */
+  orderControlFor(id: NodeId): ChildOrderCommit | undefined {
+    return this.orderControls.get(id);
+  }
+
   /**
    * Registrations for one id stack: the target the engine asks is the latest,
    * with each field it leaves out answered by the one before. So a host that

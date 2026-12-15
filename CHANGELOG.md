@@ -41,6 +41,8 @@ section below.
 
 - Sending focus or hide events directly to a registered node's machines now keeps the Store's focused pane and active tab in sync.
 
+- Directional keyboard moves ask controlled order owners to commit.
+- Fast drop previews receive the hidden child slots used by regular layout.
 - Keyboard navigation uses the layout's collapsed state. Full-sized empty
   panes stay reachable when a grid keeps their shared tracks open. Custom
   hosts can supply the optional `GeometrySource.isCollapsed` method.
