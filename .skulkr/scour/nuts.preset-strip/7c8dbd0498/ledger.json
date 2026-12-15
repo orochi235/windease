@@ -37,6 +37,28 @@
    "at": "2026-12-14T03:19:55.526Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.2655653,
+   "minutes": 1.3039166666666668,
+   "at": "2026-12-14T23:13:30.192Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2487354,
+   "minutes": 1.3735333333333333,
+   "at": "2026-12-14T23:14:52.756Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -143,15 +165,22 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4,
+    5
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4,
+     5
     ]
-   }
+   },
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ]
   },
   {
    "id": "D6",
@@ -201,20 +230,25 @@
    "where": "src/nuts/preset.ts:46 (withTemplate)",
    "severity": "medium",
    "scenario": "Set `item.lock: { move: true, resize: true }` on a strip and add a data child with `lock: { resize: false }` so it can resize. The merge drops `move: true` as well, allowing that pane to be dragged. The documented per-key override should preserve the template's move lock.",
-   "size": "line",
+   "size": "function",
    "cause": "lock objects are replaced wholesale during template merge",
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
     1,
-    2
+    2,
+    5
    ],
    "sources": {
     "codex": [
      1,
-     2
+     2,
+     5
     ]
-   }
+   },
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ]
   },
   {
    "id": "D9",
@@ -317,20 +351,25 @@
    "where": "src/nuts/preset.ts:315 (presetProperties)",
    "severity": "low",
    "scenario": "Give a pane the lock override `{ resize: false }` → the preset summary counts it as a locked node even though `createNode` resolves that record to no locked axes and the store lets the pane resize. An all-false lock record should produce the same summary as `lock: false`.",
-   "size": "line",
+   "size": "function",
    "cause": "summary tests for a lock record instead of effective locked axes",
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
     1,
-    2
+    2,
+    5
    ],
    "sources": {
     "codex": [
      1,
-     2
+     2,
+     5
     ]
-   }
+   },
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ]
   },
   {
    "id": "D14",
@@ -400,9 +439,212 @@
     "area": "nuts.strip-scenarios",
     "id": "D3"
    }
+  },
+  {
+   "id": "D17",
+   "claim": "An invalid initial focus makes the load throw after the supplied store has already been populated, leaving a partial preset behind",
+   "where": "src/nuts/preset.ts:265 (presetToStore)",
+   "severity": "medium",
+   "scenario": "A caller loads a strip preset into an existing store with `initialFocus: 'editor'` after turning the editor leaf into a stack while retaining its ID. Every preset node is registered and shown before `focusNode('editor')` throws because the stack has no focus capability. Correcting the preset and retrying against the same store then hits duplicate IDs. Validate that the focus target is a leaf in the incoming tree before mutating the store.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "focus target checked after registration and visibility mutations",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Applying a saved pin while loading can erase a grid child's saved cell placement",
+   "where": "src/nuts/preset.ts:259 (presetToStore)",
+   "severity": "medium",
+   "scenario": "A grid preset declares children A then B, with B carrying `{ pinned: 0, cell: { col: 2, row: 0 } }`. The preset tree retains both keys, but loading it calls `setPinned`, which reorders B and clears its cell. The live grid and flat scenario then auto-place B instead of restoring its declared cell. If B already starts at index 0, the same cell survives.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "restoring a saved slot through a reorder that clears grid placement",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Preset properties do not report the explicit cell placement that grid presets use",
+   "where": "src/nuts/preset.ts:302 (presetProperties)",
+   "severity": "low",
+   "scenario": "The Grafana grid preset supplies explicit `placement.cell` through the grid preset helpers. Those cells determine its layout, but the Properties panel omits them while listing other placement mechanics such as spans. Include explicit cells in the generated summary.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "line",
+   "cause": "placement summary keys omit cell",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "The Properties panel reports pins that the loaded preset does not actually have",
+   "where": "src/nuts/preset.ts:353 (presetProperties)",
+   "severity": "low",
+   "scenario": "The existing preset test with `allowsPinning: false` and a child with `pinned: true` loads the child unpinned. The same input still produces a `placement.pinned` row counting that child. An explicit `pinned: false` also satisfies the property count even though it requests no pin.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "raw key presence counted without resolving pin semantics",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "The PresetNode type lets leaf presets carry persisted container state that the loader silently discards",
+   "where": "src/nuts/preset.ts:27 (PresetNode)",
+   "severity": "low",
+   "scenario": "Removing the strategy from a child to turn it from a container into a panel while leaving its saved `state` passes the preset type. The Properties panel still advertises saved strategy state, while the loader silently skips it. The container-only fields `config`, `allowsPinning`, `autoPrune`, `autoUnsplit` and `item` can likewise be supplied to a leaf and have no effect.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "design",
+   "cause": "a single node shape allows container-only fields without a strategy",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Initial focus can name a pane outside the preset's own tree and the loader focuses it",
+   "where": "src/nuts/preset.ts:265 (presetToStore)",
+   "severity": "medium",
+   "scenario": "An existing store has a focusable pane \"editor\" and an imported preset keeps initialFocus: \"editor\" after removing its own editor → the import focuses the existing pane and can raise its ancestors. With a fresh store the same preset throws. The documented initial focus target should resolve to a leaf in the imported tree.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "focus target resolved against the destination store",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Initial focus can select a pane that the preset has already hidden",
+   "where": "src/nuts/preset.ts:265 (presetToStore)",
+   "severity": "medium",
+   "scenario": "Save a workspace with initialFocus set to its editor, then mark the editor or its containing group hidden → preset loading hides it and then focuses the unreachable editor. The load should refuse or skip that focus target so the store does not start with focus in a hidden subtree.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "initial focus ignores effective visibility",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "An implicit pin can take the slot a later sibling explicitly reserved, so that sibling ends up somewhere else",
+   "where": "src/nuts/preset.ts:259 (presetToStore)",
+   "severity": "medium",
+   "scenario": "Load a strip with children [toolbar, editor] where toolbar declares pinned: true and editor declares pinned: 0 → toolbar is pinned in slot 0 first, and setPinned routes the editor around it into slot 1. The numeric declaration should reserve its saved slot before the implicit pin claims the resulting position.",
+   "fix": [
+    "src/nuts/preset.test.ts"
+   ],
+   "size": "function",
+   "cause": "implicit pins applied before explicit slot reservations",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "nuts",
- "lines": 1244
+ "lines": 1244,
+ "reviewAt": "9b342b600d88b89989a6608362a3595d191050f1",
+ "fixMoves": [
+  {
+   "run": 26,
+   "after": 3,
+   "from": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "to": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D5",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "2bd5b2955de1a98cdd1927fddfdaec7942da8200",
+   "to": "9b342b600d88b89989a6608362a3595d191050f1",
+   "changed": true
+  }
+ ]
 }

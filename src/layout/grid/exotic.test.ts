@@ -264,6 +264,17 @@ describe.each(SCENARIOS)('$id + one more 1×1', (s) => {
   });
 });
 
+it.each([
+  ['launchpad-full', 35],
+  ['launchpad-overflow', 35],
+  ['launchpad-thirty', 30],
+] as const)('extracts the first %s page as an inner grid', (presetId, count) => {
+  const page = SCENARIOS.find(({ id }) => id === `${presetId}/lp-page`);
+  expect(page?.items).toHaveLength(count);
+  expect(page?.items[0]?.id).toBe('lp-app-1');
+  expect(page?.options).toMatchObject({ cols: 7, maxRows: 5 });
+});
+
 describe('iPhone dock: fixed icon cells spaced evenly', () => {
   const s = scenario('ios-dock', 'ios-dock');
   const rects = (sc: Scenario) => [...run(sc).placements.values()].sort((a, b) => a.x - b.x);

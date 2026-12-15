@@ -75,6 +75,71 @@ describe('grid cell capacity', () => {
   });
 });
 
+describe('grid cell drop policy', () => {
+  const container = { w: 400, h: 500 };
+
+  it('packs a displacing drop before earlier-column occupants of the same row', () => {
+    const options = { cols: 4, cell: { w: 100, h: 100 }, compact: 'up' };
+    const occupant = {
+      id: 'occupant',
+      placement: { cell: { col: 0, row: 0, priority: 3 }, span: { cols: 2, rows: 1 } },
+    };
+    const moved = {
+      id: 'moved',
+      placement: { cell: { col: 0, row: 1 }, span: { cols: 2, rows: 1 } },
+    };
+    const items = [occupant, moved];
+    const input = { items, container, options, point: { x: 150, y: 50 }, sourceId: 'moved' };
+    expect(gridStrategy.cellAt?.(input)).toBeUndefined();
+    const drop = { ...options, drop: { cell: 'displace' } };
+    expect(
+      gridStrategy.cellAt?.({ ...input, options: { ...drop, compact: undefined } }),
+    ).toBeUndefined();
+    const cell = gridStrategy.cellAt?.({ ...input, options: drop });
+    expect(cell).toEqual({ col: 1, row: 0, priority: 4 });
+    const preview = gridStrategy.getDropPreview?.({
+      items: [occupant],
+      container,
+      options: drop,
+      insertId: moved.id,
+      insertIndex: undefined,
+      insertItem: moved,
+      reorder: true,
+      cursor: input.point,
+      cell: cell!,
+    });
+    const committed = gridStrategy.layout({
+      items: [occupant, { ...moved, placement: { ...moved.placement, cell: cell! } }],
+      container,
+      options: drop,
+      state: undefined,
+    });
+    expect(committed.placements.get('moved')).toMatchObject({ x: 100, y: 0 });
+    expect(committed.placements.get('occupant')).toMatchObject({ x: 0, y: 100 });
+    expect(preview?.placements).toEqual(committed.placements);
+  });
+
+  it('refuses clipping a fixed footprint at either edge when requested', () => {
+    const options = { cols: 4, maxRows: 5, fill: false, cell: { w: 100, h: 100 } };
+    const source = { id: 'widget', placement: { span: { cols: 3, rows: 3 } } };
+    const input = { items: [], container, options, insertItem: source, sourceId: source.id };
+    const strict = { ...options, drop: { cell: true, fit: 'refuse' } };
+    for (const point of [
+      { x: 250, y: 0 },
+      { x: 0, y: 350 },
+    ]) {
+      expect(gridStrategy.cellAt?.({ ...input, point })).toBeDefined();
+      expect(gridStrategy.cellAt?.({ ...input, options: strict, point })).toBeUndefined();
+    }
+    expect(gridStrategy.cellAt?.({ ...input, options: strict, point: { x: 150, y: 250 } })).toEqual(
+      {
+        col: 1,
+        row: 2,
+      },
+    );
+  });
+});
+
 type Cell = { col: number; row: number };
 type Span = { cols?: number; rows?: number };
 

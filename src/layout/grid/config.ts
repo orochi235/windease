@@ -1,3 +1,5 @@
+import type { DropConfig } from '../../container-config.js';
+
 export interface GridConfig {
   cols?: number;
   rows?: number;
@@ -117,6 +119,7 @@ export interface GridConfig {
    * that was stated.
    */
   compact?: 'up';
+  drop?: DropConfig;
 }
 
 /**

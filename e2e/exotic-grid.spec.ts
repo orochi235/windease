@@ -123,6 +123,19 @@ test.describe('Android home screen (Pixel Launcher 4×5)', () => {
     await expect.poll(async () => centerOf(await boxOf(icon)).y).toBeCloseTo(lastRowY, 0);
   });
 
+  test('a widget stays in the picker when a drop would clip its last row', async ({ page }) => {
+    await pick(page, 'android-fragmented', 'app-1');
+    const first = await settledBox(node(page, 'app-1'));
+    const source = centerOf(await settledBox(node(page, 'widget-weather')));
+    const point = { x: first.x + first.w / 2, y: first.y + first.h / 2 + 3 * (first.h + 8) };
+    await page.mouse.move(source.x, source.y);
+    await page.mouse.down();
+    await page.mouse.move(point.x, point.y, { steps: 14 });
+    await expect(frame(page, 'page')).toHaveClass(/xg-frame--reject/);
+    await page.mouse.up();
+    await expect.poll(() => order(page, 'picker')).toContain('widget-weather');
+  });
+
   test('a placed Pixel widget can shrink by a row', async ({ page }) => {
     await pick(page, 'android-fragmented', 'clock-4x2');
     const clock = node(page, 'clock-4x2');
@@ -274,6 +287,17 @@ test.describe('Windows 10 Start tiles', () => {
       .toBeGreaterThan(before.w * 1.5);
   });
 
+  test('keeps a shared tile height when one group gains a row', async ({ page }) => {
+    await pick(page, 'win10-start-8', 'groove');
+    const size = (id: string) => boxOf(node(page, id)).then(({ h }) => h);
+    const before = await size('calc');
+    expect(await size('groove')).toBeCloseTo(before);
+    await dragOnto(page, 'groove', { frame: 'productivity' }, 'productivity', 'accept');
+    await expect.poll(() => order(page, 'productivity')).toContain('groove');
+    await expect.poll(() => size('calc')).toBeCloseTo(before);
+    await expect.poll(() => size('groove')).toBeCloseTo(before);
+  });
+
   test('a tile dragged into another group lands there', async ({ page }) => {
     await pick(page, 'win10-start-6', 'groove');
 
@@ -298,7 +322,46 @@ test.describe('Windows 8.1 Start screen (fixed rows)', () => {
   });
 });
 
+test('Windows Snap keeps its tall-left zone and readable title', async ({ page }) => {
+  await pick(page, 'win11-snap-left-tall', 'snap-left');
+  const title = node(page, 'snap-left').getByText('Edge');
+  await expect(title).toHaveCSS('color', 'rgb(27, 27, 27)');
+  const left = await settledBox(node(page, 'snap-left'));
+  const lowerRight = await settledBox(node(page, 'snap-br'));
+  await dragMouse(page, centerOf(await settledBox(title)), centerOf(lowerRight));
+  await expectStill(page, () => boxOf(node(page, 'snap-left')), left);
+  await expectStill(page, () => boxOf(node(page, 'snap-br')), lowerRight);
+  await expect(node(page, 'snap-tr')).toBeVisible();
+});
+
 test.describe('Grafana dashboard (24 columns)', () => {
+  test('a title drag targets an occupied column and displaces its panel', async ({ page }) => {
+    await pick(page, 'grafana-node-exporter', 'cpu-busy');
+    const title = node(page, 'cpu-busy').getByText('CPU Busy');
+    const from = centerOf(await settledBox(title));
+    const occupied = await settledBox(node(page, 'sys-load'));
+    const to = { x: occupied.x + 4, y: occupied.y + 4 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 14 });
+    await expect(frame(page, 'dashboard')).toHaveClass(/xg-frame--accept/);
+    await page.mouse.up();
+    await expect
+      .poll(async () => (await boxOf(node(page, 'cpu-busy'))).x)
+      .toBeCloseTo(occupied.x, 0);
+    await expect
+      .poll(async () => (await boxOf(node(page, 'sys-load'))).y)
+      .toBeGreaterThan(occupied.y);
+  });
+
+  test('shows a readable row title with the span annotation hidden', async ({ page }) => {
+    await pick(page, 'grafana-node-exporter', 'row-quick');
+    const row = node(page, 'row-quick');
+    const title = row.getByText('Quick CPU / Mem / Disk', { exact: true });
+    expect((await settledBox(title)).h).toBeGreaterThanOrEqual(14);
+    await expect(row.locator('.xg-tile__span')).toBeHidden();
+  });
+
   test('growing a panel a row pushes every panel under it down a row', async ({ page }) => {
     await pick(page, 'grafana-node-exporter', 'imported-w30');
     const cpu = await settledBox(node(page, 'cpu-basic'));

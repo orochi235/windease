@@ -60,7 +60,8 @@ const PAGE_PREFIX = 'page:';
 
 const isOwn = (affordanceId: string) => affordanceId.startsWith(PAGE_PREFIX);
 
-const innerOptions = (options: unknown) => {
+/** The configuration passed to the wrapped layout. @internal */
+export const innerOptions = (options: unknown) => {
   const inner = innerConfig(options, false);
   return (options as PageConfig | undefined)?.mode === 'flowed'
     ? { ...inner, overflowMode: 'unplaced' }
@@ -72,8 +73,8 @@ function barSize(cfg: PageConfig): number {
   return typeof bar === 'number' && Number.isFinite(bar) && bar > 0 ? bar : 0;
 }
 
-/** The area `inner` lays out in, and how far down it starts. */
-function areaOf(container: Size, cfg: PageConfig): { size: Size; dy: number } {
+/** The area `inner` lays out in, and how far down it starts. @internal */
+export function areaOf(container: Size, cfg: PageConfig): { size: Size; dy: number } {
   const bar = Math.min(barSize(cfg), container.h);
   return {
     size: { w: container.w, h: container.h - bar },

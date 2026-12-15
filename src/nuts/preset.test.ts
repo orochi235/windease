@@ -64,6 +64,53 @@ describe('presets', () => {
     expect(() => presetTree(loop)).toThrow(/duplicate node id dock/);
   });
 
+  it.each(['state', 'config', 'allowsPinning', 'autoPrune', 'autoUnsplit', 'item'])(
+    'rejects a leaf declaring container-only %s',
+    (field) => {
+      const preset = { ...PRESET, mechanics: { id: 'leaf', [field]: {} } };
+      expect(() => presetTree(preset)).toThrow(`leaf sets ${field} but is not a container`);
+    },
+  );
+
+  it.each(['missing', 'inner', 'c', 'hidden ancestor'])(
+    'validates the initial focus target %s before loading any nodes',
+    (target) => {
+      const store = new Store();
+      const existing = asNodeId('missing');
+      store.registerNode(createNode({ id: existing, focus: true }));
+      const preset =
+        target === 'hidden ancestor'
+          ? {
+              ...PRESET,
+              mechanics: { ...PRESET.mechanics, hidden: true },
+              data: { initialFocus: 'a' },
+            }
+          : { ...PRESET, data: { initialFocus: target } };
+      expect(() => presetToStore(preset, store)).toThrow(/initialFocus/);
+      expect([...store.nodesTruth.keys()]).toEqual([existing]);
+      expect(store.focusedId).toBeNull();
+    },
+  );
+
+  it('reserves a numeric pin before an implicit pin and preserves its grid cell', () => {
+    const store = presetToStore({
+      ...PRESET,
+      mechanics: {
+        id: 'grid',
+        strategy: 'grid',
+        children: [
+          { id: 'toolbar', placement: { pinned: true } },
+          { id: 'editor', placement: { pinned: 0, cell: { col: 2, row: 0 } } },
+        ],
+      },
+    });
+    const editor = asNodeId('editor');
+    expect(store.getContainerView(asNodeId('grid'))?.childOrder).toEqual(['editor', 'toolbar']);
+    expect(store.getPinnedIndex(editor)).toBe(0);
+    expect(store.getPinnedIndex(asNodeId('toolbar'))).toBe(1);
+    expect(store.getPlacement(editor).cell).toEqual({ col: 2, row: 0 });
+  });
+
   it('leaves a supplied store intact for colliding IDs or children under a leaf', () => {
     const store = new Store();
     const existing = asNodeId('already');
@@ -239,6 +286,24 @@ describe('presetProperties', () => {
     );
     expect(properties.map(({ label }) => label)).not.toContain('Locked');
   });
+  it('reports explicit cells and omits pins the loader will not apply', () => {
+    const input: Preset = {
+      ...PRESET,
+      mechanics: {
+        id: 'grid',
+        strategy: 'grid',
+        allowsPinning: false,
+        children: [
+          { id: 'a', placement: { pinned: true, cell: { col: 1, row: 0 } } },
+          { id: 'b', placement: { pinned: false } },
+        ],
+      },
+    };
+    const properties = presetProperties(input);
+    expect(properties).toContainEqual({ label: 'placement.cell', value: '1 node' });
+    expect(properties.some(({ label }) => label === 'placement.pinned')).toBe(false);
+  });
+
   it('reads the viewport, node counts, strategies with config, and features in use', () => {
     expect(presetProperties(PRESET)).toEqual([
       { label: 'Viewport', value: '300 × 200' },
