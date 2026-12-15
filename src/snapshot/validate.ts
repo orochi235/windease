@@ -14,8 +14,8 @@ import type { SerializedNode } from './types.js';
 export function validateSnapshot(
   nodes: SerializedNode[],
   rootIds: readonly string[],
-  opts: { strayRoots: boolean },
-): void {
+  opts: { strayRoots: boolean; focusedId: string | null },
+): readonly string[] {
   const byId = new Map<string, SerializedNode>();
   for (const sn of nodes) {
     if (byId.has(sn.id)) throw new DuplicateNodeError(asNodeId(sn.id));
@@ -115,7 +115,7 @@ export function validateSnapshot(
   let focusedSeen: string | null = null;
   for (const sn of nodes) {
     if (sn.focus?.state === 'focused') {
-      if (focusedSeen) {
+      if (focusedSeen !== null) {
         throw new InvariantViolationError(
           'multi-focus',
           `multiple focused nodes in snapshot: ${focusedSeen}, ${sn.id}`,
@@ -125,4 +125,12 @@ export function validateSnapshot(
       focusedSeen = sn.id;
     }
   }
+  if (focusedSeen !== opts.focusedId) {
+    throw new InvariantViolationError(
+      'conflicting-focus',
+      'snapshot focusedId disagrees with its node focus states',
+      { focusedId: opts.focusedId, focusedNode: focusedSeen },
+    );
+  }
+  return [...roots];
 }

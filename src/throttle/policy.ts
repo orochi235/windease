@@ -12,7 +12,7 @@ export type MachineName = 'lifecycle' | 'transit' | 'focus';
  * truth is updated immediately either way, and only the published view — what
  * `getNode` and the React hooks see — is delayed.
  *
- * Validated when the store is constructed; a bad field throws
+ * Copied and validated when the store is constructed. A bad field throws
  * `InvalidThrottlePolicyError` rather than degrading at runtime.
  */
 export interface ThrottlePolicy {

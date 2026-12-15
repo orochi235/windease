@@ -1,4 +1,3 @@
-import { InvariantViolationError } from '../errors.js';
 import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
@@ -33,7 +32,10 @@ export function deserialize(a: unknown, b?: unknown): Store | void {
 
 function hydrate(snap: SerializedStore, target?: Store): Store {
   const nodes = snap.nodes;
-  validateSnapshot(nodes, snap.rootIds, { strayRoots: true });
+  const roots = validateSnapshot(nodes, snap.rootIds, {
+    strayRoots: true,
+    focusedId: snap.focusedId,
+  });
   const byId = new Map<string, SerializedNode>();
   for (const sn of nodes) byId.set(sn.id, sn);
 
@@ -65,28 +67,11 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
     }
   };
 
-  for (const rid of snap.rootIds) visit(rid);
-  // Any nodes not reached via rootIds (e.g. unparented but not listed as
-  // roots) — register them as additional roots in stable order.
-  for (const sn of nodes) {
-    if (store.getNodeTruth(asNodeId(sn.id))) continue;
-    if (sn.membership) {
-      // Already-orphan branches were validated above; if we get here the
-      // node was unreachable from rootIds — that's a corrupt snapshot.
-      throw new InvariantViolationError(
-        'unreachable-node',
-        `node ${sn.id} not reachable from rootIds`,
-        { id: sn.id },
-      );
-    }
-    visit(sn.id);
-  }
+  for (const id of roots) visit(id);
 
-  if (snap.focusedId) {
-    const focused = store.getNodeTruth(asNodeId(snap.focusedId));
-    if (focused?.focus) {
-      store.restoreFocus(asNodeId(snap.focusedId));
-    }
+  if (snap.focusedId !== null) {
+    const id = asNodeId(snap.focusedId);
+    if (store.getNodeTruth(id)?.focus) store.restoreFocus(id);
   }
 
   // Hydration is a wholesale replacement, not an incremental change — the

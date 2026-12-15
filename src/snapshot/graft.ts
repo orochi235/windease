@@ -33,7 +33,7 @@ export interface GraftOptions extends MutateOptions {
  * @group Snapshots
  */
 export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: GraftOptions): NodeId {
-  const parsed = parseSnapshot(snap);
+  const parsed = parseSnapshot(snap, store.nodesTruth.keys());
   if (parsed.rootIds.length !== 1) {
     throw new InvariantViolationError(
       'graft-multi-root',
@@ -55,9 +55,15 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
   if (opts?.force !== true && store.isLocked(parentId, 'accept')) {
     throw new LockedError(parentId, 'accept', 'graft');
   }
-  // `at` is the only path that reorders, and the inner call sits inside the
-  // transaction — which does not roll back, so the axis has to be refused here.
-  if (opts?.force !== true && opts?.at !== undefined && store.isLocked(parentId, 'arrange')) {
+  const { pinned, ...placement } = parsed.rootPlacement ?? {};
+  const restoresPin = typeof pinned === 'number' || pinned === true;
+  // The transaction cannot roll back registration. Refuse an explicit
+  // slot or a pin the current destination would restore before attaching.
+  if (
+    opts?.force !== true &&
+    (opts?.at !== undefined || (restoresPin && parent.container.allowsPinning)) &&
+    store.isLocked(parentId, 'arrange')
+  ) {
     throw new LockedError(parentId, 'arrange', 'graft');
   }
   for (const sn of parsed.nodes) {
@@ -65,7 +71,10 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
       throw new DuplicateNodeError(asNodeId(sn.id));
     }
   }
-  validateSnapshot(parsed.nodes, parsed.rootIds, { strayRoots: false });
+  validateSnapshot(parsed.nodes, parsed.rootIds, {
+    strayRoots: false,
+    focusedId: parsed.focusedId,
+  });
 
   const byId = new Map(parsed.nodes.map((sn) => [sn.id, sn] as const));
 
@@ -73,7 +82,6 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
   // the graft target, so the same walk hydrate uses works unchanged.
   // The pin indexes the parent the subtree came from, so it is re-taken at the
   // landing slot, as a move does; registering with it would hold a stale slot.
-  const { pinned, ...placement } = parsed.rootPlacement ?? {};
   const rootEntry = byId.get(rootId) as SerializedNode;
   rootEntry.membership = { parentId, placement };
 
@@ -93,8 +101,14 @@ export function graft(store: Store, snap: unknown, parentId: NodeId, opts?: Graf
     };
     visit(rootId);
     if (opts?.at !== undefined) store[ORDER_GRAFT_ROOT](rootId, opts.at);
-    if ((typeof pinned === 'number' || pinned === true) && parent.container?.allowsPinning) {
-      store.setPinned(rootId, undefined, { force: true });
+    // Registration listeners can change the destination or move the arrival.
+    if (
+      restoresPin &&
+      store.getNodeTruth(rootId)?.membership?.parentId === parentId &&
+      store.getNodeTruth(parentId)?.container?.allowsPinning &&
+      (opts?.force === true || !store.isLocked(parentId, 'arrange'))
+    ) {
+      store.setPinned(rootId, undefined, opts?.force === true ? { force: true } : undefined);
     }
   }, 'graft');
 

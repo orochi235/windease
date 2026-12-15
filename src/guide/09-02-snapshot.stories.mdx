@@ -18,8 +18,8 @@ localStorage.setItem('layout', JSON.stringify(snap));
 const store = deserialize(JSON.parse(localStorage.getItem('layout')));
 ```
 
-JSON-safe throughout. `version` is checked on read and a mismatch throws rather
-than being migrated silently.
+Snapshot data is JSON-safe and independent of the live store. Versions 2
+through 4 migrate to version 5 on read. A missing or unsupported version throws.
 
 ## What is deliberately not in it
 

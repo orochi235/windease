@@ -22,9 +22,8 @@ const DEFAULT_CAPACITY = 100;
  * multi-step operation undoes as a unit.
  *
  * Snapshots are kept and returned by reference, never copied: a caller that
- * mutates one after pushing it rewrites that undo step. Treat serialized
- * snapshots as immutable. Container config and state and values nested in
- * metadata and hints can be shared with the store and other snapshots.
+ * mutates one after pushing it rewrites that undo step. Keep history entries
+ * immutable even when they were captured independently of the live store.
  */
 export class HistoryController<TSnapshot> {
   private stack: TSnapshot[] = [];

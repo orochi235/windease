@@ -13,12 +13,13 @@ export interface Clock {
 }
 
 /**
- * The default {@link Clock}, backed by `Date.now` and `setTimeout`. Pass a
+ * The default {@link Clock}, backed by the monotonic performance clock
+ * and `setTimeout`. Its timestamps use epoch milliseconds. Pass a
  * fake one in `StoreOptions.clock` to drive throttling deterministically in
  * tests.
  */
 export const systemClock: Clock = {
-  now: () => Date.now(),
+  now: () => Math.floor(performance.timeOrigin + performance.now()),
   setTimeout: (fn, ms) => setTimeout(fn, ms),
   clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
 };

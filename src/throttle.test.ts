@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { InvalidThrottlePolicyError } from './errors.js';
 import { createLifecycleMachine } from './machines/lifecycle.js';
 import type { Node, NodeId } from './node.js';
@@ -14,10 +14,15 @@ import {
 } from './throttle/index.js';
 
 describe('systemClock', () => {
-  it('reports a monotonic-ish now()', () => {
-    const a = systemClock.now();
-    expect(typeof a).toBe('number');
-    expect(systemClock.now()).toBeGreaterThanOrEqual(a);
+  it('keeps epoch time advancing when the wall clock moves backward', () => {
+    const wallClock = vi.spyOn(Date, 'now');
+    try {
+      const before = systemClock.now();
+      wallClock.mockReturnValue(before - 300_000);
+      expect(systemClock.now()).toBeGreaterThanOrEqual(before);
+    } finally {
+      wallClock.mockRestore();
+    }
   });
 
   it('schedules and cancels timers', async () => {
@@ -495,6 +500,50 @@ describe('Publisher — dwell', () => {
       h.clock.advance(50);
     }
     expect(h.pub.nodes.has(nid('a'))).toBe(true);
+  });
+
+  it('keeps the validated dwell and cap if the caller reuses its policy object', () => {
+    const policy = { notifyMs: 10, dwell: { lifecycle: 50 } };
+    const h = throttledHarness(policy);
+    policy.notifyMs = 500;
+    policy.dwell.lifecycle = 500;
+    h.truth.set(nid('a'), makeNode('a'));
+    h.pub.markDirty(nid('a'), { machine: 'lifecycle' });
+
+    h.clock.advance(49);
+    expect(h.pub.nodes.has(nid('a'))).toBe(false);
+    h.clock.advance(1);
+    expect(h.pub.nodes.has(nid('a'))).toBe(true);
+  });
+
+  it('schedules the dwell wake from the time subscribers finish', () => {
+    const a = nid('a');
+    const b = nid('b');
+    const truth = new Map([
+      [a, makeNode(a)],
+      [b, makeNode(b)],
+    ]);
+    const clock = new FakeClock();
+    let notified = false;
+    const pub = new Publisher({
+      truth,
+      policy: { notifyMs: 20, dwell: { lifecycle: 100 } },
+      clock,
+      readGlobals: () => ({ rootIds: [], focusedId: null }),
+      notify: () => {
+        if (notified) return;
+        notified = true;
+        clock.advance(50);
+      },
+    });
+    pub.markDirty(a, { machine: 'lifecycle' });
+    pub.markDirty(b);
+
+    clock.advance(99);
+    expect(pub.nodes.has(b)).toBe(true);
+    expect(pub.nodes.has(a)).toBe(false);
+    clock.advance(1);
+    expect(pub.nodes.has(a)).toBe(true);
   });
 });
 
@@ -1195,6 +1244,40 @@ describe('Publisher — throttle.published event', () => {
 });
 
 describe('Publisher — reset drains pending', () => {
+  it('omits a root removed by an earlier published listener in the same drain', () => {
+    const a = nid('a');
+    const b = nid('b');
+    const truth = new Map([
+      [a, makeNode(a)],
+      [b, makeNode(b)],
+    ]);
+    let roots = [a, b];
+    let notifiedRoots: readonly NodeId[] = [];
+    const pub: Publisher = new Publisher({
+      truth,
+      policy: { notifyMs: 20 },
+      clock: new FakeClock(),
+      readGlobals: () => ({ rootIds: roots, focusedId: null }),
+      notify: () => {
+        notifiedRoots = pub.rootIds;
+      },
+      onPublished: ({ id }) => {
+        if (id !== a) return;
+        truth.delete(b);
+        roots = [a];
+        pub.markDirty(b, { bypass: true });
+        pub.markGlobalsDirty();
+      },
+    });
+    pub.markDirty(a);
+    pub.markDirty(b);
+
+    pub.reset();
+
+    expect(pub.nodes.has(b)).toBe(false);
+    expect(notifiedRoots).toEqual([a]);
+  });
+
   it('emits a published event for every dropped entry', () => {
     const h = throttledHarness({ notifyMs: 32, dwell: { lifecycle: 150 } });
     h.truth.set(nid('a'), makeNode('a'));

@@ -177,13 +177,41 @@ describe('graft validation', () => {
     const before = s.getNode(asNodeId('z'))?.container?.childOrder.map(String);
     s.setLock(asNodeId('z'), { arrange: true });
 
-    // `at` is the only graft path that reorders, so it is the only one the
-    // axis governs — and the rejection has to be a pre-pass, since `transact`
-    // does not roll the registrations back.
+    // The rejection has to be a pre-pass because transact does not undo registrations.
     expect(() => graft(s, snap, asNodeId('z'), { at: 0 })).toThrow(LockedError);
     expect(s.getNodeTruth(asNodeId('a'))).toBeUndefined();
     expect(s.getNode(asNodeId('z'))?.container?.childOrder.map(String)).toEqual(before);
     expect(graft(s, snap, asNodeId('z'), { at: 0, force: true })).toBe('a');
+  });
+
+  it('checks the arrange lock before an appended graft would restore a pin', () => {
+    const store = buildTree();
+    const root = asNodeId('b');
+    const parent = asNodeId('z');
+    store.setPinned(root);
+    const snapshot = serialize(store, { root });
+    store.unregisterNode(root);
+    store.setLock(parent, { arrange: true });
+    const before = serialize(store);
+    expect(() => graft(store, snapshot, parent)).toThrow(LockedError);
+    expect(serialize(store)).toEqual(before);
+    expect(graft(store, snapshot, parent, { force: true })).toBe(root);
+    expect(store.getPinnedIndex(root)).toBe(1);
+  });
+
+  it('does not retake a graft’s pin when its destination stops allowing pins during registration', () => {
+    const store = buildTree();
+    const root = asNodeId('b');
+    const parent = asNodeId('z');
+    store.setPinned(root);
+    const snapshot = serialize(store, { root });
+    store.unregisterNode(root);
+    store.events.on('node.registered', ({ id }) => {
+      if (id === root) store.setAllowsPinning(parent, false);
+    });
+    expect(graft(store, snapshot, parent)).toBe(root);
+    expect(store.getNodeTruth(root)?.membership?.parentId).toBe(parent);
+    expect(store.getPinnedIndex(root)).toBeNull();
   });
 
   it('grafts a move-locked root into an explicit order index without losing its cell', () => {
@@ -474,6 +502,21 @@ describe('graft migrates legacy snapshots', () => {
     expect(s.isLocked(asNodeId('old'), 'move')).toBe(true);
     expect(s.getPlacement(asNodeId('old')).locked).toBeUndefined();
     expect(s.getPlacement(asNodeId('old')).size).toEqual({ w: 120 });
+  });
+
+  it('ignores legacy placement locks on a restored standalone root', () => {
+    const id = asNodeId('old');
+    const legacy = {
+      version: 3,
+      rootIds: [id],
+      focusedId: null,
+      rootPlacement: { locked: true, size: { w: 120 } },
+      nodes: [{ id, lifecycle: 'visible', lock: { hide: true } }],
+    };
+    const store = deserialize(legacy);
+    expect(store.getLock(id)).toEqual({ hide: true });
+    expect(store.getNodeTruth(id)?.membership).toBeUndefined();
+    expect(legacy.rootPlacement).toEqual({ locked: true, size: { w: 120 } });
   });
 });
 
