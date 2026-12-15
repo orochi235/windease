@@ -118,6 +118,44 @@ describe('DragEngine — tear: float', () => {
     expect(stackLayout).toHaveBeenCalledTimes(2);
   });
 
+  it('uses the same measured destination children to seed and place a torn tab', () => {
+    const existing = id('existing');
+    const source = id('a');
+    const { s, e } = setup({
+      root: 'custom',
+      naturalSizeOf: (parent, child) =>
+        parent === ROOT && child === existing ? { w: 49, h: 23 } : undefined,
+      floatStrategy: {
+        name: 'custom',
+        initialState: (items) => items.find((item) => item.id === existing)?.natural?.w,
+        layout: () => ({ placements: new Map(), affordances: [] }),
+        float: {
+          keys: ['measured'],
+          place: ({ state, items }) => ({
+            placement: {
+              measured: [state, items?.find((item) => item.id === existing)?.natural?.w],
+            },
+          }),
+        },
+      },
+    });
+    s.registerNode(
+      createNode({
+        id: existing,
+        kind: 'panel',
+        parentId: ROOT,
+        hints: { sizing: { w: 'content' } },
+      }),
+    );
+    s.showNode(existing);
+    expect(e.tryBegin(source)).toBe(true);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getParentTruth(source)?.id).toBe(ROOT);
+    expect(s.getPlacement(source).measured).toEqual([49, 49]);
+  });
+
   it('uses the current collapse extent to measure the body of an empty torn tab', () => {
     const source = id('a');
     let extent = 42;
