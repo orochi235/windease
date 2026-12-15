@@ -13,6 +13,7 @@ import {
 } from '../index.js';
 import { Container, type DropIntentContext } from './Container.js';
 import { DragProvider, useDragController } from './dnd/DragProvider.js';
+import type { Chrome } from './NodeRenderer.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
@@ -47,6 +48,7 @@ function CaptureController({ into }: { into: (c: DragController) => void }) {
 
 interface TreeProps {
   store: Store;
+  chrome?: Chrome;
   capture: (c: DragController) => void;
   splitOnDrop?: boolean;
   stackOnDrop?: boolean;
@@ -54,7 +56,15 @@ interface TreeProps {
   dropIntent?: (ctx: DropIntentContext) => DropIntent | undefined;
 }
 
-function tree({ store, capture, splitOnDrop, stackOnDrop, splitPreview, dropIntent }: TreeProps) {
+function tree({
+  store,
+  chrome = () => null,
+  capture,
+  splitOnDrop,
+  stackOnDrop,
+  splitPreview,
+  dropIntent,
+}: TreeProps) {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
@@ -62,7 +72,7 @@ function tree({ store, capture, splitOnDrop, stackOnDrop, splitPreview, dropInte
           <CaptureController into={capture} />
           <Container
             parentId={Z}
-            chrome={() => null}
+            chrome={chrome}
             viewport={{ w: 200, h: 100 }}
             {...(splitOnDrop !== undefined ? { splitOnDrop } : {})}
             {...(stackOnDrop !== undefined ? { stackOnDrop } : {})}
@@ -434,6 +444,38 @@ describe('<Container> drop intent', () => {
     expect(last.rects.map((r) => r.id)).toEqual(['b']);
     // The built-in would have said `split` here; the prop's answer wins.
     expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+  });
+
+  it('keeps a child without matching chrome out of preview hit rectangles', async () => {
+    const store = makeStore();
+    const unrendered = asNodeId('empty');
+    store.registerNode(createNode({ id: unrendered, kind: 'missing-chrome', parentId: Z }));
+    store.showNode(unrendered);
+    let controller!: DragController;
+    const seen: string[][] = [];
+    const { container } = render(
+      tree({
+        store,
+        chrome: { panel: ({ node }) => <div>{node.id}</div> },
+        stackOnDrop: true,
+        capture: (c) => (controller = c),
+        dropIntent: ({ rects }) => {
+          seen.push(rects.map(({ id }) => id));
+          return { kind: 'insert', index: 2 };
+        },
+      }),
+    );
+    expect(container.querySelector('[data-node="empty"]')).toBeNull();
+    await act(async () => hover(controller, container, { x: 150, y: 25 }));
+    await waitFor(() => expect(container.querySelector('[data-preview="true"]')).not.toBeNull());
+    await act(async () => {
+      controller.updateHoverByPoint(155, 25);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.at(-1)).toEqual(['b']);
+    act(() => controller.cancel());
   });
 
   it("converts a seam among a dropIntent's rects to one among visible children", async () => {

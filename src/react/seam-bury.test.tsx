@@ -310,6 +310,46 @@ describe('seam bury — abandoning the gesture', () => {
     expect(widthOf(store, 'a')).toBe(260);
   });
 
+  it('resizes and arms from window pointer moves when the handle cannot capture', () => {
+    const store = seed();
+    const { seam, container } = mount(store);
+    Object.defineProperty(seam, 'setPointerCapture', {
+      value: () => {
+        throw new Error('capture unavailable');
+      },
+    });
+    const outside = container.querySelector<HTMLElement>('[data-node="b"]')!;
+    down(seam);
+
+    fireEvent.pointerMove(outside, { pointerId: 2, clientX: 160, clientY: 0 });
+    expect(widthOf(store, 'a')).toBe(200);
+    fireEvent.pointerMove(outside, { pointerId: 1, clientX: 60, clientY: 0 });
+    expect(widthOf(store, 'a')).toBe(260);
+    fireEvent.pointerMove(outside, { pointerId: 1, clientX: 160, clientY: 0 });
+    expect(armedPane(container)).toBe('b');
+    fireEvent.pointerCancel(outside, { pointerId: 1, clientX: 160, clientY: 0 });
+    fireEvent.pointerMove(outside, { pointerId: 1, clientX: 175, clientY: 0 });
+    expect(widthOf(store, 'a')).toBe(320);
+    expect(armedPane(container)).toBeNull();
+  });
+
+  it('ends a held seam when its neighbor is replaced', () => {
+    const store = seed();
+    const { seam, container } = mount(store);
+    down(seam);
+    move(seam, 20);
+    expect(widthOf(store, 'a')).toBe(220);
+
+    act(() => store.hideNode(asNodeId('b')));
+    const liveSeam = container.querySelector('[data-affordance-hit="resize-x-a"]') as HTMLElement;
+    expect(liveSeam).toBe(seam);
+    move(liveSeam, 40, 20);
+    up(liveSeam, 60);
+
+    expect(widthOf(store, 'a')).toBe(220);
+    expect(widthOf(store, 'c')).toBe(200);
+  });
+
   it('rechecks a newly locked armed victim at release', () => {
     const store = seed();
     const { container, seam } = mount(store);
@@ -434,6 +474,38 @@ describe('seam bury — from the keyboard', () => {
     expect(store.getNode(asNodeId('b'))).toBeUndefined();
     expect(store.getNode(asNodeId('a'))).toBeDefined();
     expect(store.getNode(asNodeId('c'))).toBeDefined();
+  });
+
+  it('disarms when a lower floor gives the armed gutter room to move', () => {
+    const { container, seam } = mount(store);
+    seam.focus();
+    press(seam, 'ArrowRight', KEYS_TO_ARM);
+    expect(armedPane(container)).toBe('b');
+
+    act(() => store.setHints(asNodeId('b'), { minSize: { w: 40, h: 0 } }));
+    expect(seam.ownerDocument.activeElement).toBe(seam);
+    expect(armedPane(container)).toBeNull();
+    press(seam, 'Enter');
+
+    expect(store.getNodeTruth(asNodeId('b'))).toBeDefined();
+  });
+
+  it('rechecks the floor before committing the last pointer sample', () => {
+    const { container, seam } = mount(store);
+    window.addEventListener(
+      'pointerup',
+      () => {
+        store.setHints(asNodeId('b'), { minSize: { w: 40, h: 0 } });
+      },
+      { capture: true, once: true },
+    );
+    down(seam);
+    const at = move(seam, TO_CLAMP + 30);
+    expect(armedPane(container)).toBe('b');
+    up(seam, at);
+
+    expect(store.getNodeTruth(asNodeId('b'))).toBeDefined();
+    expect(armedPane(container)).toBeNull();
   });
 
   it('Enter while not armed does nothing and leaves the key to the host', () => {

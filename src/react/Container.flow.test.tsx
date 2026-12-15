@@ -9,7 +9,7 @@ import {
   Store,
   stripStrategy,
 } from '../index.js';
-import { Container } from './Container.js';
+import { Container, type ContainerProps } from './Container.js';
 import { DragProvider, useDragController } from './dnd/DragProvider.js';
 import { GeometryProvider } from './focus/useGeometrySource.js';
 import type { Chrome } from './NodeRenderer.js';
@@ -42,13 +42,22 @@ function makeStore(hints?: NodeHints, reorder = false): Store {
   return s;
 }
 
-function tree(store: Store, chrome: Chrome = () => null) {
+function tree(
+  store: Store,
+  chrome: Chrome = () => null,
+  overlay?: Extract<ContainerProps, { parentId: typeof Z }>['overlay'],
+) {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
         <GeometryProvider>
           <DragProvider>
-            <Container parentId={Z} chrome={chrome} viewport={{ w: 200, h: 100 }} />
+            <Container
+              parentId={Z}
+              chrome={chrome}
+              viewport={{ w: 200, h: 100 }}
+              overlay={overlay}
+            />
           </DragProvider>
         </GeometryProvider>
       </StrategyRegistryProvider>
@@ -207,6 +216,48 @@ describe('<Container> — flow mode', () => {
     await act(async () => store.setHints(Z, { render: 'flow' }));
     expect(getByRole('textbox', { name: 'a' })).toBe(input);
     expect(input.ownerDocument.activeElement).toBe(input);
+  });
+
+  it('keeps the same overlay editor when the Container switches layout modes', async () => {
+    const store = makeStore({ render: 'flow' });
+    function Editor() {
+      const [label, setLabel] = useState('');
+      return (
+        <input
+          aria-label="Overlay label"
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+        />
+      );
+    }
+    const { getByRole } = render(tree(store, undefined, () => <Editor />));
+    const input = getByRole('textbox', { name: 'Overlay label' }) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'draft' } });
+    input.focus();
+
+    await act(async () => store.setHints(Z, { render: undefined }));
+    expect(getByRole('textbox', { name: 'Overlay label' })).toBe(input);
+    expect(input.value).toBe('draft');
+    expect(input.ownerDocument.activeElement).toBe(input);
+    await act(async () => store.setHints(Z, { render: 'flow' }));
+    expect(getByRole('textbox', { name: 'Overlay label' })).toBe(input);
+  });
+
+  it('inserts cross-parent arrivals in the requested flow slots with raise enabled', async () => {
+    const store = makeStore({ render: 'flow' });
+    store.updateContainerConfig(Z, { raise: 'click' });
+    const peer = asNodeId('peer');
+    store.registerNode(createNode({ id: peer, container: { strategyId: 'strip', config: {} } }));
+    const entering = ['c', 'd'].map(asNodeId);
+    for (const id of entering) {
+      store.registerNode(createNode({ id, kind: 'panel', parentId: peer }));
+      store.showNode(id);
+    }
+    const { container } = render(tree(store));
+    expect(panes(container)).toEqual(['a', 'b']);
+    await act(async () => store.moveNodes(entering, Z, 1));
+    expect(store.getNodeTruth(Z)?.container?.childOrder).toEqual(['a', 'c', 'd', 'b']);
+    expect(panes(container)).toEqual(['a', 'c', 'd', 'b']);
   });
 
   it('preserves a pane editor when its parent supplies a fresh inline chrome callback', () => {

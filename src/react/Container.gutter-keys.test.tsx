@@ -120,11 +120,16 @@ describe('gutter keyboard resize', () => {
     expect(sizeH(store, 'a')).toBe(20);
   });
 
-  it('keeps the ARIA but drops the tab stop when asked', () => {
-    const { container } = render(tree(makeStore(), { affordanceTabStops: false }));
+  it('keeps programmatic focus and resizing with sequential tab stops disabled', () => {
+    const store = makeStore();
+    const { container } = render(tree(store, { affordanceTabStops: false }));
     const g = gutter(container);
     expect(g.getAttribute('aria-orientation')).toBe('horizontal');
-    expect(g.getAttribute('tabindex')).toBeNull();
+    expect(g.tabIndex).toBe(-1);
+    g.focus();
+    expect(g.ownerDocument.activeElement).toBe(g);
+    fireEvent.keyDown(g, { key: 'ArrowDown' });
+    expect(sizeH(store, 'a')).toBe(108);
   });
 
   it('renders no separator for a resize-locked pane', () => {

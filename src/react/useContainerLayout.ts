@@ -11,7 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { layoutBeforePreview, permitsLiveReveal } from '../container-host/host.js';
+import { layoutBeforePreview, permitsLiveBury, permitsLiveReveal } from '../container-host/host.js';
 import type {
   Affordance,
   FitMode,
@@ -198,6 +198,7 @@ export function useDropContainerLayout(
 ): {
   layout: ContainerLayout;
   readBaseLayout: () => HostLayout | undefined;
+  permitsBury: (affordance: Affordance, victim: NodeId) => boolean;
   permitsReveal: (affordance: Affordance) => boolean;
 } {
   const store = useStore();
@@ -349,6 +350,11 @@ export function useDropContainerLayout(
     [host],
   );
   const readBaseLayout = useCallback(() => host?.[layoutBeforePreview](), [host]);
+  const permitsBury = useCallback(
+    (affordance: Affordance, victim: NodeId) =>
+      host?.[permitsLiveBury](affordance, victim) ?? false,
+    [host],
+  );
   const permitsReveal = useCallback(
     (affordance: Affordance) => host?.[permitsLiveReveal](affordance) ?? false,
     [host],
@@ -367,6 +373,7 @@ export function useDropContainerLayout(
       cellAt,
     },
     readBaseLayout,
+    permitsBury,
     permitsReveal,
   };
 }

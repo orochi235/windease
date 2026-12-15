@@ -32,7 +32,13 @@ import {
 } from './inputs.js';
 import { registerPlacementControl, writePlacement } from './placement.js';
 import { createHostState, type HostState, invalidate } from './state.js';
-import { cellAt, command, dispatchAffordance, hasLiveReveal } from './strategy-calls.js';
+import {
+  cellAt,
+  command,
+  dispatchAffordance,
+  hasLiveBury,
+  hasLiveReveal,
+} from './strategy-calls.js';
 import type { ContainerLayout, PlacementCommit } from './types.js';
 import { wire } from './wire.js';
 
@@ -40,6 +46,7 @@ import { wire } from './wire.js';
 export const layoutBeforePreview = Symbol('layoutBeforePreview');
 /** Internal guard for committing a reveal against live layout inputs. */
 export const permitsLiveReveal = Symbol('permitsLiveReveal');
+export const permitsLiveBury = Symbol('permitsLiveBury');
 
 /**
  * Owns one container's layout: viewport measurement, strategy resolution, the
@@ -221,6 +228,10 @@ export class ContainerHost {
 
   [layoutBeforePreview](): ContainerLayout {
     return this.#s.preview ? compute({ ...this.#s, preview: null }) : this.layout();
+  }
+
+  [permitsLiveBury](affordance: Affordance, victim: NodeId): boolean {
+    return hasLiveBury(this.#s, affordance, victim);
   }
 
   [permitsLiveReveal](affordance: Affordance): boolean {

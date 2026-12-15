@@ -1,7 +1,9 @@
 import {
   type CSSProperties,
+  Fragment,
   type ReactNode,
   type RefObject,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -414,7 +416,7 @@ function StoreContainer({
   // otherwise the container lays out what the store says.
   const dropPreview = useDropPreview(parentId, splitPreview);
 
-  const { layout, readBaseLayout, permitsReveal } = useDropContainerLayout(
+  const { layout, readBaseLayout, permitsBury, permitsReveal } = useDropContainerLayout(
     parentId,
     scrollRef ?? ref,
     viewport,
@@ -435,6 +437,16 @@ function StoreContainer({
     return placed;
   }, [chromeChildren, layout.placements]);
   usePublishGeometry(parentId, ref, { ...layout, placements: renderedPlacements }, scrollRef);
+  const readRenderedBaseLayout = useCallback(() => {
+    const base = readBaseLayout();
+    if (!base) return undefined;
+    const placements = new Map<NodeId, PlacedRect>();
+    for (const child of chromeChildren) {
+      const rect = base.placements.get(child.id);
+      if (rect) placements.set(child.id, rect);
+    }
+    return { ...base, placements };
+  }, [chromeChildren, readBaseLayout]);
 
   const isFlow = layout.mode === 'flow';
   const parentLayout = useLayoutContext();
@@ -468,7 +480,7 @@ function StoreContainer({
   const dropCfg = readDropConfig(containerCfg);
   const reorderSource = useReorderSources(parentId);
   useDropIntentTarget(parentId, ref, {
-    readBaseLayout,
+    readBaseLayout: readRenderedBaseLayout,
     enabled: active,
     ...(containerCfg.axis ? { axis: containerCfg.axis } : {}),
     ...(parent?.container?.strategyId ? { strategyId: parent.container.strategyId } : {}),
@@ -593,12 +605,15 @@ function StoreContainer({
 
   if (!active) return box(null);
 
-  const renderedOverlay =
-    typeof overlay === 'function' ? (
-      <OverlaySlot render={overlay} context={{ ...layout, draggingAffordanceId }} />
-    ) : (
-      overlay
-    );
+  const renderedOverlay = (
+    <Fragment key="__container-overlay">
+      {typeof overlay === 'function' ? (
+        <OverlaySlot render={overlay} context={{ ...layout, draggingAffordanceId }} />
+      ) : (
+        overlay
+      )}
+    </Fragment>
+  );
   const visible = chromeChildren.filter((child) => child.lifecycle.state === 'visible');
   const ids = visible.map((child) => child.id);
   const live = new Set(ids);
@@ -611,10 +626,29 @@ function StoreContainer({
   if (raises) {
     const slotIds = isFlow ? chromeChildren.map(({ id }) => id) : ids;
     const held = isFlow ? new Set(slotIds) : live;
-    const retained = [...seen.keys()].filter((id) => held.has(id) || id === previewSourceId);
+    const retained = [...seen.keys()].filter(
+      (id) => held.has(id) || (!isFlow && id === previewSourceId),
+    );
+    if (isFlow && retained.length !== slotIds.length) {
+      // New panes take their inserted slot while established panes keep
+      // their layout order independently of paint depth.
+      let following: NodeId | undefined;
+      for (let i = slotIds.length - 1; i >= 0; i--) {
+        const id = slotIds[i]!;
+        if (!seen.has(id)) {
+          retained.splice(
+            following === undefined ? retained.length : retained.indexOf(following),
+            0,
+            id,
+          );
+        }
+        following = id;
+      }
+    } else if (!isFlow) {
+      for (const id of slotIds) if (!seen.has(id)) retained.push(id);
+    }
     seen.clear();
     for (const id of retained) seen.set(id, seen.size);
-    for (const id of slotIds) if (!seen.has(id)) seen.set(id, seen.size);
     if (previewSourceId && !seen.has(previewSourceId)) seen.set(previewSourceId, seen.size);
     ids.sort((a, b) => (seen.get(a) ?? 0) - (seen.get(b) ?? 0));
   } else {
@@ -753,6 +787,7 @@ function StoreContainer({
         dispatch={layout.dispatchAffordance}
         store={store}
         parentId={parentId}
+        permitsBury={permitsBury}
         permitsReveal={permitsReveal}
         hitPad={affordanceHitPad}
         keyStep={affordanceKeyStep}
