@@ -111,7 +111,9 @@ describe('focus successor', () => {
       new Map([['swell-stack', warp(stackStrategy, [swell({})]) as never]]),
     );
     host.setViewport({ w: 300, h: 120 });
-    s.registerNode(createNode({ id: incoming }));
+    const source = id('source');
+    s.registerNode(createNode({ id: source, container: { strategyId: 'strip' } }));
+    s.registerNode(createNode({ id: incoming, parentId: source }));
     s.showNode(incoming);
 
     s.moveNode(incoming, root);
