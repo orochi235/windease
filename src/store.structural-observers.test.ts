@@ -1243,7 +1243,9 @@ describe('Store structural observers', () => {
       store.getNode(second.id)?.membership?.placement.pinned,
     ]);
     const unsubscribe = store.subscribe(snapshot);
-    const stop = store.events.on('throttle.pending', () => store.flushNow());
+    const stop = store.events.on('throttle.pending', ({ id }) => {
+      if (id === root.id) store.flushNow();
+    });
 
     store.setAllowsPinning(root.id, false);
     stop();

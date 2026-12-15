@@ -22,6 +22,7 @@ import {
 import { adoptFocus, observeFocus, withFocusNotifications } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
 import { clampPins, coalesceParent, fallback, markPopulating, showArrival } from './move/settle.js';
+import { observeTransit } from './move/transit.js';
 import {
   type BindingRehomeOptions,
   DEFER_PARENT_COALESCENCE,
@@ -111,9 +112,12 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
     scheduleNotify(c);
   });
   const offFocus = focus && observeFocus(c, id, focus);
+  const transit = node.membership?.transit;
+  const offTransit = transit && observeTransit(c, id, transit);
   c.lifecycleSubscriptions.set(id, () => {
     offLifecycle();
     offFocus?.();
+    offTransit?.();
   });
   const reportPending = c.publisher.stageRegistration(id, node.membership?.parentId);
   const announceRegistration = () => {

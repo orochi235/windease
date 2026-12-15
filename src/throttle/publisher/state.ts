@@ -74,6 +74,7 @@ export interface PublisherState {
   readonly notify: () => void;
   readonly onPending: PublisherDeps['onPending'];
   readonly onPublished: PublisherDeps['onPublished'];
+  readonly batchEpisodeEvents: (enqueue: () => void) => void;
 
   readonly publishedNodes: Map<NodeId, Node> | null;
   publishedRootIds: readonly NodeId[];
@@ -106,6 +107,29 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     (v): v is number => typeof v === 'number',
   );
   const largestDwell = dwells.length > 0 ? Math.max(...dwells) : 0;
+  const episodeEvents: (() => void)[] = [];
+  let deliveringEpisodes = false;
+  const batchEpisodeEvents = (enqueue: () => void): void => {
+    if (deliveringEpisodes) {
+      enqueue();
+      return;
+    }
+    deliveringEpisodes = true;
+    try {
+      enqueue();
+      // A listener may flush or dirty another record. Each edge reaches all
+      // its listeners before any edge produced by those callbacks is delivered.
+      for (const deliver of episodeEvents) deliver();
+    } finally {
+      episodeEvents.length = 0;
+      deliveringEpisodes = false;
+    }
+  };
+  const emitEpisode = (emit: () => void): void =>
+    batchEpisodeEvents(() => {
+      episodeEvents.push(emit);
+    });
+  const { onPending, onPublished } = deps;
 
   return {
     passthrough,
@@ -114,8 +138,9 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     clock: deps.clock,
     readGlobals: deps.readGlobals,
     notify: deps.notify,
-    onPending: deps.onPending,
-    onPublished: deps.onPublished,
+    onPending: onPending && ((payload) => emitEpisode(() => onPending(payload))),
+    onPublished: onPublished && ((payload) => emitEpisode(() => onPublished(payload))),
+    batchEpisodeEvents,
     publishedNodes: passthrough ? null : new Map(),
     publishedRootIds: [],
     publishedFocusedId: null,

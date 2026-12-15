@@ -57,6 +57,95 @@ describe('Store construction', () => {
 });
 
 describe('Store mutation and publication event order', () => {
+  it('delivers a pending edge to all listeners before a reentrant flush reports its end', () => {
+    const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    const root = nid('root');
+    store.registerNode(zone(root));
+    store.flushNow();
+
+    store.events.on('throttle.pending', () => store.flushNow());
+    const episodes = recordEvents(store, 'throttle.pending', 'throttle.published');
+    store.patchActivity(root, { count: 1 });
+
+    expect(episodes.log.map(({ name }) => name)).toEqual([
+      'throttle.pending',
+      'throttle.published',
+    ]);
+    expect(store.getPending(root)).toBeNull();
+  });
+
+  it('delivers a published edge to all listeners before a reentrant edit reports a new episode', () => {
+    const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    const root = nid('root');
+    store.registerNode(zone(root));
+    store.flushNow();
+
+    const unlisten = store.events.on('throttle.published', () => {
+      unlisten();
+      store.patchActivity(root, { count: 2 });
+    });
+    const episodes = recordEvents(store, 'throttle.pending', 'throttle.published');
+    store.patchActivity(root, { count: 1 });
+    store.flushNow();
+
+    expect(episodes.log.map(({ name }) => name)).toEqual([
+      'throttle.pending',
+      'throttle.published',
+      'throttle.pending',
+    ]);
+    expect(store.getPending(root)).not.toBeNull();
+  });
+
+  it('publishes transit transitions sent through a published record', () => {
+    const store = new Store({
+      throttle: { notifyMs: 32, dwell: { transit: 100 } },
+      clock: new FakeClock(),
+    });
+    const pane = nid('pane');
+    store.registerNode(zone('root'));
+    store.registerNode(panel(pane, 'root'));
+    store.flushNow();
+
+    const published = store.getNode(pane)!.membership!.transit;
+    const transitions = recordEvents(store, 'node.transitioned');
+    expect(published.send('beginClaim')).toBe(true);
+    expect(store.getPending(pane)?.dwellMs).toBe(100);
+    expect(store.getNode(pane)?.membership?.transit.state).toBe('idle');
+    store.flushNow();
+    expect(store.getNode(pane)?.membership?.transit.state).toBe('claiming');
+
+    expect(published.send('settle')).toBe(true);
+    expect(store.getPending(pane)?.bypass).toBe(true);
+    store.flushNow();
+    expect(store.getNode(pane)?.membership?.transit.state).toBe('idle');
+    expect(transitions.of('node.transitioned')).toEqual([
+      { id: pane, machine: 'transit', from: 'idle', to: 'claiming' },
+      { id: pane, machine: 'transit', from: 'claiming', to: 'idle' },
+    ]);
+  });
+
+  it('delivers all grouped published edges before an observer starts a new episode', () => {
+    const store = new Store({ throttle: { notifyMs: 32 }, clock: new FakeClock() });
+    const root = nid('root');
+    const pane = nid('pane');
+    store.registerNode(zone(root));
+    store.registerNode(panel(pane, root));
+    store.setPinned(pane, 0);
+    store.flushNow();
+
+    store.events.on('throttle.published', ({ id }) => {
+      if (id === root) store.patchActivity(pane, { count: 1 });
+    });
+    const episodes = recordEvents(store, 'throttle.pending', 'throttle.published');
+    store.setAllowsPinning(root, false);
+    store.flushNow();
+
+    expect(
+      episodes.log.filter(({ payload }) => payload.id === pane).map(({ name }) => name),
+    ).toEqual(['throttle.pending', 'throttle.published', 'throttle.pending']);
+    expect(store.getPending(pane)).not.toBeNull();
+  });
+
   it.each(['config', 'state'] as const)(
     'reports the outer container %s before a nested pending mutation',
     (field) => {
