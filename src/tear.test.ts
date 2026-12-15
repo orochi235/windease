@@ -217,6 +217,24 @@ describe('floatNode', () => {
     expect(s.getContainerState(ROOT)).toBeUndefined();
   });
 
+  it('rechecks a lock written by transaction.begin before changing the floating pane', () => {
+    const store = makeStore();
+    const pane = id('a');
+    store.patchPlacement(pane, { size: { w: 180, h: 120 } });
+    const before = store.getPlacement(pane);
+    store.events.on('transaction.begin', () => store.setLock(ROOT, { accept: true }));
+    expect(() =>
+      floatNode(store, floating as never, pane, ROOT, {
+        at: { x: 5, y: 10 },
+        size: { w: 200, h: 150 },
+      }),
+    ).toThrow(LockedError);
+    expect(store.getParent(pane)?.id).toBe(STACK);
+    expect(store.getPlacement(pane)).toEqual(before);
+    expect(store.getNode(pane)?.hints?.preferredSize).toBeUndefined();
+    expect(store.getContainerState(ROOT)).toBeUndefined();
+  });
+
   it('refuses a strategy that does not float children', () => {
     const s = makeStore();
     expect(() =>

@@ -80,6 +80,30 @@ describe('DragController', () => {
     expect(c.state()).toBeNull();
   });
 
+  it('prefers an inner shadow-root target over the containing surface', () => {
+    const store = buildStore();
+    const outerId = asNodeId('z2');
+    const innerId = asNodeId('inner');
+    store.registerNode(
+      createNode({
+        id: innerId,
+        parentId: outerId,
+        container: { strategyId: 'stack', config: {} },
+      }),
+    );
+    const outer = makeFakeElement(0, 0, 100, 100);
+    const host = Object.assign(makeFakeElement(0, 0, 100, 100), { parentElement: outer });
+    const inner = Object.assign(makeFakeElement(10, 10, 90, 90), {
+      getRootNode: () => ({ host }),
+    });
+    const controller = new DragController(store);
+    controller.registerDropTarget(outerId, outer);
+    controller.registerDropTarget(innerId, inner);
+    expect(controller.tryBegin(asNodeId('p'))).toBe(true);
+    controller.drop({ x: 50, y: 50 });
+    expect(store.getParent(asNodeId('p'))?.id).toBe(innerId);
+  });
+
   it('leaves a newer natural size registration with the same reader intact', () => {
     const s = buildStore();
     const source = asNodeId('z1');

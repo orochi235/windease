@@ -108,7 +108,9 @@ function ancestorDepth(el: Element): number {
   let cur: Element | null = el;
   while (cur) {
     n++;
-    cur = cur.parentElement;
+    const parent: Element | null = cur.assignedSlot ?? cur.parentElement;
+    const root = parent ? null : cur.getRootNode?.();
+    cur = parent ?? (root && 'host' in root ? (root as ShadowRoot).host : null);
   }
   return n;
 }

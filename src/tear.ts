@@ -107,41 +107,57 @@ export function floatNode(
   input: FloatInput,
   opts?: MutateOptions,
 ): void {
-  const node = store.getNodeTruth(id);
-  if (!node?.membership) throw new CapabilityMissingError(id, 'membership', 'floatNode');
-  const parent = store.getNodeTruth(parentId);
-  if (!parent?.container) throw new CapabilityMissingError(parentId, 'container', 'floatNode');
-  const hook = strategy.float;
-  if (!hook) {
+  if (!strategy.float) {
     throw new InvariantViolationError(
       'strategy-cannot-float',
       `strategy ${strategy.name} of ${parentId} does not float children`,
       { id, parentId },
     );
   }
-  if (id === parentId || store.getAncestors(parentId).some((a) => a.id === id)) {
-    throw new CycleError(id, parentId);
-  }
-  if (opts?.force !== true) {
-    const guards: [NodeId, 'move' | 'accept' | 'dragOut' | 'arrange'][] = [
-      [id, 'move'],
-      [parentId, 'accept'],
-      [parentId, 'arrange'],
-      [node.membership.parentId, 'dragOut'],
-    ];
-    for (const [gid, axis] of guards) {
-      if (store.isLocked(gid, axis)) throw new LockedError(gid, axis, 'floatNode');
+  const validate = () => {
+    const node = store.getNodeTruth(id);
+    if (!node?.membership) throw new CapabilityMissingError(id, 'membership', 'floatNode');
+    const parent = store.getNodeTruth(parentId);
+    if (!parent?.container) throw new CapabilityMissingError(parentId, 'container', 'floatNode');
+    if (id === parentId || store.getAncestors(parentId).some((a) => a.id === id)) {
+      throw new CycleError(id, parentId);
     }
-  }
-
-  const { patch, state: placedState } = floatPlacementFor(store, strategy, id, parentId, input);
-  store.assertPlacementPatch(id, patch, opts);
-  const release = sourceRelease(store, id, node.membership.parentId, parentId, input.from, opts);
+    const sourceId = node.membership.parentId;
+    if (opts?.force !== true) {
+      const guards: [NodeId, 'move' | 'accept' | 'dragOut' | 'arrange'][] = [
+        [id, 'move'],
+        [parentId, 'accept'],
+        [parentId, 'arrange'],
+        [sourceId, 'dragOut'],
+      ];
+      for (const [gid, axis] of guards) {
+        if (store.isLocked(gid, axis)) throw new LockedError(gid, axis, 'floatNode');
+      }
+    }
+    return { node, parent, sourceId, source: store.getNodeTruth(sourceId) };
+  };
+  const prepare = (sourceId: NodeId) => {
+    const placement = floatPlacementFor(store, strategy, id, parentId, input);
+    store.assertPlacementPatch(id, placement.patch, opts);
+    const release = sourceRelease(store, id, sourceId, parentId, input.from, opts);
+    return { ...placement, release };
+  };
+  const before = validate();
+  const planned = prepare(before.sourceId);
 
   store.transact(() => {
+    // Synchronous transaction.begin listeners may affect the move before its first write.
+    const current = validate();
+    const { patch, state, release } =
+      current.node === before.node &&
+      current.parent === before.parent &&
+      current.source === before.source
+        ? planned
+        : prepare(current.sourceId);
+    store.assertPlacementPatch(id, patch, opts);
     if (input.size) store.setHints(id, { preferredSize: input.size });
     store.patchPlacement(id, patch, opts);
-    if (placedState !== undefined) store.setContainerState(parentId, placedState, opts);
+    if (state !== undefined) store.setContainerState(parentId, state, opts);
     store.moveNode(id, parentId, undefined, opts);
     // An auto-pruned source has no state left to update.
     if (release && store.getNodeTruth(release.id))
