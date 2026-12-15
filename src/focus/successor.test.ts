@@ -112,7 +112,7 @@ describe('focus successor', () => {
     );
     host.setViewport({ w: 300, h: 120 });
     const source = id('source');
-    s.registerNode(createNode({ id: source, container: { strategyId: 'strip' } }));
+    s.registerNode(createNode({ id: source, container: { strategyId: 'strip', config: {} } }));
     s.registerNode(createNode({ id: incoming, parentId: source }));
     s.showNode(incoming);
 
