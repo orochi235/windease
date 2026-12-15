@@ -318,7 +318,7 @@ describe('runStrategyForContainer — preview', () => {
       root,
       viewport,
       desktop,
-      store.getContainerState(root) as never,
+      desktop.initialState([], {}),
       { insertId: source, cursor, split },
       undefined,
       undefined,
