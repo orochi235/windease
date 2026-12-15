@@ -5,7 +5,7 @@ Repeated blind reviews of the area `layout.grid_2` (8 files, 1200 lines) at the 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.15. `skulkr scour report layout.grid_2` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.17. `skulkr scour report layout.grid_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -16,10 +16,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   # | source | findings | new | distinct |  Q1 |  Q2 | est. total | unseen | next-new |  cost | $/defect | minutes |
 |----:|--------|---------:|----:|---------:|----:|----:|-----------:|-------:|---------:|------:|---------:|--------:|
 |   1 | codex  |       13 |   9 |       12 |  12 |   0 |          – |      – |        – | $0.49 |    $0.04 |     3.5 |
-|   2 | codex  |       11 |   5 |       18 |  13 |   5 |       26.4 |    8.4 |    31.9% | $0.50 |    $0.06 |     3.4 |
-|   3 | codex  |       11 |   4 |       22 |  15 |   2 |       59.5 |   37.5 |    38.9% | $0.45 |    $0.07 |     2.8 |
-|   4 | codex  |       11 |   6 |       29 |  20 |   3 |       79.0 |   50.0 |    40.4% | $0.50 |    $0.07 |     3.1 |
-|   5 | codex  |       10 |   0 |       29 |  15 |   7 |       41.9 |   12.9 |    22.5% | $0.53 |    $0.09 |     3.6 |
+|   2 | codex  |       11 |   5 |       18 |  14 |   4 |       30.3 |   12.3 |    40.5% | $0.50 |    $0.06 |     3.4 |
+|   3 | codex  |       11 |   4 |       22 |  16 |   2 |       64.7 |   42.7 |    44.4% | $0.45 |    $0.07 |     2.8 |
+|   4 | codex  |       11 |   6 |       29 |  21 |   3 |       84.1 |   55.1 |    45.7% | $0.50 |    $0.07 |     3.1 |
+|   5 | codex  |       10 |   0 |       29 |  17 |   6 |       48.3 |   19.3 |    29.5% | $0.53 |    $0.09 |     3.6 |
 
 ## Estimates
 
@@ -28,7 +28,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        11 |       52 |        5.0 |   24.0 |    19.6% |       – |
+| all sources | Chao2     |        11 |       52 |        5.0 |   21.9 |    20.4% |       – |
 
 ## Defects
 
@@ -37,7 +37,7 @@ Each source's column counts the occasions that found the defect.
 | id  | defect                                                                                                         | where                                                                      | first | codex | severity |
 |-----|----------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------|------:|------:|----------|
 | D1  | Sticky spans overlap the next sticky track                                                                     | src/layout/grid.ts:887 (stickCells)                                        |     – |     0 | medium   |
-| D2  | A celled child can take the last slot from a pinned child                                                      | src/layout/grid.ts:393 (resolveTiling)                                     |     1 |     5 | medium   |
+| D2  | A celled child can take the last slot from a pinned child                                                      | src/layout/grid.ts:393 (resolveTiling)                                     |     1 |     1 | medium   |
 | D3  | A later pinned child wins a contested explicit cell                                                            | src/layout/grid.ts:393 (resolveTiling)                                     |     – |     0 | medium   |
 | D4  | Share-track resize writes the wrong widths when a track starts at its floor                                    | src/layout/grid.ts:1026 (draggedTracks)                                    |     – |     0 | medium   |
 | D5  | A pixel track seam can resize a child whose resize lock is set                                                 | src/layout/grid.ts:951 (trackSeams)                                        |     – |     0 | medium   |
@@ -49,7 +49,7 @@ Each source's column counts the occasions that found the defect.
 | D11 | An uncapped grid withholds a pane that would fit if more columns were added                                    | src/layout/grid.ts:404 (resolveTiling)                                     |     – |     0 | medium   |
 | D12 | Home and End move a grid span by only one cell instead of to the limit                                         | src/layout/grid.ts:1252 (dispatchAffordance)                               |     – |     0 | medium   |
 | D13 | Pixel seams under end justification drift away from the pointer during drag                                    | src/layout/grid.ts:1004 (draggedTracks)                                    |     – |     0 | medium   |
-| D14 | Config validation warns when both documented grid caps are set together                                        | src/layout/grid.ts:1167 (gridStrategy configConflicts)                     |     2 |     2 | low      |
+| D14 | Config validation warns when both documented grid caps are set together                                        | src/layout/grid.ts:1167 (gridStrategy configConflicts)                     |     2 |     1 | low      |
 | D15 | Dragging a share seam can make the combined width of the two tracks it resizes grow                            | src/layout/grid.ts:830 (seamAt)                                            |     – |     0 | medium   |
 | D16 | Under center justification, an overflowing track shrinks faster than the pointer moves while dragging its seam | src/layout/grid.ts:892 (seamAt)                                            |     – |     0 | medium   |
 | D17 | A span handle can advertise a maximum below the span's current value                                           | src/layout/grid.ts:1183 (spanLimits)                                       |     – |     0 | medium   |
