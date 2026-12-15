@@ -176,6 +176,29 @@ describe('useGesture', () => {
     expect(commit).toHaveBeenCalledWith('a');
   });
 
+  it('refuses a reentrant begin during teardown and through the retained handle', () => {
+    const outcomes: boolean[] = [];
+    const commit = vi.fn();
+    const onEnd = vi.fn(() => {
+      outcomes.push(gesture.begin());
+    });
+    const { result, unmount } = renderHook(() => useGesture(options({ commit, onEnd })));
+    const [gesture] = result.current;
+    act(() => {
+      gesture.begin();
+      gesture.offer('editor');
+    });
+
+    unmount();
+
+    expect(outcomes).toEqual([false]);
+    expect(gesture.state()).toMatchObject({ active: false, armed: null });
+    expect(gesture.begin()).toBe(false);
+    expect(gesture.offer('replacement')).toBe(false);
+    expect(gesture.release()).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
   it('cancels a gesture in flight on unmount, disarming its target', () => {
     const onArm = vi.fn();
     const onEnd = vi.fn();

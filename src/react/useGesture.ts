@@ -17,6 +17,7 @@ import { Gesture, type GestureOptions, type GestureState } from '../gesture.js';
  */
 export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureState<T>] {
   const latest = useRef(options);
+  const mounted = useRef(true);
   useInsertionEffect(() => {
     latest.current = options;
   }, [options]);
@@ -26,7 +27,7 @@ export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureS
         get name() {
           return latest.current.name;
         },
-        refuse: () => latest.current.refuse?.() ?? null,
+        refuse: () => (mounted.current ? (latest.current.refuse?.() ?? null) : 'unmounted'),
         permits: (target) => latest.current.permits?.(target) ?? true,
         commit: (target) => latest.current.commit(target),
         undo: {
@@ -46,6 +47,12 @@ export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureS
   const subscribe = useCallback((fn: () => void) => gesture.subscribe(fn), [gesture]);
   const read = useCallback(() => gesture.state(), [gesture]);
   const state = useSyncExternalStore(subscribe, read, read);
-  useLayoutEffect(() => () => gesture.cancel('unmount'), [gesture]);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      gesture.cancel('unmount');
+    };
+  }, [gesture]);
   return [gesture, state];
 }
