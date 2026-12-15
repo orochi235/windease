@@ -1,11 +1,16 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 import { readRaiseConfig, readReorderConfig } from '../../container-config.js';
 import type { Node, NodeId, PlacementCommit } from '../../index.js';
 import { previousOrderOfReorder, reorderWasRaise } from '../../store/events.js';
 import { useNodeSelector } from '../hooks.js';
 import { type LayoutInfo, useLayoutContext } from '../LayoutContext.js';
-import type { ChildRegistryAPI } from '../ParentContext.js';
+import { type ChildRegistryAPI, useParentId } from '../ParentContext.js';
 import { useStore } from '../Provider.js';
+import {
+  placementHostsFor,
+  type RegisterPlacementControl,
+  subscribePlacementHosts,
+} from '../placement-hosts.js';
 import type { PresetShellProps } from './shell/types.js';
 
 /** Read the live strategy even when the preset has no layout host yet. */
@@ -24,7 +29,10 @@ export function usePresetFlowLayout(
   children: readonly Node[],
   registry: ChildRegistryAPI,
   declaresSort = false,
-): Pick<LayoutInfo, 'flowOrder' | 'flowDepth'> {
+): {
+  flowLayout: Pick<LayoutInfo, 'flowOrder' | 'flowDepth'>;
+  updateDeclaredFlowOrder: (order: readonly NodeId[]) => void;
+} {
   const store = useStore();
   const config = useNodeSelector(id, (node) => node.container?.config);
   const raises = readRaiseConfig(config) !== undefined;
@@ -39,6 +47,15 @@ export function usePresetFlowLayout(
       readReorderConfig(config) !== undefined ||
       raises);
   const held = useRef<{ parent: NodeId; order: readonly NodeId[] } | null>(null);
+  const [, redraw] = useReducer((revision: number) => revision + 1, 0);
+  const updateDeclaredFlowOrder = useCallback(
+    (order: readonly NodeId[]) => {
+      if (!held.current || held.current.parent !== id) return;
+      held.current = { parent: id, order };
+      redraw();
+    },
+    [id],
+  );
   useLayoutEffect(() => {
     if (!isFlow || !raises) return;
     const offReorder = store.events.on('node.reordered', (event) => {
@@ -82,10 +99,10 @@ export function usePresetFlowLayout(
       held.current = null;
     };
   }, [store, id, isFlow, raises]);
-  return useMemo(() => {
+  const saved = raises && held.current?.parent === id ? held.current.order : undefined;
+  const flowLayout = useMemo(() => {
     if (!managesOrder) return {};
     const rank = new Map(children.map((child, index) => [child.id, index]));
-    const saved = raises && held.current?.parent === id ? held.current.order : undefined;
     const flowOrder = new Map<NodeId, number>();
     for (const child of saved ?? []) if (rank.has(child)) flowOrder.set(child, flowOrder.size);
     for (const child of rank.keys())
@@ -106,14 +123,14 @@ export function usePresetFlowLayout(
       }
     }
     return { flowOrder, ...(raises ? { flowDepth: rank } : {}) };
-  }, [children, id, managesOrder, raises]);
+  }, [children, saved, managesOrder, raises]);
+  return { flowLayout, updateDeclaredFlowOrder };
 }
 
-/** Registers `commit` as `id`'s placement control on whichever container is
- *  providing layout above. Absent context (a Panel outside a laid-out parent)
- *  is a no-op rather than an error — the same component renders both ways. */
+/** Registers `commit` on the mounted layout hosts of the child's store parent. */
 export function usePlacementControl(id: NodeId, commit: PlacementCommit | undefined): void {
   const store = useStore();
+  const contextParent = useParentId();
   const { registerPlacementControl } = useLayoutContext();
   const latest = useRef(commit);
   useLayoutEffect(() => {
@@ -125,37 +142,53 @@ export function usePlacementControl(id: NodeId, commit: PlacementCommit | undefi
   // call current without that churn.
   const enabled = commit !== undefined;
   useLayoutEffect(() => {
-    if (!enabled || !registerPlacementControl) return;
+    if (!enabled) return;
     const handler: PlacementCommit = (next, change) => {
       const { pinned: _pinned, ...placement } = next;
       latest.current?.(placement, change);
     };
-    let ownerParent = store.getNodeTruth(id)?.membership?.parentId;
-    let unregister = registerPlacementControl(id, handler);
-    const register = () => {
-      unregister();
-      unregister = registerPlacementControl(id, handler);
-    };
-    const stopRegistration = store.events.on('node.registered', ({ id: registered }) => {
-      if (registered !== id) return;
-      ownerParent = store.getNodeTruth(id)?.membership?.parentId;
-      register();
-    });
-    const stopMove = store.events.on('node.moved', (event) => {
-      if (
-        event.id === id &&
-        event.toParentId === ownerParent &&
-        event.fromParentId !== ownerParent
-      ) {
-        register();
+    const registrations = new Map<RegisterPlacementControl, () => void>();
+    let parentId: NodeId | undefined;
+    const sync = () => {
+      parentId = store.getNodeTruth(id)?.membership?.parentId;
+      const registered = parentId === undefined ? undefined : placementHostsFor(store, parentId);
+      // A custom LayoutScope can still provide its own registration API.
+      const fallback = parentId === contextParent ? registerPlacementControl : undefined;
+      const hosts = registered ?? (fallback ? [fallback] : []);
+      const active = new Set(hosts);
+      for (const [register, off] of registrations) {
+        if (!active.has(register)) {
+          off();
+          registrations.delete(register);
+        }
       }
-    });
-    return () => {
-      stopRegistration();
-      stopMove();
-      unregister();
+      for (const register of hosts) {
+        if (!registrations.has(register)) registrations.set(register, register(id, handler));
+      }
     };
-  }, [store, id, registerPlacementControl, enabled]);
+    const changed = (event: { id: NodeId }) => {
+      if (event.id === id) sync();
+    };
+    const stopRegistration = store.events.on('node.registered', (event) => {
+      if (event.id !== id) return;
+      for (const off of registrations.values()) off();
+      registrations.clear();
+      sync();
+    });
+    const stopHosts = subscribePlacementHosts(store, (parent) => {
+      if (parent === parentId) sync();
+    });
+    const events = (['node.unregistered', 'node.moved'] as const).map((event) =>
+      store.events.on(event, changed),
+    );
+    sync();
+    return () => {
+      stopHosts();
+      stopRegistration();
+      for (const off of events) off();
+      for (const off of registrations.values()) off();
+    };
+  }, [store, id, contextParent, registerPlacementControl, enabled]);
 }
 
 /** The measurement box a node's `hints.sizing` asks for, bound to whichever

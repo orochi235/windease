@@ -36,6 +36,7 @@ import {
 } from '../index.js';
 import { DragContext } from './dnd/DragProvider.js';
 import { previewInLayout, type ScreenDropPreview } from './dnd/useDropPreview.js';
+import { registerPlacementHost } from './placement-hosts.js';
 import { useStore } from './Provider.js';
 import { notifyOrHold } from './renderWrites.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
@@ -220,8 +221,14 @@ export function useDropContainerLayout(
     // `host` comes from useMemo, so a StrictMode remount hands back the same
     // instance this cleanup destroyed. Re-attach rather than assume a fresh one.
     host.attach();
-    return () => host.destroy();
-  }, [host]);
+    const unregister = registerPlacementHost(store, parentId, (id, commit) =>
+      host.registerPlacementControl(id, commit),
+    );
+    return () => {
+      unregister();
+      host.destroy();
+    };
+  }, [host, store, parentId]);
 
   const dragController = useContext(DragContext);
   useEffect(() => {

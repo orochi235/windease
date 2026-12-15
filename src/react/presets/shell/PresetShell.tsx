@@ -6,7 +6,7 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react';
-import { preserveStoreOrder } from '../../../child-sort.js';
+import { type ChildSort, preserveStoreOrder } from '../../../child-sort.js';
 import { readDropConfig, readRaiseConfig, readReorderConfig } from '../../../container-config.js';
 import type { NodeId } from '../../../index.js';
 import { accessibleName, reconcileChildOrder } from '../../../index.js';
@@ -25,7 +25,12 @@ import {
   useLayoutForSelf,
 } from '../../LayoutContext.js';
 import { MeasuredContent } from '../../measure.js';
-import { ChildRegistryContext, ParentScope, useParentId } from '../../ParentContext.js';
+import {
+  type ChildEntry,
+  ChildRegistryContext,
+  ParentScope,
+  useParentId,
+} from '../../ParentContext.js';
 import { useStore } from '../../Provider.js';
 import { useForceRerenderOnLockChange } from '../reconcile.js';
 import { AbsoluteWrapper } from './AbsoluteWrapper.js';
@@ -55,6 +60,7 @@ export function PresetShell({
   title,
   testId,
   sort,
+  updateDeclaredFlowOrder,
   innerRef,
   grip,
   acceptsDrops,
@@ -180,9 +186,15 @@ export function PresetShell({
   const onClick = clickRaiseHandler(store, parentId, id);
 
   // After children render and self-report, reconcile sibling order.
+  const appliedSort = useRef<{ parentId: NodeId; sort: ChildSort; children: ChildEntry[] } | null>(
+    null,
+  );
   useLayoutEffect(() => {
     const view = store.getContainerView(id);
-    if (!view) return; // Not a container (e.g. Panel with no nested presets).
+    if (!view) {
+      appliedSort.current = null;
+      return;
+    }
     // Drop reported entries that aren't children of THIS parent: a preset can
     // override parentId to point elsewhere and still report to the nearest
     // ChildRegistry by context. Core drops them too; doing it here keeps the
@@ -192,10 +204,31 @@ export function PresetShell({
       .snapshot()
       .filter((e) => currentSet.has(e.id))
       .map((e) => ({ id: e.id, order: e.order }));
+    // An unchanged sort declaration leaves store-side depth changes intact.
+    // A pending declaration is retried after an arrange lock is removed.
+    if (sort) {
+      const prior = appliedSort.current;
+      if (
+        prior?.parentId === id &&
+        prior.sort === sort &&
+        prior.children.length === observed.length &&
+        prior.children.every(
+          (child, i) => child.id === observed[i]?.id && Object.is(child.order, observed[i]?.order),
+        )
+      )
+        return;
+      if (!store.isLocked(id, 'arrange')) {
+        appliedSort.current = { parentId: id, sort, children: observed };
+      }
+    } else appliedSort.current = null;
     // A container whose children the user reorders or raises owns their
     // arrangement, so declared JSX order would revert it on the next render.
     const effectiveSort = sort ?? (userArranged ? preserveStoreOrder : undefined);
     reconcileChildOrder(store, id, observed, effectiveSort ? { sort: effectiveSort } : undefined);
+    if (sort && !store.isLocked(id, 'arrange')) {
+      const order = store.getNodeTruth(id)?.container?.childOrder;
+      if (order) updateDeclaredFlowOrder?.(order);
+    }
   });
 
   const wrapperClass =
