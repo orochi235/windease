@@ -107,6 +107,48 @@ function touchMoveBlocked(): boolean {
 }
 
 describe("touchScroll: 'hold'", () => {
+  it('leaves the long-press menu alone when the reorder source is move-locked', () => {
+    const view = tree('hold', { delay: 50 });
+    act(() => view.store.setLock(asNodeId('a'), { move: true }));
+    const row = view.getByTestId('row-a');
+    down(row, 'touch');
+    expect(
+      fireEvent(
+        row,
+        new PointerEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          pointerType: 'touch',
+          pointerId: 1,
+        }),
+      ),
+    ).toBe(true);
+    wait(50);
+    expect(view.controller().state()).toBeNull();
+    up();
+  });
+
+  it('does not start a toolbar grip’s pending hold from a newly assigned parent', () => {
+    const view = tree('hold', { delay: 50 });
+    const other = asNodeId('other');
+    act(() => {
+      view.store.registerNode(
+        createNode({ id: other, container: { strategyId: 'strip', config: {} } }),
+      );
+      view.store.showNode(other);
+    });
+    const grip = view.getByTestId('grip');
+    down(grip, 'touch');
+    act(() => view.store.moveNode(asNodeId('b'), other));
+    wait(50);
+    expect(view.controller().state()).toBeNull();
+    up();
+    down(grip, 'touch');
+    wait(50);
+    expect(view.controller().state()?.draggingId).toBe('b');
+    up();
+  });
+
   it('keeps a pending hold on the first row after a second touch taps another row', () => {
     const view = tree('hold', { delay: 50 });
     down(view.getByTestId('row-a'), 'touch');

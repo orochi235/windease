@@ -11,6 +11,7 @@ import {
   resolveDropIntent,
   Store,
 } from '../../index.js';
+import { FakeClock } from '../../test-utils/fake-clock.js';
 import { Provider } from '../Provider.js';
 import { DragProvider, useDragController } from './DragProvider.js';
 import { type DropIntentContext, useDropIntentTarget } from './useDropIntentTarget.js';
@@ -23,8 +24,7 @@ const HEADER = asNodeId('header');
 const BODY = asNodeId('body');
 const THIRD = asNodeId('third');
 
-function storeWithNodes() {
-  const store = new Store();
+function storeWithNodes(store = new Store()) {
   store.registerNode(
     createNode({ kind: 'zone', id: Z, container: { strategyId: 'strip', config: {} } }),
   );
@@ -69,6 +69,7 @@ function Fixture({
   cellAt,
   requireCell,
   readBaseLayout,
+  strategyId,
   measureSource,
   previewCursor,
 }: {
@@ -81,6 +82,7 @@ function Fixture({
   cellAt?: (point: { x: number; y: number }) => { col: number; row: number } | undefined;
   requireCell?: boolean;
   readBaseLayout?: () => ContainerLayout;
+  strategyId?: string;
   measureSource?: boolean;
   previewCursor?: (point: { x: number; y: number }) => void;
 }) {
@@ -96,6 +98,7 @@ function Fixture({
     edgeScroll: { maxRate: 0 },
     sticky: new Map([[HEADER, { y: 0 }]]),
     readBaseLayout,
+    strategyId,
     ...(flow
       ? { isFlow: true, ...(flow === true ? { axis: 'x' as const } : {}) }
       : cellAt
@@ -136,6 +139,70 @@ async function sample(c: DragController, x: number, y: number) {
 }
 
 afterEach(cleanup);
+
+it('offers the displayed pane geometry until lifecycle dwell publishes its hide', async () => {
+  const clock = new FakeClock();
+  const store = storeWithNodes(new Store({ clock, throttle: { dwell: { lifecycle: 150 } } }));
+  store.flushNow();
+  let controller!: DragController;
+  const observe = vi.fn<(ctx: DropIntentContext) => void>();
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          preview={false}
+          observe={observe}
+          retarget={false}
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  for (const id of ['inner', 'target', 'header', 'body']) bounds(getByTestId(id), 0, 100, 100);
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+    store.hideNode(HEADER);
+  });
+  expect(store.getNode(HEADER)?.lifecycle.state).toBe('visible');
+  expect(store.getNodeTruth(HEADER)?.lifecycle.state).toBe('hidden');
+  await sample(controller, 20, 20);
+  expect(observe.mock.lastCall?.[0].rects.map(({ id }) => id)).toEqual([HEADER, BODY]);
+  act(() => clock.advance(150));
+  await sample(controller, 21, 20);
+  expect(observe.mock.lastCall?.[0].rects.map(({ id }) => id)).toEqual([BODY]);
+});
+
+it('provides custom strip drop intent the geometric order after a pane is raised', async () => {
+  const store = storeWithNodes();
+  let controller!: DragController;
+  const observe = vi.fn<(ctx: DropIntentContext) => void>();
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          preview={false}
+          observe={observe}
+          retarget={false}
+          strategyId="strip"
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  bounds(getByTestId('inner'), 0, 200, 100);
+  bounds(getByTestId('target'), 0, 200, 100);
+  getByTestId('header').getBoundingClientRect = () => new DOMRect(100, 0, 100, 100);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(controller, 20, 20);
+  expect(observe.mock.lastCall?.[0].rects.map(({ id }) => id)).toEqual([BODY, HEADER]);
+});
 
 it('inserts between the current grid children when their DOM order is stable', async () => {
   const store = storeWithNodes();
@@ -278,6 +345,14 @@ it('rebuilds an active preview from the no-preview placements after resize or hi
     { id: HEADER, rect: rect(0, 200) },
     { id: BODY, rect: rect(200, 200) },
   ]);
+
+  act(() => store.reorderInParent(BODY, 0));
+  placements = new Map([
+    [BODY, rect(0, 200)],
+    [HEADER, rect(200, 200)],
+  ]);
+  await sample(c, 23, 20);
+  expect(observed.mock.lastCall?.[0].rects.map(({ id }) => id)).toEqual([BODY, HEADER]);
 
   act(() => store.hideNode(HEADER));
   placements = new Map([[BODY, rect(0, 200)]]);
@@ -435,21 +510,62 @@ it('inserts at the physical right edge of a right-to-left flow row', async () =>
   expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 2 });
 });
 
-it('reads the CSS direction of a flex row with one pane', async () => {
+it.each([
+  { writingMode: 'horizontal-tb', direction: 'ltr', first: [25, 20], second: [75, 20] },
+  { writingMode: 'vertical-rl', direction: 'rtl', first: [25, 75], second: [25, 25] },
+])(
+  'reads the direction of a $writingMode $direction flex row with one pane',
+  async ({ writingMode, direction, first, second }) => {
+    const store = storeWithNodes();
+    const sourceZone = asNodeId('from');
+    store.registerNode(
+      createNode({ kind: 'zone', id: sourceZone, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.moveNode(SOURCE, sourceZone);
+    store.unregisterNode(BODY);
+    let c!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(ctl) => {
+              c = ctl;
+            }}
+            preview={false}
+            observe={() => {}}
+            retarget={false}
+            flow="inferred"
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    target.style.display = 'flex';
+    target.style.flexDirection = 'row';
+    target.style.writingMode = writingMode;
+    target.style.direction = direction;
+    bounds(getByTestId('inner'), 0, 200, 100);
+    bounds(target, 0, 200, 100);
+    bounds(getByTestId('header'), 0, 100, 100);
+    act(() => {
+      expect(c.tryBegin(SOURCE)).toBe(true);
+    });
+    await sample(c, first[0]!, first[1]!);
+    expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+    await sample(c, second[0]!, second[1]!);
+    expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  },
+);
+
+it('uses a wrapped flex row’s declared axis when every pane fills its line', async () => {
   const store = storeWithNodes();
-  const sourceZone = asNodeId('from');
-  store.registerNode(
-    createNode({ kind: 'zone', id: sourceZone, container: { strategyId: 'strip', config: {} } }),
-  );
-  store.moveNode(SOURCE, sourceZone);
-  store.unregisterNode(BODY);
-  let c!: DragController;
+  let controller!: DragController;
   const { getByTestId } = render(
     <Provider store={store}>
       <DragProvider dragOverlay={null}>
         <Fixture
-          capture={(ctl) => {
-            c = ctl;
+          capture={(value) => {
+            controller = value;
           }}
           preview={false}
           observe={() => {}}
@@ -460,18 +576,16 @@ it('reads the CSS direction of a flex row with one pane', async () => {
     </Provider>,
   );
   const target = getByTestId('target');
-  target.style.display = 'flex';
-  target.style.flexDirection = 'row';
-  bounds(getByTestId('inner'), 0, 200, 100);
-  bounds(target, 0, 200, 100);
+  Object.assign(target.style, { display: 'flex', flexWrap: 'wrap' });
+  bounds(getByTestId('inner'), 0, 100, 200);
+  bounds(target, 0, 100, 200);
   bounds(getByTestId('header'), 0, 100, 100);
+  bounds(getByTestId('body'), 100, 100, 100);
   act(() => {
-    expect(c.tryBegin(SOURCE)).toBe(true);
+    expect(controller.tryBegin(SOURCE)).toBe(true);
   });
-  await sample(c, 25, 20);
-  expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
-  await sample(c, 75, 20);
-  expect(c.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  await sample(controller, 75, 45);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
 });
 
 it('returns the seam between rows when the cursor is in a wrapped cross-axis gap', async () => {
