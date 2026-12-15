@@ -102,7 +102,7 @@ function makeStore({ mainHides = false, includeDock = true } = {}): Store {
 const CHROME: ChromeMap = {
   zone: ({ children }) => <>{children}</>,
   panel: ({ node }) => (
-    <DragHandle nodeId={node.id} className="ws-panel">
+    <DragHandle nodeId={node.id} className="ws-panel" touchScroll="hold">
       {String(node.meta?.title ?? node.id)}
     </DragHandle>
   ),
@@ -263,7 +263,7 @@ export const ASizedRootLeftAlone: Story = () => {
               <Container parentId={MAIN} chrome={CHROME} className="ws-zone" />
             </WorkspaceRoot>
           </Workspace>
-          <Readout id={SIDE} label="Sidebar" />
+          <Readout id={SIDE} label="Sidebar saved size" />
           <p className="ws-prose">
             Drag the seam, then hide main. The sidebar takes the whole row; show main again and it
             goes back to the width you dragged it to.
@@ -294,11 +294,13 @@ function WorktreeColumn({
   id,
   rehome,
   scrollRef,
+  addButton,
 }: {
   store: Store;
   id: NodeId;
   rehome: boolean;
   scrollRef: RefObject<HTMLDivElement | null>;
+  addButton: RefObject<HTMLButtonElement | null>;
 }) {
   const title = String(useNode(id)?.meta?.title ?? id);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -322,7 +324,12 @@ function WorktreeColumn({
             type="button"
             data-testid={`wz-remove-${id}`}
             aria-label={`Remove ${title}`}
-            onClick={() => store.unregisterNode(id, rehome ? { rehome: HOME } : undefined)}
+            onClick={(event) => {
+              const hadFocus =
+                event.currentTarget === event.currentTarget.ownerDocument.activeElement;
+              store.unregisterNode(id, rehome ? { rehome: HOME } : undefined);
+              if (hadFocus) addButton.current?.focus({ preventScroll: true });
+            }}
           >
             Remove
           </button>
@@ -359,6 +366,7 @@ export const WorktreeZones: Story = () => {
     return s;
   }, []);
   const next = useRef(1);
+  const addButton = useRef<HTMLButtonElement>(null);
   const [rehome, setRehome] = useState(true);
 
   const add = () => {
@@ -378,7 +386,7 @@ export const WorktreeZones: Story = () => {
       <StrategyRegistryProvider strategies={STRATEGIES}>
         <DragProvider>
           <div className="ws-controls">
-            <button type="button" data-testid="wz-add" onClick={add}>
+            <button ref={addButton} type="button" data-testid="wz-add" onClick={add}>
               Add worktree
             </button>
             <label>
@@ -391,7 +399,7 @@ export const WorktreeZones: Story = () => {
               Keep its panels when a worktree is removed
             </label>
           </div>
-          <WorktreeRow store={store} rehome={rehome} />
+          <WorktreeRow store={store} rehome={rehome} addButton={addButton} />
           <p className="ws-prose">
             Add a worktree or two, drag panels between the zones, then remove one. With the box
             checked its panels land in main; unchecked, they are destroyed with it.
@@ -402,13 +410,28 @@ export const WorktreeZones: Story = () => {
   );
 };
 
-function WorktreeRow({ store, rehome }: { store: Store; rehome: boolean }) {
+function WorktreeRow({
+  store,
+  rehome,
+  addButton,
+}: {
+  store: Store;
+  rehome: boolean;
+  addButton: RefObject<HTMLButtonElement | null>;
+}) {
   const roots = useRootNodes();
   const scrollRef = useRef<HTMLDivElement>(null);
   return (
     <div className="wz-row" ref={scrollRef}>
       {roots.map((r) => (
-        <WorktreeColumn key={r.id} store={store} id={r.id} rehome={rehome} scrollRef={scrollRef} />
+        <WorktreeColumn
+          key={r.id}
+          store={store}
+          id={r.id}
+          rehome={rehome}
+          scrollRef={scrollRef}
+          addButton={addButton}
+        />
       ))}
     </div>
   );
