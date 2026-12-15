@@ -23,6 +23,7 @@ interface BindingScope {
     {
       owner: string;
       jsxParent: () => NodeId | null;
+      declaredAt: (parent: NodeId) => boolean;
       rehome: () => NodeId | undefined;
       recover: () => void;
     }
@@ -284,6 +285,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         scope.mounted.set(id, {
           owner: ownerToken,
           jsxParent: () => latest.current.jsxParent,
+          declaredAt: (from) => parent === from || latest.current.parentId === from,
           rehome: () => latest.current.opts.rehome,
           recover: () => attempt(true),
         });
@@ -355,12 +357,16 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         const nested = new Map<NodeId, { to: NodeId; owned: ReadonlySet<NodeId> }>();
         const recovering: NodeId[] = [];
         for (const child of [...descendants].reverse()) {
+          const childBinding = scope.mounted.get(child.id);
           if (!belongsToJSXParent(scope, child.id, id)) {
-            recovering.push(child.id);
+            // A retained binding can have changed its parent earlier in this
+            // commit. A pane merely dragged here has no declaration to recover.
+            const from = child.membership?.parentId;
+            if (from !== undefined && childBinding?.declaredAt(from)) recovering.push(child.id);
             continue;
           }
           if (!child.container) continue;
-          const destination = rehomeTarget(store, id, scope.mounted.get(child.id)?.rehome());
+          const destination = rehomeTarget(store, id, childBinding?.rehome());
           if (destination === undefined) continue;
           const owned = new Set(
             child.container.childOrder.filter((id) => {
