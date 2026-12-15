@@ -1,4 +1,9 @@
-import { childToLayoutItem, projectLayoutChildren } from '../layout-node-adapter.js';
+import { withPlacement } from '../layout/placement-of.js';
+import {
+  childToLayoutItem,
+  projectContainerChildren,
+  projectLayoutChildren,
+} from '../layout-node-adapter.js';
 import type { Affordance, LayoutEvent, StrategyCommand } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
@@ -10,6 +15,85 @@ import {
   runStrategy,
   visibleItems,
 } from './state.js';
+
+/** A depth-only raise must leave locked, implicitly placed windows where they showed. */
+export function holdRaisedPlacement(s: HostState, previousOrder: readonly NodeId[]): void {
+  const { store, parentId, viewport } = s;
+  const parent = store.getNodeTruth(parentId);
+  const container = parent?.container;
+  if (!viewport || !container || parent?.hints?.render === 'flow') return;
+  const strategy = s.registry.get(container.strategyId);
+  const float = strategy?.float;
+  if (!strategy || !float) return;
+  const children = store.getChildrenTruth(parentId);
+  const carriesPosition = (placement: Readonly<Record<string, unknown>> | undefined) =>
+    placement !== undefined && float.keys.some((key) => Object.hasOwn(placement, key));
+  const locked = new Set(
+    children
+      .filter(
+        (child) =>
+          store.isLocked(child.id, 'move') && !carriesPosition(child.membership?.placement),
+      )
+      .map((child) => child.id),
+  );
+  if (locked.size === 0) return;
+  const byId = new Map(children.map((child) => [child.id, child]));
+  const previous = previousOrder.flatMap((id) => byId.get(id) ?? []);
+  const options = (container.config ?? {}) as Record<string, unknown>;
+  const project = (order: typeof children) =>
+    projectLayoutChildren(store, order, s.natural, s.drag ?? undefined);
+  const before = project(previous);
+  const context = { container: viewport, options, ...(s.pointer ? { pointer: s.pointer } : {}) };
+  const previousLayout = strategy.layout({
+    ...context,
+    ...before,
+    state: currentState(s, strategy, before.items, options),
+  });
+  let { items, hidden } = project(children);
+  const initial = currentState(s, strategy, items, options);
+  let state = initial;
+  const holds = new Map<NodeId, Record<string, unknown>>();
+  while (locked.size > 0) {
+    const after = strategy.layout({ ...context, items, hidden, state });
+    let changed = false;
+    for (const id of locked) {
+      const prior = previousLayout.placements.get(id);
+      const now = after.placements.get(id);
+      if (!prior || !now || (prior.x === now.x && prior.y === now.y)) continue;
+      locked.delete(id);
+      const incumbent = items.find((item) => item.id === id);
+      const held = float.place({
+        ...context,
+        id,
+        at: prior,
+        state,
+        items: items.filter((item) => item.id !== id),
+        ...(incumbent ? { incumbent } : {}),
+      });
+      holds.set(id, held.placement);
+      items = items.map((item) => (item.id === id ? withPlacement(item, held.placement) : item));
+      if (held.state !== undefined) state = held.state;
+      changed = true;
+    }
+    // Holding one cascade slot can displace a pane the reorder itself did not.
+    if (!changed) break;
+  }
+  const order = container.childOrder;
+  for (const [id, placement] of holds) {
+    if (store.getNodeTruth(parentId)?.container?.childOrder !== order) return;
+    const child = store.getNodeTruth(id);
+    if (
+      child?.lifecycle === byId.get(id)?.lifecycle &&
+      child?.membership?.parentId === parentId &&
+      !carriesPosition(child.membership.placement)
+    ) {
+      store.patchPlacement(id, placement, { force: true });
+    }
+  }
+  if (state !== initial && store.getNodeTruth(parentId)?.container?.childOrder === order) {
+    store.setContainerState(parentId, state, { force: true });
+  }
+}
 
 /** A held handle can outlive the publication that offered it. */
 export function hasLiveReveal(s: HostState, held: Affordance): boolean {
@@ -96,7 +180,12 @@ export function dispatchAffordance(
     trace('layout', `dispatchAffordance ${s.parentId}: REJECTED (lock.arrange)`);
     return;
   }
-  const items = visibleItems(s);
+  const { items, hidden } = projectContainerChildren(
+    s.store,
+    s.parentId,
+    s.natural,
+    s.drag ?? undefined,
+  );
   const options = (container.config ?? {}) as Record<string, unknown>;
   const current = currentState(s, strategy, items, options);
   const currentLayout = runStrategy(s, viewport, strategy, current);
@@ -114,6 +203,7 @@ export function dispatchAffordance(
     container: viewport,
     options,
     items,
+    ...(hidden.length ? { hidden } : {}),
     state: current,
   });
   const prepareState = () => {

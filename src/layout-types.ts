@@ -593,6 +593,8 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     container: Size;
     options: Record<string, unknown>;
     items: LayoutItem[];
+    /** Hidden children in their layout slots. */
+    hidden?: HiddenItem[];
     /** The strategy state in the dispatching wrapper's own frame. */
     state?: TState | undefined;
   }): readonly PlacementProposal[] | void;

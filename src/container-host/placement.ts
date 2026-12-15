@@ -135,6 +135,7 @@ export function applyPlacements(
   const commitState = prepareState?.();
   const write = () => {
     for (const { id, patch, hold } of uncontrolled) {
+      if (s.store.getNodeTruth(id)?.membership?.parentId !== s.parentId) continue;
       // Locks were checked for the entire gesture before any placement event.
       s.store.patchPlacement(id, patch, { force: true });
       if (!hold && ('size' in patch || 'share' in patch)) written?.add(id);
@@ -144,7 +145,7 @@ export function applyPlacements(
   };
   if (atomic) {
     // A controlled placement can change asynchronously or reject a request.
-    // The order change requires every holding write to land first.
+    // The order change requires every holding write to land in this transaction.
     if (notices.length > 0) return;
     s.store.transact(() => {
       if (uncontrolled.some(({ id }) => s.placementControls.has(id))) return;

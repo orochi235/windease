@@ -7,6 +7,7 @@ import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { dispatchStrategyAffordance } from '../test-utils/dispatch-strategy-affordance.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import type { DesktopConfig } from './desktop/config.js';
 import { desktopStrategy } from './desktop/index.js';
 import { flipAffordance, flipEvent, mirrorOf } from './desktop/mirror.js';
@@ -24,6 +25,7 @@ const CONTAINER = { w: 400, h: 300 };
 
 interface Win {
   id: string;
+  focus?: boolean;
   placement?: Record<string, unknown>;
   w?: number;
   h?: number;
@@ -31,15 +33,23 @@ interface Win {
   maxSize?: Size;
 }
 
-function desktop(config: Record<string, unknown>, wins: Win[]): Store {
-  const s = new Store();
+function desktop(config: Record<string, unknown>, wins: Win[], s = new Store()): Store {
   s.registerNode(createNode({ kind: 'zone', id: Z, container: { strategyId: 'desktop', config } }));
-  for (const { id, placement = {}, w = 100, h = 80, minSize, maxSize } of wins) {
+  for (const { id, focus, placement = {}, w = 100, h = 80, minSize, maxSize } of wins) {
     const nid = asNodeId(id);
     const hints: Record<string, Size> = { preferredSize: { w, h } };
     if (minSize) hints.minSize = minSize;
     if (maxSize) hints.maxSize = maxSize;
-    s.registerNode(createNode({ kind: 'window', id: nid, parentId: Z, placement, hints }));
+    s.registerNode(
+      createNode({
+        kind: 'window',
+        id: nid,
+        parentId: Z,
+        placement,
+        hints,
+        ...(focus ? { focus } : {}),
+      }),
+    );
     s.showNode(nid);
   }
   return s;
@@ -93,22 +103,48 @@ function harness(inner?: Inner) {
 const placementOf = (s: Store, id: string) => s.getNode(asNodeId(id))?.membership?.placement ?? {};
 
 describe('desktop window depth', () => {
-  it('puts a visibly shaded window behind its placed peers even when its position is locked', () => {
+  it('does not exchange icon slots through a shaded window’s depth control', () => {
     const trace = captureTrace('layout');
-    const { click, layoutOf } = harness(gridStrategy as Inner);
-    const s = desktop({ controls: ['depth'], minimize: 'icon', inner: { maxItems: 1, cols: 1 } }, [
-      { id: 'icon', placement: { icon: true } },
+    const { strategy, layoutOf } = harness(gridStrategy as Inner);
+    const options = {
+      controls: ['depth', 'minimize'],
+      minimize: 'icon',
+      inner: { maxItems: 1, cols: 1 },
+    };
+    const s = desktop(options, [
+      { id: 'back' },
+      { id: 'icon', placement: { minimized: true } },
+      { id: 'shade', placement: { minimized: true } },
+    ]);
+    const layout = layoutOf(s);
+    expect(layout.placements.get('shade')?.h).toBe(28);
+    expect(layout.placements.get('icon')?.h).toBeGreaterThan(28);
+    expect(trace.matching(/shade minimized to an icon rejected by the icon layer/)).not.toEqual([]);
+    expect(layout.affordances.map(({ id }) => id)).not.toContain('desktop:depth:shade');
+    const affordanceId = 'desktop:depth:shade';
+    dispatchStrategyAffordance(strategy, {
+      event: { affordanceId, kind: 'click', payload: {} },
+      affordance: { id: affordanceId, kind: 'click', rect: layout.placements.get('shade')! },
+      store: s,
+      parentId: Z,
+      container: CONTAINER,
+      options,
+      items: s.getChildren(Z).map(nodeToLayoutItem),
+    });
+    expect(s.getNode(Z)?.container?.childOrder).toEqual(['back', 'icon', 'shade']);
+    expect(trace.matching(/shade depth refused/)).not.toEqual([]);
+  });
+
+  it('keeps depth available for a window intentionally minimized to a shade', () => {
+    const { click, layoutOf } = harness();
+    const s = desktop({ controls: ['depth'], minimize: 'shade' }, [
       { id: 'back' },
       { id: 'shade', placement: { minimized: true } },
-      { id: 'unplaced', w: 0, h: 0 },
     ]);
     s.setLock(asNodeId('shade'), { move: true });
     expect(layoutOf(s).placements.get('shade')?.h).toBe(28);
-    expect(trace.matching(/shade minimized to an icon rejected by the icon layer/)).not.toEqual([]);
-    expect(trace.matching(/shade minimized to an icon with no icon layer/)).toEqual([]);
-    expect(layoutOf(s).placements.has('unplaced')).toBe(false);
     click(s, 'desktop:depth:shade');
-    expect(s.getNode(Z)?.container?.childOrder).toEqual(['icon', 'shade', 'back', 'unplaced']);
+    expect(s.getNode(Z)?.container?.childOrder).toEqual(['shade', 'back']);
   });
 
   it('keeps the saved icon cell when toggling window depth', () => {
@@ -173,6 +209,83 @@ describe('desktop window depth', () => {
     expect(s.getNode(Z)?.container?.childOrder).toEqual(['front', 'back', 'utility']);
     expect(s.getPinnedIndex(asNodeId('back'))).toBe(1);
     expect(layoutOf(s).placements.get('utility')?.z).toBe(3);
+  });
+
+  it('reorders before a holding write can remove the depth target', () => {
+    const { strategy } = harness();
+    const front = asNodeId('front');
+    const s = desktop({ controls: ['depth'] }, [{ id: 'back' }, { id: front }]);
+    s.setLock(front, { move: true });
+    const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport(CONTAINER);
+    let reordered: readonly string[] | undefined;
+    s.events.on('node.placementChanged', ({ id }) => {
+      if (id !== front) return;
+      reordered = s.getNodeTruth(Z)?.container?.childOrder;
+      s.unregisterNode(front);
+    });
+    host.dispatchAffordance({ affordanceId: 'desktop:depth:front', kind: 'click', payload: {} });
+    expect(reordered).toEqual(['front', 'back']);
+    expect(s.getNodeTruth(front)).toBeUndefined();
+    host.destroy();
+  });
+
+  it('keeps the move-locked cascade position during a focus raise', () => {
+    const { strategy } = harness();
+    const s = desktop({ raise: 'focus' }, [{ id: 'a', focus: true }, { id: 'b' }]);
+    const a = asNodeId('a');
+    s.setLock(a, { move: true });
+    const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport(CONTAINER);
+    expect(host.layout().placements.get(a)).toMatchObject({ x: 0, y: 0, z: 1 });
+    s.focusNode(a);
+    expect(s.getNodeTruth(Z)?.container?.childOrder).toEqual(['b', 'a']);
+    expect(host.layout().placements.get(a)).toMatchObject({ x: 0, y: 0, z: 2 });
+    host.destroy();
+  });
+});
+
+describe('desktop gesture placement', () => {
+  it.each(['desktop:drag:a', 'desktop:resize:e:a'])(
+    'holds a cascaded move-locked peer after %s',
+    (affordanceId) => {
+      const { strategy } = harness();
+      const s = desktop({ drag: true, resizable: true }, [{ id: 'a' }, { id: 'b' }]);
+      const b = asNodeId('b');
+      s.setLock(b, { move: true });
+      const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+      host.setViewport(CONTAINER);
+      expect(host.layout().placements.get(b)).toMatchObject({ x: 24, y: 24 });
+      host.dispatchAffordance({ affordanceId, kind: 'drag', payload: { dx: 10 } });
+      expect(host.layout().placements.get(b)).toMatchObject({ x: 24, y: 24 });
+      expect(s.getPlacement(b)).toMatchObject({ x: 24, y: 24 });
+      host.destroy();
+    },
+  );
+
+  it('accumulates incremental title drags and edge resizes before publication', () => {
+    const { strategy } = harness();
+    const s = desktop(
+      { drag: true, resizable: true },
+      [{ id: 'a' }],
+      new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() }),
+    );
+    s.flushNow();
+    const a = asNodeId('a');
+    const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport(CONTAINER);
+    host.layout();
+    for (const affordanceId of ['desktop:drag:a', 'desktop:resize:e:a']) {
+      for (let repeat = 0; repeat < 2; repeat++) {
+        host.dispatchAffordance({ affordanceId, kind: 'drag', payload: { dx: 10 } });
+      }
+    }
+    expect(s.getNodeTruth(a)?.membership?.placement).toMatchObject({
+      x: 20,
+      y: 0,
+      size: { w: 120 },
+    });
+    host.destroy();
   });
 });
 
@@ -690,6 +803,34 @@ describe('projected desktop icons', () => {
     expect(placementOf(s, 'a').minimized).toBeUndefined();
     click();
     expect(layoutOf(s).placements.get('a')).toMatchObject({ x: 17, y: 27, h: 80 });
+  });
+
+  it('uses the same hidden icon reservation when dispatching the shade’s zoom', () => {
+    const strategy = desktopStrategy({
+      name: 'reserve hidden icon slot',
+      layout: ({ hidden, items }) => ({
+        placements: new Map(
+          (hidden?.length ? [] : items.slice(0, 1)).map(({ id }) => [
+            id,
+            { x: 0, y: 0, z: 0, w: 64, h: 64 },
+          ]),
+        ),
+        affordances: [],
+      }),
+    });
+    const s = desktop({ minimize: 'icon', controls: ['zoom'] }, [
+      { id: 'hidden', placement: { icon: true } },
+      { id: 'shade', placement: { minimized: true } },
+    ]);
+    const shade = asNodeId('shade');
+    s.hideNode(asNodeId('hidden'));
+    const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+    host.setViewport(CONTAINER);
+    expect(host.layout().placements.get(shade)?.h).toBe(28);
+    host.dispatchAffordance({ affordanceId: 'desktop:zoom:shade', kind: 'click', payload: {} });
+    expect(host.layout().placements.get(shade)).toMatchObject(CONTAINER);
+    expect(s.getPlacement(shade).minimized).toBeUndefined();
+    host.destroy();
   });
 
   it('can restore a shaded window that could not reserve an icon slot', () => {
