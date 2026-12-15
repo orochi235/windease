@@ -1,3 +1,4 @@
+import { projectDeparture } from '../drop-departure.js';
 import {
   CycleError,
   DuplicateNodeError,
@@ -106,7 +107,7 @@ export function registerSnapshotNode(c: StoreCore, input: Node): void {
       (to === 'hidden' || to === 'destroyed') &&
       current?.lifecycle === lifecycle &&
       lifecycle.state === to &&
-      !c.focusDepartures.includes(id)
+      !c.focusDepartures.some(({ departing }) => departing === id)
     ) {
       const parentId = current.membership?.parentId;
       if (parentId !== undefined) {
@@ -274,7 +275,7 @@ function assertRehome(
 }
 
 function unregisterNodeInner(c: StoreCore, id: NodeId, node: Node): void {
-  c.focusDepartures.push(id);
+  c.focusDepartures.push({ departing: id, removeSlot: true });
   try {
     holdPublication(c, () => unregisterSubtree(c, id, node));
   } finally {
@@ -288,8 +289,16 @@ function unregisterSubtree(c: StoreCore, id: NodeId, node: Node): void {
     const siblings = c.nodes.get(parentId)?.container?.childOrder ?? [];
     fallback(c, parentId, id, siblings, 'unregistered');
   }
-  // Before the cascade, so the successor is chosen outside a subtree that still exists.
-  succeedFocusLeaving(c, id, 'destroyed', true);
+  // Empty ancestors can still occupy visible slots until the removal coalesces.
+  let scope = id;
+  if (!c.coalescing) {
+    const { removed } = projectDeparture(c.store, id);
+    for (const ancestor of removed) {
+      if (ancestor !== id && c.nodes.get(ancestor)?.lock?.destroy) break;
+      scope = ancestor;
+    }
+  }
+  succeedFocusLeaving(c, scope, 'destroyed', true);
   const descendantIds: NodeId[] = [];
   if (node.container) {
     collectDescendants(c, id, descendantIds);

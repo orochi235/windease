@@ -51,6 +51,12 @@ export const shelfStrategy: LayoutStrategy<void, string> = {
     overflowMode: PACK_OVERFLOW_MODES,
     pocket: 'object',
   },
+  shownChildren({ container, items, options }) {
+    if (!container) return undefined;
+    return [
+      ...shelfStrategy.layout({ container, items, options, state: undefined }).placements.keys(),
+    ];
+  },
   layout({ items, container, options }): LayoutResult<string> {
     const pocket = packPocketPass(shelfStrategy, { items, container, options });
     if (pocket) return pocket;
