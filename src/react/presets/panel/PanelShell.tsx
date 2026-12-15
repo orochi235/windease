@@ -13,8 +13,8 @@ import { ResizeGestureContext } from '../../resize-gesture.js';
 import { useOptionalStrategyRegistry } from '../../strategies.js';
 import {
   DEFAULT_SETTLE_MS,
-  scrollExtentStyle,
   useDropContainerLayout,
+  useOverflowExtent,
   useOverflowOrigin,
   useScrollOffset,
 } from '../../useContainerLayout.js';
@@ -91,7 +91,8 @@ export function PanelShell(props: PanelShellProps) {
   }
   if (layout.isPreview && dropPreview.sourceId) layoutInfo.previewSourceId = dropPreview.sourceId;
 
-  const extent = hostsLayout ? scrollExtentStyle(layout, undefined, props.style) : undefined;
+  const overflowExtent = useOverflowExtent(layout, ref, undefined, props.style);
+  const extent = hostsLayout ? overflowExtent : undefined;
   const panelStyle: CSSProperties | undefined = hostsLayout
     ? {
         position: 'relative',

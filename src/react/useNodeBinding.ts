@@ -1,6 +1,10 @@
 import { useId, useInsertionEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import { type Node, type NodeId, reconcilePinned, type Store, trace } from '../index.js';
-import { type BindingRehomeOptions, DESTROY_BEFORE_REHOME } from '../store/options.js';
+import {
+  type BindingRehomeOptions,
+  DEFER_PARENT_COALESCENCE,
+  DESTROY_BEFORE_REHOME,
+} from '../store/options.js';
 import { useChildRegistryFromContext, useParentId } from './ParentContext.js';
 import { useStore } from './Provider.js';
 import { releaseHeld, writeDuringRender } from './renderWrites.js';
@@ -11,7 +15,15 @@ interface BindingScope {
   parents: Map<NodeId, Set<Register>>;
   owners: Map<NodeId, Set<Register>>;
   pendingContainers: Set<NodeId>;
-  mounted: Map<NodeId, { owner: string; declaredParent: () => NodeId | null; recover: () => void }>;
+  mounted: Map<
+    NodeId,
+    {
+      owner: string;
+      declaredParent: () => NodeId | null;
+      rehome: () => NodeId | undefined;
+      recover: () => void;
+    }
+  >;
   pendingRecovery: Set<Register>;
 }
 
@@ -99,6 +111,8 @@ export interface NodeBindingOptions {
   factory: (id: NodeId, parentId: NodeId | null) => Node;
   /** Create a newly declared capability before waiting children run layout effects. */
   prepareContainer?: ((store: Store, id: NodeId) => void) | undefined;
+  /** Apply declared locks before any binding in the commit pins a child. */
+  reconcileLock?: (store: Store, id: NodeId) => void;
   /** Apply prop-derived state to the registered node after each commit. */
   reconcile?: (store: Store, id: NodeId) => void;
   /** Show or hide the node to match props. Runs after `reconcile`. */
@@ -149,8 +163,11 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
 
   const ownerToken = `jsx:${reactId}`;
   const latest = useRef({ opts, parentId });
+  const retryParent = useRef<Register | null>(null);
   useInsertionEffect(() => {
+    const changedParent = latest.current.parentId !== parentId;
     latest.current = { opts, parentId };
+    if (changedParent) retryParent.current?.();
   });
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const mounted = useRef<Store | null>(null);
@@ -183,6 +200,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     const attempt = (recovery: boolean): void => {
       cancelWait?.();
       cancelWait = undefined;
+      retryParent.current = null;
       if (!live) return;
       const { opts: current, parentId: parent } = latest.current;
       const again = () => attempt(recovery || attemptedLayout.current);
@@ -196,6 +214,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         }
         if (parent !== null && !store.getNodeTruth(parent)?.container) {
           waiting.current = 'parent';
+          retryParent.current = () => writeDuringRender(again);
           const cancelParentWait = waitFor(scope.parents, parent, again);
           if (!recovery) {
             cancelWait = cancelParentWait;
@@ -232,6 +251,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         scope.mounted.set(id, {
           owner: ownerToken,
           declaredParent: () => latest.current.parentId,
+          rehome: () => latest.current.opts.rehome,
           recover: () => attempt(true),
         });
         // Arrange locks must be in place before any declared child reconciles.
@@ -265,6 +285,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       registrationError.current = null;
       attemptedLayout.current = false;
       waiting.current = null;
+      retryParent.current = null;
       if (scope.mounted.get(id)?.owner === ownerToken) {
         scope.mounted.delete(id);
         scope.pendingContainers.delete(id);
@@ -275,16 +296,22 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       const descendants = ownedDescendants(store, scope, node);
       // Forced teardown belongs to JSX even when the host locks user removal.
       writeDuringRender(() => {
-        const removal: BindingRehomeOptions =
-          to === undefined
-            ? { force: true }
-            : {
-                force: true,
-                rehome: to,
-                [DESTROY_BEFORE_REHOME]: descendants.filter(
-                  (child) => scope.mounted.get(child)?.declaredParent() === id,
-                ),
-              };
+        const removal: BindingRehomeOptions = { force: true };
+        if (to !== undefined) {
+          removal.rehome = to;
+          removal[DESTROY_BEFORE_REHOME] = descendants.filter(
+            (child) => scope.mounted.get(child)?.declaredParent() === id,
+          );
+        }
+        const parent = node.membership?.parentId;
+        const binding = parent !== undefined ? scope.mounted.get(parent) : undefined;
+        if (parent !== undefined && binding?.rehome() !== undefined) {
+          removal[DEFER_PARENT_COALESCENCE] = (coalesce) => {
+            queueMicrotask(() => {
+              if (scope.mounted.get(parent) === binding) coalesce();
+            });
+          };
+        }
         store.unregisterNode(id, removal);
         for (const child of descendants) {
           if (!store.getNodeTruth(child)) scope.mounted.get(child)?.recover();
@@ -297,16 +324,19 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   useInsertionEffect(() => {
     const scope = scopeFor(store);
     if (scope.mounted.get(id)?.owner !== ownerToken) return;
-    if (opts.prepareContainer && !store.getNodeTruth(id)?.container) {
-      scope.pendingContainers.add(id);
-      writeDuringRender(() => {
+    const node = store.getNodeTruth(id);
+    if (node?.meta?.[JSX_OWNER_META_KEY] !== ownerToken) return;
+    writeDuringRender(() => {
+      if (opts.prepareContainer && !node.container) {
+        scope.pendingContainers.add(id);
         opts.prepareContainer?.(store, id);
         if (store.getNodeTruth(id)?.container) ready(scope.parents, id);
-      });
-    }
-    if (!opts.prepareContainer || store.getNodeTruth(id)?.container) {
-      scope.pendingContainers.delete(id);
-    }
+      }
+      opts.reconcileLock?.(store, id);
+      if (!opts.prepareContainer || store.getNodeTruth(id)?.container) {
+        scope.pendingContainers.delete(id);
+      }
+    });
   });
 
   const registry = useChildRegistryFromContext();

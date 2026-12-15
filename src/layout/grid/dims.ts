@@ -61,6 +61,8 @@ export function readDims(cfg: GridConfig): GridDims {
     maxRows: read('maxRows'),
     maxItems: read('maxItems'),
   };
+  if (dims.cols !== undefined) dims.maxCols = undefined;
+  if (dims.rows !== undefined) dims.maxRows = undefined;
   if (dims.maxItems !== undefined && (dims.maxCols !== undefined || dims.maxRows !== undefined)) {
     throw new WindeaseError(
       'invalid-grid-config',

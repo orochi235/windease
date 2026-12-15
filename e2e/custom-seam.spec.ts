@@ -13,6 +13,20 @@ const grip = (page: Page, after: string) => page.locator(`[data-grip="resize-x-c
 const armed = (page: Page) => page.locator('[data-grip-armed]');
 const readout = (page: Page) => page.locator('[data-testid="cs-readout"]');
 
+test('a held custom seam suspends pane settle animation until release', async ({ page }) => {
+  await openStory(page, STORY);
+  const seam = grip(page, 'editor');
+  const start = centerOf(await settledBox(seam));
+  const pane = page.locator('[data-node="cs-editor"]');
+  await expect(pane).toHaveCSS('transition-duration', '0.15s, 0.15s, 0.15s, 0.15s');
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 10, start.y);
+  await expect(pane).toHaveCSS('transition-duration', '0s');
+  await page.mouse.up();
+  await expect(pane).toHaveCSS('transition-duration', '0.15s, 0.15s, 0.15s, 0.15s');
+});
+
 async function attr(page: Page, after: string, name: string): Promise<number> {
   return Number(await grip(page, after).getAttribute(name));
 }

@@ -6,7 +6,9 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
+  useState,
   useSyncExternalStore,
 } from 'react';
 import { layoutBeforePreview, permitsLiveReveal } from '../container-host/host.js';
@@ -205,7 +207,7 @@ export function useDropContainerLayout(
       enabled && registry ? new ContainerHost(store, parentId, registry, { detached: true }) : null,
     [enabled, store, parentId, registry],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!host) return;
     // `host` comes from useMemo, so a StrictMode remount hands back the same
     // instance this cleanup destroyed. Re-attach rather than assume a fresh one.
@@ -266,8 +268,17 @@ export function useDropContainerLayout(
   );
   useElementBinding(pointerRef, observePointer);
 
+  const subscribed = useRef<ContainerHost | null>(null);
   const subscribe = useCallback(
-    (onChange: () => void) => host?.subscribe(() => notifyOrHold(onChange)) ?? noBinding(),
+    (onChange: () => void) => {
+      if (!host) return noBinding();
+      subscribed.current = host;
+      const off = host.subscribe(() => notifyOrHold(onChange));
+      return () => {
+        if (subscribed.current === host) subscribed.current = null;
+        off();
+      };
+    },
     [host],
   );
   const readLayout = host?.layout ?? readInactiveLayout;
@@ -302,7 +313,17 @@ export function useDropContainerLayout(
     [host],
   );
 
-  const setView = useCallback((view: View) => host?.setView(view), [host]);
+  const [, refresh] = useReducer((state: number) => state + 1, 0);
+  const setView = useCallback(
+    (view: View) => {
+      if (!host) return;
+      const before = subscribed.current === host ? undefined : host.layout().view;
+      host.setView(view);
+      // Fitting runs in layout, before useSyncExternalStore first subscribes.
+      if (before !== undefined && host.layout().view !== before) refresh();
+    },
+    [host],
+  );
 
   const command = useCallback((cmd: StrategyCommand) => host?.command(cmd), [host]);
 
@@ -438,6 +459,7 @@ export function placedPaneStyle(rect: PlacedRect): CSSProperties {
         width: turn.w,
         height: turn.h,
         transform: `rotate(${turn.deg}deg)`,
+        ...collapsedStyle(rect),
       }
     : {
         position: 'absolute',
@@ -492,6 +514,69 @@ export function scrollExtentStyle(
   if (overflow.top && style?.margin === undefined && style?.marginTop === undefined)
     out.marginTop = overflow.top * layout.view.scale;
   return out;
+}
+
+/** Resolve authored logical margins to the physical sides that the layout owns. */
+export function useOverflowExtent(
+  layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
+  ref: RefObject<Element | null>,
+  fit?: FitMode,
+  style?: CSSProperties,
+): CSSProperties | undefined {
+  const hasLogicalMargins =
+    style?.marginInline !== undefined ||
+    style?.marginInlineStart !== undefined ||
+    style?.marginInlineEnd !== undefined ||
+    style?.marginBlock !== undefined ||
+    style?.marginBlockStart !== undefined ||
+    style?.marginBlockEnd !== undefined;
+  const [axes, setAxes] = useState({ direction: 'ltr', writingMode: 'horizontal-tb' });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!hasLogicalMargins || !el) return;
+    const css = el.ownerDocument.defaultView?.getComputedStyle(el);
+    const direction = css?.direction || 'ltr';
+    const writingMode = css?.writingMode || 'horizontal-tb';
+    if (axes.direction !== direction || axes.writingMode !== writingMode) {
+      setAxes({ direction, writingMode });
+    }
+  });
+  if (!hasLogicalMargins) return scrollExtentStyle(layout, fit, style);
+
+  const writing = style?.writingMode ?? axes.writingMode;
+  const rtl = (style?.direction ?? axes.direction) === 'rtl';
+  const vertical = /^(vertical|sideways)-/.test(writing);
+  const inlineStartsNear = rtl === (writing === 'sideways-lr');
+  const inlineNear =
+    style?.marginInline !== undefined ||
+    (inlineStartsNear ? style?.marginInlineStart : style?.marginInlineEnd) !== undefined;
+  const blockNear =
+    style?.marginBlock !== undefined ||
+    (!vertical || writing.endsWith('-lr') ? style?.marginBlockStart : style?.marginBlockEnd) !==
+      undefined;
+  return scrollExtentStyle(layout, fit, {
+    margin: style?.margin,
+    marginLeft: (vertical ? blockNear : inlineNear) ? 0 : style?.marginLeft,
+    marginTop: (vertical ? inlineNear : blockNear) ? 0 : style?.marginTop,
+  });
+}
+
+/** Clip a zoomed-out layout box to its rendered scroll footprint.
+ * Transformed elements still contribute their pre-transform bounds to overflow. */
+export function zoomedScrollFrame(
+  layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
+  extent: CSSProperties | undefined,
+): CSSProperties | undefined {
+  const { viewport, overflow, view } = layout;
+  if (!viewport || view.scale >= 1) return undefined;
+  const left = typeof extent?.marginLeft === 'number' ? extent.marginLeft : 0;
+  const top = typeof extent?.marginTop === 'number' ? extent.marginTop : 0;
+  return {
+    position: 'relative',
+    overflow: 'clip',
+    width: Math.max(0, left + view.x + (viewport.w + (overflow?.w ?? 0)) * view.scale),
+    height: Math.max(0, top + view.y + (viewport.h + (overflow?.h ?? 0)) * view.scale),
+  };
 }
 
 /**

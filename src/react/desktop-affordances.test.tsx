@@ -16,6 +16,7 @@ const STRATEGIES = { desktop: desktopStrategy() as never };
 function renderDesktop(
   config: Record<string, unknown>,
   props: { affordanceTabStops?: boolean } = {},
+  width = 50,
 ) {
   const store = new Store();
   store.registerNode(
@@ -31,7 +32,7 @@ function renderDesktop(
         id: asNodeId(id),
         parentId: ZONE,
         placement: { x, y: 0 },
-        hints: { preferredSize: { w: 50, h: 50 } },
+        hints: { preferredSize: { w: width, h: 50 } },
         meta: { title: id },
       }),
     );
@@ -74,6 +75,33 @@ describe('desktop affordances in <Container>', () => {
     const band = hit('desktop:drag:a');
     expect(hit('desktop:resize:n:a')).toBe(top);
     expect(band.compareDocumentPosition(top) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('pads desktop edges away from a narrow title drag slot', () => {
+    const { hit } = renderDesktop(
+      {
+        drag: true,
+        resizable: ['w', 'e'],
+        edgeSize: 12,
+        controls: ['close', 'minimize', 'zoom', 'depth'],
+      },
+      {},
+      40,
+    );
+    const west = hit('desktop:resize:w:a');
+    const east = hit('desktop:resize:e:a');
+    const drag = hit('desktop:drag:a');
+    const controlsStart = Number.parseFloat(hit('desktop:close:a').style.left);
+    const westEnd = Number.parseFloat(west.style.left) + Number.parseFloat(west.style.width);
+    expect(Number.parseFloat(west.style.left)).toBeLessThan(0);
+    expect(westEnd).toBe(12);
+    expect(westEnd).toBeLessThan(controlsStart);
+    expect(
+      Number.parseFloat(drag.style.left) + Number.parseFloat(drag.style.width),
+    ).toBeGreaterThan(westEnd);
+    expect(
+      Number.parseFloat(east.style.left) + Number.parseFloat(east.style.width),
+    ).toBeGreaterThan(40);
   });
 
   it('retains mounted handle order after a suspended removal', async () => {

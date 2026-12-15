@@ -48,8 +48,11 @@ export interface UnregisterOptions extends MutateOptions {
 
 /** Binding-owned descendants to remove inside a rehome transaction. */
 export const DESTROY_BEFORE_REHOME = Symbol('destroyBeforeRehome');
+/** Give a mounting system time to finish a parent binding's own teardown. */
+export const DEFER_PARENT_COALESCENCE = Symbol('deferParentCoalescence');
 export type BindingRehomeOptions = UnregisterOptions & {
   [DESTROY_BEFORE_REHOME]?: readonly NodeId[];
+  [DEFER_PARENT_COALESCENCE]?: (coalesce: () => void) => void;
 };
 
 /** How a turn is eased. `t` and the return are both 0…1. */

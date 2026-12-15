@@ -23,12 +23,13 @@ import {
   DEFAULT_SETTLE_MS,
   FITTED_BOX,
   fitFrameStyle,
-  scrollExtentStyle,
   useDropContainerLayout,
+  useOverflowExtent,
   useOverflowOrigin,
   useScrollOffset,
   useViewBinding,
   viewStyle,
+  zoomedScrollFrame,
 } from '../../useContainerLayout.js';
 import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
@@ -107,16 +108,30 @@ export function ZoneShell(props: ZoneShellProps) {
   // wrapper div is the absolute box and PresetShell's div needs to fill it
   // and serve as the positioned ancestor for descendants. When the Zone is
   // a root, the viewport prop (or style) sets its size.
-  const extent = placesChildren ? scrollExtentStyle(layout, props.fit, props.style) : undefined;
+  const overflowExtent = useOverflowExtent(layout, ref, props.fit, props.style);
+  const extent = placesChildren ? overflowExtent : undefined;
+  const scrollFrame =
+    placesChildren && props.scrollRef && !props.fit && layout.mode === 'placed'
+      ? zoomedScrollFrame(layout, extent)
+      : undefined;
+  const boxExtent = scrollFrame
+    ? {
+        width: layout.viewport?.w,
+        height: layout.viewport?.h,
+        marginLeft: extent?.marginLeft,
+        marginTop: extent?.marginTop,
+      }
+    : extent;
   const zoneStyle: CSSProperties = {
     ...(placesChildren ? { position: 'relative' } : null),
-    ...(props.fit ? FITTED_BOX : null),
+    ...(props.fit || scrollFrame ? FITTED_BOX : null),
     ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
     ...(props.fit && props.unclipped ? { overflow: 'visible' } : null),
     ...(props.scrollRef && (extent?.marginLeft || extent?.marginTop)
       ? { overflow: 'visible' }
       : null),
-    ...extent,
+    ...boxExtent,
+    ...(scrollFrame ? { overflow: 'visible' } : null),
     ...(measuresOwnBox && extent
       ? { width: props.style?.width, height: props.style?.height, overflow: 'visible' }
       : null),
@@ -254,7 +269,7 @@ export function ZoneShell(props: ZoneShellProps) {
           ref: frameRef,
           style: props.fit
             ? fitFrameStyle(props.fit, props.viewport, view, props.unclipped)
-            : { display: 'contents' },
+            : (scrollFrame ?? { display: 'contents' }),
         }}
       >
         {props.children}

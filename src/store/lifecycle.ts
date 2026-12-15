@@ -23,7 +23,12 @@ import {
 import { adoptFocus, observeFocus } from './focus/focus.js';
 import { forgetFocus, succeedFocusLeaving } from './focus/succession.js';
 import { clampPins, coalesceParent, fallback, markPopulating, showArrival } from './move/settle.js';
-import { type BindingRehomeOptions, DESTROY_BEFORE_REHOME, type MutateOptions } from './options.js';
+import {
+  type BindingRehomeOptions,
+  DEFER_PARENT_COALESCENCE,
+  DESTROY_BEFORE_REHOME,
+  type MutateOptions,
+} from './options.js';
 
 export function registerNode(c: StoreCore, node: Node): void {
   if (node.membership && 'pinned' in node.membership.placement) {
@@ -152,7 +157,11 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     const live = c.nodes.get(id);
     if (live) unregisterNodeInner(c, id, live);
     else trace('store', `unregister: ${id} already pruned after rehome`);
-    if (wasIn !== undefined) coalesceParent(c, wasIn);
+    if (wasIn !== undefined) {
+      const defer = opts?.[DEFER_PARENT_COALESCENCE];
+      if (defer) defer(() => c.store.transact(() => coalesceParent(c, wasIn), 'coalesceParent'));
+      else coalesceParent(c, wasIn);
+    }
   }, 'unregisterNode');
 }
 
