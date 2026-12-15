@@ -110,6 +110,61 @@
    "at": "2026-12-15T04:27:55.337Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.6869901,
+   "minutes": 3.8965,
+   "at": "2026-12-15T06:51:16.762Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.6249469000000001,
+   "minutes": 3.9032833333333334,
+   "at": "2026-12-15T06:55:11.182Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5230884,
+   "minutes": 2.922966666666667,
+   "at": "2026-12-15T06:58:07.011Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.7659467,
+   "minutes": 4.046283333333333,
+   "at": "2026-12-15T07:02:10.028Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.6137121,
+   "minutes": 3.2052666666666667,
+   "at": "2026-12-15T07:05:22.574Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -706,7 +761,9 @@
    "severity": "medium",
    "scenario": "A nested autoUnsplit stack P has one tab G, an autoPrune container whose only child is S. Call stackNodes(S, G, …). Moving S into P empties and prunes G, then autoUnsplit lifts S out of P and destroys P. The following activeId write throws for missing P after the move and both removals. The composite should account for coalescing before it mutates.",
    "fix": [
-    "src/store/move/settle.ts"
+    "src/store/move/settle.ts",
+    "src/store/wrap.ts",
+    "src/store/options.ts"
    ],
    "size": "function",
    "cause": "existing-stack path assumes the destination survives settle",
@@ -714,12 +771,18 @@
    "firstOccasion": 2,
    "sightings": [
     2,
-    9
+    9,
+    10,
+    11,
+    14
    ],
    "sources": {
     "codex": [
      2,
-     9
+     9,
+     10,
+     11,
+     14
     ]
    },
    "movedTo": {
@@ -2432,6 +2495,411 @@
      22
     ]
    }
+  },
+  {
+   "id": "D95",
+   "claim": "Cancelling a turn back to its committed angle leaves the container layout on the cancelled animation frame",
+   "where": "src/store/patches.ts:123 (setHints)",
+   "severity": "medium",
+   "scenario": "Lay out a strip child at a committed 10° turn, animate it toward 90°, tick until it is at 50°, and let ContainerHost lay out that frame. Calling setHints(id, { turn: 10 }) writes 10° and cancels the turn. The store emits neither node.hintsChanged nor turn.frame because the committed hint did not change. In the default unthrottled store, ContainerHost has no published-child signal either, so its cached placement can stay at 50° until an unrelated invalidation. Cancelling should redraw at 10° without making a history entry.",
+   "fix": [
+    "src/store/patches.ts"
+   ],
+   "size": "line",
+   "cause": "render frame change suppressed with the history event",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    13
+   ],
+   "sources": {
+    "codex": [
+     10,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "Stacking into an existing stack replaces the selected tab with a tab the move just hid",
+   "where": "src/store/wrap.ts:186 (stackNodes)",
+   "severity": "medium",
+   "scenario": "An existing stack shows its second tab B, with A first. A host uses a node.moved listener to hide an incoming tab C. Call stackNodes(C, B, options). The move's normal arrival handling respects the listener's hide, then stackNodes writes activeId: C anyway. The stack cannot display C and falls back to A, switching away from B although the incoming tab cannot be shown.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "unconditional active-tab write after the move",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     12,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "A destroyed node can take selection in a stack configured to show arrivals",
+   "where": "src/store/move/settle.ts:218 (showArrival)",
+   "severity": "medium",
+   "scenario": "A stack with show: 'dropped' shows its second visible tab B. Move a pane into it and have a node.moved listener call the pane's lifecycle.send('destroy'), which leaves the node registered. The arrival check excludes only 'hidden', so it selects the destroyed pane and the stack falls back to its first visible tab A. An arrival destroyed before selection should leave B selected just as a hidden arrival does.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "line",
+   "cause": "destroyed lifecycle omitted from arrival eligibility",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    11,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     10,
+     11,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "A root ID snapshot returned by Store.rootIds changes in place when a root is added or removed",
+   "where": "src/store/store.ts:134 (Store.rootIds)",
+   "severity": "medium",
+   "scenario": "With the default unthrottled Store, subscribe using useSyncExternalStore(store.subscribe, () => store.rootIds) to render the root IDs. Register or unregister a root. The underlying array is changed with push or splice, so React compares the same reference and skips the render even though the set of roots changed. A previously captured root list also changes retroactively.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "line",
+   "cause": "published snapshot aliases a mutable root list",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "splitInto clears sizing that a move listener wrote for the new strip",
+   "where": "src/store/wrap.ts:357 (splitInto)",
+   "severity": "medium",
+   "scenario": "A node.moved listener applies size: { w: 140 } to a pane when it arrives in a newly created horizontal strip. splitInto announces both arrivals before clearing each pane's old size and share, so it erases the listener's new width and observers see the old parent's widths at arrival. Old sizing should be cleared before the arrival notification so a listener can set sizing for the new parent.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "departure sizing cleanup runs after arrival notification",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "stackNodes overwrites the tab that an arrival observer selected during the stack",
+   "where": "src/store/wrap.ts:186 (stackNodes)",
+   "severity": "medium",
+   "scenario": "Drop a panel onto an existing stack whose show policy is dropped. The move activates the arrival and emits container.configChanged. A listener to that event calls setActiveChild to keep an editor tab visible. After the move returns, stackNodes unconditionally sets activeId to the dropped panel again. A plain move into the same stack honors that listener's selection.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "duplicate activation after the arrival policy has notified listeners",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "The frame event can be delivered after its frame has already been superseded",
+   "where": "src/store/turn.ts:95 (publishTurnFrame)",
+   "severity": "low",
+   "scenario": "With throttling, start a turn and advance to its first changed frame. A throttle.pending listener for that node calls setHints to override its turn angle. The override cancels the animation and emits node.hintsChanged, then the outer tick emits turn.frame for the discarded angle. A listener reading truth on turn.frame sees the committed override and receives a frame notification after the turn has ended.",
+   "fix": [
+    "src/store/turn.ts"
+   ],
+   "size": "function",
+   "cause": "pending listeners run before the frame is announced",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "Wrapping an unpinned target can move its replacement wrapper past a pinned sibling",
+   "where": "src/store/wrap.ts:359 (splitInto)",
+   "severity": "medium",
+   "scenario": "Start with [source, a, pinned, target, b] in a strip, with pinned holding index 2. Split source onto target with edge 'start'. The temporary wrapper starts at index 3, but removing source makes pin preservation put the wrapper at index 1. Removing target then leaves [a, wrapper, pinned, b]. The replacement should occupy the target's slot after pinned, using index 3 as the next free slot. stackNodes takes the same early-insertion path.",
+   "size": "function",
+   "cause": "final slot restoration only runs for a pinned target",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "Strict split can assign a hidden pane a minimum size above its maximum",
+   "where": "src/store/wrap.ts:350 (splitInto)",
+   "severity": "medium",
+   "scenario": "Split a hidden source pane with maxSize.w = 100 onto a visible target with strict.minSize.w = 150 and enough room for the visible pane. The fit check skips the hidden pane, but splitInto installs the 150px floor on it. Showing it later reveals a pane whose stored minimum is greater than its maximum. The split should validate any floor it installs, including on a hidden pane.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "floor validation uses visible panes while floor writes use both panes",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "The split wrapper does not inherit the target's size hint, losing the hint that kept the target visible",
+   "where": "src/store/wrap.ts:336 (splitInto)",
+   "severity": "high",
+   "scenario": "In a shelf container driven headlessly, give a pane a preferredSize of 240×160 and no natural measurement. It has a placement before the split. Split another pane onto it. The replacement group carries the target's placement bag but has no preferredSize, so shelf reports the entire new group as unplaced. The documented replacement of the target's slot should stay visible. stackNodes creates its wrapper the same way, while Store.split already carries the outer sizing hints.",
+   "size": "function",
+   "cause": "wrapper copies placement without the slot's sizing hints",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "The wrapper that stackNodes creates does not inherit a floating target's preferred-size hint, so the replacement disappears",
+   "where": "src/store/wrap.ts:215 (stackNodes)",
+   "severity": "high",
+   "scenario": "In a floatingStrategy(gridStrategy) container, give the onto-pane placement.floating: true and hints.preferredSize of 240 by 160, with no natural measurement. Stack or split a second pane onto it. The replacement copies floating: true but gets no sizing hints. floatingStrategy.sizeOf resolves it to 0 by 0 and layout withholds the wrapper, so neither child appears where the original pane was. The replacement should remain visible in the slot it took over.",
+   "size": "function",
+   "cause": "wrapper creation drops the sizing input for the inherited placement",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "A move listener can reverse two pinned siblings in the source before settle repairs the source pins, leaving the pins wrong",
+   "where": "src/store/move/settle.ts:57 (settle)",
+   "severity": "medium",
+   "scenario": "Start with source order [moving, unpinned, A, B], with A pinned at 2 and B at 3. Move the first pane to another container and use a node.moved listener to reorder the unpinned sibling to index 2, an operation synchronous observers can perform. The shortened source already has three children, but source pin repair has yet to run. Both held indices resolve to slot 2 during the reorder, so B is treated as free and placed ahead of A. Settle then repairs the pins in this reversed order. Repairing source pins before the observer can reorder would keep A before B.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "design",
+   "cause": "source pin repair runs after callbacks can use stale held indices",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "A stack's fallback selection skips the tab that would be selected by default",
+   "where": "src/store/move/settle.ts:190 (fallback)",
+   "severity": "medium",
+   "scenario": "Configure a stack with fallback: 'next' and no activeId. Its first visible tab A is active by default. Hide A, then show A again. B displays only while A is hidden, then A takes over again because the fallback never recorded B. If activeId had explicitly named A, the same hide/show sequence would keep B active as requested by the fallback.",
+   "fix": [
+    "src/store/fallback.ts"
+   ],
+   "size": "function",
+   "cause": "fallback checks only an explicit activeId and overlooks default selection",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "The setHints patch API rejects the library's own typed hints",
+   "where": "src/store/store.ts:343 (setHints)",
+   "severity": "low",
+   "scenario": "Pass a NodeHints value such as a pane preset's sizing and preferredSize object to setHints. The public parameter requires Record<string, unknown>, but NodeHints is an interface without a string index signature. The repository's reconcileHints already has to assert a different type to make this call. The same signature accepts arbitrary values for declared keys, such as a string turn, despite storing them as NodeHints. The API should accept a typed hint patch with explicit undefined for deleting keys.",
+   "fix": [
+    "src/store/patches.ts",
+    "src/reconcile.ts"
+   ],
+   "size": "design",
+   "cause": "open record parameter disagrees with the stored hint schema",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "Setting a pin can reapply a pin that a synchronous unpin of the same child has just removed",
+   "where": "src/store/pins.ts:51 (applyPin)",
+   "severity": "medium",
+   "scenario": "A child already pinned at 0 is pinned at 1. A `node.pinnedChanged` listener sees the new pin and immediately unpins the child. Once reorder returns, the original `setPinned` writes the pin at 1 again, so the listener observes the removal and then unexpectedly gets a third pin event and a pinned child.",
+   "size": "function",
+   "cause": "redundant post-reorder pin write ignores intervening edits",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "Stack wrapping can apply the dropped-tab activation twice",
+   "where": "src/store/wrap.ts:233 (stackNodes)",
+   "severity": "low",
+   "scenario": "Stack two independent panes into a new stack with `show: 'dropped'`. The target arrives first and the source arrives second. When the second move selects the source, a `container.configChanged` listener selects the target. The wrapper's extra arrival pass selects the source again, overriding the listener's selection.",
+   "fix": [
+    "src/store/move/move-node.ts"
+   ],
+   "size": "function",
+   "cause": "wrapper and individual moves both own arrival selection",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "A pending observer can make a turn frame event refer to a node ID that has been reused",
+   "where": "src/store/turn.ts:96 (publishTurnFrame)",
+   "severity": "low",
+   "scenario": "With throttling enabled, a turn frame creates a pending episode. A `throttle.pending` listener unregisters the turning node and mounts a replacement with the same ID. The old tick resumes and emits `turn.frame` for the replacement even though its angle never changed.",
+   "size": "line",
+   "cause": "pending callbacks run before the frame event",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "The setHints patch API accepts hint values that can leave a scheduled turn stranded",
+   "where": "src/store/store.ts:343 (Store.setHints)",
+   "severity": "low",
+   "scenario": "A caller forwards a rotation input's string value using `setHints(id, { turn: input.value })`. The patch type accepts it and the store saves it as a numeric hint. A subsequent timed `turnTo` installs a pending turn and then throws when formatting the string with `toFixed`, before emitting the event that schedules the frame driver.",
+   "fix": [
+    "src/store/patches.ts"
+   ],
+   "size": "design",
+   "cause": "untyped hint patch bypasses NodeHints field types",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -2477,7 +2945,7 @@
   "lines": 2244
  },
  "lines": 1509,
- "reviewAt": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
+ "reviewAt": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
  "fixMoves": [
   {
    "run": 40,
@@ -2520,6 +2988,13 @@
    "from": "5aa0099bef2bc03a9957adaffb243a67fffeba3c",
    "to": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
    "changed": true
+  },
+  {
+   "run": 180,
+   "after": 9,
+   "from": "4658ca41e24cc0b23af150d3adf87a91899b63bb",
+   "to": "f360fa51c9b75f5abb70960502ab68a2c1f8efa2",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -2530,6 +3005,15 @@
    "after": 9,
    "from": "57a9614863fdd98cc1cb6deb0bf1038153561572",
    "to": "5aa0099bef2bc03a9957adaffb243a67fffeba3c",
+   "changed": true
+  },
+  {
+   "id": "D23",
+   "run": null,
+   "verdict": "fixed",
+   "after": 14,
+   "from": "f360fa51c9b75f5abb70960502ab68a2c1f8efa2",
+   "to": "eaf6dd725e1fd7f63079844cb0a1a365f564423b",
    "changed": true
   }
  ]

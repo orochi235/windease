@@ -1,0 +1,452 @@
+{
+ "area": "nuts.overlap-scenarios",
+ "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+ "files": [
+  "src/nuts/overlap-scenarios/helpers.ts",
+  "src/nuts/overlap-scenarios/index.ts",
+  "src/nuts/overlap-scenarios/pathological.ts",
+  "src/nuts/overlap-scenarios/presets/amiga.ts",
+  "src/nuts/overlap-scenarios/presets/chrome.ts",
+  "src/nuts/overlap-scenarios/presets/fancyzones.ts",
+  "src/nuts/overlap-scenarios/presets/figma.ts",
+  "src/nuts/overlap-scenarios/presets/gimp.ts",
+  "src/nuts/overlap-scenarios/presets/index.ts",
+  "src/nuts/overlap-scenarios/presets/macos-unplugged.ts",
+  "src/nuts/overlap-scenarios/presets/macos9.ts",
+  "src/nuts/overlap-scenarios/presets/photoshop.ts",
+  "src/nuts/overlap-scenarios/presets/twm.ts",
+  "src/nuts/overlap-scenarios/presets/win31.ts",
+  "src/nuts/overlap-scenarios/presets/xp-cascade.ts",
+  "src/nuts/overlap-scenarios/strategies.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.3624656,
+   "minutes": 2.0986166666666666,
+   "at": "2026-12-15T06:38:14.872Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Closing Chrome’s active last tab jumps to the first tab",
+   "where": "src/nuts/overlap-scenarios.ts:547 (CHROME_150_TABS)",
+   "severity": "medium",
+   "scenario": "Close tab 150 in the preset. The stack retains its stale active ID and displays tab 1. The preset description promises a neighboring tab, which is tab 149 in this case. The existing stack and browser tests explicitly confirm the jump to tab 1.",
+   "fix": [
+    "src/layout/stack.exotic.test.ts",
+    "e2e/exotic-desktop.spec.ts"
+   ],
+   "size": "line",
+   "cause": "missing stack fallback option",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D1",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D2",
+   "claim": "Photoshop drops a panel into a tab group without showing it",
+   "where": "src/nuts/overlap-scenarios.ts:583 (PS_GROUP)",
+   "severity": "medium",
+   "scenario": "Tear off Layers and drop it on the Properties group. The panel docks, but Properties stays active and the dropped panel disappears into an inactive tab. Photoshop’s drop-to-activate behavior is already exercised by tests that add `show: 'dropped'` to a copy of this preset.",
+   "fix": [
+    "src/layout/stack.exotic.test.ts"
+   ],
+   "size": "line",
+   "cause": "missing stack activation option",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D2",
+    "sightings": [
+     1,
+     2
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D3",
+   "claim": "The Amiga screen depth buttons are decorative",
+   "where": "src/nuts/overlap-scenarios.ts:343 (AMIGA_CSS)",
+   "severity": "medium",
+   "scenario": "Click the right-hand depth glyph on the NComm title bar. The glyph is generated text on the drag band. The preset sets only vertical dragging and has no depth control, so NComm stays in front instead of going behind the other screens as described.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "depth glyph has no action",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D3",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D4",
+   "claim": "Mac OS 9 WindowShade’s documented title-bar double-click does nothing",
+   "where": "src/nuts/overlap-scenarios.ts:119 (MACOS9_WINDOWSHADE)",
+   "severity": "low",
+   "scenario": "Double-click the Finder title away from the collapse box. The desktop supplies a drag band and a minimize click target over the collapse box. The story binds no double-click action to the rest of the title bar, so the Finder stays open.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "missing title-bar gesture",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D4",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D5",
+   "claim": "FancyZones silently ignores its configured corner restrictions and snap distance",
+   "where": "src/nuts/overlap-scenarios.ts:692 (FANCYZONES)",
+   "severity": "low",
+   "scenario": "Drag VS Code into the right zone or into the gap beside it. Fill snapping checks whether the pointer is inside a pane and returns before the corner and distance checks. The per-window `snapCorners` value and the preset’s `snapThreshold: 24` therefore affect no snap in this scenario.",
+   "size": "design",
+   "cause": "corner-snap options on fill path",
+   "confidence": "sure",
+   "fix": [
+    "src/layout/floating.ts",
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D5",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D6",
+   "claim": "Windows 3.1 icons restore on the first click of the documented double-click",
+   "where": "src/nuts/overlap-scenarios.ts:228 (WIN31_ICONS)",
+   "severity": "low",
+   "scenario": "Single-click an exposed minimized app icon in Program Manager. The desktop restores it immediately, as exercised by the existing browser test. The preset tells users that restoration takes a double-click, whose second click can land on a different item after the window moves.",
+   "size": "function",
+   "cause": "description names a different restore gesture",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D6",
+    "sightings": [
+     1,
+     3
+    ]
+   },
+   "firstOccasion": 1,
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx",
+    "src/react/affordances.tsx"
+   ]
+  },
+  {
+   "id": "D7",
+   "claim": "Several Windows 3.1 minimized icons start hidden under the initial windows, where they can't be reached",
+   "where": "src/nuts/overlap-scenarios.ts:255 (WIN31_ICONS)",
+   "severity": "medium",
+   "scenario": "Open the preset and try to restore Character Map. Its second-row icon at x=152–224 and y=364–420 is entirely behind the open File Manager window at x=140–560 and y=170–470. The desktop draws icon restore targets below the windows, so the user must first move or minimize an unrelated window to restore that app from its icon.",
+   "size": "line",
+   "cause": "initial windows overlap the reserved icon rows",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D13",
+    "sightings": [
+     2
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D8",
+   "claim": "The Mac OS 9 grow-box preset turns on resizing from every edge and corner instead of only the grow box",
+   "where": "src/nuts/overlap-scenarios.ts:135 (MACOS9_WINDOWSHADE)",
+   "severity": "low",
+   "scenario": "Drag Finder's left edge away from the bottom-right grow box. The desktop emits a west resize affordance, along with all seven other edge and corner affordances, because resizable is true. A narrow edgeSize only changes the target thickness. The preset describes bottom-right resizing and explicitly says the other seven should be out of the way.",
+   "fix": [
+    "src/layout/desktop.ts",
+    "src/layout/desktop/resize.ts",
+    "src/layout/desktop/config.ts",
+    "src/layout/desktop/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "desktop resize flag has no edge selection",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D14",
+    "sightings": [
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D9",
+   "claim": "The Windows 3.1 icon shelf ignores its configured desktop inset",
+   "where": "src/nuts/overlap-scenarios.ts:238 (WIN31_ICONS)",
+   "severity": "low",
+   "scenario": "Open the preset at 640×480 → the first icon starts at x=0 and its bottom sits at y=480. The shelf reads gap but has no padding option, so the declared 4px inset never reaches layout.",
+   "size": "line",
+   "cause": "padding passed to a strategy that ignores it",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D15",
+    "sightings": [
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D10",
+   "claim": "The unplugged-monitor description leaves out the oversized-window case the scenario demonstrates",
+   "where": "src/nuts/overlap-scenarios.ts:455 (UNPLUGGED_MONITOR)",
+   "severity": "low",
+   "scenario": "Open the 1280×800 laptop preset → Xcode moves from x=-1800 to x=0 but stays 1600×1000, leaving 320px at right and 200px below the recovered display. The description says each recovered window fits. The clamping behavior and fixture deliberately preserve Xcode's oversized dimensions.",
+   "size": "line",
+   "cause": "description omits the position-only clamp for oversized windows",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D16",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Chrome's tab that starts active sits outside the visible tab strip",
+   "where": "src/nuts/overlap-scenarios.ts:525 (CHROME_CSS)",
+   "severity": "low",
+   "scenario": "Open the 1024px preset with Tab 150 active → the shared 28px minimum tab width survives the preset CSS, placing Tab 150 about 4,172px into the initially unscrolled strip. The active page shows while its selected tab and close button are offscreen, despite the preset describing tabs shrinking to fit.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "no initial scroll to the active tab or narrow-tab override",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D17",
+    "sightings": [
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D12",
+   "claim": "The twm icon manager wraps its entries horizontally",
+   "where": "src/nuts/overlap-scenarios.ts:751 (TWM_ICON_MANAGER)",
+   "severity": "low",
+   "scenario": "Open the twm preset → the 160px entries pack six across a 1024px desktop before wrapping, with the second entry at x=160, y=0. The preset describes one application per line in an icon-manager list.",
+   "fix": [
+    "src/layout/desktop.exotic.test.ts"
+   ],
+   "size": "line",
+   "cause": "shelf selected for a single-column list",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D18",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Mac OS 9's floating Application Switcher can fall behind an ordinary window",
+   "where": "src/nuts/overlap-scenarios/presets/macos9.ts:81 (MACOS9_WINDOWSHADE)",
+   "severity": "low",
+   "scenario": "Click Finder to raise it, then drag it to cover the Application Switcher at (420, 440). Finder now paints above the switcher because both use the ordinary desktop layer. The described floating palette should remain over ordinary windows.",
+   "size": "line",
+   "cause": "missing top-layer placement on the palette",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "carried": {
+  "area": "nuts.overlap-pack",
+  "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.3669368,
+    "minutes": 2.3139833333333333,
+    "at": "2026-12-14T03:15:04.315Z",
+    "findings": 12
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.5171576,
+    "minutes": 2.2565,
+    "at": "2026-12-14T03:17:19.824Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 12
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.520242,
+    "minutes": 2.351983333333333,
+    "at": "2026-12-14T03:19:41.065Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 15
+   }
+  ],
+  "after": 0,
+  "lines": 1768
+ },
+ "lines": 961
+}
