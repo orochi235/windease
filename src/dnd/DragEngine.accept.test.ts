@@ -1366,7 +1366,7 @@ describe('DragEngine — config.accepts', () => {
 
   it('builds the child list once for max, acceptPolicy and canAccept together', () => {
     const s = acceptsStore({ max: 5 });
-    const seen: AcceptContext['items'][] = [];
+    const seen: (readonly { id: string }[])[] = [];
     const strategy: LayoutStrategy<unknown, string, unknown> = {
       name: 'probe',
       canAccept: (items) => {
