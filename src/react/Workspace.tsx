@@ -294,11 +294,18 @@ function affordanceClip(
   affordance: WorkspaceLayout['affordances'][number],
   rects: ReadonlyMap<NodeId, MeasuredRoot>,
 ): Box | undefined {
-  const seam = affordance.meta as WorkspaceSeam;
-  const before = rects.get(seam.before)?.clip;
-  const after = rects.get(seam.after)?.clip;
-  if (affordance.reveal) return affordance.reveal.id === seam.before ? after : before;
-  return before && after ? clipBox(before, after) : (before ?? after);
+  if (affordance.reveal) {
+    const seam = affordance.meta as WorkspaceSeam | undefined;
+    if (!seam) return undefined;
+    const anchor = affordance.reveal.id === seam.before ? seam.after : seam.before;
+    return rects.get(anchor)?.clip;
+  }
+  let clip: Box | undefined;
+  for (const id of affordance.affects ?? []) {
+    const bounds = rects.get(id as NodeId)?.clip;
+    if (bounds) clip = clip ? clipBox(clip, bounds) : bounds;
+  }
+  return clip;
 }
 
 /** Everything `arrangeWorkspace` reads off the store for `ids`, as a string a

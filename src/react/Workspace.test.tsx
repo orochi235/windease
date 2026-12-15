@@ -246,7 +246,7 @@ describe('<Workspace>', () => {
       stubRects({ ...FRAME, w: 160 });
       const { queryByRole } = render(
         <Provider store={store}>
-          <Workspace seams={SEAMS}>
+          <Workspace seams={SEAMS} affordanceHitPad={0}>
             <div className="nested-frame" style={{ overflowX }}>
               <WorkspaceRoot id={SIDE} />
             </div>
