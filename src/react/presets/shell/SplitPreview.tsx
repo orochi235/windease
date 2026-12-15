@@ -1,17 +1,55 @@
-import type { NodeId } from '../../../index.js';
+import type { Node, NodeId } from '../../../index.js';
 import { type DropPreviewState, splitPreviewStyle } from '../../dnd/useDropPreview.js';
-import { type Rect, useLayoutContext } from '../../LayoutContext.js';
+import type { LayoutInfo, Rect } from '../../LayoutContext.js';
 
-/** The shaded half a prospective split would hand the dragged node. Draws
- *  nothing for an insert hover or under `splitPreview: 'none'`. */
-export function SplitPreview({
-  placements,
-  state,
-}: {
-  placements: ReadonlyMap<NodeId, Rect>;
-  state: DropPreviewState;
-}) {
-  const style = splitPreviewStyle(placements, state, useLayoutContext());
-  if (!style) return null;
-  return <div className="windease-split-preview" style={style} aria-hidden="true" />;
+/** The shade follows its pane's paint layer while using the prospective rect. */
+export function presetSplitShade(
+  drawn: ReadonlyMap<NodeId, Rect>,
+  state: DropPreviewState,
+  layout: LayoutInfo,
+): LayoutInfo['splitShade'] {
+  if (!state.drawSplit) return undefined;
+  const onto = state.drawSplit.ontoId as NodeId;
+  const id = state.laidOut && state.sourceId && drawn.has(state.sourceId) ? state.sourceId : onto;
+  const style = splitPreviewStyle(layout.placements, state, layout);
+  return style && drawn.has(id) ? { id, style } : undefined;
+}
+
+/** Allocate distinct CSS layers for rounded-depth ties in the current Store
+ * order. Reserve the top of each original layer for its affordances. */
+export function presetPlacedPaint(
+  placements: ReadonlyMap<NodeId, Rect>,
+  children: readonly Node[],
+) {
+  const layers = new Map<number, NodeId[]>();
+  for (const { id } of children) {
+    const rect = placements.get(id);
+    if (!rect) continue;
+    const z = Math.round(rect.z);
+    const layer = layers.get(z);
+    if (layer) layer.push(id);
+    else layers.set(z, [id]);
+  }
+  if ([...layers.values()].every((layer) => layer.length === 1)) return undefined;
+  const depths = new Map<NodeId, number>();
+  const offsets = new Map<number, number>();
+  let offset = 0;
+  for (const z of [...layers.keys()].sort((a, b) => a - b)) {
+    const layer = layers.get(z)!;
+    for (const [i, id] of layer.entries()) depths.set(id, z + offset + i);
+    offset += layer.length - 1;
+    if (layer.length > 1) offsets.set(z, offset);
+  }
+  return {
+    depths,
+    affordanceDepth(value: number) {
+      const z = Math.round(value);
+      let extra = 0;
+      for (const [layer, offset] of offsets) {
+        if (layer > z) break;
+        extra = offset;
+      }
+      return z + extra;
+    },
+  };
 }

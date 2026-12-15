@@ -214,12 +214,15 @@ authoritative:
 ```tsx
 import { preserveStoreOrder } from 'windease/react';
 
-<Zone id={zoneId} hints={{ render: 'flow' }} sort={preserveStoreOrder}>
+<Zone id={zoneId} hints={{ render: 'flow' }} sort={preserveStoreOrder} style={{ display: 'flex' }}>
   {workspaces.map((w) => (
     <Panel key={w.id} id={w.id} />
   ))}
 </Zone>
 ```
+
+Flow Zones reflect store order through CSS `order`, which requires flex or
+grid layout. For block flow, render the panes with `useChildren(zoneId)`.
 
 The host still decides which children exist; the store decides how they are
 arranged. A flow preset that still takes its order from JSX leaves sibling
@@ -1075,10 +1078,10 @@ Geometry is re-measured after every render, and between renders whenever a
 neither — CSS alone moving a pane without resizing anything or re-rendering —
 is the one case that can leave keyboard navigation reading a stale rect.
 
-The drop axis needs no configuration: a flow container has no strategy to
-infer one from, so it reads the axis off the arrangement CSS actually
-produced. `config={{ axis: 'x' | 'y' }}` still overrides. `axisFromRects` is
-exported for a host doing its own hit-testing.
+Flow containers infer the drop axis from their CSS arrangement. A flow Zone
+without a `strategyId` can override that inference with `config={{ axis: 'x' | 'y' }}`.
+A dormant strategy's axis applies only when that strategy lays out the Zone.
+`axisFromRects` is exported for a host doing its own hit-testing.
 
 ## Canvas hosts
 

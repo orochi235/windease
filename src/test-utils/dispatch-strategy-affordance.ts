@@ -12,6 +12,8 @@ export function dispatchStrategyAffordance<TState, TMeta>(
 ): void {
   const proposals: AtomicPlacementProposals = strategy.dispatchAffordance?.(context) ?? [];
   const write = () => {
+    // Some layout tests use a minimal spy in place of a real Store.
+    for (const { id, patch } of proposals) context.store.assertPlacementPatch?.(id, patch);
     for (const { id, patch } of proposals) context.store.patchPlacement(id, patch);
   };
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];

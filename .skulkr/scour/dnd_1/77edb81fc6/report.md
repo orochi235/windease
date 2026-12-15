@@ -4,8 +4,8 @@ Repeated blind reviews of the area `dnd_1` (8 files, 1171 lines) at the frozen c
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Stopped: D137 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.11. `skulkr scour report dnd_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.34, or 40 occasions have run.
+Stopped: D142 has been found 6 times, so it goes to a spot fix first. The next defect should cost about $0.12. `skulkr scour report dnd_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -37,6 +37,8 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  20 | codex  |        9 |   5 |      133 |  91 |  23 |      304.0 |  171.0 |    44.3% | $0.56 |    $0.09 |     2.8 |
 |  21 | codex  |        8 |   3 |      136 |  93 |  22 |      323.2 |  187.2 |    43.7% | $0.57 |    $0.09 |     2.9 |
 |  22 | codex  |       11 |   4 |      140 |  95 |  24 |      319.5 |  179.5 |    42.4% | $0.49 |    $0.09 |     2.6 |
+|  23 | codex  |       10 |   8 |      149 | 104 |  24 |      364.5 |  215.5 |    44.5% | $0.74 |    $0.09 |     4.2 |
+|  24 | codex  |        8 |   4 |      153 | 106 |  26 |      360.1 |  207.1 |    43.8% | $0.62 |    $0.09 |     3.1 |
 
 ## Estimates
 
@@ -45,8 +47,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       27 |       50.1 |   23.1 |    30.9% |       – |
-| all sources | Chao2     |        25 |      162 |       22.0 |  132.8 |    34.4% |       – |
+| codex       | Chao2     |         2 |       15 |       27.0 |   12.0 |    44.4% |       – |
+| all sources | Chao2     |        27 |      174 |       24.0 |  146.2 |    35.4% |       – |
 
 ## Defects
 
@@ -66,7 +68,7 @@ Each source's column counts the occasions that found the defect.
 | D10  | Mounted children consume visible drop capacity                                                                                                          | src/dnd/DragEngine.ts:627 (prospectiveItems)                      |     – |     0 | medium   |
 | D11  | Collapse policies and hover disagree on tear-only acceptance                                                                                            | src/dnd/DragEngine.ts:373 (tryBegin)                              |     – |     0 | medium   |
 | D12  | Tearing a tab into a scaled view uses screen pixels as layout pixels                                                                                    | src/dnd/DragEngine.ts:914 (dropTear)                              |     – |     0 | medium   |
-| D13  | Edge scrolling keeps scheduling frames after a scroller stops moving                                                                                    | src/dnd/DragEngine.ts:482 (autoScroll)                            |     – |     0 | low      |
+| D13  | Edge scrolling keeps scheduling frames after a scroller stops moving                                                                                    | src/dnd/DragEngine.ts:482 (autoScroll)                            |    23 |     1 | low      |
 | D14  | Inline scheduling scrolls twice per pointer sample                                                                                                      | src/dnd/DragEngine.ts:489 (autoScroll)                            |     – |     0 | low      |
 | D15  | Pin-adjusted hover seams lose the requested slot around hidden siblings                                                                                 | src/dnd/DragEngine.ts:662 (landingIndex)                          |     – |     0 | low      |
 | D16  | Structural drops can bypass the actual destination's acceptance rules                                                                                   | src/dnd/DragEngine.ts:729 (checkIntent)                           |     – |     0 | medium   |
@@ -74,7 +76,7 @@ Each source's column counts the occasions that found the defect.
 | D18  | Fresh cell intents keep notifying subscribers at the same point                                                                                         | src/dnd/DragEngine.ts:170 (sameIntent)                            |     – |     0 | low      |
 | D19  | A stack can cede a split drop to an unrelated overlapping container                                                                                     | src/dnd/DragEngine.ts:431 (sample)                                |     – |     0 | medium   |
 | D20  | Removing one of several registrations on the same element clears hover styling the surviving registration still needs                                   | src/dnd/DragController.ts:185 (registerDropTarget cleanup)        |     – |     0 | low      |
-| D21  | The DOM drag controller sits outside the designated DOM adapter paths                                                                                   | src/dnd/DragController.ts:157 (registerDropTarget)                |     2 |     8 | medium   |
+| D21  | The DOM drag controller sits outside the designated DOM adapter paths                                                                                   | src/dnd/DragController.ts:157 (registerDropTarget)                |     2 |     9 | medium   |
 | D22  | An edge-scroll animation frame queued during a drag still runs after the drop completes                                                                 | src/dnd/DragEngine.ts:996 (clear)                                 |     – |     0 | medium   |
 | D23  | Merging a class-instance drop target drops its prototype geometry methods                                                                               | src/dnd/DragEngine.ts:281 (mergeTarget)                           |     – |     0 | medium   |
 | D24  | The window pointerup fallback ignores the release coordinates                                                                                           | src/dnd/DragController.ts:257 (bindWindowUp)                      |     – |     0 | medium   |
@@ -195,7 +197,7 @@ Each source's column counts the occasions that found the defect.
 | D139 | A newer drop target registered in another document masks the target in the pointer's document during hit-testing                                        | src/dnd/DragController.ts:350 (registerDropTarget)                |    18 |     3 | medium   |
 | D140 | A drag can begin from a hidden source and claim the active drag                                                                                         | src/dnd/DragEngine/engine.ts:190 (tryBegin)                       |    18 |     2 | low      |
 | D141 | Docking into an existing stack overwrites the active-tab selection a move listener made during the transaction                                          | src/dnd/DragEngine/commit/drop.ts:62 (commitDrop)                 |    18 |     4 | medium   |
-| D142 | Structural drops still commit after a transaction listener closes admission on the destination                                                          | src/dnd/DragEngine/commit/drop.ts:70 (commitDrop)                 |    18 |     4 | medium   |
+| D142 | Structural drops still commit after a transaction listener closes admission on the destination                                                          | src/dnd/DragEngine/commit/drop.ts:70 (commitDrop)                 |    18 |     6 | medium   |
 | D143 | Tears still commit after a transaction listener closes admission on the destination                                                                     | src/dnd/DragEngine/commit/tear.ts:26 (dropTear)                   |    18 |     2 | medium   |
 | D144 | An exception thrown by a controlled drop callback escapes the pointer release handler                                                                   | src/dnd/DragEngine/commit/drop.ts:116 (commitDrop)                |    18 |     1 | medium   |
 | D145 | Release can commit to a target layer that was removed during the drag                                                                                   | src/dnd/DragEngine/engine.ts:339 (drop)                           |    19 |     1 | medium   |
@@ -216,3 +218,15 @@ Each source's column counts the occasions that found the defect.
 | D160 | Wrapper acceptance projection shows the wrong child order around a pinned child                                                                         | src/dnd/DragEngine/accept/prospective.ts:146 (projectedWrapItems) |    22 |     1 | medium   |
 | D161 | A tear geometry failure late in the drop escapes the drop error handler                                                                                 | src/dnd/DragEngine/commit/tear.ts:19 (dropTear)                   |    22 |     1 | low      |
 | D162 | Ordinary inserts within the same parent skip the strategy's acceptance check even when order affects fit                                                | src/dnd/DragEngine/accept/check.ts:213 (checkTargetPolicy)        |    22 |     1 | medium   |
+| D163 | Stacking onto a floating pane is accepted even though it changes the pane's resize-locked placement                                                     | src/dnd/DragEngine/accept/check.ts:101 (checkAccept)              |    23 |     1 | medium   |
+| D164 | The acceptance projection gives the outer wrapper float metadata that the commit removes                                                                | src/dnd/DragEngine/accept/prospective.ts:143 (projectedWrapItems) |    23 |     2 | medium   |
+| D165 | When a redirected split lifts its wrapper, the final parent's order-control callback is bypassed                                                        | src/dnd/DragEngine/accept/intent.ts:71 (checkIntent)              |    23 |     1 | medium   |
+| D166 | An ordinary move still commits after its destination changes to accepts: false during the transaction                                                   | src/dnd/DragEngine/commit/drop.ts:142 (commitDrop)                |    23 |     1 | medium   |
+| D167 | Cancelling the drag during the tear transaction still moves the tab                                                                                     | src/dnd/DragEngine/commit/tear.ts:20 (dropTear)                   |    23 |     2 | medium   |
+| D168 | The collapse policy gets a different tear verdict from the one the actual hover gives                                                                   | src/dnd/DragEngine/engine.ts:242 (tryBegin)                       |    23 |     1 | medium   |
+| D169 | The standalone controller stays stuck in a drag after the window loses focus                                                                            | src/dnd/DragController.ts:476 (bindWindowUp)                      |    23 |     1 | medium   |
+| D170 | A hidden target keeps auto-scrolling after it has stopped taking part in hit-testing                                                                    | src/dnd/DragEngine/engine.ts:319 (autoScroll)                     |    23 |     1 | low      |
+| D171 | A target inside a paint-contained (contain: paint) ancestor still wins hit-testing outside the area it is visibly clipped to                            | src/dnd/DragController.ts:143 (targetBounds)                      |    24 |     1 | medium   |
+| D172 | A same-parent drop with no explicit index (implicit append) skips the strategy's acceptance check even when order affects fit                           | src/dnd/DragEngine/accept/check.ts:238 (checkTargetPolicy)        |    24 |     1 | medium   |
+| D173 | policyVerdict deep-clones application data on every hover, so hover cost grows with the size of nested payloads                                         | src/dnd/DragEngine/accept/check.ts:273 (policyVerdict)            |    24 |     1 | medium   |
+| D174 | Tear sizing gives the strategy a border-box frame, but the strategy lays out the content box, so the torn size is wrong                                 | src/dnd/DragEngine/commit/tear.ts:77 (layoutFrame)                |    24 |     1 | medium   |

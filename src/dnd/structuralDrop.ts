@@ -10,6 +10,35 @@ import { trace } from '../trace.js';
 /** Container keys a split drop's new group takes from the container it splits. */
 export const SPLIT_INHERITS = ['reorder', 'touchScroll', 'drop'] as const;
 
+type Strategy = LayoutStrategy<unknown, string, unknown>;
+
+function admitted(admit: (() => boolean) | undefined): boolean {
+  if (!admit || admit()) return true;
+  trace('dnd', 'drop refused at commit');
+  return false;
+}
+
+/** Keep a structural drop bound to the pane and container it was aimed at. */
+function destinationGuard(store: Store, targetId: NodeId, ontoId: NodeId, kind: 'split' | 'stack') {
+  const parent = store.getNodeTruth(targetId);
+  const onto = store.getNodeTruth(ontoId);
+  return () => {
+    const live = store.getNodeTruth(targetId);
+    const target = store.getNodeTruth(ontoId);
+    if (
+      !live?.container ||
+      live.lifecycle !== parent?.lifecycle ||
+      live.container.strategyId !== parent.container?.strategyId ||
+      !target ||
+      target.lifecycle !== onto?.lifecycle ||
+      target.membership?.parentId !== targetId
+    ) {
+      throw new Error(`${kind} target ${ontoId} left destination ${targetId}`);
+    }
+    return live.container;
+  };
+}
+
 /** Commit a stack drop: `draggingId` and `ontoId` become tabs of one container. */
 export function dropStack(
   store: Store,
@@ -17,26 +46,31 @@ export function dropStack(
   ontoId: NodeId,
   id: NodeId,
   stackConfig: Record<string, unknown> | undefined,
-  from?: LayoutStrategy<unknown, string, unknown>,
+  from?: Strategy,
+  admit?: () => boolean,
 ): void {
   try {
+    const parentId = store.getParentTruth(ontoId)?.id;
+    if (parentId === undefined) return;
+    const assertDestination = destinationGuard(store, parentId, ontoId, 'stack');
+    const parent = assertDestination();
+    const destination = parent.strategyId === STACK_STRATEGY_ID ? parentId : id;
     const options = { id, ...(stackConfig ? { config: stackConfig } : {}) };
-    if (from) {
-      const destination = () => {
-        const parent = store.getParentTruth(ontoId);
-        return parent?.container?.strategyId === STACK_STRATEGY_ID ? parent.id : id;
-      };
-      const dock = prepareDock(store, draggingId, destination(), from);
-      store.transact(() => {
-        dock.recheck(destination());
-        const move = { ...options, [APPLY_DOCK_METADATA]: dock.applyMetadata };
-        store.stackNodes(draggingId, ontoId, move);
-        dock.release();
-      }, 'dockStack');
-    } else {
-      store.stackNodes(draggingId, ontoId, options);
-    }
-    trace('dnd', `drop: stack ${draggingId} onto ${ontoId} as ${id}`);
+    const dock = from && prepareDock(store, draggingId, destination, from);
+    store.transact(
+      () => {
+        if (!admitted(admit)) return;
+        assertDestination();
+        dock?.recheck();
+        store.stackNodes(draggingId, ontoId, {
+          ...options,
+          ...(dock ? { [APPLY_DOCK_METADATA]: dock.applyMetadata } : {}),
+        });
+        dock?.release();
+        trace('dnd', `drop: stack ${draggingId} onto ${ontoId} as ${id}`);
+      },
+      dock ? 'dockStack' : 'stackDrop',
+    );
   } catch (err) {
     trace('dnd', `drop failed: ${(err as Error).message}`);
   }
@@ -54,7 +88,8 @@ export interface SplitDrop {
   /** Id for the container `drop.wrap` puts the source in. */
   wrapId: () => NodeId;
   splitConfig: Record<string, unknown> | undefined;
-  from?: LayoutStrategy<unknown, string, unknown>;
+  from?: Strategy | (() => Strategy | undefined);
+  admit?: () => boolean;
 }
 
 /** The geometry a split-drop wrapper carries from the pane inside it. */
@@ -79,47 +114,52 @@ export function splitDropWrap(config: unknown, sourceStrategyId: string | undefi
  * new container of that shape in the strip, unless it already is one.
  */
 export function dropSplit(store: Store, d: SplitDrop): void {
-  // The group takes a slot of the container that split, so its children
-  // drag and split the way that container's did.
-  const parent = store.getNodeTruth(d.targetId);
-  const onto = store.getNodeTruth(d.ontoId);
-  const from = (parent?.container?.config ?? {}) as Record<string, unknown>;
-  const inherited = Object.fromEntries(
-    SPLIT_INHERITS.filter((k) => from[k] !== undefined).map((k) => [k, from[k]]),
-  );
-  const config = { ...inherited, ...d.splitConfig };
-  const wrap = splitDropWrap(from, store.getNodeTruth(d.draggingId)?.container?.strategyId);
   try {
-    const assertDestination = () => {
-      const live = store.getNodeTruth(d.targetId);
-      const target = store.getNodeTruth(d.ontoId);
-      if (
-        !live?.container ||
-        live.lifecycle !== parent?.lifecycle ||
-        live.container.strategyId !== parent.container?.strategyId ||
-        !target ||
-        target.lifecycle !== onto?.lifecycle ||
-        target.membership?.parentId !== d.targetId
-      ) {
-        throw new Error(`split target ${d.ontoId} left destination ${d.targetId}`);
-      }
-    };
+    const assertDestination = destinationGuard(store, d.targetId, d.ontoId, 'split');
     assertDestination();
-    const wrapper = wrap ? d.wrapId() : undefined;
-    const assertWrapperAvailable = () => {
+    const source = store.getNodeTruth(d.draggingId);
+    const sourceParent = source?.membership?.parentId;
+    const sourceParentStrategy =
+      sourceParent === undefined
+        ? undefined
+        : store.getNodeTruth(sourceParent)?.container?.strategyId;
+    store.transact(() => {
+      if (!admitted(d.admit)) return;
+      const parent = assertDestination();
+      const live = store.getNodeTruth(d.draggingId);
+      if (
+        !source ||
+        live?.lifecycle !== source.lifecycle ||
+        live?.membership?.parentId !== sourceParent
+      ) {
+        throw new Error(`split source ${d.draggingId} changed parents`);
+      }
+      const from = typeof d.from === 'function' ? d.from() : d.from;
+      if (
+        from &&
+        sourceParent !== undefined &&
+        store.getNodeTruth(sourceParent)?.container?.strategyId !== sourceParentStrategy
+      ) {
+        throw new Error(`split source ${d.draggingId} changed floating strategy`);
+      }
+      // Apply the destination's current settings after begin listeners run.
+      const inherited = (parent.config ?? {}) as Record<string, unknown>;
+      const config = {
+        ...Object.fromEntries(
+          SPLIT_INHERITS.filter((key) => inherited[key] !== undefined).map((key) => [
+            key,
+            inherited[key],
+          ]),
+        ),
+        ...d.splitConfig,
+      };
+      const wrap = splitDropWrap(parent.config, live?.container?.strategyId);
+      const wrapper = wrap ? d.wrapId() : undefined;
       if (wrapper !== undefined && (wrapper === d.id || store.getNodeTruth(wrapper))) {
         throw new Error(`split wrapper ${wrapper} is already in use`);
       }
-    };
-    assertWrapperAvailable();
-    const dock =
-      wrapper !== undefined && d.from
-        ? prepareDock(store, d.draggingId, wrapper, d.from)
-        : undefined;
-    store.transact(() => {
-      assertDestination();
-      assertWrapperAvailable();
-      dock?.recheck();
+      const dock =
+        wrapper !== undefined && from ? prepareDock(store, d.draggingId, wrapper, from) : undefined;
       store.splitInto(d.draggingId, d.ontoId, {
         id: d.id,
         axis: d.axis,
@@ -130,18 +170,18 @@ export function dropSplit(store: Store, d: SplitDrop): void {
               [SPLIT_SOURCE_WRAPPER]: {
                 ...wrap,
                 id: wrapper,
-                hints: splitWrapperHints(dockedWrapperHints(store, d.draggingId, d.from)),
+                hints: splitWrapperHints(dockedWrapperHints(store, d.draggingId, from)),
                 applyMetadata: dock?.applyMetadata,
               },
             }
           : {}),
       });
       dock?.release();
+      trace(
+        'dnd',
+        `drop: split ${d.draggingId} onto ${d.ontoId} ${d.axis}/${d.edge} as ${d.id}${wrap ? `, wrapped in ${wrap.strategyId}` : ''}`,
+      );
     }, 'splitDrop');
-    trace(
-      'dnd',
-      `drop: split ${d.draggingId} onto ${d.ontoId} ${d.axis}/${d.edge} as ${d.id}${wrap ? `, wrapped in ${wrap.strategyId}` : ''}`,
-    );
   } catch (err) {
     trace('dnd', `drop failed: ${(err as Error).message}`);
   }

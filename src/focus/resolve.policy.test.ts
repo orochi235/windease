@@ -267,6 +267,7 @@ describe('resolveNavigation — consumer policy', () => {
       kind: 'reorder',
       id: id('a'),
       parentId: id('z'),
+      fromAt: 0,
       at: 2,
       occupant: id('c'),
     });

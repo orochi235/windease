@@ -7,7 +7,7 @@ import type { Size } from '../../../layout-types.js';
 import { asNodeId, type NodeId } from '../../../node.js';
 import { placeRespectingPins, projectWrappedOrder } from '../../../pinning.js';
 import { replacementSizingHints } from '../../../split-fit.js';
-import { containerStateFor, hostedLandStrategy } from '../../../tear.js';
+import { containerStateFor, floatWrapProjection, hostedLandStrategy } from '../../../tear.js';
 import { settleInsertOrder } from '../../controlledOrder.js';
 import { isWithin, orderIndexFor, wraps } from '../tree.js';
 import type { AcceptItem, DropCandidate, DropWorld } from '../types.js';
@@ -141,7 +141,11 @@ function projectedWrapItems(
   const items: AcceptItem[] = [];
   for (const [index, id] of order.entries()) {
     if (id === onto) {
-      const hints = replacementSizingHints(target);
+      const floating = floatWrapProjection(store, onto);
+      const measured = floating?.size;
+      if (floating?.recordKey) delete inherited[floating.recordKey];
+      const baseHints = replacementSizingHints(target);
+      const hints = measured ? { ...baseHints, preferredSize: measured } : baseHints;
       const item: AcceptItem = { id: onto, ...(hints ? { hints } : {}) };
       if (pinOf(onto) === null) delete inherited.pinned;
       else inherited.pinned = index;

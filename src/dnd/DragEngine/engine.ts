@@ -5,7 +5,6 @@ import type { NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
 import { trace } from '../../trace.js';
 import type { ChildOrderCommit } from '../controlledOrder.js';
-import { resetRejectTraces } from '../reject-trace.js';
 import { checkAccept } from './accept/check.js';
 import { commitDrop, createIdMaker, type GroupMakers } from './commit/drop.js';
 import { tearSizeReader } from './commit/tear.js';
@@ -73,6 +72,7 @@ export class DragEngine {
       }
     });
     this.world = {
+      rejectTraces: new Set(),
       store,
       getStrategy: options.getStrategy,
       naturalSizeOf: options.naturalSizeOf,
@@ -243,7 +243,7 @@ export class DragEngine {
       onEnd: () => this.clear(),
     });
     if (!gesture.begin()) return false;
-    resetRejectTraces();
+    this.world.rejectTraces.clear();
     this.readTearSize = tearSizeReader(this.world, sourceId);
     this.gesture = gesture;
     this.unbindSource = this.store.events.on('node.unregistered', ({ id }) => {
@@ -260,7 +260,9 @@ export class DragEngine {
       accepts: (targetId) =>
         checkAccept(this.world, sourceId, {
           targetId,
-          ...(tearStrategyFor(this.world, sourceId, targetId) ? { tear: true } : {}),
+          ...(tearStrategyFor(this.world, sourceId, targetId)
+            ? { tear: true, ...(this.lastSample ? { cursor: this.lastSample } : {}) }
+            : {}),
         }),
     };
     trace(
@@ -348,7 +350,10 @@ export class DragEngine {
       id !== undefined && current();
       id = this.store.getNodeTruth(id)?.membership?.parentId
     ) {
-      const target = this.shut(id) ? undefined : this.dropTargets.get(id);
+      const lifecycle = this.store.getNodeTruth(id)?.lifecycle.state;
+      const registered = this.dropTargets.get(id);
+      if (!lifecycle || lifecycle === 'hidden' || lifecycle === 'destroyed') continue;
+      const target = registered?.present?.() === false || this.shut(id) ? undefined : registered;
       const step = scrollStepFor(target, point, hit === undefined);
       if (!current()) return false;
       if (this.scrollTargetId === undefined && (step || target?.scroll?.bounds()) && current()) {

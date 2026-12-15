@@ -6,6 +6,7 @@ import {
   DESTROY_BEFORE_REHOME,
   REHOME_NESTED_BINDINGS,
 } from '../store/options.js';
+import { useNodeSelector } from './hooks.js';
 import { useChildRegistryFromContext, useParentId } from './ParentContext.js';
 import { useStore } from './Provider.js';
 import { releaseHeld, writeDuringRender } from './renderWrites.js';
@@ -174,6 +175,12 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   // some downstream tooling treats them as CSS selectors.
   const id =
     opts.id ?? (`${opts.kindHintForAutoId ?? 'node'}-${reactId.replace(/:/g, '')}` as NodeId);
+  const actualParent = useNodeSelector(id, (node) =>
+    opts.pinned === undefined ? undefined : node.membership?.parentId,
+  );
+  useNodeSelector(opts.pinned === undefined ? id : (actualParent ?? parentId ?? id), (node) =>
+    opts.pinned !== undefined ? node.container?.allowsPinning : undefined,
+  );
 
   // Detect id changes across renders. React reuses the component instance when
   // only props change. A new id needs a new JSX owner and a fresh factory.

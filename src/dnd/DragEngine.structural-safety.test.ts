@@ -1,0 +1,247 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createNode } from '../constructors.js';
+import { ContainerHost } from '../container-host/index.js';
+import type { LayoutStrategy } from '../layout-types.js';
+import { asNodeId } from '../node.js';
+import { Store } from '../store/index.js';
+import { DragEngine } from './DragEngine/index.js';
+
+const outer = asNodeId('outer');
+const target = asNodeId('target');
+const away = asNodeId('away');
+const group = asNodeId('group');
+const onto = asNodeId('onto');
+const source = asNodeId('source');
+const bounds = () => ({ x: 0, y: 0, z: 0, w: 200, h: 200 });
+
+function add(store: Store, init: Parameters<typeof createNode>[0]) {
+  store.registerNode(createNode(init));
+  store.showNode(init.id);
+}
+
+const plainStrip = { strategyId: 'strip', config: {} };
+
+function fixture() {
+  const store = new Store();
+  add(store, { id: target, container: plainStrip });
+  add(store, { id: away, container: plainStrip });
+  add(store, { id: outer, container: plainStrip });
+  add(store, { id: onto, parentId: target });
+  add(store, { id: source, parentId: away, placement: { x: 40 } });
+  return store;
+}
+
+function aim(engine: DragEngine, id = target) {
+  expect(engine.tryBegin(source)).toBe(true);
+  engine.updateHoverByPoint(100, 100);
+  expect(engine.state()?.hover?.targetId).toBe(id);
+}
+
+describe('DragEngine structural drops', () => {
+  it.each(['split', 'stack'] as const)('rechecks acceptance at %s transaction begin', (kind) => {
+    const store = fixture();
+    const engine = new DragEngine(store);
+    engine.addDropTarget(target, {
+      bounds,
+      getDropIntent: () =>
+        kind === 'split'
+          ? { kind, ontoId: onto, axis: 'x', edge: 'start' }
+          : { kind, ontoId: onto },
+    });
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === `${kind}Drop`) store.updateContainerConfig(target, { accepts: false });
+    });
+    aim(engine);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(store.getParentTruth(source)?.id).toBe(away);
+    expect(store.getParentTruth(onto)?.id).toBe(target);
+    expect(store.getContainerView(target)?.config).toEqual({ accepts: false });
+  });
+
+  it('reads the new split and source-wrap settings after transaction begin', () => {
+    const store = fixture();
+    const engine = new DragEngine(store);
+    store.updateContainerConfig(target, {
+      reorder: true,
+      touchScroll: false,
+      drop: { wrap: { strategyId: 'strip', config: { axis: 'y' } } },
+    });
+    const wrap = { strategyId: 'stack', config: { headerSize: 42 } };
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'splitDrop')
+        store.updateContainerConfig(target, {
+          reorder: false,
+          touchScroll: true,
+          drop: { wrap },
+        });
+    });
+    engine.addDropTarget(target, {
+      bounds,
+      getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'x', edge: 'start' }),
+    });
+    aim(engine);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    const wrapper = store.getParentTruth(source);
+    const split = wrapper && store.getParentTruth(wrapper.id);
+    expect(wrapper?.container).toMatchObject({ strategyId: 'stack', config: { headerSize: 42 } });
+    expect(split?.container?.config).toMatchObject({
+      reorder: false,
+      touchScroll: true,
+      drop: { wrap },
+    });
+    expect(store.getParentTruth(onto)?.id).toBe(split?.id);
+  });
+
+  const countedFloat: LayoutStrategy<number> = {
+    name: 'counted-float',
+    layout: () => ({ placements: new Map(), affordances: [] }),
+    float: {
+      keys: ['x'],
+      place: ({ at }) => ({ placement: { x: at.x } }),
+      release: ({ state }) => state - 1,
+    },
+  };
+
+  function dockFixture(kind: 'split' | 'stack') {
+    const store = fixture();
+    store.setStrategy(away, countedFloat.name);
+    store.setContainerState(away, 2);
+    if (kind === 'split') {
+      store.updateContainerConfig(target, {
+        drop: { wrap: { strategyId: 'stack', config: { tear: 'float' } } },
+      });
+    }
+    const reg = new Map([[countedFloat.name, countedFloat as never]]);
+    const host = new ContainerHost(store, away, reg);
+    host.setViewport({ w: 200, h: 200 });
+    const engine = new DragEngine(store, {
+      getStrategy: (id) => reg.get(id),
+      stackConfig: { tear: 'float' },
+    });
+    engine.addDropTarget(target, {
+      bounds,
+      getDropIntent: () =>
+        kind === 'split'
+          ? { kind, ontoId: onto, axis: 'x', edge: 'start' }
+          : { kind, ontoId: onto },
+    });
+    return { store, host, engine };
+  }
+
+  it.each(['split', 'stack'] as const)(
+    'releases a float once when docking into a %s wrapper',
+    (kind) => {
+      const { store, host, engine } = dockFixture(kind);
+      aim(engine);
+      expect(engine.state()?.hover?.accepted).toBe(true);
+      engine.drop();
+      expect(store.getParentTruth(source)?.container?.strategyId).toBe('stack');
+      expect(store.getPlacement(source)).not.toHaveProperty('x');
+      expect(store.getContainerState(away)).toBe(1);
+      host.destroy();
+    },
+  );
+
+  it('does not follow a docked stack target to a different container during begin', () => {
+    const { store, host, engine } = dockFixture('stack');
+    store.events.on('transaction.begin', ({ label }) => {
+      if (label === 'dockStack') store.moveNode(onto, outer);
+    });
+    aim(engine);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(store.getParentTruth(onto)?.id).toBe(outer);
+    expect(store.getParentTruth(source)?.id).toBe(away);
+    expect(store.getContainerState(away)).toBe(2);
+    host.destroy();
+  });
+
+  it('skips a deeply registered target after an ancestor hides', () => {
+    const store = fixture();
+    store.moveNode(onto, outer);
+    add(store, { id: group, parentId: outer, container: plainStrip });
+    add(store, { id: asNodeId('inner'), parentId: group, container: plainStrip });
+    const inner = asNodeId('inner');
+    const engine = new DragEngine(store);
+    engine.addDropTarget(outer, { bounds });
+    engine.addDropTarget(inner, { bounds, depth: () => 2 });
+
+    aim(engine, inner);
+    store.hideNode(group);
+    expect(store.getNodeTruth(inner)?.lifecycle.state).toBe('visible');
+    engine.updateHoverByPoint(100, 100);
+    expect(engine.state()?.hover).toMatchObject({ targetId: outer, accepted: true });
+    engine.drop();
+    expect(store.getParentTruth(source)?.id).toBe(outer);
+  });
+
+  it('skips the deeper registration once a target loses its container', () => {
+    const store = fixture();
+    add(store, { id: group, parentId: outer, container: plainStrip });
+    const engine = new DragEngine(store);
+    engine.addDropTarget(outer, { bounds });
+    engine.addDropTarget(group, { bounds, depth: () => 2 });
+
+    aim(engine, group);
+    store.removeContainer(group);
+    engine.updateHoverByPoint(100, 100);
+    expect(engine.state()?.hover).toMatchObject({ targetId: outer, accepted: true });
+    engine.drop();
+    expect(store.getParentTruth(source)?.id).toBe(outer);
+  });
+});
+
+describe('DragEngine controlled departure', () => {
+  it('hands a promoted survivor only to the owner of its new parent', () => {
+    const store = new Store();
+    add(store, { id: target, container: plainStrip });
+    add(store, { id: group, parentId: target, container: { ...plainStrip, autoUnsplit: true } });
+    add(store, { id: source, parentId: group });
+    add(store, { id: onto, parentId: group });
+    const engine = new DragEngine(store);
+    engine.addDropTarget(target, { bounds });
+    const owners = { old: vi.fn(), next: vi.fn() };
+    engine.registerOrderControl(group, owners.old);
+    engine.registerOrderControl(target, owners.next);
+
+    aim(engine);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+
+    const change = { movedId: source, fromParentId: group, toParentId: target };
+    expect(owners.next).toHaveBeenCalledExactlyOnceWith([onto, source], change);
+    expect(owners.old).toHaveBeenCalledExactlyOnceWith([], change);
+    expect(store.getParentTruth(onto)?.id).toBe(group);
+  });
+
+  it.each([true, false])(
+    'settles a dissolving destination when outer control is %s',
+    (controlled) => {
+      const store = new Store();
+      add(store, { id: outer, container: plainStrip });
+      add(store, { id: target, parentId: outer, container: { ...plainStrip, autoUnsplit: true } });
+      add(store, { id: group, parentId: target, container: { ...plainStrip, autoPrune: true } });
+      add(store, { id: source, parentId: group });
+      const engine = new DragEngine(store);
+      engine.addDropTarget(target, { bounds, getDropIntent: () => ({ kind: 'insert', index: 0 }) });
+      const owner = vi.fn();
+      if (controlled) engine.registerOrderControl(outer, owner);
+      aim(engine);
+      expect(engine.state()?.hover?.accepted).toBe(!controlled);
+      engine.drop();
+
+      expect(owner).not.toHaveBeenCalled();
+      if (controlled) {
+        expect(store.getParentTruth(source)?.id).toBe(group);
+        expect(store.getContainerView(outer)?.childOrder).toEqual([target]);
+      } else {
+        expect(store.getNodeTruth(group)).toBeUndefined();
+        expect(store.getNodeTruth(target)).toBeUndefined();
+        expect(store.getParentTruth(source)?.id).toBe(outer);
+        expect(store.getContainerView(outer)?.childOrder).toEqual([source]);
+      }
+    },
+  );
+});

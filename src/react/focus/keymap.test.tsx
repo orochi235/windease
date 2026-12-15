@@ -4,6 +4,7 @@ import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
 import { FakeClock } from '../../test-utils/fake-clock.js';
 import { Container } from '../Container.js';
 import { Provider } from '../Provider.js';
+import { Zone } from '../presets/index.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { FocusProvider } from './FocusProvider.js';
 import { GeometryProvider } from './useGeometrySource.js';
@@ -136,6 +137,47 @@ describe('keymap', () => {
       expect(store.getNode(asNodeId('z'))?.container?.childOrder.map(String)).toEqual(['b', 'a']),
     );
     expect(store.focusedId).toBe(asNodeId('a'));
+  });
+
+  it('Shift+ArrowRight reorders store-owned panes in plain CSS flow', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const node = this.getAttribute('data-node');
+      return node === 'a' || node === 'b'
+        ? new DOMRect(node === 'a' ? 0 : 100, 0, 100, 100)
+        : new DOMRect(0, 0, 200, 100);
+    });
+    const store = new Store();
+    const id = asNodeId('flow');
+    const { getByRole } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{}}>
+          <GeometryProvider>
+            <FocusProvider>
+              <Zone
+                id={id}
+                hints={{ render: 'flow' }}
+                style={{ display: 'flex' }}
+                renderImperative={(node) => node.id}
+              />
+            </FocusProvider>
+          </GeometryProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    await act(async () => {
+      for (const name of ['a', 'b']) {
+        const child = asNodeId(name);
+        store.registerNode(
+          createNode({ id: child, parentId: id, focus: true, meta: { title: name } }),
+        );
+        store.showNode(child);
+      }
+      store.focusNode(asNodeId('a'));
+    });
+    fireEvent.keyDown(getByRole('group', { name: 'a' }), { key: 'ArrowRight', shiftKey: true });
+    await waitFor(() => expect(store.getContainerView(id)?.childOrder).toEqual(['b', 'a']));
   });
 
   it('Shift+ArrowRight at the edge leaves the order alone', async () => {

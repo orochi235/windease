@@ -17,7 +17,7 @@ export interface AxisScale {
   y: number;
 }
 
-export const IDENTITY_VIEW: View = Object.freeze({ x: 0, y: 0, scale: 1 }) as View;
+export const IDENTITY_VIEW: Readonly<View> = Object.freeze({ x: 0, y: 0, scale: 1 });
 
 /** How a designed viewport fits the space it is shown in. `'contain'` shows all
  *  of it; `'width'` fills the width and lets the height run over or fall short. */

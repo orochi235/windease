@@ -797,6 +797,39 @@ describe('DragEngine — an inner target ceding to an enclosing split', () => {
     expect(e.state()?.hover).toMatchObject({ targetId: outer, intent: SPLIT });
   });
 
+  it('drops a resolver-coupled handoff while another target layer overrides its resolver', () => {
+    const s = buildStore();
+    const e = engineWith(s);
+    const outer = asNodeId('z');
+    const inner = asNodeId('inner');
+    s.registerNode(
+      createNode({
+        id: inner,
+        parentId: outer,
+        container: { strategyId: 'stack', config: {} },
+      }),
+    );
+    e.addDropTarget(outer, target(SPLIT, { splits: true }));
+    e.addDropTarget(
+      inner,
+      target(
+        { kind: 'insert', index: 0 },
+        {
+          cedes: () => true,
+          cedesWithResolver: true,
+          depth: () => 2,
+        },
+      ),
+    );
+    const remove = e.addDropTarget(inner, target({ kind: 'cell', cell: { col: 0, row: 0 } }));
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover).toMatchObject({ targetId: inner, intent: { kind: 'cell' } });
+    remove();
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover).toMatchObject({ targetId: outer, intent: SPLIT });
+  });
+
   it('keeps the hover where the inner target does not cede', () => {
     expect(setup({ cedes: () => false })?.targetId).toBe('inner');
     expect(setup({})?.targetId).toBe('inner');

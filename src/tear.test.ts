@@ -16,7 +16,14 @@ import {
   stackStrategy,
   stripStrategy,
 } from './index.js';
-import { containerStateFor, dockNode, floatAncestor, floatNode } from './tear.js';
+import {
+  containerStateFor,
+  dockNode,
+  floatAncestor,
+  floatNode,
+  naturalSizeFromHosts,
+  registerFloatHost,
+} from './tear.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 
 const floating = floatingStrategy(stripStrategy);
@@ -772,5 +779,155 @@ describe('floatAncestor', () => {
   it('is null with no floating ancestor', () => {
     const s = makeStore('strip');
     expect(floatAncestor(s, lookup, STACK)).toBeNull();
+  });
+});
+
+describe('float and dock planning across synchronous edits', () => {
+  const a = id('a');
+  const b = id('b');
+  const custom: LayoutStrategy<unknown> = {
+    name: 'custom',
+    initialState: (items) =>
+      Object.fromEntries(
+        items.map((item) => [
+          item.id,
+          item.natural?.w ?? item.placement?.x ?? item.hints?.preferredSize?.w ?? 0,
+        ]),
+      ),
+    layout: () => ({ placements: new Map(), affordances: [] }),
+    float: {
+      keys: ['floating'],
+      place: () => ({ placement: { floating: true } }),
+      release({ id, state }) {
+        expect(this.keys).toEqual(['floating']);
+        const { [id]: _departing, ...next } = state as Record<string, unknown>;
+        return next;
+      },
+    },
+  };
+
+  it.each(['measurement', 'begin listener'] as const)('seeds a fresh release from %s', (source) => {
+    const s = makeStore('custom');
+    s.moveNode(a, ROOT);
+    s.moveNode(b, ROOT);
+    s.setHints(b, { sizing: { w: 'content' }, preferredSize: { w: 60, h: 40 } });
+    const host = new ContainerHost(s, ROOT, new Map([['custom', custom]]));
+    if (source === 'measurement') host.setNaturalSize(b, { w: 200, h: 40 });
+    else {
+      s.patchPlacement(b, { x: 100 });
+      s.events.on('transaction.begin', ({ label }) => {
+        if (label === 'dockNode') s.patchPlacement(b, { x: 200 });
+      });
+    }
+    expect(s.getContainerState(ROOT)).toBeUndefined();
+    dockNode(s, a, STACK, { from: custom });
+
+    expect(s.getContainerState(ROOT)).toEqual({ [STACK]: 0, [b]: 200 });
+    expect(s.getParentTruth(a)?.id).toBe(STACK);
+    host.destroy();
+  });
+
+  it('leaves the new host registered when an old cleanup is reused', () => {
+    const s = makeStore();
+    const host = (w: number) => ({
+      registry: new Map(),
+      viewport: () => null,
+      natural: () => new Map([[a, { w, h: 30 }]]),
+    });
+    const off = registerFloatHost(s, ROOT, host(60));
+    off();
+    const remove = registerFloatHost(s, ROOT, host(200));
+    off();
+    expect(naturalSizeFromHosts(s, ROOT, a)).toEqual({ w: 200, h: 30 });
+    remove();
+  });
+
+  it.each(['float', 'dock'] as const)(
+    'rejects a %s planned before a strategy round trip',
+    (kind) => {
+      const s = makeStore();
+      if (kind === 'dock') floatNode(s, floating as never, a, ROOT, { at: { x: 100, y: 20 } });
+      const parent = s.getParentTruth(a)?.id;
+      s.events.on('transaction.begin', ({ label }) => {
+        if (label !== (kind === 'dock' ? 'dockNode' : 'floatNode')) return;
+        s.setStrategy(ROOT, 'strip');
+        s.setStrategy(ROOT, 'floating-strip');
+      });
+
+      expect(() => {
+        if (kind === 'dock') dockNode(s, a, STACK, { from: floating as never });
+        else floatNode(s, floating as never, a, ROOT, { at: { x: 100, y: 20 } });
+      }).toThrow(InvariantViolationError);
+      expect(s.getParentTruth(a)?.id).toBe(parent);
+      expect(s.getContainerState(ROOT)).toBeUndefined();
+    },
+  );
+
+  it.each(['releasing', 'claiming'] as const)('revalidates the strategy during %s', (phase) => {
+    const s = makeStore();
+    s.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id !== a || machine !== 'transit' || to !== phase) return;
+      s.setStrategy(ROOT, 'strip');
+      if (phase === 'claiming') s.setStrategy(ROOT, 'floating-strip');
+    });
+
+    const place = () => floatNode(s, floating as never, a, ROOT, { at: { x: 100, y: 20 } });
+    if (phase === 'releasing') {
+      expect(place).toThrow(expect.objectContaining({ code: 'float-target-changed' }));
+      expect(s.getParentTruth(a)?.id).toBe(STACK);
+      expect(s.getNodeTruth(a)?.membership?.transit.state).toBe('idle');
+    } else {
+      place();
+      expect(s.getParentTruth(a)?.id).toBe(ROOT);
+    }
+    expect(s.getContainerState(ROOT)).toBeUndefined();
+  });
+
+  it('makes the supplied size visible to the destination land hook', () => {
+    const s = makeStore('custom');
+    const size = { w: 300, h: 200 };
+    s.setHints(a, { preferredSize: { w: 100, h: 90 } });
+    const seen: unknown[] = [];
+    const strategy: LayoutStrategy<unknown> = {
+      ...custom,
+      land({ store, ids, state }) {
+        seen.push(store.getNodeTruth(ids[0] as NodeId)?.hints?.preferredSize);
+        return state;
+      },
+    };
+    const host = new ContainerHost(s, ROOT, new Map([['custom', strategy]]));
+    floatNode(s, strategy, a, ROOT, { at: { x: 0, y: 0 }, size });
+    expect(seen).toEqual([size]);
+    host.destroy();
+  });
+
+  it.each(['desktop', 'floating-strip'] as const)(
+    'preserves a same-parent %s position on dock',
+    (mode) => {
+      const s = makeStore(mode);
+      const strategy = lookup(mode);
+      floatNode(s, strategy, a, ROOT, { at: { x: 80, y: 50 }, size: { w: 140, h: 70 } });
+      const placement = s.getPlacement(a);
+      const state = s.getContainerState(ROOT);
+      dockNode(s, a, ROOT, { at: 0, from: strategy });
+
+      expect(s.getContainerView(ROOT)?.childOrder[0]).toBe(a);
+      expect(s.getPlacement(a)).toEqual(placement);
+      expect(s.getContainerState(ROOT)).toBe(state);
+      expect(s.getNodeTruth(a)?.hints?.preferredSize).toEqual({ w: 140, h: 70 });
+    },
+  );
+
+  it('keeps a size set by a releasing observer during docking', () => {
+    const s = makeStore('desktop');
+    const resized = { w: 320, h: 200 };
+    s.patchPlacement(a, { size: { w: 240, h: 160 } });
+    floatNode(s, desktop as never, a, ROOT, { at: { x: 0, y: 0 }, size: { w: 300, h: 180 } });
+    s.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === a && machine === 'transit' && to === 'releasing')
+        s.patchPlacement(a, { size: resized });
+    });
+    dockNode(s, a, STACK, { from: desktop as never });
+    expect(s.getPlacement(a)).toEqual({ size: resized });
   });
 });

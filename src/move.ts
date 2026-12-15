@@ -2,11 +2,13 @@ import {
   type ChildOrderCommit,
   commitControlled,
   controlsDeparture,
+  settleInsertOrder,
 } from './dnd/controlledOrder.js';
 import { checkReparentPolicy } from './dnd/DragEngine/accept/check.js';
 import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
+import { projectDeparture } from './drop-departure.js';
 import { resolveNavigation } from './focus/resolve.js';
-import { isFocusable, isWithin } from './focus/successor.js';
+import { isFocusable, isShownInAncestors, isWithin } from './focus/successor.js';
 import type { GeometrySource, NavDirection } from './focus/types.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { NodeId } from './node.js';
@@ -20,6 +22,8 @@ export type MovePlan =
       kind: 'reorder';
       id: NodeId;
       parentId: NodeId;
+      /** The source slot when the plan was resolved. */
+      fromAt: number;
       at: number;
       occupant?: NodeId;
       /** Navigation target when pins route the move past it. */
@@ -32,7 +36,7 @@ export type MovePlan =
       parentId: NodeId;
       at: number;
       occupant?: NodeId;
-      /** Slot of the navigation target when pins route the move elsewhere. */
+      /** Slot of the navigation target when insertion or departure changes the landing slot. */
       anchorAt?: number;
     };
 
@@ -63,10 +67,41 @@ function publishedOrderMatches(store: Store, parent: NodeId, order: readonly Nod
   return published?.length === order.length && order.every((id, i) => published[i] === id);
 }
 
-function transferSlot(store: Store, id: NodeId, order: readonly NodeId[], at: number): number {
+function reorderSlot(
+  store: Store,
+  order: readonly NodeId[],
+  fromAt: number,
+  targetAt: number,
+): number | undefined {
+  if (fromAt < 0 || targetAt < 0 || fromAt === targetAt) return undefined;
+  const step = targetAt > fromAt ? 1 : -1;
+  const held = new Set(order.filter((_, i) => i !== fromAt).map((id) => store.getPinnedIndex(id)));
+  let slot = targetAt;
+  while (slot >= 0 && slot < order.length && held.has(slot)) slot += step;
+  if (slot < 0 || slot >= order.length) {
+    slot = targetAt - step;
+    while (slot !== fromAt && held.has(slot)) slot -= step;
+  }
+  return slot === fromAt ? undefined : slot;
+}
+
+function transferSlots(
+  store: Store,
+  id: NodeId,
+  parentId: NodeId,
+  order: readonly NodeId[],
+  at: number,
+): { insertionAt: number; finalAt: number } {
   const draft = [...order];
   draft.splice(at, 0, id);
-  return placeRespectingPins(draft, id, at, (id) => store.getPinnedIndex(id)).indexOf(id);
+  const pinOf = (child: NodeId) => store.getPinnedIndex(child);
+  const inserted = placeRespectingPins(draft, id, at, pinOf);
+  const { removed } = projectDeparture(store, id, parentId);
+  const keepsPin = store.getNodeTruth(parentId)?.container?.allowsPinning;
+  const settled = settleInsertOrder(inserted, id, removed, (child) =>
+    child === id && !keepsPin ? null : pinOf(child),
+  );
+  return { insertionAt: inserted.indexOf(id), finalAt: settled.indexOf(id) };
 }
 
 function allowsMoveBetween(store: Store, from: NodeId, to: NodeId): boolean {
@@ -126,22 +161,15 @@ export function resolveMove({
     if (store.isLocked(parentId, 'arrange') || allowsSiblingReorder?.(parentId) === false) {
       return null;
     }
-    const fromIndex = order.indexOf(from);
-    if (fromIndex < 0 || fromIndex === at) return null;
-    const step = at > fromIndex ? 1 : -1;
-    const held = new Set(order.filter((id) => id !== from).map((id) => store.getPinnedIndex(id)));
-    let slot = at;
-    while (slot >= 0 && slot < order.length && held.has(slot)) slot += step;
-    if (slot < 0 || slot >= order.length) {
-      slot = at - step;
-      while (slot !== fromIndex && held.has(slot)) slot -= step;
-    }
-    if (slot === fromIndex) return null;
+    const fromAt = order.indexOf(from);
+    const slot = reorderSlot(store, order, fromAt, at);
+    if (slot === undefined) return null;
     trace('workspace', `move ${direction}: ${from} → ${slot} in ${parentId}`);
     return {
       kind: 'reorder',
       id: from,
       parentId,
+      fromAt,
       at: slot,
       occupant: order[slot]!,
       ...(slot === at ? {} : { target }),
@@ -153,29 +181,29 @@ export function resolveMove({
     (orderControlFor && controlsDeparture(store, from, parentId, (id) => !!orderControlFor(id)))
   )
     return null;
-  const slot = transferSlot(store, from, order, at);
+  const { insertionAt, finalAt } = transferSlots(store, from, parentId, order, at);
   const getStrategy = strategies ? (id: string) => strategies.get(id) : undefined;
   if (
     !checkReparentPolicy(
       { store, getStrategy, naturalSizeOf },
       from,
       parentId,
-      slot,
+      insertionAt,
       acceptPolicyFor?.(parentId),
     )
   ) {
     return null;
   }
 
-  trace('workspace', `move ${direction}: ${from} → ${parentId}@${slot}`);
+  trace('workspace', `move ${direction}: ${from} → ${parentId}@${finalAt}`);
   return {
     kind: 'reparent',
     id: from,
     fromParentId,
     parentId,
-    at: slot,
+    at: finalAt,
     occupant: target,
-    ...(at !== slot ? { anchorAt: at } : {}),
+    ...(at !== finalAt ? { anchorAt: at } : {}),
   };
 }
 
@@ -199,16 +227,19 @@ export function applyMove(
 ): void {
   const sourceIsVisibleIn = (parentId: NodeId): boolean => {
     const node = store.getNodeTruth(plan.id);
-    return node?.membership?.parentId === parentId && node.lifecycle.state === 'visible';
+    return node?.membership?.parentId === parentId && isShownInAncestors(store, plan.id);
   };
+  const targetIsShown = (id: NodeId) => isFocusable(store, id) && isShownInAncestors(store, id);
   if (plan.kind === 'reorder') {
     const order = store.getNodeTruth(plan.parentId)?.container?.childOrder;
     const target = plan.target ?? plan.occupant;
     if (
       sourceIsVisibleIn(plan.parentId) &&
+      order?.[plan.fromAt] === plan.id &&
       (target === undefined ||
         (store.getNodeTruth(target)?.membership?.parentId === plan.parentId &&
-          isFocusable(store, target))) &&
+          targetIsShown(target) &&
+          reorderSlot(store, order, plan.fromAt, order.indexOf(target)) === plan.at)) &&
       (plan.occupant === undefined ||
         (order?.[plan.at] === plan.occupant && store.getPinnedIndex(plan.occupant) === null)) &&
       !store.isLocked(plan.id, 'move') &&
@@ -223,20 +254,17 @@ export function applyMove(
     }
     return;
   }
-  const holdsDestination = () => {
-    if (plan.occupant === undefined) return true;
+  const insertionSlot = () => {
+    if (plan.occupant === undefined) return plan.at;
     const order = store.getNodeTruth(plan.parentId)?.container?.childOrder;
     const anchor = plan.anchorAt ?? plan.at;
-    return (
-      order?.[anchor] === plan.occupant &&
-      isFocusable(store, plan.occupant) &&
-      transferSlot(store, plan.id, order, anchor) === plan.at
-    );
+    if (order?.[anchor] !== plan.occupant || !targetIsShown(plan.occupant)) return undefined;
+    const { insertionAt, finalAt } = transferSlots(store, plan.id, plan.parentId, order, anchor);
+    return finalAt === plan.at ? insertionAt : undefined;
   };
   const canTransfer = () =>
     sourceIsVisibleIn(plan.fromParentId) &&
     store.getNodeTruth(plan.parentId)?.container !== undefined &&
-    holdsDestination() &&
     !store.isLocked(plan.id, 'move') &&
     allowsMoveBetween(store, plan.fromParentId, plan.parentId) &&
     !isWithin(store, plan.parentId, plan.id) &&
@@ -245,18 +273,21 @@ export function applyMove(
       controlsDeparture(store, plan.id, plan.parentId, (id) => !!orderControlFor(id))
     );
   if (!canTransfer()) return;
+  const at = insertionSlot();
+  if (at === undefined) return;
   const getStrategy = strategies ? (id: string) => strategies.get(id) : undefined;
   if (
     checkReparentPolicy(
       { store, getStrategy, naturalSizeOf },
       plan.id,
       plan.parentId,
-      plan.at,
+      at,
       acceptPolicyFor?.(plan.parentId),
     ) &&
     canTransfer() &&
-    !(orderControlFor && commitControlled(store, orderControlFor, plan.id, plan.parentId, plan.at))
+    insertionSlot() === at &&
+    !(orderControlFor && commitControlled(store, orderControlFor, plan.id, plan.parentId, at))
   ) {
-    store.moveNode(plan.id, plan.parentId, plan.at);
+    store.moveNode(plan.id, plan.parentId, at);
   }
 }

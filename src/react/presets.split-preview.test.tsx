@@ -234,6 +234,50 @@ describe('<Zone splitPreview>', () => {
     expect(previewEl(container)?.style.zIndex).toBe(front.style.zIndex);
   });
 
+  it('inserts the shade immediately after the rear pane in a planar strip', async () => {
+    let controller!: DragController;
+    const { container } = render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <DragProvider>
+            <CaptureController into={(value) => (controller = value)} />
+            <Zone
+              id={Z}
+              strategyId="strip"
+              config={{ axis: 'x', overflowMode: 'overlap' }}
+              viewport={{ w: 200, h: 100 }}
+              acceptsDrops
+              splitOnDrop
+              splitPreview="element"
+            >
+              {[A, B, asNodeId('c')].map((id) => (
+                <Panel key={id} id={id} placement={{ size: { w: 100 } }} />
+              ))}
+            </Zone>
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    await hover(
+      controller,
+      container,
+      { x: 112, y: 3 },
+      {
+        ...ROW,
+        b: { x: 75, y: 0, z: 0, w: 100, h: 100 },
+        c: { x: 125, y: 0, z: 0, w: 100, h: 100 },
+      },
+    );
+    expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'split', ontoId: B });
+    const rear = container.querySelector<HTMLElement>(`[data-placement-box="${B}"]`)!;
+    const front = container.querySelector<HTMLElement>('[data-placement-box="c"]')!;
+    const shade = previewEl(container);
+    expect(shade).toBeTruthy();
+    expect(rear.nextElementSibling).toBe(shade);
+    expect(shade?.nextElementSibling).toBe(front);
+    expect(shade?.style.zIndex).toBe(rear.style.zIndex);
+  });
+
   it("neither relayouts nor draws under 'none'", async () => {
     let controller!: DragController;
     const { container } = render(

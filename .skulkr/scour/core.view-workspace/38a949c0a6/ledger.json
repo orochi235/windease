@@ -3,7 +3,6 @@
  "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
  "files": [
   "src/test-utils/record-events.ts",
-  "src/throttle.ts",
   "src/trace.ts",
   "src/turn-dom.ts",
   "src/view-dom.ts",
@@ -240,6 +239,61 @@
    "at": "2026-12-15T10:52:31.988Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.3805271,
+   "minutes": 1.6142333333333334,
+   "at": "2026-12-15T16:22:08.390Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.38331650000000006,
+   "minutes": 1.9942666666666666,
+   "at": "2026-12-15T16:24:08.528Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.3354086,
+   "minutes": 1.5014833333333333,
+   "at": "2026-12-15T16:25:39.159Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.3409217,
+   "minutes": 1.7085333333333335,
+   "at": "2026-12-15T16:27:22.106Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.3787962,
+   "minutes": 1.9483333333333333,
+   "at": "2026-12-15T16:29:19.522Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -1147,7 +1201,12 @@
     17,
     18,
     19,
-    20
+    20,
+    22,
+    23,
+    24,
+    25,
+    26
    ],
    "sources": {
     "codex": [
@@ -1164,7 +1223,12 @@
      17,
      18,
      19,
-     20
+     20,
+     22,
+     23,
+     24,
+     25,
+     26
     ]
    },
    "fix": [
@@ -1893,13 +1957,17 @@
    "sightings": [
     16,
     17,
-    19
+    19,
+    25,
+    26
    ],
    "sources": {
     "codex": [
      16,
      17,
-     19
+     19,
+     25,
+     26
     ]
    }
   },
@@ -2061,12 +2129,263 @@
      21
     ]
    }
+  },
+  {
+   "id": "D76",
+   "claim": "Restoring an emit spy silently disconnects an event recorder that is still active, so it stops capturing emissions",
+   "where": "src/test-utils/record-events.ts:36 (recordEvents)",
+   "severity": "medium",
+   "scenario": "Install vi.spyOn(store.events, 'emit'), start a recorder, register a node, then restore the spy while continuing to use the recorder. The restoration replaces the forwarding method with the original method. Subsequent registrations go missing from the log until a new recorder is created, so an assertion that no event fired can pass incorrectly even though stop() was never called.",
+   "fix": [
+    "src/store/events.ts"
+   ],
+   "size": "design",
+   "cause": "capture depends on replacing a method owned by the spy",
+   "confidence": "sure",
+   "recurs": "D64",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "Importing the core reads browser storage as an import-time side effect",
+   "where": "src/trace.ts:134 (readInitialConfig)",
+   "severity": "low",
+   "scenario": "Import the store or core in a browser with no WINDEASE_TRACE override. Module initialization reads localStorage even if the caller only uses the headless API. Browser persistent storage access belongs at the adapter boundary under the core's DOM independence rule.",
+   "size": "design",
+   "cause": "browser configuration runs during core initialization",
+   "confidence": "sure",
+   "recurs": "D1",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "fix": [
+    "src/trace.ts",
+    "src/trace-dom.ts",
+    "src/index.ts"
+   ]
+  },
+  {
+   "id": "D78",
+   "claim": "Inverting the bounding box of a rotated rect inflates the mapped rect, so flow split previews are drawn too large",
+   "where": "src/view-dom.ts:364 (contentRectMapper)",
+   "severity": "medium",
+   "scenario": "Drag a split preview onto a 100 by 100 flow pane inside a container rotated 45 degrees. Container's FlowSplitPreview supplies the pane's screen bounding box, about 141 by 141. Taking the bounds again after inverse rotation yields a 200 by 200 layout box, and drawing it in the rotated container shades outside the pane. The mapper needs the pane geometry before it was flattened into an axis-aligned screen rectangle.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/view-dom.ts",
+    "src/react/Workspace.tsx"
+   ],
+   "size": "design",
+   "cause": "inversion after discarding the transformed corners",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "SVG drop targets map scaled screen points with the HTML wrapper's scale instead of their own",
+   "where": "src/view-dom.ts:230 (elementTransform)",
+   "severity": "low",
+   "scenario": "Register an SVG group as a drop target through DragController.registerDropTarget. Its 200px-wide SVG has a 100-unit-wide viewBox and sits in an unscaled HTML wrapper. A pointer 40 screen pixels from the group's origin maps to 40 instead of 20 in the group's coordinates. The positive axis-aligned path uses the HTML wrapper's scale and misses the SVG viewBox mapping.",
+   "size": "function",
+   "cause": "SVG viewport transform omitted from the element frame",
+   "confidence": "sure",
+   "recurs": "D71",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "A workspace pane dragged to zero size loses the seam needed to reopen it",
+   "where": "src/workspace.ts:306 (constrainSeam)",
+   "severity": "medium",
+   "scenario": "Resize a borderless sidebar with the default zero floor all the way to zero in a flex workspace. The next measurement has width 0 and positive height. The pane stays visible in the store at a saved width of 0, but its resize handle disappears and subsequent dispatches are ignored. A drag back toward the interior should reopen it. With overshoot set to hide, the same guard also prevents committing a hide once the zero-width measurement arrives.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/workspace.ts"
+   ],
+   "size": "design",
+   "cause": "an intentionally collapsed pane is indistinguishable from a clipped endpoint",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "The exported IDENTITY_VIEW is frozen while its type says it is writable, so writes compile but throw at runtime",
+   "where": "src/view.ts:20 (IDENTITY_VIEW)",
+   "severity": "low",
+   "scenario": "Initialize a view from the exported identity constant and set its x offset before passing it to setView. An assignment such as `const view = IDENTITY_VIEW; view.x = 20` typechecks against the exported View type, then throws in an ES module because the object is frozen.",
+   "size": "design",
+   "cause": "a frozen export is asserted to have a mutable type",
+   "confidence": "sure",
+   "recurs": "D31",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "A resize lock on an unrelated neighbor stops a hidden root from being reopened",
+   "where": "src/workspace.ts:131 (resizeLocked)",
+   "severity": "medium",
+   "scenario": "Let A size its width against B and C. Hide B on its hide-enabled seam. In a responsive arrangement C is now below A, with no shared vertical extent, and C has lock.resize. The ordinary resize path excludes a measured neighbor with no overlap, and workspaceSizing treats C as detached. The reveal path still counts C, suppressing B's handle and rejecting reveal even though reopening beside A would move no edge of C.",
+   "size": "function",
+   "cause": "reveal lock checks skip the measured overlap check for other visible neighbors",
+   "confidence": "sure",
+   "recurs": "D57",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "A workspace root with a zero floor loses its hide gesture once it is remeasured",
+   "where": "src/workspace.ts:353 (canCommitWorkspaceBury)",
+   "severity": "medium",
+   "scenario": "Use an overshoot-hide seam on a sidebar with no minSize and a flexing main area. Drag the sidebar past its floor to 0px, pause long enough for layout to measure its 0-width box, then release → constrainSeam rejects the now-zero endpoint, so the release cannot hide the sidebar or restore its previous width. The sidebar remains lifecycle-visible at zero width, with neither an ordinary seam nor a reveal handle.",
+   "size": "function",
+   "cause": "release requires the same positive endpoint geometry as a new gesture",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "A clipped reveal can suppress the only visible way to reopen a hidden root",
+   "where": "src/workspace.ts:479 (arrangeWorkspace)",
+   "severity": "medium",
+   "scenario": "A full-height sidebar shares hide seams with two stacked neighbors. Put the first neighbor inside an overflow frame and scroll its box out of that frame while the box still lies within the workspace bounds. Hide the sidebar. The first neighbor's positive measured box wins the core's per-root reveal deduplication, then Workspace clips that handle away. The second neighbor is visible but gets no reveal handle. Reveal selection should consider whether the candidate can actually be drawn.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "design",
+   "cause": "reveal candidates are deduplicated before clipping",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "observeFit's first fit report rounds fractional frame dimensions, so the initial fit is computed from integer-rounded sizes",
+   "where": "src/view-dom.ts:343 (observeFit)",
+   "severity": "low",
+   "scenario": "Fit a 300px designed viewport into a 300.5px-wide flex or grid frame in width mode. The synchronous callback divides an integer clientWidth by 300, while the initial ResizeObserver report uses 300.5. A stationary frame can get two different views, and the rounded view persists if observation is unavailable. The initial measurement should use the same fractional content-box dimensions as subsequent reports.",
+   "size": "function",
+   "cause": "synchronous measurement uses rounded client dimensions",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1450,
- "reviewAt": "320a5f0d276aeb779babfd0bf2292aac796342ed",
+ "reviewAt": "62f218454f4f3daafb75707a28e60a237c77a63d",
  "fixMoves": [
   {
    "run": 14,
@@ -2143,6 +2462,13 @@
    "after": 21,
    "from": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
    "to": "320a5f0d276aeb779babfd0bf2292aac796342ed",
+   "changed": true
+  },
+  {
+   "run": 204,
+   "after": 21,
+   "from": "320a5f0d276aeb779babfd0bf2292aac796342ed",
+   "to": "13aa00dc29b51623b19449b4c83694dfaf01e768",
    "changed": true
   }
  ],
@@ -2236,6 +2562,23 @@
    "from": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
    "to": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
    "changed": false
+  },
+  {
+   "id": "D68",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 26,
+   "from": "62f218454f4f3daafb75707a28e60a237c77a63d",
+   "to": "62f218454f4f3daafb75707a28e60a237c77a63d",
+   "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 21,
+   "from": "13aa00dc29b51623b19449b4c83694dfaf01e768",
+   "to": "62f218454f4f3daafb75707a28e60a237c77a63d",
+   "kept": 0.998
   }
  ]
 }

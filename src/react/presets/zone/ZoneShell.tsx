@@ -4,7 +4,7 @@ import { IDENTITY_VIEW, toLayoutScroll } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
 import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
-import { useChildren } from '../../hooks.js';
+import { useChildren, useNodeSelector } from '../../hooks.js';
 import type { LayoutInfo } from '../../LayoutContext.js';
 import { ScrollExtent } from '../../measure.js';
 import { usePresetChildRegistry } from '../../ParentContext.js';
@@ -15,6 +15,7 @@ import {
   DEFAULT_SETTLE_MS,
   FITTED_BOX,
   fitFrameStyle,
+  splitFrameStyles,
   useDropContainerLayout,
   useOverflowExtent,
   useOverflowOrigin,
@@ -29,7 +30,7 @@ import { dropBag } from '../drop-bag.js';
 import { usePresetFlowLayout } from '../layout-hooks.js';
 import { renderedPresetLayout, useImperativeChildren } from '../shell/imperative-children.js';
 import { PresetShell } from '../shell/PresetShell.js';
-import { SplitPreview } from '../shell/SplitPreview.js';
+import { presetPlacedPaint, presetSplitShade } from '../shell/SplitPreview.js';
 import type { PresetShellProps } from '../shell/types.js';
 import type { ZoneProps } from './Zone.js';
 
@@ -42,6 +43,7 @@ export type ZoneShellProps = ZoneProps & {
 /** The same React shell owns descendants as a zone enters and leaves layout. */
 export function ZoneShell(props: ZoneShellProps) {
   const store = useStore();
+  const kind = useNodeSelector(props.id, (node) => node.kind) ?? props.kind ?? 'zone';
   const childrenRegistry = usePresetChildRegistry();
   const registry = useOptionalStrategyRegistry();
   const initialStrategy = props.hints?.render !== 'flow' ? props.strategyId : undefined;
@@ -119,6 +121,7 @@ export function ZoneShell(props: ZoneShellProps) {
         marginTop: extent?.marginTop,
       }
     : extent;
+  const fitted = props.fit ? splitFrameStyles(props.style) : undefined;
   const zoneStyle: CSSProperties = {
     ...(placesChildren ? { position: 'relative' } : null),
     ...(props.fit || scrollFrame ? FITTED_BOX : null),
@@ -133,7 +136,7 @@ export function ZoneShell(props: ZoneShellProps) {
       ? { width: props.style?.width, height: props.style?.height, overflow: 'visible' }
       : null),
     ...viewStyle(view),
-    ...(scrollFrame?.boxStyle ?? props.style),
+    ...(fitted?.boxStyle ?? scrollFrame?.boxStyle ?? props.style),
   };
   useOverflowOrigin(props.scrollRef, extent, props.style);
 
@@ -153,6 +156,10 @@ export function ZoneShell(props: ZoneShellProps) {
       : [],
   );
   const renderedLayout = renderedPresetLayout(layout, childrenRegistry, imperative);
+  const paint = presetPlacedPaint(renderedLayout.placements, allChildren);
+  if (paint) layoutInfo.placedDepth = paint.depths;
+  const shade = presetSplitShade(renderedLayout.placements, dropPreview, layoutInfo);
+  if (shade) layoutInfo.splitShade = shade;
   usePublishGeometry(props.id, ref, renderedLayout, props.scrollRef);
   const imperativeRenders = useImperativeChildren(
     props.id,
@@ -172,7 +179,7 @@ export function ZoneShell(props: ZoneShellProps) {
     <ResizeGestureContext.Provider value={resizing}>
       <PresetShell
         provide={layoutInfo}
-        kind={props.kind ?? 'zone'}
+        kind={kind}
         id={props.id}
         registry={childrenRegistry}
         initialParentId={props.parentId}
@@ -191,16 +198,27 @@ export function ZoneShell(props: ZoneShellProps) {
         frame={{
           ref: frameRef,
           style: props.fit
-            ? fitFrameStyle(props.fit, props.viewport, view, props.unclipped)
+            ? {
+                ...fitFrameStyle(props.fit, props.viewport, view, props.unclipped),
+                direction: props.style?.direction,
+                writingMode: props.style?.writingMode,
+                ...fitted?.frameItems,
+              }
             : (scrollFrame?.frameStyle ?? { display: 'contents' }),
         }}
       >
         {props.children}
         {imperativeRenders}
-        <SplitPreview placements={layout.placements} state={dropPreview} />
         <AffordanceLayer
           render={placesChildren ? (props.affordances ?? false) : false}
-          affordances={layout.affordances}
+          affordances={
+            paint
+              ? layout.affordances.map((a) => ({
+                  ...a,
+                  rect: { ...a.rect, z: paint.affordanceDepth(a.rect.z) },
+                }))
+              : layout.affordances
+          }
           dispatch={layout.dispatchAffordance}
           store={store}
           parentId={props.id}
