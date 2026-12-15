@@ -526,9 +526,7 @@ describe('Gesture — undo', () => {
   });
 
   it('leaves the commit unbracketed when the label is undefined for that target', () => {
-    const transact = vi.fn((fn: () => void): undefined => {
-      fn();
-    });
+    const transact = vi.fn((fn: () => undefined) => fn());
     const { g, commit } = make({ undo: { transact, label: () => undefined } });
     g.begin();
     g.offer('a');

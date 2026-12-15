@@ -22,7 +22,7 @@ export interface GestureOptions<T> {
    *  target leaves the commit to be one already, through the store call it
    *  makes, whose own label then stands. */
   undo?: {
-    transact: SynchronousCallback<undefined, [fn: () => void, label?: string]>;
+    transact: SynchronousCallback<undefined, [fn: () => undefined, label?: string]>;
     label: (target: T) => string | undefined;
   };
   /** What a screen reader hears while `target` is armed. */
@@ -175,7 +175,7 @@ export class Gesture<T> {
           return { current, armed };
         }
       };
-      const apply = () => {
+      const apply = (): undefined => {
         const attempt = targetNow();
         if (!attempt) return;
         const { current, armed } = attempt;
