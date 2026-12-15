@@ -22,7 +22,7 @@ export interface ChildEntry {
 export interface ChildRegistryAPI {
   /** Render-time observation records position only. */
   observe(id: NodeId): void;
-  /** Only a committed child contributes an order value. */
+  /** Report the order value and relative position of a committed child. */
   report(entry: ChildEntry): void;
   forget(id: NodeId): void;
   entry(id: NodeId): ChildEntry | undefined;
@@ -51,11 +51,40 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
     const entries = new Map<NodeId, ChildEntry>();
     let committed: NodeId[] = [];
     const observed = new Set<NodeId>();
+    let pendingReports: Set<NodeId> | undefined;
+
+    // A nested keyed list can commit without rendering its parent shell.
+    // Only permute the slots of children that reported from that list.
+    const settleReports = (slots: NodeId[]): NodeId[] => {
+      const reported = pendingReports;
+      pendingReports = undefined;
+      if (!reported || reported.size < 2) return slots;
+      const inSlots = new Set(slots);
+      const latest = [...reported].filter((id) => inSlots.has(id));
+      let index = 0;
+      const next = slots.map((id) => (reported.has(id) ? latest[index++]! : id));
+      return next.some((id, at) => id !== slots[at]) ? next : slots;
+    };
+
     return {
       observe(id) {
         observed.add(id);
       },
       report(entry) {
+        if (!pendingReports) {
+          const batch = new Set<NodeId>();
+          pendingReports = batch;
+          queueMicrotask(() => {
+            if (pendingReports !== batch) return;
+            const next = settleReports(committed);
+            if (next === committed) return;
+            committed = next;
+            observed.clear();
+            onChange();
+          });
+        }
+        pendingReports.delete(entry.id);
+        pendingReports.add(entry.id);
         const previous = entries.get(entry.id);
         if (previous && Object.is(previous.order, entry.order)) return;
         entries.set(entry.id, entry);
@@ -63,6 +92,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       },
       forget(id) {
         observed.delete(id);
+        pendingReports?.delete(id);
         entries.delete(id);
       },
       entry(id) {
@@ -101,8 +131,9 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
         if (slot === 0) next.push(...leading);
         const placed = new Set(next);
         for (const id of entries.keys()) if (!placed.has(id)) next.push(id);
-        committed = next;
-        return next.map((id) => entries.get(id)!);
+        committed = settleReports(next);
+        observed.clear();
+        return committed.map((id) => entries.get(id)!);
       },
       reset() {
         observed.clear();
