@@ -22,7 +22,6 @@ import {
   FocusProvider,
   Provider,
   StrategyRegistryProvider,
-  useFocusedNode,
   useStore,
 } from '../index.js';
 import './desktop.css';
@@ -54,7 +53,7 @@ function useDesktopStore(minimize: Args['minimize']): Store {
         id: ZONE_ID,
         container: {
           strategyId: 'desktop',
-          config: { minimize, gap: 8, iconWidth: 72, iconHeight: 64 },
+          config: { raise: 'click', minimize, gap: 8, iconWidth: 72, iconHeight: 64 },
         },
       }),
     );
@@ -90,19 +89,6 @@ function useDesktopStore(minimize: Args['minimize']): Store {
     store.updateContainerConfig(ZONE_ID, { minimize });
   }, [store, minimize]);
   return store;
-}
-
-/** The desktop's one rule a host has to supply: focus brings a window to the top. */
-function RaiseOnFocus() {
-  const store = useStore();
-  const focused = useFocusedNode();
-  useEffect(() => {
-    if (!focused || focused.membership?.parentId !== ZONE_ID) return;
-    const order = store.getNode(ZONE_ID)?.container?.childOrder ?? [];
-    const last = order.length - 1;
-    if (order[last] !== focused.id) store.reorderInParent(focused.id, last);
-  }, [focused, store]);
-  return null;
 }
 
 function DesktopWindow({ node, minimize }: { node: Node; minimize: Args['minimize'] }) {
@@ -142,10 +128,7 @@ function DesktopWindow({ node, minimize }: { node: Node; minimize: Args['minimiz
   }
 
   return (
-    // A click raises after pointer release, so moving the element preserves its click.
-    // biome-ignore lint/a11y/noStaticElementInteractions: Container provides the window's group.
-    // biome-ignore lint/a11y/useKeyWithClickEvents: Raising is a pointer convenience.
-    <div className="desktop-window" onClick={() => store.focusNode(node.id)}>
+    <div className="desktop-window">
       <header className="desktop-window__bar">
         <span>{String(node.meta?.title ?? node.id)}</span>
         <button
@@ -181,7 +164,6 @@ function DesktopZone({ minimize }: Args) {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        <RaiseOnFocus />
         <div className="desktop-demo">
           <Container
             parentId={ZONE_ID}
@@ -325,7 +307,7 @@ function useBehaviorStore(args: BehaviorArgs): Store {
   return store;
 }
 
-/** Draws the bar and a glyph under the toggle; the desktop's affordances do the rest. */
+/** Draws the bar; the story styles the strategy's minimize affordance directly. */
 function behaviorChrome(minimize: BehaviorArgs['minimize']): ChromeMap {
   return {
     icon: ({ node }) => <div className="desktop-icon">{String(node.id)}</div>,
@@ -342,9 +324,6 @@ function behaviorChrome(minimize: BehaviorArgs['minimize']): ChromeMap {
         <div className="desktop-window">
           <header className="desktop-window__bar">
             <span>{String(node.meta?.title ?? node.id)}</span>
-            <span className="desktop-window__glyph" aria-hidden="true">
-              {minimized ? '▢' : '–'}
-            </span>
           </header>
           <div className="desktop-window__body">{String(node.id)}</div>
         </div>
@@ -368,7 +347,8 @@ function BehaviorZone(args: BehaviorArgs) {
       <StrategyRegistryProvider strategies={BEHAVIOR_STRATEGIES}>
         <div
           ref={scrollRef}
-          className={`desktop-scroller desktop-scroller--${args.overflowMode}${args.minimizable ? '' : ' desktop-scroller--no-toggle'}`}
+          className={`desktop-scroller desktop-scroller--${args.overflowMode}`}
+          data-minimize-mode={args.minimize}
           data-testid="desktop-scroller"
         >
           <Container
@@ -391,8 +371,12 @@ function BehaviorZone(args: BehaviorArgs) {
           carries <code>layer: 'top'</code>, so raising a window never covers it.{' '}
           <code>iconFrom</code> picks the corner the icons, and windows minimized to icons, line up
           from. Added windows cascade from the top-left, and with <code>wrap</code> start again
-          there once the next would leave the desktop. win-3 was left on a monitor that is gone:
-          scroll left to reach it, or clamp to bring it back.
+          there once the next would leave the desktop.{' '}
+          {args.clamp !== 'none'
+            ? 'Clamping brings win-3 back from a disconnected monitor.'
+            : args.overflowMode === 'scroll'
+              ? 'win-3 was left on a disconnected monitor. Scroll left to reach it.'
+              : 'Clipping hides win-3. Turn on clamp to bring it back, or switch overflow to scroll.'}
         </p>
       </StrategyRegistryProvider>
     </Provider>
@@ -453,6 +437,9 @@ function useRaiseStore(raise: 'click' | 'focus'): Store {
   });
   useLayoutEffect(() => {
     store.updateContainerConfig(RAISE_ZONE, { raise });
+    // Click mode deliberately ignores DOM focus. Drop the last focus-mode
+    // selection so focusing that window again can raise it after switching back.
+    if (raise === 'click') store.blurAll();
   }, [store, raise]);
   return store;
 }
@@ -543,7 +530,7 @@ function useFitStore(): Store {
         lock: { accept: true },
         container: {
           strategyId: 'desktop',
-          config: { drag: true, handleSize: BAR_HEIGHT, raise: 'click' },
+          config: { drag: true, clamp: 'bar', handleSize: BAR_HEIGHT, raise: 'click' },
         },
       }),
     );

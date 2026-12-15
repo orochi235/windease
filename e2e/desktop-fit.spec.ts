@@ -19,6 +19,22 @@ function orderOnScreen(page: Page, containerId: string) {
 }
 
 test.describe('a desktop fitted into a smaller frame', () => {
+  test('keeps a title bar reachable after dragging below the clipped frame', async ({ page }) => {
+    await openStory(page, FIT);
+    const notes = node(page, 'fit-notes');
+    const frame = await settledBox(page.getByTestId('fit-frame'));
+    const bar = notes.locator('.desktop-window__bar');
+    const start = await settledBox(bar);
+    const startPoint = { x: start.x + 30, y: start.y + start.h / 2 };
+    await dragMouse(page, startPoint, { x: startPoint.x, y: frame.y + frame.h + 80 });
+    const clamped = await settledBox(bar);
+    expect(clamped.y + clamped.h).toBeLessThanOrEqual(frame.y + frame.h + 1);
+
+    const recover = { x: clamped.x + 30, y: clamped.y + clamped.h / 2 };
+    await dragMouse(page, recover, { x: recover.x, y: recover.y - 60 });
+    await expect.poll(async () => (await boxOf(bar)).y).toBeLessThan(clamped.y - 40);
+  });
+
   test('the 1024px design is drawn at the frame width', async ({ page }) => {
     await openStory(page, FIT);
     const desk = await settledBox(page.locator('[data-node-container="fit-desktop"]'));
