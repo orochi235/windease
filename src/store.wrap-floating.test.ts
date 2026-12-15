@@ -24,7 +24,14 @@ describe('replacing a floating slot with a wrapper', () => {
       const wrapper = asNodeId('wrapper');
       store.registerNode(createNode({ id: root, container: { strategyId: 'floats', config: {} } }));
       store.registerNode(createNode({ id: source, parentId: root }));
-      store.registerNode(createNode({ id: target, parentId: root, placement: { floating: true } }));
+      store.registerNode(
+        createNode({
+          id: target,
+          parentId: root,
+          placement: { floating: true },
+          hints: { preferredSize: { w: 120, h: 80 } },
+        }),
+      );
       store.showNode(source);
       store.showNode(target);
       const host = new ContainerHost(
