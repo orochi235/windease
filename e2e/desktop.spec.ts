@@ -188,6 +188,27 @@ test.describe('desktop behavior keys', () => {
     await expectStill(page, () => othersGap(page), before);
   });
 
+  test('growing the left overflow preserves the physical origin in an RTL scroller', async ({
+    page,
+  }) => {
+    await openStory(page, BEHAVIOR);
+    const scroller = page.getByTestId('desktop-scroller');
+    const drag = page.locator('[data-affordance-hit="desktop:drag:win-1"]');
+    await scroller.evaluate((el) => {
+      el.dir = 'rtl';
+    });
+    await drag.focus();
+    await scroller.evaluate((el) => {
+      el.scrollLeft = -30;
+    });
+    await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBe(-30);
+    const origin = (await deskOf(page)).x;
+    const leading = await scroller.evaluate((el) => el.scrollWidth);
+    for (let i = 0; i < 60; i++) await page.keyboard.press('ArrowLeft');
+    await expect.poll(() => scroller.evaluate((el) => el.scrollWidth)).toBeGreaterThan(leading);
+    await expect.poll(async () => (await deskOf(page)).x).toBeCloseTo(origin, 0);
+  });
+
   test("overflowMode: 'clip' leaves nothing to scroll to", async ({ page }) => {
     await openStory(page, `${BEHAVIOR}&arg-overflowMode=clip`);
     const scroller = page.getByTestId('desktop-scroller');
