@@ -710,6 +710,38 @@ describe('focus successor when a container holding focus departs', () => {
     rec.stop();
   });
 
+  it('restores focus when its blur listener moves the pane out of the hiding group', () => {
+    const store = nested();
+    const pane = id('g1');
+    const hiding = id('g');
+    const destination = id('destination');
+    store.registerNode(
+      createNode({
+        id: destination,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.showNode(destination);
+    const other = id('other');
+    store.registerNode(createNode({ id: other, parentId: destination, focus: true }));
+    store.showNode(other);
+    store.focusNode(pane);
+    const events = recordEvents(store, 'focus.successor');
+    store.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id === pane && machine === 'focus' && to === 'blurred') {
+        store.moveNode(pane, destination);
+      }
+    });
+
+    store.hideNode(hiding);
+
+    expect(store.getNodeTruth(hiding)?.lifecycle.state).toBe('hidden');
+    expect(store.getParentTruth(pane)?.id).toBe(destination);
+    expect(store.focusedIdTruth).toBe(pane);
+    expect(events.of('focus.successor')).toEqual([]);
+    events.stop();
+  });
+
   it("does not pick the parent's remembered child from inside the departing subtree", () => {
     const s = nested();
     s.unregisterNode(id('c'));

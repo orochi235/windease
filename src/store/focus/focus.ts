@@ -1,5 +1,9 @@
 import { CapabilityMissingError } from '../../errors.js';
-import { type FocusDeparture, shownChildren } from '../../focus/strategy-visibility.js';
+import {
+  type FocusDeparture,
+  shownChildren,
+  type VisibilityProjection,
+} from '../../focus/strategy-visibility.js';
 import { isShownSuccessor, isWithin } from '../../focus/successor.js';
 import { observeTransitions } from '../../fsm.js';
 import type { FocusEvent } from '../../machines/focus.js';
@@ -51,7 +55,7 @@ export function focusNode(c: StoreCore, id: NodeId, departure?: FocusDeparture):
       if (childId !== id && !isDescendantOf(c, id, childId)) continue;
       const mode = configKey(c.nodes.get(parentId)?.container?.config, 'raise');
       if ((mode === 'focus' || mode === 'click') && !c.store.isLocked(parentId, 'arrange')) {
-        raiseIn(c, parentId, childId, departure);
+        raiseIn(c, parentId, childId, departure ?? {});
       }
     }
   }, 'raise');
@@ -101,14 +105,19 @@ export function raise(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
   raiseIn(c, parentId, id);
 }
 
-function raiseIn(c: StoreCore, parentId: NodeId, id: NodeId, departure?: FocusDeparture): void {
+function raiseIn(
+  c: StoreCore,
+  parentId: NodeId,
+  id: NodeId,
+  focusProjection?: VisibilityProjection,
+): void {
   const parent = c.nodes.get(parentId);
   const order = parent?.container?.childOrder;
   if (!order?.includes(id)) return;
   const next = raisedOrder(c, order, id);
   if (next === null) return;
-  if (parent && departure !== undefined) {
-    const shown = shownChildren(c.store, parent, { ...departure, order: next });
+  if (parent && focusProjection !== undefined) {
+    const shown = shownChildren(c.store, parent, { ...focusProjection, order: next });
     if (shown && !shown.has(id)) return;
   }
   const fromIndex = order.indexOf(id);
