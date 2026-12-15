@@ -76,16 +76,24 @@ export function hitArea(
   const id = unscopedAffordanceId(affordance.id);
   const edge = id.startsWith(DESKTOP_RESIZE_PREFIX) ? id.split(':')[2] : undefined;
   const outward = edge === 'w' || edge === 'n' ? -1 : edge === 'e' || edge === 's' ? 1 : undefined;
-  const direction = toward ?? outward;
+  const slice = affordance.seamSlice;
+  const direction = slice
+    ? slice.index === 0
+      ? -1
+      : slice.index === slice.count - 1
+        ? 1
+        : undefined
+    : (toward ?? outward);
+  const pad = slice && direction === undefined ? 0 : hitPad;
   const before = direction === 1 ? 0 : 1;
   const sides = direction === undefined ? 2 : 1;
   const rect = affordance.rect;
   const padded = {
     ...rect,
-    x: rect.x - (isXish ? hitPad * before : 0),
-    y: rect.y - (isYish ? hitPad * before : 0),
-    w: rect.w + (isXish ? hitPad * sides : 0),
-    h: rect.h + (isYish ? hitPad * sides : 0),
+    x: rect.x - (isXish ? pad * before : 0),
+    y: rect.y - (isYish ? pad * before : 0),
+    w: rect.w + (isXish ? pad * sides : 0),
+    h: rect.h + (isYish ? pad * sides : 0),
   };
   const hit = clip?.(padded) ?? padded;
   const padX = rect.x - hit.x;

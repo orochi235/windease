@@ -188,6 +188,7 @@ export function layoutStrip(
       ),
     );
   }
+  splitCoincidentSeams(affordances, axis);
   affordances.push(
     ...revealHandles(cfg, axis, container, hidden, items, placedItems, starts, end, affordances),
   );
@@ -213,4 +214,25 @@ export function layoutStrip(
   if (unplaced.length > 0) result.unplaced = unplaced;
   if (preview) result.isPreview = result.placements.has(preview.insertId);
   return result;
+}
+
+/** Give every coincident seam part of the band, keeping its logical drag origin. */
+function splitCoincidentSeams(seams: Affordance[], axis: 'x' | 'y'): void {
+  const groups = new Map<number, Affordance[]>();
+  const extent = axis === 'x' ? 'w' : 'h';
+  for (const seam of seams) {
+    const at = seam.rect[axis];
+    const group = groups.get(at);
+    if (group) group.push(seam);
+    else groups.set(at, [seam]);
+  }
+  for (const [at, group] of groups) {
+    const count = group.length;
+    if (count < 2) continue;
+    const width = SEAM_SIZE / count;
+    for (const [index, seam] of group.entries()) {
+      seam.rect = { ...seam.rect, [axis]: at + index * width, [extent]: width };
+      seam.seamSlice = { index, count };
+    }
+  }
 }

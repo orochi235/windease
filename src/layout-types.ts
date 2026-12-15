@@ -239,6 +239,8 @@ export interface Affordance<TMeta = unknown> {
   id: string;
   kind: BuiltinAffordanceKind | string;
   rect: Rect;
+  /** @internal Position within a band partitioned among coincident resize handles. */
+  seamSlice?: { index: number; count: number };
   cursor?: string;
   /**
    * What the gesture does, as a verb: `'move'`, `'minimize'`. A host composes it

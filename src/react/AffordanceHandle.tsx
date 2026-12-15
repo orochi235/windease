@@ -304,9 +304,11 @@ export function AffordanceHandle({
         x: affordance.rect.x - padXRef.current + within.x,
         y: affordance.rect.y - padYRef.current + within.y,
       };
+      const slice = affordance.seamSlice;
+      const origin = slice ? slice.count / 2 - slice.index : 0.5;
       grabOffset.current = {
-        x: point.x - trackRect.x - trackRect.w / 2,
-        y: point.y - trackRect.y - trackRect.h / 2,
+        x: point.x - trackRect.x - trackRect.w * (affordance.kind === 'resize-x' ? origin : 0.5),
+        y: point.y - trackRect.y - trackRect.h * (affordance.kind === 'resize-y' ? origin : 0.5),
       };
       grabRatio.current =
         childRect && childRect.w > 0 && childRect.h > 0
