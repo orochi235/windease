@@ -155,6 +155,7 @@ function flowDropIntent(
 ): DropIntent {
   const across = axis === 'x' ? 'y' : 'x';
   const extent = axis === 'x' ? 'h' : 'w';
+  const singleTrack = isFlex(css) && css.flexWrap !== 'wrap' && css.flexWrap !== 'wrap-reverse';
   const ordered = rects
     .map((child, index) => ({ child, index }))
     .sort((a, b) => a.child.rect[across] - b.child.rect[across]);
@@ -165,7 +166,7 @@ function flowDropIntent(
     const start = entry.child.rect[across];
     const end = start + entry.child.rect[extent];
     const track = tracks.at(-1);
-    if (track && start < track.end) {
+    if (track && (singleTrack || start < track.end)) {
       track.entries.push(entry);
       track.end = Math.max(track.end, end);
     } else {
@@ -181,9 +182,9 @@ function flowDropIntent(
     first !== last && first !== undefined && last !== undefined
       ? first > last
       : css?.flexWrap === 'wrap-reverse';
-  const active = tracks.findIndex(
-    (track) => point[across] >= track.start && point[across] <= track.end,
-  );
+  const active = singleTrack
+    ? 0
+    : tracks.findIndex((track) => point[across] >= track.start && point[across] <= track.end);
   const row = (tracks[active]?.entries ?? []).flatMap(({ child }) => {
     const index = indices.get(child.id);
     return index === undefined ? [] : [{ child, index }];

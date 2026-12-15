@@ -151,6 +151,8 @@ section below.
 
 - CSS-flow Zones with reordering or raising enabled display panes in store
   order in flex and grid layouts while preserving pane DOM identity.
+- Drops in a non-wrapping flex row's padding follow the row's main axis.
+  Move and drag-out locks leave a reorder pane's native drags available.
 
 - Tilted grids draw each column resize seam in row-sized segments that follow
   the projected track edges.
