@@ -1,5 +1,5 @@
 import { createNode } from '../constructors.js';
-import { DuplicateNodeError, PinIndexError } from '../errors.js';
+import { DuplicateNodeError, InvariantViolationError, PinIndexError } from '../errors.js';
 import { projectContainerChildren } from '../layout-node-adapter.js';
 import type { Size } from '../layout-types.js';
 import type { LockSet } from '../lock.js';
@@ -136,8 +136,8 @@ export function styled(preset: Preset, css: string, classes: Record<string, stri
  * same way. Set `config.reorder: false` on a container to opt out.
  */
 export function withReorder(preset: Preset, mode: true | 'handle'): Preset {
-  const walk = (node: PresetNode): PresetNode => {
-    const out: PresetNode = { ...node };
+  const configure = <T extends Pick<PresetNode, 'strategy' | 'config'>>(node: T): T => {
+    const out = { ...node };
     if (node.strategy) {
       const config = node.config;
       if (config?.reorder === undefined) out.config = { ...config, reorder: mode };
@@ -146,8 +146,9 @@ export function withReorder(preset: Preset, mode: true | 'handle'): Preset {
         const wrap = drop.wrap;
         if (wrap && typeof wrap === 'object' && 'strategyId' in wrap) {
           const inner = 'config' in wrap ? wrap.config : undefined;
-          const innerConfig = inner && typeof inner === 'object' ? inner : {};
-          if (!('reorder' in innerConfig)) {
+          const innerConfig =
+            inner && typeof inner === 'object' ? (inner as Record<string, unknown>) : {};
+          if (innerConfig.reorder === undefined) {
             out.config = {
               ...out.config,
               drop: { ...drop, wrap: { ...wrap, config: { ...innerConfig, reorder: mode } } },
@@ -156,6 +157,11 @@ export function withReorder(preset: Preset, mode: true | 'handle'): Preset {
         }
       }
     }
+    return out;
+  };
+  const walk = (node: PresetNode): PresetNode => {
+    const out = configure(node);
+    if (node.item) out.item = configure(node.item);
     if (node.children) out.children = node.children.map(walk);
     return out;
   };
@@ -232,6 +238,34 @@ export function presetNodes(preset: Preset): { node: PresetNode; parentId?: stri
   return out;
 }
 
+/** Construct the same capabilities for loading and property reporting. */
+function createPresetNode(
+  node: PresetNode,
+  parentId: string | undefined,
+  placement?: Record<string, unknown>,
+) {
+  return createNode({
+    id: asNodeId(node.id),
+    kind: node.kind ?? (node.strategy ? 'group' : 'panel'),
+    ...(parentId === undefined
+      ? { parentId: undefined, placement: undefined }
+      : { parentId: asNodeId(parentId), placement }),
+    container: node.strategy
+      ? {
+          strategyId: node.strategy,
+          config: node.config ?? {},
+          allowsPinning: node.allowsPinning,
+          autoUnsplit: node.autoUnsplit,
+          autoPrune: node.autoPrune,
+        }
+      : undefined,
+    focus: !node.strategy,
+    meta: node.meta,
+    hints: node.hints,
+    lock: node.lock,
+  });
+}
+
 /** Registers `preset` into `store` (a new one by default). Throws on a duplicate id. */
 export function presetToStore(preset: Preset, store: Store = new Store()): Store {
   const entries = presetNodes(preset);
@@ -252,6 +286,7 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
   }
   const explicitPins: { id: NodeId; at: number; cell: unknown }[] = [];
   const implicitPins: NodeId[] = [];
+  const reservedSlots = new Map<string, Map<number, NodeId>>();
   const built = entries.map(({ node, parentId }) => {
     const id = asNodeId(node.id);
     if (store.getNodeTruth(id)) throw new DuplicateNodeError(id);
@@ -267,30 +302,22 @@ export function presetToStore(preset: Preset, store: Store = new Store()): Store
         if (!Number.isInteger(pinned) || pinned < 0 || pinned >= count) {
           throw new PinIndexError(id, pinned, count);
         }
+        const slots = reservedSlots.get(owner.id) ?? new Map<number, NodeId>();
+        const previous = slots.get(pinned);
+        if (previous !== undefined) {
+          throw new InvariantViolationError(
+            'pin-slot-conflict',
+            `preset ${preset.id}: ${previous} and ${id} both pin slot ${pinned} in ${owner.id}`,
+            { id, previous, parentId: owner.id, at: pinned },
+          );
+        }
+        slots.set(pinned, id);
+        reservedSlots.set(owner.id, slots);
         explicitPins.push({ id, at: pinned, cell: placement.cell });
       }
     }
     return {
-      node: createNode({
-        id,
-        kind: node.kind ?? (node.strategy ? 'group' : 'panel'),
-        ...(parentId === undefined
-          ? { parentId: undefined, placement: undefined }
-          : { parentId: asNodeId(parentId), placement }),
-        container: node.strategy
-          ? {
-              strategyId: node.strategy,
-              config: node.config ?? {},
-              allowsPinning: node.allowsPinning,
-              autoUnsplit: node.autoUnsplit,
-              autoPrune: node.autoPrune,
-            }
-          : undefined,
-        focus: !node.strategy,
-        meta: node.meta,
-        hints: node.hints,
-        lock: node.lock,
-      }),
+      node: createPresetNode(node, parentId, placement),
       state: node.state,
       hidden: node.hidden,
     };
@@ -350,8 +377,16 @@ export interface PresetProperty {
   value: string;
 }
 
-const HINT_KEYS = ['minSize', 'maxSize', 'preferredSize', 'sizing'] as const;
-const PLACEMENT_KEYS = ['size', 'share', 'span', 'cell', 'sticky'] as const;
+const HINT_KEYS = ['minSize', 'maxSize', 'preferredSize', 'sizing', 'aspect', 'turn'] as const;
+const PLACEMENT_KEYS = [
+  'size',
+  'share',
+  'span',
+  'cell',
+  'sticky',
+  'floating',
+  'minimized',
+] as const;
 
 /**
  * What a preset exercises, read off its tree rather than written by hand, so
@@ -362,10 +397,12 @@ export function presetProperties(preset: Preset): PresetProperty[] {
   const tree = presetTree(preset);
   const all: PresetNode[] = [];
   let depth = 0;
-  const measure = (node: PresetNode, d: number) => {
+  let locked = 0;
+  const measure = (node: PresetNode, d: number, parentId?: string) => {
     all.push(node);
     depth = Math.max(depth, d);
-    for (const c of node.children ?? []) measure(c, d + 1);
+    if (node.lock && createPresetNode(node, parentId).lock) locked++;
+    for (const c of node.children ?? []) measure(c, d + 1, node.id);
   };
   measure(tree, 0);
   const containers = all.filter((n) => n.strategy);
@@ -414,11 +451,8 @@ export function presetProperties(preset: Preset): PresetProperty[] {
   if (pinCount > 0) {
     rows.push({ label: 'placement.pinned', value: `${pinCount} node${pinCount === 1 ? '' : 's'}` });
   }
+  if (locked > 0) rows.push({ label: 'Locked', value: `${locked} node${locked === 1 ? '' : 's'}` });
   const extras: [string, (n: PresetNode) => boolean][] = [
-    [
-      'Locked',
-      (n) => n.lock === true || Object.values(n.lock ?? {}).some((value) => value === true),
-    ],
     ['Hidden', (n) => n.hidden === true],
     ['Saved strategy state', (n) => n.state !== undefined],
     ['Auto-unsplit', (n) => n.autoUnsplit === true],

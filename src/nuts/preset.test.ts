@@ -4,6 +4,8 @@ import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
 import { runScenario } from './invariants.js';
+import { PHOTOSHOP_PANELS } from './overlap-scenarios/presets/photoshop.js';
+import { WIN31_ICONS } from './overlap-scenarios/presets/win31.js';
 import {
   type Preset,
   presetProperties,
@@ -109,6 +111,30 @@ describe('presets', () => {
     expect(store.getPinnedIndex(editor)).toBe(0);
     expect(store.getPinnedIndex(asNodeId('toolbar'))).toBe(1);
     expect(store.getPlacement(editor).cell).toEqual({ col: 2, row: 0 });
+  });
+
+  it('rejects duplicate numeric pin slots before mutating a supplied store', () => {
+    const store = new Store();
+    const existing = asNodeId('existing');
+    store.registerNode(createNode({ id: existing }));
+
+    expect(() =>
+      presetToStore(
+        {
+          ...PRESET,
+          mechanics: {
+            id: 'grid',
+            strategy: 'grid',
+            children: [
+              { id: 'first', placement: { pinned: 0 } },
+              { id: 'second', placement: { pinned: 0, cell: { col: 2, row: 0 } } },
+            ],
+          },
+        },
+        store,
+      ),
+    ).toThrow('first and second both pin slot 0 in grid');
+    expect([...store.nodesTruth.keys()]).toEqual([existing]);
   });
 
   it('leaves a supplied store intact for colliding IDs or children under a leaf', () => {
@@ -304,6 +330,48 @@ describe('presetProperties', () => {
     expect(properties.some(({ label }) => label === 'placement.pinned')).toBe(false);
   });
 
+  it('reports floating Photoshop panels and minimized Windows icons', () => {
+    expect(presetProperties(PHOTOSHOP_PANELS)).toContainEqual({
+      label: 'placement.floating',
+      value: '1 node',
+    });
+    expect(presetProperties(WIN31_ICONS)).toContainEqual({
+      label: 'placement.minimized',
+      value: '15 nodes',
+    });
+  });
+
+  it('counts only locks supported by the node’s capabilities', () => {
+    const lock = { accept: true };
+    const input: Preset = {
+      ...PRESET,
+      mechanics: { id: 'root', strategy: 'strip', lock, children: [{ id: 'leaf', lock }] },
+    };
+    expect(presetToStore(input).getNode(asNodeId('leaf'))?.lock).toBeUndefined();
+    expect(presetProperties(input)).toContainEqual({ label: 'Locked', value: '1 node' });
+  });
+
+  it('reports the aspect and turn hints used by shaped strip panes', () => {
+    const input: Preset = {
+      ...PRESET,
+      mechanics: {
+        id: 'root',
+        strategy: 'strip',
+        config: { crossAlign: 'center' },
+        children: [
+          { id: 'photo', hints: { aspect: 1.5 } },
+          { id: 'portrait', hints: { turn: 90 } },
+        ],
+      },
+    };
+    expect(presetProperties(input)).toEqual(
+      expect.arrayContaining([
+        { label: 'hints.aspect', value: '1 node' },
+        { label: 'hints.turn', value: '1 node' },
+      ]),
+    );
+  });
+
   it('reads the viewport, node counts, strategies with config, and features in use', () => {
     expect(presetProperties(PRESET)).toEqual([
       { label: 'Viewport', value: '300 × 200' },
@@ -484,5 +552,46 @@ describe('withReorder', () => {
     expect(a!.config).toBeUndefined();
     expect(inner!.config).toEqual({ reorder: 'handle' });
     expect(own.mechanics.children![1]!.config).toBeUndefined();
+  });
+
+  it.each([
+    [undefined, 'handle'],
+    [false, false],
+  ] as const)('sets a default on a drop wrapper with reorder %s', (own, expected) => {
+    const input: Preset = {
+      ...PRESET,
+      mechanics: {
+        ...PRESET.mechanics,
+        config: {
+          reorder: undefined,
+          drop: { wrap: { strategyId: 'stack', config: { reorder: own } } },
+        },
+      },
+    };
+    expect(presetTree(withReorder(input, 'handle')).config).toMatchObject({
+      reorder: 'handle',
+      drop: { wrap: { config: { reorder: expected } } },
+    });
+  });
+
+  it('defaults stack item templates while preserving data child overrides', () => {
+    const input: Preset = {
+      ...PRESET,
+      mechanics: { id: 'dock', strategy: 'strip', item: { strategy: 'stack' } },
+      data: {
+        children: {
+          dock: [{ id: 'regular' }, { id: 'fixed', config: { reorder: false } }],
+          regular: [{ id: 'a' }, { id: 'b' }],
+          fixed: [{ id: 'c' }, { id: 'd' }],
+        },
+      },
+    };
+    const store = presetToStore(withReorder(input, 'handle'));
+    expect(store.getContainerView(asNodeId('dock'))?.config).toMatchObject({ reorder: 'handle' });
+    expect(store.getContainerView(asNodeId('regular'))?.config).toMatchObject({
+      reorder: 'handle',
+    });
+    expect(store.getContainerView(asNodeId('fixed'))?.config).toMatchObject({ reorder: false });
+    expect(input.mechanics.item?.config).toBeUndefined();
   });
 });
