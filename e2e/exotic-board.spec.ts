@@ -554,7 +554,7 @@ test.describe('duel board', () => {
     await page.mouse.down();
     await page.mouse.move(host.x, host.y, { steps: 8 });
     await expect(band(page, 'opp-field').locator('.xb-card__auras--live')).toHaveCount(0);
-    const auraSlot = card(page, hostId).locator('.xb-card__auras--live');
+    const auraSlot = card(page, hostId).locator('xpath=..').locator('.xb-card__auras--live');
     await expect(auraSlot).toHaveCount(1);
     const currentHost = centerOf(await settledBox(auraSlot));
     await page.mouse.move(currentHost.x + 2, currentHost.y, { steps: 2 });
