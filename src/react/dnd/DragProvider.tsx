@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useInsertionEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useSyncExternalStore,
@@ -147,6 +148,13 @@ function DragOverlayPortal({
   const cursor = state.cursor;
   const rejected = state.hover?.accepted === false;
   const target = documentForDrag(controller) ?? (typeof document === 'undefined' ? null : document);
+  useLayoutEffect(() => {
+    if (render !== defaultDragOverlay || !target?.head) return;
+    const cursor = target.createElement('style');
+    cursor.textContent = `* { cursor: ${rejected ? 'not-allowed' : 'grabbing'} !important; }`;
+    target.head.append(cursor);
+    return () => cursor.remove();
+  }, [render, rejected, target]);
   const overlay = render({
     draggingId: state.draggingId,
     cursor,

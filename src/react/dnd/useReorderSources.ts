@@ -36,7 +36,15 @@ const NONE: ReorderSourceProps = {};
 // touch; the browser then sends `pointercancel` and the drag never starts.
 const CLAIM_TOUCH: CSSProperties = { touchAction: 'none' };
 
-const EDITABLE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+const EDITOR = 'input, textarea, select';
+const EDITING_HOST =
+  '[contenteditable=""], [contenteditable="true" i], [contenteditable="false" i], [contenteditable="plaintext-only" i]';
+
+function isEditable(target: Element, wrapper: Element): boolean {
+  if (within(target, EDITOR, wrapper)) return true;
+  const host = target.closest(EDITING_HOST);
+  return host !== null && host.getAttribute('contenteditable')?.toLowerCase() !== 'false';
+}
 
 /** Whether `target`'s nearest element matching `selector` sits inside `wrapper`. */
 function within(target: Element, selector: string, wrapper: Element): boolean {
@@ -115,7 +123,7 @@ function isReorderGrip(
     within(target, '[data-affordance], [data-affordance-hit], [data-windease-drag-handle]', wrapper)
   )
     return false;
-  if (within(target, EDITABLE, wrapper)) return false;
+  if (isEditable(target, wrapper)) return false;
   return mode === true || (mode === 'handle' && ownHandle(target, wrapper));
 }
 
@@ -167,6 +175,11 @@ export function useReorderSources(
     (childId: NodeId) => (e: ReactPointerEvent<HTMLElement>) => {
       if (!controller || controller.state() || e.button > 0) return;
       if (touchScroll === true && e.pointerType === 'touch') return;
+      if (
+        store.isLocked(childId, 'move') ||
+        (parentId !== undefined && store.isLocked(parentId, 'dragOut'))
+      )
+        return;
       if (press.current?.blocksTouch(e)) return;
       if (!isReorderGrip(e.target, e.currentTarget, mode)) {
         const { target, currentTarget } = e;
@@ -176,7 +189,7 @@ export function useReorderSources(
           mode === 'handle' &&
           target instanceof (currentTarget.ownerDocument?.defaultView?.Element ?? Element) &&
           target.closest('[data-windease-reorder]') === currentTarget &&
-          within(target, EDITABLE, currentTarget) &&
+          isEditable(target, currentTarget) &&
           ownHandle(target, currentTarget)
         ) {
           trace(

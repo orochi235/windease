@@ -1,5 +1,5 @@
 import { cleanup, render } from '@testing-library/react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asNodeId, createNode, Store } from '../../index.js';
 import { Provider } from '../Provider.js';
@@ -92,5 +92,33 @@ describe('useDropTarget — getInsertionIndex', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(spy).toHaveBeenCalled();
     expect(controller!.state()?.hover?.insertIndex).toBe(7);
+  });
+
+  it('removes a disabled drop policy before its host’s layout effect runs', () => {
+    const id = asNodeId('z');
+    const store = new Store();
+    store.registerNode(createNode({ id, container: { strategyId: 'stack', config: {} } }));
+    const seen = vi.fn();
+    const policy = () => false;
+    function WatchedTarget({ enabled }: { enabled: boolean }) {
+      const controller = useDragController();
+      const ref = useRef<HTMLDivElement>(null);
+      useDropTarget(id, ref, { enabled, acceptPolicy: policy });
+      useLayoutEffect(() => {
+        seen(controller.acceptPolicyFor(id) !== undefined);
+      });
+      return <div ref={ref} />;
+    }
+    const view = (enabled: boolean) => (
+      <Provider store={store}>
+        <DragProvider>
+          <WatchedTarget enabled={enabled} />
+        </DragProvider>
+      </Provider>
+    );
+    const { rerender } = render(view(true));
+    expect(seen).toHaveBeenLastCalledWith(true);
+    rerender(view(false));
+    expect(seen).toHaveBeenLastCalledWith(false);
   });
 });

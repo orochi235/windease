@@ -82,7 +82,7 @@ export interface AffordanceLayerProps {
   onBuryArmChange?: (victimId: NodeId | null) => void;
   permitsBury?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
   permitsReveal?: (affordance: Affordance) => boolean;
-  revealIdentity?: (affordance: Affordance) => string;
+  gestureIdentity?: (affordance: Affordance) => string;
   /** The container's scroll in layout pixels (see `toLayoutScroll`), which a
    *  sticky seam is held against. */
   scroll?: { x: number; y: number };
@@ -147,7 +147,7 @@ export function AffordanceLayer({
   onBuryArmChange: publishBuryArm = noBuryArmChange,
   permitsBury,
   permitsReveal,
-  revealIdentity,
+  gestureIdentity,
   scroll = NO_SCROLL,
   viewport,
   placements,
@@ -223,7 +223,7 @@ export function AffordanceLayer({
           (parentId === undefined ||
             store.getNodeTruth(reveal.id as NodeId)?.membership?.parentId === parentId) &&
           (permitsReveal?.(aff) ?? true);
-        const key = reveal && revealIdentity ? revealIdentity(aff) : aff.id;
+        const key = gestureIdentity?.(aff) ?? aff.id;
         // A frozen handle shifts on screen; its strategy still sees the unscrolled track.
         const offsetX = rect.x - placed.rect.x;
         const offsetY = rect.y - placed.rect.y;
@@ -308,7 +308,7 @@ export function AffordanceLayer({
           />
         ) : (
           <AffordanceHandle
-            key={aff.id}
+            key={key}
             affordance={aff}
             dispatch={dispatchAtTrack}
             store={store}

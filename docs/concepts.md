@@ -615,7 +615,7 @@ Hooks: `useNode(id)`, `useNodeSelector(id, select)`, `useChildren(parentId)`,
 `useFocusedNode()`, `useRootNodes()`, `useContainerLayout(parentId, ref, viewport?)`.
 
 DnD scaffolding: `<DragProvider>`, `useDragHandle(id)`, `<DragHandle>`,
-`useDropTarget(id, ref, canAccept?)`, `useDragState()`. Drop targets register
+`useDropTarget(id, ref, { acceptPolicy })`, `useDragState()`. Drop targets register
 element rects; the controller's innermost-wins hit-test runs on pointermove
 and calls `store.moveNode` on drop. The controller honors `lock.accept`
 (target), `lock.dragOut` (source's parent), `lock.move` (source), the
