@@ -42,9 +42,12 @@ function applyPin(c: StoreCore, id: NodeId, at?: number, opts?: MutateOptions): 
   if (target < 0 || target >= length) throw new PinIndexError(id, target, length);
 
   const from = getPinnedIndex(c, id);
-  if (target !== current) c.store.reorderInParent(id, target, { force: true });
-  // reorderInParent may have already landed the node and recorded its
-  // actual slot internally; only write here if that didn't happen.
+  if (target !== current) {
+    c.store.reorderInParent(id, target, { force: true });
+    // Reorder writes the new slot for an existing pin. Its observers own
+    // any later changes to that pin.
+    if (from !== null) return;
+  }
   const currentParent = c.nodes.get(parentId)?.container;
   const live = c.nodes.get(id);
   if (

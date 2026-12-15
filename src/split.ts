@@ -24,8 +24,10 @@ import { placeRunRespectingPins } from './pinning.js';
 import { isRecord } from './same-config.js';
 import {
   columnsShortfall,
+  floorOf,
   gridShortfall,
   placementShortfall,
+  replacementSizingHints,
   rowShortfall,
   type SplitShortfall,
   type SplitSpacing,
@@ -335,14 +337,6 @@ function assertUnsplitUnlocked(
     if (store.isLocked(groupId, axis)) throw new LockedError(groupId, axis, 'unsplit');
   }
   if (store.isLocked(parentId, 'arrange')) throw new LockedError(parentId, 'arrange', 'unsplit');
-}
-
-/** The larger of each axis. */
-function floorOf(...sizes: (Partial<Size> | undefined)[]): Size {
-  return {
-    w: Math.max(0, ...sizes.map((s) => s?.w ?? 0)),
-    h: Math.max(0, ...sizes.map((s) => s?.h ?? 0)),
-  };
 }
 
 /** A strict split cannot demand more than an existing pane can draw. */
@@ -661,7 +655,10 @@ export function assertSplitIntoFits(
   const { removed } = projectDeparture(store, sourceId, ontoId);
   const panes = ids.flatMap((id) => {
     const node = store.getNodeTruth(id)!;
-    if (node.lifecycle.state !== 'visible') return [];
+    if (node.lifecycle.state !== 'visible') {
+      if (strict.minSize) checkedFloor(id, 'splitInto', node, strict.minSize);
+      return [];
+    }
     return [
       proposedPane(
         store,
@@ -758,26 +755,7 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
   const pinned = store.getPinnedIndex(id);
   const selection = selectedSlot(store, parentId, id);
   delete placement.pinned;
-  // The wrapper replaces the pane in the outer layout. Keep the hints that
-  // set that slot without carrying the pane's own chrome or render mode.
-  const { preferredSize, minSize, maxSize, aspect, sizing, turn } = node?.hints ?? {};
-  const measured = input.strict?.naturalSizes?.get(id);
-  const outerMin = input.strict?.minSize ? floorOf(minSize, input.strict.minSize) : minSize;
-  const outerPreferred =
-    sizing && measured
-      ? {
-          w: sizing.w && Number.isFinite(measured.w) ? measured.w : (preferredSize?.w ?? 0),
-          h: sizing.h && Number.isFinite(measured.h) ? measured.h : (preferredSize?.h ?? 0),
-        }
-      : preferredSize;
-  const outerHints: NodeHints = {
-    ...(outerPreferred ? { preferredSize: outerPreferred } : {}),
-    ...(outerMin ? { minSize: outerMin } : {}),
-    ...(maxSize ? { maxSize } : {}),
-    ...(aspect === undefined ? {} : { aspect }),
-    ...(sizing ? { sizing } : {}),
-    ...(turn === undefined ? {} : { turn }),
-  };
+  const outerHints = replacementSizingHints(node, input.strict);
 
   const outerConfig =
     input.direction === 'both'
@@ -792,7 +770,7 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
     strategyId: input.direction === 'grid' ? 'grid' : 'strip',
     config: outerConfig,
     placement,
-    ...(Object.keys(outerHints).length ? { hints: outerHints } : {}),
+    ...(outerHints ? { hints: outerHints } : {}),
   });
   store.showNode(groupId);
   // Hand off the selected slot before the pane moves, so a departure

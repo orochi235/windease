@@ -241,6 +241,57 @@ describe('Store.stackNodes', () => {
     expect(order(s, z)).toEqual([id('s1')]);
   });
 
+  it.each([undefined, 'dropped'])(
+    'keeps the active tab when the arrival listener hides the source (show %s)',
+    (show) => {
+      const { s, a, b, c } = seeded();
+      const stack = id('stack');
+      s.stackNodes(b, a, { id: stack, config: { show } });
+      s.events.on('node.moved', ({ id: moved, toParentId }) => {
+        if (moved === c && toParentId === stack) s.hideNode(c);
+      });
+
+      s.stackNodes(c, b, { id: id('unused') });
+
+      expect(s.getNodeTruth(c)?.lifecycle.state).toBe('hidden');
+      expect(s.getContainerView(stack)?.config).toMatchObject({ activeId: b });
+    },
+  );
+
+  it('honors a dropped-tab observer’s selection in an existing stack', () => {
+    const { s, a, b, c } = seeded();
+    const stack = id('stack');
+    s.stackNodes(b, a, { id: stack, config: { show: 'dropped' } });
+    let activations = 0;
+    s.events.on('container.configChanged', ({ id: changed, to }) => {
+      if (changed === stack && (to as { activeId?: NodeId }).activeId === c) {
+        if (++activations === 1) s.setActiveChild(stack, a);
+      }
+    });
+
+    s.stackNodes(c, b, { id: id('unused') });
+
+    expect(activations).toBe(1);
+    expect(s.getContainerView(stack)?.config).toMatchObject({ activeId: a });
+  });
+
+  it('offers the new stack’s dropped selection only once, after the panes arrive', () => {
+    const { s, a, b } = seeded();
+    const stack = id('stack');
+    const activations: Array<readonly NodeId[]> = [];
+    s.events.on('container.configChanged', ({ id: changed, to }) => {
+      if (changed === stack && (to as { activeId?: NodeId }).activeId === a) {
+        activations.push(order(s, stack));
+        if (activations.length === 1) s.setActiveChild(stack, b);
+      }
+    });
+
+    s.stackNodes(a, b, { id: stack, config: { show: 'dropped' } });
+
+    expect(activations).toEqual([[b, a]]);
+    expect(s.getContainerView(stack)?.config).toMatchObject({ activeId: b });
+  });
+
   it('is one transaction, so one undo step', () => {
     const { s, a, b } = seeded();
     const rec = recordEvents(s, 'transaction.begin', 'transaction.end');

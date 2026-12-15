@@ -195,9 +195,15 @@ export function moveNodes(
       `moveNodes: ${ordered.length} → ${toParentId}@${insertAt} (from ${from.join(', ') || 'itself'})`,
     );
     for (const p of from) {
-      const active = configKey(c.nodes.get(p)?.container?.config, 'activeId');
+      const container = c.nodes.get(p)?.container;
+      const before = sourceOrders.get(p) ?? [];
+      const active =
+        configKey(container?.config, 'activeId') ??
+        (container?.strategyId === 'stack'
+          ? before.find((id) => c.nodes.get(id)?.lifecycle.state === 'visible')
+          : undefined);
       if (moving.has(active as NodeId)) {
-        fallback(c, p, active as NodeId, sourceOrders.get(p) ?? [], 'moved');
+        fallback(c, p, active as NodeId, before, 'moved');
       }
     }
     settle(c, { removedFrom: from, addedTo: [toParentId], moved: crossing });

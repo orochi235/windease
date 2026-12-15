@@ -93,8 +93,9 @@ function setTurnAngle(c: StoreCore, id: NodeId, angle: number): boolean {
 }
 
 function publishTurnFrame(c: StoreCore, id: NodeId): void {
-  c.publisher.markDirty(id);
+  const reportPending = c.publisher.stageDirty(id);
   c.store.events.emit('turn.frame', { id });
+  reportPending();
   scheduleNotify(c);
 }
 
