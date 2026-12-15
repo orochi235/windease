@@ -81,7 +81,7 @@ export function extentForTravel(
   const need = Math.abs(travel);
   const reach = (width: number) => direction * (seam(width) - from);
   const direct = base + travel;
-  if ((limit - direct) * direction >= 0 && Math.abs(reach(direct) - need) < 1e-7) return direct;
+  if ((limit - direct) * direction >= 0 && reach(direct) === need) return direct;
   const reachable = reach(limit);
   if (reachable <= 1e-7) return base;
   if (reachable <= need) return limit;
@@ -89,14 +89,22 @@ export function extentForTravel(
   // between the current extent and the reachable limit.
   let near = base;
   let far = limit;
+  let nearTravel = 0;
+  let farTravel = reachable;
   for (let i = 0; i < 32; i++) {
     const middle = (near + far) / 2;
     const moved = reach(middle);
-    if (Math.abs(moved - need) < 1e-7) return middle;
-    if (moved < need) near = middle;
-    else far = middle;
+    if (moved === need) return middle;
+    if (moved < need) {
+      near = middle;
+      nearTravel = moved;
+    } else {
+      far = middle;
+      farTravel = moved;
+    }
   }
-  return (near + far) / 2;
+  // Within one sizing segment the seam moves linearly with the extent.
+  return near + ((far - near) * (need - nearTravel)) / (farTravel - nearTravel);
 }
 
 /** In overlap mode a width step can move the seam by a different distance. */
