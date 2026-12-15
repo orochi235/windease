@@ -26,6 +26,10 @@ section below.
 
 - Desktop title controls fit beside bottom resize corners on short windows.
   Composite config diagnostics follow class-backed inner options.
+- Desktop gestures accumulate through throttled publication and preserve
+  move-locked cascade positions. Shaded icon fallbacks keep their display mode.
+- Drop acceptance accounts for dissolving groups. Tear-enabled stack wraps
+  clear former floating placement and restore the pane's saved size.
 - Tilted windows stay under their resize corner and remain recoverable
   above the desktop. Swell keeps strip dividers under the pointer, and
   warped strips preserve zoom and capacity limits for keyboard focus.
