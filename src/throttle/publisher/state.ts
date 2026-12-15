@@ -91,10 +91,16 @@ export interface PublisherState {
 
 /** Validates `deps.policy` and builds the state a Publisher starts from. */
 export function createPublisherState(deps: PublisherDeps): PublisherState {
-  if (deps.policy) validateThrottlePolicy(deps.policy);
+  const input = deps.policy;
+  const policy = input && {
+    ...input,
+    ...(input.dwell ? { dwell: { ...input.dwell } } : {}),
+    ...(input.stagger ? { stagger: { ...input.stagger } } : {}),
+  };
+  if (policy) validateThrottlePolicy(policy);
 
-  const passthrough = deps.policy === undefined;
-  const dwells = Object.values(deps.policy?.dwell ?? {}).filter(
+  const passthrough = policy === undefined;
+  const dwells = Object.values(policy?.dwell ?? {}).filter(
     (v): v is number => typeof v === 'number',
   );
   const largestDwell = dwells.length > 0 ? Math.max(...dwells) : 0;
@@ -102,7 +108,7 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
   return {
     passthrough,
     truth: deps.truth,
-    policy: deps.policy,
+    policy,
     clock: deps.clock,
     readGlobals: deps.readGlobals,
     notify: deps.notify,
@@ -118,7 +124,7 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     scheduled: undefined,
     flushing: 0,
     notifying: false,
-    maxWaitMs: deps.policy?.maxWaitMs ?? largestDwell * 4,
+    maxWaitMs: policy?.maxWaitMs ?? largestDwell * 4,
   };
 }
 
