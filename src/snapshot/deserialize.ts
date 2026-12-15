@@ -1,7 +1,8 @@
 import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
-import { buildNodeFromSerialized } from './build-node.js';
+import { trace } from '../trace.js';
+import { buildNodeFromSerialized, isLiveSnapshotContainer } from './build-node.js';
 import { parseSnapshot } from './parse.js';
 import type { SerializedNode, SerializedStore } from './types.js';
 import { validateSnapshot } from './validate.js';
@@ -17,7 +18,8 @@ import { validateSnapshot } from './validate.js';
  *   node is discarded and replaced with the snapshot's contents — and
  *   returns nothing. This is the form history/undo use: it reuses the
  *   caller's `Store` instance (and its throttle policy, subscribers, and
- *   identity) rather than swapping in a new one.
+ *   identity) rather than swapping in a new one. In-place registration listeners
+ *   can reject a restored parent, in which case its remaining children are skipped.
  *
  * @group Snapshots
  */
@@ -50,8 +52,15 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
     if (!sn) return;
     const node = buildNodeFromSerialized(sn, { emptyChildOrder: true });
     store[REGISTER_SNAPSHOT_NODE](node);
-    if (sn.container) {
-      for (const cid of sn.container.childOrder) visit(cid);
+    for (const cid of sn.container?.childOrder ?? []) {
+      if (!isLiveSnapshotContainer(store, node)) {
+        trace(
+          'store',
+          `deserialize: skipped saved children of ${id} after a registration callback`,
+        );
+        break;
+      }
+      visit(cid);
     }
   };
 

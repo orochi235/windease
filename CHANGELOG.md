@@ -403,6 +403,8 @@ section below.
 - Loading a snapshot in place records one history step. Indexed grafts
   recheck IDs and locks after transaction listeners run and respect registration
   callbacks. Snapshots preserve saved pin slots and migrated split limits and locks.
+- Flat migrations keep all saved visible panes in strict splits. Loading a
+  snapshot skips the remaining children of a parent rejected by a callback.
 - Snapshots copy nested data, keep stable tree order, and check focus before
   replacing a store. Hydration also restores unlisted roots before their children.
 - Older snapshots retain vertical stacks, binary split capacity, and nested
