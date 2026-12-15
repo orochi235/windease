@@ -193,36 +193,38 @@ export const ReorderFlowZone: Story = () => {
   const [raise, setRaise] = useState(false);
   return (
     <Provider store={store}>
-      <GeometryProvider>
-        <FocusProvider>
-          <label>
-            <input
-              type="checkbox"
-              checked={raise}
-              onChange={(event) => setRaise(event.target.checked)}
-            />
-            Raise focused panes
-          </label>
-          <DragProvider dragOverlay={defaultDragOverlay}>
-            <Zone
-              id={asNodeId('flow-reorder-zone')}
-              hints={{ render: 'flow' }}
-              acceptsDrops
-              config={{ axis: 'x', reorder: true, ...(raise ? { raise: 'focus' } : {}) }}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, 120px)',
-                gap: 8,
-                width: 'max-content',
-              }}
-            >
-              {['first', 'second', 'third'].map((id) => (
-                <Panel key={id} id={asNodeId(id)} title={id} className="cap-pane" />
-              ))}
-            </Zone>
-          </DragProvider>
-        </FocusProvider>
-      </GeometryProvider>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <GeometryProvider>
+          <FocusProvider>
+            <label>
+              <input
+                type="checkbox"
+                checked={raise}
+                onChange={(event) => setRaise(event.target.checked)}
+              />
+              Raise focused panes
+            </label>
+            <DragProvider dragOverlay={defaultDragOverlay}>
+              <Zone
+                id={asNodeId('flow-reorder-zone')}
+                hints={{ render: 'flow' }}
+                acceptsDrops
+                config={{ axis: 'x', reorder: true, ...(raise ? { raise: 'focus' } : {}) }}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, 120px)',
+                  gap: 8,
+                  width: 'max-content',
+                }}
+              >
+                {['first', 'second', 'third'].map((id) => (
+                  <Panel key={id} id={asNodeId(id)} title={id} className="cap-pane" />
+                ))}
+              </Zone>
+            </DragProvider>
+          </FocusProvider>
+        </GeometryProvider>
+      </StrategyRegistryProvider>
     </Provider>
   );
 };
