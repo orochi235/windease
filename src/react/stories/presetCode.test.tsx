@@ -50,13 +50,24 @@ describe('the generated JSX rebuilds its preset', () => {
     it(preset.id, () => {
       const store = new Store();
       render(<Provider store={store}>{presetElement(preset)}</Provider>);
-      expect(shape(store, preset)).toEqual(shape(presetToStore(preset), preset));
+      const imperative = presetToStore(preset);
+      expect(shape(store, preset)).toEqual(shape(imperative, preset));
+      expect(store.focusedId).toBe(imperative.focusedId);
     });
   }
 });
 
 describe('listings', () => {
   const big = PACK.find((p) => packItemCount(p) > 100)!;
+
+  it('keeps the focused pane in an abbreviated listing and shows how to focus it', () => {
+    const preset = TREES.find(({ id }) => id === 'dockview-vscode')!;
+    const focus = preset.data?.initialFocus;
+    expect(focus).toBeDefined();
+    const jsx = presetJsx(preset, 1);
+    expect(jsx).toContain(`id={asNodeId('${focus}')}`);
+    expect(jsx).toContain(`store.focusNode(asNodeId('${focus}'))`);
+  });
 
   it('elide a long child list to the first few, a count, and the last', () => {
     const jsx = presetJsx(big);
