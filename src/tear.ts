@@ -173,7 +173,7 @@ export function floatNode(
     const current = validate();
     if (
       current.parent.lifecycle !== before.parent.lifecycle ||
-      current.parent.container.strategyId !== before.parent.container.strategyId
+      current.parent.container?.strategyId !== before.parent.container?.strategyId
     ) {
       throw new InvariantViolationError(
         'float-target-changed',
