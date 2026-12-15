@@ -50,11 +50,12 @@ function CaptureController({ into }: { into: (c: DragController) => void }) {
  *  cursor would land in the same band. Give `a` and `b` the 100×100 halves the
  *  strip would have produced, and `z` the box that contains them — a target
  *  whose own rect is empty is never hovered. */
-function stubRects(container: HTMLElement): void {
+function stubRects(container: HTMLElement, overrides?: Record<string, Rect>): void {
   const rects: Record<string, Rect> = {
     z: { x: 0, y: 0, z: 0, w: 200, h: 100 },
     a: { x: 0, y: 0, z: 0, w: 100, h: 100 },
     b: { x: 100, y: 0, z: 0, w: 100, h: 100 },
+    ...overrides,
   };
   for (const el of Array.from(container.querySelectorAll('[data-node]'))) {
     const id = el.getAttribute('data-node');
@@ -109,11 +110,12 @@ async function hoverAt(
   c: DragController,
   container: HTMLElement,
   point: { x: number; y: number },
+  bounds?: Record<string, Rect>,
 ): Promise<void> {
-  stubRects(container);
+  stubRects(container, bounds);
   c.tryBegin(asNodeId('a'));
   await new Promise((r) => setTimeout(r, 20));
-  stubRects(container);
+  stubRects(container, bounds);
   c.updateHoverByPoint(point.x, point.y);
   // The sample is frame-scheduled, so the hover is not resolved on return.
   await new Promise((r) => setTimeout(r, 20));
@@ -150,6 +152,88 @@ describe('preset DOM contract, imperative children', () => {
 });
 
 describe('a preset resolves a drop intent', () => {
+  it('passes an explicit axis for a flow-only Zone even when its panes line up vertically', async () => {
+    let c!: DragController;
+    let dropAxis: 'x' | 'y' | undefined;
+    const { container } = render(
+      <Provider store={new Store()}>
+        <DragProvider>
+          <CaptureController into={(ctl) => (c = ctl)} />
+          <Zone
+            id={asNodeId('z')}
+            hints={{ render: 'flow' }}
+            config={{ axis: 'x' }}
+            style={{ display: 'block' }}
+            acceptsDrops
+            dropIntent={({ axis }) => {
+              dropAxis = axis;
+              return { kind: 'insert', index: 0 };
+            }}
+          >
+            <Panel id={asNodeId('a')} />
+            <Panel id={asNodeId('b')} />
+            <Panel id={asNodeId('c')} />
+          </Zone>
+        </DragProvider>
+      </Provider>,
+    );
+    await hoverAt(
+      c,
+      container,
+      { x: 30, y: 110 },
+      {
+        z: { x: 0, y: 0, z: 0, w: 100, h: 300 },
+        b: { x: 0, y: 100, z: 0, w: 100, h: 100 },
+        c: { x: 0, y: 200, z: 0, w: 100, h: 100 },
+      },
+    );
+    expect(dropAxis).toBe('x');
+  });
+
+  it('hits the fitted frame that paints above its overlapping peer', async () => {
+    const store = new Store();
+    let c!: DragController;
+    const { container } = render(
+      <Provider store={store}>
+        <DragProvider>
+          <CaptureController into={(ctl) => (c = ctl)} />
+          <Zone
+            id={asNodeId('z')}
+            hints={{ render: 'flow' }}
+            config={{ raise: 'click' }}
+            style={{ display: 'flex' }}
+            acceptsDrops
+            stackOnDrop
+          >
+            <Panel id={asNodeId('a')} />
+            {['b', 'c'].map((id) => (
+              <Zone
+                key={id}
+                id={asNodeId(id)}
+                hints={{ render: 'flow' }}
+                viewport={{ w: 100, h: 100 }}
+                fit="contain"
+              />
+            ))}
+          </Zone>
+        </DragProvider>
+      </Provider>,
+    );
+    await act(async () => store.raise(asNodeId('b')));
+    const frame = (id: string) =>
+      container.querySelector<HTMLElement>(`[data-view-frame="${id}"]`)!;
+    expect(Number(frame('b').style.zIndex)).toBeGreaterThan(Number(frame('c').style.zIndex));
+    await hoverAt(
+      c,
+      container,
+      { x: 150, y: 50 },
+      {
+        c: { x: 100, y: 0, z: 0, w: 100, h: 100 },
+      },
+    );
+    expect(c.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: 'b' });
+  });
+
   it('uses the CSS flow axis when a dormant strip has the opposite axis', async () => {
     let c!: DragController;
     const { container } = render(

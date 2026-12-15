@@ -46,7 +46,7 @@ function hoverAt(s: Store, dragging: string, index: number) {
   return e;
 }
 
-function pruningRow(pinned: 'x' | 'b') {
+function pruningRow(pinned?: 'x' | 'b') {
   const store = new Store();
   const group = asNodeId('group');
   const source = asNodeId('x');
@@ -74,11 +74,24 @@ function pruningRow(pinned: 'x' | 'b') {
     store.showNode(id);
   }
   store.showNode(group);
-  store.setPinned(asNodeId(pinned), pinned === 'x' ? 0 : 2);
+  if (pinned) store.setPinned(asNodeId(pinned), pinned === 'x' ? 0 : 2);
   return { store, source };
 }
 
 describe('DragEngine — a hover over a slot a pinned child holds', () => {
+  it('reports the settled seam after pruning in an unpinned row', () => {
+    const { store } = pruningRow();
+    const engine = hoverAt(store, 'x', 2);
+    expect(engine.state()?.hover).toMatchObject({
+      accepted: true,
+      insertIndex: 1,
+      insertOrder: ['a', 'x', 'b'],
+      intent: { kind: 'insert', index: 1 },
+    });
+    engine.drop();
+    expect(store.getContainerView(Z2)?.childOrder).toEqual(['a', 'x', 'b']);
+  });
+
   it('reports the index the drop will land at, past the pin', () => {
     expect(hoverAt(build(), 'p', 0).state()?.hover).toMatchObject({
       insertIndex: 1,

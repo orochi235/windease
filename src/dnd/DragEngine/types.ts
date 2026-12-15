@@ -114,6 +114,8 @@ export interface DropTarget {
    *  an enclosing target whose intent there is a split. A stack cedes over
    *  its body and keeps its tab band. */
   cedes?(point: Point): boolean;
+  /** @internal Remove this handoff if another layer replaces its resolver. */
+  cedesWithResolver?: boolean;
   /**
    * The scrolling box this target lives in, if it has one. The engine works
    * out the rate and calls `by`; the host does the scrolling, since what
@@ -170,6 +172,7 @@ export type DropCandidate = Omit<NonNullable<DragState['hover']>, 'accepted'> & 
 /** What the engine's helpers read: the store, the strategy lookup, and the
  *  engine's two registries. The maps are the engine's own, shared live. */
 export interface DropWorld {
+  readonly rejectTraces: Set<string>;
   readonly store: Store;
   readonly getStrategy: StrategyLookup | undefined;
   readonly naturalSizeOf?: DragEngineOptions['naturalSizeOf'];

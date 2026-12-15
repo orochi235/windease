@@ -4,7 +4,7 @@ import { memo, Suspense, startTransition, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type ChildSort, defaultChildSort, preserveStoreOrder } from '../child-sort.js';
 import { asNodeId, createNode, Store } from '../index.js';
-import { Provider } from './Provider.js';
+import { Context, Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 
 function Tree({ reversed, locked }: { reversed: boolean; locked: boolean }) {
@@ -185,6 +185,27 @@ describe('sibling order reconciliation', () => {
       asNodeId('b'),
       asNodeId('a'),
     ]);
+  });
+
+  it('applies a stable custom sort again when the context Store changes', () => {
+    const parent = asNodeId('z');
+    const first = asNodeId('a');
+    const second = asNodeId('b');
+    const sort: ChildSort = () => [second, first];
+    const tree = (store: Store) => (
+      <Context.Provider value={store}>
+        <Zone id={parent} strategyId="grid" sort={sort}>
+          <Panel id={first} />
+          <Panel id={second} />
+        </Zone>
+      </Context.Provider>
+    );
+    const initial = new Store();
+    const replacement = new Store();
+    const { rerender } = render(tree(initial));
+    expect(initial.getContainerView(parent)?.childOrder).toEqual([second, first]);
+    rerender(tree(replacement));
+    expect(replacement.getContainerView(parent)?.childOrder).toEqual([second, first]);
   });
 
   it('keeps a flow pane raised until the explicit sort declaration changes', () => {

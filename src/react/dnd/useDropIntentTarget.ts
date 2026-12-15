@@ -110,10 +110,14 @@ function measuredChild(element: Element, readDepth: boolean): Rect {
   const { left: x, top: y, width: w, height: h } = element.getBoundingClientRect();
   if (!readDepth) return { x, y, w, h, z: 0 };
   const placementBox = element.parentElement?.closest('[data-placement-box]');
+  const frame = element.parentElement?.closest('[data-view-frame]');
+  const id = element.getAttribute('data-node');
   const depthElement =
-    placementBox?.getAttribute('data-placement-box') === element.getAttribute('data-node')
+    placementBox?.getAttribute('data-placement-box') === id
       ? (placementBox ?? element)
-      : element;
+      : frame?.getAttribute('data-view-frame') === id
+        ? (frame ?? element)
+        : element;
   const z = Number(element.ownerDocument.defaultView?.getComputedStyle(depthElement).zIndex);
   return { x, y, w, h, z: Number.isFinite(z) ? z : 0 };
 }
@@ -312,6 +316,7 @@ export function useDropIntentTarget(
         ...(splits ? { splits: true } : {}),
         // Over its shown pane, rather than its tab band, a stack lets an
         // enclosing split claim the drop. Other containers keep their seams.
+        cedesWithResolver: true,
         cedes: (point) =>
           latest.current.strategyId === 'stack' &&
           !latest.current.isFlow &&

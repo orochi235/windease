@@ -75,6 +75,7 @@ describe('useDropTarget — getInsertionIndex', () => {
         focus: true,
         id: asNodeId('tgt'),
         parentId: asNodeId('z'),
+        container: { strategyId: 'strip', config: {} },
       }),
     );
     const spy = vi.fn(() => 7);

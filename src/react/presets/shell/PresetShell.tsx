@@ -16,7 +16,7 @@ import { useReorderSources } from '../../dnd/useReorderSources.js';
 import { useFocusBinding } from '../../focus/FocusProvider.js';
 import { useFlowGeometry } from '../../focus/useFlowGeometry.js';
 import { useGeometryRegistry } from '../../focus/useGeometrySource.js';
-import { useFocusedNode, useNodeSelector } from '../../hooks.js';
+import { useChildren, useFocusedNode, useNodeSelector } from '../../hooks.js';
 import {
   type LayoutInfo,
   LayoutScope,
@@ -32,6 +32,7 @@ import {
   useParentId,
 } from '../../ParentContext.js';
 import { useStore } from '../../Provider.js';
+import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useForceRerenderOnLockChange } from '../reconcile.js';
 import { AbsoluteWrapper } from './AbsoluteWrapper.js';
 import type { PresetShellProps } from './types.js';
@@ -79,20 +80,27 @@ export function PresetShell({
   const wrapperRef = innerRef ?? ownRef;
   const store = useStore();
   const ownContainer = useNodeSelector(id, (node) => node.container);
+  const ownChildren = useChildren(id);
   const ownAxis = (ownContainer?.config as { axis?: 'x' | 'y' } | undefined)?.axis;
   const dropCfg = readDropConfig(ownContainer?.config);
   const geometryRegistry = useGeometryRegistry();
   const userArranged =
     readReorderConfig(ownContainer?.config) !== undefined ||
     readRaiseConfig(ownContainer?.config) !== undefined;
-  const allowsSiblingReorder = sort === preserveStoreOrder || (sort === undefined && userArranged);
+  const allowsSiblingReorder =
+    sort === preserveStoreOrder ||
+    (sort === undefined &&
+      (userArranged || !ownChildren.some((child) => hasJSXOwner(store, child))));
   const isFlowContainer = ownContainer !== undefined && !drop?.hostsLayout;
   useLayoutEffect(() => {
     if (isFlowContainer) return geometryRegistry?.registerSiblingReorder(id, allowsSiblingReorder);
   }, [id, isFlowContainer, allowsSiblingReorder, geometryRegistry]);
   useDropIntentTarget(id, wrapperRef, {
     enabled: acceptsDrops === true && ownContainer !== undefined,
-    ...(drop?.hostsLayout && (ownAxis === 'x' || ownAxis === 'y') ? { axis: ownAxis } : {}),
+    ...((drop?.hostsLayout || ownContainer?.strategyId === 'flow') &&
+    (ownAxis === 'x' || ownAxis === 'y')
+      ? { axis: ownAxis }
+      : {}),
     ...(drop?.hostsLayout && ownContainer?.strategyId
       ? { strategyId: ownContainer.strategyId }
       : {}),
@@ -195,6 +203,7 @@ export function PresetShell({
 
   // After children render and self-report, reconcile sibling order.
   const appliedSort = useRef<{
+    store: typeof store;
     parentId: NodeId;
     sort: ChildSort;
     children: ChildEntry[];
@@ -223,7 +232,8 @@ export function PresetShell({
         view.childOrder.map((child) => [child, store.getPinnedIndex(child)]),
       );
       if (
-        prior?.parentId === id &&
+        prior?.store === store &&
+        prior.parentId === id &&
         prior.sort === sort &&
         prior.children.length === observed.length &&
         prior.membershipPins.size === membershipPins.size &&
@@ -234,7 +244,7 @@ export function PresetShell({
       )
         return;
       if (!store.isLocked(id, 'arrange')) {
-        appliedSort.current = { parentId: id, sort, children: observed, membershipPins };
+        appliedSort.current = { store, parentId: id, sort, children: observed, membershipPins };
       }
     } else appliedSort.current = null;
     // A container whose children the user reorders or raises owns their
@@ -289,10 +299,13 @@ export function PresetShell({
       ? base
       : {
           ...base,
-          order,
+          order: order ?? base?.order,
           ...(depth === undefined
             ? {}
-            : { position: base?.position ?? 'relative', zIndex: style?.zIndex ?? depth }),
+            : {
+                position: base?.position ?? 'relative',
+                zIndex: base?.zIndex ?? style?.zIndex ?? depth,
+              }),
         };
   const orderedStyle = frameOwnsBox ? style : flowStyle(style);
   const shellStyle = concealed && !boxed ? { ...orderedStyle, display: 'none' } : orderedStyle;
@@ -355,6 +368,7 @@ export function PresetShell({
               widthByContent={measure.widthByContent}
               observe={measure.observe}
               includeChrome
+              inheritLayout={isFlowContainer}
             >
               {content}
             </MeasuredContent>
@@ -369,6 +383,7 @@ export function PresetShell({
     <div
       ref={frame.ref}
       className="windease-view-frame"
+      data-view-frame={frameOwnsBox ? id : undefined}
       style={concealed && !measureUnplaced ? { ...frameStyle, display: 'none' } : frameStyle}
       data-node-container={parentId}
     >

@@ -224,7 +224,14 @@ export function stackNodes(
         );
         assertFloatWrapPlacement(store, sourceId, false, opts);
         assertFloatWrapPlacement(store, ontoId, false, opts);
-        const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, false);
+        const floating = prepareFloatWrap(
+          store,
+          sourceId,
+          ontoId,
+          opts.id,
+          false,
+          opts[APPLY_DOCK_METADATA] !== undefined,
+        );
         const hints = replacementSizingHints(live.onto);
         if (floating.recordKey) delete placement[floating.recordKey];
         const activateWrapper = registerVisibleWrapper(
@@ -388,7 +395,14 @@ export function splitInto(
         }
         assertFloatWrapPlacement(store, sourceId, true, opts);
         assertFloatWrapPlacement(store, ontoId, true, opts);
-        const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, true);
+        const floating = prepareFloatWrap(
+          store,
+          sourceId,
+          ontoId,
+          opts.id,
+          true,
+          sourceWrapper?.applyMetadata !== undefined,
+        );
         const hints = replacementSizingHints(live.onto, opts.strict);
         if (floating.recordKey) delete placement[floating.recordKey];
         const activateWrapper = registerVisibleWrapper(

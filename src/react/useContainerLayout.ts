@@ -604,7 +604,7 @@ export function useOverflowExtent(
   });
 }
 
-const SCROLL_FRAME_ITEM_STYLES = new Set([
+const FRAME_ITEM_STYLES = new Set([
   'margin',
   'marginTop',
   'marginRight',
@@ -631,7 +631,20 @@ const SCROLL_FRAME_ITEM_STYLES = new Set([
   'gridRow',
   'gridRowStart',
   'gridRowEnd',
+  'zIndex',
 ]);
+
+/** Divide authored CSS between the frame in the parent layout and its content box. */
+export function splitFrameStyles(style?: CSSProperties): {
+  frameItems: CSSProperties;
+  boxStyle: CSSProperties;
+} {
+  const authored = Object.entries(style ?? {}).filter(([, value]) => value !== undefined);
+  return {
+    frameItems: Object.fromEntries(authored.filter(([key]) => FRAME_ITEM_STYLES.has(key))),
+    boxStyle: Object.fromEntries(authored.filter(([key]) => !FRAME_ITEM_STYLES.has(key))),
+  };
+}
 
 /** Clip a zoomed-out layout box to its rendered scroll footprint.
  * Transformed elements still contribute their pre-transform bounds to overflow. */
@@ -647,13 +660,7 @@ export function zoomedScrollFrame(
   const top = typeof extent?.marginTop === 'number' ? extent.marginTop : 0;
   // Authored spacing and item placement belong to the box that takes part in
   // the parent layout. Transfer only supplied values, preserving shorthand order.
-  const authored = Object.entries(style ?? {}).filter(([, value]) => value !== undefined);
-  const frameItems = Object.fromEntries(
-    authored.filter(([key]) => SCROLL_FRAME_ITEM_STYLES.has(key)),
-  );
-  const boxStyle = Object.fromEntries(
-    authored.filter(([key]) => !SCROLL_FRAME_ITEM_STYLES.has(key)),
-  );
+  const { frameItems, boxStyle } = splitFrameStyles(style);
   const contentRight = (measured?.x ?? 0) + viewport.w + (overflow?.w ?? 0);
   const contentBottom = (measured?.y ?? 0) + viewport.h + (overflow?.h ?? 0);
   const width = Math.max(measured?.w ?? 0, contentRight) * view.scale;

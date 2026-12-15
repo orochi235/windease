@@ -34,7 +34,7 @@ function setup(strategyId = 'strip') {
 }
 
 describe('live drop admission', () => {
-  it.each(['moveNode', 'stackNodes', 'splitDrop'] as const)(
+  it.each(['moveNode', 'stackDrop', 'splitDrop'] as const)(
     'rechecks accepts after transaction.begin for %s',
     (label) => {
       const store = setup();
@@ -42,7 +42,7 @@ describe('live drop admission', () => {
       engine.addDropTarget(zone, {
         bounds: () => bounds,
         getDropIntent: () =>
-          label === 'stackNodes'
+          label === 'stackDrop'
             ? { kind: 'stack', ontoId: onto }
             : label === 'splitDrop'
               ? { kind: 'split', ontoId: onto, axis: 'x', edge: 'start' }

@@ -47,6 +47,8 @@ export interface DropTargetOptions {
   splits?: boolean;
   /** Gives a point up to an enclosing split; see {@link DropTarget.cedes}. */
   cedes?: (point: Point) => boolean;
+  /** @internal The handoff belongs to this registration's resolver. */
+  cedesWithResolver?: boolean;
   /**
    * The element that scrolls this target's content — the wrapper carrying
    * `overflow: auto`. Dragging toward its edge scrolls it. If this wrapper
@@ -373,6 +375,7 @@ export class DragController {
       ...(options?.getDropIntent ? { getDropIntent: options.getDropIntent } : {}),
       ...(options?.splits !== undefined ? { splits: options.splits } : {}),
       ...(options?.cedes ? { cedes: options.cedes } : {}),
+      ...(options?.cedesWithResolver ? { cedesWithResolver: true } : {}),
       scroll: {
         bounds: () => {
           const box = scrollingElement();

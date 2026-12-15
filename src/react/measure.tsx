@@ -2,6 +2,25 @@ import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
 import type { NodeId } from '../index.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 
+const inheritedLayout: CSSProperties = {
+  display: 'inherit',
+  flexDirection: 'inherit',
+  flexWrap: 'inherit',
+  gap: 'inherit',
+  rowGap: 'inherit',
+  columnGap: 'inherit',
+  alignItems: 'inherit',
+  alignContent: 'inherit',
+  justifyContent: 'inherit',
+  justifyItems: 'inherit',
+  gridTemplateColumns: 'inherit',
+  gridTemplateRows: 'inherit',
+  gridAutoFlow: 'inherit',
+  gridAutoColumns: 'inherit',
+  gridAutoRows: 'inherit',
+  flex: '1 1 auto',
+};
+
 /**
  * Measurement box for `hints.sizing`. The pane wrapper carries the extent the
  * layout just wrote, so measuring it would measure our own output; this div is
@@ -21,6 +40,7 @@ export function MeasuredContent({
   markContainer = true,
   children,
   includeChrome = false,
+  inheritLayout = false,
 }: {
   id: NodeId;
   widthByContent: boolean;
@@ -28,6 +48,7 @@ export function MeasuredContent({
   markContainer?: boolean;
   children: ReactNode;
   includeChrome?: boolean;
+  inheritLayout?: boolean;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -39,7 +60,7 @@ export function MeasuredContent({
   return (
     <div
       ref={ref}
-      style={observe ? undefined : { display: 'contents' }}
+      style={observe ? (inheritLayout ? inheritedLayout : undefined) : { display: 'contents' }}
       data-node-container={markContainer ? id : undefined}
       className={observe ? 'windease-measure' : undefined}
     >

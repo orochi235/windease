@@ -51,7 +51,7 @@ export function AbsoluteWrapper({
   armed?: boolean | undefined;
   children: ReactNode;
 }) {
-  const { settleMs, sticky, scroll, viewport } = useLayoutContext();
+  const { settleMs, sticky, scroll, viewport, placedDepth, splitShade } = useLayoutContext();
   const lastWidth = useRef<{ parent: NodeId | undefined; width: number } | undefined>(undefined);
   const placedWidth = placed?.turn?.w ?? placed?.w;
   useLayoutEffect(() => {
@@ -64,14 +64,17 @@ export function AbsoluteWrapper({
   // Inline `display` rather than a class: the box exists only to hold the tree
   // shape stable, and must vanish from layout even for a consumer who never
   // loaded the stylesheet.
-  if (hidden) return <div style={{ display: 'none' }}>{children}</div>;
-  if (!rect && measureUnplaced) {
+  let box: ReactNode;
+  let shade: ReactNode;
+  if (hidden) {
+    box = <div style={{ display: 'none' }}>{children}</div>;
+  } else if (!rect && measureUnplaced) {
     const prior = lastWidth.current;
     const width =
       measureUnplaced === 'width'
         ? 'auto'
         : ((prior?.parent === parentId ? prior?.width : undefined) ?? viewport?.w);
-    return (
+    box = (
       <div
         inert
         aria-hidden="true"
@@ -80,42 +83,57 @@ export function AbsoluteWrapper({
         {children}
       </div>
     );
-  }
-  // Stamped so the DOM harvest still reads the child as its parent's: it
-  // checks a pane's immediate parent.
-  if (!rect && nodeId === undefined) {
-    return (
+  } else if (!rect && nodeId === undefined) {
+    // The DOM harvest checks a pane's immediate parent.
+    box = (
       <div style={{ display: 'contents' }} data-node-container={parentId}>
         {children}
       </div>
     );
+  } else {
+    const style: CSSProperties = rect ? placedPaneStyle(rect) : { order: flowOrder };
+    const depth = placedDepth?.get(selfId);
+    if (rect && (depth !== undefined || rect.z !== 0)) style.zIndex = depth ?? Math.round(rect.z);
+    if (!rect && flowDepth !== undefined) {
+      style.position = 'relative';
+      style.zIndex = flowDepth;
+    }
+    if (rect && settleMs > 0) style.transition = settleTransition(settleMs, stick !== undefined);
+    if (previewSource) style.opacity = 0;
+    box = (
+      // biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label accompanies role="group".
+      <div
+        {...reorderSource}
+        onClick={clickRaise}
+        style={{ ...style, ...reorderSource.style }}
+        data-node={nodeId}
+        data-placement-box={selfId}
+        {...buryArmed(armed === true)}
+        tabIndex={tabIndex}
+        role={name === undefined ? undefined : 'group'}
+        aria-label={name}
+        data-node-container={parentId}
+        data-preview-source={previewSource ? 'true' : undefined}
+        inert={previewSource || undefined}
+        aria-hidden={previewSource || undefined}
+      >
+        {children}
+      </div>
+    );
+    if (splitShade?.id === selfId) {
+      shade = (
+        <div
+          className="windease-split-preview"
+          style={{ ...splitShade.style, zIndex: style.zIndex ?? 0 }}
+          aria-hidden="true"
+        />
+      );
+    }
   }
-  const style: CSSProperties = rect ? placedPaneStyle(rect) : { order: flowOrder };
-  if (rect && rect.z !== 0) style.zIndex = Math.round(rect.z);
-  if (!rect && flowDepth !== undefined) {
-    style.position = 'relative';
-    style.zIndex = flowDepth;
-  }
-  if (rect && settleMs > 0) style.transition = settleTransition(settleMs, stick !== undefined);
-  if (previewSource) style.opacity = 0;
   return (
-    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label accompanies role="group".
-    <div
-      {...reorderSource}
-      onClick={clickRaise}
-      style={{ ...style, ...reorderSource.style }}
-      data-node={nodeId}
-      data-placement-box={selfId}
-      {...buryArmed(armed === true)}
-      tabIndex={tabIndex}
-      role={name === undefined ? undefined : 'group'}
-      aria-label={name}
-      data-node-container={parentId}
-      data-preview-source={previewSource ? 'true' : undefined}
-      inert={previewSource || undefined}
-      aria-hidden={previewSource || undefined}
-    >
-      {children}
-    </div>
+    <>
+      {box}
+      {shade}
+    </>
   );
 }
