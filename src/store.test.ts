@@ -981,6 +981,27 @@ describe('Store — subscribe', () => {
     expect(cb).toHaveBeenCalled();
   });
 
+  it('reports an async subscriber rejection and continues notifying', async () => {
+    const store = fresh();
+    const error = new Error('save failed');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const second = vi.fn();
+    try {
+      store.subscribe(async () => {
+        await Promise.resolve();
+        throw error;
+      });
+      store.subscribe(second);
+      store.registerNode(createNode({ id: id('saved') }));
+      await vi.waitFor(() => {
+        expect(second).toHaveBeenCalledOnce();
+        expect(log).toHaveBeenCalledWith('[windease] store subscriber threw', error);
+      });
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it('works detached from the store, as useSyncExternalStore passes it', async () => {
     const s = fresh();
     const cb = vi.fn();

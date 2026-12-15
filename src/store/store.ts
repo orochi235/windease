@@ -89,12 +89,16 @@ export class Store {
         clock: options.clock ?? systemClock,
         readGlobals: () => ({ rootIds: c.rootIds, focusedId: c.focusedId }),
         notify: () => {
+          const report = (err: unknown) => console.error('[windease] store subscriber threw', err);
           for (const fn of [...subscribers]) {
             if (!subscribers.has(fn)) continue;
             try {
-              runStoreCallback(c, fn);
+              const result: unknown = runStoreCallback(c, fn);
+              if (result != null && typeof (result as PromiseLike<unknown>).then === 'function') {
+                void Promise.resolve(result).catch(report);
+              }
             } catch (err) {
-              console.error('[windease] store subscriber threw', err);
+              report(err);
             }
           }
         },
