@@ -227,9 +227,11 @@ owns the order, so no `setChildOrder` runs — you do not
 need an `arrange` lock, and you do not need to echo `node.reordered` back into
 your own state to keep the two in sync.
 
-Write your own `ChildSort` for anything in between: it receives the observed
-children with their `order` hints plus the current store order, and returns the
-final list.
+A custom `ChildSort` receives the observed unpinned JSX children with their
+optional `order` hints, along with the full current store order, including pinned
+and imperative children. Reconciliation fills the unpinned slots in the order
+the callback returns, then fills any remaining slots with omitted unpinned
+children in store order. Pinned children keep their slots.
 
 ### When the host owns order outright
 

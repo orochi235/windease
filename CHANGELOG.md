@@ -167,6 +167,9 @@ section below.
   animation frame leaves any newer turn frame in place.
 - Controlled drops report the child order after pruning or unsplitting groups.
   A registered drop intent resolver controls whether the drop uses a seam.
+- Drop previews and acceptance keep locked groups in place and give lifted
+  panes the same placement as the committed unsplit. Strict cell drops refuse
+  panes whose requested span exceeds the destination grid.
 - Split docks size a new tab wrapper from the pane's restored docked hints.
 - Floating and docking recheck current container state and use measured items
   when seeding placement. Docking carries a newer explicit resize with the pane.

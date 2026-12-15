@@ -1,7 +1,8 @@
 import type { LayoutCell, LayoutResult, LayoutStrategy } from '../../layout-types.js';
+import { placementOf } from '../placement-of.js';
 import { withPreviewItem } from '../preview-items.js';
 import { gridCellHeld, trackAt } from './axis.js';
-import { cellPriority, clampSpan, explicitCell } from './cells.js';
+import { cellPriority, clampSpan, explicitCell, wholeSpan } from './cells.js';
 import type { GridConfig } from './config.js';
 import { fitsCapacity } from './dims.js';
 import { projectGridDrop } from './drop.js';
@@ -113,8 +114,20 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     if (!compact && geom.spanRowCap !== undefined && row + span.rows > geom.spanRowCap)
       return undefined;
     if (source && cfg.drop?.fit === 'refuse') {
-      const full = clampSpan(source, geom.cols, geom.rowCap);
-      if (span.cols < full.cols || span.rows < full.rows) return undefined;
+      const requested = placementOf(source).span;
+      const cols = wholeSpan(
+        requested?.cols,
+        requested?.cols === Infinity ? geom.cols : undefined,
+        source.id,
+        'cols',
+      );
+      const rows = wholeSpan(
+        requested?.rows,
+        requested?.rows === Infinity ? geom.rowCap : undefined,
+        source.id,
+        'rows',
+      );
+      if (span.cols < cols || span.rows < rows) return undefined;
     }
     const cell: LayoutCell = { col, row };
     const overlaps = (c: { col: number; row: number; cols: number; rows: number }) =>
