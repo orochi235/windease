@@ -76,8 +76,11 @@ export function stepped(
     .reverse();
   const automatic = adjustable.filter(flexible);
   const explicit = adjustable.filter((index) => !flexible(index));
-  for (let i = automatic.length - 1; i >= 0 && drift >= step - EPS; i--) {
-    const index = automatic[i]!;
+  // Only panes that lost a fraction during flooring can take a whole step.
+  // A share written by a drag can already resolve to its exact stepped size.
+  const roundedDown = automatic.filter((index) => out[index]! < sizes[index]! - EPS);
+  for (let i = roundedDown.length - 1; i >= 0 && drift >= step - EPS; i--) {
+    const index = roundedDown[i]!;
     const max = effectiveMaxAxis(items[index]!, axis) ?? Number.POSITIVE_INFINITY;
     const grown = out[index]! + step;
     if (grown > max) continue;
@@ -96,12 +99,12 @@ export function stepped(
       return Math.abs(stored - nearest) > EPS && Math.abs(out[index]! - nearest) <= EPS;
     }),
   );
-  const roundedDown = new Set(
-    drift > 0 ? automatic.filter((index) => out[index]! < sizes[index]! - EPS) : [],
+  const fractionReceivers = new Set(
+    drift > 0 ? automatic.filter((index) => out[index]! <= sizes[index]! + EPS) : [],
   );
   const ordered = [
-    ...roundedDown,
-    ...automatic.filter((index) => !roundedDown.has(index)),
+    ...fractionReceivers,
+    ...automatic.filter((index) => !fractionReceivers.has(index)),
     ...offStep,
     ...explicit.filter((index) => !offStep.has(index)),
   ];

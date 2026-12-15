@@ -408,7 +408,8 @@ function gestureInvariants(preset: Preset): Record<string, Violations> {
           if (typeof v === 'number' && (!Number.isFinite(v) || v < 0)) {
             out['a drag writes finite, non-negative sizes']!.push(`${tag} wrote ${it.id}=${v}`);
           }
-          const share = it.placement?.share;
+          const value = it.placement?.share;
+          const share = typeof value === 'object' ? value[axis === 'x' ? 'w' : 'h'] : value;
           if (
             share !== undefined &&
             !(typeof share === 'number' && Number.isFinite(share) && share > 0)
@@ -628,7 +629,7 @@ describe('strip under the other overflow modes', () => {
     const last = panes.at(-1)!;
     expect(Math.abs(last.x + last.w - 1366)).toBeLessThan(1e-9);
     // The 94 spare pixels become eleven leading cells and six pixels at the end.
-    expect(panes.map((p) => p.w)).toEqual([
+    expect(panes.map((p) => Math.round(p.w * 1e9) / 1e9)).toEqual([
       ...Array<number>(11).fill(32),
       ...Array<number>(28).fill(24),
       30,
@@ -695,10 +696,14 @@ describe('behavior keys on real-software layouts', () => {
     expect(items.every((it) => it.placement?.size === undefined)).toBe(true);
     const at = (w: number) =>
       runScenario(stripStrategy, project(store, 'emacs', { w, h: 768 })).placements;
-    const ratio = (p: Map<string, Rect>) => p.get('window-0')!.w / p.get('window-1')!.w;
-    expect(ratio(at(2400))).toBeGreaterThan(1.2);
-    // Each width rounds to a whole 8px column, so the ratio holds to within a column.
-    expect(Math.abs(ratio(at(3000)) - ratio(at(2400)))).toBeLessThan(8 / 120);
+    const before = at(2400);
+    const after = at(3000);
+    expect(before.get('window-0')!.w / before.get('window-1')!.w).toBeGreaterThan(1.2);
+    // Both widths are quantized independently after removing the 17 gaps.
+    for (const id of ['window-0', 'window-1']) {
+      const scaled = (before.get(id)!.w * (3000 - 17)) / (2400 - 17);
+      expect(Math.abs(after.get(id)!.w - scaled)).toBeLessThan(8);
+    }
   });
 });
 

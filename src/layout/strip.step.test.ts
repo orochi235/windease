@@ -232,13 +232,22 @@ describe('strip step: seam drags', () => {
 });
 
 describe('strip step remainder', () => {
+  it('gives whole spare cells to flexible panes whose extent was rounded down', () => {
+    const items = [
+      { id: 'a', placement: { share: 20 } },
+      { id: 'b', placement: { share: 23 } },
+      { id: 'c', placement: { share: 27 } },
+    ];
+    expect(widths(items, { step: 10, fill: true }, 70)).toEqual({ a: 20, b: 30, c: 20 });
+  });
+
   it('reports no overflow for the float noise the remainder leaves in a filled row', () => {
     const items = Array.from({ length: 40 }, (_, i) => ({
       id: `p${i}`,
       hints: { minSize: { w: 8, h: 0 } },
     }));
     const r = run(items, { axis: 'x', gap: 8, step: 8, fill: true }, 1366);
-    expect([...r.placements.values()].map((pane) => pane.w)).toEqual([
+    expect([...r.placements.values()].map((pane) => Math.round(pane.w * 1e9) / 1e9)).toEqual([
       ...Array<number>(11).fill(32),
       ...Array<number>(28).fill(24),
       30,
