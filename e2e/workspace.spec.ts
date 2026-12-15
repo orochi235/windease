@@ -429,6 +429,8 @@ test.describe('Workspace: zones that come and go', () => {
     await page.getByTestId('wz-add').click();
     const editor = page.locator('[data-node="wz-editor"]');
     const notes = page.locator('[data-node="wz-wt1-notes"]');
+    const [editorBox, notesBox] = await Promise.all([settledBox(editor), settledBox(notes)]);
+    expect(notesBox.x).toBeGreaterThanOrEqual(editorBox.x + editorBox.w);
     await expect(editor).toHaveAttribute('tabindex', '0');
     await page.getByTestId('wz-rehome').focus();
     await page.keyboard.press('Tab');
