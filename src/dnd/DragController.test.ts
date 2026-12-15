@@ -45,6 +45,8 @@ function buildStore(): Store {
 }
 
 describe('DragController', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('tryBegin succeeds for a parented unlocked node', () => {
     const s = buildStore();
     const c = new DragController(s);
