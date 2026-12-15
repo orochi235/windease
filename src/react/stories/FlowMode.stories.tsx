@@ -104,13 +104,16 @@ export const FlowVersusPlaced: Story = () => {
                   {flow ? 'CSS grid is arranging these' : 'stripStrategy is arranging these'}
                 </span>
               </div>
-              <div className="cap-stage cap-stage--flow-demo">
+              <div
+                className={`cap-stage cap-stage--flow-demo${flow ? ' cap-stage--wrapping' : ''}`}
+              >
                 <Container
                   parentId={ZONE}
                   chrome={chrome}
                   affordances
                   settleMs={260}
                   className={flow ? 'windease-zone cap-flow-grid' : 'windease-zone'}
+                  {...(flow ? { style: { height: 'auto' } } : {})}
                 />
               </div>
               <p className="cap-hint">

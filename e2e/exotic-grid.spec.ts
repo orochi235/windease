@@ -320,6 +320,49 @@ test.describe('Windows 8.1 Start screen (fixed rows)', () => {
       page.getByTestId('xg-scroller').evaluate((el) => el.scrollWidth > el.clientWidth);
     await expect.poll(scrollsSideways).toBe(true);
   });
+
+  test('keeps the designed grid inside a narrower scrollport', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 900 });
+    await pick(page, 'win8-start-screen', 'desktop');
+    const scroller = page.getByTestId('xg-scroller');
+    const dimensions = await scroller.evaluate((el) => ({
+      clientWidth: el.clientWidth,
+      scrollWidth: el.scrollWidth,
+      right: el.getBoundingClientRect().right,
+    }));
+    expect(dimensions.right).toBeLessThanOrEqual(900);
+    expect(dimensions.scrollWidth).toBeGreaterThanOrEqual(1366);
+    expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.clientWidth);
+    await scroller.evaluate((el) => {
+      el.scrollLeft = el.scrollWidth;
+    });
+    await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  });
+
+  test('a horizontal drag reaches the insertion seam of a later column', async ({ page }) => {
+    await pick(page, 'win8-start-screen', 'desktop');
+    const desktop = await settledBox(node(page, 'desktop'));
+    const scroller = await settledBox(page.getByTestId('xg-scroller'));
+    const target = (
+      await frame(page, 'start8')
+        .locator('[data-node]')
+        .evaluateAll((nodes) =>
+          nodes.map((tile) => tile.getBoundingClientRect().toJSON() as DOMRect),
+        )
+    ).find(
+      (rect) =>
+        rect.x > desktop.x + desktop.w &&
+        rect.x + 8 < scroller.x + scroller.w &&
+        rect.top <= desktop.y + 12 &&
+        rect.bottom > desktop.y + 12,
+    );
+    expect(target).toBeDefined();
+    const y = desktop.y + 12;
+    await dragMouse(page, { x: desktop.x + 12, y }, { x: target!.x + 8, y });
+    await expect
+      .poll(async () => (await order(page, 'start8')).indexOf('desktop'))
+      .toBeGreaterThan(0);
+  });
 });
 
 test('Windows Snap keeps its tall-left zone and readable title', async ({ page }) => {

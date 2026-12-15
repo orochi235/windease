@@ -71,13 +71,16 @@ test.describe('flow mode', () => {
   });
 
   test('CSS panes wrap inside a narrowed stage', async ({ page }) => {
-    await page.setViewportSize({ width: 500, height: 900 });
+    await page.setViewportSize({ width: 320, height: 900 });
     await openStory(page, STORY);
     const stage = page.locator('.cap-stage--flow-demo');
-    await expect.poll(async () => (await boxOf(stage)).w).toBeLessThanOrEqual(500);
+    await expect.poll(async () => (await boxOf(stage)).w).toBeLessThanOrEqual(320);
     const first = await settledBox(page.locator('[data-node="alpha"]'));
     const last = await settledBox(page.locator('[data-node="echo"]'));
+    expect(last.x).toBe(first.x);
     expect(last.y).toBeGreaterThan(first.y);
+    const zone = await settledBox(page.locator('.cap-flow-grid'));
+    expect(last.y + last.h).toBeLessThanOrEqual(zone.y + zone.h);
   });
 
   test('reorders by vertical position when CSS makes one column', async ({ page }) => {

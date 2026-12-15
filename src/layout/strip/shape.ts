@@ -75,8 +75,11 @@ export function crossOf(
 export function placedRect(item: LayoutItem, rect: Rect): PlacedRect {
   if (collapseOf(item) !== undefined) return { ...rect, collapsed: true };
   const deg = shapeTurn(item);
-  const box = deg === undefined ? undefined : drawnBox(item);
-  if (box === undefined || deg === undefined) return rect;
+  if (deg === undefined) return rect;
+  const box = drawnBox(item);
+  if (box === undefined) {
+    return deg % 360 === 0 || rect.w === 0 || rect.h === 0 ? rect : fitSlotTurn(rect, deg);
+  }
   const drawn = turnedExtent(box.w, box.h, deg);
   const scale = Math.min(1, rect.w / drawn.w, rect.h / drawn.h);
   return withDrawnBox(rect, deg, box.w * scale, box.h * scale);
@@ -89,14 +92,19 @@ export function zoomedStripRect(item: LayoutItem, rect: Rect): PlacedRect {
   if (deg === undefined) return rect;
   if (rect.w === 0 || rect.h === 0) return { ...rect, turn: { deg, w: 0, h: 0 } };
   const intrinsic = drawnBox(item);
-  if (!intrinsic && deg % 360 === 0) return rect;
-  if (!intrinsic && Math.abs(deg % 180) === 90) {
-    return { ...rect, turn: { deg, w: rect.h, h: rect.w } };
-  }
-  const box = intrinsic ?? rect;
-  const turned = turnedExtent(box.w, box.h, deg);
+  if (!intrinsic) return deg % 360 === 0 ? rect : fitSlotTurn(rect, deg);
+  const turned = turnedExtent(intrinsic.w, intrinsic.h, deg);
   const scale = Math.min(rect.w / turned.w, rect.h / turned.h);
-  return withDrawnBox(rect, deg, box.w * scale, box.h * scale);
+  return withDrawnBox(rect, deg, intrinsic.w * scale, intrinsic.h * scale);
+}
+
+/** Fit content without an intrinsic box inside its reserved slot. */
+function fitSlotTurn(rect: Rect, deg: number): PlacedRect {
+  if (rect.w === 0 || rect.h === 0) return { ...rect, turn: { deg, w: 0, h: 0 } };
+  if (Math.abs(deg % 180) === 90) return { ...rect, turn: { deg, w: rect.h, h: rect.w } };
+  const drawn = turnedExtent(rect.w, rect.h, deg);
+  const scale = Math.min(rect.w / drawn.w, rect.h / drawn.h);
+  return withDrawnBox(rect, deg, rect.w * scale, rect.h * scale);
 }
 
 function withDrawnBox(rect: Rect, deg: number, w: number, h: number): PlacedRect {

@@ -69,8 +69,10 @@ export function revealHandles(
     }
     return -1;
   };
-  const slots = hidden.map(slotOf);
-  const edge = Math.max(main - padding, end);
+  const orderedHidden = [...hidden].sort((a, b) => a.before - b.before);
+  const slots = orderedHidden.map(slotOf);
+  const edge = cfg.overflowMode === 'scroll' ? Math.max(main - padding, end) : main - padding;
+  if (edge <= padding) return [];
   const span = axis === 'x' ? 'w' : 'h';
   const reserved = seams.map(({ rect }) => [rect[axis], rect[axis] + rect[span]] as const);
   reserved.sort(([a], [b]) => a - b);
@@ -96,7 +98,7 @@ export function revealHandles(
     }
     thickness = low;
   }
-  const positions = hidden.map((h, i) => {
+  const positions = orderedHidden.map((h, i) => {
     const slot = slots[i]!;
     const peers = slots.filter((s) => s === slot).length;
     const nth = slots.slice(0, i).filter((s) => s === slot).length;
@@ -115,11 +117,10 @@ export function revealHandles(
     return { h, at, direction };
   });
 
-  // Pack in visual order between the existing seams. A cluster near the
-  // trailing edge can move left if its preferred positions run out of room.
-  const ordered = [...positions].sort((a, b) => a.at - b.at);
+  // Keep the hidden slots in child order when their preferred positions overlap.
+  // A cluster near the trailing edge can move left if it runs out of room.
   let available = padding;
-  for (const position of ordered) {
+  for (const position of positions) {
     const preferred = Math.max(position.at, available);
     const gap = gaps.find(({ from, to }) => Math.max(preferred, from) + thickness <= to + EPS);
     position.at = gap ? Math.max(preferred, gap.from) : preferred;
@@ -127,7 +128,8 @@ export function revealHandles(
   }
   available = edge;
   const reversedGaps = [...gaps].reverse();
-  for (const position of ordered.reverse()) {
+  for (let index = positions.length - 1; index >= 0; index--) {
+    const position = positions[index]!;
     const latest = Math.min(position.at, available - thickness);
     const gap = reversedGaps.find(({ from, to }) => Math.min(latest, to - thickness) >= from - EPS);
     position.at = gap ? Math.min(latest, gap.to - thickness) : latest;

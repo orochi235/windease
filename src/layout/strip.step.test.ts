@@ -74,6 +74,15 @@ describe('strip step: pane sizes', () => {
   it('gives rounding drift to a fill pane beside an off-step stored size', () => {
     expect(widths([sized('a', 104), { id: 'b' }], { step: 10 }, 156)).toEqual({ a: 100, b: 56 });
   });
+  it('gives the full rounding remainder to a pane that can absorb it', () => {
+    const items = [
+      { id: 'a' },
+      { id: 'b', hints: { minSize: { w: 26, h: 0 } } },
+      { id: 'c', hints: { minSize: { w: 26, h: 0 } } },
+    ];
+    expect(widths(items, { step: 10, fill: true }, 81)).toEqual({ a: 21, b: 30, c: 30 });
+  });
+
   it('spreads the rounding remainder across panes without breaking their caps', () => {
     const items = ['a', 'b'].map((id) => ({ id, hints: { maxSize: { w: 48, h: 50 } } }));
     expect(widths(items, { step: 20, fill: true }, 95)).toEqual({ a: 47, b: 48 });

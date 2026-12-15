@@ -292,6 +292,21 @@ test.describe('firefox with 100 tabs', () => {
     await expect(pane(page, 'tab-97')).toBeInViewport();
     expect((await settledBox(pane(page, 'tab-97'))).w).toBeCloseTo(76, 0);
   });
+
+  test('the scrolling tab strip leaves touch swipes native and still reorders by mouse', async ({
+    page,
+  }) => {
+    await openPreset(page, 'firefox-100-tabs');
+    const source = pane(page, 'tab-1');
+    await expect(source).toHaveAttribute('data-windease-touch-scroll', 'hold');
+    expect(await source.evaluate((el) => (el as HTMLElement).style.touchAction)).toBe('');
+    const target = await settledBox(pane(page, 'tab-3'));
+    await dragMouse(page, centerOf(await settledBox(source)), {
+      x: target.x + target.w * 0.85,
+      y: centerOf(target).y,
+    });
+    await expect.poll(async () => (await settledBox(source)).x).toBeGreaterThan(target.x - 4);
+  });
 });
 
 test.describe('firefox pinned tabs', () => {

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { openStory } from './fixtures.js';
+import { centerOf, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'exotic--pack--scenarios';
 /** `preset` runs the strategy the preset names. */
@@ -225,4 +225,20 @@ test('picking another preset from the dropdown packs it', async ({ page }) => {
   await expect(
     page.locator('[data-node-container="google-keep-notes:root"] > [data-node]'),
   ).not.toHaveCount(0);
+});
+
+test('a dragged Keep note scrolls to the later notes at the bottom edge', async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 1200 });
+  await open(page, 'google-keep-notes', 'preset');
+  const viewport = page.locator('.exotic-pack__viewport');
+  const edge = await settledBox(viewport);
+  const from = centerOf(await settledBox(page.getByText('note 1', { exact: true })));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  try {
+    await page.mouse.move(from.x, edge.y + edge.h - 10, { steps: 12 });
+    await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(50);
+  } finally {
+    await page.mouse.up();
+  }
 });
