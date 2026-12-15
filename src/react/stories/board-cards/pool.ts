@@ -1,4 +1,4 @@
-import { MANA_TYPES, type PoolCard } from './card.js';
+import { MANA, type Mana, type PoolCard } from './card.js';
 import { EXPANSIONS } from './expansions.js';
 import {
   KIND_LABEL,
@@ -19,6 +19,7 @@ import { THEMES, type Theme } from './themes/index.js';
 const THEMED_EXPANSIONS = new Set(THEMES.map((t) => t.expansion));
 const LAND_EXPANSIONS = EXPANSIONS.map((e) => e.id);
 const OPEN_EXPANSIONS = LAND_EXPANSIONS.filter((id) => !THEMED_EXPANSIONS.has(id));
+const DEAL_MANA = Object.keys(MANA) as Mana[];
 
 /**
  * The share of the pool that stays a place. Held out of the theme split rather
@@ -91,7 +92,7 @@ export function cardPool(count = 320, seed = 20260921): PoolCard[] {
       id: `c${i}`,
       kind,
       land,
-      mana: pick(r, MANA_TYPES),
+      mana: pick(r, DEAL_MANA),
       name: theme ? pick(r, theme.names) : nameFor(r, kind),
       power: kind === 'unit' ? `${p}/${t}` : '',
       cost: land ? 0 : 1 + Math.floor(r() * 6),

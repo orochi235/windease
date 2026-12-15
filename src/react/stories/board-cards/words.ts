@@ -265,17 +265,17 @@ export const ABSURD_LINES = [
 
 export const AURA_LINES = [
   'Attached unit gets +2/+2 and a draft it cannot place.',
-  'Attached unit cannot be turned while the kettle is on.',
+  'The attached unit always forgets who put the kettle on.',
   'Attached unit gets +1/+3 and answers to a different name.',
-  'Attached unit taps for one of any type, badly.',
+  'The attached unit carries a cup with a cracked handle.',
   'Attached unit gains reach, which nobody asked it to.',
   'Attached unit is, for rules purposes, a chair.',
 ];
 
 export const ENCHANT_LINES = [
-  'Lands you control turn for one extra on a clear morning.',
+  'On a clear morning, the hills look near enough to touch.',
   'Whenever anything enters, somebody sighs.',
-  'Units cost one less if you have already read the manual.',
+  'The manual was printed without its last page.',
   'At the start of each turn, the hallway is longer.',
   'Nobody may mention the thing in the loft.',
 ];

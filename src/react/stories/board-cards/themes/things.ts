@@ -106,7 +106,7 @@ export const DAMP: Theme = {
     'Whenever this enters, all permanents get -0/-1 and feel it.',
     'Cannot be removed, only moved to another room.',
     'Each upkeep, put a water counter on this. It never leaves.',
-    'Costs one less if something is already wet.',
+    'The damp patch looks a little more like a map today.',
     'Its controller may not open a window.',
     'While this is on the table, nothing dries.',
   ],
@@ -167,7 +167,7 @@ export const DEPARTURES: Theme = {
     'Cannot be blocked. It has its coat on.',
     'Its controller says goodbye, then does not leave for twenty minutes.',
     'Exile this. It was going that way anyway.',
-    'Costs one less to play after eleven.',
+    'After eleven, the last bus still has its lights on.',
     'While this is on the table, nobody sits back down.',
   ],
 };
