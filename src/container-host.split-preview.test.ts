@@ -115,7 +115,7 @@ describe('ContainerHost split preview', () => {
       ]),
     );
 
-    h.setPreview({ ...splitOntoB, insertId: incoming });
+    h.setPreview({ ...splitOntoB, insertId: incoming, insertItem: { id: incoming } });
     expect(h.layout().placements.get(incoming)?.h).toBe(50);
     h.setPreview(null);
 

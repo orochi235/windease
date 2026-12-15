@@ -118,6 +118,9 @@ section below.
   that will disappear.
 - Workspace seams track visible overflow, and keyboard focus stays aligned
   with scrolled panes, nested frames, and open shadow roots.
+- Keyboard reveal retains focus until the revealed pane mounts. Focus cycling
+  skips unavailable panes, and resize press targets respect page bars,
+  reflected frames, and collapsed workspace bounds.
 - View geometry measures subpixel boxes and projects CSS-collapsed axes at
   zero extent.
 - Overflow-origin corrections apply immediately inside smooth scrollers.
@@ -276,6 +279,7 @@ section below.
 - `Machine.state` is read-only. See [Breaking changes](README.md#breaking-changes).
 - Gesture commits and history restore callbacks must finish synchronously.
   Undo and redo are unavailable while a history transaction is open.
+- History restore types reject callbacks that return promises.
 
 - `MoveOptions.arrivalPlacement` lets a move write destination placement before
   the destination strategy runs its arrival hook. Cell drops use it to publish

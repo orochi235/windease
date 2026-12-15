@@ -188,21 +188,34 @@ function measure(
     const bottom = Number.parseFloat(style?.paddingBottom ?? '') || 0;
     const sx = parent.offsetWidth > 0 ? frame.w / parent.offsetWidth : 1;
     const sy = parent.offsetHeight > 0 ? frame.h / parent.offsetHeight : 1;
-    const w = parent.clientWidth > 0 ? parent.clientWidth * sx : frame.w;
-    const h = parent.clientHeight > 0 ? parent.clientHeight * sy : frame.h;
+    const parentScale = elementScale(parent);
+    const reflectedX = parentScale.x * workspaceScale.x < 0;
+    const reflectedY = parentScale.y * workspaceScale.y < 0;
+    const insetX = parent.clientLeft * sx;
+    const insetY = parent.clientTop * sy;
+    const borderRight = Number.parseFloat(style?.borderRightWidth ?? '') || 0;
+    const borderBottom = Number.parseFloat(style?.borderBottomWidth ?? '') || 0;
+    const w =
+      parent.clientWidth > 0
+        ? parent.clientWidth * sx
+        : Math.max(0, frame.w - insetX - borderRight * sx);
+    const h =
+      parent.clientHeight > 0
+        ? parent.clientHeight * sy
+        : Math.max(0, frame.h - insetY - borderBottom * sy);
     const overflow = style?.overflow || 'visible';
     const padding = {
-      x: frame.x + parent.clientLeft * sx,
-      y: frame.y + parent.clientTop * sy,
+      x: frame.x + (reflectedX ? frame.w - insetX - w : insetX),
+      y: frame.y + (reflectedY ? frame.h - insetY - h : insetY),
       w,
       h,
     };
     const bounds = {
       content: {
-        x: padding.x + left * sx,
-        y: padding.y + top * sy,
-        w: w > 0 ? Math.max(0, w - (left + right) * sx) : Infinity,
-        h: h > 0 ? Math.max(0, h - (top + bottom) * sy) : Infinity,
+        x: padding.x + (reflectedX ? right : left) * sx,
+        y: padding.y + (reflectedY ? bottom : top) * sy,
+        w: Math.max(0, w - (left + right) * sx),
+        h: Math.max(0, h - (top + bottom) * sy),
       },
       padding,
       clipX: style?.display !== 'contents' && (style?.overflowX || overflow) !== 'visible',
@@ -226,11 +239,11 @@ function measure(
     for (let parent = directParent; parent; parent = parent.parentElement) {
       const bounds = contentOf(parent);
       const direct = parent === directParent;
-      const frame = direct ? bounds.content : bounds.padding;
       // A directly hosted root also uses the workspace's content box as its budget.
       const budget = direct && parent === wrapper;
-      const clipX = (bounds.clipX || budget) && frame.w !== Infinity;
-      const clipY = (bounds.clipY || budget) && frame.h !== Infinity;
+      const frame = budget ? bounds.content : bounds.padding;
+      const clipX = bounds.clipX || budget;
+      const clipY = bounds.clipY || budget;
       const x = clipX ? Math.min(frame.x + frame.w, Math.max(frame.x, rect.x)) : rect.x;
       const y = clipY ? Math.min(frame.y + frame.h, Math.max(frame.y, rect.y)) : rect.y;
       rect = {

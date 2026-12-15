@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.gesture-binding` (8 files, 1280 lines)
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.13. `skulkr scour report react.gesture-binding` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
+Stopped: D121 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.13. `skulkr scour report react.gesture-binding` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -19,24 +19,29 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   2 | codex  |       17 |   8 |       25 |  16 |   9 |       32.1 |    7.1 |    22.1% | $0.51 |    $0.03 |     2.5 |
 |   3 | codex  |       14 |   3 |       28 |  16 |   4 |       49.3 |   21.3 |    26.7% | $0.45 |    $0.04 |     2.4 |
 |   4 | codex  |       17 |   4 |       32 |  16 |   6 |       48.0 |   16.0 |    19.7% | $0.50 |    $0.05 |     2.3 |
-|   5 | codex  |       10 |   8 |       40 |  23 |   7 |       70.2 |   30.2 |    26.6% | $0.53 |    $0.06 |     2.8 |
-|   6 | codex  |       12 |   7 |       47 |  26 |  11 |       72.6 |   25.6 |    25.6% | $0.53 |    $0.06 |     2.5 |
-|   7 | codex  |       13 |  12 |       59 |  38 |  10 |      120.9 |   61.9 |    34.9% | $0.61 |    $0.06 |     3.0 |
-|   8 | codex  |        8 |   3 |       62 |  37 |  14 |      104.8 |   42.8 |    30.9% | $0.53 |    $0.06 |     2.4 |
-|   9 | codex  |        9 |   3 |       65 |  37 |  15 |      105.6 |   40.6 |    28.7% | $0.57 |    $0.07 |     2.7 |
-|  10 | codex  |       14 |   5 |       70 |  38 |  15 |      113.3 |   43.3 |    26.7% | $0.68 |    $0.07 |     3.6 |
-|  11 | codex  |        9 |   2 |       72 |  36 |  17 |      106.7 |   34.7 |    23.5% | $0.58 |    $0.08 |     2.8 |
-|  12 | codex  |       12 |   2 |       74 |  36 |  15 |      113.6 |   39.6 |    22.0% | $0.57 |    $0.09 |     3.2 |
-|  13 | codex  |       10 |   6 |       80 |  41 |  15 |      131.7 |   51.7 |    23.9% | $0.68 |    $0.09 |     4.7 |
-|  14 | codex  |       13 |   5 |       85 |  42 |  15 |      139.6 |   54.6 |    22.8% | $0.66 |    $0.09 |     3.2 |
-|  15 | codex  |        7 |   1 |       86 |  41 |  16 |      135.0 |   49.0 |    21.3% | $0.59 |    $0.10 |     3.0 |
-|  16 | codex  |       10 |   5 |       91 |  46 |  15 |      157.1 |   66.1 |    23.0% | $0.66 |    $0.10 |     4.2 |
-|  17 | codex  |        9 |   6 |       97 |  52 |  15 |      181.8 |   84.8 |    25.0% | $0.52 |    $0.10 |     2.8 |
-|  18 | codex  |        7 |   3 |      100 |  53 |  17 |      178.0 |   78.0 |    24.6% | $0.45 |    $0.10 |     2.5 |
-|  19 | codex  |       11 |   4 |      104 |  54 |  18 |      180.7 |   76.7 |    23.8% | $0.58 |    $0.10 |     3.3 |
-|  20 | codex  |       10 |   4 |      108 |  56 |  20 |      182.5 |   74.5 |    23.6% | $0.64 |    $0.10 |     3.5 |
-|  21 | codex  |        8 |   6 |      114 |  62 |  20 |      205.5 |   91.5 |    25.3% | $0.52 |    $0.10 |     3.1 |
-|  22 | codex  |       11 |   6 |      120 |  66 |  21 |      219.0 |   99.0 |    25.8% | $0.67 |    $0.10 |     4.0 |
+|   5 | codex  |       10 |   8 |       40 |  24 |   6 |       78.4 |   38.4 |    29.2% | $0.53 |    $0.06 |     2.8 |
+|   6 | codex  |       12 |   7 |       47 |  27 |  10 |       77.4 |   30.4 |    28.0% | $0.53 |    $0.06 |     2.5 |
+|   7 | codex  |       13 |  12 |       59 |  39 |  10 |      124.2 |   65.2 |    37.4% | $0.61 |    $0.06 |     3.0 |
+|   8 | codex  |        8 |   3 |       62 |  39 |  13 |      113.2 |   51.2 |    34.9% | $0.53 |    $0.06 |     2.4 |
+|   9 | codex  |        9 |   3 |       65 |  39 |  15 |      110.1 |   45.1 |    32.6% | $0.57 |    $0.07 |     2.7 |
+|  10 | codex  |       14 |   5 |       70 |  40 |  16 |      115.0 |   45.0 |    30.1% | $0.68 |    $0.07 |     3.6 |
+|  11 | codex  |        9 |   2 |       72 |  38 |  18 |      108.5 |   36.5 |    26.7% | $0.58 |    $0.08 |     2.8 |
+|  12 | codex  |       12 |   2 |       74 |  38 |  16 |      115.4 |   41.4 |    25.0% | $0.57 |    $0.09 |     3.2 |
+|  13 | codex  |       10 |   6 |       80 |  44 |  16 |      135.8 |   55.8 |    28.2% | $0.68 |    $0.09 |     4.7 |
+|  14 | codex  |       13 |   5 |       85 |  46 |  19 |      136.7 |   51.7 |    27.9% | $0.66 |    $0.09 |     3.2 |
+|  15 | codex  |        7 |   1 |       86 |  45 |  20 |      133.3 |   47.3 |    26.6% | $0.59 |    $0.10 |     3.0 |
+|  16 | codex  |       10 |   5 |       91 |  50 |  20 |      149.6 |   58.6 |    28.9% | $0.66 |    $0.10 |     4.2 |
+|  17 | codex  |        9 |   6 |       97 |  56 |  20 |      170.8 |   73.8 |    31.5% | $0.52 |    $0.10 |     2.8 |
+|  18 | codex  |        7 |   3 |      100 |  57 |  22 |      169.7 |   69.7 |    31.2% | $0.45 |    $0.10 |     2.5 |
+|  19 | codex  |       11 |   4 |      104 |  58 |  23 |      173.3 |   69.3 |    30.2% | $0.58 |    $0.10 |     3.3 |
+|  20 | codex  |       10 |   4 |      108 |  61 |  24 |      181.6 |   73.6 |    30.8% | $0.64 |    $0.10 |     3.5 |
+|  21 | codex  |        8 |   6 |      114 |  67 |  24 |      203.1 |   89.1 |    33.0% | $0.52 |    $0.10 |     3.1 |
+|  22 | codex  |       11 |   6 |      120 |  72 |  25 |      219.0 |   99.0 |    34.3% | $0.67 |    $0.10 |     4.0 |
+|  23 | codex  |       10 |  10 |      130 |  82 |  25 |      258.6 |  128.6 |    37.5% | $0.67 |    $0.10 |     3.6 |
+|  24 | codex  |        8 |   3 |      133 |  80 |  30 |      235.2 |  102.2 |    35.1% | $0.50 |    $0.10 |     2.6 |
+|  25 | codex  |       10 |   4 |      137 |  81 |  30 |      242.0 |  105.0 |    34.0% | $0.60 |    $0.10 |     2.9 |
+|  26 | codex  |        8 |   3 |      140 |  83 |  30 |      250.4 |  110.4 |    33.8% | $0.57 |    $0.10 |     3.3 |
+|  27 | codex  |        7 |   2 |      142 |  83 |  31 |      249.0 |  107.0 |    32.8% | $0.62 |    $0.11 |     3.3 |
 
 ## Estimates
 
@@ -45,7 +50,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        22 |      120 |       22.0 |   99.0 |    25.8% |       – |
+| codex       | Chao2     |         5 |       22 |       30.1 |    8.1 |    20.1% |       – |
+| all sources | Chao2     |        27 |      142 |       27.0 |  107.0 |    32.8% |       – |
 
 ## Defects
 
@@ -59,14 +65,14 @@ Each source's column counts the occasions that found the defect.
 | D4   | A stale reveal handle can throw after the pane has already been shown                                                         | src/react/RevealHandle.tsx:58 (RevealHandle)                          |     1 |     4 | medium   |
 | D5   | Escape ends reveal state but leaves its pointer captured                                                                      | src/react/RevealHandle.tsx:175 (RevealHandle)                         |     1 |     2 | low      |
 | D6   | Assistive technology cannot activate a reveal through the button's click action                                               | src/react/RevealHandle.tsx:199 (RevealHandle)                         |     1 |     1 | medium   |
-| D7   | A covered floating window's drag band intercepts the front window                                                             | src/react/affordance-hit.ts:74 (hitArea)                              |     1 |     5 | medium   |
+| D7   | A covered floating window's drag band intercepts the front window                                                             | src/react/affordance-hit.ts:74 (hitArea)                              |     1 |     3 | medium   |
 | D8   | Inline root positioning and size defeat workspace zoom                                                                        | src/react/Workspace.tsx:281 (WorkspaceRoot)                           |     1 |     3 | medium   |
 | D9   | Workspace seams can stay at their old position after a CSS-only move                                                          | src/react/Workspace.tsx:196 (Workspace)                               |     1 |     3 | medium   |
 | D10  | An explicit focus move from a child to its ancestor leaves the child focused in the DOM                                       | src/react/focus/domFocusAdapter.ts:28 (createDomFocusAdapter.present) |     1 |     2 | medium   |
 | D11  | Focus retry can pull the caret into a replacement store                                                                       | src/react/focus/FocusProvider.tsx:165 (FocusProvider)                 |     1 |     1 | medium   |
-| D12  | A committed focus move can be lost when its target mounts afterward                                                           | src/react/focus/FocusProvider.tsx:155 (FocusProvider)                 |     1 |     7 | medium   |
+| D12  | A committed focus move can be lost when its target mounts afterward                                                           | src/react/focus/FocusProvider.tsx:155 (FocusProvider)                 |     1 |     4 | medium   |
 | D13  | Flow geometry stays stale when a flow container scrolls                                                                       | src/react/focus/useFlowGeometry.ts:65 (useFlowGeometry)               |     1 |     4 | medium   |
-| D14  | Withheld workspace panes remain keyboard navigation destinations                                                              | src/react/Workspace.tsx:278 (WorkspaceRoot)                           |     1 |     5 | medium   |
+| D14  | Withheld workspace panes remain keyboard navigation destinations                                                              | src/react/Workspace.tsx:278 (WorkspaceRoot)                           |     1 |     2 | medium   |
 | D15  | A focus provider can choose its entry tab stop in another subtree                                                             | src/react/focus/FocusProvider.tsx:180 (FocusProvider)                 |     1 |     1 | medium   |
 | D16  | Hidden flow panes leave rects behind even after their nodes are removed                                                       | src/react/focus/useFlowGeometry.ts:37 (useFlowGeometry)               |     1 |     4 | medium   |
 | D17  | A nested flow container's view translation disappears from focus geometry                                                     | src/react/focus/useFlowGeometry.ts:35 (useFlowGeometry)               |     1 |     1 | medium   |
@@ -77,19 +83,19 @@ Each source's column counts the occasions that found the defect.
 | D22  | Clearing model focus leaves DOM focus on a pane whose keyboard navigation no longer works                                     | src/react/focus/domFocusAdapter.ts:25 (createDomFocusAdapter)         |     2 |     1 | medium   |
 | D23  | An imperative blur can be undone by an unrelated store change                                                                 | src/react/focus/FocusProvider.tsx:125 (FocusProvider)                 |     2 |     1 | medium   |
 | D24  | The DOM focus adapter rejects wrappers rendered into a same-origin iframe                                                     | src/react/focus/domFocusAdapter.ts:27 (createDomFocusAdapter)         |     2 |     2 | low      |
-| D25  | Workspace zoom can leave the only pane tab stop inside a hidden root                                                          | src/react/Workspace.tsx:286 (WorkspaceRoot)                           |     2 |     3 | medium   |
+| D25  | Workspace zoom can leave the only pane tab stop inside a hidden root                                                          | src/react/Workspace.tsx:286 (WorkspaceRoot)                           |     2 |     2 | medium   |
 | D26  | A nested workspace hides an ancestor's active resize signal                                                                   | src/react/Workspace.tsx:216 (Workspace)                               |     3 |     1 | low      |
 | D27  | Focus already set in the store is never presented to the DOM when the provider mounts                                         | src/react/focus/FocusProvider.tsx:143 (FocusProvider)                 |     3 |     1 | medium   |
 | D28  | Clicking an unfocusable nested node fails to focus its enclosing pane                                                         | src/react/focus/FocusProvider.tsx:85 (FocusProvider.onFocusIn)        |     3 |     1 | medium   |
-| D29  | FocusProvider acts on an F6 keydown that a child widget has already consumed                                                  | src/react/focus/FocusProvider.tsx:194 (onKeyDown)                     |     4 |     8 | medium   |
-| D30  | Keyboard focus navigation can move model focus outside the provider's subtree while DOM focus stays where it was              | src/react/focus/FocusProvider.tsx:232 (onKeyDown)                     |     4 |     2 | medium   |
+| D29  | FocusProvider acts on an F6 keydown that a child widget has already consumed                                                  | src/react/focus/FocusProvider.tsx:194 (onKeyDown)                     |     4 |     1 | medium   |
+| D30  | Keyboard focus navigation can move model focus outside the provider's subtree while DOM focus stays where it was              | src/react/focus/FocusProvider.tsx:232 (onKeyDown)                     |     4 |     1 | medium   |
 | D31  | A plain flow root reports its panes' rects as if the root sat at the document origin                                          | src/react/focus/useFlowGeometry.ts:33 (measure)                       |     4 |     1 | medium   |
 | D32  | Floating handles keep their creation order for stacking after windows are raised, so the order no longer matches the windows  | src/react/affordances.tsx:110 (AffordanceLayer)                       |     4 |     1 | medium   |
 | D33  | Workspace draws a live seam for a root that is not registered                                                                 | src/react/Workspace.tsx:199 (Workspace)                               |     5 |     1 | medium   |
 | D34  | Seam and reveal labels keep a pane's old name after it is renamed, because arrangementKey ignores names                       | src/react/Workspace.tsx:131 (arrangementKey)                          |     5 |     2 | low      |
 | D35  | When the reveal handle is portaled into an iframe, its gesture listens for release and Escape on the wrong window             | src/react/RevealHandle.tsx:155 (onPointerDown)                        |     5 |     2 | medium   |
 | D36  | A flow pane that becomes visible can stay out of resize observation, so its geometry goes stale                               | src/react/focus/useFlowGeometry.ts:76 (useFlowGeometry)               |     5 |     1 | medium   |
-| D37  | A navigation override can move model focus into a root that zoom has withheld                                                 | src/react/focus/FocusProvider.tsx:285 (FocusProvider)                 |     5 |     3 | medium   |
+| D37  | A navigation override can move model focus into a root that zoom has withheld                                                 | src/react/focus/FocusProvider.tsx:285 (FocusProvider)                 |     5 |     2 | medium   |
 | D38  | Turning on desktop resize adds handles that can cover existing title-bar controls                                             | src/react/affordances.tsx:113 (AffordanceLayer)                       |     5 |     1 | medium   |
 | D39  | The final reveal movement is checked against the threshold captured at pointerdown, not the current one                       | src/react/RevealHandle.tsx:159 (onPointerDown)                        |     5 |     1 | low      |
 | D40  | Disarming one seam clears the armed-pane marker that belongs to another seam                                                  | src/react/affordances.tsx:165 (AffordanceLayer)                       |     5 |     2 | low      |
@@ -98,17 +104,17 @@ Each source's column counts the occasions that found the defect.
 | D43  | Click-to-raise acts on a stale mode when the parent config changes during the click                                           | src/react/affordance-hit.ts:98 (clickRaiseHandler)                    |     6 |     1 | low      |
 | D44  | Padded grid seams can intercept presses on a frozen column                                                                    | src/react/affordances.tsx:129 (AffordanceLayer)                       |     6 |     1 | medium   |
 | D45  | React autofocus can leave DOM focus and model focus on different panes                                                        | src/react/focus/FocusProvider.tsx:81 (FocusProvider)                  |     6 |     1 | medium   |
-| D46  | Presenting focus when DOM focus is inside a shadow root steals it from the selected pane's input                              | src/react/focus/domFocusAdapter.ts:37 (createDomFocusAdapter)         |     6 |     2 | medium   |
-| D47  | Moving a flow root without resizing it leaves navigation coordinates stale                                                    | src/react/focus/useFlowGeometry.ts:73 (useFlowGeometry)               |     6 |     6 | medium   |
+| D46  | Presenting focus when DOM focus is inside a shadow root steals it from the selected pane's input                              | src/react/focus/domFocusAdapter.ts:37 (createDomFocusAdapter)         |     6 |     1 | medium   |
+| D47  | Moving a flow root without resizing it leaves navigation coordinates stale                                                    | src/react/focus/useFlowGeometry.ts:73 (useFlowGeometry)               |     6 |     1 | medium   |
 | D48  | Workspace keeps a seam drawn after one of its endpoints becomes a member, because arrangementKey ignores membership           | src/react/Workspace.tsx:131 (arrangementKey)                          |     7 |     4 | medium   |
-| D49  | Switching off custom affordances can leave a pane marked for burial                                                           | src/react/affordances.tsx:154 (AffordanceLayer)                       |     7 |     3 | medium   |
+| D49  | Switching off custom affordances can leave a pane marked for burial                                                           | src/react/affordances.tsx:154 (AffordanceLayer)                       |     7 |     2 | medium   |
 | D50  | A clipped seam still passes the full hit padding to its custom renderer                                                       | src/react/affordances.tsx:205 (AffordanceLayer)                       |     7 |     1 | low      |
-| D51  | A reveal can commit after the host has locked its seam                                                                        | src/react/RevealHandle.tsx:55 (RevealHandle)                          |     7 |     6 | medium   |
+| D51  | A reveal can commit after the host has locked its seam                                                                        | src/react/RevealHandle.tsx:55 (RevealHandle)                          |     7 |     3 | medium   |
 | D52  | In focus-only mode, pressing a handle raises its window without changing focus                                                | src/react/affordance-hit.ts:29 (raiseOnPress)                         |     7 |     1 | medium   |
 | D53  | A zoomed workspace root keeps its layout margins                                                                              | src/react/Workspace.tsx:314 (WorkspaceRoot)                           |     7 |     3 | low      |
 | D54  | Keyboard rearrangement can move a pane into a withheld workspace root                                                         | src/react/focus/FocusProvider.tsx:284 (FocusProvider)                 |     7 |     3 | medium   |
 | D55  | DOM focus restoration can take focus away from an input inside a nonfocusable nested container                                | src/react/focus/domFocusAdapter.ts:57 (createDomFocusAdapter)         |     7 |     5 | medium   |
-| D56  | Flow geometry leaves out the offset added by a positioned pane's chrome                                                       | src/react/focus/useFlowGeometry.ts:45 (useFlowGeometry)               |     7 |     7 | medium   |
+| D56  | Flow geometry leaves out the offset added by a positioned pane's chrome                                                       | src/react/focus/useFlowGeometry.ts:45 (useFlowGeometry)               |     7 |     3 | medium   |
 | D57  | After a fit frame is toggled, flow geometry keeps observing a detached box                                                    | src/react/focus/useFlowGeometry.ts:91 (useFlowGeometry)               |     7 |     2 | medium   |
 | D58  | Scrolling an inner workspace scroller moves roots away from their seams                                                       | src/react/Workspace.tsx:227 (Workspace)                               |     7 |     2 | medium   |
 | D59  | Replacing the store can leave DOM focus on the previous store's selected pane                                                 | src/react/focus/FocusProvider.tsx:178 (FocusProvider)                 |     7 |     1 | medium   |
@@ -117,9 +123,9 @@ Each source's column counts the occasions that found the defect.
 | D62  | F6 does nothing when pressed from a seam before any pane has taken focus                                                      | src/react/focus/FocusProvider.tsx:257 (FocusProvider)                 |     8 |     4 | medium   |
 | D63  | A left-opening reveal handle can cover the entire neighboring reveal handle                                                   | src/react/RevealHandle.tsx:220 (RevealHandle)                         |     9 |     3 | medium   |
 | D64  | The first keyboard resize on a seam can pull DOM focus off the seam                                                           | src/react/focus/FocusProvider.tsx:191 (FocusProvider)                 |     9 |     3 | medium   |
-| D65  | Returning to a pane before the pending focus publishes sends the caret back to the pane just left                             | src/react/focus/FocusProvider.tsx:96 (FocusProvider)                  |     9 |     3 | medium   |
-| D66  | Zooming collapses a workspace whose height comes from its roots.                                                              | src/react/Workspace.tsx:313 (WorkspaceRoot)                           |    10 |     3 | medium   |
-| D67  | Pressing a separator in a tiled strip raises its pane, which reorders the panes and can remove the separator.                 | src/react/affordance-hit.ts:22 (raiseOnPress)                         |    10 |    10 | medium   |
+| D65  | Returning to a pane before the pending focus publishes sends the caret back to the pane just left                             | src/react/focus/FocusProvider.tsx:96 (FocusProvider)                  |     9 |     2 | medium   |
+| D66  | Zooming collapses a workspace whose height comes from its roots.                                                              | src/react/Workspace.tsx:313 (WorkspaceRoot)                           |    10 |     2 | medium   |
+| D67  | Pressing a separator in a tiled strip raises its pane, which reorders the panes and can remove the separator.                 | src/react/affordance-hit.ts:22 (raiseOnPress)                         |    10 |     1 | medium   |
 | D68  | A pane resized to zero keeps the only pane tab stop, so keyboard users cannot reach any pane.                                 | src/react/focus/FocusProvider.tsx:235 (FocusProvider)                 |    10 |     2 | medium   |
 | D69  | Flow geometry is not remeasured when a child changes position in its own React commit, so navigation coordinates go stale.    | src/react/focus/useFlowGeometry.ts:86 (useFlowGeometry)               |    10 |     1 | low      |
 | D70  | A standalone click affordance ignores the label passed to it.                                                                 | src/react/affordances.tsx:50 (affordanceLabel)                        |    10 |     1 | medium   |
@@ -130,8 +136,8 @@ Each source's column counts the occasions that found the defect.
 | D75  | Zooming a workspace that has padding or borders makes the workspace taller                                                    | src/react/Workspace.tsx:230 (Workspace)                               |    13 |     3 | medium   |
 | D76  | A pending React transition can move a seam that was already committed to a different target                                   | src/react/Workspace.tsx:219 (Workspace)                               |    13 |     1 | medium   |
 | D77  | Pressing Shift+Arrow from a nonfocusable node wrapper can rearrange an unrelated pane                                         | src/react/focus/FocusProvider.tsx:285 (FocusProvider)                 |    13 |     2 | medium   |
-| D78  | A resize handle in the desktop icon layer can catch clicks meant for a window above it                                        | src/react/affordance-hit.ts:97 (hitArea)                              |    13 |     3 | medium   |
-| D79  | An unrelated store change can pull DOM focus away from the workspace toolbar                                                  | src/react/focus/FocusProvider.tsx:194 (FocusProvider)                 |    13 |     2 | medium   |
+| D78  | A resize handle in the desktop icon layer can catch clicks meant for a window above it                                        | src/react/affordance-hit.ts:97 (hitArea)                              |    13 |     2 | medium   |
+| D79  | An unrelated store change can pull DOM focus away from the workspace toolbar                                                  | src/react/focus/FocusProvider.tsx:194 (FocusProvider)                 |    13 |     1 | medium   |
 | D80  | When only one pane can be navigated to, F6 leaves focus inside that pane's editor                                             | src/react/focus/FocusProvider.tsx:333 (FocusProvider)                 |    13 |     1 | low      |
 | D81  | Zoom drops the workspace's height floor when the host sets an intrinsic CSS minimum height                                    | src/react/Workspace.tsx:280 (Workspace)                               |    14 |     2 | medium   |
 | D82  | A reveal release that arrives after the pane has moved shows the pane in its new parent                                       | src/react/RevealHandle.tsx:65 (RevealHandle)                          |    14 |     1 | medium   |
@@ -173,3 +179,25 @@ Each source's column counts the occasions that found the defect.
 | D118 | A workspace seam stays interactive over a root that has been clipped out of view                                              | src/react/Workspace.tsx:198 (measure)                                 |    22 |     1 | medium   |
 | D119 | Arrow keys pressed in a shadow-hosted editor trigger focus navigation away from the editor                                    | src/react/focus/FocusProvider.tsx:282 (onKeyDown)                     |    22 |     1 | medium   |
 | D120 | An active workspace resize gesture can switch to a different root or axis mid-drag                                            | src/react/affordances.tsx:311 (AffordanceLayer)                       |    22 |     1 | medium   |
+| D121 | Removing a custom affordance mid-gesture leaves the workspace stuck in resize/dragging mode                                   | src/react/affordances.tsx:178 (AffordanceLayer)                       |    23 |     5 | medium   |
+| D122 | Nested renderer focus can enter a pane inside a shadow root but focus restoration cannot reach it there                       | src/react/focus/domFocusAdapter.ts:14 (focusWrapper)                  |    23 |     5 | medium   |
+| D123 | Under workspace zoom, F6 cycling stops on a candidate in a withheld root                                                      | src/react/focus/FocusProvider.tsx:351 (FocusProvider)                 |    23 |     1 | medium   |
+| D124 | Clicking a pane during its hide dwell puts model focus back on the hidden node                                                | src/react/focus/FocusProvider.tsx:97 (focusFrom)                      |    23 |     1 | medium   |
+| D125 | Keyboard reveal loses the caret when the revealed layout needs its viewport before it can be focused                          | src/react/RevealHandle.tsx:86 (revealWithKeyboard)                    |    23 |     1 | medium   |
+| D126 | A flow preset inside a placed slot publishes its descendants' rects at the wrong origin                                       | src/react/focus/useFlowGeometry.ts:51 (measure)                       |    23 |     3 | medium   |
+| D127 | Workspace zoom measures against a positioned frame, so a root inside it does not get the documented full-workspace bounds     | src/react/Workspace.tsx:115 (measureZoomFrame)                        |    23 |     4 | medium   |
+| D128 | A reflected (RTL/mirrored) workspace frame clips its roots against the wrong padding edge                                     | src/react/Workspace.tsx:189 (contentOf)                               |    23 |     2 | low      |
+| D129 | Pressing a wrapped strip gutter raises the pane, which reorders the panes before the drag starts                              | src/react/affordance-hit.ts:31 (raiseOnPress)                         |    23 |     1 | medium   |
+| D130 | Resize hit padding extends over the adjacent page bar and intercepts its clicks                                               | src/react/affordances.tsx:367 (ClickAffordance)                       |    23 |     3 | medium   |
+| D131 | Keyboard reveal can move focus to a child that the reopened layout does not render                                            | src/react/RevealHandle.tsx:38 (focusRevealed)                         |    24 |     2 | medium   |
+| D132 | Desktop corner hit padding reaches farther inward than the adjacent edge padding                                              | src/react/affordance-hit.ts:76 (hitArea)                              |    24 |     2 | low      |
+| D133 | Clicking outside after a focused wrapper disappears can leave caret restoration armed                                         | src/react/focus/FocusProvider.tsx:127 (FocusProvider)                 |    24 |     1 | low      |
+| D134 | A focused collapsed pane keeps the only pane tab stop, so keyboard users cannot reach any pane                                | src/react/focus/FocusProvider.tsx:263 (recompute)                     |    25 |     2 | medium   |
+| D135 | F6 can move focus to a pane that has no wrapper in this provider                                                              | src/react/focus/FocusProvider.tsx:353 (onKeyDown)                     |    25 |     1 | medium   |
+| D136 | A zoomed root keeps transforms that its CSS class supplies                                                                    | src/react/Workspace.tsx:561 (WorkspaceRoot)                           |    25 |     2 | medium   |
+| D137 | A nested store can overwrite another store's focus geometry                                                                   | src/react/focus/useGeometrySource.ts:98 (GeometryProvider)            |    25 |     1 | medium   |
+| D138 | Pressing a grid span handle raises the cell, which reorders it before the resize starts                                       | src/react/affordance-hit.ts:33 (raiseOnPress)                         |    26 |     2 | medium   |
+| D139 | Workspace measurement clips roots at a nested overflow frame's content edge rather than the edge where it actually clips      | src/react/Workspace.tsx:231 (measure)                                 |    26 |     1 | medium   |
+| D140 | When a remount changes only the DOM, the selected pane loses DOM focus and the caret is not restored                          | src/react/focus/FocusProvider.tsx:277 (FocusProvider)                 |    26 |     1 | medium   |
+| D141 | A collapsed overflow frame clips a root out of view, but measurement still leaves its workspace seam interactive              | src/react/Workspace.tsx:204 (measure)                                 |    27 |     1 | medium   |
+| D142 | Scrolling a clipped workspace pane changes its measured extent, so a small resize drag is applied as a large shrink           | src/react/Workspace.tsx:238 (measure)                                 |    27 |     1 | medium   |

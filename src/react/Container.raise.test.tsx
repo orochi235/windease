@@ -1,6 +1,14 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { asNodeId, createNode, desktopStrategy, Store } from '../index.js';
+import {
+  asNodeId,
+  createNode,
+  desktopStrategy,
+  gridStrategy,
+  pageStrategy,
+  Store,
+  stripStrategy,
+} from '../index.js';
 import { type ChromeMap, Container } from './index.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -47,6 +55,49 @@ function renderDesktop(config: Record<string, unknown>, chrome: ChromeMap = CHRO
 }
 
 describe("Container with config raise: 'click'", () => {
+  it.each(['page', 'grid'] as const)('keeps child order on a %s gutter press', (id) => {
+    const store = new Store();
+    store.registerNode(
+      createNode({
+        id: ZONE,
+        container: {
+          strategyId: id,
+          config:
+            id === 'page'
+              ? { raise: 'click', bar: 0, inner: { axis: 'x', fill: true, resizable: true } }
+              : { raise: 'click', cols: 4, rows: 2, fill: false, resizable: true },
+        },
+      }),
+    );
+    for (const key of ['a', 'b', 'c']) {
+      const child = asNodeId(key);
+      store.registerNode(createNode({ id: child, parentId: ZONE }));
+      store.showNode(child);
+    }
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider
+          strategies={{
+            page: pageStrategy(stripStrategy) as never,
+            grid: gridStrategy as never,
+          }}
+        >
+          <Container
+            parentId={ZONE}
+            viewport={{ w: 400, h: 200 }}
+            chrome={() => null}
+            affordances
+          />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const seam = container.querySelector<HTMLElement>(
+      `[data-affordance-hit="resize-${id === 'page' ? 'x' : 'y'}-a"]`,
+    );
+    expect(seam).not.toBeNull();
+    fireEvent.pointerDown(seam!, { pointerId: 1 });
+    expect(store.getContainerView(ZONE)?.childOrder).toEqual(['a', 'b', 'c']);
+  });
   it('allows a chrome click to remove the pane before its wrapper raises', async () => {
     const { store, clickOn } = renderDesktop(
       { raise: 'click' },

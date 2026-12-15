@@ -63,6 +63,15 @@ interface FloatHost {
 
 const floatHosts = new WeakMap<Store, Map<NodeId, Set<FloatHost>>>();
 
+/** @internal A mounted source host may already know an incoming pane's size. */
+export function naturalSizeFromHosts(store: Store, parentId: NodeId, id: NodeId): Size | undefined {
+  const hosts = floatHosts.get(store)?.get(parentId);
+  for (const host of [...(hosts ?? [])].reverse()) {
+    const size = host.natural().get(id);
+    if (size) return size;
+  }
+}
+
 /** Make the live strategy and measurements available to a Store wrap. */
 export function registerFloatHost(store: Store, parentId: NodeId, host: FloatHost): () => void {
   let parents = floatHosts.get(store);

@@ -70,7 +70,8 @@ export class Machine<S extends string, E extends string = string> {
     if (next === undefined) return false;
     const prev = this.state;
     this.#state = next;
-    this.pending.push({ next, prev, event, subscribers: [...this.subs] });
+    const transition = { next, prev, event, subscribers: [...this.subs] };
+    this.pending.push(transition);
     const outermost = !this.delivering;
     this.delivering = true;
     try {
@@ -84,6 +85,10 @@ export class Machine<S extends string, E extends string = string> {
         }
       }
       if (this.def.onEnter && Object.hasOwn(this.def.onEnter, next)) {
+        if (this.pending.at(-1) !== transition) {
+          trace('store', `machine skipped stale entry callback after ${prev} → ${next}`);
+          return true;
+        }
         try {
           catchRejection(this.def.onEnter[next]?.(this), (error) =>
             trace('store', `machine entry callback rejected after ${prev} → ${next}`, error),

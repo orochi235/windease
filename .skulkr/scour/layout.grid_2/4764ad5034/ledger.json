@@ -108,19 +108,11 @@
    "cause": "explicit reservation bypasses capacity priority",
    "confidence": "sure",
    "sightings": [
-    1,
-    2,
-    3,
-    4,
-    5
+    1
    ],
    "sources": {
     "codex": [
-     1,
-     2,
-     3,
-     4,
-     5
+     1
     ]
    },
    "carried": {
@@ -133,7 +125,13 @@
      6
     ]
    },
-   "firstOccasion": 1
+   "firstOccasion": 1,
+   "late": [
+    2,
+    3,
+    4,
+    5
+   ]
   },
   {
    "id": "D3",
@@ -415,13 +413,11 @@
    "cause": "groups three keys under pairwise exclusivity",
    "confidence": "sure",
    "sightings": [
-    2,
-    5
+    2
    ],
    "sources": {
     "codex": [
-     2,
-     5
+     2
     ]
    },
    "carried": {
@@ -432,7 +428,10 @@
      3
     ]
    },
-   "firstOccasion": 2
+   "firstOccasion": 2,
+   "late": [
+    5
+   ]
   },
   {
    "id": "D15",
@@ -1505,13 +1504,20 @@
   "lines": 1386
  },
  "lines": 1200,
- "reviewAt": "238b4076859d8072f30dfce9e5fc7a95df0431d4",
+ "reviewAt": "90031be13f822965ef624037b1d6115fbb6f8970",
  "fixMoves": [
   {
    "run": 59,
    "after": 0,
    "from": "4764ad5034fe92edbd891a6723ac1e042cec4724",
    "to": "607fd5aebf3909ddb180d760ed87860cb56b6a05",
+   "changed": true
+  },
+  {
+   "run": 183,
+   "after": 5,
+   "from": "238b4076859d8072f30dfce9e5fc7a95df0431d4",
+   "to": "90031be13f822965ef624037b1d6115fbb6f8970",
    "changed": true
   }
  ],

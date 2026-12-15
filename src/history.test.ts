@@ -50,10 +50,12 @@ describe('HistoryController', () => {
     const history = new HistoryController<number>();
     history.push(1);
     history.push(2);
+    // @ts-expect-error Restore must finish synchronously, including callers with an async function.
     expect(() => history.undo(async () => {})).toThrow(/synchronous callback/);
     expect(history.current()).toBe(2);
-    expect(history.undo()).toBe(1);
-    expect(() => history.redo(async () => {})).toThrow(/synchronous callback/);
+    expect(history.undo(() => {})).toBe(1);
+    // @ts-expect-error A synchronous function returning a promise is also unsupported.
+    expect(() => history.redo(() => Promise.resolve())).toThrow(/synchronous callback/);
     expect(history.current()).toBe(1);
     expect(history.redo()).toBe(2);
   });
@@ -137,6 +139,43 @@ describe('HistoryController', () => {
     history.endTransaction({ value: 1 });
     expect(history.canUndo()).toBe(false);
     expect(history.redo()).toEqual({ value: 2 });
+  });
+
+  it('preserves redo when a deferred subscriber pushes the restored snapshot', async () => {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const pane = asNodeId('pane');
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ id: pane, parentId: parent, placement: { x: 10 } }));
+    store.flushNow();
+
+    const history = new HistoryController<SerializedStore>({
+      equals: (current, next) => JSON.stringify(current) === JSON.stringify(next),
+    });
+    history.push(serialize(store));
+    const published: unknown[] = [];
+    const stop = store.subscribe(() => {
+      published.push(store.getPlacement(pane).x);
+      history.push(serialize(store));
+    });
+    try {
+      store.patchPlacement(pane, { x: 30 });
+      await Promise.resolve();
+      const restore = (snapshot: SerializedStore) => {
+        const x = snapshot.nodes.find((node) => node.id === pane)?.membership?.placement.x;
+        store.patchPlacement(pane, { x });
+      };
+      history.undo(restore);
+      await Promise.resolve();
+      expect(published).toEqual([30, 10]);
+      expect(history.canRedo()).toBe(true);
+      history.redo(restore);
+      await Promise.resolve();
+      expect(published).toEqual([30, 10, 30]);
+      expect(history.canRedo()).toBe(false);
+    } finally {
+      stop();
+    }
   });
 
   it('does not record subscriptions or transactions triggered by a store restore', () => {

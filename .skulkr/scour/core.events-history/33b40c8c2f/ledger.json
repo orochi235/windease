@@ -322,6 +322,61 @@
    "at": "2026-12-15T04:50:16.214Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.6688435,
+   "minutes": 3.747133333333333,
+   "at": "2026-12-15T10:59:47.642Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.6861357,
+   "minutes": 3.7472000000000003,
+   "at": "2026-12-15T11:03:42.614Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.6451507,
+   "minutes": 3.473116666666667,
+   "at": "2026-12-15T11:07:19.561Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.7722540999999999,
+   "minutes": 4.482866666666666,
+   "at": "2026-12-15T11:11:49.030Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.5356389,
+   "minutes": 2.8421833333333333,
+   "at": "2026-12-15T11:14:40.644Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -341,17 +396,16 @@
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
-    1,
-    9
+    1
    ],
    "sources": {
     "claude": [
      1
-    ],
-    "codex": [
-     9
     ]
-   }
+   },
+   "late": [
+    9
+   ]
   },
   {
    "id": "D2",
@@ -481,19 +535,20 @@
    "firstOccasion": 2,
    "sightings": [
     2,
-    3,
-    11
+    3
    ],
    "sources": {
     "codex": [
      2,
-     3,
-     11
+     3
     ]
    },
    "fix": [
     "src/gesture.ts",
     "src/layout/seam-bury.ts"
+   ],
+   "late": [
+    11
    ]
   },
   {
@@ -559,7 +614,12 @@
     25,
     26,
     27,
-    28
+    28,
+    29,
+    30,
+    31,
+    32,
+    33
    ],
    "sources": {
     "codex": [
@@ -587,7 +647,12 @@
      25,
      26,
      27,
-     28
+     28,
+     29,
+     30,
+     31,
+     32,
+     33
     ]
    },
    "fix": [
@@ -632,21 +697,22 @@
    "sightings": [
     2,
     4,
-    5,
-    6
+    5
    ],
    "sources": {
     "codex": [
      2,
      4,
-     5,
-     6
+     5
     ]
    },
    "fix": [
     "src/history.ts",
     "src/guide/09-05-undo.stories.mdx",
     "docs/concepts.md"
+   ],
+   "late": [
+    6
    ]
   },
   {
@@ -883,18 +949,21 @@
    "scenario": "A drag starts, its source element loses capture during a rerender, and the user releases over a widget that stops pointerup propagation. Both DragController's safety net and pointerDrag's window watcher use the default bubble phase. Neither sees the release, leaving the drag active and blocking a new one. The fallback should see the watched pointer's release before the widget handles it.",
    "fix": [
     "src/dnd/DragController.ts",
-    "src/react/dnd/pointerDrag.ts"
+    "src/react/dnd/pointerDrag.ts",
+    "src/gesture-dom.ts"
    ],
    "size": "function",
    "cause": "release watchers depend on bubbling",
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5
+    5,
+    32
    ],
    "sources": {
     "codex": [
-     5
+     5,
+     32
     ]
    }
   },
@@ -1121,22 +1190,22 @@
    "firstOccasion": 6,
    "sightings": [
     6,
-    7,
-    10,
-    11
+    7
    ],
    "sources": {
     "codex": [
      6,
-     7,
-     10,
-     11
+     7
     ]
    },
    "fix": [
     "src/layout-node-adapter.ts",
     "src/dnd/structuralDrop.ts",
     "src/react/dnd/useDropPreview.ts"
+   ],
+   "late": [
+    10,
+    11
    ]
   },
   {
@@ -1155,15 +1224,16 @@
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6,
-    25
+    6
    ],
    "sources": {
     "codex": [
-     6,
-     25
+     6
     ]
-   }
+   },
+   "late": [
+    25
+   ]
   },
   {
    "id": "D33",
@@ -1313,8 +1383,7 @@
     9,
     10,
     11,
-    12,
-    27
+    12
    ],
    "sources": {
     "codex": [
@@ -1322,12 +1391,14 @@
      9,
      10,
      11,
-     12,
-     27
+     12
     ]
    },
    "fix": [
     "src/gesture.ts"
+   ],
+   "late": [
+    27
    ]
   },
   {
@@ -1426,15 +1497,16 @@
    "confidence": "sure",
    "firstOccasion": 8,
    "sightings": [
-    8,
-    22
+    8
    ],
    "sources": {
     "codex": [
-     8,
-     22
+     8
     ]
-   }
+   },
+   "late": [
+    22
+   ]
   },
   {
    "id": "D45",
@@ -1494,15 +1566,16 @@
    "confidence": "sure",
    "firstOccasion": 8,
    "sightings": [
-    8,
-    15
+    8
    ],
    "sources": {
     "codex": [
-     8,
-     15
+     8
     ]
-   }
+   },
+   "late": [
+    15
+   ]
   },
   {
    "id": "D48",
@@ -1751,7 +1824,14 @@
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11,
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   },
+   "late": [
     14,
     15,
     16,
@@ -1763,23 +1843,7 @@
     26,
     27,
     28
-   ],
-   "sources": {
-    "codex": [
-     11,
-     14,
-     15,
-     16,
-     18,
-     19,
-     20,
-     23,
-     24,
-     26,
-     27,
-     28
-    ]
-   }
+   ]
   },
   {
    "id": "D59",
@@ -2199,7 +2263,12 @@
     24,
     26,
     27,
-    28
+    28,
+    29,
+    30,
+    31,
+    32,
+    33
    ],
    "sources": {
     "codex": [
@@ -2210,13 +2279,20 @@
      24,
      26,
      27,
-     28
+     28,
+     29,
+     30,
+     31,
+     32,
+     33
     ]
    },
    "fix": [
     "src/gesture.ts",
     "src/react/useGesture.ts",
-    "src/store/core.ts"
+    "src/store/core.ts",
+    "src/errors.ts",
+    "src/history.test.ts"
    ]
   },
   {
@@ -2315,17 +2391,17 @@
    "confidence": "sure",
    "firstOccasion": 18,
    "sightings": [
-    18,
-    22,
-    23
+    18
    ],
    "sources": {
     "codex": [
-     18,
-     22,
-     23
+     18
     ]
-   }
+   },
+   "late": [
+    22,
+    23
+   ]
   },
   {
    "id": "D82",
@@ -2363,21 +2439,19 @@
    "confidence": "sure",
    "firstOccasion": 18,
    "sightings": [
-    18,
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   },
+   "late": [
     19,
     23,
     25,
     26
-   ],
-   "sources": {
-    "codex": [
-     18,
-     19,
-     23,
-     25,
-     26
-    ]
-   }
+   ]
   },
   {
    "id": "D84",
@@ -2422,17 +2496,18 @@
    "sightings": [
     19,
     20,
-    21,
-    26
+    21
    ],
    "sources": {
     "codex": [
      19,
      20,
-     21,
-     26
+     21
     ]
-   }
+   },
+   "late": [
+    26
+   ]
   },
   {
    "id": "D86",
@@ -2616,13 +2691,18 @@
    "confidence": "sure",
    "firstOccasion": 23,
    "sightings": [
-    23
+    23,
+    32
    ],
    "sources": {
     "codex": [
-     23
+     23,
+     32
     ]
-   }
+   },
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ]
   },
   {
    "id": "D95",
@@ -2635,19 +2715,20 @@
    "confidence": "sure",
    "firstOccasion": 23,
    "sightings": [
-    23,
-    26
+    23
    ],
    "sources": {
     "codex": [
-     23,
-     26
+     23
     ]
    },
    "fix": [
     "src/layout-node-adapter.ts",
     "src/layout/preview-items.ts",
     "src/layout/grid/strategy.ts"
+   ],
+   "late": [
+    26
    ]
   },
   {
@@ -2926,13 +3007,388 @@
      28
     ]
    }
+  },
+  {
+   "id": "D109",
+   "claim": "TypedEmitter.emit accepts a payload belonging to a different member of a union event name",
+   "where": "src/events.ts:29 (TypedEmitter.emit)",
+   "severity": "low",
+   "scenario": "With a map of `{ saved: { id: string }; failed: { error: Error } }`, select the event using a conditional and call `emit(ok ? 'saved' : 'failed', { id })`. The call typechecks. On failure the listener receives a payload without its required Error and can throw when reading its message. The signature should require the event and payload to match even when the caller chooses the event at runtime.",
+   "fix": [
+    "src/store/events.ts"
+   ],
+   "size": "design",
+   "cause": "generic key and indexed payload lose their correlation when the key is a union",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "An async history restore can still change the document after undo or redo has already failed",
+   "where": "src/history.ts:59 (HistoryController.undo and redo)",
+   "severity": "medium",
+   "scenario": "A host supplies `async (snap) => { await loadAssets(snap); deserialize(store, snap); }` to undo. The callback type accepts it and the repository's history tests use async callbacks directly. The runtime guard throws and resets the cursor, but hydration continues when assets load. The live document then shows the previous step while history still points to the newer step, and hydration events can record the restore as a new edit.",
+   "fix": [
+    "src/history.test.ts",
+    "src/store/core.ts",
+    "src/errors.ts",
+    "src/history.ts"
+   ],
+   "size": "design",
+   "cause": "a void restore accepts async functions and the return-value check cannot stop a started callback",
+   "confidence": "sure",
+   "recurs": "D58",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30,
+    31,
+    32,
+    33
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30,
+     31,
+     32,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "A reentrant store event can run a machine state's entry hook after that state has already been exited",
+   "where": "src/fsm.ts:77 (Machine.send)",
+   "severity": "medium",
+   "scenario": "Register a node whose lifecycle machine starts polling in `onEnter.visible` and stops in `onEnter.hidden`. A host's `node.transitioned` listener immediately hides the node when the panel it belongs to is inactive. The store's lifecycle observer emits that event before the visible entry hook. The nested hide runs the hidden hook, then the outer show starts polling on the already-hidden node.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/store/focus/focus.ts",
+    "src/fsm.ts"
+   ],
+   "size": "design",
+   "cause": "observer-triggered transitions run their entry hooks before the outer transition's entry hook",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30,
+    32
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "A split preview reserves half a pane for a source node that has disappeared",
+   "where": "src/layout-node-adapter.ts:363 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A host previews a split with a live source ID and no explicit `insertItem`, then the source is unregistered while that preview is still installed. The insertion branch checks for a missing or destroyed source, but the split branch only checks the onto pane. The child projection omits the source and `splitPreviewPlacements` substitutes a bare item for it, shrinking the onto pane and returning `isPreview: true` even though the split cannot commit.",
+   "size": "line",
+   "cause": "missing source validation on the split branch",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    32,
+    33
+   ],
+   "sources": {
+    "codex": [
+     29,
+     32,
+     33
+    ]
+   },
+   "fix": [
+    "src/layout-node-adapter.ts"
+   ]
+  },
+  {
+   "id": "D113",
+   "claim": "A grid cell release changes the preview geometry without being marked as a preview",
+   "where": "src/layout-node-adapter.ts:440 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "Use a grid-based custom strategy with `layout` and no `getDropPreview` or explicit `isPreview`. Drag a child with an assigned cell to an insertion seam that keeps its current child-order index. The insertion path removes the cell, matching the drop's `clearCell: true`, and the child flows to a different cell. Since the ID sequence is unchanged, the adapter skips the baseline geometry comparison. ContainerHost reports that the changed layout is ordinary and the renderer omits preview state.",
+   "size": "function",
+   "cause": "inferred preview detection only compares geometry after a child-order change",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "When the source group prunes, the preview puts a pinned arrival at the pin index from its old parent",
+   "where": "src/layout-node-adapter.ts:396 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A strip displays an auto-pruning group G followed by panes A and B. G's only child S is pinned at 0 inside G. Drag S to the end of the strip. The tentative insertion first lands S after B, but preview pruning then preserves S at the old pin 0 and draws S before A. The store pins S at the destination slot before pruning G, leaving A, B, S.",
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "source-local pin reused after tentative insertion",
+   "confidence": "sure",
+   "recurs": "D106",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    32
+   ],
+   "sources": {
+    "codex": [
+     30,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "A split preview shows the original pin after the wrapper's pin has been clamped, so the new group appears in the wrong slot",
+   "where": "src/layout-node-adapter.ts:243 (projectDropChildren)",
+   "severity": "medium",
+   "scenario": "In a root strip with children S and T, pin T at index 1 and preview splitting S onto T. The projected outer item for T occupies index 0 but still tells the parent strategy its pin is 1. The committed wrapper is pinned at 0. A custom strategy that uses projected pin metadata receives different inputs for preview and commit.",
+   "size": "function",
+   "cause": "pin-aware order without corresponding placement update",
+   "confidence": "sure",
+   "recurs": "D44",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31,
+    33
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31,
+     33
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ]
+  },
+  {
+   "id": "D116",
+   "claim": "A previewed stack fallback picks its tab from the seam before pins reroute the insertion, so the preview selects a different tab",
+   "where": "src/layout-node-adapter.ts:433 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A stack has child order G, P, B, with G active, P pinned at 1, and fallback set to 'next'. The host previews inserting S, the only child of auto-pruning G, at seam 1. The preview calculates the fallback with G, S, P, B and selects S. The move routes S around P, producing G, P, S, B before G is pruned, so unregistering G selects P.",
+   "size": "line",
+   "cause": "fallback uses the raw requested slot instead of the landed order",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "A hidden drag source still takes up space in a retained layout preview",
+   "where": "src/layout-node-adapter.ts:364 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "A headless host previews dragging one visible strip pane to a new slot. A host command hides that pane before the drag ends, while the last preview is still installed. The next projection puts the pane in the hidden list, then uses the truth record to synthesize a visible insert item for the same ID. It can draw both a reserved pane slot and a reveal seam, even though drag acceptance rejects a hidden source.",
+   "fix": [
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "live preview excludes destroyed sources but admits hidden sources",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "A cross-container split preview drops the dragged pane's measured content size",
+   "where": "src/layout-node-adapter.ts:507 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Drag a pane with hints.sizing.w set to 'content' and a fixed intrinsic width from one container onto another for a horizontal split. The source host already measured the pane, but the split projection looks it up only in the destination host's natural-size map. The new strip's preview therefore allocates space using the unmeasured fallback. After release and measurement in the new strip, the pane takes its content width and the seam jumps.",
+   "fix": [
+    "src/container-host/state.ts",
+    "src/react/dnd/useDropPreview.ts"
+   ],
+   "size": "design",
+   "cause": "split projection uses only destination-local measurements",
+   "confidence": "sure",
+   "recurs": "D31",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "A split preview keeps reporting the outer affordance from before the onto-pane was resized, so the shown affordance does not match the resized pane",
+   "where": "src/layout-node-adapter.ts:530 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Split a desktop window left-to-right with title-band dragging enabled. The outer strategy returns a title-band handle for the provisional wrapper slot, keyed to the onto-pane. The adapter replaces that pane's rectangle with its smaller inner half and leaves the handle spanning the full slot. The host can draw an interactive handle across the dragged half that controls the real onto-pane, even though the new wrapper will own the outer handle on drop.",
+   "fix": [
+    "src/container-host/compute.ts"
+   ],
+   "size": "function",
+   "cause": "split merges geometry without reconciling affordance ownership",
+   "confidence": "likely",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D120",
+   "claim": "An insert back into the pane's own slot can still move the pane while the result is not marked as a preview",
+   "where": "src/layout-node-adapter.ts:440 (runStrategyForContainer)",
+   "severity": "medium",
+   "scenario": "Use a custom layout that positions an explicitly celled child at its cell and otherwise uses its child-order slot. Drop the first child, currently in column 2, onto the insertion seam for its existing order slot. The adapter clears the cell and moves the pane to column 0, matching the commit with `clearCell`, but the IDs keep their order. The adapter skips its baseline comparison, leaving `isPreview` unset. React therefore treats the moved source as ordinary chrome during the live preview.",
+   "size": "function",
+   "cause": "preview detection only checks order changes",
+   "confidence": "sure",
+   "recurs": "D83",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "Release can return success after it has already announced cancellation for the same gesture",
+   "where": "src/gesture.ts:180 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A synchronous commit writes placement. A listener reacting to that write cancels the gesture as part of closing the editing surface. Cancel immediately calls onEnd('cancel'), then commit returns and release returns true. Hosts using the release result and hosts using onEnd receive opposite outcomes for the same completed write.",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "size": "function",
+   "cause": "cancellation finalizes the gesture while its commit is on the stack",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "A synchronous placement restore can discard the remaining redo history on the next microtask",
+   "where": "src/history.ts:79 (HistoryController.visit)",
+   "severity": "medium",
+   "scenario": "Record pane positions via the store's normal subscription and use a synchronous undo callback that restores the saved position with patchPlacement. The store schedules its subscriber on a microtask. visit clears its restoring flag before that subscriber calls history.push, which records the restored position as a new edit and discards redo. Synchronizing the cursor with the restored position should preserve redo.",
+   "fix": [
+    "src/history.ts"
+   ],
+   "size": "design",
+   "cause": "push suppression ends before batched store notifications are delivered",
+   "confidence": "sure",
+   "recurs": "D58",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "History restores go through the normal store setters and so fail on locked nodes",
+   "where": "src/history.ts:88 (HistoryController.visit)",
+   "severity": "low",
+   "scenario": "Following the lock section of docs/concepts.md, undo a pane move with a synchronous restore callback that calls moveNode after the host has locked the pane. HistoryController invokes the callback directly, so moveNode throws LockedError and undo fails. The guide promises HistoryController suspends locks internally. Deserialization suspends them on its own path.",
+   "fix": [
+    "docs/concepts.md"
+   ],
+   "size": "line",
+   "cause": "the guide extends deserialize's lock bypass to arbitrary history restore callbacks",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "Reorder preview inference ignores a change confined to sticky insets, so a preview that changes the layout is not recognized as one",
+   "where": "src/layout-node-adapter.ts:469 (runStrategyForContainer)",
+   "severity": "low",
+   "scenario": "A headless strategy uses fixed placement rectangles and assigns sticky insets by child order, for example to set which header stacks first on scroll. Reordering two headers changes the sticky map while every placement and numeric channel stays the same. The adapter leaves isPreview unset, so a ContainerHost treats the changed result as ordinary layout and its binding keeps the source chrome instead of switching to its preview ghost.",
+   "size": "function",
+   "cause": "inferred preview comparison omits sticky geometry",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1359,
  "firstArea": "core_2",
- "reviewAt": "cabb4b302196febbe9f9045a7c4865f80454ef25",
+ "reviewAt": "8dd3e82af8511b40873fb344a1f6974aa7411e57",
  "fixMoves": [
   {
    "run": 19,
@@ -2995,6 +3451,13 @@
    "after": 23,
    "from": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
    "to": "0a4c54a1f6401386e127d66b27dbc80b3a4fcc71",
+   "changed": true
+  },
+  {
+   "run": 175,
+   "after": 28,
+   "from": "cabb4b302196febbe9f9045a7c4865f80454ef25",
+   "to": "5b405059cd601191185cdba5e2dfe98d2d5356d9",
    "changed": true
   }
  ],
@@ -3133,6 +3596,15 @@
    "from": "5aa0099bef2bc03a9957adaffb243a67fffeba3c",
    "to": "cabb4b302196febbe9f9045a7c4865f80454ef25",
    "changed": false
+  },
+  {
+   "id": "D8",
+   "run": null,
+   "verdict": "fixed",
+   "after": 33,
+   "from": "5b405059cd601191185cdba5e2dfe98d2d5356d9",
+   "to": "8dd3e82af8511b40873fb344a1f6974aa7411e57",
+   "changed": true
   }
  ]
 }

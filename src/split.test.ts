@@ -187,6 +187,50 @@ describe('split slot handoff', () => {
     expect(s.getContainerView(wrapper)?.childOrder).toEqual([pane, first]);
   });
 
+  it.each(['y', 'both'] as const)(
+    'replaces the sole child of an autoUnsplit strip with a %s split',
+    (direction) => {
+      const s = seeded();
+      const group = asNodeId('group');
+      s.registerNode(
+        createNode({
+          id: group,
+          parentId: root,
+          container: { strategyId: 'strip', config: { axis: 'x' }, autoUnsplit: true },
+        }),
+      );
+      s.moveNode(pane, group);
+      const column = asNodeId('column');
+      s.split(
+        pane,
+        direction === 'both'
+          ? { direction, into: [1, 2], groupIds: [wrapper, column], newIds: [first] }
+          : { direction, groupId: wrapper, newIds: [first] },
+      );
+      expect(s.getContainerView(root)?.childOrder).toEqual([group]);
+      expect(s.getContainerView(group)?.childOrder).toEqual([wrapper]);
+      expect(s.getContainerView(direction === 'both' ? column : wrapper)?.childOrder).toEqual([
+        pane,
+        first,
+      ]);
+    },
+  );
+
+  it.each(['wrap', 'reconfigure'] as const)('keeps the requested strip axis in %s mode', (mode) => {
+    const s = seeded();
+    s.updateContainerConfig(root, { axis: 'y' });
+    s.split(mode === 'wrap' ? pane : root, {
+      direction: 'x',
+      groupId: wrapper,
+      newIds: [first],
+      config: { axis: 'y', gap: 8 },
+    });
+    expect(s.getContainerView(mode === 'wrap' ? wrapper : root)?.config).toMatchObject({
+      axis: 'x',
+      gap: 8,
+    });
+  });
+
   it('keeps the outer slot when unsplitting also dissolves the parent', () => {
     const s = seeded();
     const group = asNodeId('outer');
@@ -231,7 +275,7 @@ describe('split slot handoff', () => {
     expect(s.getContainerView(root)?.config).toMatchObject({ activeId: pane, zoom: pane });
   });
 
-  it('allows a pinned pane to split when its parent dissolves into a pin-disabled zone', () => {
+  it('keeps a pinned split slot in its original group under a pin-disabled zone', () => {
     const s = seeded();
     s.setAllowsPinning(root, false);
     const group = asNodeId('original');
@@ -245,8 +289,9 @@ describe('split slot handoff', () => {
     s.moveNode(pane, group);
     s.setPinned(pane);
     s.split(pane, { direction: 'y', groupId: wrapper, newIds: [first] });
-    expect(s.getNodeTruth(wrapper)?.membership?.parentId).toBe(root);
-    expect(s.getPinnedIndex(wrapper)).toBeNull();
+    expect(s.getContainerView(root)?.childOrder).toEqual([group]);
+    expect(s.getNodeTruth(wrapper)?.membership?.parentId).toBe(group);
+    expect(s.getPinnedIndex(wrapper)).toBe(0);
   });
 
   it('returns a survivor to its group slot, removing the inner size and preserving neighboring pins', () => {
@@ -1285,6 +1330,12 @@ describe('Store.split — geometry', () => {
 });
 
 describe('Store.unsplit', () => {
+  const root = asNodeId('z');
+  const pane = asNodeId('p1');
+  const wrapper = asNodeId('g');
+  const first = asNodeId('p2');
+  const second = asNodeId('p3');
+
   function slotted(pinned: boolean) {
     const store = new Store({ throttle: { notifyMs: 250 } });
     const root = asNodeId('root');
@@ -1311,7 +1362,7 @@ describe('Store.unsplit', () => {
   it('protects the survivor while restoring a pinned group slot', () => {
     const { store, root, group, survivor, cell } = slotted(true);
     let refused: unknown;
-    store.events.on('node.reordered', ({ id }) => {
+    store.events.on('node.moved', ({ id }) => {
       if (id !== survivor) return;
       try {
         store.unregisterNode(survivor);
@@ -1460,6 +1511,70 @@ describe('Store.unsplit', () => {
     store.unsplit(asNodeId('g'));
 
     expect(store.getPlacement(asNodeId('p1'))).toMatchObject({ size: { w: 300 } });
+  });
+
+  it('replaces the survivor’s inner placement with the group’s outer slot', () => {
+    const s = seeded();
+    s.updateContainerConfig(root, { overflowMode: 'scroll' });
+    s.split(pane, { direction: 'y', groupId: wrapper, newIds: [first] });
+    s.unregisterNode(first);
+    s.patchPlacement(wrapper, { size: { w: 240 } });
+    s.patchPlacement(pane, { sticky: true, size: { h: 120 } });
+    const landed = vi.fn();
+    s.events.on('node.moved', ({ id, toParentId }) => {
+      if (id === pane && toParentId === root) landed(s.getPlacement(pane));
+    });
+    s.unsplit(wrapper);
+    expect(landed).toHaveBeenCalledWith({ size: { w: 240 } });
+    expect(s.getPlacement(pane)).toEqual({ size: { w: 240 } });
+  });
+
+  it.each([undefined, 'dropped'] as const)(
+    'keeps a selection made by a move listener when stack show is %s',
+    (show) => {
+      const s = seeded();
+      s.setStrategy(root, 'stack');
+      s.showNode(pane);
+      s.split(pane, { direction: 'y', groupId: wrapper, newIds: [first] });
+      s.unregisterNode(first);
+      s.registerNode(createNode({ id: second, parentId: root }));
+      s.showNode(second);
+      s.updateContainerConfig(root, { activeId: wrapper, zoom: wrapper, show });
+      const selection = vi.fn();
+      s.events.on('node.moved', ({ id, toParentId }) => {
+        if (id !== pane || toParentId !== root) return;
+        selection(s.getNodeTruth(root)?.container?.config);
+        s.setActiveChild(root, second);
+        s.updateContainerConfig(root, { zoom: undefined });
+      });
+      s.unsplit(wrapper);
+      expect(selection).toHaveBeenCalledWith(
+        expect.objectContaining({ activeId: pane, zoom: pane }),
+      );
+      expect(s.getContainerView(root)?.config).toMatchObject({ activeId: second });
+      expect(s.getContainerView(root)?.config).not.toHaveProperty('zoom');
+    },
+  );
+
+  it('places promoted children in the dissolved group’s free pinned slot', () => {
+    const s = seeded();
+    const neighbor = asNodeId('neighbor');
+    const pinned = asNodeId('pinned');
+    const tail = asNodeId('tail');
+    for (const id of [neighbor, pinned, tail]) s.registerNode(createNode({ id, parentId: root }));
+    s.setPinned(pane, 0);
+    s.setPinned(pinned, 2);
+    s.split(pane, { direction: 'y', groupId: wrapper, newIds: [first] });
+    expect(s.getContainerView(root)?.childOrder).toEqual([wrapper, neighbor, pinned, tail]);
+    const moved = vi.fn();
+    s.events.on('node.moved', ({ id, toIndex }) => moved(id, toIndex));
+    s.unsplit(wrapper);
+    expect(s.getContainerView(root)?.childOrder).toEqual([pane, first, pinned, neighbor, tail]);
+    expect(s.getPinnedIndex(pinned)).toBe(2);
+    expect(moved.mock.calls).toEqual([
+      [pane, 0],
+      [first, 1],
+    ]);
   });
 
   it('returns a transferred pin to a sole surviving child', () => {

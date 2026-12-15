@@ -1,7 +1,9 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, Store, stripStrategy } from '../../index.js';
+import { asNodeId, collapse, createNode, Store, stripStrategy } from '../../index.js';
+import { FakeClock } from '../../test-utils/fake-clock.js';
 import { Container } from '../Container.js';
 import { DragProvider } from '../dnd/DragProvider.js';
 import { Context, Provider } from '../Provider.js';
@@ -70,8 +72,7 @@ function twoZoneTree(store: Store) {
   );
 }
 
-function makeStore(): Store {
-  const s = new Store();
+function makeStore(s = new Store()): Store {
   const z = asNodeId('z');
   s.registerNode(
     createNode({
@@ -292,6 +293,41 @@ describe('FocusProvider — the caret across a remount', () => {
   const activeNode = () =>
     document.activeElement?.closest('[data-node]')?.getAttribute('data-node') ?? null;
 
+  it.each([false, true])(
+    'restores a DOM-only remount unless an outside press moved the caret (%s)',
+    async (outside) => {
+      const store = makeStore();
+      const id = asNodeId('a');
+      store.focusNode(id);
+      const view = (key: number | null) => (
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <GeometryProvider>
+              <FocusProvider>
+                {key !== null && (
+                  <Container
+                    key={key}
+                    parentId={asNodeId('z')}
+                    chrome={() => null}
+                    viewport={{ w: 200, h: 100 }}
+                  />
+                )}
+              </FocusProvider>
+            </GeometryProvider>
+            <div data-testid="outside">Outside</div>
+          </StrategyRegistryProvider>
+        </Provider>
+      );
+      const { rerender, getByTestId } = render(view(1));
+      await waitFor(() => expect(activeNode()).toBe(id));
+      rerender(view(null));
+      if (outside) fireEvent.pointerDown(getByTestId('outside'));
+      await act(async () => rerender(view(2)));
+      await waitFor(() => expect(activeNode()).toBe(outside ? null : id));
+      expect(store.focusedId).toBe(id);
+    },
+  );
+
   it('proposes Shift+Arrow order changes to the controlled container host', async () => {
     const store = makeStore();
     const commit = vi.fn();
@@ -400,6 +436,106 @@ describe('FocusProvider — the caret across a remount', () => {
 });
 
 describe('FocusProvider', () => {
+  it('presents store focus inside a pane portaled through nested open shadows', async () => {
+    const store = makeStore();
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const inner = shadow.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+    render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <FocusProvider>
+            <div
+              ref={(el) => {
+                el?.append(host);
+              }}
+            />
+            {createPortal(<div data-node="b" tabIndex={-1} />, inner)}
+          </FocusProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    await act(async () => store.focusNode(asNodeId('b')));
+    expect(inner.activeElement).toBe(inner.querySelector('[data-node="b"]'));
+  });
+
+  it('ignores native focus entering a pane during its live hide dwell', async () => {
+    const clock = new FakeClock();
+    const store = makeStore(new Store({ clock, throttle: { dwell: { lifecycle: 100 } } }));
+    const id = asNodeId('b');
+    store.flushNow();
+    const { getByRole } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <FocusProvider>
+            <div data-node="b">
+              <input aria-label="Hidden input" />
+            </div>
+          </FocusProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    store.hideNode(id);
+    expect(store.getNode(id)?.lifecycle.state).toBe('visible');
+    expect(store.getNodeTruth(id)?.lifecycle.state).toBe('hidden');
+    await act(async () => getByRole('textbox').focus());
+    expect(store.focusedIdTruth).toBeNull();
+  });
+
+  it('puts the tab stop on an open sibling of a selected collapsed pane', async () => {
+    const store = makeStore(new Store({ collapsePolicy: collapse({ to: 32 }) }));
+    const id = asNodeId('a');
+    store.ensureContainer(id, 'strip', {});
+    store.focusNode(id);
+    const { container } = render(tree(store));
+    await waitFor(() => {
+      expect(container.querySelector('[data-node="a"]')?.getAttribute('tabindex')).toBe('-1');
+      expect(container.querySelector('[data-node="b"]')?.getAttribute('tabindex')).toBe('0');
+    });
+  });
+
+  it.each(['withheld', 'missing'])(
+    'cycles past a %s DOM target with a retained rect',
+    async (state) => {
+      const store = makeStore();
+      const c = asNodeId('c');
+      store.registerNode(createNode({ id: c, parentId: asNodeId('z'), focus: true }));
+      store.showNode(c);
+      store.focusNode(asNodeId('a'));
+      function Rects() {
+        const registry = useGeometryRegistry();
+        useLayoutEffect(() => {
+          for (const [i, id] of ['a', 'b', 'c'].entries()) {
+            registry?.rects.set(id, { x: i * 50, y: 0, w: 40, h: 40, z: 0 });
+          }
+          registry?.commit();
+        }, [registry]);
+        return null;
+      }
+      const { container } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <GeometryProvider>
+              <FocusProvider>
+                <Rects />
+                <div data-node="a" tabIndex={-1} />
+                {state === 'withheld' && (
+                  <div data-workspace-state="withheld">
+                    <div data-node="b" tabIndex={-1} />
+                  </div>
+                )}
+                <div data-node="c" tabIndex={-1} />
+              </FocusProvider>
+            </GeometryProvider>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      const a = container.querySelector<HTMLElement>('[data-node="a"]')!;
+      fireEvent.keyDown(a, { key: 'F6' });
+      await waitFor(() => expect(store.focusedId).toBe(c));
+      expect(document.activeElement).toBe(container.querySelector('[data-node="c"]'));
+    },
+  );
   it('retries focus when an explicitly selected pane mounts later', async () => {
     const store = twoZoneStore();
     const id = asNodeId('b');

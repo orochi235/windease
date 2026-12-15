@@ -104,6 +104,46 @@ describe('desktop affordances in <Container>', () => {
     ).toBeGreaterThan(40);
   });
 
+  it('pads a northwest corner only outward on both axes', () => {
+    const { hit } = renderDesktop({ drag: true, resizable: true });
+    const corner = hit('desktop:resize:nw:a');
+    const drawn = corner.firstElementChild as HTMLElement;
+    expect(Number.parseFloat(corner.style.left)).toBe(-4);
+    expect(Number.parseFloat(corner.style.top)).toBe(-4);
+    expect(Number.parseFloat(corner.style.width) - 4).toBe(Number.parseFloat(drawn.style.width));
+    expect(Number.parseFloat(corner.style.height) - 4).toBe(Number.parseFloat(drawn.style.height));
+  });
+
+  it('clips the padded south edge at the bottom page switchers', () => {
+    const dispatch = vi.fn();
+    const { container, getByRole } = render(
+      <AffordanceLayer
+        render
+        affordances={[
+          { id: 'desktop:resize:s:a', kind: 'resize-y', rect: { x: 0, y: 74, w: 90, h: 6, z: 30 } },
+          {
+            id: 'page:0',
+            kind: 'click',
+            rect: { x: 0, y: 80, w: 100, h: 20, z: 0 },
+            label: 'First page',
+          },
+        ]}
+        dispatch={dispatch}
+        store={new Store()}
+        hitPad={4}
+        keyStep={8}
+        tabStop
+        onActiveChange={() => {}}
+      />,
+    );
+    const edge = container.querySelector<HTMLElement>(
+      '[data-affordance-hit="desktop:resize:s:a"]',
+    )!;
+    expect(Number.parseFloat(edge.style.top) + Number.parseFloat(edge.style.height)).toBe(80);
+    fireEvent.click(getByRole('button', { name: 'First page' }));
+    expect(dispatch).toHaveBeenCalledWith({ affordanceId: 'page:0', kind: 'click', payload: {} });
+  });
+
   it('retains mounted handle order after a suspended removal', async () => {
     const store = new Store();
     const handles: Affordance[] = ['first', 'second'].map((id) => ({

@@ -27,11 +27,15 @@ export function raiseOnPress(store: Store, affordance: Affordance): void {
   const parentId = store.getNodeTruth(id)?.membership?.parentId;
   if (parentId === undefined) return;
   const parent = store.getNodeTruth(parentId)?.container;
+  const origin = unscopedAffordanceId(affordance.id);
   // Pressing a tiled seam cannot raise one of the tiles and move the seam.
   if (
     affordance.bounds &&
     (parent?.strategyId === 'strip' ||
       parent?.strategyId === 'split' ||
+      parent?.strategyId === 'grid' ||
+      origin === `resize-x-${id}` ||
+      origin === `resize-y-${id}` ||
       (affordance.affects?.length ?? 0) > 1)
   ) {
     return;
@@ -75,25 +79,23 @@ export function hitArea(
   // edge or the seam before the slot.
   const id = unscopedAffordanceId(affordance.id);
   const edge = id.startsWith(DESKTOP_RESIZE_PREFIX) ? id.split(':')[2] : undefined;
-  const outward = edge === 'w' || edge === 'n' ? -1 : edge === 'e' || edge === 's' ? 1 : undefined;
   const slice = affordance.seamSlice;
-  const direction = slice
-    ? slice.index === 0
-      ? -1
-      : slice.index === slice.count - 1
-        ? 1
-        : undefined
-    : (toward ?? outward);
-  const pad = slice && direction === undefined ? 0 : hitPad;
-  const before = direction === 1 ? 0 : 1;
-  const sides = direction === undefined ? 2 : 1;
+  const sliceDirection =
+    slice?.index === 0 ? -1 : slice && slice.index === slice.count - 1 ? 1 : undefined;
+  const directionX = slice
+    ? sliceDirection
+    : (toward ?? (edge?.includes('w') ? -1 : edge?.includes('e') ? 1 : undefined));
+  const directionY = slice
+    ? sliceDirection
+    : (toward ?? (edge?.includes('n') ? -1 : edge?.includes('s') ? 1 : undefined));
+  const pad = slice && sliceDirection === undefined ? 0 : hitPad;
   const rect = affordance.rect;
   const padded = {
     ...rect,
-    x: rect.x - (isXish ? pad * before : 0),
-    y: rect.y - (isYish ? pad * before : 0),
-    w: rect.w + (isXish ? pad * sides : 0),
-    h: rect.h + (isYish ? pad * sides : 0),
+    x: rect.x - (isXish && directionX !== 1 ? pad : 0),
+    y: rect.y - (isYish && directionY !== 1 ? pad : 0),
+    w: rect.w + (isXish ? pad * (directionX === undefined ? 2 : 1) : 0),
+    h: rect.h + (isYish ? pad * (directionY === undefined ? 2 : 1) : 0),
   };
   const hit = clip?.(padded) ?? padded;
   const padX = rect.x - hit.x;

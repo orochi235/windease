@@ -59,6 +59,57 @@ const spanOf = (s: Store, id: string) =>
     | undefined;
 
 describe('gridStrategy resize affordances', () => {
+  it('quantizes movement from the pointer grab offset', () => {
+    const panes = items(2);
+    const options = { ...OPTS, cols: 3, cell: { w: 10 } };
+    const affordance = run(panes, options).affordances.find(({ id }) => id === 'resize-x-w2')!;
+    const request = (x: number) =>
+      gridStrategy.dispatchAffordance?.({
+        event: {
+          affordanceId: affordance.id,
+          kind: 'drag',
+          payload: { dx: 1, point: { x, y: 30 }, grabOffset: { x: 5, y: 0 } },
+        },
+        affordance,
+        store: new Store(),
+        parentId: asNodeId('z'),
+        container: CONTAINER,
+        options,
+        items: panes,
+      });
+    expect(request(26)).toBeUndefined();
+    expect(request(30)).toEqual([{ id: 'w2', patch: { span: { cols: 2 } } }]);
+  });
+
+  it('lets a span add a column while preserving every pane in one row', () => {
+    const panes = items(2);
+    const options = { ...OPTS, rows: 1 };
+    const container = { w: 300, h: 100 };
+    const layout = (items: LayoutItem[]) =>
+      gridStrategy.layout({ items, container, options, state: undefined });
+    expect(
+      layout(panes).affordances.find(({ id }) => id === 'resize-x-w1')?.bounds?.valueMax,
+    ).toBeGreaterThanOrEqual(2);
+    const grown = layout([{ id: 'w1', placement: { span: { cols: 2 } } }, panes[1]!]);
+    expect(grown.placements.get('w1')).toMatchObject({ w: 200 });
+    expect(grown.placements.get('w2')).toMatchObject({ w: 100 });
+  });
+
+  it('restricts span changes that would resize a locked sibling after reflow', () => {
+    const options = { ...OPTS, cols: 2 };
+    const panes = items(2);
+    const hasHorizontalHandle = (items: LayoutItem[]) =>
+      run(items, options).affordances.some(({ id }) => id === 'resize-x-w1');
+    expect(hasHorizontalHandle(panes)).toBe(true);
+    const locked = [panes[0]!, { id: 'w2', lock: { resize: true } }];
+    expect(hasHorizontalHandle(locked)).toBe(false);
+    expect(
+      run(locked, { ...options, cell: { h: 100 } }).affordances.some(
+        ({ id }) => id === 'resize-x-w1',
+      ),
+    ).toBe(true);
+  });
+
   it('includes visible empty rows in the extent of an uncapped span', () => {
     const panes = [
       { id: 'a', placement: { cell: { col: 0, row: 0 } } },

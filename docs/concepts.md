@@ -211,8 +211,10 @@ needs `lock.move` on the children. `container.state` skips too, for the more
 direct reason that `dispatchAffordance` writes it through the same `arrange`
 check. `placement.size`, node existence and `hidden` force instead, because
 their only other writer is the gesture the very same lock already blocks
-(`resize`, `destroy`, `hide`). `deserialize` and `HistoryController` use `withLocksSuspended`
-internally, so restoring a snapshot or undoing is never blocked by a lock.
+(`resize`, `destroy`, `hide`). `deserialize` suspends locks while it
+restores a snapshot. A `HistoryController` callback that uses regular Store
+setters follows their lock rules. To make an intentional exception, pass
+`{ force: true }` to the operation or wrap those writes in `store.withLocksSuspended`.
 
 `lock.destroy` on a descendant refuses an ancestor's cascade too:
 `unregisterNode` checks the whole subtree first and throws naming the node
@@ -807,8 +809,10 @@ the rest of the visual styling.
 
 `HistoryController<T>` is a snapshot stack with transactions. Push snapshots
 of mutations you want to track. Pass a synchronous restore callback to
-`undo` and `redo` to suppress history pushes while it hydrates the store.
-Provide `equals(current, next)` to preserve redo when a direct push or
-transaction ends with an equivalent snapshot. Container state (resize ratios, split trees) is
+`undo` or `redo`, for example `history.undo((snapshot) => deserialize(store, snapshot))`.
+Load any assets before calling undo or redo. History suppresses pushes made
+during the callback. If a deferred subscriber pushes snapshots after it
+returns, pass `equals(current, next)` so a restore's equivalent snapshot
+preserves redo. Container state (resize ratios, split trees) is
 captured by `serialize` but conventionally excluded from the history path
 — resize gestures shouldn't pollute the undo timeline.

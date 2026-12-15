@@ -42,6 +42,181 @@ describe('runStrategyForContainer — preview', () => {
     return { store, add, strip };
   }
 
+  it.each(['hidden', 'removed'] as const)('drops a retained split with a %s source', (status) => {
+    const { store, add, strip } = previewTree();
+    const root = add('root', undefined, strip);
+    const source = add('incoming', root);
+    const target = add('target', root);
+    const preview: LayoutPreview = {
+      insertId: source,
+      cursor,
+      split: { ontoId: target, axis: 'x', edge: 'start' },
+    };
+    const host = new ContainerHost(store, root, new Map([['strip', stripStrategy]]));
+    host.setViewport(viewport);
+    host.setPreview(preview);
+    expect(host.layout().isPreview).toBe(true);
+    if (status === 'hidden') store.hideNode(source);
+    else store.unregisterNode(source);
+    expect(host.layout().isPreview).toBeFalsy();
+    expect(host.layout().placements.has(source)).toBe(false);
+    host.destroy();
+  });
+
+  it.each([false, true])('reads the source host measurement with explicit data %s', (explicit) => {
+    const { store, add, strip } = previewTree();
+    const from = add('from', undefined, strip);
+    const to = add('to', undefined, strip);
+    const source = add('source', from);
+    const target = add('target', to);
+    store.setHints(source, { sizing: { w: 'content' } });
+    const strategy = new Map([['strip', stripStrategy]]);
+    const fromHost = new ContainerHost(store, from, strategy);
+    const toHost = new ContainerHost(store, to, strategy);
+    fromHost.setNaturalSize(source, { w: 84, h: 27 });
+    toHost.setViewport(viewport);
+    toHost.setPreview({
+      insertId: source,
+      cursor,
+      split: { ontoId: target, axis: 'x', edge: 'start' },
+      ...(explicit ? { insertItem: { id: source, hints: { sizing: { w: 'content' } } } } : {}),
+    });
+    expect(toHost.layout().placements.get(source)?.w).toBe(84);
+    fromHost.destroy();
+    toHost.destroy();
+  });
+
+  it('supplies the clamped wrapper pin to the parent strategy in a split preview', () => {
+    const { store, add, strip } = previewTree();
+    const root = add('root', undefined, strip);
+    const source = add('source', root);
+    const target = add('target', root);
+    store.setPinned(target, 1);
+    const strategy: LayoutStrategy<void> = {
+      ...stripStrategy,
+      layout(input) {
+        expect(input.items[0]?.placement?.pinned).toBe(0);
+        return stripStrategy.layout(input);
+      },
+    };
+    const result = runStrategyForContainer(
+      store,
+      root,
+      viewport,
+      strategy,
+      undefined,
+      { insertId: source, cursor, split: { ontoId: target, axis: 'x', edge: 'end' } },
+      undefined,
+      undefined,
+      undefined,
+      stripStrategy,
+    );
+    expect(result.isPreview).toBe(true);
+  });
+
+  it('drops the outer title handle that would belong to a new desktop wrapper', () => {
+    const { store, add } = previewTree();
+    const root = add('root', undefined, { strategyId: 'desktop', config: { drag: true } });
+    const source = add('source', root);
+    const target = add('target', root);
+    const unrelated = add('other', root);
+    store.patchPlacement(target, { x: 5, y: 5, size: { w: 120, h: 70 } });
+    store.patchPlacement(unrelated, { x: 160, y: 5, size: { w: 120, h: 70 } });
+    const desktop = desktopStrategy();
+    const state = desktop.initialState([], {});
+    const baseline = runStrategyForContainer(store, root, viewport, desktop, state);
+    expect(baseline.affordances.some(({ childId }) => childId === target)).toBe(true);
+    const result = runStrategyForContainer(
+      store,
+      root,
+      viewport,
+      desktop,
+      state,
+      { insertId: source, cursor, split: { ontoId: target, axis: 'x', edge: 'end' } },
+      undefined,
+      undefined,
+      undefined,
+      stripStrategy,
+    );
+    expect(result.isPreview).toBe(true);
+    expect(result.affordances.some(({ childId }) => childId === target)).toBe(false);
+    expect(result.affordances.some(({ childId }) => childId === unrelated)).toBe(true);
+  });
+
+  it('selects the stack fallback from the pin-routed order before pruning', () => {
+    const { store, add, strip } = previewTree();
+    const stack = add('root', undefined, {
+      strategyId: 'stack',
+      config: { activeId: 'group', fallback: 'next' },
+    });
+    const group = add('group', stack, { ...strip, autoPrune: true });
+    const pin = add('pinned', stack);
+    add('last', stack);
+    const source = add('source', group);
+    store.setPinned(pin, 1);
+    const result = runStrategyForContainer(store, stack, viewport, stackStrategy, undefined, {
+      insertId: source,
+      insertIndex: 1,
+      cursor,
+    });
+    expect([...result.placements.keys()]).toEqual([pin]);
+    store.moveNode(source, stack, 1);
+    expect(store.getContainerView(stack)?.config).toMatchObject({ activeId: pin });
+  });
+
+  it('marks a same-slot insert that releases the pane from its fixed grid cell', () => {
+    const { store, add, strip } = previewTree();
+    const root = add('root', undefined, strip);
+    const source = add('source', root);
+    add('next', root);
+    store.patchPlacement(source, { cell: { col: 2, row: 0 } });
+    const strategy: LayoutStrategy<void> = {
+      name: 'placed by cell or child order',
+      layout({ items }) {
+        return {
+          affordances: [],
+          placements: new Map(
+            items.map((item, index) => [
+              item.id,
+              { x: (item.placement?.cell?.col ?? index) * 50, y: 0, w: 50, h: 50, z: 0 },
+            ]),
+          ),
+        };
+      },
+    };
+    const result = runStrategyForContainer(store, root, viewport, strategy, undefined, {
+      insertId: source,
+      cursor,
+      insertIndex: 0,
+    });
+    expect(result.isPreview).toBe(true);
+    expect(result.placements.get(source)?.x).toBe(0);
+  });
+
+  it('marks a reorder whose only geometry change is its sticky insets', () => {
+    const { store, add, strip } = previewTree();
+    const root = add('root', undefined, strip);
+    const source = add('source', root);
+    add('next', root);
+    const strategy: LayoutStrategy<void> = {
+      name: 'stacking sticky headers',
+      layout({ items }) {
+        return {
+          affordances: [],
+          placements: new Map(items.map(({ id }) => [id, { x: 0, y: 0, w: 50, h: 50, z: 0 }])),
+          sticky: new Map(items.map(({ id }, index) => [id, { y: index * 50 }])),
+        };
+      },
+    };
+    const result = runStrategyForContainer(store, root, viewport, strategy, undefined, {
+      insertId: source,
+      cursor,
+      insertIndex: 1,
+    });
+    expect(result.isPreview).toBe(true);
+    expect(result.sticky?.get(source)).toEqual({ y: 50 });
+  });
+
   it.each(['start', 'end'] as const)(
     'suppresses a split preview at the %s edge inside a group that will dissolve',
     (edge) => {
@@ -129,6 +304,26 @@ describe('runStrategyForContainer — preview', () => {
       runStrategyForContainer(store, root, viewport, stripStrategy, undefined).placements,
     );
     expect([...proposed.placements.keys()]).toEqual([first, source, pinned]);
+  });
+
+  it('previews a pinned arrival at its new slot when its source group prunes', () => {
+    const { store, add, strip } = previewTree();
+    const root = add('root', undefined, strip);
+    const group = add('group', root, { ...strip, autoPrune: true });
+    const first = add('first', root);
+    const second = add('second', root);
+    const source = add('source', group);
+    store.setPinned(source, 0);
+    const proposed = runStrategyForContainer(store, root, viewport, stripStrategy, undefined, {
+      insertId: source,
+      cursor,
+    });
+    expect([...proposed.placements.keys()]).toEqual([first, second, source]);
+    store.moveNode(source, root);
+    expect(store.getPinnedIndex(source)).toBe(2);
+    expect(proposed.placements).toEqual(
+      runStrategyForContainer(store, root, viewport, stripStrategy, undefined).placements,
+    );
   });
 
   it.each(['projected hidden survivor', 'stale order missing a hidden child'] as const)(

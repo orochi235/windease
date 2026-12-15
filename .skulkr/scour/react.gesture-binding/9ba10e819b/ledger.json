@@ -252,6 +252,61 @@
    "at": "2026-12-15T04:04:40.681Z",
    "matcher": "claude-opus-5-5",
    "findings": 11
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.6689487,
+   "minutes": 3.5947333333333336,
+   "at": "2026-12-15T11:09:30.310Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.5044682,
+   "minutes": 2.5918666666666668,
+   "at": "2026-12-15T11:12:06.412Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5963758,
+   "minutes": 2.8622,
+   "at": "2026-12-15T11:14:59.036Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.5685617,
+   "minutes": 3.33155,
+   "at": "2026-12-15T11:18:20.035Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.6211242,
+   "minutes": 3.3199,
+   "at": "2026-12-15T11:21:39.984Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -427,19 +482,19 @@
    "sightings": [
     1,
     2,
-    3,
-    5,
-    6
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     5,
-     6
+     3
     ]
-   }
+   },
+   "late": [
+    5,
+    6
+   ]
   },
   {
    "id": "D8",
@@ -547,24 +602,23 @@
     1,
     2,
     3,
-    4,
-    9,
-    18,
-    19
+    4
    ],
    "sources": {
     "codex": [
      1,
      2,
      3,
-     4,
-     9,
-     18,
-     19
+     4
     ]
    },
    "fix": [
     "src/react/focus/FocusProvider.tsx"
+   ],
+   "late": [
+    9,
+    18,
+    19
    ]
   },
   {
@@ -611,20 +665,19 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    4,
-    7,
-    8,
-    21
+    4
    ],
    "sources": {
     "codex": [
      1,
-     4,
-     7,
-     8,
-     21
+     4
     ]
-   }
+   },
+   "late": [
+    7,
+    8,
+    21
+   ]
   },
   {
    "id": "D15",
@@ -852,16 +905,17 @@
    "firstOccasion": 2,
    "sightings": [
     2,
-    3,
-    14
+    3
    ],
    "sources": {
     "codex": [
      2,
-     3,
-     14
+     3
     ]
-   }
+   },
+   "late": [
+    14
+   ]
   },
   {
    "id": "D26",
@@ -940,7 +994,17 @@
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
-    4,
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   },
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "late": [
     5,
     10,
     11,
@@ -948,21 +1012,6 @@
     15,
     16,
     17
-   ],
-   "sources": {
-    "codex": [
-     4,
-     5,
-     10,
-     11,
-     12,
-     15,
-     16,
-     17
-    ]
-   },
-   "fix": [
-    "src/react/focus/FocusProvider.tsx"
    ]
   },
   {
@@ -976,15 +1025,16 @@
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
-    4,
-    14
+    4
    ],
    "sources": {
     "codex": [
-     4,
-     14
+     4
     ]
-   }
+   },
+   "late": [
+    14
+   ]
   },
   {
    "id": "D31",
@@ -1136,20 +1186,21 @@
    "firstOccasion": 5,
    "sightings": [
     5,
-    6,
-    9
+    6
    ],
    "sources": {
     "codex": [
      5,
-     6,
-     9
+     6
     ]
    },
    "fix": [
     "src/react/focus/FocusProvider.tsx",
     "src/focus/resolve.ts",
     "src/move.ts"
+   ],
+   "late": [
+    9
    ]
   },
   {
@@ -1328,15 +1379,16 @@
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6,
-    22
+    6
    ],
    "sources": {
     "codex": [
-     6,
-     22
+     6
     ]
-   }
+   },
+   "late": [
+    22
+   ]
   },
   {
    "id": "D47",
@@ -1349,25 +1401,22 @@
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6,
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   },
+   "fix": [
+    "src/react/focus/useFlowGeometry.ts"
+   ],
+   "late": [
     8,
     14,
     18,
     20,
     22
-   ],
-   "sources": {
-    "codex": [
-     6,
-     8,
-     14,
-     18,
-     20,
-     22
-    ]
-   },
-   "fix": [
-    "src/react/focus/useFlowGeometry.ts"
    ]
   },
   {
@@ -1413,16 +1462,17 @@
    "firstOccasion": 7,
    "sightings": [
     7,
-    11,
-    13
+    11
    ],
    "sources": {
     "codex": [
      7,
-     11,
-     13
+     11
     ]
-   }
+   },
+   "late": [
+    13
+   ]
   },
   {
    "id": "D50",
@@ -1468,21 +1518,20 @@
    "sightings": [
     7,
     8,
-    10,
-    13,
-    15,
-    16
+    10
    ],
    "sources": {
     "codex": [
      7,
      8,
-     10,
-     13,
-     15,
-     16
+     10
     ]
-   }
+   },
+   "late": [
+    13,
+    15,
+    16
+   ]
   },
   {
    "id": "D52",
@@ -1608,23 +1657,21 @@
    "sightings": [
     7,
     9,
-    12,
-    13,
-    16,
-    17,
-    20
+    12
    ],
    "sources": {
     "codex": [
      7,
      9,
-     12,
-     13,
-     16,
-     17,
-     20
+     12
     ]
-   }
+   },
+   "late": [
+    13,
+    16,
+    17,
+    20
+   ]
   },
   {
    "id": "D57",
@@ -1842,16 +1889,17 @@
    "firstOccasion": 9,
    "sightings": [
     9,
-    11,
-    16
+    11
    ],
    "sources": {
     "codex": [
      9,
-     11,
-     16
+     11
     ]
-   }
+   },
+   "late": [
+    16
+   ]
   },
   {
    "id": "D66",
@@ -1869,16 +1917,17 @@
    "firstOccasion": 10,
    "sightings": [
     10,
-    12,
-    14
+    12
    ],
    "sources": {
     "codex": [
      10,
-     12,
-     14
+     12
     ]
-   }
+   },
+   "late": [
+    14
+   ]
   },
   {
    "id": "D67",
@@ -1897,7 +1946,14 @@
    "confidence": "sure",
    "firstOccasion": 10,
    "sightings": [
-    10,
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   },
+   "late": [
     13,
     14,
     15,
@@ -1907,21 +1963,7 @@
     20,
     21,
     22
-   ],
-   "sources": {
-    "codex": [
-     10,
-     13,
-     14,
-     15,
-     16,
-     17,
-     19,
-     20,
-     21,
-     22
-    ]
-   }
+   ]
   },
   {
    "id": "D68",
@@ -2155,16 +2197,17 @@
    "firstOccasion": 13,
    "sightings": [
     13,
-    14,
-    22
+    14
    ],
    "sources": {
     "codex": [
      13,
-     14,
-     22
+     14
     ]
-   }
+   },
+   "late": [
+    22
+   ]
   },
   {
    "id": "D79",
@@ -2180,15 +2223,16 @@
    "confidence": "sure",
    "firstOccasion": 13,
    "sightings": [
-    13,
-    20
+    13
    ],
    "sources": {
     "codex": [
-     13,
-     20
+     13
     ]
-   }
+   },
+   "late": [
+    20
+   ]
   },
   {
    "id": "D80",
@@ -3058,12 +3102,532 @@
      22
     ]
    }
+  },
+  {
+   "id": "D121",
+   "claim": "Removing a custom affordance mid-gesture leaves the workspace stuck in resize/dragging mode",
+   "where": "src/react/affordances.tsx:178 (AffordanceLayer)",
+   "severity": "medium",
+   "scenario": "A custom workspace seam reports onActive(true) and the host then turns affordances off or removes the seam while the pointer is held. The renderer disappears, but the layer still keeps its ID in activeIds. The workspace retains data-workspace-dragging and continues to suppress descendant settle animations. The layer already clears stale armed victims on these transitions and should also release stale active handles.",
+   "size": "function",
+   "cause": "active handle bookkeeping has no removal or renderer-switch cleanup",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    25,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "fix": [
+    "src/react/affordances.tsx"
+   ]
+  },
+  {
+   "id": "D122",
+   "claim": "Nested renderer focus can enter a pane inside a shadow root but focus restoration cannot reach it there",
+   "where": "src/react/focus/domFocusAdapter.ts:14 (focusWrapper)",
+   "severity": "medium",
+   "scenario": "Render a pane through a React portal into an open shadow root whose host is inside FocusProvider. A click inside the pane sets store focus through composedPath and focusOwner. Later store.focusNode or keyboard navigation back to the pane cannot put the caret there, because the reverse lookup only searches the light DOM and never finds that wrapper. The same lookup also excludes it from the provider's fallback tab stop.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx",
+    "src/react/focus/domFocusAdapter.ts"
+   ],
+   "size": "design",
+   "cause": "composed-tree ownership paired with light-DOM-only lookup",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    25,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "Under workspace zoom, F6 cycling stops on a candidate in a withheld root",
+   "where": "src/react/focus/FocusProvider.tsx:351 (FocusProvider)",
+   "severity": "medium",
+   "scenario": "With three panes ordered A, B, C, zoom the workspace root containing A and C while the separate root containing B is withheld. With a geometry source still holding B's last rect (for example between the DOM commit and the resize observer), F6 from A resolves B then rejects it, so repeated presses never get to C. The no-selection branch filters before picking; navigation with a selection should also exclude withheld panes before resolving.",
+   "size": "function",
+   "cause": "workspace visibility is checked after resolving the destination",
+   "confidence": "sure",
+   "recurs": "D14",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "Clicking a pane during its hide dwell puts model focus back on the hidden node",
+   "where": "src/react/focus/FocusProvider.tsx:97 (focusFrom)",
+   "severity": "medium",
+   "scenario": "Configure lifecycle dwell, hide a focusable panel, and click an input inside it while the published panel is still rendered. The focusin bridge checks only the truth node's focus capability. Store.focusNode accepts the hidden node, so the pane regains model focus and keeps it after its DOM disappears. The bridge should ignore focus entering a pane whose live lifecycle or ancestor already hides it.",
+   "size": "function",
+   "cause": "capability check used as a live focus eligibility check",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "Keyboard reveal loses the caret when the revealed layout needs its viewport before it can be focused",
+   "where": "src/react/RevealHandle.tsx:86 (revealWithKeyboard)",
+   "severity": "medium",
+   "scenario": "Hide a workspace root running a grid with overflowMode 'unplaced' and a fixed positive cell size. Let its ResizeObserver report the hidden 0-by-0 viewport, then activate the reveal button from the keyboard. The store shows the root immediately, but focusRevealed queries shownChildren against the zero viewport and finds no eligible child. After measurement makes the grid usable, there is no second attempt and the removed reveal button leaves focus on the document.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "design",
+   "cause": "focus handoff runs before the revealed subtree is laid out",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "A flow preset inside a placed slot publishes its descendants' rects at the wrong origin",
+   "where": "src/react/focus/useFlowGeometry.ts:51 (measure)",
+   "severity": "medium",
+   "scenario": "Put a flow Zone inside a strategy-placed preset slot, give its own shell a top margin, and let the parent reposition the slot with a settle transition. The DOM node carrying data-node is usually the shell itself. The code falls back to its own measured origin, then substitutes the parent's slot origin, canceling the shell's margin. Sibling containers therefore score arrows against shifted descendant rects. The correction needs the outer data-placement-box geometry so it preserves the measured inset within the slot.",
+   "size": "function",
+   "cause": "shell origin is used as the parent placement-box origin",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     25,
+     27
+    ]
+   },
+   "fix": [
+    "src/react/focus/useFlowGeometry.ts"
+   ]
+  },
+  {
+   "id": "D127",
+   "claim": "Workspace zoom measures against a positioned frame, so a root inside it does not get the documented full-workspace bounds",
+   "where": "src/react/Workspace.tsx:115 (measureZoomFrame)",
+   "severity": "medium",
+   "scenario": "Put a WorkspaceRoot inside a position: relative host frame that is narrower than the workspace, then zoom that root. The README promises the zoomed root fills its nearest positioned ancestor. The adapter measures the full workspace and converts that box to the frame's coordinates, so the root extends beyond the frame.",
+   "size": "design",
+   "cause": "zoom dimensions come from the workspace regardless of the root's containing block",
+   "confidence": "sure",
+   "recurs": "D89",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "fix": [
+    "src/react/Workspace.tsx",
+    "README.md"
+   ]
+  },
+  {
+   "id": "D128",
+   "claim": "A reflected (RTL/mirrored) workspace frame clips its roots against the wrong padding edge",
+   "where": "src/react/Workspace.tsx:189 (contentOf)",
+   "severity": "low",
+   "scenario": "Wrap a workspace root in an overflow-hidden frame with scaleX(-1) and padding on only one side. The rect mapper normalizes the frame into workspace coordinates, but contentOf then applies the physical left border and padding at the workspace's left edge using a positive scale. Reflection puts those insets on the right. The seam can be drawn under the clipped area, or its bounds can exclude visible room.",
+   "size": "function",
+   "cause": "clipping frame geometry discards axis orientation",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24
+    ]
+   },
+   "fix": [
+    "src/react/Workspace.tsx"
+   ]
+  },
+  {
+   "id": "D129",
+   "claim": "Pressing a wrapped strip gutter raises the pane, which reorders the panes before the drag starts",
+   "where": "src/react/affordance-hit.ts:31 (raiseOnPress)",
+   "severity": "medium",
+   "scenario": "Use pageStrategy(stripStrategy) with a resizable default-mode strip, at least three visible panes on the same page, and raise: 'click' on the container. A gutter in that strip has bounds and a single affected pane. The outer strategy ID is the pager's, so the tiled-seam guard misses it. Pointerdown raises that pane to the end and moves or removes the seam before any resize motion. The same strip without the pager skips the raise.",
+   "size": "function",
+   "cause": "tiled-seam recognition depends on the outer strategy ID",
+   "confidence": "sure",
+   "recurs": "D67",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "Resize hit padding extends over the adjacent page bar and intercepts its clicks",
+   "where": "src/react/affordances.tsx:367 (ClickAffordance)",
+   "severity": "medium",
+   "scenario": "Put a resizable desktop window flush against the bottom edge of a pageStrategy body with a bottom page bar. The south resize edge's visual rect stops at the bar, so the page layout gives the switcher no extra depth for that edge. The React layer pads the edge outward into the bar, but the click button draws at its unadjusted rect.z. The first pixels of the button start a window resize instead of switching pages.",
+   "fix": [
+    "src/react/affordance-hit.ts",
+    "src/layout/page.ts",
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "visual overlap determines click depth while expanded bounds determine pointer hits",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    26
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "Keyboard reveal can move focus to a child that the reopened layout does not render",
+   "where": "src/react/RevealHandle.tsx:38 (focusRevealed)",
+   "severity": "medium",
+   "scenario": "Hide a root using a workspace seam, with a shelf layout inside. Its first focusable child has no natural or preferred size and is unplaced, while its second child has a preferred size and renders. Press Enter on the reveal handle. Shelf has no shownChildren hook, so the traversal focuses the first child by lifecycle alone. The reveal button disappears and the adapter has no wrapper for the new model focus, even though the reopened root has a visible child.",
+   "fix": [
+    "src/react/RevealHandle.tsx",
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "design",
+   "cause": "keyboard focus chosen before checking rendered placements",
+   "confidence": "sure",
+   "recurs": "D109",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "Desktop corner hit padding reaches farther inward than the adjacent edge padding",
+   "where": "src/react/affordance-hit.ts:76 (hitArea)",
+   "severity": "low",
+   "scenario": "Enable desktop title dragging and corner resizing with the default 4px hit padding. A northwest corner gets 4px of extra hit area in both directions on both axes, while the north and west edges expand outward only. A press several pixels inside the title area beyond the painted corner starts a diagonal resize because resize handles sort above the title drag band.",
+   "fix": [
+    "src/react/affordance-hit.ts"
+   ],
+   "size": "function",
+   "cause": "one-dimensional outward edge parsing omits corner directions",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "Clicking outside after a focused wrapper disappears can leave caret restoration armed",
+   "where": "src/react/focus/FocusProvider.tsx:127 (FocusProvider)",
+   "severity": "low",
+   "scenario": "Start a drag with focus in a pane whose wrapper is removed for the drag preview, on a browser that does not fire focusout on removal. While focus is on body, click a nonfocusable element outside the layout. There is no pane focusout to consume the outside-press flag. On a subsequent store update with unchanged focus, the provider still treats the caret as its own and can pull it back into the restored pane.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "function",
+   "cause": "outside pointer intent only clears ownership during focusout",
+   "confidence": "likely",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "A focused collapsed pane keeps the only pane tab stop, so keyboard users cannot reach any pane",
+   "where": "src/react/focus/FocusProvider.tsx:263 (recompute)",
+   "severity": "medium",
+   "scenario": "The host collapses an empty, focused panel-container to a nonzero 32px bar while a sibling remains open. The selected wrapper still exists and passes hasNavigableRect on size alone. The provider leaves the tab stop on the collapsed pane even though navigableLeaves excludes its collapsed rect and contains the open sibling.",
+   "size": "function",
+   "cause": "selected pane checks extent without collapse status",
+   "confidence": "sure",
+   "recurs": "D68",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     25,
+     27
+    ]
+   },
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ]
+  },
+  {
+   "id": "D135",
+   "claim": "F6 can move focus to a pane that has no wrapper in this provider",
+   "where": "src/react/focus/FocusProvider.tsx:353 (onKeyDown)",
+   "severity": "medium",
+   "scenario": "A custom chrome removes a pane wrapper while its strategy still publishes a placement, as in the focused-wrapper removal test. With model focus on another pane, F6 can resolve to the missing wrapper. The final optional-chain check accepts it, prevents the key's default action, and changes model focus without moving the DOM caret. Cycling should skip the missing wrapper just as it does when starting with no model focus.",
+   "size": "function",
+   "cause": "scope filtering only when model focus is absent",
+   "confidence": "sure",
+   "recurs": "D30",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "A zoomed root keeps transforms that its CSS class supplies",
+   "where": "src/react/Workspace.tsx:561 (WorkspaceRoot)",
+   "severity": "medium",
+   "scenario": "A host assigns a root a class that translates or scales its box in the ordinary workspace. Zoom strips the same transform when supplied through the style prop, but a class transform still applies to the newly measured zoom frame. For example, a root with transform: translateX(24px) in its class renders 24px to the right of the workspace padding box when zoomed.",
+   "fix": [
+    "src/react/styles.css"
+   ],
+   "size": "function",
+   "cause": "zoom resets only inline transform declarations",
+   "confidence": "sure",
+   "recurs": "D103",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "A nested store can overwrite another store's focus geometry",
+   "where": "src/react/focus/useGeometrySource.ts:98 (GeometryProvider)",
+   "severity": "medium",
+   "scenario": "Wrap an outer store's FocusProvider and a nested store's FocusProvider in a shared GeometryProvider. Both stores use an editor ID, as the nested-provider focus test does. Their publishers write the same rect key even though the DOM focus scopes treat the editors as separate. useGeometrySource reads whichever rect was written last, so the outer editor can be scored at the inner editor's location or lose geometry when the inner renderer unmounts.",
+   "size": "design",
+   "cause": "registry keys omit store identity",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "Pressing a grid span handle raises the cell, which reorders it before the resize starts",
+   "where": "src/react/affordance-hit.ts:33 (raiseOnPress)",
+   "severity": "medium",
+   "scenario": "Use a resizable auto-placed grid with four columns, three panes, room for a second row, and raise: 'click'. Pointerdown on the first pane's row-span handle raises it to the end of childOrder because the handle affects one child and the strategy is grid. The grid assigns the pane a different column before the drag runs. The keyboard resize leaves the order alone. A seam resize should keep the cell it started on.",
+   "size": "function",
+   "cause": "single-child grid resize treated as floating window chrome",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     26,
+     27
+    ]
+   },
+   "fix": [
+    "src/react/affordance-hit.ts"
+   ]
+  },
+  {
+   "id": "D139",
+   "claim": "Workspace measurement clips roots at a nested overflow frame's content edge rather than the edge where it actually clips",
+   "where": "src/react/Workspace.tsx:231 (measure)",
+   "severity": "medium",
+   "scenario": "Put a root inside a 200px content-width frame with 20px horizontal padding and overflow hidden. A 220px root starting at the frame's content origin visibly extends into the right padding, up to the actual clip edge. Workspace cuts those last 20px out of its measurement, placing the seam too far inward and using the wrong extent for resize limits. Overflow hidden clips at the padding edge.",
+   "size": "line",
+   "cause": "direct parent content box reused as overflow clip",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "When a remount changes only the DOM, the selected pane loses DOM focus and the caret is not restored",
+   "where": "src/react/focus/FocusProvider.tsx:277 (FocusProvider)",
+   "severity": "medium",
+   "scenario": "A host has a focused pane in a store-driven Container and changes a React key to remount that renderer while leaving the store's nodes and focus untouched. The old focused element is removed, and the replacement wrapper carries the selected tab stop, but the MutationObserver only recomputes entryId. No store notification requests presentation, so the caret falls back to the browser and the next arrow never reaches the pane. The selected replacement should recover the caret the layout held.",
+   "size": "function",
+   "cause": "focus presentation tied to store notifications",
+   "confidence": "likely",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "A collapsed overflow frame clips a root out of view, but measurement still leaves its workspace seam interactive",
+   "where": "src/react/Workspace.tsx:204 (measure)",
+   "severity": "medium",
+   "scenario": "Put the sidebar root directly inside a CSS-collapse wrapper with overflow: hidden and shrink that wrapper's width to zero while its fixed-width child stays mounted. The parent content width becomes Infinity for clipping, so the invisible root contributes its full width and the workspace still draws a seam against it. A zero-width clipping frame should contribute zero visible width and leave no pointer target for that seam.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/workspace.ts"
+   ],
+   "size": "function",
+   "cause": "a zero-size content box is treated as unbounded and zero main-axis seam endpoints are accepted",
+   "confidence": "sure",
+   "recurs": "D118",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "Scrolling a clipped workspace pane changes its measured extent, so a small resize drag is applied as a large shrink",
+   "where": "src/react/Workspace.tsx:238 (measure)",
+   "severity": "medium",
+   "scenario": "A horizontally scrolled overflow frame clips the first 80 pixels of an initially 240-pixel fixed-width sidebar, while the boundary with the neighboring root is still visible. Before any size is stored, the core starts the resize at the clipped width of 160. An 8-pixel grow writes 168 as the sidebar's full CSS width, shrinking it by 72 pixels. Clipping should limit the seam's visible hit geometry without changing the size the drag starts from.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/workspace.ts"
+   ],
+   "size": "design",
+   "cause": "clipped visible bounds also serve as the pane's resize dimensions",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1280,
- "reviewAt": "cabb4b302196febbe9f9045a7c4865f80454ef25",
+ "reviewAt": "5b405059cd601191185cdba5e2dfe98d2d5356d9",
  "fixMoves": [
   {
    "run": 2,
@@ -3140,6 +3704,13 @@
    "after": 22,
    "from": "0cc646134186125411884cf312936cfeefe5271e",
    "to": "cabb4b302196febbe9f9045a7c4865f80454ef25",
+   "changed": true
+  },
+  {
+   "run": 175,
+   "after": 22,
+   "from": "cabb4b302196febbe9f9045a7c4865f80454ef25",
+   "to": "5b405059cd601191185cdba5e2dfe98d2d5356d9",
    "changed": true
   }
  ],

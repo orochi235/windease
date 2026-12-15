@@ -1,7 +1,7 @@
 import type { LayoutCell, LayoutResult, LayoutStrategy } from '../../layout-types.js';
 import { withPreviewItem } from '../preview-items.js';
 import { trackAt } from './axis.js';
-import { cellPriority, clampSpan } from './cells.js';
+import { cellPriority, clampSpan, explicitCell } from './cells.js';
 import type { GridConfig } from './config.js';
 import { fitsCapacity } from './dims.js';
 import { projectGridDrop } from './drop.js';
@@ -107,19 +107,35 @@ export const gridStrategy: LayoutStrategy<void, string> = {
       if (span.cols < full.cols || span.rows < full.rows) return undefined;
     }
     const cell: LayoutCell = { col, row };
-    if (compact && cfg.drop?.cell === 'displace') {
+    const overlaps = (c: { col: number; row: number; cols: number; rows: number }) =>
+      col < c.col + c.cols &&
+      c.col < col + span.cols &&
+      row < c.row + c.rows &&
+      c.row < row + span.rows;
+    const displace = compact && cfg.drop?.cell === 'displace';
+    if (displace) {
       const priority = items.reduce((highest, item) => Math.max(highest, cellPriority(item)), 0);
       cell.priority = priority + 1;
     } else {
       for (const [id, c] of geom.cells) {
-        if (id === sourceId) continue;
+        if (id !== sourceId && overlaps(c)) return undefined;
+      }
+    }
+    if (compact && !displace && source) {
+      // Gravity orders panes by their stored row. Place the candidate after
+      // earlier panes that share its columns, even if they have moved up.
+      for (const item of items) {
+        if (item.id === sourceId) continue;
+        const placed = geom.cells.get(item.id);
+        const stated = explicitCell(item);
         if (
-          col < c.col + c.cols &&
-          c.col < col + span.cols &&
-          row < c.row + c.rows &&
-          c.row < row + span.rows
+          placed &&
+          stated &&
+          placed.row < row &&
+          col < placed.col + placed.cols &&
+          placed.col < col + span.cols
         ) {
-          return undefined;
+          cell.row = Math.max(cell.row, stated.row + 1);
         }
       }
     }
@@ -128,11 +144,16 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     const unplaced = cfg.overflowMode === 'unplaced';
     const boundedCompact = compact && (geom.rowCap !== undefined || unplaced);
     const createsTrackedRows = unplaced && geom.rowTracks && row + span.rows > geom.y.count;
-    if (source && (boundedCompact || createsTrackedRows)) {
+    if (source && (boundedCompact || createsTrackedRows || (compact && !displace))) {
       const projected = projectGridDrop(items, { insertId: source.id, insertItem: source, cell });
       const trial = gridGeometry(projected, container, cfg);
-      if (boundedCompact ? !trial.cells.has(source.id) : trial.pixelCulled.has(source.id))
-        return undefined;
+      const landed = trial.cells.get(source.id);
+      if (boundedCompact ? !landed : trial.pixelCulled.has(source.id)) return undefined;
+      if (compact && !displace && landed?.row !== row) {
+        for (const [id, c] of trial.cells) {
+          if (id !== sourceId && overlaps(c)) return undefined;
+        }
+      }
     }
     return cell;
   },

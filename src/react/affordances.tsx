@@ -175,7 +175,7 @@ export function AffordanceLayer({
   // pressed handle when the press raises its window, dropping the pointer
   // capture the drag runs on.
   const firstSeen = useRef(new Map<string, number>());
-  const activeIds = useRef(new Set<string>());
+  const activeIds = useRef(new Map<string, string>());
   const armedVictims = useRef(new Map<string, NodeId>());
   const labels = () =>
     render ? JSON.stringify(affordances.map((aff) => affordanceLabel(store, aff))) : '';
@@ -189,10 +189,13 @@ export function AffordanceLayer({
   useLayoutEffect(() => {
     firstSeen.current = new Map(ordered.map((aff, index) => [aff.id, index]));
   }, [ordered]);
-  const reportActive = (id: string, active: boolean) => {
-    if (active) activeIds.current.add(id);
-    else activeIds.current.delete(id);
-    onActiveChange(active ? id : (activeIds.current.values().next().value ?? null));
+  const reportActive = (key: string, id: string, active: boolean) => {
+    const handles = activeIds.current;
+    if (active) {
+      handles.delete(key);
+      handles.set(key, id);
+    } else if (!handles.delete(key)) return;
+    onActiveChange([...handles.values()].at(-1) ?? null);
   };
   const reportArm = (handle: string, victim: NodeId | null) => {
     armedVictims.current.delete(handle);
@@ -205,16 +208,23 @@ export function AffordanceLayer({
     const victims = armedVictims.current;
     const changedMode = renderMode !== previousMode.current;
     previousMode.current = renderMode;
-    if (victims.size === 0) return;
+    const active = activeIds.current;
+    const mounted = renderMode === 'off' ? [] : affordances;
+    const keys = new Set(mounted.map((aff) => gestureIdentity?.(aff) ?? aff.id));
+    let released = false;
+    for (const key of active.keys()) {
+      if (changedMode || !keys.has(key)) released = active.delete(key) || released;
+    }
+    if (released) onActiveChange([...active.values()].at(-1) ?? null);
     let changed = false;
     for (const id of victims.keys()) {
-      if (changedMode || !affordances.some((affordance) => affordance.id === id)) {
+      if (changedMode || !mounted.some((affordance) => affordance.id === id)) {
         victims.delete(id);
         changed = true;
       }
     }
     if (changed) publishBuryArm([...victims.values()].at(-1) ?? null);
-  }, [affordances, publishBuryArm, renderMode]);
+  }, [affordances, gestureIdentity, onActiveChange, publishBuryArm, renderMode]);
   if (!render) return null;
   const titleBands = new Map<string, Rect>();
   for (const aff of ordered) {
@@ -228,6 +238,9 @@ export function AffordanceLayer({
       );
     }
   }
+  const pageBars = affordances
+    .filter((aff) => aff.kind === 'click' && unscopedAffordanceId(aff.id).startsWith('page:'))
+    .map((aff) => aff.rect);
   const frozen: { x: Rect[]; y: Rect[] } = { x: [], y: [] };
   if (placements && sticky) {
     for (const [id, inset] of sticky) {
@@ -309,6 +322,14 @@ export function AffordanceLayer({
               clipDesktopResizeHit(previousClip?.(hit) ?? hit, shown, band, axis);
           }
         }
+        if (aff.kind.startsWith('resize-') && pageBars.length > 0) {
+          const clipFrozen = clipHitArea;
+          clipHitArea = (hit) =>
+            pageBars.reduce(
+              (area, band) => clipFrozenHit(area, shown, 'y', band),
+              clipFrozen?.(hit) ?? hit,
+            );
+        }
         const onBuryArmChange = (victim: NodeId | null) => reportArm(aff.id, victim);
         const childId = aff.childId;
         const child = childId === undefined ? undefined : placements?.get(childId as NodeId);
@@ -328,7 +349,7 @@ export function AffordanceLayer({
                   }
                 : {}),
               onArm: onBuryArmChange,
-              onActive: (active) => reportActive(aff.id, active),
+              onActive: (active) => reportActive(key, aff.id, active),
             })}
           </Fragment>
         ) : aff.kind === 'click' ? (
@@ -350,7 +371,7 @@ export function AffordanceLayer({
             canCommit={canCommit}
             tabStop={tabStop}
             label={affordanceLabel(store, aff)}
-            onActiveChange={(active) => reportActive(aff.id, active)}
+            onActiveChange={(active) => reportActive(key, aff.id, active)}
           />
         ) : (
           <AffordanceHandle
@@ -364,7 +385,7 @@ export function AffordanceLayer({
             keyStep={keyStep}
             tabStop={tabStop}
             label={affordanceLabel(store, aff)}
-            onActiveChange={(active) => reportActive(aff.id, active)}
+            onActiveChange={(active) => reportActive(key, aff.id, active)}
             onBuryArmChange={onBuryArmChange}
             canBury={permitsBury}
             clipHitArea={clipHitArea}

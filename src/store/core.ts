@@ -210,8 +210,9 @@ export function configKey(config: unknown, key: string): unknown {
 }
 
 /** TypeScript's void callbacks accept promises, so check the inferred return type. */
-export type SynchronousCallback<T> = () => T &
-  (Extract<T, PromiseLike<unknown>> extends never ? unknown : never);
+export type SynchronousCallback<T, Args extends unknown[] = []> = (
+  ...args: Args
+) => T & (Extract<T, PromiseLike<unknown>> extends never ? unknown : never);
 
 /** See `Store.transact`. */
 export function transact(c: StoreCore, fn: () => void, label?: string): void {
