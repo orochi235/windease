@@ -12,6 +12,24 @@ async function place(page: Page, id: string, col: number, row: number): Promise<
   await page.getByRole('button', { name: 'Place' }).click();
 }
 
+test('the outer grid tracks fit inside the zone border when padding is zero', async ({ page }) => {
+  await openStory(page, 'grid--grid&arg-padding=0');
+  const zone = page.locator('[data-node-container="grid"]');
+  await expect(zone.locator('[data-node="panel-4"]')).toBeVisible();
+  await expect
+    .poll(() =>
+      zone.evaluate((el) => {
+        const root = el.getBoundingClientRect();
+        const pane = el.querySelector('[data-node="panel-4"]')!.getBoundingClientRect();
+        return [
+          pane.right - (root.x + el.clientLeft + el.clientWidth),
+          pane.bottom - (root.y + el.clientTop + el.clientHeight),
+        ].map(Math.round);
+      }),
+    )
+    .toEqual([0, 0]);
+});
+
 test.describe('grid placement.cell — periodic table', () => {
   test('each element sits at its group and period, leaving the gaps open', async ({ page }) => {
     await openStory(page, TABLE);
@@ -38,7 +56,7 @@ test.describe('grid placement.cell — periodic table', () => {
     await expect(element(page, 'he')).toBeVisible();
   });
 
-  test('a flowed element keeps its cell when the form tries to place another one there', async ({
+  test('refusing placement onto a flowed element leaves it free to flow later', async ({
     page,
   }) => {
     await openStory(page, TABLE);
@@ -50,10 +68,43 @@ test.describe('grid placement.cell — periodic table', () => {
       .poll(async () => Math.round((await boxOf(element(page, 'o'))).y))
       .toBe(Math.round(before.y));
     await place(page, 'h', 1, 0);
-    await expect(page.getByTestId('unplaced')).toHaveText('Unplaced: h');
+    await expect(
+      page.getByText('That cell contains a flowing element. Choose an empty cell.'),
+    ).toBeVisible();
     const oxygen = await settledBox(element(page, 'o'));
-    expect(oxygen.x).toBeCloseTo(before.x + before.w + 4, 0);
-    expect(oxygen.y).toBeCloseTo(before.y, 0);
+    const hydrogen = await settledBox(element(page, 'h'));
+    expect(oxygen.x).toBeCloseTo(hydrogen.x + hydrogen.w + 4, 0);
+    expect(oxygen.y).toBeCloseTo(hydrogen.y, 0);
+    await place(page, 'h', 2, 0);
+    await expect
+      .poll(async () => Math.round((await boxOf(element(page, 'o'))).x))
+      .toBe(Math.round(before.x));
+  });
+
+  test('cell mode refuses a drop onto an occupied cell without clearing the old cell', async ({
+    page,
+  }) => {
+    await openStory(page, TABLE);
+    await page.getByTestId('cell-drop').check();
+    const oxygen = await settledBox(element(page, 'o'));
+    const neon = await settledBox(element(page, 'ne'));
+    await dragMouse(page, centerOf(oxygen), centerOf(neon));
+    await expectStill(page, () => boxOf(element(page, 'o')), oxygen);
+    await expect(page.getByTestId('unplaced')).toHaveText('Unplaced: none');
+  });
+
+  test('the empty third period remains available for a cell drop', async ({ page }) => {
+    await openStory(page, TABLE);
+    const originalThird = await settledBox(element(page, 'na'));
+    for (const [index, id] of ['na', 'mg', 'al', 'si', 'p', 's', 'cl', 'ar'].entries()) {
+      await place(page, id, index + 2, 0);
+    }
+    await page.getByTestId('cell-drop').check();
+    const oxygen = centerOf(await settledBox(element(page, 'o')));
+    await dragMouse(page, oxygen, centerOf(originalThird));
+    await expect
+      .poll(async () => Math.round((await boxOf(element(page, 'o'))).y))
+      .toBe(Math.round(originalThird.y));
   });
 
   test('requires both coordinates and restores the form defaults on reset', async ({ page }) => {

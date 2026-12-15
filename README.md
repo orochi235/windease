@@ -1318,7 +1318,7 @@ logic, but takes geometry as data and never binds a listener:
 
 ```ts
 const engine = new DragEngine(store);
-engine.addDropTarget(zoneId, { bounds: () => ({ x: 0, y: 0, w: 400, h: 300 }) });
+engine.addDropTarget(zoneId, { bounds: () => ({ x: 0, y: 0, z: 0, w: 400, h: 300 }) });
 engine.tryBegin(panelId);
 engine.updateHoverByPoint(x, y);
 engine.drop();

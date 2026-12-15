@@ -58,6 +58,27 @@ it('consumes the release click of a drag canceled by Escape', () => {
   }
 });
 
+it('expires release listeners after a canceled drag receives no release', () => {
+  vi.useFakeTimers();
+  const drag = controller();
+  const removed = vi.spyOn(window, 'removeEventListener');
+  try {
+    trackPress(drag, A, start, 4);
+    move(1);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(drag.state()).toBeNull();
+    removed.mockClear();
+
+    vi.runOnlyPendingTimers();
+
+    expect(removed.mock.calls.map(([type]) => type)).toEqual(
+      expect.arrayContaining(['pointerup', 'pointercancel', 'pointerdown', 'blur']),
+    );
+  } finally {
+    removed.mockRestore();
+  }
+});
+
 it('suppresses a delayed touch release click without taking keyboard activation', () => {
   vi.useFakeTimers();
   const drag = controller();

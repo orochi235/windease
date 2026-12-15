@@ -69,7 +69,7 @@ export const Photos: Story = () => {
   const store = useMemo(makeStore, []);
   const [width, setWidth] = useState(900);
   const [rowHeight, setRowHeight] = useState(160);
-  const [minRowHeight, setMinRowHeight] = useState(0);
+  const [minRowHeight, setMinRowHeight] = useState(80);
   const [justifyLast, setJustifyLast] = useState(false);
 
   return (
@@ -107,7 +107,7 @@ export const Photos: Story = () => {
                 setMinRowHeight(minimum);
                 store.updateContainerConfig(ZONE_ID, {
                   rowHeight: next,
-                  minRowHeight: minimum > 0 ? minimum : undefined,
+                  minRowHeight: minimum,
                 });
               }}
             />{' '}
@@ -126,10 +126,10 @@ export const Photos: Story = () => {
               onChange={(e) => {
                 const next = Number(e.target.value);
                 setMinRowHeight(next);
-                store.updateContainerConfig(ZONE_ID, { minRowHeight: next > 0 ? next : undefined });
+                store.updateContainerConfig(ZONE_ID, { minRowHeight: next });
               }}
             />{' '}
-            <output>{minRowHeight > 0 ? minRowHeight : `default (${rowHeight / 2})`}</output>
+            <output>{minRowHeight}</output>
           </label>
           <label>
             <input

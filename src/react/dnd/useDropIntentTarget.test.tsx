@@ -72,6 +72,8 @@ function Fixture({
   strategyId,
   measureSource,
   previewCursor,
+  useBuiltin = false,
+  splitOnDrop,
 }: {
   preview: boolean;
   observe: (ctx: DropIntentContext) => void;
@@ -85,6 +87,8 @@ function Fixture({
   strategyId?: string;
   measureSource?: boolean;
   previewCursor?: (point: { x: number; y: number }) => void;
+  useBuiltin?: boolean;
+  splitOnDrop?: boolean;
 }) {
   const target = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
@@ -99,16 +103,19 @@ function Fixture({
     sticky: new Map([[HEADER, { y: 0 }]]),
     readBaseLayout,
     strategyId,
+    splitOnDrop,
     ...(flow
       ? { isFlow: true, ...(flow === true ? { axis: 'x' as const } : {}) }
       : cellAt
         ? { cellAt, requireCell }
-        : {
-            dropIntent: (ctx: DropIntentContext) => {
-              observe(ctx);
-              return resolve?.(ctx) ?? { kind: 'insert', index: 0 };
-            },
-          }),
+        : useBuiltin
+          ? {}
+          : {
+              dropIntent: (ctx: DropIntentContext) => {
+                observe(ctx);
+                return resolve?.(ctx) ?? { kind: 'insert', index: 0 };
+              },
+            }),
   });
   capture(useDragController());
   return (
@@ -587,6 +594,83 @@ it('uses the flex row’s main axis when the pointer is in cross-axis padding', 
 
   await sample(controller, 100, 90);
   expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+});
+
+it('uses the shared row of unequal, center-aligned grid children', async () => {
+  const store = storeWithNodes();
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          preview={false}
+          observe={() => {}}
+          retarget={false}
+          flow="inferred"
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const target = getByTestId('target');
+  target.style.display = 'grid';
+  bounds(getByTestId('inner'), 0, 200, 300);
+  bounds(target, 0, 200, 300);
+  getByTestId('header').getBoundingClientRect = () => new DOMRect(0, 0, 100, 300);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(100, 140, 100, 20);
+
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(controller, 190, 145);
+
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 2 });
+});
+
+it.each([
+  { cssScale: '-1 1', point: { x: 2, y: 30 }, expected: { kind: 'insert', index: 2 } },
+  {
+    cssScale: '1 -1',
+    point: { x: 55, y: 5 },
+    expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'end' },
+  },
+])('uses layout direction for a $cssScale reflection', async ({ cssScale, point, expected }) => {
+  const store = storeWithNodes();
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          preview={false}
+          observe={() => {}}
+          retarget={false}
+          useBuiltin
+          splitOnDrop
+          strategyId="strip"
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const target = getByTestId('target');
+  target.style.scale = cssScale;
+  bounds(getByTestId('inner'), 0, 200, 100);
+  bounds(target, 0, 200, 100);
+  Object.defineProperties(target, { offsetWidth: { value: 200 }, offsetHeight: { value: 100 } });
+  const reflectedX = cssScale === '-1 1';
+  getByTestId('header').getBoundingClientRect = () => new DOMRect(reflectedX ? 100 : 5, 0, 95, 100);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(reflectedX ? 5 : 100, 0, 95, 100);
+
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(controller, point.x, point.y);
+
+  expect(controller.state()?.hover?.intent).toEqual(expected);
 });
 
 it('uses a wrapped flex row’s declared axis when every pane fills its line', async () => {
