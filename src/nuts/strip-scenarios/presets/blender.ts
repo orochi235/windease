@@ -4,7 +4,13 @@ import { DPR_125_LAPTOP, h, w } from '../helpers.js';
 /** Blender scales every area metric by the UI scale; these are its 1.0 values. */
 const BLENDER_HEADER = 26;
 const BLENDER_AREA_MIN_X = 29;
+const BLENDER_STATUS = 22;
+const BLENDER_TIMELINE = 96;
+const BLENDER_RIGHT = 280;
+const BLENDER_OUTLINER = 200;
 const BLENDER_SEAM = { gap: 2, resizeMode: 'neighbor', overshoot: 'destroy', buryThreshold: 24 };
+const BLENDER_MAIN =
+  DPR_125_LAPTOP.h - BLENDER_HEADER - BLENDER_STATUS - BLENDER_TIMELINE - 3 * BLENDER_SEAM.gap;
 
 function blenderSplits(depth: number, level = 0): PresetNode {
   const axis = level % 2 === 0 ? 'x' : 'y';
@@ -63,7 +69,7 @@ export const BLENDER_PRESETS: Preset[] = [
       mechanics: {
         id: 'blender',
         strategy: 'strip',
-        config: { axis: 'y', ...BLENDER_SEAM },
+        config: { axis: 'y', fill: true, ...BLENDER_SEAM },
         children: [
           {
             id: 'bl-topbar',
@@ -73,27 +79,30 @@ export const BLENDER_PRESETS: Preset[] = [
           {
             id: 'bl-main',
             strategy: 'strip',
-            config: { axis: 'x', ...BLENDER_SEAM },
+            config: { axis: 'x', fill: true, ...BLENDER_SEAM },
+            placement: { share: BLENDER_MAIN },
             hints: { minSize: h(BLENDER_HEADER) },
             children: [
               {
                 id: 'bl-viewport',
+                placement: { share: DPR_125_LAPTOP.w - BLENDER_RIGHT - BLENDER_SEAM.gap },
                 hints: { minSize: w(BLENDER_AREA_MIN_X) },
               },
               {
                 id: 'bl-right',
                 strategy: 'strip',
-                config: { axis: 'y', ...BLENDER_SEAM },
-                placement: { size: { w: 280 } },
+                config: { axis: 'y', fill: true, ...BLENDER_SEAM },
+                placement: { share: BLENDER_RIGHT },
                 hints: { minSize: w(BLENDER_AREA_MIN_X) },
                 children: [
                   {
                     id: 'bl-outliner',
-                    placement: { size: { h: 200 } },
+                    placement: { share: BLENDER_OUTLINER },
                     hints: { minSize: h(BLENDER_HEADER) },
                   },
                   {
                     id: 'bl-properties',
+                    placement: { share: BLENDER_MAIN - BLENDER_OUTLINER - BLENDER_SEAM.gap },
                     hints: { minSize: h(BLENDER_HEADER) },
                   },
                 ],
@@ -102,13 +111,13 @@ export const BLENDER_PRESETS: Preset[] = [
           },
           {
             id: 'bl-timeline',
-            placement: { size: { h: 96 } },
+            placement: { share: BLENDER_TIMELINE },
             hints: { minSize: h(BLENDER_HEADER) },
           },
           {
             id: 'bl-status',
-            placement: { size: { h: 22 } },
-            hints: { minSize: h(22), maxSize: h(22) },
+            placement: { size: { h: BLENDER_STATUS } },
+            hints: { minSize: h(BLENDER_STATUS), maxSize: h(BLENDER_STATUS) },
           },
         ],
       },

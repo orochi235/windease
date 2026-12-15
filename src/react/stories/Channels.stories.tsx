@@ -44,6 +44,8 @@ const recedeStrategy: LayoutStrategy<void, string> = {
 };
 
 const STRATEGIES = { recede: recedeStrategy as never };
+const MIN_CARDS = 2;
+const MAX_CARDS = 9;
 
 /** Reads one number the core carried but never looked at. */
 function Card({ id }: { id: NodeId }) {
@@ -74,10 +76,18 @@ export const RecedingRow: Story = () => {
         <button type="button" onClick={() => setFrom(from === 'front' ? 'back' : 'front')}>
           fade from: {from}
         </button>
-        <button type="button" onClick={() => setCount((c) => Math.min(9, c + 1))}>
+        <button
+          type="button"
+          disabled={count >= MAX_CARDS}
+          onClick={() => setCount((c) => Math.min(MAX_CARDS, c + 1))}
+        >
           add card
         </button>
-        <button type="button" onClick={() => setCount((c) => Math.max(2, c - 1))}>
+        <button
+          type="button"
+          disabled={count <= MIN_CARDS}
+          onClick={() => setCount((c) => Math.max(MIN_CARDS, c - 1))}
+        >
           remove card
         </button>
         <span className="channels-demo__readout">{count} cards</span>
@@ -90,6 +100,7 @@ export const RecedingRow: Story = () => {
             strategyId="recede"
             config={{ from, gap: 8 }}
             viewport={{ w: 720, h: 140 }}
+            style={{ boxSizing: 'content-box' }}
           >
             {ids.map((id) => (
               <Panel key={String(id)} id={id}>

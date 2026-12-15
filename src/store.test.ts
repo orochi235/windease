@@ -164,6 +164,66 @@ describe('Store — register / unregister', () => {
     expect(cb).toHaveBeenCalledWith({ id: 'z' });
   });
 
+  it('reports registration before an arrival observer can close the new tab', async () => {
+    const s = fresh();
+    const parent = id('parent');
+    const incoming = id('incoming');
+    s.registerNode(
+      createNode({ id: parent, container: { strategyId: 'stack', config: { show: 'dropped' } } }),
+    );
+    s.registerNode(createNode({ id: id('existing'), kind: 'panel', parentId: parent }));
+    s.showNode(id('existing'));
+    await Promise.resolve();
+    const events: string[] = [];
+    s.events.on('node.registered', ({ id }) => {
+      if (id === incoming) events.push('registered');
+    });
+    s.events.on('node.unregistered', ({ id }) => {
+      if (id === incoming) events.push('unregistered');
+    });
+    s.events.on('container.configChanged', ({ id }) => {
+      const config = s.getNodeTruth(parent)?.container?.config;
+      if (id === parent && (config as { activeId?: string })?.activeId === incoming) {
+        events.push('arrival');
+        s.unregisterNode(incoming);
+      }
+    });
+
+    s.registerNode(createNode({ id: incoming, kind: 'panel', parentId: parent }));
+
+    expect(events).toEqual(['registered', 'arrival', 'unregistered']);
+    expect(s.getNodeTruth(incoming)).toBeUndefined();
+  });
+
+  it('repairs the surviving pins before the removed child emits its destroyed transition', () => {
+    const s = fresh();
+    const parent = id('parent');
+    const removed = id('removed');
+    const pinned = id('pinned');
+    const free = id('free');
+    s.registerNode(
+      createNode({
+        id: parent,
+        container: { strategyId: 'strip', allowsPinning: true, config: {} },
+      }),
+    );
+    for (const id of [removed, pinned, free]) {
+      s.registerNode(createNode({ id, kind: 'panel', parentId: parent }));
+    }
+    s.setPinned(pinned, 1);
+    const seen = vi.fn();
+    s.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id !== removed || machine !== 'lifecycle' || to !== 'destroyed') return;
+      const order = s.getNodeTruth(parent)?.container?.childOrder ?? [];
+      seen(order.indexOf(pinned), s.getPinnedIndex(pinned));
+    });
+
+    s.unregisterNode(removed);
+
+    expect(seen.mock.calls).toEqual([[1, 1]]);
+    expect(s.getNodeTruth(parent)?.container?.childOrder).toEqual([free, pinned]);
+  });
+
   it('unregisters a leaf and emits node.unregistered', () => {
     const s = fresh();
     const cb = vi.fn();

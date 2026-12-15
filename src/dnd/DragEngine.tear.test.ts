@@ -102,6 +102,20 @@ function transactions(s: Store): () => number {
 }
 
 describe('DragEngine — tear: float', () => {
+  it('commits the cursor evaluated for the tear even when a subscriber snaps the ghost', () => {
+    const { e, s } = setup({ root: 'desktop' });
+    e.subscribe((state) => {
+      if (state) state.cursor.x = 320;
+    });
+    e.tryBegin(id('a'));
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover?.tear).toBe(true);
+
+    e.drop();
+
+    expect(s.getPlacement(id('a'))).toMatchObject({ x: 400, y: 150 });
+  });
+
   it('measures the torn tab once per drag and reuses its size on release', () => {
     const stackLayout = vi.fn(stackStrategy.layout);
     const { e, s } = setup({ stackLayout });
@@ -116,6 +130,44 @@ describe('DragEngine — tear: float', () => {
     expect(e.tryBegin(id('b'))).toBe(true);
     e.updateHoverByPoint(500, 190);
     expect(stackLayout).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses the same measured destination children to seed and place a torn tab', () => {
+    const existing = id('existing');
+    const source = id('a');
+    const { s, e } = setup({
+      root: 'custom',
+      naturalSizeOf: (parent, child) =>
+        parent === ROOT && child === existing ? { w: 49, h: 23 } : undefined,
+      floatStrategy: {
+        name: 'custom',
+        initialState: (items) => items.find((item) => item.id === existing)?.natural?.w,
+        layout: () => ({ placements: new Map(), affordances: [] }),
+        float: {
+          keys: ['measured'],
+          place: ({ state, items }) => ({
+            placement: {
+              measured: [state, items?.find((item) => item.id === existing)?.natural?.w],
+            },
+          }),
+        },
+      },
+    });
+    s.registerNode(
+      createNode({
+        id: existing,
+        kind: 'panel',
+        parentId: ROOT,
+        hints: { sizing: { w: 'content' } },
+      }),
+    );
+    s.showNode(existing);
+    expect(e.tryBegin(source)).toBe(true);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getParentTruth(source)?.id).toBe(ROOT);
+    expect(s.getPlacement(source).measured).toEqual([49, 49]);
   });
 
   it('uses the current collapse extent to measure the body of an empty torn tab', () => {
@@ -747,6 +799,26 @@ describe('DragEngine — docking back', () => {
     e.updateHoverByPoint(150, 100);
     e.drop();
     expect(txns()).toBe(1);
+  });
+
+  it('rechecks the live stack policy when the dock transaction begins', () => {
+    const { s, e } = torn();
+    e.addDropTarget(STACK, {
+      bounds: () => STACK_BOX,
+      depth: () => 2,
+      getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
+    });
+    s.events.on('transaction.begin', ({ label }) => {
+      if (label === 'dockStack') s.updateContainerConfig(STACK, { accepts: false });
+    });
+    e.tryBegin(id('a'));
+    e.updateHoverByPoint(150, 100);
+    expect(e.state()?.hover?.accepted).toBe(true);
+
+    e.drop();
+
+    expect(s.getParentTruth(id('a'))?.id).toBe(ROOT);
+    expect(s.getPlacement(id('a')).floating).toBe(true);
   });
 
   it('a stack without tear takes the drop as a plain move', () => {

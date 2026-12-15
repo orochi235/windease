@@ -26,6 +26,13 @@ test.describe('affordanceHitPad', () => {
     await page.getByTestId('hit-pad').fill('-4');
     await expect.poll(async () => Math.round((await boxOf(seam(page, 'left'))).w)).toBe(GUTTER_W);
   });
+  test('fractional padding is accepted and widens both edges', async ({ page }) => {
+    await openStory(page, STORY);
+    const pad = page.getByTestId('hit-pad');
+    await pad.fill('4.5');
+    expect(await pad.evaluate((el: HTMLInputElement) => el.validity.valid)).toBe(true);
+    await expect.poll(async () => (await boxOf(seam(page, 'left'))).w).toBeCloseTo(13);
+  });
   test('widens the grab area and leaves the drawn line where it was', async ({ page }) => {
     await openStory(page, STORY);
     const narrow = await settledBox(seam(page, 'left'));
@@ -66,7 +73,9 @@ test.describe('affordanceKeyStep', () => {
     const target = seam(page, 'left');
     const leftWidth = async () =>
       Number((await page.getByTestId('widths').textContent())?.match(/left=([^ ]+)/)?.[1]);
-    await page.getByTestId('key-step').fill('1.5');
+    const step = page.getByTestId('key-step');
+    await step.fill('1.5');
+    expect(await step.evaluate((el: HTMLInputElement) => el.validity.valid)).toBe(true);
     await target.press('ArrowRight');
     await expect.poll(leftWidth).toBeCloseTo(616 / 3 + 1.5);
     await target.press('ArrowRight');

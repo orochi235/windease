@@ -108,6 +108,15 @@ describe('FakeClock', () => {
     expect(c.now()).toBe(10_020);
   });
 
+  it('drains a large batch of independent timers already due at the same time', () => {
+    const c = new FakeClock();
+    const ids: number[] = [];
+    for (let i = 0; i < 10_001; i++) c.setTimeout(() => ids.push(i), 10);
+    c.advance(10);
+    expect(ids).toEqual(Array.from({ length: 10_001 }, (_, i) => i));
+    expect(c.pending).toBe(0);
+  });
+
   it('diagnoses a timer that recursively advances zero time', () => {
     const clock = new FakeClock();
     const reenter = () => {

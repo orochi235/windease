@@ -74,12 +74,18 @@ function Controls() {
   };
   return (
     <>
-      <button type="button" data-testid="close" onClick={act((id) => store.unregisterNode(id))}>
+      <button
+        type="button"
+        data-testid="close"
+        disabled={!focused}
+        onClick={act((id) => store.unregisterNode(id))}
+      >
         close focused
       </button>
       <button
         type="button"
         data-testid="move"
+        disabled={!focused}
         onClick={act((id) => {
           const from = store.getNode(id)?.membership?.parentId;
           store.moveNode(id, from === DOCK_A ? DOCK_B : DOCK_A);
@@ -142,9 +148,10 @@ export const LiveRegion: Story = () => {
           </div>
           <p className="cap-hint">
             Select Console and choose “send to front,” or choose “move to the other dock” with a
-            pane selected. Both keep focus on that pane. Closing a focused pane can transfer focus
-            to a neighbor. The live region reports each change. Turn off <code>announce</code> if
-            the host supplies its own live region.
+            pane selected. Both keep the pane selected in the store. Keyboard focus stays with the
+            toolbar when you activate its buttons from the keyboard. Return to a pane to use the
+            arrow keys for navigation. The live region reports each change. Turn off{' '}
+            <code>announce</code> if the host supplies its own live region.
           </p>
         </GeometryProvider>
       </StrategyRegistryProvider>

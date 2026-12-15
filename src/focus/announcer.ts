@@ -1,10 +1,14 @@
 import type { Node, NodeId } from '../node.js';
-import { previousOrderOfReorder, reorderWasRaise } from '../store/events.js';
+import {
+  previousOrderOfReorder,
+  previousPlacementOfReorder,
+  reorderWasRaise,
+} from '../store/events.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { announcementName } from './name.js';
 import { hasReachableRect } from './navigable.js';
-import { shownChildren } from './strategy-visibility.js';
+import { shownChildren, type VisibilityProjection } from './strategy-visibility.js';
 import { isWithin } from './successor.js';
 import type { FocusAdapter, GeometrySource } from './types.js';
 
@@ -23,7 +27,7 @@ function isFocusInside(store: Store, id: NodeId): boolean {
 function visibleOrder(
   store: Store,
   parent: Node | undefined,
-  projection: { order?: readonly NodeId[] } = {},
+  projection: VisibilityProjection = {},
 ): NodeId[] {
   const order = projection.order ?? parent?.container?.childOrder ?? [];
   const shown = parent && shownChildren(store, parent, projection);
@@ -117,7 +121,13 @@ export function bindAnnouncer(
     if (previous ? announcedOrders.has(previous) : event.id !== id) return;
 
     const projected = visibleOrder(store, parent);
-    const before = previous ? visibleOrder(store, parent, { order: previous }) : undefined;
+    const previousPlacement = previousPlacementOfReorder(event);
+    const before = previous
+      ? visibleOrder(store, parent, {
+          order: previous,
+          ...(previousPlacement ? { placements: new Map([[event.id, previousPlacement]]) } : {}),
+        })
+      : undefined;
     const projectedIds = new Set(projected);
     const changed =
       before !== undefined &&
@@ -135,6 +145,7 @@ export function bindAnnouncer(
   return () => {
     bound = false;
     moved.clear();
+    blurredNames.clear();
     offTransition();
     offUnregistered();
     offSuccessor();

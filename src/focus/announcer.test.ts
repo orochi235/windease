@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
+import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId, type NodeId } from '../node.js';
@@ -259,6 +260,58 @@ describe('bindAnnouncer', () => {
       off();
     },
   );
+
+  it('empties its cached blur names when the retained cleanup runs', () => {
+    const store = row('z', ['a', 'b']);
+    store.setMeta(id('a'), { title: 'Editor' });
+    const off = bindAnnouncer(store, spyAdapter());
+    store.focusNode(id('a'));
+    store.focusNode(id('b'));
+
+    const clear = Map.prototype.clear;
+    let clearedBlurNames = false;
+    const observed = vi.spyOn(Map.prototype, 'clear').mockImplementation(function (
+      this: Map<unknown, unknown>,
+    ) {
+      if (this.get(id('a')) === 'Editor') clearedBlurNames = true;
+      clear.call(this);
+    });
+    try {
+      off();
+      expect(clearedBlurNames).toBe(true);
+    } finally {
+      observed.mockRestore();
+      off();
+    }
+  });
+
+  it('keeps silent when clearing a grid cell leaves the focused pane’s visible ordinal intact', () => {
+    const store = row('z', ['a', 'b', 'editor']);
+    const zone = id('z');
+    const editor = id('editor');
+    store.setStrategy(zone, 'grid');
+    store.updateContainerConfig(zone, { cols: 2, maxRows: 1 });
+    store.patchPlacement(editor, { cell: { col: 1, row: 0 } });
+    const host = new ContainerHost(store, zone, new Map([['grid', gridStrategy as never]]));
+    host.setViewport({ w: 200, h: 100 });
+    const adapter = spyAdapter();
+    const off = bindAnnouncer(store, adapter);
+    try {
+      const before = host.layout().placements.get(editor);
+      expect(before?.x).toBe(100);
+      expect(host.layout().placements.has(id('b'))).toBe(false);
+      store.focusNode(editor);
+      store.reorderInParent(editor, 1);
+
+      expect(store.getPlacement(editor)?.cell).toBeUndefined();
+      expect(host.layout().placements.get(editor)).toEqual(before);
+      expect(host.layout().placements.has(id('b'))).toBe(false);
+      expect(adapter.spoken).toEqual([]);
+    } finally {
+      off();
+      host.destroy();
+    }
+  });
 
   it('announces a focused pane’s new ordinal when its sibling moves across it', () => {
     const store = row('z', ['a', 'b', 'c']);

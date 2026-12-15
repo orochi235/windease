@@ -6,6 +6,7 @@ import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { Size } from '../../../layout-types.js';
 import { asNodeId, type NodeId } from '../../../node.js';
 import { placeRespectingPins, preservePinsAfterRemoval } from '../../../pinning.js';
+import { settleInsertOrder } from '../../controlledOrder.js';
 import { isWithin, orderIndexFor, wraps } from '../tree.js';
 import type { AcceptItem, DropCandidate, DropWorld } from '../types.js';
 
@@ -55,16 +56,9 @@ export function prospectiveItems(
     }
   }
 
-  const afterDeparture = projected.filter((id) => id === draggingId || !removed.has(id));
-  if (afterDeparture.length !== projected.length) {
-    const movedPin =
-      container?.allowsPinning && store.getPinnedIndex(draggingId) !== null
-        ? projected.indexOf(draggingId)
-        : -1;
-    projected = preservePinsAfterRemoval(afterDeparture, (id) =>
-      id === draggingId && movedPin >= 0 ? movedPin : store.getPinnedIndex(id),
-    );
-  }
+  projected = settleInsertOrder(projected, draggingId, removed, (id) =>
+    id === draggingId && !container?.allowsPinning ? null : store.getPinnedIndex(id),
+  );
   const items: AcceptItem[] = [];
   let arrival: AcceptItem | undefined;
   for (const [index, id] of projected.entries()) {
@@ -83,10 +77,7 @@ export function prospectiveItems(
       const placement = { ...placementOf(item) };
       // Ordinary flow moves release the old grid cell, even in the same parent.
       delete placement.cell;
-      if (parentId !== targetId) {
-        delete placement.page;
-        arrival = item;
-      }
+      if (parentId !== targetId) arrival = item;
       if (intent?.kind === 'cell') placement.cell = intent.cell;
       if (store.getPinnedIndex(draggingId) !== null && container?.allowsPinning)
         placement.pinned = index;

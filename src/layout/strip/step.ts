@@ -1,13 +1,7 @@
 import type { Affordance, LayoutItem } from '../../layout-types.js';
 import { trace } from '../../trace.js';
 import type { StripConfig } from './config.js';
-import {
-  collapseOf,
-  effectiveMaxAxis,
-  effectiveMinAxis,
-  explicitAxis,
-  requestedAxis,
-} from './extent.js';
+import { collapseOf, effectiveMaxAxis, effectiveMinAxis, explicitAxis } from './extent.js';
 
 /** The row's `step`, when it is a usable one. */
 export function stepOf(cfg: StripConfig): number | undefined {
@@ -40,27 +34,35 @@ export function resizeTarget(
   return Math.min(hi, Math.max(lo, target));
 }
 
-/** `v` at the nearest whole step inside the item's limits. A pane stored
- *  under its floor stays under it, as it does unstepped. */
-function snapAxis(v: number, item: LayoutItem, axis: 'x' | 'y', step: number): number {
+/** A whole step inside the item's limits. A pane stored under its floor
+ *  stays under it, as it does unstepped. */
+function snapAxis(
+  v: number,
+  item: LayoutItem,
+  axis: 'x' | 'y',
+  step: number,
+  flexible: boolean,
+): number {
   const min = effectiveMinAxis(item, axis);
   const max = effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY;
   if (v < min - EPS) {
     const rounded = Math.round(v / step) * step;
     return rounded < min && rounded <= max ? rounded : v;
   }
-  return resizeTarget(v, v, min, max, step);
+  return resizeTarget(flexible ? stepDown(v, step) : v, v, min, max, step);
 }
 
-/** `sizes` snapped to `step`, the rounding remainder given to one pane so the
- *  row's total is unchanged. */
+/** Share full steps from the start of the flexible run before restoring the
+ *  leftover fraction. Retain the unstepped total wherever the limits allow. */
 export function stepped(
   items: LayoutItem[],
   sizes: number[],
   axis: 'x' | 'y',
   step: number,
+  requests: readonly { explicit: number | undefined }[],
 ): number[] {
-  const out = sizes.map((v, i) => snapAxis(v, items[i]!, axis, step));
+  const flexible = (index: number) => requests[index]?.explicit === undefined;
+  const out = sizes.map((v, i) => snapAxis(v, items[i]!, axis, step, flexible(i)));
   let drift = sizes.reduce((s, v) => s + v, 0) - out.reduce((s, v) => s + v, 0);
   if (Math.abs(drift) <= EPS) return out;
   const adjustable = items
@@ -72,8 +74,20 @@ export function stepped(
         : [],
     )
     .reverse();
-  const automatic = adjustable.filter((index) => requestedAxis(items[index]!, axis) === undefined);
-  const explicit = adjustable.filter((index) => requestedAxis(items[index]!, axis) !== undefined);
+  const automatic = adjustable.filter(flexible);
+  const explicit = adjustable.filter((index) => !flexible(index));
+  // Only panes that lost a fraction during flooring can take a whole step.
+  // A share written by a drag can already resolve to its exact stepped size.
+  const roundedDown = automatic.filter((index) => out[index]! < sizes[index]! - EPS);
+  for (let i = roundedDown.length - 1; i >= 0 && drift >= step - EPS; i--) {
+    const index = roundedDown[i]!;
+    const max = effectiveMaxAxis(items[index]!, axis) ?? Number.POSITIVE_INFINITY;
+    const grown = out[index]! + step;
+    if (grown > max) continue;
+    out[index] = grown;
+    drift -= step;
+  }
+  if (Math.abs(drift) <= EPS) return out;
   // If every pane has a request, a drag may leave an off-step remainder in
   // one of them. Let it keep that remainder before adjusting on-step panes.
   const offStep = new Set(
@@ -85,7 +99,15 @@ export function stepped(
       return Math.abs(stored - nearest) > EPS && Math.abs(out[index]! - nearest) <= EPS;
     }),
   );
-  const ordered = [...automatic, ...offStep, ...explicit.filter((index) => !offStep.has(index))];
+  const fractionReceivers = new Set(
+    drift > 0 ? automatic.filter((index) => out[index]! <= sizes[index]! + EPS) : [],
+  );
+  const ordered = [
+    ...fractionReceivers,
+    ...automatic.filter((index) => !fractionReceivers.has(index)),
+    ...offStep,
+    ...explicit.filter((index) => !offStep.has(index)),
+  ];
   const adjust = (index: number): number => {
     const item = items[index]!;
     const size = out[index]!;

@@ -1,10 +1,12 @@
 import { readDropConfig } from '../../container-config.js';
+import { projectDeparture } from '../../drop-departure.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
 import { placeRespectingPins } from '../../pinning.js';
 import { STACK_STRATEGY_ID } from '../../store/index.js';
 import { floatAncestor } from '../../tear.js';
 import { trace } from '../../trace.js';
+import { settleInsertOrder } from '../controlledOrder.js';
 import type { DropIntent } from '../dropIntent.js';
 import { orderIndexOfSeam, seamOfOrderIndex } from '../seamIndex.js';
 import type { DropWorld } from './types.js';
@@ -120,25 +122,38 @@ export function landingPreviewFor(
   seam: number | undefined,
 ): { insertIndex?: number; insertOrder?: readonly NodeId[] } {
   const { store } = world;
-  const order = store.getNodeTruth(targetId)?.container?.childOrder;
+  const container = store.getNodeTruth(targetId)?.container;
+  const order = container?.childOrder;
   const ordinary = seam === undefined ? {} : { insertIndex: seam };
   if (dragging === undefined || !order) return ordinary;
-  const pinnedIndexOf = (id: NodeId) => store.getPinnedIndex(id);
-  if (!order.some((id) => id !== dragging && pinnedIndexOf(id) !== null)) return ordinary;
+  const pinnedIndexOf = (id: NodeId) =>
+    container?.allowsPinning ? store.getPinnedIndex(id) : null;
+  if (pinnedIndexOf(dragging) === null && !order.some((id) => pinnedIndexOf(id) !== null))
+    return ordinary;
   const incumbents = order.filter((id) => id !== dragging);
   const asked =
     seam === undefined ? incumbents.length : orderIndexOfSeam(store, targetId, dragging, seam);
   const at = Math.max(0, Math.min(asked, incumbents.length));
   const spliced = [...incumbents];
   spliced.splice(at, 0, dragging);
-  const insertOrder = placeRespectingPins(spliced, dragging, at, pinnedIndexOf);
+  const routed = placeRespectingPins(spliced, dragging, at, pinnedIndexOf);
+  const departure =
+    store.getNodeTruth(dragging)?.membership?.parentId === targetId
+      ? undefined
+      : projectDeparture(store, dragging, targetId);
+  const insertOrder = departure
+    ? settleInsertOrder(routed, dragging, departure.removed, pinnedIndexOf)
+    : routed;
   const landed = insertOrder.indexOf(dragging);
-  const insertIndex = landed === at ? seam : seamOfOrderIndex(store, targetId, dragging, landed);
+  const removed = insertOrder.length !== routed.length;
+  const insertIndex =
+    landed === at && !removed
+      ? seam
+      : seamOfOrderIndex(store, targetId, dragging, landed, removed ? insertOrder : order);
   if (insertIndex !== seam)
     trace('dnd', `hover ${targetId}: ${seam ?? 'append'} → ${insertIndex} (pinned)`);
-  const reordered = insertOrder
-    .filter((id) => id !== dragging)
-    .some((id, i) => id !== incumbents[i]);
+  const reordered =
+    removed || insertOrder.filter((id) => id !== dragging).some((id, i) => id !== incumbents[i]);
   return {
     ...(insertIndex !== undefined ? { insertIndex } : {}),
     ...(reordered ? { insertOrder } : {}),

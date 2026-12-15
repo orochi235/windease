@@ -33,7 +33,7 @@ export function focusNode(c: StoreCore, id: NodeId, departure?: FocusDeparture):
   ) {
     return;
   }
-  let raises = pendingRaises(c, id);
+  let raises = pendingRaises(c, id, c.focusedId !== null);
   if (raises.length === 0 && c.focusedId !== null) {
     // A synchronous blur listener can change the target's rank or parent.
     if (!blurPrevious(c, id)) return;
@@ -66,7 +66,7 @@ export function restoreFocus(c: StoreCore, id: NodeId): void {
 
 /** Every `(container, child)` pair on `id`'s ancestor path whose container
  *  sets `raise` and would actually reorder, innermost first. */
-function pendingRaises(c: StoreCore, id: NodeId): [NodeId, NodeId][] {
+function pendingRaises(c: StoreCore, id: NodeId, includePotential = false): [NodeId, NodeId][] {
   const out: [NodeId, NodeId][] = [];
   let child = c.nodes.get(id);
   while (child?.membership) {
@@ -77,7 +77,7 @@ function pendingRaises(c: StoreCore, id: NodeId): [NodeId, NodeId][] {
     if (
       (raise === 'click' || raise === 'focus') &&
       !c.store.isLocked(parentId, 'arrange') &&
-      raisedOrder(c, container.childOrder, child.id) !== null
+      (includePotential || raisedOrder(c, container.childOrder, child.id) !== null)
     ) {
       out.push([parentId, child.id]);
     }
@@ -119,7 +119,7 @@ function raiseIn(c: StoreCore, parentId: NodeId, id: NodeId, departure?: FocusDe
     (cap) => ({ ...cap, childOrder: next }),
     { bypass: true },
   );
-  emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order, true);
+  emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order, { raised: true });
   reportPending();
   trace('store', `raise: ${id} in ${parentId} ${fromIndex} → ${toIndex}`);
   scheduleNotify(c);
@@ -135,7 +135,7 @@ function blurPrevious(c: StoreCore, id: NodeId): boolean {
 function focusInner(c: StoreCore, id: NodeId, departure?: FocusDeparture): void {
   // Succession starts with no focus. A transaction listener can choose one first.
   if (departure !== undefined && c.focusedId !== null) return;
-  if (isDepartingFocus(c, id) || !blurPrevious(c, id)) return;
+  if (!c.nodes.get(id)?.focus || isDepartingFocus(c, id) || !blurPrevious(c, id)) return;
   if (
     isDepartingFocus(c, id) ||
     (departure !== undefined &&

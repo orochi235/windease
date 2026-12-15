@@ -76,6 +76,9 @@ test.describe('blender layout workspace', () => {
     await page.mouse.up();
     await expect(pane(page, 'bl-timeline')).toHaveCount(0);
     await expect(pane(page, 'bl-status')).toHaveCount(1);
+    const main = await settledBox(pane(page, 'bl-main'));
+    const status = await settledBox(pane(page, 'bl-status'));
+    expect(status.y - (main.y + main.h)).toBeCloseTo(2, 0);
   });
 
   test('backing off under the 24px threshold disarms, and the timeline survives', async ({
@@ -109,6 +112,22 @@ test.describe('blender layout workspace', () => {
       .poll(async () => (await boxOf(pane(page, 'bl-outliner'))).h)
       .toBeCloseTo(before.h + 40, 0);
     await expectStill(page, () => boxOf(pane(page, 'bl-viewport')), viewport);
+  });
+
+  test('merging the Outliner gives Properties the full right column', async ({ page }) => {
+    await openPreset(page, 'blender-layout-workspace');
+    const id = 'resize-y-bl-outliner';
+    const travel =
+      (await valueAttr(page, id, 'aria-valuenow')) - (await valueAttr(page, id, 'aria-valuemin'));
+    const at = await dragSeam(page, id, -travel, 'y', false);
+    await page.mouse.move(at.x, at.y - 40, { steps: 5 });
+    await expect(pane(page, 'bl-outliner')).toHaveAttribute('data-bury-armed', 'true');
+    await page.mouse.up();
+    await expect(pane(page, 'bl-outliner')).toHaveCount(0);
+    const column = await settledBox(pane(page, 'bl-right'));
+    const editor = await settledBox(pane(page, 'bl-properties'));
+    expect(editor.y).toBeCloseTo(column.y, 0);
+    expect(editor.h).toBeCloseTo(column.h, 0);
   });
 });
 
@@ -166,6 +185,23 @@ test('the Properties map includes the scrollable extent of the Firefox tabs', as
       );
     }),
   ).toBe(true);
+  expect(
+    await map.evaluate((element) => {
+      const svg = element as unknown as SVGSVGElement;
+      const frame = svg.viewBox.baseVal;
+      return [...svg.querySelectorAll('rect')].every((rect) => {
+        const box = rect.getBBox();
+        const edge = Number.parseFloat(getComputedStyle(rect).strokeWidth) / 2;
+        const epsilon = 0.01;
+        return (
+          box.x - edge >= frame.x - epsilon &&
+          box.y - edge >= frame.y - epsilon &&
+          box.x + box.width + edge <= frame.x + frame.width + epsilon &&
+          box.y + box.height + edge <= frame.y + frame.height + epsilon
+        );
+      });
+    }),
+  ).toBe(true);
 });
 
 test.describe('tmux, one pane zoomed', () => {
@@ -208,6 +244,10 @@ test.describe('tmux even-horizontal, 40 panes', () => {
     const zone = await settledBox(page.locator('[data-node-container="tmux"]'));
     const last = await settledBox(pane(page, 'pane-39'));
     expect(last.x + last.w).toBeCloseTo(zone.x + zone.w, 0);
+    expect((await settledBox(pane(page, 'pane-0'))).w).toBeCloseTo(32, 0);
+    expect((await settledBox(pane(page, 'pane-10'))).w).toBeCloseTo(32, 0);
+    expect((await settledBox(pane(page, 'pane-11'))).w).toBeCloseTo(24, 0);
+    expect(last.w).toBeCloseTo(30, 0);
   });
 
   test('a border dragged 13px snaps to the nearest whole cell, moving only its two panes', async ({
@@ -220,12 +260,12 @@ test.describe('tmux even-horizontal, 40 panes', () => {
       const [p, z] = [await read(pane(page, id)), await read(zone)];
       return { x: Math.round(p.x - z.x), w: Math.round(p.w) };
     };
-    expect(await relative('pane-0')).toEqual({ x: 0, w: 24 });
+    expect(await relative('pane-0')).toEqual({ x: 0, w: 32 });
     const c = await relative('pane-2');
     await dragSeam(page, 'resize-x-pane-0', 13, 'x');
-    // 24 + 13 = 37 is nearest five cells.
-    await expect.poll(async () => (await relative('pane-0', boxOf)).w).toBe(40);
-    await expect.poll(async () => (await relative('pane-1', boxOf)).w).toBe(8);
+    // 32 + 13 is nearest six cells.
+    await expect.poll(async () => (await relative('pane-0', boxOf)).w).toBe(48);
+    await expect.poll(async () => (await relative('pane-1', boxOf)).w).toBe(16);
     expect(await relative('pane-2')).toEqual(c);
   });
 });
@@ -245,6 +285,21 @@ test.describe('vscode at its minimum width with every sidebar open', () => {
     await page.keyboard.press('ArrowLeft');
     await expectStill(page, () => boxOf(pane(page, 'vs-sidebar')), before);
   });
+
+  test('the editor stops at its minimum and stays visible when the panel is enlarged', async ({
+    page,
+  }) => {
+    await openPreset(page, 'vscode-every-sidebar');
+    const id = 'resize-y-vs-editor';
+    const travel =
+      (await valueAttr(page, id, 'aria-valuenow')) - (await valueAttr(page, id, 'aria-valuemin'));
+    const at = await dragSeam(page, id, -travel, 'y', false);
+    await page.mouse.move(at.x, at.y - 70, { steps: 10 });
+    await expect(pane(page, 'vs-editor')).not.toHaveAttribute('data-bury-armed', 'true');
+    await page.mouse.up();
+    await expect(pane(page, 'vs-editor')).toBeVisible();
+    expect((await settledBox(pane(page, 'vs-editor'))).h).toBeCloseTo(70, 0);
+  });
 });
 
 test.describe('firefox tabs reorder by drag', () => {
@@ -252,6 +307,7 @@ test.describe('firefox tabs reorder by drag', () => {
   // element with no drag handle of its own.
   test('a tab dragged past its neighbor takes the slot after it', async ({ page }) => {
     await openPreset(page, 'firefox-3-tabs');
+    await expect(pane(page, 'tab-1')).toHaveAttribute('data-windease-touch-scroll', 'hold');
     const first = await settledBox(pane(page, 'tab-1'));
     const second = await settledBox(pane(page, 'tab-2'));
     expect(first.x).toBeLessThan(second.x);
@@ -310,16 +366,31 @@ test.describe('firefox with 100 tabs', () => {
 });
 
 test.describe('firefox pinned tabs', () => {
+  const pinnedOrder = (page: Page) =>
+    page
+      .locator('[data-node-container="firefox-pinned"] > [data-node]')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-node')));
+
   test('an ordinary tab cannot take a pinned position', async ({ page }) => {
     await openPreset(page, 'firefox-100-tabs');
     const first = await settledBox(pane(page, 'pinned-1'));
     const source = await settledBox(pane(page, 'tab-4'));
     await dragMouse(page, centerOf(source), { x: first.x + 2, y: centerOf(first).y });
-    const order = () =>
-      page
-        .locator('[data-node-container="firefox"] > [data-node]')
-        .evaluateAll((nodes) => nodes.slice(0, 4).map((node) => node.getAttribute('data-node')));
-    await expect.poll(order).toEqual(['pinned-1', 'pinned-2', 'pinned-3', 'tab-4']);
+    await expect.poll(() => pinnedOrder(page)).toEqual(['pinned-1', 'pinned-2', 'pinned-3']);
+    await expect(pane(page, 'tab-4')).toHaveCount(1);
+  });
+
+  test('pinned tabs reorder within their own strip and stay there when dragged out', async ({
+    page,
+  }) => {
+    await openPreset(page, 'firefox-100-tabs');
+    const from = centerOf(await settledBox(pane(page, 'pinned-1')));
+    const last = await settledBox(pane(page, 'pinned-3'));
+    await dragMouse(page, from, { x: last.x + last.w - 3, y: centerOf(last).y });
+    await expect.poll(() => pinnedOrder(page)).toEqual(['pinned-2', 'pinned-3', 'pinned-1']);
+    const outside = await settledBox(pane(page, 'tab-4'));
+    await dragMouse(page, centerOf(await settledBox(pane(page, 'pinned-1'))), centerOf(outside));
+    await expect.poll(() => pinnedOrder(page)).toEqual(['pinned-2', 'pinned-3', 'pinned-1']);
   });
 
   test('stay at the start of the strip while the other tabs scroll under them', async ({
@@ -340,6 +411,7 @@ test.describe('firefox pinned tabs', () => {
     await expect.poll(() => at('tab-1')).toBe(tab - 600);
     await expect.poll(() => at('pinned-1')).toBe(pinned[0]);
     expect(await at('pinned-3', settledBox)).toBe(pinned[1]);
+    await expect(pane(page, 'firefox-pinned')).toHaveCSS('background-color', 'rgb(240, 240, 244)');
   });
 });
 
@@ -442,7 +514,7 @@ test.describe('leftover space placed by justify', () => {
     await openPreset(page, 'obsidian-readable-line');
     const zone = await settledBox(page.locator('[data-node-container="obsidian"]'));
     const files = await settledBox(pane(page, 'ob-files'));
-    const note = await settledBox(pane(page, 'ob-note'));
+    const note = await settledBox(page.locator('.ob-editor'));
     const outline = await settledBox(pane(page, 'ob-outline'));
     expect(files.x - zone.x).toBeCloseTo(0, 0);
     expect(outline.x + outline.w - zone.x).toBeCloseTo(1920, 0);
@@ -451,6 +523,22 @@ test.describe('leftover space placed by justify', () => {
 });
 
 test.describe('panes stored below their floor, capped, hinted or squeezed', () => {
+  test('acme: dragging the layout box reorders its window', async ({ page }) => {
+    await openPreset(page, 'acme-column');
+    const source = page.getByTestId('xs-pane-mkfile').locator('[data-windease-handle]');
+    const tag = await settledBox(source);
+    const target = await settledBox(pane(page, 'main.c'));
+    await dragMouse(
+      page,
+      { x: tag.x + 10, y: tag.y + 7 },
+      {
+        x: target.x + target.w / 2,
+        y: target.y + target.h * 0.75,
+      },
+    );
+    await expect.poll(async () => (await boxOf(pane(page, 'mkfile'))).y).toBeGreaterThan(target.y);
+  });
+
   test('acme: dragging down from a tag-line window never shrinks it', async ({ page }) => {
     await openPreset(page, 'acme-column');
     const before = await settledBox(pane(page, 'mkfile'));
@@ -473,14 +561,15 @@ test.describe('panes stored below their floor, capped, hinted or squeezed', () =
     expect((await settledBox(pane(page, 'xc-inspector'))).w).toBeCloseTo(inspector.w, 0);
   });
 
-  test('obsidian: the note stops at its 700px cap, and pushing into it never jumps the seam', async ({
+  test('obsidian: the sidebar narrows while the centered text keeps its 700px cap', async ({
     page,
   }) => {
     await openPreset(page, 'obsidian-readable-line');
-    expect((await settledBox(pane(page, 'ob-note'))).w).toBeLessThanOrEqual(700.5);
+    expect((await settledBox(page.locator('.ob-editor'))).w).toBeCloseTo(700, 0);
     const files = await settledBox(pane(page, 'ob-files'));
     await dragSeam(page, 'resize-x-ob-files', -16, 'x');
-    expect((await settledBox(pane(page, 'ob-files'))).w).toBeLessThanOrEqual(files.w);
+    expect((await settledBox(pane(page, 'ob-files'))).w).toBeCloseTo(files.w - 16, 0);
+    expect((await settledBox(page.locator('.ob-editor'))).w).toBeCloseTo(700, 0);
   });
 
   test('photoshop: dragging a minimized group smaller never grows it', async ({ page }) => {
@@ -495,6 +584,14 @@ test.describe('panes stored below their floor, capped, hinted or squeezed', () =
     // The zone widens itself by any reported overflow, so measure against the window.
     const zone = await settledBox(page.locator('[data-node-container="slack"]'));
     const thread = await settledBox(pane(page, 'sl-thread'));
-    expect(thread.x + thread.w).toBeLessThanOrEqual(zone.x + 1100 + 0.5);
+    expect(thread.x + thread.w).toBeCloseTo(zone.x + 1120, 0);
+    for (const [id, width] of [
+      ['sl-rail', 70],
+      ['sl-sidebar', 260],
+      ['sl-channel', 400],
+      ['sl-thread', 390],
+    ] as const) {
+      expect((await settledBox(pane(page, id))).w).toBeCloseTo(width, 0);
+    }
   });
 });

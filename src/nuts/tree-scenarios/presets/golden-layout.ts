@@ -2,9 +2,7 @@ import type { Size } from '../../../layout-types.js';
 import { type Preset, type PresetNode, styled, withReorder } from '../../preset.js';
 import { idMint, type PresetNodeData } from './ids.js';
 
-/** A Golden Layout v2 `LayoutConfig` item. v1's numeric `width`/`height` percentages are read too. */
-export interface GoldenItem {
-  type: 'row' | 'column' | 'stack' | 'component';
+interface GoldenItemFields {
   /** v2: `'40%'` of the parent, or `'1fr'`-style weighted flex. */
   size?: string;
   /** v1 legacy: percentage of the parent row's width. */
@@ -16,8 +14,15 @@ export interface GoldenItem {
   componentType?: string;
   activeItemIndex?: number;
   minSize?: string;
-  content?: GoldenItem[];
 }
+
+type GoldenComponent = GoldenItemFields & { type: 'component' };
+
+/** A Golden Layout v2 item, including v1 numeric sizes. Stacks contain component tabs. */
+export type GoldenItem =
+  | GoldenComponent
+  | (GoldenItemFields & { type: 'stack'; content?: GoldenComponent[] })
+  | (GoldenItemFields & { type: 'row' | 'column'; content?: GoldenItem[] });
 
 export interface GoldenConfig {
   root: GoldenItem;
@@ -68,7 +73,7 @@ export function fromGoldenLayout(
   const minH = config.dimensions?.minItemHeight ?? 10;
   const nodes: PresetNodeData = {};
 
-  const leaf = (item: GoldenItem): PresetNode => {
+  const leaf = (item: GoldenComponent): PresetNode => {
     const title = item.title ?? item.componentType ?? 'component';
     const id = mint(item.id ?? title);
     nodes[id] = { meta: { title, componentType: item.componentType ?? 'component' } };
@@ -115,9 +120,15 @@ export function fromGoldenLayout(
       );
     }
 
-    const children = item.content ?? [];
     if (item.type === 'stack') {
-      const tabs = children.map(leaf);
+      const tabs = (item.content ?? []).map((tab) => {
+        if (tab.type !== 'component') {
+          throw new Error(
+            `fromGoldenLayout: stack ${item.id ?? item.title ?? '(unnamed)'} can only contain components`,
+          );
+        }
+        return leaf(tab);
+      });
       const active = tabs[item.activeItemIndex ?? 0] ?? tabs[0];
       return slot(
         {
@@ -133,6 +144,7 @@ export function fromGoldenLayout(
       );
     }
 
+    const children = item.content ?? [];
     const axis = item.type === 'row' ? 'x' : 'y';
     const shares = goldenShares(children, axis);
     return slot({

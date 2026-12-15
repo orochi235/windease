@@ -22,7 +22,7 @@ export function mainSizes(
   usableMain: number,
   hinted?: boolean,
 ): number[] {
-  const { sizes } = resolveRow(placedItems, cfg, axis, usableMain, hinted);
+  const { sizes, requests } = resolveRow(placedItems, cfg, axis, usableMain, hinted);
   const first = placedItems[0];
   // An oversized first pane is shown at the viewport edge in clamp mode.
   // That edge takes precedence over the normal content floor and the step.
@@ -37,7 +37,7 @@ export function mainSizes(
     return [Math.max(0, usableMain)];
   }
   const step = stepOf(cfg);
-  return step === undefined ? sizes : stepped(placedItems, sizes, axis, step);
+  return step === undefined ? sizes : stepped(placedItems, sizes, axis, step, requests);
 }
 
 /** `mainSizes`, plus the extent the pixel-sized panes leave, which is what a
@@ -48,7 +48,7 @@ export function resolveRow(
   axis: 'x' | 'y',
   usableMain: number,
   hinted = sizedByHints(placedItems, axis),
-): { sizes: number[]; shareSpace: number } {
+) {
   // Under `scroll` the row is laid out against what it asked for rather than
   // what it has, so nothing scales and the excess is reported instead. A
   // measured pane holds at its measurement for the same reason an explicit
@@ -90,7 +90,7 @@ export function resolveRow(
     (sum, it, i) => sum + (it.explicit !== undefined ? (sizes[i] ?? 0) : 0),
     0,
   );
-  return { sizes, shareSpace: Math.max(0, budget - pixels) };
+  return { sizes, shareSpace: Math.max(0, budget - pixels), requests };
 }
 
 /** A turned footprint and toolbar defaults still reserve room beside stored pixels. */

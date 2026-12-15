@@ -207,6 +207,17 @@
    "at": "2026-12-15T04:30:17.185Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.4988928,
+   "minutes": 2.80525,
+   "at": "2026-12-15T10:45:55.604Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
   }
  ],
  "defects": [
@@ -228,25 +239,22 @@
    "sightings": [
     1,
     2,
-    3,
-    4,
-    5,
-    13,
-    14,
-    15
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     4,
-     5,
-     13,
-     14,
-     15
+     3
     ]
-   }
+   },
+   "late": [
+    4,
+    5,
+    13,
+    14,
+    15
+   ]
   },
   {
    "id": "D2",
@@ -360,17 +368,18 @@
    "sightings": [
     1,
     2,
-    3,
-    4
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     4
+     3
     ]
-   }
+   },
+   "late": [
+    4
+   ]
   },
   {
    "id": "D7",
@@ -388,15 +397,16 @@
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
-    1,
-    6
+    1
    ],
    "sources": {
     "codex": [
-     1,
-     6
+     1
     ]
-   }
+   },
+   "late": [
+    6
+   ]
   },
   {
    "id": "D8",
@@ -411,23 +421,22 @@
    "sightings": [
     1,
     2,
-    3,
-    10,
-    13,
-    16
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     10,
-     13,
-     16
+     3
     ]
    },
    "fix": [
     "src/focus/navigable.ts"
+   ],
+   "late": [
+    10,
+    13,
+    16
    ]
   },
   {
@@ -596,15 +605,16 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2,
-    7
+    2
    ],
    "sources": {
     "codex": [
-     2,
-     7
+     2
     ]
-   }
+   },
+   "late": [
+    7
+   ]
   },
   {
    "id": "D16",
@@ -642,18 +652,19 @@
    "firstOccasion": 2,
    "sightings": [
     2,
-    3,
-    18
+    3
    ],
    "sources": {
     "codex": [
      2,
-     3,
-     18
+     3
     ]
    },
    "fix": [
     "src/focus/resolve.ts"
+   ],
+   "late": [
+    18
    ]
   },
   {
@@ -698,17 +709,17 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2,
-    4,
-    5
+    2
    ],
    "sources": {
     "codex": [
-     2,
-     4,
-     5
+     2
     ]
-   }
+   },
+   "late": [
+    4,
+    5
+   ]
   },
   {
    "id": "D20",
@@ -749,7 +760,14 @@
    "confidence": "sure",
    "firstOccasion": 3,
    "sightings": [
-    3,
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   },
+   "late": [
     9,
     10,
     11,
@@ -757,21 +775,9 @@
     15,
     16,
     17,
-    18
-   ],
-   "sources": {
-    "codex": [
-     3,
-     9,
-     10,
-     11,
-     14,
-     15,
-     16,
-     17,
-     18
-    ]
-   }
+    18,
+    19
+   ]
   },
   {
    "id": "D22",
@@ -904,7 +910,10 @@
     "codex": [
      4
     ]
-   }
+   },
+   "late": [
+    19
+   ]
   },
   {
    "id": "D28",
@@ -963,19 +972,18 @@
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5,
-    14,
-    15,
-    17
+    5
    ],
    "sources": {
     "codex": [
-     5,
-     14,
-     15,
-     17
+     5
     ]
-   }
+   },
+   "late": [
+    14,
+    15,
+    17
+   ]
   },
   {
    "id": "D31",
@@ -1212,6 +1220,9 @@
    },
    "fix": [
     "src/focus/resolve.ts"
+   ],
+   "late": [
+    19
    ]
   },
   {
@@ -1268,28 +1279,25 @@
    "firstOccasion": 7,
    "sightings": [
     7,
-    8,
-    11,
-    13,
-    14,
-    15,
-    16
+    8
    ],
    "sources": {
     "codex": [
      7,
-     8,
-     11,
-     13,
-     14,
-     15,
-     16
+     8
     ]
    },
    "fix": [
     "src/focus/successor.ts",
     "src/focus/navigable.ts",
     "src/layout/strip/strategy.ts"
+   ],
+   "late": [
+    11,
+    13,
+    14,
+    15,
+    16
    ]
   },
   {
@@ -1405,8 +1413,7 @@
     10,
     11,
     12,
-    13,
-    14
+    13
    ],
    "sources": {
     "codex": [
@@ -1414,13 +1421,15 @@
      10,
      11,
      12,
-     13,
-     14
+     13
     ]
    },
    "fix": [
     "src/focus/navigable.ts",
     "src/focus/resolve.ts"
+   ],
+   "late": [
+    14
    ]
   },
   {
@@ -2006,11 +2015,123 @@
      18
     ]
    }
+  },
+  {
+   "id": "D75",
+   "claim": "A focusable container whose children are all decorative (nonfocusable) is not treated as a leaf, so it drops out of the keyboard ring",
+   "where": "src/focus/navigable.ts:76 (navigableLeaves)",
+   "severity": "medium",
+   "scenario": "A visible, measured tray has the focus capability and one visible decorative child without it. The traversal descends into the child, finds no target, and unconditionally skips the tray. With no other pane, FocusProvider cannot give the layout its initial Tab stop, although the tray can take focus and succession already uses it as a fallback.",
+   "fix": [
+    "src/focus/navigable.ts"
+   ],
+   "size": "function",
+   "cause": "structural children suppress the container even when their subtree contains no target",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "Closing a standalone root pane picks a successor that skips the next root pane",
+   "where": "src/focus/successor.ts:94 (chooseSuccessor)",
+   "severity": "low",
+   "scenario": "Three shown standalone focusable root panes are registered in order Editor, Preview, and Console. Hide or unregister focused Preview. Focus jumps backward to Editor because the sibling scan only runs for members. The stated next-then-previous order would select Console, and ordinal navigation already treats these roots as siblings.",
+   "fix": [
+    "src/focus/successor.ts"
+   ],
+   "size": "function",
+   "cause": "sibling succession has no root-order path",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D77",
+   "claim": "Reorder announcements rebuild the old visibility from the new grid assignment, so the before/after comparison is wrong",
+   "where": "src/focus/announcer.ts:120 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "Use a two-cell grid with child order [A, B, Editor] and give Editor an explicit cell. The grid shows A and Editor, since it reserves Editor's cell before auto-placement. Focus Editor and reorder it into the middle slot. The store clears its explicit cell and the grid still shows A and Editor. The announcer projects the old order with the cleared cell, thinks the old visible pair was A and B, and reports \"Editor moved to position 2 of 2\" even though that position was unchanged.",
+   "fix": [
+    "src/store/move/reorder.ts",
+    "src/store/events.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "historical order is combined with current placement",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "isOpenPane reads a render-mode change that has not been published yet, so navigation drops a flow pane that is still rendered",
+   "where": "src/focus/navigable.ts:24 (isOpenPane)",
+   "severity": "low",
+   "scenario": "In a throttled store, render an open empty tray under a flow parent with collapse() installed. Switch the parent hint to placed mode through setHints while publication is pending. The flow measurement still supplies a usable rect and no collapse metadata. Navigation reads the placed hint from truth and uses the collapse policy to skip the tray even though the published parent and rendered tray are still in flow.",
+   "fix": [
+    "src/focus/navigable.ts"
+   ],
+   "size": "line",
+   "cause": "collapse fallback reads a live render mode for published geometry",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D79",
+   "claim": "After unbinding, a retained cleanup function still holds the announcer's cached pane titles",
+   "where": "src/focus/announcer.ts:135 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "A non-DOM host binds announcements, focuses many distinct editor panes, unbinds, and keeps the cleanup handle in its host object. The cache has one title for every still-registered pane that blurred. Unbinding removes the listeners that would delete those entries, leaving the titles retained by the teardown closure's listener references even after all panes are unregistered.",
+   "fix": [
+    "src/focus/announcer.ts"
+   ],
+   "size": "line",
+   "cause": "teardown never clears the blur-name cache",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 470,
- "reviewAt": "4c20232d00e6bdbbcf0d5ed6b1d947b0ef65bd73",
+ "reviewAt": "90031be13f822965ef624037b1d6115fbb6f8970",
  "fixMoves": [
   {
    "run": 16,
@@ -2059,6 +2180,13 @@
    "after": 18,
    "from": "0cc646134186125411884cf312936cfeefe5271e",
    "to": "d6ae7f8ee50b8ec56e675bb5c1638b1191c61a58",
+   "changed": true
+  },
+  {
+   "run": 182,
+   "after": 18,
+   "from": "4c20232d00e6bdbbcf0d5ed6b1d947b0ef65bd73",
+   "to": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "changed": true
   }
  ],
@@ -2115,6 +2243,15 @@
    "after": 18,
    "from": "d6ae7f8ee50b8ec56e675bb5c1638b1191c61a58",
    "to": "4c20232d00e6bdbbcf0d5ed6b1d947b0ef65bd73",
+   "changed": false
+  },
+  {
+   "id": "D21",
+   "run": null,
+   "verdict": "fixed",
+   "after": 19,
+   "from": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
+   "to": "90031be13f822965ef624037b1d6115fbb6f8970",
    "changed": false
   }
  ]

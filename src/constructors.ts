@@ -6,9 +6,9 @@ import { createTransitMachine } from './machines/transit.js';
 import type { Node, NodeHints, NodeId } from './node.js';
 
 /**
- * Input to {@link createNode}. Which capabilities the node ends up with is
- * decided here and is fixed for its lifetime: `parentId` grants `membership`,
- * `container` grants `container`, `focus` grants `focus`. Placement requires a parent.
+ * Input to {@link createNode}. The initial capabilities come from `parentId`
+ * (membership), `container`, and `focus`. The store can add a container
+ * to an existing node with `ensureContainer`. Placement requires a parent.
  */
 export type CreateNodeInput = {
   id: NodeId;
@@ -34,7 +34,11 @@ export type CreateNodeInput = {
   order?: number | undefined;
   lock?: boolean | LockSet | undefined;
 } & (
-  | { parentId: NodeId; placement?: Record<string, unknown> | undefined }
+  | {
+      parentId: NodeId;
+      /** Register the child before assigning a pin with `store.setPinned`. */
+      placement?: (Record<string, unknown> & { pinned?: never }) | undefined;
+    }
   | { parentId?: NodeId | undefined; placement?: undefined }
 );
 
@@ -52,6 +56,13 @@ export function createNode(input: CreateNodeInput): Node {
     throw new InvariantViolationError(
       'root-placement',
       `createNode: placement on ${input.id} requires a parentId`,
+      { id: input.id },
+    );
+  }
+  if (input.placement && 'pinned' in input.placement) {
+    throw new InvariantViolationError(
+      'pinned-reserved',
+      `createNode cannot write 'pinned' directly on ${input.id}; register the node, then use setPinned`,
       { id: input.id },
     );
   }

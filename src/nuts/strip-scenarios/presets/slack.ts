@@ -16,12 +16,12 @@ export const SLACK_PRESETS: Preset[] = [
     {
       id: 'slack-thread-open',
       source:
-        'Slack desktop at 1100px with a thread open beside the channel (400px and 380px minimums)',
+        'Slack desktop at 1120px with a thread open beside the channel (400px and 380px minimums)',
       stress:
         'two fill panes with different floors, where an equal share falls under the larger one',
       description:
         "Slack's desktop app shows a narrow rail of workspace icons at the far left, a sidebar listing channels and direct messages, and the selected channel's messages. Opening a thread from a message adds a thread pane to the right of the channel, so the channel and the thread share the space beside the sidebar.",
-      viewport: { w: 1100, h: 800 },
+      viewport: { w: 1120, h: 800 },
       mechanics: {
         id: 'slack',
         strategy: 'strip',

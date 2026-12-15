@@ -191,8 +191,8 @@ export const StackOnDrop: Story = () => {
             </p>
             <p>
               Click a tab to switch, or focus one and use <kbd>←</kbd> <kbd>→</kbd>. Drag the active
-              pane by its header below the tabs and the two-pane stack dissolves, lifting the
-              survivor into the row.
+              pane by its header out of the stack and drop near Console's right edge. The two-pane
+              stack dissolves and the surviving pane returns to the row.
             </p>
           </div>
         </DragProvider>
@@ -358,6 +358,7 @@ ShowAndFallback.argTypes = {
 
 const SIDED = asNodeId('sided');
 const TAB_SIZE = 24;
+const PANEL_MIN_HEIGHT = 72;
 const SIDED_PADDING = 8;
 const SIDE_BAND = 110;
 
@@ -475,9 +476,10 @@ export const TabsAndSide: Story<{ tabs: Tabs; side: Side }> = ({ tabs, side }) =
   const added = useRef(0);
   const count = () => store.getNode(SIDED)?.container?.childOrder.length ?? 0;
   const paneCount = useSyncExternalStore((notify) => store.subscribe(notify), count, count);
-  const available =
-    (side === 'left' || side === 'right' ? VIEWPORT.w : VIEWPORT.h) - 2 * SIDED_PADDING;
-  const full = tabs === 'stacked' && (paneCount + 1) * TAB_SIZE > available;
+  const bandSpace =
+    (side === 'left' || side === 'right' ? VIEWPORT.w : VIEWPORT.h - PANEL_MIN_HEIGHT) -
+    2 * SIDED_PADDING;
+  const full = tabs === 'stacked' && (paneCount + 1) * TAB_SIZE > bandSpace;
   const addPane = () => {
     if (full) return;
     added.current += 1;

@@ -21,7 +21,8 @@ export interface I3Node {
 export const I3_TITLE_BAR = 20;
 
 /**
- * Translates an i3 layout into a preset. `percent` becomes `placement.share`
+ * Translates an i3 tiled layout into a preset. Floating windows are rejected.
+ * `percent` becomes `placement.share`
  * on the parent split's axis, a fraction i3 keeps when the output resizes. A
  * moved window carries it into its new parent; in a split on the other axis it
  * reads as no share, as i3 resets it.
@@ -33,6 +34,9 @@ export function fromI3Layout(
   const mint = idMint();
   const nodes: PresetNodeData = {};
   const walk = (node: I3Node, parent: I3Node | undefined, path: string): PresetNode => {
+    if (node.type === 'floating_con') {
+      throw new Error(`fromI3Layout: floating container ${node.name ?? path} is unsupported`);
+    }
     const out: PresetNode = { id: '' };
     const parentLayout = parent && (parent.layout ?? 'splith');
     if (
@@ -44,7 +48,7 @@ export function fromI3Layout(
         share: parentLayout === 'splith' ? { w: node.percent } : { h: node.percent },
       };
     }
-    if (!node.nodes || node.nodes.length === 0) {
+    if (node.type !== 'workspace' && !node.nodes?.length) {
       const title = node.name ?? node.swallows?.[0]?.class?.replace(/[\^$\\]/g, '') ?? path;
       out.id = mint(title);
       out.kind = 'panel';
@@ -70,7 +74,7 @@ export function fromI3Layout(
           ? { headerSize: I3_TITLE_BAR, show: 'dropped' }
           : { tabs: 'stacked', tabSize: I3_TITLE_BAR, show: 'dropped' };
     }
-    out.children = node.nodes.map((child, i) => walk(child, node, `${path}.${i}`));
+    out.children = (node.nodes ?? []).map((child, i) => walk(child, node, `${path}.${i}`));
     return out;
   };
   const mechanics = walk(root, undefined, '0');

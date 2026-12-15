@@ -21,7 +21,7 @@ export const EMACS_PRESETS: Preset[] = [
     {
       id: 'emacs-balanced-past-min',
       source:
-        'GNU Emacs C-x 3 eighteen times then balance-windows, window-min-width 10 columns at 8px',
+        'GNU Emacs with 18 balanced windows made by 17 splits in a wide frame, then narrowed to 1366px',
       stress: 'equal placement.share panes whose floors sum past the frame width',
       description:
         "GNU Emacs divides its frame (the operating system's window) into windows, each showing a buffer. C-x 3 splits the current window into two side by side, and M-x balance-windows makes them all the same width. Emacs will not make a window narrower than window-min-width columns, and refuses a split that would.",

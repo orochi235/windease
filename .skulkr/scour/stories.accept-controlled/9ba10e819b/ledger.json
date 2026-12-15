@@ -120,6 +120,72 @@
    "at": "2026-12-14T23:02:28.929Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.40344800000000003,
+   "minutes": 1.9637666666666667,
+   "at": "2026-12-15T06:18:17.286Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5637656,
+   "minutes": 2.706166666666667,
+   "at": "2026-12-15T06:21:00.117Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.44972710000000005,
+   "minutes": 2.334766666666667,
+   "at": "2026-12-15T06:23:20.411Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.42182800000000004,
+   "minutes": 2.2026166666666667,
+   "at": "2026-12-15T06:25:32.850Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4484764,
+   "minutes": 2.1973666666666665,
+   "at": "2026-12-15T06:27:44.891Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.40111540000000007,
+   "minutes": 2.1922166666666665,
+   "at": "2026-12-15T06:29:56.710Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
   }
  ],
  "defects": [
@@ -141,8 +207,7 @@
     2,
     3,
     4,
-    5,
-    10
+    5
    ],
    "sources": {
     "codex": [
@@ -150,10 +215,12 @@
      2,
      3,
      4,
-     5,
-     10
+     5
     ]
-   }
+   },
+   "late": [
+    10
+   ]
   },
   {
    "id": "D2",
@@ -248,7 +315,7 @@
    "id": "D5",
    "claim": "The sidebar can be resized out of reach while it still holds Files",
    "where": "src/react/stories/CollapsePolicy.stories.tsx:115 (Workspace)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "With Files still in the sidebar, focus the workspace seam and press Home, or drag it all the way left → the sidebar has no width floor, so the strip stores a zero width even though the sidebar is occupied. Files can no longer be grabbed for the story’s opening drag until the seam is moved again. The resize range should keep an occupied sidebar wide enough to use.",
    "fix": [
     "src/react/stories/CollapsePolicy.stories.tsx"
@@ -264,7 +331,10 @@
     "codex": [
      1
     ]
-   }
+   },
+   "late": [
+    11
+   ]
   },
   {
    "id": "D6",
@@ -481,7 +551,7 @@
    "fix": [
     "src/react/stories/CollapsePolicy.stories.tsx"
    ],
-   "size": "line",
+   "size": "function",
    "cause": "minimum width applied only to the sidebar",
    "confidence": "sure",
    "firstOccasion": 6,
@@ -494,7 +564,10 @@
      6,
      10
     ]
-   }
+   },
+   "late": [
+    12
+   ]
   },
   {
    "id": "D16",
@@ -649,18 +722,258 @@
      10
     ]
    }
+  },
+  {
+   "id": "D23",
+   "claim": "A palette with a fixed height can paint over the palette that follows it",
+   "where": "src/react/stories/ContentSizing.stories.tsx:64 (ContentSizedDock)",
+   "severity": "medium",
+   "scenario": "Drag the first gutter upward or press Home on it, then add rows to Palette 1. The fixed placement keeps its height and Palette 2 starts immediately below that height plus the gap, but Palette 1's auto-height chrome keeps painting past its placement into Palette 2's space. Its visible contents should stay within the pane while the measurement box still reports its full natural height for release.",
+   "fix": [
+    "src/react/stories/content-sizing.css"
+   ],
+   "size": "line",
+   "cause": "pane chrome has no clipping boundary at the assigned height",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "The announcements story treats pane selection as if it were keyboard focus",
+   "where": "src/react/stories/Announcements.stories.tsx:145 (LiveRegion)",
+   "severity": "low",
+   "scenario": "In Chromium, select Console and click “move to the other dock.” The model still selects Console and the live region announces the move, but keyboard focus stays on the toolbar button outside FocusProvider. Arrow keys there cannot navigate the panes. The instructions should identify which focus is preserved so keyboard users can interpret the announcement and resume pane navigation.",
+   "size": "line",
+   "cause": "story prose conflates store focus with DOM focus",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     16
+    ]
+   },
+   "fix": [
+    "src/react/stories/Announcements.stories.tsx"
+   ]
+  },
+  {
+   "id": "D25",
+   "claim": "The overlay story gives the wrong reason why its labels do not intercept gestures",
+   "where": "src/react/stories/AffordanceTuning.stories.tsx:213 (LayoutOverlay)",
+   "severity": "low",
+   "scenario": "Copy the overlay example and give the status badge a background and position over a seam, without copying the story stylesheet. The badge can receive the pointer press instead of the seam, despite being rendered after the affordance layer. The original labels are transparent to hit testing because their CSS sets pointer-events: none, which the example should identify.",
+   "size": "line",
+   "cause": "instructions attribute pointer transparency to render order",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     16
+    ]
+   },
+   "fix": [
+    "src/react/stories/AffordanceTuning.stories.tsx"
+   ]
+  },
+  {
+   "id": "D26",
+   "claim": "Close and move controls stay enabled when no pane is selected",
+   "where": "src/react/stories/Announcements.stories.tsx:77 (Controls)",
+   "severity": "low",
+   "scenario": "Open Live Region and tab to “close focused” or “move to the other dock” before selecting a pane. Both buttons are enabled but activation does nothing because `store.focusedId` is null. The same dead controls remain after the last pane closes. They should be disabled when there is no selected pane, as the reorder button already is.",
+   "size": "line",
+   "cause": "missing disabled state on focus-dependent actions",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16
+    ]
+   },
+   "fix": [
+    "src/react/stories/Announcements.stories.tsx"
+   ]
+  },
+  {
+   "id": "D27",
+   "claim": "Releasing a palette that is already content-sized still writes a new placement",
+   "where": "src/react/stories/ContentSizing.stories.tsx:78 (ContentSizedDock)",
+   "severity": "low",
+   "scenario": "Open the story and click “release Palette 1 back to its contents” without dragging a gutter, or click the button twice after a drag. The pane already uses its measured height, but each click writes a fresh `size` object containing `h: undefined`. The store compares placement values by identity, so it emits a placement change and invalidates layout even though there is no fixed height to clear. Release should be unavailable or return without writing when no fixed height is present.",
+   "size": "function",
+   "cause": "unconditional placement patch on release",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "The card count controls stay enabled at their minimum and maximum",
+   "where": "src/react/stories/Channels.stories.tsx:77 (RecedingRow)",
+   "severity": "low",
+   "scenario": "Add cards until the readout says “9 cards,” then activate “add card” again. The button remains enabled and the state updater returns 9, so the action silently does nothing. “Remove card” behaves the same way at two cards. The controls should indicate when their actions are unavailable.",
+   "size": "line",
+   "cause": "count limits applied only in click handlers",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "The tuning inputs mark decimal values as invalid, yet the demo applies those values anyway",
+   "where": "src/react/stories/AffordanceTuning.stories.tsx:112 (Tuning)",
+   "severity": "low",
+   "scenario": "Enter 1.5 as the key step or 4.5 as the hit pad → the browser reports a number-input step mismatch because the omitted step defaults to 1. The story still installs the fractional value and leaves it in the textbox on blur. The inputs should accept the same values the story applies.",
+   "size": "line",
+   "cause": "implicit integer input step with fractional parsing",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     16
+    ]
+   },
+   "fix": [
+    "src/react/stories/AffordanceTuning.stories.tsx"
+   ]
+  },
+  {
+   "id": "D30",
+   "claim": "The controlled placement story's instructions promise proposals beyond how far the seam can actually travel",
+   "where": "src/react/stories/Controlled.stories.tsx:90 (Placement)",
+   "severity": "low",
+   "scenario": "Uncheck “commit what the seam proposes,” grab the seam, and drag left until the proposed width reaches zero. Continue dragging farther left → the proposal stops changing because the resize target clamps at the floor, even as pointermove events continue. The instructions promise a proposal on every pointermove and should describe proposals within the seam's travel.",
+   "size": "line",
+   "cause": "unconditional pointermove claim for a bounded gesture",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "The channels row clips the last card's right border and every card's bottom border",
+   "where": "src/react/stories/Channels.stories.tsx:92 (RecedingRow)",
+   "severity": "low",
+   "scenario": "Open the default five-card row. The strategy draws the last card through x=720 and every card through y=140. The preset renders a 720×140 border-box with a 1px border on every side from stories/windease.css, so the overflow clip gives the cards only 718×138 interior pixels. The outer edge of the last card and the bottom edges of the row are cut off. Give the layout the actual interior dimensions or size the framed zone around its layout viewport.",
+   "fix": [
+    "src/react/stories/Channels.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "fixed layout viewport includes the outer border",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "The second gutter can pin Palette 2 to a fixed size, and nothing restores its content sizing",
+   "where": "src/react/stories/ContentSizing.stories.tsx:78 (ContentSizedDock)",
+   "severity": "low",
+   "scenario": "Resize the gutter between Palettes 2 and 3. The strip stores an explicit height on Palette 2 and that height takes precedence over measurement. The story's only release button always clears Palette 1, so Palette 2 stays pinned until the story is reloaded. Offer release for the measurable panes the demo lets the user pin.",
+   "fix": [
+    "src/react/stories/ContentSizing.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "release action hard-coded to one of two resizable panes",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1423,
- "reviewAt": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+ "reviewAt": "2663e9e5eb90fa9ea73e3a60fd50ea82c9ac7bf7",
  "fixMoves": [
   {
    "run": 28,
    "after": 5,
    "from": "9ba10e819bfc88410eae84015b293a2875d5e898",
    "to": "d0308590682a88af789a004022cf44018b937e26",
+   "changed": true
+  },
+  {
+   "run": 147,
+   "after": 10,
+   "from": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+   "to": "b27f2f6e041b07d7673e9bb0eabfebb08ae1333c",
    "changed": true
   }
  ],
@@ -699,6 +1012,15 @@
    "after": 5,
    "from": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
    "to": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+   "changed": false
+  },
+  {
+   "id": "D14",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "b27f2f6e041b07d7673e9bb0eabfebb08ae1333c",
+   "to": "2663e9e5eb90fa9ea73e3a60fd50ea82c9ac7bf7",
    "changed": false
   }
  ]

@@ -229,6 +229,17 @@
    "at": "2026-12-15T05:08:47.906Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.4799751,
+   "minutes": 2.5952,
+   "at": "2026-12-15T10:52:31.988Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -252,7 +263,16 @@
    "sightings": [
     1,
     2,
-    3,
+    3
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3
+    ]
+   },
+   "late": [
     4,
     5,
     6,
@@ -268,31 +288,9 @@
     17,
     18,
     19,
-    20
-   ],
-   "sources": {
-    "codex": [
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     7,
-     8,
-     9,
-     10,
-     12,
-     13,
-     14,
-     15,
-     16,
-     17,
-     18,
-     19,
-     20
-    ]
-   }
+    20,
+    21
+   ]
   },
   {
    "id": "D2",
@@ -480,24 +478,22 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    3,
-    6,
-    7,
-    10,
-    12
+    3
    ],
    "sources": {
     "codex": [
      1,
-     3,
-     6,
-     7,
-     10,
-     12
+     3
     ]
    },
    "fix": [
     "src/workspace.ts"
+   ],
+   "late": [
+    6,
+    7,
+    10,
+    12
    ]
   },
   {
@@ -779,21 +775,21 @@
    "sightings": [
     1,
     2,
-    3,
-    12,
-    15
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     12,
-     15
+     3
     ]
    },
    "fix": [
     "src/view-dom.ts"
+   ],
+   "late": [
+    12,
+    15
    ]
   },
   {
@@ -1041,25 +1037,21 @@
    "confidence": "sure",
    "firstOccasion": 5,
    "sightings": [
-    5,
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   },
+   "late": [
     9,
     10,
     14,
     15,
     16,
     20
-   ],
-   "sources": {
-    "codex": [
-     5,
-     9,
-     10,
-     14,
-     15,
-     16,
-     20
-    ]
-   }
+   ]
   },
   {
    "id": "D32",
@@ -1344,17 +1336,18 @@
    "confidence": "sure",
    "firstOccasion": 7,
    "sightings": [
-    7,
-    20
+    7
    ],
    "sources": {
     "codex": [
-     7,
-     20
+     7
     ]
    },
    "fix": [
     "src/workspace.ts"
+   ],
+   "late": [
+    20
    ]
   },
   {
@@ -1387,15 +1380,16 @@
    "confidence": "sure",
    "firstOccasion": 8,
    "sightings": [
-    8,
-    10
+    8
    ],
    "sources": {
     "codex": [
-     8,
-     10
+     8
     ]
-   }
+   },
+   "late": [
+    10
+   ]
   },
   {
    "id": "D46",
@@ -1547,19 +1541,18 @@
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11,
-    16,
-    17,
-    18
+    11
    ],
    "sources": {
     "codex": [
-     11,
-     16,
-     17,
-     18
+     11
     ]
-   }
+   },
+   "late": [
+    16,
+    17,
+    18
+   ]
   },
   {
    "id": "D54",
@@ -1576,15 +1569,16 @@
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11,
-    13
+    11
    ],
    "sources": {
     "codex": [
-     11,
-     13
+     11
     ]
-   }
+   },
+   "late": [
+    13
+   ]
   },
   {
    "id": "D55",
@@ -1638,17 +1632,18 @@
    "confidence": "sure",
    "firstOccasion": 11,
    "sightings": [
-    11,
-    13
+    11
    ],
    "sources": {
     "codex": [
-     11,
-     13
+     11
     ]
    },
    "fix": [
     "src/workspace.ts"
+   ],
+   "late": [
+    13
    ]
   },
   {
@@ -1803,24 +1798,24 @@
    "confidence": "sure",
    "firstOccasion": 16,
    "sightings": [
-    16,
-    17,
-    18,
-    19,
-    20
+    16
    ],
    "sources": {
     "codex": [
-     16,
-     17,
-     18,
-     19,
-     20
+     16
     ]
    },
    "fix": [
     "src/store/events.ts",
-    "src/test-utils/record-events.ts"
+    "src/test-utils/record-events.ts",
+    "src/test-utils/record-events.test.ts"
+   ],
+   "late": [
+    17,
+    18,
+    19,
+    20,
+    21
    ]
   },
   {
@@ -1865,20 +1860,25 @@
    "id": "D67",
    "claim": "The seam ID depends on which root is sized, so changing the sized root during a drag sends the held gesture to a different seam",
    "where": "src/workspace.ts:81 (seamId)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "Start dragging a seam with sizes 'before', then update the seam to sizes 'after' while the pointer is captured, such as when responsive layout switches which pane flexes → the ID stays unchanged and dispatch uses the new seam configuration. The same drag now writes the other root's hint even though its gesture snapshot was captured for the original sized root. The old gesture should stop when its sizing target changes.",
    "size": "design",
    "cause": "resize gesture identity omits its sizing target",
    "confidence": "sure",
    "firstOccasion": 16,
    "sightings": [
-    16
+    16,
+    21
    ],
    "sources": {
     "codex": [
-     16
+     16,
+     21
     ]
-   }
+   },
+   "fix": [
+    "src/workspace.test.ts"
+   ]
   },
   {
    "id": "D68",
@@ -1931,7 +1931,10 @@
      19,
      20
     ]
-   }
+   },
+   "late": [
+    21
+   ]
   },
   {
    "id": "D70",
@@ -2013,12 +2016,57 @@
      20
     ]
    }
+  },
+  {
+   "id": "D74",
+   "claim": "A hide armed at the floor can still commit after the root has grown away from its floor",
+   "where": "src/workspace.ts:344 (canCommitWorkspaceBury)",
+   "severity": "medium",
+   "scenario": "Push a seam past the sidebar floor until hide arms, then have the host restore a larger sidebar width with setHints while the pointer remains down. Release without moving again. Commit validation checks that the sidebar could be hidden at the minimum, but never checks that the live size is still there. The release hides the enlarged sidebar and can overwrite the host's newer size with the pre-drag size.",
+   "fix": [
+    "src/workspace.test.ts"
+   ],
+   "size": "function",
+   "cause": "release validates endpoint eligibility without validating current position",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "Seam overshoot from quick drags is lost before the throttled publication lands",
+   "where": "src/workspace.ts:358 (seamAffordance), src/workspace.ts:531 (dispatchWorkspaceSeam)",
+   "severity": "medium",
+   "scenario": "With throttled notifications and overshoot set to hide, start 20 px from the sidebar floor and move toward it by 20, 15, and 15 px before the next publication. Dispatch reaches the floor on the first move and holds there. The handle still sees 20 px of remaining travel for each later move, so both 15 px deltas count as zero overshoot. Releasing within the publication window leaves the sidebar visible even though the pointer traveled 30 px past the floor, exceeding the default 24 px threshold.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/react/AffordanceHandle.tsx"
+   ],
+   "size": "design",
+   "cause": "drag writes use truth while overshoot travel uses published bounds",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1450,
- "reviewAt": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
+ "reviewAt": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
  "fixMoves": [
   {
    "run": 14,
@@ -2081,6 +2129,13 @@
    "after": 20,
    "from": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
    "to": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
+   "changed": true
+  },
+  {
+   "run": 182,
+   "after": 20,
+   "from": "d9cc7fb22c72968b1c78fb8adb2e761beb55816d",
+   "to": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "changed": true
   }
  ],
@@ -2155,6 +2210,24 @@
    "after": 20,
    "from": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
    "to": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
+   "changed": false
+  },
+  {
+   "id": "D1",
+   "run": null,
+   "verdict": "fixed",
+   "after": 21,
+   "from": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
+   "to": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
+   "changed": false
+  },
+  {
+   "id": "D69",
+   "run": null,
+   "verdict": "fixed",
+   "after": 21,
+   "from": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
+   "to": "9a7bc897d37597e826774cd685c0c5beb6c8e869",
    "changed": false
   }
  ]

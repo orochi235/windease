@@ -113,6 +113,18 @@
   border-bottom: 1px solid #33405c;
 }
 
+.to-dock {
+  margin: 2px 4px 2px auto;
+  padding: 0 7px;
+  border: 1px solid #5b8cff;
+  border-radius: 3px;
+  background: #141826;
+  color: #e6ebf5;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
 .to-palette__body {
   padding: 10px 12px;
   color: #97a0b5;

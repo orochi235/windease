@@ -424,6 +424,36 @@ test.describe('Workspace: zones that come and go', () => {
     ).toHaveCount(1);
   });
 
+  test('tabs into the worktree panels and moves across columns with arrows', async ({ page }) => {
+    await openStory(page, ZONES);
+    await page.getByTestId('wz-add').click();
+    const editor = page.locator('[data-node="wz-editor"]');
+    const notes = page.locator('[data-node="wz-wt1-notes"]');
+    await expect(editor).toHaveAttribute('tabindex', '0');
+    await page.getByTestId('wz-rehome').focus();
+    await page.keyboard.press('Tab');
+    await expect(editor).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(notes).toBeFocused();
+  });
+
+  test('keeps a crowded rehomed column scrollable with full-height panel controls', async ({
+    page,
+  }) => {
+    await openStory(page, ZONES);
+    for (let i = 1; i <= 11; i++) {
+      await page.getByTestId('wz-add').click();
+      await page.getByTestId(`wz-remove-wz-wt${i}`).click();
+    }
+    await expect(panelsIn(page, 'wz-main')).toHaveCount(12);
+    const last = panelsIn(page, 'wz-main').filter({ hasText: /^Notes 11$/ });
+    expect((await settledBox(last)).h).toBeGreaterThanOrEqual(28);
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    const scroller = page.getByTestId('wz-column-wz-main').locator('.wz-column__body');
+    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  });
+
   test('a touch swipe on a panel scrolls the worktree row', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Touch swipes use the Chromium DevTools protocol.');
     await openStory(page, ZONES);

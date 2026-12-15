@@ -172,6 +172,7 @@ describe('arrangeWorkspace — seams', () => {
     store.flushNow();
     const workspace = input(store, { seams: [{ ...SIDE_SEAM, overshoot: 'hide' }] });
     const aff = arrangeWorkspace(workspace).affordances[0]!;
+    dispatchWorkspaceSeam(workspace, drag(aff.id, 1_000));
     expect(aff.bury?.atMax).toBe(MAIN);
     expect(canCommitWorkspaceBury(workspace, aff.id, MAIN)).toBe(true);
 
@@ -536,6 +537,17 @@ describe('arrangeWorkspace — hiding a root', () => {
     commitBury(store, seam, SIDE, before);
     expect(store.getNode(SIDE)?.lifecycle.state).toBe('hidden');
     expect(store.getNode(SIDE)?.hints?.size).toEqual({ w: 240 });
+  });
+
+  it('refuses an armed hide after a live size change moves the root off its floor', () => {
+    const store = build({ side: { size: { w: 240 }, minSize: { w: 120, h: 0 } } });
+    const workspace = input(store, { seams: [HIDE] });
+    const seam = arrangeWorkspace(workspace).affordances[0]!;
+    dispatchWorkspaceSeam(workspace, drag(seam.id, -500));
+    expect(canCommitWorkspaceBury(workspace, seam.id, SIDE)).toBe(true);
+
+    store.setHints(SIDE, { size: { w: 200 } });
+    expect(canCommitWorkspaceBury(workspace, seam.id, SIDE)).toBe(false);
   });
 
   it('a committed hide clears a size the gesture was first to write', () => {

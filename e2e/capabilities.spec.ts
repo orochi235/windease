@@ -28,6 +28,22 @@ test.describe('keyboard move', () => {
     await expect.poll(async () => (await orders(page))[1]).toContain('bravo');
   });
 
+  test('the keyboard move demo can reset an emptied destination group', async ({ page }) => {
+    await openStory(page, STORY);
+    for (const id of ['delta', 'echo']) {
+      await page.locator(`[data-node="${id}"]`).click();
+      await page.keyboard.press('Shift+ArrowLeft');
+    }
+    await expect.poll(async () => (await orders(page))[1]).toBe('right: []');
+    const reset = page.getByRole('button', { name: 'Reset layout' });
+    await reset.press('Enter');
+    await expect(reset).toBeFocused();
+    await expect.poll(async () => (await orders(page))[1]).toBe('right: [delta, echo]');
+    await page.locator('[data-node="bravo"]').click();
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect.poll(async () => (await orders(page))[1]).toContain('bravo');
+  });
+
   test('a move-locked pane refuses without throwing', async ({ page }) => {
     await openStory(page, STORY);
     const errors: string[] = [];

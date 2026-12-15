@@ -39,9 +39,9 @@ export const TMUX_PRESETS: Preset[] = [
   styled(
     {
       id: 'tmux-even-horizontal-40',
-      source: 'tmux select-layout even-horizontal after 40 splits, on a 1366px-wide terminal',
+      source: 'tmux select-layout even-horizontal with 40 panes on a 1366px-wide terminal',
       stress:
-        'forty panes in whole 8px cells with one-cell borders; the last takes the rounding remainder so the row still ends at the right edge',
+        'one-cell borders and spare 8px cells distributed from the leading pane, with only the partial cell at the end',
       description:
         'tmux runs several shell sessions inside one terminal window, dividing it into panes separated by one-character borders. The even-horizontal layout (select-layout even-horizontal) lines every pane up side by side at equal width. Users resize panes with resize-pane or, with mouse mode on, by dragging a border; when a split would leave a pane too small, tmux refuses it with "no space for new pane".',
       viewport: { w: 1366, h: 768 },

@@ -59,7 +59,10 @@ export function resolveLock(node: Node, input: boolean | LockSet): LockSet {
  * and `hydrate` both destroy subtrees under suspension and must not be stopped
  * by a lock they already decided to ignore.
  */
-export function destroyBlockedBy(store: Store, id: NodeId): NodeId | null {
+export function destroyBlockedBy(
+  store: Pick<Store, 'getNodeTruth' | 'isLocked'>,
+  id: NodeId,
+): NodeId | null {
   // Truth: under a throttle the published tree can lack a child registered this tick.
   const node = store.getNodeTruth(id);
   if (!node) return null;

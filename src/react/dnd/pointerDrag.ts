@@ -37,6 +37,7 @@ export interface TrackPressOptions {
 }
 
 const TOUCH_CLICK_DELAY_MS = 500;
+const CANCELED_RELEASE_WAIT_MS = 2_000;
 
 type ClickPoint = Pick<MouseEvent, 'clientX' | 'clientY'>;
 
@@ -70,6 +71,7 @@ function swallowNextClick(targetWindow: Window, start: PressStart, point: ClickP
 /** Preserve only click suppression after a canceled drag. */
 function consumeReleaseClick(start: PressStart, targetWindow: Window): void {
   const dispose = () => {
+    targetWindow.clearTimeout(expiry);
     unbind();
     targetWindow.removeEventListener('blur', dispose);
     targetWindow.removeEventListener('pointerdown', onPress, true);
@@ -88,6 +90,7 @@ function consumeReleaseClick(start: PressStart, targetWindow: Window): void {
     },
     { capture: true, targetWindow },
   );
+  const expiry = targetWindow.setTimeout(dispose, CANCELED_RELEASE_WAIT_MS);
   targetWindow.addEventListener('blur', dispose);
   targetWindow.addEventListener('pointerdown', onPress, true);
 }
