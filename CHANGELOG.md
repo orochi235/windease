@@ -24,6 +24,11 @@ section below.
 
 ### Fixed
 
+- Strip seam drags stop when the next panes cannot give up width, snap to
+  the nearest stepped position in overlap rows, and preserve content-sized
+  siblings that did not resize. Scroll panes with no maximum can grow past
+  the viewport.
+
 - Strips keep rotated pane sizing through upright, report overflow from
   negative gaps, and keep proportional panes free of fixed toolbar defaults.
 - Unplaced strips admit panes within the pixel tolerance and refuse drag

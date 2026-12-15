@@ -21,6 +21,7 @@ const Z = asNodeId('z');
 const SOURCE = asNodeId('source');
 const HEADER = asNodeId('header');
 const BODY = asNodeId('body');
+const THIRD = asNodeId('third');
 
 function storeWithNodes() {
   const store = new Store();
@@ -135,6 +136,42 @@ async function sample(c: DragController, x: number, y: number) {
 }
 
 afterEach(cleanup);
+
+it('inserts between the current grid children when their DOM order is stable', async () => {
+  const store = storeWithNodes();
+  store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
+  store.showNode(THIRD);
+  store.reorderInParent(HEADER, 3);
+  let controller!: DragController;
+  function GridFixture() {
+    controller = useDragController();
+    const target = useRef<HTMLDivElement>(null);
+    useDropIntentTarget(Z, target, { strategyId: 'grid' });
+    return (
+      <div ref={target} data-testid="target" data-node-container={Z}>
+        <div data-testid="header" data-node={HEADER} />
+        <div data-testid="body" data-node={BODY} />
+        <div data-testid="third" data-node={THIRD} />
+      </div>
+    );
+  }
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <GridFixture />
+      </DragProvider>
+    </Provider>,
+  );
+  bounds(getByTestId('target'), 0, 100, 220);
+  bounds(getByTestId('header'), 120, 100, 40);
+  bounds(getByTestId('body'), 0, 100, 40);
+  bounds(getByTestId('third'), 60, 100, 40);
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(controller, 50, 50);
+  expect(controller.state()?.hover?.insertIndex).toBe(1);
+});
 
 it('keeps original geometry across callback updates and reads live sticky positions when scrolled', async () => {
   const store = storeWithNodes();

@@ -4,14 +4,16 @@ export interface StripConfig {
   padding?: number;
   /**
    * When true, items without a preferredSize along the main axis share any
-   * leftover space. When false (default), hintless items use defaultItemSize.
+   * leftover space. When false (default), defaultItemSize can give hintless
+   * panes a fixed extent.
    */
   fill?: boolean;
   /**
-   * Main-axis size assigned to items without preferredSize when fill=false.
-   * Defaults to 0, so such an item is placed with no extent: right for a
-   * toolbar whose every item states a size, and an invisible pane otherwise.
-   * Ignored when fill=true.
+   * Main-axis size assigned to panes without a preferred size, measured
+   * extent, placement size, or share when fill=false. Setting 0 gives these
+   * panes no extent beyond their minimum. When unset, the fallback is 0 in
+   * a row sized by preferred hints. In a row with stored sizes, measurements,
+   * or shares, hintless panes divide what remains. Ignored when fill=true.
    */
   defaultItemSize?: number;
   /**

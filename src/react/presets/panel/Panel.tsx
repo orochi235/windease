@@ -62,7 +62,10 @@ export function Panel(props: PanelProps) {
   const declaredContainer = useRef(props.container !== undefined);
   const declaredKind = useRef(props.kind ?? 'panel');
   const container = props.container;
-  const { reconcile, reconcileLock } = usePresetReconciler(props);
+  const { reconcile, reconcileLock } = usePresetReconciler(
+    props,
+    props.onPlacementChange !== undefined,
+  );
   const { id } = useNodeBinding({
     ...defined({
       id: props.id,
