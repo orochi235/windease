@@ -1,0 +1,143 @@
+{
+ "run": 205,
+ "areas": [
+  {
+   "area": "snapshot",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 3,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f51e87c27d80145a634ad989c27a037aa68b2f12",
+     "defects": [
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/migrate/v5.ts",
+        "src/layout/strip/strategy.ts"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/config.ts",
+        "src/layout/strip/strategy.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/deserialize.ts",
+        "src/store/lifecycle.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] (scour): fixed c52778268e (guided)",
+       "sha": "c52778268e"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] (scour): fixed c52778268e (guided)",
+       "sha": "c52778268e"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] (scour): fixed c52778268e (guided)",
+       "sha": "c52778268e"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour205-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 121,
+       "total": 121
+      },
+      "tip": "15699cfdc1cdee53ccaa9b72088253c27e8b2976"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 3.1714166666666666,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "react.container",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 2,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f51e87c27d80145a634ad989c27a037aa68b2f12",
+     "defects": [
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/react/NodeRenderer.tsx"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx",
+        "src/react/useNodeBinding.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] (scour): fixed 15699cfdc1 (guided)",
+       "sha": "15699cfdc1"
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] (scour): fixed 15699cfdc1 (guided)",
+       "sha": "15699cfdc1"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour205-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 11,
+      "testFiles": {
+       "failed": 0,
+       "passed": 121,
+       "total": 121
+      },
+      "tip": "15699cfdc1cdee53ccaa9b72088253c27e8b2976"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 3.1715666666666666,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "f51e87c27d80145a634ad989c27a037aa68b2f12",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-15T14:48:56.746Z"
+}
