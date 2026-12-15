@@ -17,18 +17,18 @@ export function resizeCeiling(
     const viewport = usableMain + (cfg.gap ?? 0) * Math.max(0, items.length - 1);
     return Number.isFinite(ownMax) ? ownMax : Math.max(base, viewport);
   }
+  if (cfg.overflowMode === 'scroll') return ownMax;
+  const index = items.indexOf(item);
   const otherMin = items.reduce((sum, other, i) => {
     if (other === item) return sum;
+    if (i < index) return sum + sizes[i]!;
     return (
       sum +
       (other.lock?.resize === true ? sizes[i]! : Math.min(sizes[i]!, effectiveMinAxis(other, axis)))
     );
   }, 0);
   const available = usableMain - otherMin;
-  if (cfg.overflowMode === 'scroll') {
-    return Number.isFinite(ownMax) ? ownMax : Math.max(base, available);
-  }
-  return Math.min(ownMax, Math.max(Math.min(base, effectiveMinAxis(item, axis)), available));
+  return Math.min(ownMax, Math.max(base, available));
 }
 
 /** The reachable pane extents, including its current rendered extent. */

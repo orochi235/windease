@@ -130,7 +130,12 @@ export function ZoneShell(props: ZoneShellProps) {
   // is needed for sibling-order reconciliation); the duplicate subscription
   // is cheap and keeps both responsibilities co-located with their use.
   const allChildren = useChildren(props.id);
-  const flowOrder = usePresetFlowOrder(props.id, layout.mode === 'flow', allChildren);
+  const flowOrder = usePresetFlowOrder(
+    props.id,
+    layout.mode === 'flow',
+    allChildren,
+    props.sort !== undefined,
+  );
   if (flowOrder) layoutInfo.flowOrder = flowOrder;
   const renderImperative = props.renderImperative;
   // Raising changes paint depth. Keep the DOM order the panes last committed
@@ -155,7 +160,8 @@ export function ZoneShell(props: ZoneShellProps) {
             .filter(
               (node) =>
                 renderedImperative.current.has(node.id) ||
-                (flow ? node.lifecycle.state === 'visible' : layout.placements.has(node.id)),
+                layout.placements.has(node.id) ||
+                (node.lifecycle.state === 'visible' && (flow || node.hints?.sizing !== undefined)),
             )
             .map((node) => node.id)
         : [],
@@ -197,17 +203,14 @@ export function ZoneShell(props: ZoneShellProps) {
           name={node.focus ? accessibleName(store, node.id) : undefined}
           tabIndex={node.focus ? (rovingId === node.id ? 0 : -1) : undefined}
         >
-          {sizing ? (
-            <MeasuredContent
-              id={node.id}
-              widthByContent={sizing.w === 'content'}
-              observe={layout.observeNatural}
-            >
-              {renderImperative(node)}
-            </MeasuredContent>
-          ) : (
-            renderImperative(node)
-          )}
+          <MeasuredContent
+            id={node.id}
+            markContainer={sizing !== undefined}
+            widthByContent={sizing?.w === 'content'}
+            observe={sizing ? layout.observeNatural : undefined}
+          >
+            {renderImperative(node)}
+          </MeasuredContent>
         </AbsoluteWrapper>,
       );
     }

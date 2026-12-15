@@ -8,7 +8,7 @@ import { mainSizes, overlapSpacing, resizesTrailing } from '../row.js';
 import { resizeTarget, stepOf } from '../step.js';
 import { admittedTarget, neighborResize, redistributeResize, trailingResize } from './admission.js';
 import { pinRest, placementWrites } from './stored.js';
-import { overlapTarget, seamGrowth, steppedTarget } from './travel.js';
+import { extentForTravel, overlapResizeTarget, seamGrowth, steppedTarget } from './travel.js';
 
 type Dispatch = NonNullable<LayoutStrategy<void, string>['dispatchAffordance']>;
 type DispatchContext = Parameters<Dispatch>[0];
@@ -62,11 +62,10 @@ export function dispatchStrip({
       range: { lo, hi },
       proposalsAt,
     } = neighborResize(row, index);
-    const desired =
+    const target =
       cfg.overflowMode === 'overlap'
-        ? overlapTarget(cfg, sizes, index, usableMain, travel, base + (travel < 0 ? lo : hi), true)
-        : want;
-    const target = resizeTarget(desired, base, base + lo, base + hi, step);
+        ? overlapResizeTarget(cfg, sizes, index, usableMain, travel, base + lo, base + hi, true)
+        : resizeTarget(want, base, base + lo, base + hi, step);
     if ((target - base) * travel <= 0) return;
 
     const admitted = admittedTarget(row, base, target, proposalsAt);
@@ -97,16 +96,14 @@ export function dispatchStrip({
   }
 
   if (item.lock?.resize) return;
-  const { floor, cap, share, spreadsAt, proposalsAt } = redistributeResize(
+  const { floor, cap, share, spreadsAt, seamAfterShrink, proposalsAt } = redistributeResize(
     row,
     index,
     free,
     trailing,
   );
   if (cfg.overflowMode === 'overlap' && !trailing) {
-    const limit = travel < 0 ? floor : Math.max(base, cap);
-    const want = overlapTarget(cfg, sizes, index, usableMain, travel, limit);
-    const next = resizeTarget(want, base, floor, cap, step);
+    const next = overlapResizeTarget(cfg, sizes, index, usableMain, travel, floor, cap);
     if ((next - base) * travel <= 0) return;
     const writes = new Map([[item.id, next]]);
     pinRest(placedItems, sizes, writes, cfg, axis, usableMain);
@@ -116,7 +113,12 @@ export function dispatchStrip({
   // `justify` re-spreads whatever free space the pane takes or gives back, so
   // the pane must move further than the seam.
   const spreads = (roomy || travel < 0) && spreadsAt(sizeFor(travel));
-  const grow = spreads ? seamGrowth(travel, free, share) : travel;
+  const grow =
+    spreads && !roomy && travel < 0
+      ? extentForTravel(seamAfterShrink, base, travel, floor) - base
+      : spreads && roomy
+        ? seamGrowth(travel, free, share)
+        : travel;
   if (spreads)
     trace(
       'layout',

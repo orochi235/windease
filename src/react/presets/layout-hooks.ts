@@ -15,15 +15,20 @@ export function usePresetStrategy(id: NodeId): string | undefined {
   );
 }
 
-/** Let CSS flow follow the Store order for a container whose children can reorder or raise. */
+/** Let CSS flow follow the Store order when declared sorting or gestures manage it. */
 export function usePresetFlowOrder(
   id: NodeId,
   isFlow: boolean,
   children: readonly Node[],
+  declaresSort = false,
 ): ReadonlyMap<NodeId, number> | undefined {
   const config = useNodeSelector(id, (node) => node.container?.config);
   const managesOrder =
-    isFlow && (readReorderConfig(config) !== undefined || readRaiseConfig(config) !== undefined);
+    isFlow &&
+    (declaresSort ||
+      children.some((child) => child.order !== undefined) ||
+      readReorderConfig(config) !== undefined ||
+      readRaiseConfig(config) !== undefined);
   return useMemo(
     () => (managesOrder ? new Map(children.map(({ id }, index) => [id, index])) : undefined),
     [children, managesOrder],
@@ -47,15 +52,33 @@ export function usePlacementControl(id: NodeId, commit: PlacementCommit | undefi
   const enabled = commit !== undefined;
   useLayoutEffect(() => {
     if (!enabled || !registerPlacementControl) return;
-    const handler: PlacementCommit = (next, change) => latest.current?.(next, change);
+    const handler: PlacementCommit = (next, change) => {
+      const { pinned: _pinned, ...placement } = next;
+      latest.current?.(placement, change);
+    };
+    let ownerParent = store.getNodeTruth(id)?.membership?.parentId;
     let unregister = registerPlacementControl(id, handler);
-    const stop = store.events.on('node.registered', ({ id: registered }) => {
-      if (registered !== id) return;
+    const register = () => {
       unregister();
       unregister = registerPlacementControl(id, handler);
+    };
+    const stopRegistration = store.events.on('node.registered', ({ id: registered }) => {
+      if (registered !== id) return;
+      ownerParent = store.getNodeTruth(id)?.membership?.parentId;
+      register();
+    });
+    const stopMove = store.events.on('node.moved', (event) => {
+      if (
+        event.id === id &&
+        event.toParentId === ownerParent &&
+        event.fromParentId !== ownerParent
+      ) {
+        register();
+      }
     });
     return () => {
-      stop();
+      stopRegistration();
+      stopMove();
       unregister();
     };
   }, [store, id, registerPlacementControl, enabled]);

@@ -131,6 +131,8 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
     );
   const seamAt = (extents: number[]) =>
     paneStart(cfg, extents, index, usableMain) + extents[index]!;
+  const seamAfterShrink = (extent: number) =>
+    extent === base ? seamAt(sizes) : seamAt(nominalAt(extent));
   const share = leadShare(cfg, index, placed.length);
   const spreadsAt = (extent: number) =>
     share > 0 &&
@@ -163,7 +165,7 @@ export function redistributeResize(row: StripRow, index: number, free: number, t
     if (roomy || distribute) pinRest(placed, sizes, writes, cfg, axis, usableMain);
     return placementWrites(placed, writes, cfg, axis, usableMain);
   };
-  return { base, floor, cap, share, spreadsAt, proposalsAt };
+  return { base, floor, cap, share, spreadsAt, seamAfterShrink, proposalsAt };
 }
 
 /** A resize endpoint in an unplaced row cannot swap in a withheld pane. */

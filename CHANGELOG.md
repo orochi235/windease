@@ -24,6 +24,10 @@ section below.
 
 ### Fixed
 
+- Strip seam drags stop when the next panes cannot give up width, snap to
+  the nearest stepped position in overlap rows, and preserve content-sized
+  siblings that did not resize. Scroll panes with no maximum can grow past
+  the viewport.
 - Strip seam bounds stop before an unplaced pane would replace a displayed one.
 
 - Strips keep rotated pane sizing through upright, report overflow from
