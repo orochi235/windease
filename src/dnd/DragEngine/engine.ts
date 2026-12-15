@@ -46,13 +46,20 @@ export class DragEngine {
   private scrollTargetId: NodeId | undefined;
   private emission = 0;
   private readTearSize: (() => Size | undefined) | undefined;
+  private unbindSource: (() => void) | undefined;
 
   constructor(
     private readonly store: Store,
     options: DragEngineOptions = {},
   ) {
     this.samples = new SampleQueue(options.schedule ?? immediate, (p) => {
-      if (this.active) this.sample(p.x, p.y);
+      const gesture = this.gesture;
+      try {
+        this.sample(p.x, p.y);
+      } catch (error) {
+        if (this.gesture === gesture) this.cancel('rejected');
+        trace('dnd', `drag hover sample failed: ${error}`);
+      }
     });
     this.world = {
       store,
@@ -115,7 +122,7 @@ export class DragEngine {
       layers.splice(at, 1);
       this.mergeTarget(id);
       trace('dnd', `unregisterDropTarget: ${id} (total: ${this.dropTargets.size})`);
-      if (this.active?.hover?.targetId === id) this.resample();
+      this.resample();
     };
   }
 
@@ -186,7 +193,9 @@ export class DragEngine {
               ? 'parent lock.dragOut'
               : null,
       permits: (c) => this.checkAccept(c),
-      commit: (c) => this.commitDrop(c),
+      commit: (c) => {
+        if (this.store.getNodeTruth(sourceId)?.lifecycle === node?.lifecycle) this.commitDrop(c);
+      },
       undo: {
         transact: (fn, label) => this.store.transact(fn, label),
         // A cell drop is a move and a placement patch; every other drop is one
@@ -201,6 +210,9 @@ export class DragEngine {
     resetRejectTraces();
     this.readTearSize = tearSizeReader(this.world, sourceId);
     this.gesture = gesture;
+    this.unbindSource = this.store.events.on('node.unregistered', ({ id }) => {
+      if (id === sourceId && this.gesture === gesture) this.cancel('unregistered');
+    });
     this.lastSample = cursor ?? null;
     this.active = {
       draggingId: sourceId,
@@ -240,26 +252,19 @@ export class DragEngine {
     if (!this.active || !gesture) return;
     const cursor = { x, y };
     this.lastSample = cursor;
+    const current = () => this.gesture === gesture && this.lastSample === cursor;
+    const source = this.active.draggingId;
     const hitAtPoint = () => hitTargetAt(this.world, x, y, (id, bounds) => this.shut(id, bounds));
     let hit = hitAtPoint();
-    if (hit) this.scrollTargetId = hit.id;
-    const scrollId = this.scrollTargetId;
-    const target =
-      scrollId === undefined || this.shut(scrollId) ? undefined : this.dropTargets.get(scrollId);
-    const scrolled = scrolling && this.autoScroll(target, cursor, hit === null);
-    if (this.gesture !== gesture || !this.active || this.lastSample !== cursor) return;
+    if (!current()) return;
+    const scrolled = scrolling && this.autoScroll(hit?.id, cursor, current);
+    if (!current()) return;
     // A scroll step can move both the target edge and the seam inside it.
     if (scrolled) hit = hitAtPoint();
+    if (!current()) return;
     if (hit) {
-      this.scrollTargetId = hit.id;
-      const candidate = candidateFor(
-        this.world,
-        this.active.draggingId,
-        hit,
-        this.dropTargets.get(hit.id),
-        cursor,
-      );
-      this.offer(candidate, cursor);
+      const candidate = candidateFor(this.world, source, hit, this.dropTargets.get(hit.id), cursor);
+      if (current()) this.offer(candidate, cursor);
     } else {
       gesture.offer(null);
       this.setHover(null, cursor);
@@ -286,16 +291,32 @@ export class DragEngine {
   }
 
   /** Take one scroll step and report whether fresh geometry is needed. */
-  private autoScroll(target: DropTarget | undefined, point: Point, pastEdgeOnly: boolean): boolean {
+  private autoScroll(hit: NodeId | undefined, point: Point, current: () => boolean): boolean {
     if (this.autoScrolling) return false;
-    const step = scrollStepFor(target, point, pastEdgeOnly);
-    if (!step) return false;
-    this.autoScrolling = true;
-    try {
-      return step.scroll.by(step.dx, step.dy) !== false;
-    } finally {
-      this.autoScrolling = false;
+    const first = hit ?? this.scrollTargetId;
+    this.scrollTargetId = undefined;
+    for (
+      let id = first;
+      id !== undefined && current();
+      id = this.store.getNodeTruth(id)?.membership?.parentId
+    ) {
+      const target = this.shut(id) ? undefined : this.dropTargets.get(id);
+      const step = scrollStepFor(target, point, hit === undefined);
+      if (!current()) return false;
+      if (this.scrollTargetId === undefined && (step || target?.scroll?.bounds()) && current()) {
+        this.scrollTargetId = id;
+      }
+      if (!step || !current()) continue;
+      this.autoScrolling = true;
+      try {
+        if (step.scroll.by(step.dx, step.dy) === false) continue;
+        if (current()) this.scrollTargetId = id;
+        return true;
+      } finally {
+        this.autoScrolling = false;
+      }
     }
+    return false;
   }
 
   private checkAccept(drop: DropCandidate): boolean {
@@ -355,6 +376,8 @@ export class DragEngine {
 
   private clear(): void {
     this.samples.clear();
+    this.unbindSource?.();
+    this.unbindSource = undefined;
     this.active = null;
     this.lastSample = null;
     this.inFlight = null;
@@ -370,7 +393,12 @@ export class DragEngine {
     for (const fn of this.listeners) {
       if (emission !== this.emission) return;
       try {
-        fn(state);
+        const pending = fn(state);
+        if (pending !== undefined) {
+          void Promise.resolve(pending).catch((err) =>
+            trace('dnd', `drag state subscriber failed: ${err}`),
+          );
+        }
       } catch (err) {
         trace('dnd', `drag state subscriber failed: ${err}`);
       }

@@ -222,9 +222,10 @@ describe('lock — useDragHandle', () => {
     };
   }
 
-  function fakeDown() {
+  function fakeDown(target: Element) {
     return {
-      currentTarget: {},
+      currentTarget: target,
+      target,
       pointerId: 1,
       clientX: 0,
       clientY: 0,
@@ -248,12 +249,14 @@ describe('lock — useDragHandle', () => {
         parentId: asNodeId('z'),
       }),
     );
+    store.showNode(asNodeId('p'));
     const { result } = renderHook(
       () => ({ controller: useDragController(), handlers: useDragHandle(asNodeId('p')) }),
       { wrapper: wrapper(store) },
     );
+    const grip = render(<button type="button">Grip</button>).getByRole('button');
     act(() => {
-      result.current.handlers.onPointerDown(fakeDown());
+      result.current.handlers.onPointerDown(fakeDown(grip));
     });
     expect(result.current.controller.state()?.draggingId).toBe('p');
   });
@@ -275,13 +278,15 @@ describe('lock — useDragHandle', () => {
         parentId: asNodeId('z'),
       }),
     );
+    store.showNode(asNodeId('p'));
     store.setLock(asNodeId('p'), { move: true });
     const { result } = renderHook(
       () => ({ controller: useDragController(), handlers: useDragHandle(asNodeId('p')) }),
       { wrapper: wrapper(store) },
     );
+    const grip = render(<button type="button">Grip</button>).getByRole('button');
     act(() => {
-      result.current.handlers.onPointerDown(fakeDown());
+      result.current.handlers.onPointerDown(fakeDown(grip));
     });
     expect(result.current.controller.state()).toBeNull();
   });

@@ -5,7 +5,7 @@ import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { toLayoutDelta } from '../view.js';
-import { elementScale, layoutContentPointIn } from '../view-dom.js';
+import { composedParent, elementScale, layoutContentPointIn } from '../view-dom.js';
 import {
   type AcceptPolicy,
   type ChildOrderCommit,
@@ -83,13 +83,62 @@ function clientViewport(el: Element) {
 
 function targetBounds(el: Element, scrollEl: Element | null | undefined) {
   const bounds = rectOf(el);
-  if (!scrollEl?.contains(el)) return bounds;
-  const viewport = clientViewport(scrollEl);
-  const x = Math.max(bounds.x, viewport.x);
-  const y = Math.max(bounds.y, viewport.y);
-  const w = Math.min(bounds.x + bounds.w, viewport.x + viewport.w) - x;
-  const h = Math.min(bounds.y + bounds.h, viewport.y + viewport.h) - y;
-  return w > 0 && h > 0 ? { x, y, z: 0, w, h } : null;
+  const clip = (parent: Element, x: boolean, y: boolean) => {
+    const viewport = clientViewport(parent);
+    if (x) {
+      const left = Math.max(bounds.x, viewport.x);
+      bounds.w = Math.min(bounds.x + bounds.w, viewport.x + viewport.w) - left;
+      bounds.x = left;
+    }
+    if (y) {
+      const top = Math.max(bounds.y, viewport.y);
+      bounds.h = Math.min(bounds.y + bounds.h, viewport.y + viewport.h) - top;
+      bounds.y = top;
+    }
+  };
+  if (scrollEl && containsElement(scrollEl, el)) clip(scrollEl, true, true);
+  const view = el.ownerDocument?.defaultView;
+  for (let parent = composedParent(el); view && parent; parent = composedParent(parent)) {
+    if (
+      parent === scrollEl ||
+      parent === el.ownerDocument.documentElement ||
+      parent === el.ownerDocument.body
+    )
+      continue;
+    const style = view.getComputedStyle(parent);
+    const clips = (value: string) => value !== '' && value !== 'visible';
+    const x = clips(style.overflowX || style.overflow);
+    const y = clips(style.overflowY || style.overflow);
+    if (x || y) clip(parent, x, y);
+  }
+  return bounds.w > 0 && bounds.h > 0 ? bounds : null;
+}
+
+function containsElement(parent: Element, el: Element): boolean {
+  if (parent.contains?.(el)) return true;
+  for (let child: Element | null = el; child; child = composedParent(child)) {
+    if (child === parent) return true;
+  }
+  return false;
+}
+
+/** A sub-pixel step can round to zero while the scroller still has travel. */
+function scrollAxis(element: Element, axis: 'x' | 'y', delta: number, held: number) {
+  if (delta === 0) return { pending: 0, continues: false };
+  const key = axis === 'x' ? 'scrollLeft' : 'scrollTop';
+  const before = element[key];
+  const amount = Math.sign(held) === Math.sign(delta) ? held + delta : delta;
+  element[key] = before + amount;
+  if (element[key] !== before) return { pending: 0, continues: true };
+  const length =
+    axis === 'x'
+      ? element.scrollWidth - element.clientWidth
+      : element.scrollHeight - element.clientHeight;
+  const rtl =
+    axis === 'x' &&
+    element.ownerDocument?.defaultView?.getComputedStyle(element).direction === 'rtl';
+  const room = amount < 0 ? before > (rtl ? -length : 0) : before < (rtl ? 0 : length);
+  return { pending: room ? amount : 0, continues: room };
 }
 
 const rafScheduler: FrameScheduler = {
@@ -238,11 +287,15 @@ export class DragController {
     const scrollingLayer = () => {
       for (let i = layers.length - 1; i >= 0; i--) {
         const layer = layers[i]!;
-        if (layer.el === el && layer.scrollElement) return layer;
+        const box = layer.scrollElement?.();
+        if (box && (layer.el === el || containsElement(box, el))) return { layer, box };
       }
       return null;
     };
-    const scrollingElement = () => scrollingLayer()?.scrollElement?.();
+    const scrollingElement = () => scrollingLayer()?.box;
+    let lastScroll: Element | null = null;
+    let heldX = 0;
+    let heldY = 0;
     const off = this.engine.addDropTarget(id, {
       bounds: () => {
         // Pointer samples belong to the grip's viewport. A portal may
@@ -269,14 +322,19 @@ export class DragController {
           const box = scrollingElement();
           if (!box) return false;
           const local = toLayoutDelta(dx, dy, elementScale(box));
-          const left = box.scrollLeft;
-          const top = box.scrollTop;
-          box.scrollLeft += local.dx;
-          box.scrollTop += local.dy;
-          return box.scrollLeft !== left || box.scrollTop !== top;
+          if (box !== lastScroll) {
+            lastScroll = box;
+            heldX = 0;
+            heldY = 0;
+          }
+          const x = scrollAxis(box, 'x', local.dx, heldX);
+          const y = scrollAxis(box, 'y', local.dy, heldY);
+          heldX = x.pending;
+          heldY = y.pending;
+          return x.continues || y.continues;
         },
         get options() {
-          return scrollingLayer()?.edgeScroll;
+          return scrollingLayer()?.layer.edgeScroll;
         },
       },
     });

@@ -103,17 +103,25 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
       )
         return;
       if (!ownsPress(e.target, e.currentTarget) || press.current?.blocksTouch(e)) return;
+      const source = store.getNodeTruth(nodeId);
+      if (source?.lifecycle.state !== 'visible') return;
+      const pressParent = source.membership?.parentId;
+      const grip = e.currentTarget;
       trace('dnd', `pointerDown on handle for ${nodeId} at (${e.clientX},${e.clientY})`);
       press.current?.dispose();
-      press.current = trackPress(
-        controller,
-        nodeId,
-        e,
-        threshold,
-        holds ? { touchHold } : undefined,
-      );
+      press.current = trackPress(controller, nodeId, e, threshold, {
+        ...(holds ? { touchHold } : {}),
+        canBegin: () => {
+          const child = store.getNodeTruth(nodeId);
+          return (
+            grip.isConnected &&
+            child?.lifecycle.state === 'visible' &&
+            child.membership?.parentId === pressParent
+          );
+        },
+      });
     },
-    [controller, nodeId, threshold, touchHold, holds, leavesTouch],
+    [controller, nodeId, threshold, touchHold, holds, leavesTouch, store],
   );
 
   const locked =

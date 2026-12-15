@@ -2,8 +2,8 @@ import {
   type RefObject,
   useCallback,
   useContext,
-  useEffect,
   useInsertionEffect,
+  useLayoutEffect,
   useRef,
 } from 'react';
 import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
@@ -29,13 +29,13 @@ export function useDropRegistration(
     register: typeof register;
     dispose: (() => void) | undefined;
   } | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = ref.current;
     if (binding.current?.element === element && binding.current.register === register) return;
     binding.current?.dispose?.();
     binding.current = element ? { element, register, dispose: register(element) } : null;
   });
-  useEffect(
+  useLayoutEffect(
     () => () => {
       binding.current?.dispose?.();
       binding.current = null;

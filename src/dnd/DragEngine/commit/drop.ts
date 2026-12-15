@@ -1,6 +1,6 @@
 import type { NodeId } from '../../../node.js';
 import type { Store } from '../../../store/index.js';
-import { stackKeepsDestination } from '../../../store/wrap.js';
+import { stackDestinationGuard } from '../../../store/wrap.js';
 import { dockNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { commitControlled } from '../../controlledOrder.js';
@@ -51,8 +51,11 @@ export function commitDrop(
     const from = dockingFromFor(world, draggingId, parent, newStack);
     if (!newStack && from) {
       try {
+        const assertDestination = stackDestinationGuard(store, draggingId, ontoId, parent);
+        assertDestination();
         store.transact(() => {
-          if (!stackKeepsDestination(store, draggingId, parent)) return;
+          assertDestination();
+          if (!dockingFromFor(world, draggingId, parent)) return;
           dockNode(store, draggingId, parent, { from });
           store.setActiveChild(parent, draggingId);
         }, 'dockStack');
@@ -99,7 +102,13 @@ export function commitDrop(
   }
   const at = orderIndexFor(world, draggingId, hover.targetId, hover.asked);
   const from = dockingFromFor(world, draggingId, hover.targetId);
-  if (from && world.orderControls.has(hover.targetId)) return;
+  const sourceParent = store.getNodeTruth(draggingId)?.membership?.parentId;
+  if (
+    from &&
+    (world.orderControls.has(hover.targetId) ||
+      (sourceParent !== undefined && world.orderControls.has(sourceParent)))
+  )
+    return;
   if (
     commitControlled(
       store,
