@@ -70,7 +70,7 @@ describe('declarative layout via strategy', () => {
 
     const impEl = container.querySelector('[data-testid="imp-imp-1"]');
     expect(impEl).toBeTruthy();
-    const wrapper = impEl?.parentElement;
+    const wrapper = impEl?.closest<HTMLElement>('[data-placement-box]');
     expect(wrapper?.style.position).toBe('absolute');
     expect(wrapper?.style.width).toBeTruthy();
     expect(wrapper?.style.height).toBeTruthy();
