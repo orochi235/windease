@@ -34,6 +34,7 @@ import {
   viewTransform,
 } from '../index.js';
 import { DragContext } from './dnd/DragProvider.js';
+import { previewInLayout, type ScreenDropPreview } from './dnd/useDropPreview.js';
 import { useStore } from './Provider.js';
 import { notifyOrHold } from './renderWrites.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
@@ -187,7 +188,7 @@ export function useDropContainerLayout(
   parentId: NodeId,
   viewportRef: RefObject<Element | null> | null,
   fixedViewport?: { w: number; h: number },
-  preview?: LayoutPreview,
+  preview?: LayoutPreview | ScreenDropPreview,
   pointer?: boolean,
   enabled = true,
   pointerRef = viewportRef,
@@ -242,11 +243,6 @@ export function useDropContainerLayout(
   }, [host, fixed]);
   useElementBinding(viewportRef, observeViewport);
 
-  // The host compares the preview's inputs before invalidating its snapshot.
-  useEffect(() => {
-    host?.setPreview(preview ?? null);
-  }, [host, preview]);
-
   // A collapse policy may open an empty child for a drag, which only the drag
   // controller knows about. The host compares by identity and the controller
   // holds one object per drag, so the hover samples in between cost nothing.
@@ -283,6 +279,13 @@ export function useDropContainerLayout(
   );
   const readLayout = host?.layout ?? readInactiveLayout;
   const layout = useSyncExternalStore(subscribe, readLayout, readLayout);
+
+  // On a view change the render still sees the previous DOM transform. Map
+  // the drag sample against the committed box before publishing its preview.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the view changes the DOM coordinate mapping.
+  useLayoutEffect(() => {
+    host?.setPreview(preview ? previewInLayout(preview, pointerRef?.current ?? null) : null);
+  }, [host, preview, pointerRef, layout.view]);
 
   const dispatchAffordance = useCallback(
     (event: LayoutEvent, written?: Set<NodeId>, held?: Set<NodeId>) =>

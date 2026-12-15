@@ -1,10 +1,4 @@
-import {
-  type CSSProperties,
-  type RefObject,
-  useCallback,
-  useContext,
-  useSyncExternalStore,
-} from 'react';
+import { type CSSProperties, useCallback, useContext, useSyncExternalStore } from 'react';
 import type { LayoutPreview, NodeId, Rect } from '../../index.js';
 import { stuckRect } from '../../index.js';
 import { layoutContentPointIn } from '../../view-dom.js';
@@ -17,12 +11,26 @@ export type SplitPreviewMode = 'none' | 'element' | 'layout';
 /** The prospective split a hover resolved to, ready to hand `LayoutPreview`. */
 type SplitBag = NonNullable<LayoutPreview['split']>;
 
+/** A preview whose cursor is still in screen pixels, as delivered by the drag controller. */
+export interface ScreenDropPreview {
+  screen: LayoutPreview;
+}
+
+export function previewInLayout(
+  preview: LayoutPreview | ScreenDropPreview,
+  box: Element | null,
+): LayoutPreview {
+  if (!('screen' in preview)) return preview;
+  const input = preview.screen;
+  return box ? { ...input, cursor: layoutContentPointIn(input.cursor, box) } : input;
+}
+
 /** What a container needs to draw the drop it is hovering: the bag its layout
  *  runs with, and the pieces its render reads back. */
 export interface DropPreviewState {
-  /** Hand to `useContainerLayout`. Undefined unless this container is the
+  /** Hand to `useDropContainerLayout`. Undefined unless this container is the
    *  hover target and the hover was accepted. */
-  preview: LayoutPreview | undefined;
+  preview: ScreenDropPreview | undefined;
   /** The node in flight, while this container is previewing it. */
   sourceId: NodeId | undefined;
   /** The split to draw, or null under `'none'` and for an insert hover. */
@@ -46,11 +54,7 @@ const NOTHING: DropPreviewState = {
  * Both `<Container>` and the container presets run this, so a split aimed at a
  * preset previews exactly as one aimed at a `<Container>` does.
  */
-export function useDropPreview(
-  parentId: NodeId,
-  mode: SplitPreviewMode,
-  boxRef?: RefObject<Element | null>,
-): DropPreviewState {
+export function useDropPreview(parentId: NodeId, mode: SplitPreviewMode): DropPreviewState {
   const controller = useContext(DragContext);
   const dragState = useSyncExternalStore(
     useCallback((cb) => (controller ? controller.subscribe(cb) : () => {}), [controller]),
@@ -78,27 +82,20 @@ export function useDropPreview(
   return {
     preview: previewLayout
       ? {
-          insertId: dragState.draggingId,
-          ...(hover.insertIndex !== undefined ? { insertIndex: hover.insertIndex } : {}),
-          ...(hover.insertOrder ? { insertOrder: hover.insertOrder } : {}),
-          cursor: localCursor(dragState.cursor, boxRef?.current ?? null),
-          ...(hover.intent?.kind === 'cell' ? { cell: hover.intent.cell } : {}),
-          ...(laidOut && split ? { split } : {}),
+          screen: {
+            insertId: dragState.draggingId,
+            ...(hover.insertIndex !== undefined ? { insertIndex: hover.insertIndex } : {}),
+            ...(hover.insertOrder ? { insertOrder: hover.insertOrder } : {}),
+            cursor: dragState.cursor,
+            ...(hover.intent?.kind === 'cell' ? { cell: hover.intent.cell } : {}),
+            ...(laidOut && split ? { split } : {}),
+          },
         }
       : undefined,
     sourceId: dragState.draggingId,
     drawSplit: mode === 'none' ? null : split,
     laidOut,
   };
-}
-
-/**
- * The drag cursor in the container's own layout pixels, which is what
- * `LayoutPreview.cursor` promises a strategy. The drag samples screen pixels;
- * under a view those differ by the box's offset and scale.
- */
-function localCursor(cursor: { x: number; y: number }, box: Element | null) {
-  return box ? layoutContentPointIn(cursor, box) : cursor;
 }
 
 const CHILD_BASE: CSSProperties = { position: 'absolute' };
