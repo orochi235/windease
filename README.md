@@ -256,6 +256,8 @@ Two things to know:
   parent gets its own call. Moving the record — including into an uncontrolled
   zone — is yours, because committing here *and* asking you to commit would
   apply one gesture twice.
+- A gesture cannot automatically prune or unsplit a group when that would
+  rewrite a controlled ancestor outside the destination's order callback.
 - **Only library-mediated gestures are intercepted.** `store.reorderInParent`
   and `store.moveNode` called directly still commit; that is you acting on your
   own store, not a user gesture to approve.
