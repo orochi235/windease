@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react';
 import { readRaiseConfig } from '../container-config.js';
 import type { Affordance, NodeId, Rect } from '../index.js';
+import { DESKTOP_RESIZE_PREFIX } from '../layout/desktop/config.js';
+import { unscopedAffordanceId } from '../layout/forward.js';
 import type { Store } from '../store/index.js';
 
 export const AFFORDANCE_BASE: CSSProperties = {
@@ -71,8 +73,12 @@ export function hitArea(
     affordance.kind === 'resize-xy';
   // With `toward`, the slack goes on that side alone: the other is a row's
   // edge or the seam before the slot.
-  const before = toward === 1 ? 0 : 1;
-  const sides = toward === undefined ? 2 : 1;
+  const id = unscopedAffordanceId(affordance.id);
+  const edge = id.startsWith(DESKTOP_RESIZE_PREFIX) ? id.split(':')[2] : undefined;
+  const outward = edge === 'w' || edge === 'n' ? -1 : edge === 'e' || edge === 's' ? 1 : undefined;
+  const direction = toward ?? outward;
+  const before = direction === 1 ? 0 : 1;
+  const sides = direction === undefined ? 2 : 1;
   const rect = affordance.rect;
   const padded = {
     ...rect,

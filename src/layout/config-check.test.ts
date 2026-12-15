@@ -355,6 +355,20 @@ describe('strategy config validation uses the strategy’s supported option shap
     ).toEqual(["grid: config 'rows' is ignored when 'cols' is set"]);
   });
 
+  it('lays out and accepts children with an inactive maximum column count', () => {
+    const options = { cols: 3, maxCols: 4, maxItems: 6 };
+    const items = [{ id: 'card' }];
+    expect(
+      checkStrategyConfig('grid', options, gridStrategy.configSpec!, gridStrategy.configConflicts),
+    ).toEqual(["grid: config 'maxCols' is ignored when 'cols' is set"]);
+    expect(gridStrategy.canAccept?.(items, options)).toBe(true);
+    expect(
+      gridStrategy
+        .layout({ items, options, state: undefined, container: { w: 300, h: 200 } })
+        .placements.has('card'),
+    ).toBe(true);
+  });
+
   it('diagnoses a misspelled dimension on a column pocket', () => {
     expect(column({ pocket: { w: 40, height: 40 } })).toEqual([
       "column: unknown config key 'pocket.height' — did you mean 'pocket.h'?",
