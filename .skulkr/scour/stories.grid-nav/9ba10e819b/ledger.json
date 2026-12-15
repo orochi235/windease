@@ -73,6 +73,39 @@
    "at": "2026-12-14T23:10:31.963Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.5221005000000001,
+   "minutes": 2.568833333333333,
+   "at": "2026-12-15T06:32:49.019Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.498184,
+   "minutes": 2.50355,
+   "at": "2026-12-15T06:35:19.456Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.44584039999999997,
+   "minutes": 1.7853833333333333,
+   "at": "2026-12-15T06:37:06.958Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -89,17 +122,18 @@
    "sightings": [
     1,
     2,
-    3,
-    6
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     6
+     3
     ]
-   }
+   },
+   "late": [
+    6
+   ]
   },
   {
    "id": "D2",
@@ -227,17 +261,18 @@
    "sightings": [
     1,
     2,
-    3,
-    6
+    3
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3,
-     6
+     3
     ]
-   }
+   },
+   "late": [
+    6
+   ]
   },
   {
    "id": "D8",
@@ -256,7 +291,14 @@
     "codex": [
      2
     ]
-   }
+   },
+   "fix": [
+    "src/react/stories/MoveNodes.stories.tsx"
+   ],
+   "late": [
+    7,
+    9
+   ]
   },
   {
    "id": "D9",
@@ -499,18 +541,182 @@
      6
     ]
    }
+  },
+  {
+   "id": "D21",
+   "claim": "The periodic table's third row stops being a drop target once it has no elements in it",
+   "where": "src/react/stories/Grid.stories.tsx:268 (TABLE_CONFIG)",
+   "severity": "low",
+   "scenario": "Use Place to move Na through Ar into open cells in periods 1 and 2. The grid then lays out two taller rows across the same viewport. Enable Drop onto a cell and try to drag an element back into period 3. There is no third row to drop into, although the form still accepts row 2 and the story represents three periods.",
+   "size": "line",
+   "cause": "fixed columns with rows inferred from occupied cells",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "With padding set to zero, the outer edges of the Grid story's panels are clipped",
+   "where": "src/react/stories/Grid.stories.tsx:80 (Grid)",
+   "severity": "low",
+   "scenario": "Set Padding to 0 and keep the default four panels. The grid places the last column and row flush with the 480 × 360 layout viewport. The bordered, border-box zone has only 478 × 358 pixels inside its border and hides overflow, clipping the right and bottom panel edges.",
+   "size": "line",
+   "cause": "the layout viewport includes the wrapper border",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Once every pane has been moved out of the right group, the keyboard-move demo is stuck",
+   "where": "src/react/stories/KeyboardMove.stories.tsx:90 (MoveWithShiftArrow)",
+   "severity": "low",
+   "scenario": "Move Delta left with Shift+Left, then focus Echo and move it left too. The right group stays visible but has no focusable leaf. From the left, Shift+Right can no longer resolve a destination, so the story offers no way to move a pane back into the right group without reloading.",
+   "size": "function",
+   "cause": "the keyboard-only story can empty its destination group and has no reset",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   },
+   "fix": [
+    "src/react/stories/KeyboardMove.stories.tsx"
+   ]
+  },
+  {
+   "id": "D24",
+   "claim": "The navigation policy instructions leave out that the policy needs usable geometry to work",
+   "where": "src/react/stories/NavigationPolicy.stories.tsx:145 (WrappingAtTheEnds)",
+   "severity": "low",
+   "scenario": "Follow the story's policy instructions in a strip with a visible focusable pane collapsed to zero width, and return that pane's ID. The resolver rejects it and falls back because its rectangle is too small, even though it meets the conditions stated in the story.",
+   "size": "line",
+   "cause": "incomplete description of policy result validation",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9
+    ]
+   },
+   "fix": [
+    "src/react/stories/NavigationPolicy.stories.tsx"
+   ]
+  },
+  {
+   "id": "D25",
+   "claim": "The justified gallery's minimum row height control cannot reach zero, so a zero minimum cannot be demonstrated",
+   "where": "src/react/stories/Justified.stories.tsx:129 (Photos)",
+   "severity": "low",
+   "scenario": "Drag Min row height down to 0 to disable the floor. The handler deletes the config key, so the strategy instead applies half of the target height (80px at the initial setting). The strategy exposes zero as an explicit floor-free setting, which the story's control never sends.",
+   "size": "function",
+   "cause": "zero doubles as the unset value",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   },
+   "fix": [
+    "src/react/stories/Justified.stories.tsx"
+   ]
+  },
+  {
+   "id": "D26",
+   "claim": "A periodic-table placement that the form rejects still permanently changes the other element's placement",
+   "where": "src/react/stories/Grid.stories.tsx:362 (PeriodicTable form submission)",
+   "severity": "low",
+   "scenario": "With cell drops off, drag Oxygen so it flows into column 1, row 0. Use the form to put Hydrogen at that occupied cell, then put Hydrogen in a different free cell. Oxygen stays fixed at column 1 even though column 0, row 0 is now free. The form's collision path converted Oxygen into an explicitly placed element, so its flow behavior never comes back after the conflict is resolved.",
+   "size": "function",
+   "cause": "protecting a flowed occupant writes a permanent cell reservation",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "When a cell drop lands on an occupied cell, the periodic table silently falls back to flow placement",
+   "where": "src/react/stories/Grid.stories.tsx:316 (CellDropToggle)",
+   "severity": "medium",
+   "scenario": "Check “Drop onto a cell” and drop Oxygen on Neon. The cell lookup refuses Neon's occupied cell, but the same-parent drop falls back to index insertion and clears Oxygen's explicit cell. Oxygen lands in the first free cell in period 1. With the toggle on, the attempted cell placement should be refused and Oxygen should keep its original position.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/react/Container.tsx",
+    "src/react/stories/Grid.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "cell mode permits same-parent index fallback when no valid cell is under the pointer",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1567,
- "reviewAt": "b49d0da5272df0b512269972fe4427aee817162b",
+ "reviewAt": "941fbfd3a82dc733c36fb6f1946decef12708764",
  "fixMoves": [
   {
    "run": 30,
    "after": 3,
    "from": "9ba10e819bfc88410eae84015b293a2875d5e898",
    "to": "b49d0da5272df0b512269972fe4427aee817162b",
+   "changed": true
+  },
+  {
+   "run": 150,
+   "after": 6,
+   "from": "b49d0da5272df0b512269972fe4427aee817162b",
+   "to": "941fbfd3a82dc733c36fb6f1946decef12708764",
    "changed": true
   }
  ]
