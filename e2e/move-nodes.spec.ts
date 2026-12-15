@@ -42,9 +42,11 @@ test.describe('moveNodes', () => {
       await board(page, which).getByTestId(`move-${which}`).click();
       await expect(order(page, which, 'dock')).toContainText('charlie');
     }
+    await board(page, 'loop').getByTestId('pick-charlie').uncheck();
     await lockCharlie(page);
     for (const which of ['loop', 'batch'] as const) {
       await expect(order(page, which, 'src')).toHaveText('alpha bravo charlie delta');
+      await expect(board(page, which).getByTestId('pick-charlie')).toBeChecked();
     }
 
     await board(page, 'loop').getByTestId('move-loop').click();

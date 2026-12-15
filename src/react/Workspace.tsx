@@ -29,7 +29,7 @@ import {
   layoutContentPointIn,
   layoutOrigin,
 } from '../view-dom.js';
-import { canCommitWorkspaceReveal } from '../workspace.js';
+import { canCommitWorkspaceBury, canCommitWorkspaceReveal } from '../workspace.js';
 import { buryArmed } from './affordance-hit.js';
 import { AffordanceLayer, type AffordanceRenderer } from './affordances.js';
 import { useNode } from './hooks.js';
@@ -81,7 +81,31 @@ const ZOOM_BOX_STYLES = new Set([
   'minInlineSize',
   'maxBlockSize',
   'maxInlineSize',
+  'transform',
+  'translate',
+  'rotate',
+  'scale',
 ]);
+
+function withSizeContainment(contain: string | undefined): string {
+  if (contain === 'strict') return contain;
+  if (contain === 'content') return 'size layout style paint';
+  const retained = contain
+    ?.split(/\s+/)
+    .filter((token) => ['layout', 'style', 'paint'].includes(token));
+  return ['size', ...(retained ?? [])].join(' ');
+}
+
+function workspaceRevealIdentity(affordance: WorkspaceLayout['affordances'][number]): string {
+  const seam = affordance.meta as WorkspaceSeam | undefined;
+  return JSON.stringify([
+    affordance.id,
+    seam?.axis,
+    seam?.before,
+    seam?.after,
+    seam?.sizes ?? 'before',
+  ]);
+}
 
 /** Resolve the workspace's padding box in the zoomed root's containing block. */
 function measureZoomFrame(
@@ -247,7 +271,7 @@ export function Workspace({
   const [zoomHeight, setZoomHeight] = useState<number>();
   const [zoomFrame, setZoomFrame] = useState<ZoomFrame>();
   const [armedId, setArmedId] = useState<NodeId | null>(null);
-  const unzoomedSize = useRef<Size | null>(null);
+  const unzoomedSize = useRef<(Size & { contain: string | undefined }) | null>(null);
 
   const register = useCallback<Register>((id, el) => {
     setEls((prev) => {
@@ -294,42 +318,40 @@ export function Workspace({
   );
   const zoomId = [...layout.roots].find(([, root]) => root.state === 'zoomed')?.[0];
   const zoomed = zoomId !== undefined;
-  useLayoutEffect(() => {
-    const wrapper = wrapperRef.current;
-    if (!wrapper || zoomed) return;
-    const sizing = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper);
-    const pixels = (value: string | undefined) => Number.parseFloat(value ?? '') || 0;
-    unzoomedSize.current = {
-      w: Math.max(
-        0,
-        wrapper.offsetWidth -
-          [
-            sizing?.paddingLeft,
-            sizing?.paddingRight,
-            sizing?.borderLeftWidth,
-            sizing?.borderRightWidth,
-          ]
-            .map(pixels)
-            .reduce((sum, value) => sum + value, 0),
-      ),
-      h: Math.max(
-        0,
-        wrapper.offsetHeight -
-          [
-            sizing?.paddingTop,
-            sizing?.paddingBottom,
-            sizing?.borderTopWidth,
-            sizing?.borderBottomWidth,
-          ]
-            .map(pixels)
-            .reduce((sum, value) => sum + value, 0),
-      ),
-    };
-  });
-
   const remeasure = useCallback(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
+    if (!zoomed) {
+      const sizing = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper);
+      const pixels = (value: string | undefined) => Number.parseFloat(value ?? '') || 0;
+      unzoomedSize.current = {
+        contain: sizing?.contain,
+        w: Math.max(
+          0,
+          wrapper.offsetWidth -
+            [
+              sizing?.paddingLeft,
+              sizing?.paddingRight,
+              sizing?.borderLeftWidth,
+              sizing?.borderRightWidth,
+            ]
+              .map(pixels)
+              .reduce((sum, value) => sum + value, 0),
+        ),
+        h: Math.max(
+          0,
+          wrapper.offsetHeight -
+            [
+              sizing?.paddingTop,
+              sizing?.paddingBottom,
+              sizing?.borderTopWidth,
+              sizing?.borderBottomWidth,
+            ]
+              .map(pixels)
+              .reduce((sum, value) => sum + value, 0),
+        ),
+      };
+    }
     // Match the live padding box. A size-contained auto-height workspace can
     // resolve its intrinsic height after sizing an absolutely positioned root.
     setZoomHeight(zoomed ? wrapper.clientHeight : undefined);
@@ -380,6 +402,11 @@ export function Workspace({
     [],
   );
   const onActiveChange = useCallback((id: string | null) => setDragging(id !== null), []);
+  const permitsBury = useCallback(
+    (affordance: WorkspaceLayout['affordances'][number], victim: NodeId) =>
+      canCommitWorkspaceBury(latest.current, affordance.id, victim),
+    [],
+  );
   const permitsReveal = useCallback((affordance: WorkspaceLayout['affordances'][number]) => {
     const held = affordance.meta as WorkspaceSeam | undefined;
     const id = affordance.reveal?.id as NodeId | undefined;
@@ -395,7 +422,11 @@ export function Workspace({
   // The absolute zoomed root has no intrinsic footprint. Keep the last one
   // as an intrinsic size so explicit or responsive CSS can still size the box.
   const workspaceStyle: CSSProperties | undefined = held
-    ? { ...style, contain: 'size', containIntrinsicSize: `${held.w}px ${held.h}px` }
+    ? {
+        ...style,
+        contain: withSizeContainment(style?.contain ?? held.contain),
+        containIntrinsicSize: `${held.w}px ${held.h}px`,
+      }
     : style;
 
   return (
@@ -419,7 +450,9 @@ export function Workspace({
               tabStop
               onActiveChange={onActiveChange}
               onBuryArmChange={setArmedId}
+              permitsBury={permitsBury}
               permitsReveal={permitsReveal}
+              revealIdentity={workspaceRevealIdentity}
             />
           </div>
         </ResizeGestureContext.Provider>

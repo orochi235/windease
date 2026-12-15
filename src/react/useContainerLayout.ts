@@ -9,8 +9,9 @@ import {
   useRef,
   useSyncExternalStore,
 } from 'react';
-import { layoutBeforePreview } from '../container-host/host.js';
+import { layoutBeforePreview, permitsLiveReveal } from '../container-host/host.js';
 import type {
+  Affordance,
   FitMode,
   LayoutEvent,
   LayoutPreview,
@@ -190,7 +191,11 @@ export function useDropContainerLayout(
   pointer?: boolean,
   enabled = true,
   pointerRef = viewportRef,
-): { layout: ContainerLayout; readBaseLayout: () => HostLayout | undefined } {
+): {
+  layout: ContainerLayout;
+  readBaseLayout: () => HostLayout | undefined;
+  permitsReveal: (affordance: Affordance) => boolean;
+} {
   const store = useStore();
   const registry = useOptionalStrategyRegistry();
   if (enabled && !registry) {
@@ -308,6 +313,10 @@ export function useDropContainerLayout(
     [host],
   );
   const readBaseLayout = useCallback(() => host?.[layoutBeforePreview](), [host]);
+  const permitsReveal = useCallback(
+    (affordance: Affordance) => host?.[permitsLiveReveal](affordance) ?? false,
+    [host],
+  );
 
   return {
     layout: {
@@ -322,6 +331,7 @@ export function useDropContainerLayout(
       cellAt,
     },
     readBaseLayout,
+    permitsReveal,
   };
 }
 
@@ -512,7 +522,7 @@ export function useOverflowOrigin(
     typeof extent?.marginTop === 'number'
       ? extent.marginTop
       : 0;
-  const applied = useRef<{ el: Element; left: number; top: number } | null>(null);
+  const applied = useRef<{ el: Element; left: number; top: number; range: number } | null>(null);
   // Where the browser last left the scroll. A shrinking margin shrinks the
   // extent, and the browser clamps a scroll at the far end before this hook can
   // read it, so the read alone would compensate twice.
@@ -537,12 +547,23 @@ export function useOverflowOrigin(
     const previous = applied.current?.el === el ? applied.current : null;
     const dx = left - (previous?.left ?? 0);
     const dy = top - (previous?.top ?? 0);
-    applied.current = { el, left, top };
+    const range = Math.max(0, el.scrollWidth - el.clientWidth);
+    applied.current = { el, left, top, range };
     if (dx === 0 && dy === 0) return;
     const k = known.current?.el === el ? known.current : null;
     if (dx !== 0) {
-      const from = unclamped(el.scrollLeft, k?.left, el.scrollWidth - el.clientWidth, dx);
-      el.scrollLeft = from + dx;
+      const rtl = el.ownerDocument.defaultView?.getComputedStyle(el).direction === 'rtl';
+      if (rtl) {
+        // In RTL, zero is the right edge. Convert through the distance from
+        // the physical left edge, which moves when the leading margin grows.
+        const priorRange = previous?.range ?? Math.max(0, range - left);
+        const previousScroll = k === null ? undefined : -k.left;
+        const from = -unclamped(-el.scrollLeft, previousScroll, range, dx);
+        el.scrollLeft = from + priorRange + dx - range;
+      } else {
+        const from = unclamped(el.scrollLeft, k?.left, range, dx);
+        el.scrollLeft = from + dx;
+      }
     }
     if (dy !== 0) {
       const from = unclamped(el.scrollTop, k?.top, el.scrollHeight - el.clientHeight, dy);

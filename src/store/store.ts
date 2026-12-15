@@ -172,21 +172,41 @@ export class Store {
   }
 
   getChildren(parentId: NodeId): readonly Node[] {
-    return reads.getChildren(this.#c, parentId);
+    return reads.getChildren(this.#c.publisher.nodes, parentId);
+  }
+
+  /** Truth: unlagged tree. */
+  getChildrenTruth(parentId: NodeId): readonly Node[] {
+    return reads.getChildren(this.#c.nodes, parentId);
   }
 
   getParent(id: NodeId): Node | undefined {
-    return reads.getParent(this.#c, id);
+    return reads.getParent(this.#c.publisher.nodes, id);
+  }
+
+  /** Truth: unlagged tree. */
+  getParentTruth(id: NodeId): Node | undefined {
+    return reads.getParent(this.#c.nodes, id);
   }
 
   getAncestors(id: NodeId): readonly Node[] {
-    return reads.getAncestors(this.#c, id);
+    return reads.getAncestors(this.#c.publisher.nodes, id);
+  }
+
+  /** Truth: unlagged tree. */
+  getAncestorsTruth(id: NodeId): readonly Node[] {
+    return reads.getAncestors(this.#c.nodes, id);
   }
 
   /** The root `id` sits under: the ancestor with no parent, or `id`
    *  itself when it is a root. Undefined for an unknown id. */
   getRoot(id: NodeId): Node | undefined {
     return this.getAncestors(id)[0];
+  }
+
+  /** Truth: unlagged root of the node. */
+  getRootTruth(id: NodeId): Node | undefined {
+    return this.getAncestorsTruth(id)[0];
   }
 
   isContainer(id: NodeId): boolean {

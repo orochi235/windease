@@ -4,8 +4,8 @@ Repeated blind reviews of the area `container-host` (10 files, 1300 lines) at th
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.30, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.17. `skulkr scour report container-host` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.11. `skulkr scour report container-host` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -29,7 +29,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |         9 |       64 |        6.0 |    8.9 |    12.4% |       – |
+| all sources | Chao2     |         9 |       76 |        6.0 |   22.0 |    19.4% |       – |
 
 ## Defects
 
@@ -101,3 +101,16 @@ Each source's column counts the occasions that found the defect.
 | D62 | A stale placement writer can resize a pane after it moves to a new parent                                                  | src/container-host/placement.ts:67 (writePlacement)           |     5 |     1 | medium   |
 | D63 | A resize proposal that was rejected can still be published to the controlled placement owner                               | src/container-host/placement.ts:119 (applyPlacements)         |     6 |     1 | medium   |
 | D64 | A move batch reaches the landing hook as separate single arrivals, so the batch context is lost                            | src/container-host/wire.ts:131 (wire)                         |     6 |     1 | medium   |
+| D65 | Empty panes can stay collapsed when drop acceptance changes during a drag                                                  | src/container-host.ts:562 (setDrag)                           |     – |     0 | medium   |
+| D66 | A reserved placement key that fails later leaves an affordance only partly applied                                         | src/container-host.ts:692 (#applyPlacements)                  |     – |     0 | medium   |
+| D67 | Preview updates throw away changes to the incoming pane's layout data                                                      | src/container-host.ts:535 (setPreview)                        |     – |     0 | medium   |
+| D68 | The grid fast-preview path loses the explicit reorder flag                                                                 | src/container-host.ts:987 (#compute)                          |     – |     0 | low      |
+| D69 | Moving a mounted pane away and back can permanently lose its content measurement                                           | src/container-host.ts:317 (#wire)                             |     – |     0 | medium   |
+| D70 | A command can write the old strategy's state into the strategy that replaced it                                            | src/container-host.ts:807 (command)                           |     – |     0 | medium   |
+| D71 | Strategy state that is null gets replaced with the initial state on every read                                             | src/container-host.ts:855 (#currentState)                     |     – |     0 | medium   |
+| D72 | Split previews that succeed can be reported as ordinary layouts                                                            | src/container-host.ts:1027 (#compute)                         |     – |     0 | medium   |
+| D73 | Destroying a host leaves its cached pointer, scroll and natural measurements visible in the layout                         | src/container-host.ts:860 (destroy)                           |     – |     0 | low      |
+| D74 | Split previews ignore the panes' size hints                                                                                | src/container-host.ts:933 (#applySplitPreview)                |     – |     0 | medium   |
+| D75 | The split preview can use a different axis than the group it commits                                                       | src/container-host.ts:933 (#applySplitPreview)                |     – |     0 | low      |
+| D76 | A leaf newly promoted to a container can return the cached layout from its old leaf shape                                  | src/container-host.ts:281 (#wire)                             |     – |     0 | low      |
+| D77 | A seam can restore placement into a pane that has since moved to another container                                         | src/container-host.ts:679 (writePlacement)                    |     – |     0 | medium   |

@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import type { LayoutStrategy } from '../layout-types.js';
 import {
   ALL_NUTS_PRESETS,
   GRID_PRESETS,
@@ -101,4 +102,25 @@ describe('windease/nuts', () => {
       expect(preset.description.length, preset.id).toBeGreaterThan(0);
     }
   });
+});
+
+it('preserves typed scenario affordance metadata', () => {
+  const strategy: LayoutStrategy<void, string, { axis: 'x' | 'y' }> = {
+    name: 'typed handles',
+    layout: () => ({
+      placements: new Map(),
+      affordances: [
+        {
+          id: 'axis',
+          kind: 'resize-x',
+          rect: { x: 0, y: 0, z: 0, w: 1, h: 1 },
+          meta: { axis: 'x' },
+        },
+      ],
+    }),
+  };
+  const result = runScenario(strategy, { items: [], container: { w: 1, h: 1 }, options: {} });
+  const axis = result.affordances[0]?.meta?.axis;
+  expectTypeOf<typeof axis>().toEqualTypeOf<'x' | 'y' | undefined>();
+  expect(result.affordances[0]?.meta?.axis).toBe('x');
 });

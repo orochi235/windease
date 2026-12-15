@@ -221,6 +221,19 @@ export const FARM_LINES = [
   'The fence was supposed to be temporary.',
 ];
 
+/** Flavor for lands. The only game instruction is their one-mana turn. */
+export const LAND_FLAVOR_LINES = [
+  'The first frost settles in the lower pasture.',
+  'Its owner re-hangs the gate every spring.',
+  'The heifers will not walk past it.',
+  'The ditch dries before the rest of the field.',
+  'The back forty needs lime.',
+  'Yesterday’s rain still beads on the leaves.',
+  'Somebody has to be up at four for this.',
+  'Attracts crows. This is not optional.',
+  'The fence was supposed to be temporary.',
+];
+
 export const MUNDANE_LINES = [
   'Returns to the drawer when it leaves play.',
   'Needs descaling every third turn.',

@@ -38,6 +38,39 @@
    "at": "2026-12-14T03:12:44.343Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.2362507,
+   "minutes": 1.17925,
+   "at": "2026-12-14T23:16:12.910Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.2267598,
+   "minutes": 0.9714666666666667,
+   "at": "2026-12-14T23:17:11.472Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.28398100000000004,
+   "minutes": 1.4734166666666668,
+   "at": "2026-12-14T23:18:40.026Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -62,6 +95,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "nuts.grid-scenarios",
+    "id": "D1"
    }
   },
   {
@@ -85,6 +122,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "nuts.grid-scenarios",
+    "id": "D2"
    }
   },
   {
@@ -132,7 +173,11 @@
    },
    "fix": [
     "src/dnd/DragEngine.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "nuts.grid-scenarios",
+    "id": "D3"
+   }
   },
   {
    "id": "D5",
@@ -151,6 +196,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "nuts.grid-scenarios",
+    "id": "D4"
    }
   },
   {
@@ -173,6 +222,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "nuts.grid-scenarios",
+    "id": "D5"
    }
   },
   {
@@ -217,6 +270,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "nuts.grid-scenarios",
+    "id": "D6"
    }
   },
   {
@@ -238,10 +295,95 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "nuts.grid-scenarios",
+    "id": "D7"
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "runScenario accepts state that the target strategy cannot read, without validating it",
+   "where": "src/nuts/invariants.ts:26 (runScenario)",
+   "severity": "medium",
+   "scenario": "Use the explicit state: null call pattern exercised in src/nuts/index.test.ts with floatingStrategy() and one item with hints.preferredSize of 40 × 30. The call typechecks, the runner skips floating's initializer, and floating throws on state.inner. The state parameter should match the selected strategy's state type. A flat preset projected by presetScenario can likewise carry state from its original strategy when used with a different strategy.",
+   "fix": [
+    "src/nuts/preset.ts",
+    "README.md"
+   ],
+   "size": "design",
+   "cause": "untyped persisted state with no strategy association",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "runScenario drops typed affordance metadata from the layout result it returns",
+   "where": "src/nuts/invariants.ts:22 (runScenario)",
+   "severity": "low",
+   "scenario": "A caller passes a LayoutStrategy with affordance metadata typed as { axis: 'x' | 'y' } and then asserts on result.affordances[0]?.meta?.axis. The property is typed on the result of strategy.layout, but the identical result returned by runScenario has unknown metadata, so the assertion fails to typecheck unless the caller adds a cast.",
+   "fix": [
+    "src/nuts/invariants.ts"
+   ],
+   "size": "line",
+   "cause": "metadata generic omitted from the wrapper signature",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Flat strip scenarios run through runScenario lose the controls that reveal hidden (overflowed) panes",
+   "where": "src/nuts/invariants.ts:31 (runScenario)",
+   "severity": "low",
+   "scenario": "Build a strip preset with `overshoot: 'hide'` and one child marked `hidden: true`. The container adapter supplies the hidden child's id and slot to the strip strategy, which returns a reveal handle. Running the same preset via `runScenario(stripStrategy, presetScenario(preset))` yields no reveal handle. The flat scenario has no way to carry the hidden-child input to layout.",
+   "fix": [
+    "src/nuts/preset.ts"
+   ],
+   "size": "design",
+   "cause": "hidden-child layout input omitted from the scenario",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
    }
   }
  ],
  "target": 1600,
  "parent": "nuts",
- "lines": 1331
+ "lines": 1331,
+ "reviewAt": "9cfd2f471efbe922997d4cea7fb63e31c0eb9b69",
+ "fixMoves": [
+  {
+   "run": 34,
+   "after": 3,
+   "from": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "to": "9cfd2f471efbe922997d4cea7fb63e31c0eb9b69",
+   "changed": true
+  }
+ ]
 }

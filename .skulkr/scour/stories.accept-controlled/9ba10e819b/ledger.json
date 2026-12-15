@@ -65,6 +65,61 @@
    "at": "2026-12-14T03:49:02.623Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.3821842,
+   "minutes": 1.7680166666666668,
+   "at": "2026-12-14T22:54:12.638Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.41244640000000005,
+   "minutes": 2.03195,
+   "at": "2026-12-14T22:56:14.724Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.4444564000000001,
+   "minutes": 2.4850000000000003,
+   "at": "2026-12-14T22:58:44.007Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4042669,
+   "minutes": 1.8988166666666666,
+   "at": "2026-12-14T23:00:38.106Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.3822874,
+   "minutes": 1.8432166666666667,
+   "at": "2026-12-14T23:02:28.929Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -86,7 +141,8 @@
     2,
     3,
     4,
-    5
+    5,
+    10
    ],
    "sources": {
     "codex": [
@@ -94,7 +150,8 @@
      2,
      3,
      4,
-     5
+     5,
+     10
     ]
    }
   },
@@ -384,9 +441,265 @@
      5
     ]
    }
+  },
+  {
+   "id": "D14",
+   "claim": "Receding cards get higher stacking levels the farther away they are, so distant cards paint over nearer ones",
+   "where": "src/react/stories/Channels.stories.tsx:37 (recedeStrategy.layout)",
+   "severity": "low",
+   "scenario": "Open Receding Row with its initial five cards and fade from front → the first card has depth 0, opacity 1 and z 0, while the farthest card has depth 1, opacity 0.2 and z 100. The placement output stacks the farthest card above the nearest one, the opposite of the depth the story claims to encode. The current nonoverlapping row masks the reversed stacking.",
+   "fix": [
+    "src/react/stories/Channels.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "depth used directly as stacking level",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Resizing the sidebar can grow it until the main drop target disappears",
+   "where": "src/react/stories/CollapsePolicy.stories.tsx:128 (Workspace)",
+   "severity": "medium",
+   "scenario": "With Files, Editor and Terminal still in their starting locations, focus the workspace seam and press End → the sidebar takes all 712 available pixels because Main has a zero minimum. Main still owns Editor and Terminal, but its zero-width wrapper clips both and gives Files no usable drop target. The story gives the occupied sidebar a minimum to preserve its drag source. The occupied main column also needs a minimum to preserve the destination and its own drag sources.",
+   "fix": [
+    "src/react/stories/CollapsePolicy.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "minimum width applied only to the sidebar",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Vertical overflow in the content-sized dock produces horizontal scrolling",
+   "where": "src/react/stories/ContentSizing.stories.tsx:86 (ContentSizedDock)",
+   "severity": "low",
+   "scenario": "On a system with non-overlay scrollbars, add rows until the dock scrolls vertically → the scrollbar consumes part of the 260px scrollport, but the story forces the inner container and its layout to stay 260px wide. The right edge of the palettes and their seams now requires horizontal scrolling even though only their heights grew. The layout should use the available scrollport width.",
+   "fix": [
+    "src/react/stories/ContentSizing.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "fixed viewport width bypasses scrollport measurement",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Turning announcements back on brings back an old message about an earlier action",
+   "where": "src/react/stories/Announcements.stories.tsx:122 (LiveRegion)",
+   "severity": "low",
+   "scenario": "Send Console to the front to produce a message, switch announce off, move Console to the other dock, then switch announce on. The visible live region comes back with the old reorder message despite the last action being a move. It should come back empty and display the next event.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "line",
+   "cause": "disabling announcements removes the region but retains its last message",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "The tuning readout rounds away fractional keyboard steps, so the step value shown is not the one in use",
+   "where": "src/react/stories/AffordanceTuning.stories.tsx:71 (widthOf)",
+   "severity": "low",
+   "scenario": "Enter 1.5 in affordanceKeyStep and press Right twice on the first seam. Its initial width is 616 ÷ 3, and the handle adds 1.5 px on each press. The committed-width readout reports 207 and then 208, suggesting a 1 px second step. The story's numerical readout should expose the actual step. The input accepts the decimal and normalizes it back to 1.5 on blur.",
+   "fix": [
+    "src/react/stories/AffordanceTuning.stories.tsx"
+   ],
+   "size": "line",
+   "cause": "committed widths rounded to integer pixels",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Move announcements name docks that the story never identifies to the user",
+   "where": "src/react/stories/Announcements.stories.tsx:35 (makeStore)",
+   "severity": "low",
+   "scenario": "Focus Console and press “move to the other dock.” The live region names the destination “zone 2,” but neither dock has a displayed or accessible dock name. A user hearing the announcement cannot match that name to a destination in the demo. Give the docks stable names and expose those same names on the dock UI.",
+   "size": "function",
+   "cause": "unnamed dock roots",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "The sidebar resize handle has no visible seam, so the resize affordance cannot be seen",
+   "where": "src/react/stories/CollapsePolicy.stories.tsx:115 (Workspace)",
+   "severity": "low",
+   "scenario": "Open Sidebar That Shuts and try setting the sidebar width before moving Files out. The strip provides a pointer hit box, but the story only styles its frame and groups. The actual resize line is a transparent element, so a pointer user has to hunt for the cursor change to perform the resize the width readout describes.",
+   "fix": [
+    "src/react/stories/collapse-policy.css"
+   ],
+   "size": "line",
+   "cause": "missing gutter styling",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "The content-sizing demo's resize controls are invisible",
+   "where": "src/react/stories/ContentSizing.stories.tsx:88 (ContentSizedDock)",
+   "severity": "low",
+   "scenario": "Open Content Sized Dock to pin Palette 1 before using “release Palette 1 back to its contents.” The pane boundaries have ordinary gaps and the actual handle rectangles have no paint in the story or the base stylesheet. A pointer user gets a release button with no visible resize control to create the pinned state.",
+   "fix": [
+    "src/react/stories/content-sizing.css"
+   ],
+   "size": "line",
+   "cause": "missing gutter styling",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "The announcement story's instructions tell the user to trigger a reorder in a way that does not produce one",
+   "where": "src/react/stories/Announcements.stories.tsx:140 (LiveRegion)",
+   "severity": "low",
+   "scenario": "Follow the instruction to click Console to send it to the front. Clicking only selects Console, leaving it behind Editor and producing no reorder announcement. The instruction should include activating the now-enabled “send to front” button.",
+   "size": "line",
+   "cause": "copy omits the control that calls reorderInParent",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
- "lines": 1423
+ "lines": 1423,
+ "reviewAt": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+ "fixMoves": [
+  {
+   "run": 28,
+   "after": 5,
+   "from": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "to": "d0308590682a88af789a004022cf44018b937e26",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D1",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "d0308590682a88af789a004022cf44018b937e26",
+   "to": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+   "changed": false
+  },
+  {
+   "id": "D2",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+   "to": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+   "changed": false
+  },
+  {
+   "id": "D3",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+   "to": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+   "changed": false
+  },
+  {
+   "id": "D6",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+   "to": "26ea611cb0e9b967b804510f2b9b7f7aba1ac0ab",
+   "changed": false
+  }
+ ]
 }

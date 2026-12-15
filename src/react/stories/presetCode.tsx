@@ -15,13 +15,19 @@ import { StrategyMap } from './StrategyMap.js';
 const SHOWN_CHILDREN = 8;
 
 /** The props one preset node becomes, shared by the element tree and the listing. */
-function nodeProps(node: PresetNode, parentId: string | undefined, preset: Preset) {
+function nodeProps(
+  node: PresetNode,
+  parentId: string | undefined,
+  preset: Preset,
+  shownSlot?: number,
+) {
   const props: Record<string, unknown> = {};
   if (node.strategy) {
     if (parentId !== undefined) props.parentId = parentId;
     props.id = node.id;
     props.kind = node.kind ?? 'group';
     props.strategyId = node.strategy;
+    if (node.strategy === 'strip') props.affordances = true;
     if (node.allowsPinning !== undefined) props.allowsPinning = node.allowsPinning;
     if (node.autoPrune !== undefined) props.autoPrune = node.autoPrune;
     if (node.autoUnsplit !== undefined) props.autoUnsplit = node.autoUnsplit;
@@ -35,10 +41,12 @@ function nodeProps(node: PresetNode, parentId: string | undefined, preset: Prese
   if (node.hints) props.hints = node.hints;
   const { pinned, ...placement } = node.placement ?? {};
   if (Object.keys(placement).length > 0) props.placement = placement;
-  if (pinned !== undefined) props.pinned = pinned;
+  if (pinned !== undefined) {
+    props.pinned = typeof pinned === 'number' ? (shownSlot ?? pinned) : pinned;
+  }
   if (node.meta) props.meta = node.meta;
   if (node.lock !== undefined) props.lock = node.lock;
-  if (node.hidden) props.hidden = true;
+  if (node.hidden !== undefined) props.hidden = node.hidden;
   return props;
 }
 
@@ -68,15 +76,18 @@ export function presetElement(preset: Preset): ReactElement {
 /** Source text for {@link presetElement}, eliding long child lists. */
 export function presetJsx(preset: Preset, shown = SHOWN_CHILDREN): string {
   const lines: string[] = [];
-  const emit = (node: PresetNode, depth: number, parentId?: string) => {
+  const limit = Math.max(1, Math.trunc(shown));
+  const emit = (node: PresetNode, depth: number, parentId?: string, shownSlot?: number) => {
     const pad = '  '.repeat(depth);
     const tag = node.strategy ? 'Zone' : 'Panel';
-    const attrs = Object.entries(nodeProps(node, parentId, preset)).map(([key, value]) => {
-      if (key === 'id' || key === 'parentId')
-        return `${key}={asNodeId(${literal(value, 0, Infinity)})}`;
-      if (typeof value === 'string' && !/["&<>\r\n\t]/.test(value)) return `${key}="${value}"`;
-      return `${key}={${literal(value, 0, Infinity)}}`;
-    });
+    const attrs = Object.entries(nodeProps(node, parentId, preset, shownSlot)).map(
+      ([key, value]) => {
+        if (key === 'id' || key === 'parentId')
+          return `${key}={asNodeId(${literal(value, 0, Infinity)})}`;
+        if (typeof value === 'string' && !/["&<>\r\n\t]/.test(value)) return `${key}="${value}"`;
+        return `${key}={${literal(value, 0, Infinity)}}`;
+      },
+    );
     const children = node.children ?? [];
     const selfClosing = !node.strategy || children.length === 0;
     const close = selfClosing ? ' />' : '>';
@@ -88,12 +99,16 @@ export function presetJsx(preset: Preset, shown = SHOWN_CHILDREN): string {
       lines.push(`${pad}${close.trim()}`);
     }
     if (selfClosing) return;
-    for (const [i, child] of children.entries()) {
-      if (children.length > shown && i === shown - 1) {
-        lines.push(`${pad}  {/* …${children.length - shown} more like these */}`);
+    const abbreviated = children.length > limit;
+    const shownChildren = abbreviated
+      ? [...children.slice(0, limit - 1), children.at(-1)!]
+      : children;
+    for (const [index, child] of shownChildren.entries()) {
+      if (abbreviated && index === limit - 1) {
+        lines.push(`${pad}  {/* …${children.length - limit} more like these */}`);
       }
-      if (children.length > shown && i >= shown - 1 && i < children.length - 1) continue;
-      emit(child, depth + 1, node.id);
+      // An abbreviated listing pins panes to their slots in the shown order.
+      emit(child, depth + 1, node.id, abbreviated ? index : undefined);
     }
     lines.push(`${pad}</${tag}>`);
   };
@@ -117,7 +132,7 @@ function dataShown(data: PresetData | undefined): Omit<PresetData, 'css'> | unde
 
 const IDENT = /^[A-Za-z_$][\w$]*$/;
 
-function literal(value: unknown, depth: number, shown: number): string {
+function literal(value: unknown, depth: number, shown: number, onlyChildren = false): string {
   if (value === undefined) return 'undefined';
   if (typeof value === 'string')
     return `'${JSON.stringify(value).slice(1, -1).replaceAll("'", "\\'")}'`;
@@ -132,17 +147,23 @@ function literal(value: unknown, depth: number, shown: number): string {
   if (Array.isArray(value)) {
     const elided = value.length > shown;
     const items = elided ? value.slice(0, shown - 1) : value;
-    const parts = items.map((v) => literal(v, depth + 1, shown));
+    const parts = items.map((v) => literal(v, depth + 1, shown, onlyChildren));
     if (elided) {
-      parts.push(`/* …${value.length - shown} more */ ${literal(value.at(-1), depth + 1, shown)}`);
+      parts.push(
+        `/* …${value.length - shown} more */ ${literal(value.at(-1), depth + 1, shown, onlyChildren)}`,
+      );
     }
     const flat = `[${parts.join(', ')}]`;
     if (flat.length <= 72 && !flat.includes('\n')) return flat;
     return `[\n${parts.map((p) => `${pad}${p},`).join('\n')}\n${end}]`;
   }
-  const parts = Object.entries(value).map(
-    ([k, v]) => `${IDENT.test(k) ? k : literal(k, 0, shown)}: ${literal(v, depth + 1, shown)}`,
-  );
+  const parts = Object.entries(value).map(([key, entry]) => {
+    const property =
+      key === '__proto__' ? "['__proto__']" : IDENT.test(key) ? key : literal(key, 0, shown);
+    const childTree = onlyChildren && key === 'children';
+    const limit = !onlyChildren || childTree ? shown : Infinity;
+    return `${property}: ${literal(entry, depth + 1, limit, childTree)}`;
+  });
   const flat = `{ ${parts.join(', ')} }`;
   if (parts.length === 0) return '{}';
   if (flat.length <= 72 && !flat.includes('\n')) return flat;
@@ -211,8 +232,11 @@ export function PresetCode({ preset, viewport }: { preset: Preset; viewport?: Si
         ))}
       </div>
       <div
+        key={tab}
         id={panelId}
         role="tabpanel"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: The scrollable listing needs a keyboard scrolling target.
+        tabIndex={0}
         aria-labelledby={tabId(tab)}
         className={`preset-code__panel preset-code__panel--${tab}`}
         data-testid="preset-code"
@@ -235,7 +259,11 @@ export function PresetCode({ preset, viewport }: { preset: Preset; viewport?: Si
           <PresetDataListing data={preset.data} />
         ) : (
           <pre className="preset-code__listing">
-            <code>{tab === 'jsx' ? presetJsx(preset) : presetLiteral(preset.mechanics)}</code>
+            <code>
+              {tab === 'jsx'
+                ? presetJsx(preset)
+                : literal(preset.mechanics, 0, SHOWN_CHILDREN, true)}
+            </code>
           </pre>
         )}
       </div>

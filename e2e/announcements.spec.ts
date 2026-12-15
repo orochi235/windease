@@ -37,7 +37,10 @@ test('a relocation names the destination and the position in it', async ({ page 
   await focusPane(page, 'console');
   await page.getByTestId('move').click();
 
-  await expect(region(page)).toHaveText(/Console moved to .*position \d+ of \d+/);
+  await expect(region(page)).toHaveText('Console moved to Dock B, position 2 of 2');
+  await expect(
+    page.getByRole('region', { name: 'Dock B' }).getByRole('heading', { name: 'Dock B' }),
+  ).toBeVisible();
 });
 
 test('a reorder inside the same parent speaks the new position', async ({ page }) => {
@@ -61,4 +64,18 @@ test('announce={false} removes the region entirely', async ({ page }) => {
   await page.getByTestId('close').click();
   await expect(page.locator('[data-node="editor"]')).toHaveCount(0);
   await expect(region(page)).toHaveCount(0);
+});
+
+test('re-enabling announcements starts with an empty region', async ({ page }) => {
+  await openStory(page, STORY);
+  await focusPane(page, 'console');
+  await page.getByTestId('reorder').click();
+  await expect(region(page)).not.toBeEmpty();
+  await page.getByTestId('announce').uncheck();
+  await page.getByTestId('move').click();
+  await page.getByTestId('announce').check();
+  await expect(region(page)).toHaveText('');
+  await focusPane(page, 'console');
+  await page.getByTestId('reorder').click();
+  await expect(region(page)).toHaveText('Console moved to position 1 of 2');
 });

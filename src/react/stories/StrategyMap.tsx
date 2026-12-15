@@ -132,13 +132,24 @@ export function StrategyMap({ rootId, viewport }: { rootId: string; viewport: Si
       placed.push({ x0: cx - halfW, x1: cx + halfW, y0: y - line / 2, y1: y + line / 2 });
       return { box, x: cx, y, size };
     });
+  // Text and its outline can extend beyond a shallow or narrow diagram.
+  const outline = 2 / scale;
+  for (const bounds of placed) {
+    left = Math.min(left, bounds.x0 - outline);
+    top = Math.min(top, bounds.y0 - outline);
+    right = Math.max(right, bounds.x1 + outline);
+    bottom = Math.max(bottom, bounds.y1 + outline);
+  }
+  const paintedW = Math.max(1, right - left);
+  const paintedH = Math.max(1, bottom - top);
+  const paintedScale = Math.min(width / paintedW, 320 / paintedH);
   return (
     <figure className="strategy-map">
       <svg
         className="strategy-map__svg"
-        viewBox={`${left} ${top} ${extentW} ${extentH}`}
-        width={extentW * scale}
-        height={extentH * scale}
+        viewBox={`${left} ${top} ${paintedW} ${paintedH}`}
+        width={paintedW * paintedScale}
+        height={paintedH * paintedScale}
         role="img"
         aria-label={`Layout map: ${used.join(', ')}`}
       >

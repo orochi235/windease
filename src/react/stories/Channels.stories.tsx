@@ -34,7 +34,7 @@ const recedeStrategy: LayoutStrategy<void, string> = {
     items.forEach((item: LayoutItem, i: number) => {
       const rank = items.length > 1 ? i / (items.length - 1) : 0;
       const depth = from === 'front' ? rank : 1 - rank;
-      placements.set(item.id, { x: i * (w + gap), y: 0, z: depth * 100, w, h: container.h });
+      placements.set(item.id, { x: i * (w + gap), y: 0, z: (1 - depth) * 100, w, h: container.h });
       // Floored well above zero, so a receded card is faint but still present.
       channels.set(item.id, { opacity: 1 - depth * 0.8, depth });
     });

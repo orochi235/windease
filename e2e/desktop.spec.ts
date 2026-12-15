@@ -80,6 +80,17 @@ test.describe('desktop minimize', () => {
     await page.getByTestId('restore-win-2').click();
     await expect.poll(win).toEqual(before);
   });
+
+  test('icon minimization transfers keyboard focus to Restore and back', async ({ page }) => {
+    await openStory(page, ICON);
+    const minimize = page.getByTestId('minimize-win-2');
+    const restore = page.getByTestId('restore-win-2');
+    await minimize.focus();
+    await page.keyboard.press('Enter');
+    await expect(restore).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(minimize).toBeFocused();
+  });
 });
 
 /** Where placement `(0, 0)` lands: inside the desktop's border. */
@@ -175,6 +186,27 @@ test.describe('desktop behavior keys', () => {
     const { at } = await barOf(page, 'win-1');
     await dragMouse(page, at, { x: at.x - 150, y: at.y });
     await expectStill(page, () => othersGap(page), before);
+  });
+
+  test('growing the left overflow preserves the physical origin in an RTL scroller', async ({
+    page,
+  }) => {
+    await openStory(page, BEHAVIOR);
+    const scroller = page.getByTestId('desktop-scroller');
+    const drag = page.locator('[data-affordance-hit="desktop:drag:win-1"]');
+    await scroller.evaluate((el) => {
+      el.setAttribute('dir', 'rtl');
+    });
+    await drag.focus();
+    await scroller.evaluate((el) => {
+      el.scrollLeft = -30;
+    });
+    await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBe(-30);
+    const origin = (await deskOf(page)).x;
+    const leading = await scroller.evaluate((el) => el.scrollWidth);
+    for (let i = 0; i < 60; i++) await page.keyboard.press('ArrowLeft');
+    await expect.poll(() => scroller.evaluate((el) => el.scrollWidth)).toBeGreaterThan(leading);
+    await expect.poll(async () => (await deskOf(page)).x).toBeCloseTo(origin, 0);
   });
 
   test("overflowMode: 'clip' leaves nothing to scroll to", async ({ page }) => {
@@ -292,6 +324,14 @@ test.describe('desktop iconFrom', () => {
     expect(trash.y).toBeCloseTo(disk.y, 0);
   });
 
+  test('clicking a static shelf icon preserves icon order', async ({ page }) => {
+    await openStory(page, BEHAVIOR);
+    const disk = node(page, 'disk');
+    const before = await settledBox(disk);
+    await disk.click();
+    await expectStill(page, () => boxOf(disk), before);
+  });
+
   test('a window minimized to an icon joins the row at the bottom', async ({ page }) => {
     await openStory(page, `${BEHAVIOR}&arg-minimize=icon`);
     const trash = await settledBox(node(page, 'trash'));
@@ -352,6 +392,28 @@ test.describe('desktop raise policy', () => {
       await expect.poll(() => hitAt(page, p)).toBe('win-1');
     });
   }
+
+  test('switching the live raise policy preserves window counters and updates how windows raise', async ({
+    page,
+  }) => {
+    await openStory(page, `${RAISE}&arg-raise=focus`);
+    const press = page.getByTestId('press-win-2');
+    await press.click();
+    await expect(press).toHaveText('1');
+
+    await page.getByTestId('addon-control').click();
+    await page.getByRole('radio', { name: 'click', exact: true }).check();
+    await page.keyboard.press('Escape');
+    await expect(press).toHaveText('1');
+
+    const one = await settledBox(node(page, 'win-1'));
+    const overlap = overlapCenter(one, await settledBox(node(page, 'win-2')));
+    await expect.poll(() => hitAt(page, overlap)).toBe('win-2');
+    await node(page, 'win-1').focus();
+    await expectStill(page, () => hitAt(page, overlap), 'win-2');
+    await page.mouse.click(one.x + 12, one.y + one.h / 2);
+    await expect.poll(() => hitAt(page, overlap)).toBe('win-1');
+  });
 
   test("raise: 'click' still delivers the press that raised the window", async ({ page }) => {
     await openStory(page, `${RAISE}&arg-raise=click`);

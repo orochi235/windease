@@ -19,6 +19,7 @@ import {
   type ChromeMap,
   Container,
   DragProvider,
+  type DropIntentContext,
   Provider,
   StrategyRegistryProvider,
 } from '../index.js';
@@ -63,6 +64,25 @@ const STRATEGIES = { strip: stripStrategy as never, lanes: lanesStrategy as neve
 
 const INBOX = asNodeId('inbox');
 const BOARD = asNodeId('board');
+
+/** Select a seam among cards in the source's lane. New arrivals go to Now. */
+function boardDropIntent(
+  store: Store,
+  { sourceId, rects, point, visibleIndex }: DropIntentContext,
+) {
+  const source = store.getNodeTruth(sourceId)?.membership;
+  const lane = source?.parentId === BOARD && source.placement.lane === 'later' ? 'later' : 'now';
+  let after = rects.length;
+  for (const [index, { id, rect }] of rects.entries()) {
+    const child = store.getNodeTruth(asNodeId(id))?.membership;
+    const childLane = child?.placement.lane === 'later' ? 'later' : 'now';
+    if (childLane !== lane) continue;
+    if (point.y < rect.y + rect.h / 2)
+      return { kind: 'insert' as const, index: visibleIndex(index) };
+    after = index + 1;
+  }
+  return { kind: 'insert' as const, index: visibleIndex(after) };
+}
 
 function makeStore(): Store {
   const s = new Store();
@@ -176,7 +196,12 @@ export const PlacementKeys: Story = () => {
                 <span>later</span>
               </div>
               <div className="cs-frame" data-testid="board">
-                <Container parentId={BOARD} chrome={chrome} className="cs-frame__inner" />
+                <Container
+                  parentId={BOARD}
+                  chrome={chrome}
+                  className="cs-frame__inner"
+                  dropIntent={(context) => boardDropIntent(store, context)}
+                />
               </div>
             </section>
           </div>

@@ -27,7 +27,7 @@ export function dropStack(
     const options = { id, ...(stackConfig ? { config: stackConfig } : {}) };
     if (from) {
       store.transact(() => {
-        const parent = store.getParent(ontoId);
+        const parent = store.getParentTruth(ontoId);
         const stack = parent?.container?.strategyId === STACK_STRATEGY_ID ? parent.id : id;
         const dock = prepareDock(store, draggingId, stack, from);
         const move = { ...options, [APPLY_DOCK_METADATA]: dock.applyMetadata };

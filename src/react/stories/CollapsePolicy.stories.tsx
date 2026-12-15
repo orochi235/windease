@@ -94,7 +94,14 @@ function StoredWidth() {
 
 function Workspace() {
   const store = useStore();
-  const occupied = useNodeSelector(SIDE, (node) => (node.container?.childOrder.length ?? 0) > 0);
+  const sideOccupied = useNodeSelector(
+    SIDE,
+    (node) => (node.container?.childOrder.length ?? 0) > 0,
+  );
+  const mainOccupied = useNodeSelector(
+    MAIN,
+    (node) => (node.container?.childOrder.length ?? 0) > 0,
+  );
   useEffect(() => {
     if (!store.getNode(SIDE) || !store.getNode(MAIN)) return;
     for (const [id, parentId, title] of PANES) {
@@ -118,7 +125,7 @@ function Workspace() {
             kind="group"
             strategyId="strip"
             config={COLUMN}
-            hints={{ minSize: { w: occupied ? OCCUPIED_MIN_WIDTH : 0, h: 0 } }}
+            hints={{ minSize: { w: sideOccupied ? OCCUPIED_MIN_WIDTH : 0, h: 0 } }}
             acceptsDrops
             className="cp-group"
             data-testid="sidebar"
@@ -129,6 +136,7 @@ function Workspace() {
             kind="group"
             strategyId="strip"
             config={COLUMN}
+            hints={{ minSize: { w: mainOccupied ? OCCUPIED_MIN_WIDTH : 0, h: 0 } }}
             acceptsDrops
             className="cp-group"
             data-testid="main"

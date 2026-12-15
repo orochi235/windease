@@ -4,8 +4,8 @@ Repeated blind reviews of the area `stories.desktop-board` (3 files, 1521 lines)
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.29, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (11.6%). The next defect should cost about $0.28. `skulkr scour report stories.desktop-board` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
+Stopped: D23 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.19. `skulkr scour report stories.desktop-board` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -21,6 +21,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   4 | codex  |        3 |   3 |       20 |   9 |   2 |       35.2 |   15.2 |    19.6% | $0.43 |    $0.08 |     2.2 |
 |   5 | codex  |        4 |   1 |       21 |   7 |   5 |       24.9 |    3.9 |    11.7% | $0.32 |    $0.10 |     1.5 |
 |   6 | codex  |        5 |   1 |       22 |   7 |   4 |       27.1 |    5.1 |    11.6% | $0.37 |    $0.11 |     2.1 |
+|   7 | codex  |        4 |   4 |       26 |  11 |   4 |       39.0 |   13.0 |    18.5% | $0.45 |    $0.11 |     2.6 |
+|   8 | codex  |        4 |   3 |       29 |  13 |   5 |       43.8 |   14.8 |    20.5% | $0.45 |    $0.11 |     2.2 |
+|   9 | codex  |        5 |   3 |       32 |  16 |   3 |       69.9 |   37.9 |    24.7% | $0.47 |    $0.12 |     2.6 |
+|  10 | codex  |        4 |   1 |       33 |  15 |   5 |       53.3 |   20.3 |    21.2% | $0.41 |    $0.13 |     2.2 |
+|  11 | codex  |        6 |   3 |       36 |  17 |   5 |       62.3 |   26.3 |    22.3% | $0.52 |    $0.13 |     2.5 |
 
 ## Estimates
 
@@ -29,34 +34,48 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |        7 |        9.0 |    2.0 |    26.7% |       – |
-| all sources | Chao2     |         6 |       22 |        6.0 |    5.1 |    11.6% |       – |
+| codex       | Chao2     |         5 |       15 |       39.2 |   24.2 |    43.8% |       – |
+| all sources | Chao2     |        11 |       36 |       11.0 |   26.3 |    22.3% |       – |
 
 ## Defects
 
 Each source's column counts the occasions that found the defect.
 
-| id  | defect                                                                                            | where                                                               | first | codex | severity |
-|-----|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------|------:|------:|----------|
-| D1  | Closing a minimized window in confirm mode hides the confirmation buttons                         | src/react/stories/DesktopControls.stories.tsx:115 (chrome)          |     1 |     3 | medium   |
-| D2  | Changing the close action can leave an old confirmation on a reopened window                      | src/react/stories/DesktopControls.stories.tsx:143 (ControlsDesktop) |     1 |     3 | low      |
-| D3  | Two split preview stories share one native radio group                                            | src/react/stories/DropOnEdge.stories.tsx:139 (SplitOnDrop)          |     1 |     1 | low      |
-| D4  | The opening deal removes undealt cards from the library                                           | src/react/stories/ExoticBoard.stories.tsx:186 (deal)                |     1 |     3 | medium   |
-| D5  | Costed cards can be played with an empty mana pool                                                | src/react/stories/ExoticBoard.stories.tsx:1078 (DuelBoard)          |     1 |     3 | medium   |
-| D6  | An aura can be played directly into a table row                                                   | src/react/stories/ExoticBoard.stories.tsx:787 (Band)                |     1 |     3 | medium   |
-| D7  | Dragging a resting aura tab moves its host unit                                                   | src/react/stories/ExoticBoard.stories.tsx:650 (AuraSlot)            |     1 |     3 | medium   |
-| D8  | A quick double-click on a land credits mana twice for one turn                                    | src/react/stories/ExoticBoard.stories.tsx:718 (CardFace)            |     1 |     4 | medium   |
-| D9  | Moving tapped lands out of the land row lets their mana be counted repeatedly                     | src/react/stories/ExoticBoard.stories.tsx:720 (CardFace)            |     1 |     3 | medium   |
-| D10 | The lightbox allows keyboard actions on the board behind it                                       | src/react/stories/ExoticBoard.stories.tsx:1017 (Lightbox)           |     1 |     3 | medium   |
-| D11 | Turning off window controls can leave an already-shaded window stranded with no way to unshade it | src/react/stories/DesktopControls.stories.tsx:78 (useControlsStore) |     2 |     2 | low      |
-| D12 | Inside a newly created column, the edge-drop instructions describe the directions backwards       | src/react/stories/DropOnEdge.stories.tsx:103 (SplitOnDrop)          |     2 |     2 | low      |
-| D13 | Opponent units are highlighted as aura targets but then refuse the drop                           | src/react/stories/ExoticBoard.stories.tsx:634 (AuraSlot)            |     2 |     2 | low      |
-| D14 | The whole pane body acts as a drag handle, so pointer-down anywhere in a pane starts a drag       | src/react/stories/DropOnEdge.stories.tsx:96 (SplitOnDrop)           |     3 |     1 | low      |
-| D15 | Touch swipes across hand cards start a card drag instead of scrolling the hand                    | src/react/stories/ExoticBoard.stories.tsx:343 (makeStore)           |     3 |     1 | medium   |
-| D16 | Units enlarged in the lightbox lose the clearance reserved for their power badge                  | src/react/stories/ExoticBoard.stories.tsx:1035 (Lightbox)           |     3 |     1 | low      |
-| D17 | A scrolled hand accepts cards dropped onto the pile rail                                          | src/react/stories/ExoticBoard.stories.tsx:845 (YourHand)            |     3 |     1 | medium   |
-| D18 | The split instructions send corner drops to the wrong gesture                                     | src/react/stories/DropOnEdge.stories.tsx:163 (SplitOnDrop)          |     4 |     2 | low      |
-| D19 | Untapping a land can remove mana credited by a different land                                     | src/react/stories/ExoticBoard.stories.tsx:973 (useGameState.spend)  |     4 |     3 | medium   |
-| D20 | Activating an attached aura's button does nothing                                                 | src/react/stories/ExoticBoard.stories.tsx:706 (AuraTab)             |     4 |     3 | low      |
-| D21 | The opponent's hand is fitted from the full-size field viewport                                   | src/react/stories/ExoticBoard.stories.tsx:803 (Band)                |     5 |     1 | low      |
-| D22 | A crowded table band keeps accepting dropped cards even though its fitted frame can hide them     | src/react/stories/ExoticBoard.stories.tsx:804 (Band)                |     6 |     1 | medium   |
+| id  | defect                                                                                                        | where                                                               | first | codex | severity |
+|-----|---------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------|------:|------:|----------|
+| D1  | Closing a minimized window in confirm mode hides the confirmation buttons                                     | src/react/stories/DesktopControls.stories.tsx:115 (chrome)          |     1 |     3 | medium   |
+| D2  | Changing the close action can leave an old confirmation on a reopened window                                  | src/react/stories/DesktopControls.stories.tsx:143 (ControlsDesktop) |     1 |     3 | low      |
+| D3  | Two split preview stories share one native radio group                                                        | src/react/stories/DropOnEdge.stories.tsx:139 (SplitOnDrop)          |     1 |     1 | low      |
+| D4  | The opening deal removes undealt cards from the library                                                       | src/react/stories/ExoticBoard.stories.tsx:186 (deal)                |     1 |     3 | medium   |
+| D5  | Costed cards can be played with an empty mana pool                                                            | src/react/stories/ExoticBoard.stories.tsx:1078 (DuelBoard)          |     1 |     3 | medium   |
+| D6  | An aura can be played directly into a table row                                                               | src/react/stories/ExoticBoard.stories.tsx:787 (Band)                |     1 |     3 | medium   |
+| D7  | Dragging a resting aura tab moves its host unit                                                               | src/react/stories/ExoticBoard.stories.tsx:650 (AuraSlot)            |     1 |     3 | medium   |
+| D8  | A quick double-click on a land credits mana twice for one turn                                                | src/react/stories/ExoticBoard.stories.tsx:718 (CardFace)            |     1 |     4 | medium   |
+| D9  | Moving tapped lands out of the land row lets their mana be counted repeatedly                                 | src/react/stories/ExoticBoard.stories.tsx:720 (CardFace)            |     1 |     3 | medium   |
+| D10 | The lightbox allows keyboard actions on the board behind it                                                   | src/react/stories/ExoticBoard.stories.tsx:1017 (Lightbox)           |     1 |     3 | medium   |
+| D11 | Turning off window controls can leave an already-shaded window stranded with no way to unshade it             | src/react/stories/DesktopControls.stories.tsx:78 (useControlsStore) |     2 |     3 | low      |
+| D12 | Inside a newly created column, the edge-drop instructions describe the directions backwards                   | src/react/stories/DropOnEdge.stories.tsx:103 (SplitOnDrop)          |     2 |     2 | low      |
+| D13 | Opponent units are highlighted as aura targets but then refuse the drop                                       | src/react/stories/ExoticBoard.stories.tsx:634 (AuraSlot)            |     2 |     2 | low      |
+| D14 | The whole pane body acts as a drag handle, so pointer-down anywhere in a pane starts a drag                   | src/react/stories/DropOnEdge.stories.tsx:96 (SplitOnDrop)           |     3 |     1 | low      |
+| D15 | Touch swipes across hand cards start a card drag instead of scrolling the hand                                | src/react/stories/ExoticBoard.stories.tsx:343 (makeStore)           |     3 |     1 | medium   |
+| D16 | Units enlarged in the lightbox lose the clearance reserved for their power badge                              | src/react/stories/ExoticBoard.stories.tsx:1035 (Lightbox)           |     3 |     1 | low      |
+| D17 | A scrolled hand accepts cards dropped onto the pile rail                                                      | src/react/stories/ExoticBoard.stories.tsx:845 (YourHand)            |     3 |     1 | medium   |
+| D18 | The split instructions send corner drops to the wrong gesture                                                 | src/react/stories/DropOnEdge.stories.tsx:163 (SplitOnDrop)          |     4 |     2 | low      |
+| D19 | Untapping a land can remove mana credited by a different land                                                 | src/react/stories/ExoticBoard.stories.tsx:973 (useGameState.spend)  |     4 |     3 | medium   |
+| D20 | Activating an attached aura's button does nothing                                                             | src/react/stories/ExoticBoard.stories.tsx:706 (AuraTab)             |     4 |     3 | low      |
+| D21 | The opponent's hand is fitted from the full-size field viewport                                               | src/react/stories/ExoticBoard.stories.tsx:803 (Band)                |     5 |     1 | low      |
+| D22 | A crowded table band keeps accepting dropped cards even though its fitted frame can hide them                 | src/react/stories/ExoticBoard.stories.tsx:804 (Band)                |     6 |     1 | medium   |
+| D23 | Layout mode and element mode render the same split preview because CSS flow positions it the same way in both | src/react/stories/DropOnEdge.stories.tsx:183 (SplitOnDrop)          |     7 |     5 | low      |
+| D24 | When units overlap, an aura dropped on the visible target attaches to the unit behind it                      | src/react/stories/ExoticBoard.stories.tsx:660 (AuraSlot)            |     7 |     2 | medium   |
+| D25 | Card faces have no standard keyboard action that opens the lightbox                                           | src/react/stories/ExoticBoard.stories.tsx:766 (CardFace)            |     7 |     1 | low      |
+| D26 | A second close request silently replaces the confirmation still pending from the first                        | src/react/stories/DesktopControls.stories.tsx:137 (ControlsDesktop) |     7 |     2 | low      |
+| D27 | Existing aura tabs stretch to their host's full height while another aura is being dragged                    | src/react/stories/ExoticBoard.stories.tsx:659 (AuraSlot)            |     8 |     3 | low      |
+| D28 | The card lightbox cuts off the card in narrow portrait viewports                                              | src/react/stories/ExoticBoard.stories.tsx:1121 (Lightbox)           |     8 |     1 | low      |
+| D29 | Opponent cards block reordering by pointer but allow the same move from the keyboard                          | src/react/stories/ExoticBoard.stories.tsx:811 (Band)                |     8 |     1 | low      |
+| D30 | The deal documentation states the wrong rule for which drops a row accepts                                    | src/react/stories/ExoticBoard.stories.tsx:156 (DEAL)                |     9 |     1 | low      |
+| D31 | The card's tap toggle does not tell assistive technology whether the card is tapped                           | src/react/stories/ExoticBoard.stories.tsx:763 (CardFace)            |     9 |     1 | low      |
+| D32 | Closing and then reopening a window from the keyboard loses keyboard focus                                    | src/react/stories/DesktopControls.stories.tsx:139 (ControlsDesktop) |     9 |     1 | low      |
+| D33 | A regular pointer tap on a hand card cannot open its detail view (lightbox)                                   | src/react/stories/ExoticBoard.stories.tsx:766 (CardFace)            |    10 |     1 | low      |
+| D34 | Tabbing to a clipped resize handle scrolls the fixed desktop                                                  | src/react/stories/DesktopControls.stories.tsx:171 (ControlsDesktop) |    11 |     1 | medium   |
+| D35 | Keyboard focus is not moved into the close confirmation and stays outside it                                  | src/react/stories/DesktopControls.stories.tsx:136 (ControlsDesktop) |    11 |     1 | low      |
+| D36 | A second click during a turn can restart that same turn                                                       | src/react/stories/ExoticBoard.stories.tsx:953 (useGameState)        |    11 |     1 | low      |

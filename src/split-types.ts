@@ -29,7 +29,8 @@ export type SplitInput =
       groupId?: NodeId | undefined;
       /** Length must be `into - 1`. */
       newIds: readonly NodeId[];
-      /** Merged over every container config this call writes. */
+      /** Merged over each container config this call writes. A split that
+       * flattens into a same-axis strip parent ignores this config. */
       config?: Record<string, unknown> | undefined;
       force?: boolean | undefined;
       strict?: SplitStrict | undefined;

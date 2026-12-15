@@ -25,8 +25,14 @@ test.describe('channels', () => {
 
   test('republishes when config changes the values', async ({ page }) => {
     await openStory(page, STORY);
+    const first = page.locator('[data-placement-box="card-1"]');
+    const last = page.locator('[data-placement-box="card-5"]');
+    await expect(first).toHaveCSS('z-index', '100');
+    await expect(last).toHaveCSS('z-index', /^(0|auto)$/);
     await page.getByRole('button', { name: /fade from/ }).click();
     await expect.poll(() => opacities(page)).toEqual(['0.20', '0.40', '0.60', '0.80', '1.00']);
+    await expect(first).toHaveCSS('z-index', /^(0|auto)$/);
+    await expect(last).toHaveCSS('z-index', '100');
   });
 
   test('recomputes every channel when the child set changes', async ({ page }) => {

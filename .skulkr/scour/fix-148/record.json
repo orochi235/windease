@@ -1,0 +1,338 @@
+{
+ "run": 148,
+ "areas": [
+  {
+   "area": "nuts.grid-scenarios",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 12,
+   "batches": [
+    {
+     "n": 1,
+     "on": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
+     "defects": [
+      {
+       "id": "D16",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/windows.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/windows.ts"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/windows.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/windows.ts"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts",
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts",
+        "src/react/dnd/useDropIntentTarget.ts",
+        "src/layout/grid/config.ts"
+       ]
+      },
+      {
+       "id": "D25",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/excel.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/grafana.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/react/stories/ExoticGrid.stories.tsx"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/index.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/ios.ts",
+        "src/nuts/grid-scenarios/presets/pixel.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/nuts/grid-scenarios/presets/launchpad.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D16",
+       "verdict": "fixed",
+       "line": "[D16] (scour): fixed 3a5e8321c2 (guided)",
+       "sha": "3a5e8321c2"
+      },
+      {
+       "id": "D26",
+       "verdict": "not fixed",
+       "line": "[D26] (scour): not fixed (the guided session committed no fix for it)",
+       "sha": null
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed 3a5e8321c2 (guided)",
+       "sha": "3a5e8321c2"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] (scour): fixed 3a5e8321c2 (guided)",
+       "sha": "3a5e8321c2"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] (scour): fixed 3a5e8321c2 (guided)",
+       "sha": "3a5e8321c2"
+      },
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed 3a5e8321c2 (guided)",
+       "sha": "3a5e8321c2"
+      },
+      {
+       "id": "D25",
+       "verdict": "fixed",
+       "line": "[D25] (scour): fixed 3a5e8321c2 (guided)",
+       "sha": "3a5e8321c2"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] (scour): fixed 3a5e8321c2 (guided)",
+       "sha": "3a5e8321c2"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed 3a5e8321c2 (guided)",
+       "sha": "3a5e8321c2"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] (scour): fixed 3a5e8321c2 (guided)",
+       "sha": "3a5e8321c2"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] (scour): fixed 3a5e8321c2 (guided)",
+       "sha": "3a5e8321c2"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] (scour): fixed 3a5e8321c2 (guided)",
+       "sha": "3a5e8321c2"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour148-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 27,
+      "testFiles": {
+       "failed": 0,
+       "passed": 208,
+       "total": 208
+      },
+      "tip": "74fccca8c115d773205adbb2745ffd5f93c06ac5"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 6.411583333333334,
+     "guided": true
+    }
+   ]
+  },
+  {
+   "area": "nuts.preset-strip",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 8,
+   "batches": [
+    {
+     "n": 1,
+     "on": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
+     "defects": [
+      {
+       "id": "D21",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.test.ts"
+       ]
+      },
+      {
+       "id": "D18",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.test.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.test.ts"
+       ]
+      },
+      {
+       "id": "D17",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.test.ts"
+       ]
+      },
+      {
+       "id": "D22",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.test.ts"
+       ]
+      },
+      {
+       "id": "D23",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.test.ts"
+       ]
+      },
+      {
+       "id": "D19",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.test.ts"
+       ]
+      },
+      {
+       "id": "D20",
+       "recurrent": false,
+       "files": [
+        "src/nuts/preset.test.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D21",
+       "verdict": "fixed",
+       "line": "[D21] (scour): fixed 6be0c7ff50 (guided)",
+       "sha": "6be0c7ff50"
+      },
+      {
+       "id": "D18",
+       "verdict": "fixed",
+       "line": "[D18] (scour): fixed 6be0c7ff50 (guided)",
+       "sha": "6be0c7ff50"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] (scour): fixed 6be0c7ff50 (guided)",
+       "sha": "6be0c7ff50"
+      },
+      {
+       "id": "D17",
+       "verdict": "fixed",
+       "line": "[D17] (scour): fixed 6be0c7ff50 (guided)",
+       "sha": "6be0c7ff50"
+      },
+      {
+       "id": "D22",
+       "verdict": "fixed",
+       "line": "[D22] (scour): fixed 6be0c7ff50 (guided)",
+       "sha": "6be0c7ff50"
+      },
+      {
+       "id": "D23",
+       "verdict": "fixed",
+       "line": "[D23] (scour): fixed 6be0c7ff50 (guided)",
+       "sha": "6be0c7ff50"
+      },
+      {
+       "id": "D19",
+       "verdict": "fixed",
+       "line": "[D19] (scour): fixed 6be0c7ff50 (guided)",
+       "sha": "6be0c7ff50"
+      },
+      {
+       "id": "D20",
+       "verdict": "fixed",
+       "line": "[D20] (scour): fixed 6be0c7ff50 (guided)",
+       "sha": "6be0c7ff50"
+      }
+     ],
+     "commits": 3,
+     "branch": "scour148-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 27,
+      "testFiles": {
+       "failed": 0,
+       "passed": 208,
+       "total": 208
+      },
+      "tip": "74fccca8c115d773205adbb2745ffd5f93c06ac5"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 6.411783333333333,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 1
+ },
+ "started": "2026-12-14T23:47:14.367Z"
+}

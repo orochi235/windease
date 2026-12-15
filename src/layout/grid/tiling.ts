@@ -60,6 +60,7 @@ export function resolveTiling(
       : resolveDims(items, dims, fill, cfg.orientation ?? 'wide', cfg, container);
   const { rowCap, colLimit } = resolved;
   const compact = cfg.compact === 'up';
+  const displace = cfg.drop?.cell === 'displace';
   const explicitCols = explicitReach(items, compact ? undefined : rowCap);
   let cols = Math.min(colLimit, Math.max(resolved.cols, explicitCols));
   const itemCap = dims.maxItems ?? Number.POSITIVE_INFINITY;
@@ -69,7 +70,16 @@ export function resolveTiling(
   // decides *which* items survive; the second (childOrder) assigns actual
   // cells, so position among the survivors never depends on pin status.
   const order = byCapacityPriority(items);
-  let priorityPlaced = reserveCells(order, cols, rowCap, itemCap, compact, items, columnMajor);
+  let priorityPlaced = reserveCells(
+    order,
+    cols,
+    rowCap,
+    itemCap,
+    compact,
+    items,
+    columnMajor,
+    displace,
+  );
 
   // Area set the starting width; fragmentation can need more. Beyond the
   // rightmost explicit block there is room to lay every flowing item side by side.
@@ -92,7 +102,16 @@ export function resolveTiling(
         short--;
       }
       cols = Math.min(ceiling, cols + Math.max(1, Math.ceil(missing / rowCap)));
-      priorityPlaced = reserveCells(order, cols, rowCap, itemCap, compact, items, columnMajor);
+      priorityPlaced = reserveCells(
+        order,
+        cols,
+        rowCap,
+        itemCap,
+        compact,
+        items,
+        columnMajor,
+        displace,
+      );
     }
     trace(
       'layout',
@@ -109,6 +128,7 @@ export function resolveTiling(
     compact,
     survivors,
     columnMajor,
+    displace,
   );
   // A big pin can fit only where pin-first order put it; never drop a survivor
   // for the sake of childOrder positions.

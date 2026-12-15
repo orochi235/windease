@@ -42,6 +42,26 @@ function expectInside(inner: Box, outer: Box, slack = 2) {
 }
 
 test.describe('exotic trees', () => {
+  test('the Properties map follows the responsive workspace width', async ({ page }) => {
+    await openStory(page, SWAY);
+    const frame = page.locator('.xt-frame');
+    const mapRoot = page
+      .getByRole('img', { name: /Layout map/ })
+      .locator('rect')
+      .first();
+    const live = page.locator('.xt-zone');
+    for (const width of [360, 460]) {
+      await frame.evaluate((element, px) => {
+        element.style.width = `${px}px`;
+      }, width);
+      await expect
+        .poll(async () =>
+          Math.abs(Number(await mapRoot.getAttribute('width')) - (await boxOf(live)).w),
+        )
+        .toBeLessThan(1);
+    }
+  });
+
   test('uses one tab stop and moves focus and selection with the tablist keys', async ({
     page,
   }) => {

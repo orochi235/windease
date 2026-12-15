@@ -165,6 +165,7 @@ export function controlAffordances(
   draggable: boolean,
   resize: {
     north: number;
+    south: number;
     start: number;
     end: number;
     startCorner: Rect | undefined;
@@ -173,7 +174,7 @@ export function controlAffordances(
 ): Affordance[] {
   const list = windowControls(item, cfg);
   if (list.length === 0) return [];
-  const band = Math.min(handleSize, rect.h);
+  const band = Math.min(handleSize, rect.h - resize.south);
   const slots = list.length + Number(draggable);
   const candidate = (top: number, start: number, end: number) => ({
     top,
@@ -181,7 +182,11 @@ export function controlAffordances(
     end,
     side: Math.min(band - top, (rect.w - start - end) / slots),
   });
-  const between = candidate(resize.north, resize.startCorner?.w ?? 0, resize.endCorner?.w ?? 0);
+  const between = candidate(
+    resize.north,
+    Math.max(resize.start, resize.startCorner?.w ?? 0),
+    Math.max(resize.end, resize.endCorner?.w ?? 0),
+  );
   const under = candidate(
     Math.max(resize.north, resize.startCorner?.h ?? 0, resize.endCorner?.h ?? 0),
     resize.start,
@@ -296,6 +301,7 @@ export function unzoomForDrag(
   band: Rect,
   at: { x: number; y: number },
   handleSize: number,
+  shadeHeight: number | undefined,
   pointer:
     | { x?: { point: number; start: number }; y?: { point: number; start: number } }
     | undefined,
@@ -322,7 +328,8 @@ export function unzoomForDrag(
       : at.x;
   const y =
     pointer?.y && size && band.h > 0
-      ? pointer.y.point - grip(pointer.y.start, band.y, band.h) * Math.min(handleSize, size.h)
+      ? pointer.y.point -
+        grip(pointer.y.start, band.y, band.h) * Math.min(handleSize, shadeHeight ?? size.h)
       : at.y;
   trace('layout', `desktop: ${item.id} unzoomed by a drag`);
   return { at: { x, y }, size, patch: { ...clear, size: prior ?? undefined } };

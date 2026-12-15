@@ -102,7 +102,7 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
     if (frame && strategy) {
       const extent = frame.container;
       const children = store
-        .getChildren(stackId)
+        .getChildrenTruth(stackId)
         .filter((child) => child.lifecycle.state === 'visible');
       if (
         previous?.container !== container ||

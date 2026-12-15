@@ -1,10 +1,19 @@
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { Suspense, startTransition, useState } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, type NodeId, Store, type WorkspaceSeam } from '../index.js';
+import {
+  asNodeId,
+  createNode,
+  type NodeId,
+  Store,
+  stripStrategy,
+  type WorkspaceSeam,
+} from '../index.js';
+import { FocusProvider } from './focus/FocusProvider.js';
 import { Provider } from './Provider.js';
 import { Zone } from './presets/index.js';
+import { StrategyRegistryProvider } from './strategies.js';
 import { Workspace, WorkspaceRoot } from './Workspace.js';
 
 const SIDE = asNodeId('side');
@@ -21,6 +30,7 @@ const FRAME: Box = { x: 10, y: 20, w: 800, h: 400 };
 const BOXES: Record<string, Box> = {
   side: { x: 10, y: 20, w: 200, h: 400 },
   main: { x: 218, y: 20, w: 592, h: 400 },
+  alternate: { x: 218, y: 20, w: 592, h: 400 },
 };
 
 /** jsdom lays nothing out, so each root answers with the box its id names, or
@@ -89,28 +99,57 @@ function mount(store: Store, zoom?: NodeId) {
 const rootEl = (c: HTMLElement, id: string) =>
   c.querySelector<HTMLElement>(`[data-workspace-root="${id}"]`)!;
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe('<Workspace>', () => {
   it('retains the previous intrinsic footprint while preserving the authored minimum', () => {
     const store = build();
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800);
+    let notifyWorkspace: (() => void) | undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private notify: () => void) {}
+        observe(element: Element) {
+          if (element.classList.contains('windease-workspace')) notifyWorkspace = this.notify;
+        }
+        disconnect() {}
+      },
+    );
     const { container } = render(
       <Provider store={store}>
-        <Workspace style={{ minHeight: 'min-content' }}>
-          <WorkspaceRoot id={SIDE} />
+        <Workspace style={{ minHeight: 'min-content', contain: 'layout paint' }}>
+          <WorkspaceRoot id={SIDE} style={{ transform: 'translateX(24px)' }} />
         </Workspace>
       </Provider>,
     );
     const element = container.firstElementChild as HTMLElement;
     expect(element.style.minHeight).toBe('min-content');
+    const side = rootEl(container, SIDE);
+    expect(side.style.transform).toBe('translateX(24px)');
+    height.mockReturnValue(360);
+    act(() => {
+      if (!notifyWorkspace) throw new Error('Expected the workspace to be observed');
+      notifyWorkspace();
+    });
     act(() => {
       store.setHints(SIDE, { zoom: true });
       store.flushNow();
     });
     expect(element.style.minHeight).toBe('min-content');
-    expect(element.style.containIntrinsicSize).toBe('800px 300px');
+    expect(element.style.containIntrinsicSize).toBe('800px 360px');
+    expect(element.style.contain).toBe('size layout paint');
+    expect(side.style.transform).toBe('');
+    act(() => {
+      store.setHints(SIDE, { zoom: false });
+      store.flushNow();
+    });
+    expect(element.style.contain).toBe('layout paint');
+    expect(side.style.transform).toBe('translateX(24px)');
   });
 
   it('dispatches a visible seam against its committed options during a suspended update', () => {
@@ -254,6 +293,97 @@ describe('<Workspace>', () => {
     expect(store.getNode(SIDE)?.lifecycle.state).toBe('visible');
     expect(rootEl(container, 'side').getAttribute('data-workspace-state')).toBe('placed');
     expect(container.querySelector('[role="separator"]')).not.toBeNull();
+  });
+
+  it('moves keyboard focus from the reveal handle to a revealed descendant', async () => {
+    const store = build();
+    const editor = asNodeId('side-editor');
+    store.registerNode(createNode({ id: editor, kind: 'panel', focus: true, parentId: SIDE }));
+    store.showNode(editor);
+    store.hideNode(SIDE);
+    stubRects();
+    const { getByRole, getByTestId } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <FocusProvider>
+            <Workspace seams={SEAMS}>
+              <WorkspaceRoot id={SIDE}>
+                <div data-node={editor} tabIndex={-1} data-testid="editor" />
+              </WorkspaceRoot>
+              <WorkspaceRoot id={MAIN} />
+            </Workspace>
+          </FocusProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const handle = getByRole('button', { name: 'show Sidebar' });
+    handle.focus();
+    fireEvent.keyDown(handle, { key: 'Enter' });
+    expect(store.focusedIdTruth).toBe(editor);
+    await waitFor(() => expect(document.activeElement).toBe(getByTestId('editor')));
+  });
+
+  it('gives custom reveal renderers a guarded action', () => {
+    const store = build();
+    store.hideNode(SIDE);
+    stubRects();
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace
+          seams={SEAMS}
+          affordances={({ reveal }) =>
+            reveal && (
+              <button type="button" onClick={reveal}>
+                Show sidebar
+              </button>
+            )
+          }
+        >
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    const button = getByRole('button', { name: 'Show sidebar' });
+    act(() => {
+      store.setLock(MAIN, { resize: true });
+      fireEvent.click(button);
+      expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
+      store.setLock(MAIN, { resize: false });
+      fireEvent.click(button);
+      expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('visible');
+    });
+  });
+
+  it('cancels held reveal travel when the same hidden pane gets a replacement seam', () => {
+    const store = build();
+    const alternate = asNodeId('alternate');
+    store.registerNode(createNode({ id: alternate, kind: 'zone' }));
+    store.showNode(alternate);
+    store.hideNode(SIDE);
+    stubRects();
+    function tree(after: NodeId) {
+      return (
+        <Provider store={store}>
+          <Workspace seams={[{ before: SIDE, after, axis: 'x', overshoot: 'hide' }]}>
+            <WorkspaceRoot id={SIDE} />
+            <WorkspaceRoot id={MAIN} />
+            <WorkspaceRoot id={alternate} />
+          </Workspace>
+        </Provider>
+      );
+    }
+    const { getByRole, rerender } = render(tree(MAIN));
+    const handle = getByRole('button', { name: 'show Sidebar' });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 0 });
+    fireEvent.pointerMove(document.body, { pointerId: 1, clientX: 50 });
+    expect(handle.getAttribute('data-reveal-armed')).toBe('true');
+    rerender(tree(alternate));
+    const replacement = getByRole('button', { name: 'show Sidebar' });
+    expect(replacement).not.toBe(handle);
+    expect(replacement.getAttribute('data-reveal-armed')).toBeNull();
+    fireEvent.pointerUp(document.body, { pointerId: 1, clientX: 50 });
+    expect(store.getNodeTruth(SIDE)?.lifecycle.state).toBe('hidden');
   });
 
   it('hides the root a seam is pushed past its floor into, on Enter', () => {

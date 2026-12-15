@@ -116,6 +116,17 @@
    "at": "2026-12-14T21:39:00.701Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.38087950000000004,
+   "minutes": 2.0504499999999997,
+   "at": "2026-12-14T23:50:42.554Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -266,7 +277,8 @@
     7,
     8,
     9,
-    10
+    10,
+    11
    ],
    "sources": {
     "codex": [
@@ -279,7 +291,8 @@
      7,
      8,
      9,
-     10
+     10,
+     11
     ]
    },
    "carried": {
@@ -1398,14 +1411,16 @@
     7,
     8,
     9,
-    10
+    10,
+    11
    ],
    "sources": {
     "codex": [
      7,
      8,
      9,
-     10
+     10,
+     11
     ]
    }
   },
@@ -1470,6 +1485,92 @@
      10
     ]
    }
+  },
+  {
+   "id": "D54",
+   "claim": "A drop onto an existing stack can land in a replacement stack that a listener mounted during transaction begin, instead of the stack that was validated",
+   "where": "src/store/wrap.ts:169 (stackNodes)",
+   "severity": "low",
+   "scenario": "A transaction.begin listener replaces the destination stack and its tab with newly constructed nodes using the same IDs, as in a synchronous document reload. If the replacement has the same strategy and tab membership, the second destination check passes and the drop moves the source into the replacement. The new-wrapper branch checks lifecycle identity and rejects the equivalent stale operation.",
+   "size": "function",
+   "cause": "destination revalidation checks IDs without node identity",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "A wrapper registration listener can turn on auto-pruning after the target was validated, so the wrap's preflight checks no longer hold",
+   "where": "src/store/wrap.ts:351 (moveIntoWrapper)",
+   "severity": "medium",
+   "scenario": "Split a panel onto its parent group, which initially has autoPrune disabled and contains only that panel. A node.registered listener enables autoPrune on the old group when the new wrapper is registered. The wrapper build moves the panel first and prunes its now-empty target, then throws trying to move that target. The wrapper and first move remain committed. The structural build needs to keep its validated target alive through both moves.",
+   "fix": [
+    "src/store/move/settle.ts",
+    "src/store/container.ts"
+   ],
+   "size": "design",
+   "cause": "coalescence policy can change during the guarded build",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "Unsplit can move a pane back into the split after a begin listener has docked it elsewhere",
+   "where": "src/store/store.ts:611 (Store.unsplit)",
+   "severity": "medium",
+   "scenario": "Call unsplit on a group with two panes. During transaction.begin a listener moves one of those panes to a different surviving container. Unsplit then takes both IDs from its saved child list and moves both to the original group's parent, undoing the listener's move. The other structural entry points guard topology during the operation or revalidate after the begin event.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "unsplit uses a pre-event child list without a structural guard",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "reorderInParent can apply a grid cell placement after the pane has moved to a different parent",
+   "where": "src/store/store.ts:259 (Store.reorderInParent)",
+   "severity": "medium",
+   "scenario": "On a throttled store with no pending changes, reorder a grid pane with an arrivalPlacement cell. A throttle.pending listener for the parent synchronously moves that pane to a different grid. The standalone reorder has no structural guard, so it resumes and applies its original cell to the pane in the new grid. The cell patch should apply only to the reorder's original membership.",
+   "fix": [
+    "src/store/move/reorder.ts"
+   ],
+   "size": "function",
+   "cause": "synchronous observers can change topology before a reorder finishes",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1527,7 +1628,7 @@
   "lines": 1509
  },
  "lines": 1085,
- "reviewAt": "5f50291082549277a2880c1c3345436e08ff98c4",
+ "reviewAt": "2f5fa7de4ff3e981cb45ed947ebc385ee306ef64",
  "fixMoves": [
   {
    "run": 71,
@@ -1541,6 +1642,13 @@
    "after": 5,
    "from": "37f5d7c847ffcf43a44406b402add0a3b3afa625",
    "to": "28fd0ed336e2ac665baf2261155dea314aa37ff8",
+   "changed": true
+  },
+  {
+   "run": 134,
+   "after": 10,
+   "from": "5f50291082549277a2880c1c3345436e08ff98c4",
+   "to": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
    "changed": true
   }
  ],
@@ -1571,6 +1679,24 @@
    "from": "28fd0ed336e2ac665baf2261155dea314aa37ff8",
    "to": "5f50291082549277a2880c1c3345436e08ff98c4",
    "changed": false
+  },
+  {
+   "id": "D44",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "f4ed8e8753f870187ed131b5f4cf5a52358eff61",
+   "to": "cc3ce475e5c15a1e8bd0fd6e09ad6417cb36e4b1",
+   "changed": false
+  },
+  {
+   "id": "D50",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "cc3ce475e5c15a1e8bd0fd6e09ad6417cb36e4b1",
+   "to": "2f5fa7de4ff3e981cb45ed947ebc385ee306ef64",
+   "changed": true
   }
  ]
 }

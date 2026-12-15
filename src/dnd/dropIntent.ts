@@ -1,4 +1,4 @@
-import type { ItemId, Rect } from '../layout-types.js';
+import type { ItemId, LayoutCell, Rect } from '../layout-types.js';
 import { insertionIndexByMidpoint } from './insertionIndex.js';
 
 /** What kind of drop the cursor is asking for. */
@@ -8,8 +8,10 @@ export type DropIntent =
   /** `axis` is the strip axis of the group a split would create — the *cross*
    *  axis of the container that resolved this, not that container's own. */
   | { kind: 'split'; ontoId: ItemId; edge: 'start' | 'end'; axis: 'x' | 'y' }
-  /** Place the child in this empty cell of a grid, as `placement.cell`. */
-  | { kind: 'cell'; cell: { col: number; row: number } };
+  /** Place the child in this grid cell, as `placement.cell`. */
+  | { kind: 'cell'; cell: LayoutCell }
+  /** The target rejects this point. */
+  | { kind: 'reject' };
 
 /** Which restructuring intents a hit-test may return. Everything is off by
  *  default: both stacking and splitting reshape the tree. */

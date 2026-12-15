@@ -1,11 +1,12 @@
 export default { title: 'Desktop' };
 
 import type { Story } from '@ladle/react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   asNodeId,
   createNode,
   desktopStrategy,
+  type Node,
   type NodeId,
   Store,
   shelfStrategy,
@@ -104,56 +105,78 @@ function RaiseOnFocus() {
   return null;
 }
 
+function DesktopWindow({ node, minimize }: { node: Node; minimize: Args['minimize'] }) {
+  const store = useStore();
+  const minimized = node.membership?.placement.minimized === true;
+  const iconified = minimized && minimize === 'icon';
+  const control = useRef<HTMLButtonElement>(null);
+  const focusAfterIconChange = useRef<boolean | null>(null);
+
+  useLayoutEffect(() => {
+    if (focusAfterIconChange.current === iconified) {
+      focusAfterIconChange.current = null;
+      control.current?.focus({ preventScroll: true });
+    }
+  }, [iconified]);
+
+  function toggle(event: MouseEvent<HTMLButtonElement>) {
+    const button = event.currentTarget;
+    if (minimize === 'icon' && button.ownerDocument.activeElement === button) {
+      focusAfterIconChange.current = !iconified;
+    }
+    store.patchPlacement(node.id, { minimized: !minimized });
+  }
+
+  if (iconified) {
+    return (
+      <button
+        ref={control}
+        type="button"
+        className="desktop-icon desktop-icon--window"
+        data-testid={`restore-${node.id}`}
+        onClick={toggle}
+      >
+        {String(node.meta?.title ?? node.id)}
+      </button>
+    );
+  }
+
+  return (
+    // A click raises after pointer release, so moving the element preserves its click.
+    // biome-ignore lint/a11y/noStaticElementInteractions: Container provides the window's group.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Raising is a pointer convenience.
+    <div className="desktop-window" onClick={() => store.focusNode(node.id)}>
+      <header className="desktop-window__bar">
+        <span>{String(node.meta?.title ?? node.id)}</span>
+        <button
+          ref={control}
+          type="button"
+          className="desktop-window__button"
+          data-testid={`minimize-${node.id}`}
+          aria-label={minimized ? 'Restore' : 'Minimize'}
+          onClick={toggle}
+        >
+          {minimized ? '▢' : '–'}
+        </button>
+      </header>
+      <div className="desktop-window__body">{String(node.id)}</div>
+    </div>
+  );
+}
+
 function DesktopZone({ minimize }: Args) {
   const store = useDesktopStore(minimize);
-
-  const chrome: ChromeMap = useMemo(() => {
-    const toggle = (id: NodeId, minimized: boolean) =>
-      store.patchPlacement(id, { minimized: !minimized });
-    return {
+  const chrome: ChromeMap = useMemo(
+    () => ({
       icon: ({ node }) => (
         <div className="desktop-icon" data-testid={`icon-${node.id}`}>
           {String(node.id)}
         </div>
       ),
-      window: ({ node }) => {
-        const minimized = node.membership?.placement.minimized === true;
-        if (minimized && minimize === 'icon') {
-          return (
-            <button
-              type="button"
-              className="desktop-icon desktop-icon--window"
-              data-testid={`restore-${node.id}`}
-              onClick={() => toggle(node.id, true)}
-            >
-              {String(node.meta?.title ?? node.id)}
-            </button>
-          );
-        }
-        return (
-          // On click, not pointerdown: raising moves this element in the DOM, and
-          // a move mid-press drops the click the press was for.
-          // biome-ignore lint/a11y/noStaticElementInteractions: Container's wrapper is this window's group; the click only raises it.
-          // biome-ignore lint/a11y/useKeyWithClickEvents: raising is a pointer convenience in this story; the window's own button is its keyboard control.
-          <div className="desktop-window" onClick={() => store.focusNode(node.id)}>
-            <header className="desktop-window__bar">
-              <span>{String(node.meta?.title ?? node.id)}</span>
-              <button
-                type="button"
-                className="desktop-window__button"
-                data-testid={`minimize-${node.id}`}
-                aria-label={minimized ? 'Restore' : 'Minimize'}
-                onClick={() => toggle(node.id, minimized)}
-              >
-                {minimized ? '▢' : '–'}
-              </button>
-            </header>
-            <div className="desktop-window__body">{String(node.id)}</div>
-          </div>
-        );
-      },
-    };
-  }, [store, minimize]);
+      window: ({ node }) => <DesktopWindow node={node} minimize={minimize} />,
+    }),
+    [minimize],
+  );
 
   return (
     <Provider store={store}>
@@ -275,6 +298,7 @@ function useBehaviorStore(args: BehaviorArgs): Store {
         }),
       );
       s.showNode(asNodeId(id));
+      s.setPinned(asNodeId(id));
     }
     for (const { id, x, y, w, h } of BEHAVIOR_WINDOWS) {
       addBehaviorWindow(s, id, { w, h }, { x, y });
@@ -402,7 +426,7 @@ Behavior.argTypes = {
 const RAISE_ZONE = asNodeId('raise-desktop');
 
 function useRaiseStore(raise: 'click' | 'focus'): Store {
-  return useMemo(() => {
+  const [store] = useState(() => {
     const s = new Store();
     s.registerNode(
       createNode({
@@ -426,7 +450,11 @@ function useRaiseStore(raise: 'click' | 'focus'): Store {
       s.showNode(asNodeId(id));
     }
     return s;
-  }, [raise]);
+  });
+  useLayoutEffect(() => {
+    store.updateContainerConfig(RAISE_ZONE, { raise });
+  }, [store, raise]);
+  return store;
 }
 
 function RaiseWindow({ id, title }: { id: NodeId; title: string }) {
@@ -456,7 +484,14 @@ const RAISE_CHROME: ChromeMap = {
 function RaiseDesktop({ raise }: { raise: 'click' | 'focus' }) {
   const store = useRaiseStore(raise);
   const desktop = (
-    <div className="desktop-demo">
+    <div
+      className="desktop-demo"
+      onFocusCapture={(event) => {
+        // A DOM focus still reaches the control in click mode. Keep it out of
+        // the store's focus path, which raises windows in both configurations.
+        if (raise === 'click') event.stopPropagation();
+      }}
+    >
       <Container
         parentId={RAISE_ZONE}
         chrome={RAISE_CHROME}
@@ -468,10 +503,10 @@ function RaiseDesktop({ raise }: { raise: 'click' | 'focus' }) {
   return (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={STRATEGIES}>
-        {raise === 'focus' ? <FocusProvider>{desktop}</FocusProvider> : desktop}
+        <FocusProvider>{desktop}</FocusProvider>
         <p className="desktop-hint">
           {raise === 'click'
-            ? "Click a window to raise it; nothing here moves focus. A window's counter counts the presses that reached its button."
+            ? "Click a window to raise it. A window's counter counts the presses that reached its button."
             : 'Focus a window, by pointer or Tab, to raise it.'}
         </p>
       </StrategyRegistryProvider>
@@ -636,7 +671,8 @@ function FitDesktop({ fit, frameWidth }: FitArgs) {
         <p className="desktop-hint">
           A 1024×768 desktop scaled into a {frameWidth}px frame. Drag a window by its title bar, a
           seam between the panes, or a pane by its label onto another spot: each follows the
-          pointer. Under <code>pan</code>, the wheel pans and Ctrl-wheel or a pinch zooms.
+          pointer. Under <code>pan</code>, the wheel pans and Ctrl-wheel zooms. A trackpad pinch
+          zooms when it sends Ctrl-wheel.
         </p>
       </StrategyRegistryProvider>
     </Provider>

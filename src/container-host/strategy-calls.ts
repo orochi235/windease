@@ -1,5 +1,5 @@
-import { childToLayoutItem } from '../layout-node-adapter.js';
-import type { LayoutEvent, StrategyCommand } from '../layout-types.js';
+import { childToLayoutItem, projectLayoutChildren } from '../layout-node-adapter.js';
+import type { Affordance, LayoutEvent, StrategyCommand } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { affectsResizeLocked, applyPlacements } from './placement.js';
@@ -10,6 +10,48 @@ import {
   runStrategy,
   visibleItems,
 } from './state.js';
+
+/** A held handle can outlive the publication that offered it. */
+export function hasLiveReveal(s: HostState, held: Affordance): boolean {
+  const node = s.store.getNodeTruth(s.parentId);
+  const container = node?.container;
+  const viewport = s.viewport;
+  if (
+    s.destroyed ||
+    !container ||
+    !viewport ||
+    node.hints?.render === 'flow' ||
+    s.store.isLocked(s.parentId, 'arrange') ||
+    !held.reveal
+  )
+    return false;
+  const strategy = s.registry.get(container.strategyId);
+  if (!strategy) return false;
+  const { items, hidden } = projectLayoutChildren(
+    s.store,
+    s.store.getChildrenTruth(s.parentId),
+    s.natural,
+    s.drag ?? undefined,
+  );
+  const options = (container.config ?? {}) as Record<string, unknown>;
+  const layout = strategy.layout({
+    items,
+    container: viewport,
+    options,
+    state: currentState(s, strategy, items, options),
+    ...(hidden.length ? { hidden } : {}),
+    ...(s.pointer ? { pointer: s.pointer } : {}),
+  });
+  const reveal = held.reveal;
+  return layout.affordances.some(
+    (live) =>
+      live.id === held.id &&
+      live.kind === held.kind &&
+      live.reveal?.id === reveal.id &&
+      live.reveal.direction === reveal.direction &&
+      !affectsResizeLocked(s.store, live.affects),
+  );
+}
 
 export function cellAt(
   s: HostState,
@@ -130,7 +172,7 @@ export function land(s: HostState, ids: NodeId[]): void {
   if (!strategy?.land) return;
   const arriving = new Set(ids);
   const items = s.store
-    .getChildren(s.parentId)
+    .getChildrenTruth(s.parentId)
     .filter((child) => child.lifecycle.state === 'visible' && !arriving.has(child.id))
     .map((child) => childToLayoutItem(s.store, child, s.drag ?? undefined, s.natural));
   const options = (container.config ?? {}) as Record<string, unknown>;

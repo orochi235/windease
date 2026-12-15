@@ -34,6 +34,15 @@ export interface RevealHandleProps {
   onActiveChange: (active: boolean) => void;
 }
 
+function focusRevealed(store: Store, id: NodeId): boolean {
+  if (store.getNodeTruth(id)?.lifecycle.state !== 'visible') return false;
+  if (store.canFocus(id)) {
+    store.focusNode(id);
+    return true;
+  }
+  return store.getChildrenTruth(id).some((child) => focusRevealed(store, child.id));
+}
+
 /**
  * The handle over a hidden pane's slot. Dragged the way the pane opens it arms,
  * and releasing there shows the pane. Keyboard and assistive activation show
@@ -60,12 +69,19 @@ export function RevealHandle({
     kind: string;
     pane: string;
     direction: 1 | -1;
+    scale: ReturnType<typeof elementScale>;
   } | null>(null);
   const travel = useRef(0);
   const name = reveal ? accessibleName(store, reveal.id as NodeId) : '';
   const show = useCallback(() => {
     if (canCommit?.() ?? true) commitReveal(store, affordance);
   }, [store, affordance, canCommit]);
+  const revealWithKeyboard = useCallback(() => {
+    const id = reveal?.id as NodeId | undefined;
+    if (id === undefined || store.getNodeTruth(id)?.lifecycle.state !== 'hidden') return;
+    show();
+    focusRevealed(store, id);
+  }, [store, reveal, show]);
   const [gesture, { armed, message }] = useGesture<string>({
     name: `reveal ${affordance.id}`,
     permits: () => canCommit?.() ?? true,
@@ -92,7 +108,7 @@ export function RevealHandle({
       const sx = clientX - last.current.x;
       const sy = clientY - last.current.y;
       last.current = { x: clientX, y: clientY };
-      const { dx, dy } = toLayoutDelta(sx, sy, elementScale(held.target));
+      const { dx, dy } = toLayoutDelta(sx, sy, held.scale);
       const state = trackReveal({
         reveal,
         travel: travel.current,
@@ -130,8 +146,11 @@ export function RevealHandle({
       } catch {
         // ignore
       }
-      endGesture(commit, reason);
-      setActive(false);
+      try {
+        endGesture(commit, reason);
+      } finally {
+        setActive(false);
+      }
     },
     [setActive, endGesture],
   );
@@ -172,6 +191,7 @@ export function RevealHandle({
         kind: affordance.kind,
         pane: reveal.id,
         direction: reveal.direction,
+        scale: elementScale(e.currentTarget),
       };
       last.current = { x: e.clientX, y: e.clientY };
       try {
@@ -187,6 +207,10 @@ export function RevealHandle({
       // strand the drag. Losing capture is not itself a cancel: the WebKit
       // press above may lose it before the release it still has to commit.
       const targetWindow = e.currentTarget.ownerDocument.defaultView;
+      const onMove = (move: PointerEvent) => {
+        if (move.pointerId === pointerId) latestStep.current(move.clientX, move.clientY);
+      };
+      targetWindow?.addEventListener('pointermove', onMove, true);
       const stopEscape = cancelOnEscape(() => finish(false, 'escape'), targetWindow);
       const onBlur = () => finish(false, 'window blur');
       const onNextPress = (next: PointerEvent) => {
@@ -216,25 +240,19 @@ export function RevealHandle({
         stopEscape();
         targetWindow?.removeEventListener('blur', onBlur);
         targetWindow?.removeEventListener('pointerdown', onNextPress, true);
+        targetWindow?.removeEventListener('pointermove', onMove, true);
       };
       setActive(true);
     },
     [setActive, finish, affordance.id, affordance.kind, reveal, gesture, store],
   );
-  const onPointerMove = useCallback(
-    (e: ReactPointerEvent<HTMLButtonElement>) => {
-      if (press.current && press.current.pointerId === e.pointerId) step(e.clientX, e.clientY);
-    },
-    [step],
-  );
-
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLButtonElement>) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
-      show();
+      revealWithKeyboard();
     },
-    [show],
+    [revealWithKeyboard],
   );
 
   const { outerStyle, innerStyle } = hitArea(affordance, hitPad, reveal?.direction, clipHitArea);
@@ -248,11 +266,10 @@ export function RevealHandle({
         data-affordance-hit={affordance.id}
         data-reveal-armed={armed !== null ? 'true' : undefined}
         onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
         draggable={false}
         onDragStart={preventNativeDrag}
         onClick={(event) => {
-          if (event.detail === 0 && !press.current) show();
+          if (event.detail === 0 && !press.current) revealWithKeyboard();
         }}
         onKeyDown={onKeyDown}
         tabIndex={tabStop ? 0 : -1}

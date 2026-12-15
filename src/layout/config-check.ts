@@ -141,7 +141,14 @@ function article(word: string): string {
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (!isOptionBag(value)) return false;
   const prototype = Object.getPrototypeOf(value);
-  return prototype === null || prototype === Object.prototype;
+  if (prototype === null || prototype === Object.prototype) return true;
+  if (Object.getPrototypeOf(prototype) !== null) return false;
+  const prototypeConstructor = Object.getOwnPropertyDescriptor(prototype, 'constructor')?.value;
+  return (
+    typeof prototypeConstructor === 'function' &&
+    Function.prototype.toString.call(prototypeConstructor) ===
+      Function.prototype.toString.call(Object)
+  );
 }
 
 function isOptionBag(value: unknown): value is Record<string, unknown> {
@@ -158,6 +165,22 @@ function describe(spec: readonly (string | boolean)[] | string): string {
   return Array.isArray(spec)
     ? spec.map((v) => (typeof v === 'string' ? `'${v}'` : String(v))).join(' | ')
     : String(spec);
+}
+
+/** Segments of a validated option key. Literal keys can themselves contain dots. */
+function configPath(spec: ConfigSpec, key: string): string[] {
+  const parts: string[] = [];
+  let schema = spec;
+  let rest = key;
+  while (!Object.hasOwn(schema, rest)) {
+    const dot = rest.indexOf('.');
+    const name = rest.slice(0, dot);
+    parts.push(name);
+    schema = schema[name] as ConfigSpec;
+    rest = rest.slice(dot + 1);
+  }
+  parts.push(rest);
+  return parts;
 }
 
 function hasValidValue(config: unknown, spec: ConfigSpec, key: string): boolean {
@@ -302,28 +325,55 @@ function checkKeys(
   }
 
   const set = (key: string): boolean => hasValidValue(config, spec, key);
-  const dependencies = new Map<string, Set<string>>();
-  for (const conflict of conflicts ?? []) {
-    if (conflict.kind !== 'ignored' || !set(conflict.key)) continue;
-    const valid = conflict.when.filter(set);
-    if (valid.length === 0) continue;
-    const blockers = dependencies.get(conflict.key) ?? new Set<string>();
-    for (const key of valid) blockers.add(key);
-    dependencies.set(conflict.key, blockers);
-  }
-  // An ignored key cannot suppress another key. Resolve from the active
-  // options inward, leaving precedence cycles without a determined blocker.
+  const parents = new Map<string, string>();
+  const blockers = new Map<string, Set<string>>();
+  const pending = new Set<string>();
   const resolved = new Map<string, boolean>();
-  const pending = new Set(dependencies.keys());
+
+  function remember(key: string) {
+    if (pending.has(key) || resolved.has(key)) return;
+    if (!set(key)) {
+      resolved.set(key, false);
+      return;
+    }
+    pending.add(key);
+    const path = configPath(spec, key);
+    while (path.length > 1) {
+      path.pop();
+      const parent = path.join('.');
+      const parentPath = configPath(spec, parent);
+      if (parentPath.length === path.length && parentPath.every((part, i) => part === path[i])) {
+        parents.set(key, parent);
+        remember(parent);
+        break;
+      }
+    }
+  }
+
+  for (const conflict of conflicts ?? []) {
+    if (conflict.kind === 'exclusive') {
+      for (const key of conflict.keys) remember(key);
+      continue;
+    }
+    remember(conflict.key);
+    const keys = blockers.get(conflict.key) ?? new Set<string>();
+    for (const key of conflict.when) {
+      remember(key);
+      keys.add(key);
+    }
+    blockers.set(conflict.key, keys);
+  }
+  // A key is active only when its containing bag is active and all its
+  // blockers are inactive. Resolve from known values, leaving cycles unset.
   while (pending.size > 0) {
     const previous = pending.size;
     for (const key of pending) {
-      const blockers = [...dependencies.get(key)!];
-      if (
-        blockers.some((blocker) => !dependencies.has(blocker) || resolved.get(blocker) === true)
-      ) {
+      const parent = parents.get(key);
+      const parentActive = parent === undefined ? true : resolved.get(parent);
+      const states = [...(blockers.get(key) ?? [])].map((blocker) => resolved.get(blocker));
+      if (parentActive === false || states.includes(true)) {
         resolved.set(key, false);
-      } else if (blockers.every((blocker) => resolved.get(blocker) === false)) {
+      } else if (parentActive === true && states.every((state) => state === false)) {
         resolved.set(key, true);
       } else {
         continue;
@@ -332,22 +382,23 @@ function checkKeys(
     }
     if (pending.size === previous) break;
   }
-  const active = (key: string) =>
-    set(key) && (!dependencies.has(key) || resolved.get(key) === true);
+  const active = (key: string) => resolved.get(key) === true;
 
   for (const conflict of conflicts ?? []) {
     if (conflict.kind === 'exclusive') {
-      const clashing = conflict.keys.filter(set);
-      if (clashing.length > 1 && clashing.some(active)) {
+      const clashing = conflict.keys.filter(active);
+      if (clashing.length > 1) {
         problems.push(`${strategyName}: config ${list(clashing)} are mutually exclusive — set one`);
       }
       continue;
     }
     if (!set(conflict.key)) continue;
-    const blockers = conflict.when.filter(active);
-    if (blockers.length > 0) {
+    const parent = parents.get(conflict.key);
+    if (parent !== undefined && !active(parent)) continue;
+    const effective = conflict.when.filter(active);
+    if (effective.length > 0) {
       problems.push(
-        `${strategyName}: config '${conflict.key}' is ignored when ${list(blockers)} is set`,
+        `${strategyName}: config '${conflict.key}' is ignored when ${list(effective)} is set`,
       );
     }
   }

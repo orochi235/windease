@@ -27,10 +27,10 @@ export interface Scenario {
   state?: unknown;
 }
 
-export function runScenario<TState>(
-  strategy: LayoutStrategy<TState, string>,
+export function runScenario<TState, TMeta>(
+  strategy: LayoutStrategy<TState, string, TMeta>,
   scenario: Pick<Scenario, 'items' | 'hidden' | 'container' | 'options' | 'state'>,
-): LayoutResult<string> {
+): LayoutResult<string, TMeta> {
   const state = (
     scenario.state === undefined
       ? strategy.initialState?.(scenario.items, scenario.options)

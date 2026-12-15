@@ -1,0 +1,589 @@
+{
+ "area": "react.stories.board-cards",
+ "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+ "files": [
+  "src/react/stories/board-cards/card.ts",
+  "src/react/stories/board-cards/expansions.ts",
+  "src/react/stories/board-cards/generators.ts",
+  "src/react/stories/board-cards/index.ts",
+  "src/react/stories/board-cards/pool.ts",
+  "src/react/stories/board-cards/themes/index.ts",
+  "src/react/stories/board-cards/themes/people.ts",
+  "src/react/stories/board-cards/themes/things.ts",
+  "src/react/stories/board-cards/words.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.2171458,
+   "minutes": 1.1198666666666666,
+   "at": "2026-12-14T23:04:03.773Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.2620635,
+   "minutes": 1.1208666666666667,
+   "at": "2026-12-14T23:05:11.258Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.22797509999999999,
+   "minutes": 1.0535166666666667,
+   "at": "2026-12-14T23:06:14.651Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.2783482,
+   "minutes": 1.3306,
+   "at": "2026-12-14T23:07:34.633Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.22996830000000001,
+   "minutes": 1.0563333333333333,
+   "at": "2026-12-14T23:08:38.238Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.22793789999999997,
+   "minutes": 1.16285,
+   "at": "2026-12-14T23:09:48.160Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.2234893,
+   "minutes": 1.0713166666666667,
+   "at": "2026-12-14T23:10:52.614Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.25873619999999997,
+   "minutes": 1.119,
+   "at": "2026-12-14T23:11:59.988Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Ordinary nonland cards leak into sets reserved for themes",
+   "where": "src/react/stories/board-cards.ts:897 (OPEN_EXPANSIONS)",
+   "severity": "low",
+   "scenario": "Generate the default 320-card pool. Rounded land and theme quotas leave 13 ordinary nonland slots. Every expansion belongs to a theme, so those cards use the same fallback as lands and can wear any theme's set mark. The stated land exception should leave ordinary nonland cards out of the themed sets.",
+   "size": "design",
+   "cause": "fallback expansion bank is shared by lands and ordinary nonlands",
+   "confidence": "sure",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.pack-split",
+    "commit": "e632a70ae260096e6282c994765c784805fd115e",
+    "id": "D7",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Themed auras lack the type and rules cues needed to play them",
+   "where": "src/react/stories/board-cards.ts:998 (cardPool)",
+   "severity": "medium",
+   "scenario": "Draw a themed card assigned kind aura. The face uses a theme-only type and unrelated rules text, such as a dating Profile with no attachment cue. The board still treats it as an aura that must be attached to a unit. Unthemed auras identify that restriction through their type and text.",
+   "size": "function",
+   "cause": "theme overrides discard the generated kind's display cues",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.pack-split",
+    "commit": "e632a70ae260096e6282c994765c784805fd115e",
+    "id": "D8",
+    "sightings": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Rounding small pools independently can erase later themed runs",
+   "where": "src/react/stories/board-cards.ts:931 (themePlan)",
+   "severity": "low",
+   "scenario": "cardPool(10) initially allocates 12 slots. Truncation removes Under the Sink and Divorce before shuffling, even though each initially rounded to one slot. The fitting step should apportion the available slots by share across all runs instead of always favoring earlier entries.",
+   "size": "function",
+   "cause": "independent rounding followed by ordered truncation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.pack-split",
+    "commit": "e632a70ae260096e6282c994765c784805fd115e",
+    "id": "D11",
+    "sightings": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "Themed cards conceal the kind that determines where they can be dropped",
+   "where": "src/react/stories/board-cards.ts:998 (cardPool)",
+   "severity": "medium",
+   "scenario": "When a themed slot rolls an aura, its displayed type is a theme label such as 'Match — Regret' instead of identifying it as an aura. ExoticBoard displays that label on the card but accepts the aura only on a unit, so a user cannot distinguish the attachment-only card from other themed cards using the printed type. The kind and the theme type are picked independently.",
+   "size": "function",
+   "cause": "themed type line replaces the mechanical kind",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.pack-split",
+    "commit": "e632a70ae260096e6282c994765c784805fd115e",
+    "id": "D22",
+    "sightings": [],
+    "from": {
+     "area": "stories.helpers",
+     "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+     "id": "D9",
+     "sightings": [
+      1,
+      2
+     ]
+    }
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "Rounding each run independently silently cuts the last run in smaller pools",
+   "where": "src/react/stories/board-cards.ts:931 (themePlan)",
+   "severity": "low",
+   "scenario": "Request cardPool(30) for a small sample. The land and theme quotas round to 31 slots. The trimming happens before shuffling, so it always cuts the divorce run from two to one even though the run's share calls for two and several other runs are at least as overrepresented by rounding.",
+   "size": "function",
+   "cause": "independent rounding followed by order-biased truncation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.pack-split",
+    "commit": "e632a70ae260096e6282c994765c784805fd115e",
+    "id": "D23",
+    "sightings": [],
+    "from": {
+     "area": "stories.helpers",
+     "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+     "id": "D10",
+     "sightings": [
+      1,
+      2
+     ]
+    }
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Nonland cards with no theme get expansion marks that are meant only for themed cards",
+   "where": "src/react/stories/board-cards.ts:1001 (cardPool)",
+   "severity": "low",
+   "scenario": "Generate the default 320-card pool → the rounded land and theme quotas fill 307 slots, so 13 generic nonlands enter the same expansion fallback as lands and receive marks from the nine theme-owned sets. The generator reserves that fallback for lands and describes the eggplant mark as identifying the dating run, yet an ordinary nonland can carry it without any dating content.",
+   "size": "design",
+   "cause": "land exception applied to every slot without a theme",
+   "confidence": "sure",
+   "fix": [
+    "src/react/stories/board-cards.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.pack-split",
+    "commit": "e632a70ae260096e6282c994765c784805fd115e",
+    "id": "D26",
+    "sightings": [],
+    "from": {
+     "area": "stories.helpers",
+     "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+     "id": "D13",
+     "sightings": [
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Two card name generators form incorrect English plurals",
+   "where": "src/react/stories/board-cards.ts:449 (nameOf), src/react/stories/board-cards.ts:505 (spellName)",
+   "severity": "low",
+   "scenario": "When either \"of\" name branch picks Reliquary or Aegis from the built-in noun list, the printed suffix is \"of Reliquarys\" or \"of Aegiss\". The grammar needs the actual plural of each noun for this branch.",
+   "fix": [
+    "src/react/stories/board-cards.ts"
+   ],
+   "size": "function",
+   "cause": "unconditional s suffix",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "stories.pack-split",
+    "commit": "e632a70ae260096e6282c994765c784805fd115e",
+    "id": "D27",
+    "sightings": [],
+    "from": {
+     "area": "stories.helpers",
+     "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+     "id": "D14",
+     "sightings": [
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "The This Way Out expansion symbol draws the runner's head outside the green sign",
+   "where": "src/react/stories/board-cards/expansions.ts:54 (EXPANSIONS)",
+   "severity": "low",
+   "scenario": "Inspect a card from This Way Out in the lightbox. The two radius-8 arcs center the white head at (42, 22), so it reaches y=14 while the green sign begins at y=18. The top of the head is drawn on the card background instead of inside the sign.",
+   "size": "line",
+   "cause": "head radius and center exceed the sign bounds",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     6,
+     7
+    ]
+   },
+   "fix": [
+    "src/react/stories/board-cards/expansions.ts"
+   ]
+  },
+  {
+   "id": "D9",
+   "claim": "Lands can print combat abilities even though they can never enter a combat band",
+   "where": "src/react/stories/board-cards/generators.ts:152 (textFor)",
+   "severity": "low",
+   "scenario": "A land rolls the farm line \"Blocks only on the near side of the ditch.\" Its face says it can block under a condition, but the board classifies it as a land and will only let it play into a land band. Generate land-specific copy that does not imply the card can play as a unit.",
+   "fix": [
+    "src/react/stories/board-cards/words.ts"
+   ],
+   "size": "function",
+   "cause": "lands reuse a line bank containing unit abilities",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "PoolCard lets the deal and the card face disagree about whether a card is a land",
+   "where": "src/react/stories/board-cards/card.ts:49 (PoolCard)",
+   "severity": "low",
+   "scenario": "A story author supplies a hand-authored fixture explicitly typed PoolCard with kind 'unit' and land true. The deal and attachment setup classify the fixture as a unit, while the printed art and turn-for-mana logic read it as a land. Both consumers should receive the same classification.",
+   "size": "design",
+   "cause": "two independent fields represent the same classification",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "The Expansion type accepts symbol fields that the renderer silently ignores",
+   "where": "src/react/stories/board-cards/expansions.ts:12 (Expansion)",
+   "severity": "low",
+   "scenario": "A set author adds letters to a glyph-based expansion, for example to annotate the Core diamond. The declaration type accepts it, but SetSymbol renders letters only inside its marks branch and displays the bare diamond. The type should require a representation that can render the supplied lettering.",
+   "size": "design",
+   "cause": "glyph and SVG fields are independently optional",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3,
+     5
+    ]
+   },
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx"
+   ]
+  },
+  {
+   "id": "D12",
+   "claim": "Core (unthemed) auras leave out the play instruction that themed auras print",
+   "where": "src/react/stories/board-cards/generators.ts:154 (textFor)",
+   "severity": "low",
+   "scenario": "Draw a Core aura and a themed aura. Both must be dropped on a unit, but the themed one explicitly says “Attach to a unit.” The Core one only describes what an already attached unit gets, omitting the board's play instruction for the same action.",
+   "fix": [
+    "src/react/stories/board-cards/pool.ts"
+   ],
+   "size": "function",
+   "cause": "attachment instruction is added only in the themed text branch",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    4,
+    7
+   ],
+   "sources": {
+    "codex": [
+     2,
+     4,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "A land can print mana yields that conflict with each other",
+   "where": "src/react/stories/board-cards/words.ts:217 (FARM_LINES)",
+   "severity": "low",
+   "scenario": "Draw a land whose farm line is “Yields two if it rained in the previous turn.” Its printed text also says “Turn for one.” The board credits exactly one mana when the land is turned and has no rain or previous-turn state. The variable-yield line presents an exception to the fixed mana instruction that a player cannot use.",
+   "fix": [
+    "src/react/stories/board-cards/generators.ts",
+    "src/react/stories/board-cards/words.ts"
+   ],
+   "size": "function",
+   "cause": "the land's fixed mana instruction is combined with a conflicting line from a shared bank",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    5,
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     2,
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "A generated Core unit can be printed with the artifact type",
+   "where": "src/react/stories/board-cards/words.ts:157 (TYPES)",
+   "severity": "low",
+   "scenario": "A generic unit that draws “Artifact Sentinel” displays that string as its entire type line. The board still creates a unit with power and toughness and lets it host auras, while generated artifacts display “Artifact” or “Artifact — Fixture” and cannot host auras. A player reading the printed type cannot tell that this card is a unit.",
+   "fix": [
+    "src/react/stories/board-cards/generators.ts"
+   ],
+   "size": "line",
+   "cause": "a unit subtype contains another playable kind and is printed without its kind",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    6
+   ],
+   "sources": {
+    "codex": [
+     3,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Land text advertises a second mana that turning the card never grants",
+   "where": "src/react/stories/board-cards/generators.ts:152 (textFor)",
+   "severity": "low",
+   "scenario": "A land that draws the farm line “Yields two if it rained in the previous turn” prints it immediately after “Turn for one.” Turning it on your land row always adds exactly one mana. The story has no rain state or two-mana turn path, so the extra sentence misstates an action the demo actually implements.",
+   "fix": [
+    "src/react/stories/board-cards/words.ts"
+   ],
+   "size": "line",
+   "cause": "the land's live mana instruction is combined with a contradictory farm line",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Reliquary cards lose their motif when the card name uses the plural form",
+   "where": "src/react/stories/board-cards/generators.ts:42 (fantasyPlural)",
+   "severity": "low",
+   "scenario": "The core spell name generator can print “Egg Cup of Reliquaries.” The art lookup scans for the longest matching noun and knows “Reliquary” and “Egg Cup.” The plural changes the stem, so the longer noun is missed and the print shows an egg cup instead of the reliquary. Regular plurals retain their singular motif lookup.",
+   "fix": [
+    "src/react/stories/board-art.ts"
+   ],
+   "size": "function",
+   "cause": "motif lookup omits stem-changing plurals",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "The Combo Number Two expansion globe symbol leaves an open seam between its red and white bands",
+   "where": "src/react/stories/board-cards/expansions.ts:69 (EXPANSIONS)",
+   "severity": "low",
+   "scenario": "Inspect a Combo Number Two card's expansion mark in the lightbox. On the right side of the globe, the red path ends above where the white path begins because their cubic segments have different control points. The card background shows through a sliver of the globe where the two bands should meet.",
+   "size": "line",
+   "cause": "mismatched SVG control points on a shared edge",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Long themed type lines overflow the card's single-line type row",
+   "where": "src/react/stories/board-cards/pool.ts:98 (cardPool)",
+   "severity": "low",
+   "scenario": "A Provisions enchantment can print “Enchantment — Provision — Legendary.” At the story's card proportions, the full string wraps beside the fixed-width set mark. The type row is only 7.5% of card height and vertically centers text whose single-line height is already 8.4% before padding. Wrapped text spills into the neighboring art and rules rows instead of displaying the full type legibly.",
+   "fix": [
+    "src/react/stories/exotic-board.css"
+   ],
+   "size": "design",
+   "cause": "generated compound type labels are wider than the fixed type row allows",
+   "confidence": "likely",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "carried": {
+  "area": "stories.pack-split",
+  "commit": "e632a70ae260096e6282c994765c784805fd115e",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.21953720000000002,
+    "minutes": 1.4217333333333333,
+    "at": "2026-12-14T04:00:51.758Z",
+    "findings": 10
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.39350240000000003,
+    "minutes": 1.8533833333333334,
+    "at": "2026-12-14T04:02:43.364Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 11
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.3969832,
+    "minutes": 1.57825,
+    "at": "2026-12-14T04:04:18.246Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   }
+  ],
+  "after": 3,
+  "lines": 1246
+ },
+ "lines": 1091
+}

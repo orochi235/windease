@@ -17,6 +17,7 @@ export function checkIntent(
   intent: DropIntent,
 ): boolean {
   const { store, orderControls } = world;
+  if (intent.kind === 'reject') return false;
   if (intent.kind === 'insert') return true;
   if (intent.kind === 'cell') {
     // The host commits a controlled parent's order later, and that move

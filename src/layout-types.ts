@@ -48,12 +48,20 @@ export type PlacedRect = Rect & {
  * `nodeToLayoutItem`, but constructible by hand — strategies are pure
  * functions over these and never touch a store or the DOM.
  */
+/** A grid coordinate and, for displacing drops, its priority among cells in
+ *  the same row. Larger values pack first. */
+export interface LayoutCell {
+  col: number;
+  row: number;
+  priority?: number;
+}
+
 /** A child's placement in one parent, as {@link LayoutItem.placement} carries it. */
 export interface LayoutPlacement {
   size?: { w?: number; h?: number };
   span?: { cols?: number; rows?: number };
   share?: number | { w?: number; h?: number };
-  cell?: { col: number; row: number };
+  cell?: LayoutCell;
   [key: string]: unknown;
 }
 
@@ -337,7 +345,7 @@ export interface LayoutPreview {
   reorder?: boolean;
   cursor: { x: number; y: number };
   /** Present when the drop places the child in this cell (`drop.cell`). */
-  cell?: { col: number; row: number };
+  cell?: LayoutCell;
   /**
    * Present when the drop splits `ontoId`'s slot instead of inserting a
    * sibling. `insertIndex` means nothing then — the parent's child list keeps
@@ -639,10 +647,9 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     options: Record<string, unknown>;
   }): TId | null | undefined;
   /**
-   * The empty cell under `point`, in the container's layout pixels, for a drop
-   * that places a child in a chosen cell (container config `drop.cell`).
-   * `sourceId`, the child being dragged, counts as gone, so it can move to a
-   * cell of its own. Undefined over a held cell, a gap, or outside the cells.
+   * The grid cell under `point`, in the container's layout pixels, for a
+   * `drop.cell` placement. The dragged child (`sourceId`) does not occupy
+   * any cells during the check. Returns undefined at an invalid drop point.
    */
   cellAt?(input: {
     items: LayoutItem[];
@@ -656,7 +663,7 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     insertItem?: LayoutItem;
     /** The container's persisted state, or its strategy's initial state. */
     state?: TState | undefined;
-  }): { col: number; row: number } | undefined;
+  }): LayoutCell | undefined;
   /**
    * Optional fast-path preview. When defined and returns non-null, the host
    * uses this instead of calling `.layout({ preview })`. Useful when preview
@@ -677,7 +684,7 @@ export interface LayoutStrategy<TState = void, TId extends string = string, TMet
     insertItem?: LayoutItem;
     reorder?: boolean;
     cursor: { x: number; y: number };
-    cell?: { col: number; row: number };
+    cell?: LayoutCell;
     state?: TState | undefined;
     pointer?: { x: number; y: number };
   }): DropPreview<TId, TMeta> | null;

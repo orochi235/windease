@@ -38,6 +38,39 @@
    "at": "2026-12-14T04:04:18.246Z",
    "matcher": "claude-opus-5-5",
    "findings": 10
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.35062170000000004,
+   "minutes": 1.7053333333333334,
+   "at": "2026-12-14T23:20:35.569Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3430514,
+   "minutes": 1.8533833333333334,
+   "at": "2026-12-14T23:22:27.648Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.43959119999999996,
+   "minutes": 2.4357,
+   "at": "2026-12-14T23:24:54.301Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -207,7 +240,11 @@
    },
    "fix": [
     "src/react/stories/ExoticBoard.stories.tsx"
-   ]
+   ],
+   "movedTo": {
+    "area": "react.stories.board-cards",
+    "id": "D1"
+   }
   },
   {
    "id": "D8",
@@ -228,6 +265,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "react.stories.board-cards",
+    "id": "D2"
    }
   },
   {
@@ -294,6 +335,10 @@
     "codex": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "react.stories.board-cards",
+    "id": "D3"
    }
   },
   {
@@ -310,11 +355,13 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2
+    2,
+    5
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     5
     ]
    }
   },
@@ -329,11 +376,17 @@
    "confidence": "sure",
    "firstOccasion": 3,
    "sightings": [
-    3
+    3,
+    4,
+    5,
+    6
    ],
    "sources": {
     "codex": [
-     3
+     3,
+     4,
+     5,
+     6
     ]
    }
   },
@@ -557,6 +610,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "react.stories.board-cards",
+    "id": "D4"
    }
   },
   {
@@ -578,6 +635,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "react.stories.board-cards",
+    "id": "D5"
    }
   },
   {
@@ -592,8 +653,18 @@
    "size": "design",
    "cause": "root leaves mapped to a component that requires membership",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   },
    "carried": {
     "area": "stories.helpers",
     "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
@@ -601,7 +672,8 @@
     "sightings": [
      2
     ]
-   }
+   },
+   "firstOccasion": 4
   },
   {
    "id": "D25",
@@ -645,6 +717,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "react.stories.board-cards",
+    "id": "D6"
    }
   },
   {
@@ -668,10 +744,188 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "react.stories.board-cards",
+    "id": "D7"
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "The Excel Mechanics and Data preset listings cannot be loaded together",
+   "where": "src/react/stories/presetCode.tsx:132 (literal)",
+   "severity": "medium",
+   "scenario": "Copy the Mechanics and Data listings from the `excel-frozen-panes` story into the corresponding preset fields. Mechanics retains eight of the 300 cells while Data retains the title record for every cell. Even with the omission comment left intact, `presetTree` throws on the first title whose cell was removed, so the two displayed halves cannot build even the abbreviated example.",
+   "size": "design",
+   "cause": "independent array elision leaves unresolved data keys",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A saved pin index can throw when the abbreviated JSX listing, with its shortened child list, is mounted",
+   "where": "src/react/stories/presetCode.tsx:91 (presetJsx)",
+   "severity": "low",
+   "scenario": "Take a strip preset with nine panes and pin the ninth in its current slot at index 8. The full element tree can register the pane in that slot. The default JSX listing keeps the first seven and the last, retaining `pinned={8}` on that last pane. Mounting the listing gives the parent eight children, so the pin reconcile raises `PinIndexError` instead of showing a shortened example.",
+   "size": "function",
+   "cause": "sibling elision preserves original absolute pin indices",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Preset listings lose an own property named __proto__",
+   "where": "src/react/stories/presetCode.tsx:144 (literal)",
+   "severity": "low",
+   "scenario": "Give an imported preset pane the string ID `__proto__` and supply its title using `titles({ ['__proto__']: 'Editor' })`. That helper creates an own key which `presetTree` reads. The displayed Data literal emits `nodes: { __proto__: { meta: { title: 'Editor' } } }`. In a JS object literal that syntax sets the prototype and creates no own key, so recreating the preset from the listing silently loses the title.",
+   "size": "line",
+   "cause": "object literal prototype setter syntax",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "The scrollable code panel has no explicit keyboard tab stop",
+   "where": "src/react/stories/presetCode.tsx:215 (PresetCode)",
+   "severity": "medium",
+   "scenario": "Switch to the JSX or Data tab on the Excel story using the keyboard. The panel clips the listing to a scrollable 560-pixel region and contains only static text. In browsers that require an explicit focus target for scroll regions, Tab moves past the panel and keyboard scrolling cannot reach the remaining code.",
+   "size": "line",
+   "cause": "static tabpanel is not explicitly focusable",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "The generated strip example omits the preset's resize handles, so the declarative strip cannot be resized",
+   "where": "src/react/stories/presetCode.tsx:23 (nodeProps)",
+   "severity": "medium",
+   "scenario": "Copy the JSX under Exotic Strip's Blender or Acme preset into a provider with the strip strategy registered → the panes lay out, but there are no seams to grab. The live story enables affordances, while the generated Zone relies on the default that suppresses them, so the example cannot demonstrate the preset's resize behavior.",
+   "size": "function",
+   "cause": "affordance rendering omitted from generated zone props",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Switching between long preset tabs keeps the previous tab's scroll position in the code panel",
+   "where": "src/react/stories/presetCode.tsx:213 (PresetCode)",
+   "severity": "low",
+   "scenario": "Open a nested preset with long JSX and Mechanics listings, such as the Emacs side-window preset. Scroll one listing down, then open the other for the first time. Both listings use the same scrolling panel and reuse the same pre/code elements, so the newly selected listing can open at the old offset instead of its first lines.",
+   "size": "function",
+   "cause": "one scroll container reused for all tabs",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "The Mechanics tab shortens arrays that define layout, so the listing loses layout-defining data",
+   "where": "src/react/stories/presetCode.tsx:237 (PresetCode)",
+   "severity": "medium",
+   "scenario": "Open Mechanics for the nine-column grid configuration already used in presetCode.test.tsx, with tracks.cols set to [10, 11, 12, 13, 14, 15, 16, 17, 18] and no explicit cols. The listing drops the 17px track. Copying the mechanics yields an eight-column grid whose last track is now at a different index. The child-list preview limit should leave strategy configuration intact.",
+   "size": "function",
+   "cause": "recursive array elision does not distinguish children from strategy options",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A pane explicitly marked visible can stay hidden after a preset update because the visible prop is not re-asserted",
+   "where": "src/react/stories/presetCode.tsx:41 (nodeProps)",
+   "severity": "low",
+   "scenario": "Render presetElement with a child whose hidden field is true, then rerender it at the same position with that child ID and hidden set to false. nodeProps omits the false value. The Panel's lifecycle reconciler leaves a previously hidden node hidden when the prop is absent, although the replacement preset explicitly shows it.",
+   "size": "line",
+   "cause": "truthiness check drops explicit false",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
    }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
- "lines": 1246
+ "lines": 1246,
+ "reviewAt": "629a9f09e6fef0fccc7a5e1d5683c54ce97f0f38",
+ "fixMoves": [
+  {
+   "run": 12,
+   "after": 3,
+   "from": "e632a70ae260096e6282c994765c784805fd115e",
+   "to": "629a9f09e6fef0fccc7a5e1d5683c54ce97f0f38",
+   "changed": true
+  }
+ ]
 }
