@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useContext } from 'react';
+import { type RefObject, useContext, useMemo } from 'react';
 import type { DropTargetOptions } from '../../dnd/DragController.js';
 import type { AcceptPolicy, Point } from '../../dnd/DragEngine/index.js';
 import { type DropIntent, resolveDropIntent } from '../../dnd/dropIntent.js';
@@ -110,10 +110,14 @@ function measuredChild(element: Element, readDepth: boolean): Rect {
   const { left: x, top: y, width: w, height: h } = element.getBoundingClientRect();
   if (!readDepth) return { x, y, w, h, z: 0 };
   const placementBox = element.parentElement?.closest('[data-placement-box]');
+  const frame = element.parentElement?.closest('[data-view-frame]');
+  const id = element.getAttribute('data-node');
   const depthElement =
-    placementBox?.getAttribute('data-placement-box') === element.getAttribute('data-node')
+    placementBox?.getAttribute('data-placement-box') === id
       ? (placementBox ?? element)
-      : element;
+      : frame?.getAttribute('data-view-frame') === id
+        ? (frame ?? element)
+        : element;
   const z = Number(element.ownerDocument.defaultView?.getComputedStyle(depthElement).zIndex);
   return { x, y, w, h, z: Number.isFinite(z) ? z : 0 };
 }
@@ -286,210 +290,215 @@ export function useDropIntentTarget(
 ): void {
   const { enabled, splitOnDrop } = opts;
   const latest = useCommittedOptions(opts);
+  const liveRef = useCommittedOptions(ref);
   const hasPolicy = opts.acceptPolicy !== undefined;
   const splits = splitOnDrop === true || opts.dropIntent !== undefined;
   const hasScroll = opts.scrollRef !== undefined;
   const controller = useContext(DragContext);
   const store = useStore();
-  const register = useCallback(
-    (el: Element) => {
-      if (enabled === false) return;
-      if (!controller) return;
-      let original:
-        | {
-            anchor: Point;
-            scale: Point;
-            children: { id: string; rect: Rect }[];
-          }
-        | undefined;
-      const scrollElement = () => latest.current.scrollRef?.current ?? null;
-      const target: DropTargetOptions = {
-        ...(hasScroll ? { scrollEl: scrollElement } : {}),
-        ...(hasPolicy ? { acceptPolicy: (details) => latest.current.acceptPolicy?.(details) } : {}),
-        get edgeScroll() {
-          return latest.current.edgeScroll;
-        },
-        ...(splits ? { splits: true } : {}),
-        // Over its shown pane, rather than its tab band, a stack lets an
-        // enclosing split claim the drop. Other containers keep their seams.
-        cedes: (point) =>
+  const target = useMemo<DropTargetOptions>(() => {
+    let lastElement: Element | null = null;
+    let original:
+      | {
+          anchor: Point;
+          scale: Point;
+          children: { id: string; rect: Rect }[];
+        }
+      | undefined;
+    const scrollElement = () => latest.current.scrollRef?.current ?? null;
+    return {
+      ...(hasScroll ? { scrollEl: scrollElement } : {}),
+      ...(hasPolicy ? { acceptPolicy: (details) => latest.current.acceptPolicy?.(details) } : {}),
+      get edgeScroll() {
+        return latest.current.edgeScroll;
+      },
+      ...(splits ? { splits: true } : {}),
+      // Over its shown pane, rather than its tab band, a stack lets an
+      // enclosing split claim the drop. Other containers keep their seams.
+      cedesWithResolver: true,
+      cedes: (point) => {
+        const el = liveRef.current.current;
+        return (
+          !!el &&
           latest.current.strategyId === 'stack' &&
           !latest.current.isFlow &&
           childRectsForContainer(el).some(
             ({ rect: r }) =>
               point.x >= r.left && point.x <= r.right && point.y >= r.top && point.y <= r.bottom,
-          ) &&
-          target.getDropIntent?.(point)?.kind !== 'split',
-        getDropIntent: (point) => {
-          const {
-            axis: declaredAxis,
-            strategyId,
-            isFlow,
-            stackOnDrop,
-            dropIntent,
-            cellAt,
-            requireCell,
-            sticky,
-            flowOrder,
-            readBaseLayout,
-          } = latest.current;
-          const sourceId = controller.state()?.draggingId;
-          if (cellAt && sourceId && !dropIntent) {
-            const cell = cellAt(layoutContentPointIn(point, el), sourceId);
-            if (cell) return { kind: 'cell', cell };
-            if (
-              requireCell === 'all' ||
-              (requireCell === true &&
-                store.getNodeTruth(sourceId)?.membership?.parentId !== parentId)
-            ) {
-              return { kind: 'reject' };
-            }
-          }
-          const box = el.getBoundingClientRect();
-          const scale = elementScale(el);
-          const origin = layoutOrigin(box, scale);
-          const anchor = {
-            x: origin.x - (el.scrollLeft ?? 0) * scale.x,
-            y: origin.y - (el.scrollTop ?? 0) * scale.y,
-          };
-          const members = store
-            .getChildren(parentId)
-            .filter((child) => child.lifecycle.state === 'visible')
-            .map(({ id }) => id);
-          const liveIds = new Set<string>(members);
-          const displaced =
-            el.getAttribute('data-preview') === 'true' ||
-            el.getAttribute('data-split-preview') === 'true';
-          // Pane sizes and strategy options can move seams without changing
-          // the viewport or child order. Sample base placements while the DOM
-          // is displaced, including for the last hit-test on release.
-          const freshBase = displaced && !isFlow ? readBaseLayout?.() : undefined;
-          if (!displaced || !original || freshBase) {
-            const elements = childElementsForContainer(el).filter(
-              ({ id, element }) =>
-                liveIds.has(id) &&
-                (id === sourceId || element.getAttribute('aria-hidden') !== 'true'),
-            );
-            original = {
-              anchor,
-              scale,
-              children: freshBase
-                ? unshiftedChildren(el, box, freshBase, members)
-                : elements.map(({ id, element }) => ({
-                    id,
-                    rect: measuredChild(element, stackOnDrop === true || splits),
-                  })),
-            };
-          }
-          const scaleX = scale.x / original.scale.x;
-          const scaleY = scale.y / original.scale.y;
-          const transformed =
-            anchor.x !== original.anchor.x ||
-            anchor.y !== original.anchor.y ||
-            scaleX !== 1 ||
-            scaleY !== 1;
-          const baseline = original.anchor;
-          const liveSticky =
-            transformed && sticky?.size
-              ? new Map(
-                  childElementsForContainer(el)
-                    .filter(({ id }) => sticky.has(id as NodeId))
-                    .map(({ id, element }) => [id, measuredChild(element, false)]),
-                )
-              : undefined;
-          const baselineChildren = original.children.filter(({ id }) => liveIds.has(id));
-          const measured = transformed
-            ? baselineChildren.map(({ id, rect }) => {
-                const live = liveSticky?.get(id);
-                const inset = sticky?.get(id as NodeId);
-                const x = (rect.x - baseline.x) * scaleX;
-                const y = (rect.y - baseline.y) * scaleY;
-                return {
-                  id,
-                  rect: {
-                    ...rect,
-                    x:
-                      live && inset?.x !== undefined
-                        ? live.x
-                        : anchor.x + x + Math.min(0, rect.w * scaleX),
-                    y:
-                      live && inset?.y !== undefined
-                        ? live.y
-                        : anchor.y + y + Math.min(0, rect.h * scaleY),
-                    w: rect.w * Math.abs(scaleX),
-                    h: rect.h * Math.abs(scaleY),
-                  },
-                };
-              })
-            : baselineChildren;
-          const placedOrder = !isFlow
-            ? new Map(members.map((id, index) => [id, index]))
-            : undefined;
-          const order = flowOrder ?? placedOrder;
-          const rects = order
-            ? [...measured].sort(
-                (a, b) =>
-                  (order.get(a.id as NodeId) ?? Infinity) - (order.get(b.id as NodeId) ?? Infinity),
-              )
-            : measured;
-          const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;
-          const css = isFlow ? el.ownerDocument.defaultView?.getComputedStyle(el) : undefined;
-          // Flex's main axis stays fixed even when its panes wrap.
-          const axis: 'x' | 'y' =
-            declaredAxis ?? (isFlow ? flowAxis(rects, css) : strategyId === 'strip' ? 'x' : 'y');
-          const reflected = scale[axis] < 0;
-          const mapped = [...filtered];
-          // Strip children keep their DOM order through a raise, while layout
-          // places them in the new order. Midpoint scanning needs that order.
+          )
+        );
+      },
+      getDropIntent: (point) => {
+        const el = liveRef.current.current;
+        if (el !== lastElement) {
+          lastElement = el;
+          original = undefined;
+        }
+        if (!el || !controller) return;
+        const {
+          axis: declaredAxis,
+          strategyId,
+          isFlow,
+          stackOnDrop,
+          dropIntent,
+          cellAt,
+          requireCell,
+          sticky,
+          flowOrder,
+          readBaseLayout,
+        } = latest.current;
+        const sourceId = controller.state()?.draggingId;
+        if (cellAt && sourceId && !dropIntent) {
+          const cell = cellAt(layoutContentPointIn(point, el), sourceId);
+          if (cell) return { kind: 'cell', cell };
           if (
-            strategyId === 'strip' &&
-            !isFlow &&
-            !mapped.some(({ id }) => sticky?.get(id as NodeId)?.[axis] !== undefined)
+            requireCell === 'all' ||
+            (requireCell === true &&
+              store.getNodeTruth(sourceId)?.membership?.parentId !== parentId)
           ) {
-            mapped.sort((a, b) => (a.rect[axis] - b.rect[axis]) * (reflected ? -1 : 1));
+            return { kind: 'reject' };
           }
-          const drawn = mapped.map((r) => r.id);
-          const visibleIndex = (seam: number): number => {
-            const index = visibleSeamOf(store, parentId, sourceId, drawn, seam);
-            if (index !== seam)
-              trace('dnd', `drop ${parentId}: seam ${seam} among drawn → ${index} among visible`);
-            return index;
+        }
+        const box = el.getBoundingClientRect();
+        const scale = elementScale(el);
+        const origin = layoutOrigin(box, scale);
+        const anchor = {
+          x: origin.x - (el.scrollLeft ?? 0) * scale.x,
+          y: origin.y - (el.scrollTop ?? 0) * scale.y,
+        };
+        const members = store
+          .getChildren(parentId)
+          .filter((child) => child.lifecycle.state === 'visible')
+          .map(({ id }) => id);
+        const liveIds = new Set<string>(members);
+        const displaced =
+          el.getAttribute('data-preview') === 'true' ||
+          el.getAttribute('data-split-preview') === 'true';
+        // Pane sizes and strategy options can move seams without changing
+        // the viewport or child order. Sample base placements while the DOM
+        // is displaced, including for the last hit-test on release.
+        const freshBase = displaced && !isFlow ? readBaseLayout?.() : undefined;
+        if (!displaced || !original || freshBase) {
+          const elements = childElementsForContainer(el).filter(
+            ({ id, element }) =>
+              liveIds.has(id) &&
+              (id === sourceId || element.getAttribute('aria-hidden') !== 'true'),
+          );
+          original = {
+            anchor,
+            scale,
+            children: freshBase
+              ? unshiftedChildren(el, box, freshBase, members)
+              : elements.map(({ id, element }) => ({
+                  id,
+                  rect: measuredChild(element, stackOnDrop === true || splits),
+                })),
           };
-          const options = {
-            ...(stackOnDrop ? { stack: true } : {}),
-            ...(splitOnDrop ? { split: true } : {}),
-          };
-          const custom = dropIntent !== undefined && sourceId !== undefined;
-          let stickyAt = -1;
-          if (!custom && !isFlow && sticky?.size) {
-            for (const [index, { id, rect }] of mapped.entries()) {
-              if (
-                sticky.get(id as NodeId)?.[axis] !== undefined &&
-                point.x >= rect.x &&
-                point.x <= rect.x + rect.w &&
-                point.y >= rect.y &&
-                point.y <= rect.y + rect.h
+        }
+        const scaleX = scale.x / original.scale.x;
+        const scaleY = scale.y / original.scale.y;
+        const transformed =
+          anchor.x !== original.anchor.x ||
+          anchor.y !== original.anchor.y ||
+          scaleX !== 1 ||
+          scaleY !== 1;
+        const baseline = original.anchor;
+        const liveSticky =
+          transformed && sticky?.size
+            ? new Map(
+                childElementsForContainer(el)
+                  .filter(({ id }) => sticky.has(id as NodeId))
+                  .map(({ id, element }) => [id, measuredChild(element, false)]),
               )
-                stickyAt = index;
-            }
+            : undefined;
+        const baselineChildren = original.children.filter(({ id }) => liveIds.has(id));
+        const measured = transformed
+          ? baselineChildren.map(({ id, rect }) => {
+              const live = liveSticky?.get(id);
+              const inset = sticky?.get(id as NodeId);
+              const x = (rect.x - baseline.x) * scaleX;
+              const y = (rect.y - baseline.y) * scaleY;
+              return {
+                id,
+                rect: {
+                  ...rect,
+                  x:
+                    live && inset?.x !== undefined
+                      ? live.x
+                      : anchor.x + x + Math.min(0, rect.w * scaleX),
+                  y:
+                    live && inset?.y !== undefined
+                      ? live.y
+                      : anchor.y + y + Math.min(0, rect.h * scaleY),
+                  w: rect.w * Math.abs(scaleX),
+                  h: rect.h * Math.abs(scaleY),
+                },
+              };
+            })
+          : baselineChildren;
+        const placedOrder = !isFlow ? new Map(members.map((id, index) => [id, index])) : undefined;
+        const order = flowOrder ?? placedOrder;
+        const rects = order
+          ? [...measured].sort(
+              (a, b) =>
+                (order.get(a.id as NodeId) ?? Infinity) - (order.get(b.id as NodeId) ?? Infinity),
+            )
+          : measured;
+        const filtered = sourceId ? rects.filter((r) => r.id !== sourceId) : rects;
+        const css = isFlow ? el.ownerDocument.defaultView?.getComputedStyle(el) : undefined;
+        // Flex's main axis stays fixed even when its panes wrap.
+        const axis: 'x' | 'y' =
+          declaredAxis ?? (isFlow ? flowAxis(rects, css) : strategyId === 'strip' ? 'x' : 'y');
+        const reflected = scale[axis] < 0;
+        const mapped = [...filtered];
+        // Strip children keep their DOM order through a raise, while layout
+        // places them in the new order. Midpoint scanning needs that order.
+        if (
+          strategyId === 'strip' &&
+          !isFlow &&
+          !mapped.some(({ id }) => sticky?.get(id as NodeId)?.[axis] !== undefined)
+        ) {
+          mapped.sort((a, b) => (a.rect[axis] - b.rect[axis]) * (reflected ? -1 : 1));
+        }
+        const drawn = mapped.map((r) => r.id);
+        const visibleIndex = (seam: number): number => {
+          const index = visibleSeamOf(store, parentId, sourceId, drawn, seam);
+          if (index !== seam)
+            trace('dnd', `drop ${parentId}: seam ${seam} among drawn → ${index} among visible`);
+          return index;
+        };
+        const options = {
+          ...(stackOnDrop ? { stack: true } : {}),
+          ...(splitOnDrop ? { split: true } : {}),
+        };
+        const custom = dropIntent !== undefined && sourceId !== undefined;
+        let stickyAt = -1;
+        if (!custom && !isFlow && sticky?.size) {
+          for (const [index, { id, rect }] of mapped.entries()) {
+            if (
+              sticky.get(id as NodeId)?.[axis] !== undefined &&
+              point.x >= rect.x &&
+              point.x <= rect.x + rect.w &&
+              point.y >= rect.y &&
+              point.y <= rect.y + rect.h
+            )
+              stickyAt = index;
           }
-          const targetRects = stickyAt === -1 ? mapped : [mapped[stickyAt]!];
-          const intent = custom
-            ? dropIntent({ rects: mapped, point, axis, sourceId, visibleIndex })
-            : isFlow
-              ? flowDropIntent(css, mapped, rects, point, axis, options, reflected)
-              : resolveDirectedIntent(targetRects, point, axis, options, reflected);
-          if (intent?.kind === 'split' && scale[intent.axis] < 0) {
-            return { ...intent, edge: intent.edge === 'start' ? 'end' : 'start' };
-          }
-          if (intent?.kind !== 'insert' || custom) return intent;
-          const index = visibleIndex(intent.index + Math.max(0, stickyAt));
-          return index === intent.index ? intent : { ...intent, index };
-        },
-      };
-      return controller.registerDropTarget(parentId, el, target);
-    },
-    [controller, store, parentId, enabled, splitOnDrop, splits, hasPolicy, hasScroll, latest],
-  );
-  useDropRegistration(ref, register);
+        }
+        const targetRects = stickyAt === -1 ? mapped : [mapped[stickyAt]!];
+        const intent = custom
+          ? dropIntent({ rects: mapped, point, axis, sourceId, visibleIndex })
+          : isFlow
+            ? flowDropIntent(css, mapped, rects, point, axis, options, reflected)
+            : resolveDirectedIntent(targetRects, point, axis, options, reflected);
+        if (intent?.kind === 'split' && scale[intent.axis] < 0) {
+          return { ...intent, edge: intent.edge === 'start' ? 'end' : 'start' };
+        }
+        if (intent?.kind !== 'insert' || custom) return intent;
+        const index = visibleIndex(intent.index + Math.max(0, stickyAt));
+        return index === intent.index ? intent : { ...intent, index };
+      },
+    };
+  }, [controller, store, parentId, splitOnDrop, splits, hasPolicy, hasScroll, latest, liveRef]);
+  useDropRegistration(controller, parentId, enabled !== false, ref, target);
 }

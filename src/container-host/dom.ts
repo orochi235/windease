@@ -193,25 +193,41 @@ export function observePointer(s: HostState, dom: DomBindings, el: Element): () 
   previous?.();
   let pointer: { x: number; y: number } | null = null;
   const read = () => pointer !== null && setPointer(s, layoutContentPointIn(pointer, el));
+  const doc = el.ownerDocument;
+  const scroll = (event: Event) => {
+    const target = event.target as Node | null;
+    if (target?.contains?.(el)) read();
+  };
+  // React and other bindings may apply the transform after calling setView.
+  const Observer = doc?.defaultView?.MutationObserver ?? globalThis.MutationObserver;
+  const viewChange = Observer ? new Observer(read) : null;
   const move = (e: Event) => {
+    if (pointer === null) {
+      doc?.addEventListener('scroll', scroll, { capture: true, passive: true });
+      for (let node: Element | null = el; node; node = node.parentElement ?? null) {
+        viewChange?.observe(node, { attributes: true, attributeFilter: ['style', 'class'] });
+      }
+    }
     const ev = e as PointerEvent;
     pointer = { x: ev.clientX, y: ev.clientY };
     read();
   };
-  const leave = () => {
+  const stopWatching = () => {
     pointer = null;
+    doc?.removeEventListener('scroll', scroll, true);
+    viewChange?.disconnect();
+  };
+  const leave = () => {
+    stopWatching();
     setPointer(s, null);
   };
-  // React and other bindings may apply the transform after calling setView.
-  const Observer = el.ownerDocument?.defaultView?.MutationObserver ?? globalThis.MutationObserver;
-  const viewChange = Observer ? new Observer(read) : null;
-  viewChange?.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
+  // A detached element's own scroll events do not reach its owner document.
   el.addEventListener('scroll', read, { passive: true });
   el.addEventListener('pointermove', move);
   el.addEventListener('pointerleave', leave);
   el.addEventListener('pointercancel', leave);
   const off = () => {
-    viewChange?.disconnect();
+    stopWatching();
     el.removeEventListener('scroll', read);
     el.removeEventListener('pointermove', move);
     el.removeEventListener('pointerleave', leave);

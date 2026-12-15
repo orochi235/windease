@@ -14,6 +14,7 @@ import { trace } from '../../trace.js';
 import {
   assertUnlocked,
   configKey,
+  drainFocusNotifications,
   isDescendantOf,
   requireNode,
   runStoreCallback,
@@ -255,7 +256,7 @@ export function withFocusNotifications(c: StoreCore, update: () => void): void {
     update();
   } finally {
     try {
-      for (const notify of notifications) notify();
+      drainFocusNotifications(c, notifications);
     } finally {
       c.focusNotifications = null;
       scheduleNotify(c);

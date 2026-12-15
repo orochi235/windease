@@ -190,16 +190,43 @@ export function reportMovesSettled(c: StoreCore, parentId: NodeId, ids: NodeId[]
   }
 }
 
+type StoreEmissionTap = (name: keyof StoreEvents, payload: StoreEvents[keyof StoreEvents]) => void;
+const TAP_STORE_EMISSIONS = Symbol('tapStoreEmissions');
+
+/** @internal Record emissions without replacing the emitter method. */
+export function tapStoreEmissions(
+  events: TypedEmitter<StoreEvents>,
+  tap: StoreEmissionTap,
+): () => void {
+  if (!(events instanceof StoreEmitter)) throw new TypeError('Expected a Store event emitter');
+  return events[TAP_STORE_EMISSIONS](tap);
+}
+
 /** Track synchronous observer activity without changing the emitter's public interface. */
 export class StoreEmitter extends TypedEmitter<StoreEvents> {
   readonly #core: StoreCore;
+  #taps: Set<StoreEmissionTap> | undefined;
 
   constructor(core: StoreCore) {
     super();
     this.#core = core;
   }
 
+  [TAP_STORE_EMISSIONS](tap: StoreEmissionTap): () => void {
+    this.#taps ??= new Set();
+    const taps = this.#taps;
+    taps.add(tap);
+    return () => {
+      taps.delete(tap);
+      if (taps.size === 0 && this.#taps === taps) this.#taps = undefined;
+    };
+  }
+
   override emit<K extends keyof StoreEvents>(...args: EventEmission<StoreEvents, K>): void {
+    if (this.#taps) {
+      const [name, payload] = args;
+      for (const tap of this.#taps) tap(name, payload);
+    }
     runStoreCallback(this.#core, () => super.emit<K>(...args));
   }
 }

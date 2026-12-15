@@ -36,19 +36,17 @@ export const STACK_ARRIVAL = Symbol('stackArrival');
 
 /** Apply a prevalidated dock's metadata before the move announces arrival. */
 export const APPLY_DOCK_METADATA = Symbol('applyDockMetadata');
-/** Revalidate a strategy-owned arrival after release observers run. */
-export const CHECK_MOVE_DESTINATION = Symbol('checkMoveDestination');
 
 /** Expand a group into its outer slot before removing its record. */
 export const REPLACE_GROUP_SLOT = Symbol('replaceGroupSlot');
 export type GroupReplacementMoveOptions = MoveOptions & {
   [REPLACE_GROUP_SLOT]?: { groupId: NodeId; promote?: () => void };
+  [KEEP_REPLACED_SLOT_PARENT]?: ReadonlySet<NodeId>;
 };
 
 export type WrapperMoveOptions = MoveOptions & {
   [ADMIT_MOVE]?: () => boolean;
   [APPLY_DOCK_METADATA]?: ((id: NodeId) => void) | undefined;
-  [CHECK_MOVE_DESTINATION]?: () => void;
   [FILL_NEW_WRAPPER]?: NodeId;
   [KEEP_REPLACED_SLOT_PARENT]?: ReadonlySet<NodeId>;
   [STACK_ARRIVAL]?: boolean;
@@ -66,9 +64,12 @@ export interface UnregisterOptions extends MutateOptions {
 export const DESTROY_BEFORE_REHOME = Symbol('destroyBeforeRehome');
 /** Give a mounting system time to finish a parent binding's own teardown. */
 export const DEFER_PARENT_COALESCENCE = Symbol('deferParentCoalescence');
+/** Local child transfers that precede the removal of an enclosing binding. */
+export const REHOME_NESTED_BINDINGS = Symbol('rehomeNestedBindings');
 export type BindingRehomeOptions = UnregisterOptions & {
   [DESTROY_BEFORE_REHOME]?: readonly NodeId[];
   [DEFER_PARENT_COALESCENCE]?: (coalesce: () => void) => void;
+  [REHOME_NESTED_BINDINGS]?: ReadonlyMap<NodeId, { to: NodeId; owned: ReadonlySet<NodeId> }>;
 };
 
 /** How a turn is eased. `t` and the return are both 0…1. */

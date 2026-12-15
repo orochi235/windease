@@ -15,7 +15,7 @@ import { readDropConfig } from '../container-config.js';
 import type { AcceptPolicy } from '../dnd/DragEngine/index.js';
 import type { DropIntent } from '../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../dnd/edgeScroll.js';
-import { childRectsForContainer } from '../dnd/insertionIndex.js';
+import { childElementsForContainer } from '../dnd/insertionIndex.js';
 import {
   accessibleName,
   type ChildOrderCommit,
@@ -312,7 +312,7 @@ function DeclarativeContainer({
     : { ...CONTAINER_BASE, width: '100%', height: '100%', ...style };
   return (
     <div className={className} style={containerStyle} data-node-container={parentId}>
-      <LayoutScope value={DECLARATIVE_LAYOUT}>
+      <LayoutScope value={{ ...DECLARATIVE_LAYOUT, containerId: parentId }}>
         <ParentScope parentId={parentId}>{childrenProp}</ParentScope>
       </LayoutScope>
     </div>
@@ -335,12 +335,12 @@ function FlowSplitPreview({
     const measure = () => {
       const box = container.current;
       if (!box) return;
-      const child = childRectsForContainer(box).find(({ id }) => id === split.ontoId);
+      const child = childElementsForContainer(box).find(({ id }) => id === split.ontoId);
       if (!child) {
         setRect(null);
         return;
       }
-      const next = { ...contentRectMapper(box)(child.rect), z: depth };
+      const next = { ...contentRectMapper(box).mapElement(child.element), z: depth };
       setRect((old) =>
         old &&
         old.x === next.x &&
@@ -494,7 +494,7 @@ function StoreContainer({
     ...(dropCfg.cell === true || dropCfg.cell === 'displace'
       ? {
           cellAt: layout.cellAt,
-          requireCell: dropCfg.fit === 'refuse' && (dropCfg.cell === 'displace' ? 'all' : true),
+          requireCell: dropCfg.fit === 'refuse' && 'all',
         }
       : {}),
     ...(scrollRef ? { scrollRef } : {}),
@@ -570,6 +570,7 @@ function StoreContainer({
   // container's last layout pass", which only the presets used to publish.
   // A child rendered by chrome is inside a container too.
   const layoutInfo: LayoutInfo = {
+    containerId: parentId,
     placements: layout.placements,
     unplaced: layout.unplaced,
     viewport: layout.viewport,

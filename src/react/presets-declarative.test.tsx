@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
-import { Suspense, startTransition, useState } from 'react';
+import { memo, Suspense, startTransition, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
@@ -755,6 +755,58 @@ describe('declarative presets', () => {
     expect(Number(pane(first).style.zIndex)).toBeGreaterThan(Number(pane(second).style.zIndex));
   });
 
+  it.each(['overlap', 'planar'] as const)(
+    'paints equal-depth imperative panes in Store order (%s)',
+    async (mode) => {
+      const store = new Store();
+      const parent = asNodeId('placed');
+      const first = asNodeId('first');
+      const second = asNodeId('second');
+      const planar: typeof stripStrategy = {
+        ...stripStrategy,
+        layout: ({ items }) => ({
+          placements: new Map(items.map(({ id }) => [id, { x: 0, y: 0, z: 0, w: 100, h: 100 }])),
+          affordances: [],
+          unplaced: [],
+        }),
+      };
+      const { container } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider
+            strategies={{ strip: stripStrategy as never, planar: planar as never }}
+          >
+            <Zone
+              id={parent}
+              strategyId={mode === 'overlap' ? 'strip' : 'planar'}
+              viewport={{ w: 140, h: 100 }}
+              config={{ axis: 'x', overflowMode: 'overlap' }}
+              renderImperative={(node) => node.id}
+            />
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      await act(async () => {
+        for (const id of [first, second]) {
+          store.registerNode(
+            createNode({ id, parentId: parent, kind: 'panel', placement: { size: { w: 100 } } }),
+          );
+          store.showNode(id);
+        }
+      });
+      const box = (id: string) =>
+        container.querySelector<HTMLElement>(`[data-placement-box="${id}"]`)!;
+      const original = box(first);
+      expect(Number(box(second).style.zIndex)).toBeGreaterThan(Number(original.style.zIndex));
+      await act(async () => {
+        if (mode === 'overlap') store.setChildOrder(parent, [second, first]);
+        else store.raise(first);
+      });
+      expect(store.getContainerView(parent)?.childOrder).toEqual([second, first]);
+      expect(box(first)).toBe(original);
+      expect(Number(box(first).style.zIndex)).toBeGreaterThan(Number(box(second).style.zIndex));
+    },
+  );
+
   it('reconciles a mounted Zone kind with matching wrapper chrome', () => {
     const store = new Store();
     const id = asNodeId('root');
@@ -773,6 +825,83 @@ describe('declarative presets', () => {
     expect(getByTestId('root').classList.contains('windease-zone')).toBe(true);
     expect(changed).toHaveBeenCalledExactlyOnceWith({ id, from: 'group', to: 'zone' });
     unsubscribe();
+  });
+
+  it('switches Zone chrome when the Store changes the kind', async () => {
+    const store = new Store();
+    const id = asNodeId('root');
+    const { getByTestId, getByText } = render(
+      <Provider store={store}>
+        <Zone id={id} strategyId="grid" title="Editor group" data-testid="root" />
+      </Provider>,
+    );
+    expect(getByTestId('root').classList.contains('windease-zone')).toBe(true);
+    await act(async () => store.setKind(id, 'group'));
+    expect(getByTestId('root').classList.contains('windease-group')).toBe(true);
+    expect(getByText('Editor group').classList.contains('windease-group__title')).toBe(true);
+  });
+
+  it('restores a memoized explicitly parented Zone pin after pinning is re-enabled', async () => {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const child = asNodeId('child');
+    const MemoZone = memo(Zone);
+    render(
+      <Provider store={store}>
+        <Zone id={parent} strategyId="grid" />
+        <MemoZone id={child} parentId={parent} strategyId="grid" pinned />
+      </Provider>,
+    );
+    expect(store.getPinnedIndex(child)).toBe(0);
+    await act(async () => store.setAllowsPinning(parent, false));
+    expect(store.getPinnedIndex(child)).toBeNull();
+    await act(async () => store.setAllowsPinning(parent, true));
+    expect(store.getPinnedIndex(child)).toBe(0);
+  });
+
+  it('puts authored grid and flex item placement on the fitted Zone frame', () => {
+    const { getByTestId } = render(
+      <Provider store={new Store()}>
+        <Zone hints={{ render: 'flow' }} style={{ display: 'grid' }}>
+          <Zone
+            hints={{ render: 'flow' }}
+            viewport={{ w: 100, h: 100 }}
+            fit="contain"
+            style={{ gridColumn: '2 / span 2', alignSelf: 'start', marginInline: 5 }}
+            data-testid="fitted"
+          />
+        </Zone>
+      </Provider>,
+    );
+    const pane = getByTestId('fitted');
+    expect(pane.style.gridColumn).toBe('');
+    expect(pane.parentElement?.style).toMatchObject({
+      gridColumn: '2 / span 2',
+      alignSelf: 'start',
+      marginInline: '5px',
+    });
+  });
+
+  it('passes a nested flow Zone layout through the natural size measurement box', () => {
+    const { getByTestId } = render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Zone strategyId="strip" viewport={{ w: 200, h: 100 }}>
+            <Zone
+              hints={{ render: 'flow', sizing: { h: 'content' } }}
+              style={{ display: 'flex', gap: 8 }}
+              data-testid="measured-flow"
+            >
+              <Panel />
+              <Panel />
+            </Zone>
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const measurement =
+      getByTestId('measured-flow').querySelector<HTMLElement>('.windease-measure');
+    expect(measurement?.style).toMatchObject({ display: 'inherit', flexDirection: 'inherit' });
   });
 
   it('rejects going from flow to placed when the Zone has no strategy', () => {

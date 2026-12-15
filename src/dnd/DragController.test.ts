@@ -966,6 +966,31 @@ describe('DragController — window safety net', () => {
     vi.unstubAllGlobals();
   });
 
+  it('resamples a stationary pointer on scroll even when the current offer is unchanged', async () => {
+    const win = stubWindow();
+    const c = new DragController(buildStore());
+    let left = 0;
+    const element = makeFakeElement(0, 0, 100, 100);
+    element.getBoundingClientRect = () =>
+      makeFakeElement(left, 0, 100, 100).getBoundingClientRect();
+    c.registerDropTarget(asNodeId('z2'), element);
+    c.tryBegin(asNodeId('p'));
+    c.updateHoverByPoint(50, 50);
+    await vi.waitFor(() => expect(c.state()?.hover?.targetId).toBe('z2'));
+    const before = c.state();
+    left = 20;
+    win.dispatchEvent(new Event('scroll'));
+    await vi.waitFor(() => expect(c.state()).not.toBe(before));
+    expect(c.state()?.cursor).toEqual({ x: 50, y: 50 });
+    expect(c.state()?.hover).toEqual(before?.hover);
+    left = 70;
+    win.dispatchEvent(new Event('scroll'));
+    await vi.waitFor(() => expect(c.state()?.hover).toBeNull());
+    const remove = vi.spyOn(win, 'removeEventListener');
+    c.cancel();
+    expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function), true);
+  });
+
   it('cancels on a window pointercancel instead of dropping', async () => {
     const win = stubWindow();
     const { s, c } = await hoveringZ2(1);

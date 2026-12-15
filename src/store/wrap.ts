@@ -24,15 +24,13 @@ import {
   type StoreCore,
 } from './core.js';
 import { effectiveStackActive } from './fallback.js';
-import { registerVisibleWrapper } from './lifecycle.js';
+import { discardProvisionalWrapper, registerVisibleWrapper } from './lifecycle.js';
 import { assertMoveUnlocked } from './move/move-node.js';
 import { emitOrderChanges, stageChildOrder } from './move/order.js';
 import { reorderInParent } from './move/reorder.js';
 import { clampPins, showArrival } from './move/settle.js';
 import {
   APPLY_DOCK_METADATA,
-  type BindingRehomeOptions,
-  DEFER_PARENT_COALESCENCE,
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
   type MutateOptions,
@@ -209,7 +207,8 @@ export function stackNodes(
     [APPLY_DOCK_METADATA]: opts[APPLY_DOCK_METADATA],
     [STACK_ARRIVAL]: false,
   };
-  const { activeId: _activeId, ...config } = opts.config ?? {};
+  const { activeId, ...config } = opts.config ?? {};
+  const selected = activeId === sourceId || activeId === ontoId;
 
   store.transact(
     () =>
@@ -224,9 +223,16 @@ export function stackNodes(
         );
         assertFloatWrapPlacement(store, sourceId, false, opts);
         assertFloatWrapPlacement(store, ontoId, false, opts);
-        const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, false);
+        const floating = prepareFloatWrap(
+          store,
+          sourceId,
+          ontoId,
+          opts.id,
+          false,
+          opts[APPLY_DOCK_METADATA] !== undefined,
+        );
         const hints = replacementSizingHints(live.onto);
-        if (floating.recordKey) delete placement[floating.recordKey];
+        floating.applyWrapperRecord(placement);
         const activateWrapper = registerVisibleWrapper(
           c,
           createNode({
@@ -238,15 +244,20 @@ export function stackNodes(
             container: {
               strategyId: STACK_STRATEGY_ID,
               autoUnsplit: true,
-              config,
+              config: selected ? { ...config, activeId } : config,
             },
           }),
           operation,
         );
+        try {
+          floating.replaceSlot?.();
+        } catch (error) {
+          discardProvisionalWrapper(store, opts.id);
+          throw error;
+        }
         if (pinned === null) reorderInParent(c, opts.id, at, force, true);
         transferWrappedSelection(store, live.parent, ontoId, opts.id);
         const previousSelection = configKey(c.nodes.get(opts.id)?.container?.config, 'activeId');
-        floating.replaceSlot?.();
         const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, 'end', {
           ...fill,
           [APPLY_DOCK_METADATA]: (id) => {
@@ -255,7 +266,10 @@ export function stackNodes(
           },
         });
         floating.release();
-        if (configKey(c.nodes.get(opts.id)?.container?.config, 'activeId') === previousSelection) {
+        if (
+          !selected &&
+          configKey(c.nodes.get(opts.id)?.container?.config, 'activeId') === previousSelection
+        ) {
           showArrival(c, opts.id, sourceId, 'moved', true);
         }
         restoreWrappedSlot(c, parentId, opts.id, originalOrder, at, pinned, promoted);
@@ -388,9 +402,16 @@ export function splitInto(
         }
         assertFloatWrapPlacement(store, sourceId, true, opts);
         assertFloatWrapPlacement(store, ontoId, true, opts);
-        const floating = prepareFloatWrap(store, sourceId, ontoId, opts.id, true);
+        const floating = prepareFloatWrap(
+          store,
+          sourceId,
+          ontoId,
+          opts.id,
+          true,
+          sourceWrapper?.applyMetadata !== undefined,
+        );
         const hints = replacementSizingHints(live.onto, opts.strict);
-        if (floating.recordKey) delete placement[floating.recordKey];
+        floating.applyWrapperRecord(placement);
         const activateWrapper = registerVisibleWrapper(
           c,
           createNode({
@@ -409,8 +430,8 @@ export function splitInto(
         );
         // Both registrations must survive before moving a pane or replacing its slot.
         let activateSourceWrapper: (() => void) | undefined;
-        if (sourceWrapper) {
-          try {
+        try {
+          if (sourceWrapper) {
             activateSourceWrapper = registerVisibleWrapper(
               c,
               createNode({
@@ -432,20 +453,28 @@ export function splitInto(
               }),
               operation,
             );
-          } catch (error) {
-            const cleanup: BindingRehomeOptions = {
-              ...force,
-              [DEFER_PARENT_COALESCENCE]: () => {},
-            };
-            store.unregisterNode(opts.id, cleanup);
-            throw error;
           }
+          if (opts.strict) {
+            assertSplitIntoFits(
+              store,
+              sourceId,
+              ontoId,
+              opts.id,
+              opts.axis,
+              opts.edge,
+              opts.config,
+              opts.strict,
+            );
+          }
+          floating.replaceSlot?.();
+        } catch (error) {
+          discardProvisionalWrapper(store, opts.id);
+          throw error;
         }
         if (pinned === null) reorderInParent(c, opts.id, at, force, true);
         applyStrictFloor(store, sourceId, opts.strict);
         applyStrictFloor(store, ontoId, opts.strict);
         transferWrappedSelection(store, live.parent, ontoId, opts.id);
-        floating.replaceSlot?.();
         const promoted = moveIntoWrapper(c, sourceId, ontoId, opts.id, opts.edge, {
           ...fill,
           [APPLY_DOCK_METADATA]: floating.applyMetadata,

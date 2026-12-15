@@ -184,6 +184,28 @@
    "at": "2026-12-15T14:57:55.410Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.47045290000000006,
+   "minutes": 2.2251166666666666,
+   "at": "2026-12-15T16:36:54.196Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.3944331,
+   "minutes": 1.9945333333333333,
+   "at": "2026-12-15T16:38:54.208Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -1404,7 +1426,8 @@
     12,
     13,
     14,
-    16
+    16,
+    17
    ],
    "sources": {
     "codex": [
@@ -1416,7 +1439,8 @@
      12,
      13,
      14,
-     16
+     16,
+     17
     ]
    }
   },
@@ -1648,14 +1672,16 @@
     13,
     14,
     15,
-    16
+    16,
+    18
    ],
    "sources": {
     "codex": [
      13,
      14,
      15,
-     16
+     16,
+     18
     ]
    }
   },
@@ -1671,18 +1697,23 @@
    "firstOccasion": 14,
    "sightings": [
     14,
-    15
+    15,
+    17,
+    18
    ],
    "sources": {
     "codex": [
      14,
-     15
+     15,
+     17,
+     18
     ]
    },
    "fix": [
     "src/layout-node-adapter.ts",
     "src/dnd/DragEngine/accept/prospective.ts",
-    "src/split.ts"
+    "src/split.ts",
+    "src/focus/strategy-visibility.ts"
    ]
   },
   {
@@ -1747,13 +1778,60 @@
      15
     ]
    }
+  },
+  {
+   "id": "D61",
+   "claim": "Strict cell fit lets an index drop land on a cell that doesn't fit within the same grid",
+   "where": "src/container-config.ts:42 (DropConfig.fit)",
+   "severity": "medium",
+   "scenario": "In a two-column grid with `drop: { cell: true, fit: 'refuse' }`, drag an existing two-column pane over the last column. The grid declines the cell because the span does not fit. The React target rejects that point for a pane from another parent, but for a pane already in the grid it falls back to a normal insert intent, which can reorder the pane and clear its explicit cell. The option promises to require a valid cell and sufficient room for either source.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/shell/PresetShell.tsx",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "strict cell requirement applied only to cross-parent moves in vacant-cell mode",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "When an unsplit promotes a hidden survivor, its new parent can be left empty while drop admission still treats that parent as open",
+   "where": "src/drop-departure.ts:46 (projectDeparture)",
+   "severity": "medium",
+   "scenario": "A horizontal container contains a 200 px drawer A, whose only visible child is auto-unsplitting group B. B holds a 200 px draggable pane and one hidden sibling. With collapse(), moving the pane into the outer container lifts the hidden sibling into A, leaving A collapsed. The drop projection still sees visible B in A's child order and supplies no collapse extent. A strategy whose canAccept admits at most 300 px therefore rejects the 400 px projection even though the settled layout needs 200 px.",
+   "fix": [
+    "src/collapse.ts",
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "size": "function",
+   "cause": "promoted child is projected as a row item only, leaving nested visibility unchanged",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1380,
  "firstArea": "core_1",
- "reviewAt": "a4b608250deb9cb3bfb85a32c05b35b6305727fa",
+ "reviewAt": "62f218454f4f3daafb75707a28e60a237c77a63d",
  "fixMoves": [
   {
    "run": 6,
@@ -1782,6 +1860,13 @@
    "from": "d6ae7f8ee50b8ec56e675bb5c1638b1191c61a58",
    "to": "f9a2490e9708089feec384d9b3d8e748567c7648",
    "changed": true
+  },
+  {
+   "run": 208,
+   "after": 16,
+   "from": "a4b608250deb9cb3bfb85a32c05b35b6305727fa",
+   "to": "cd54b72134d9f7b83b03f6e16cfa8f1eecfa1e55",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1802,6 +1887,15 @@
    "from": "d6ae7f8ee50b8ec56e675bb5c1638b1191c61a58",
    "to": "d6ae7f8ee50b8ec56e675bb5c1638b1191c61a58",
    "changed": false
+  },
+  {
+   "id": "D54",
+   "run": null,
+   "verdict": "fixed",
+   "after": 16,
+   "from": "cd54b72134d9f7b83b03f6e16cfa8f1eecfa1e55",
+   "to": "3279d99fe4f9a655ee9e0b6d45a496d020765298",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1812,6 +1906,12 @@
    "kept": 1,
    "gained": 1,
    "lost": 1
+  },
+  {
+   "after": 16,
+   "from": "3279d99fe4f9a655ee9e0b6d45a496d020765298",
+   "to": "62f218454f4f3daafb75707a28e60a237c77a63d",
+   "kept": 0.992
   }
  ]
 }

@@ -633,6 +633,57 @@ describe('Store structural observers', () => {
     expect(store.focusedIdTruth).toBeNull();
   });
 
+  it('delivers queued focus transitions before a transaction begun by a focus listener', () => {
+    const store = new Store();
+    const first = panel(store, 'first');
+    const second = panel(store, 'second');
+    store.focusNode(first.id);
+    const events: string[] = [];
+    store.events.on('transaction.begin', () => events.push('begin'));
+    store.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (machine !== 'focus') return;
+      events.push(`${id}:${to}`);
+      if (id === second.id && to === 'focused') store.transact(() => store.focusNode(first.id));
+    });
+
+    second.focus?.send('focus');
+
+    expect(store.focusedIdTruth).toBe(first.id);
+    expect(events).toEqual([
+      'second:focused',
+      'first:blurred',
+      'begin',
+      'second:blurred',
+      'first:focused',
+    ]);
+  });
+
+  it('keeps focus on the selected stack tab when the old tab reopens during blur', () => {
+    const store = new Store();
+    const root = id('stack');
+    store.registerNode(
+      createNode({
+        id: root,
+        container: { strategyId: 'stack', config: { activeId: 'first', fallback: 'next' } },
+      }),
+    );
+    for (const name of ['first', 'second']) {
+      store.registerNode(createNode({ id: id(name), parentId: root, focus: true }));
+      store.showNode(id(name));
+    }
+    store.focusNode(id('first'));
+    store.events.on('node.transitioned', ({ id: changed, machine, to }) => {
+      if (changed === id('first') && machine === 'focus' && to === 'blurred')
+        store.showNode(changed);
+    });
+
+    store.hideNode(id('first'));
+
+    expect(store.getNodeTruth(id('first'))?.lifecycle.state).toBe('visible');
+    expect(store.getContainerView(root)?.config).toMatchObject({ activeId: 'second' });
+    expect(store.focusedIdTruth).toBe(id('second'));
+  });
+
   it('delivers raw focus before its reentrant blur', () => {
     const store = new Store();
     const first = panel(store, 'first');

@@ -179,7 +179,7 @@ function measure(
   wrapper: HTMLElement,
   els: ReadonlyMap<NodeId, HTMLElement>,
 ): ReadonlyMap<NodeId, MeasuredRoot> {
-  const mapRect = contentRectMapper(wrapper);
+  const { mapElement } = contentRectMapper(wrapper);
   const workspaceScale = elementScale(wrapper);
   const relativeScale = (pixelsPerCssPixel: number, workspacePixelsPerCssPixel: number): number => {
     const scale = Math.abs(pixelsPerCssPixel / workspacePixelsPerCssPixel);
@@ -194,7 +194,7 @@ function measure(
   const contentOf = (parent: HTMLElement) => {
     const cached = parents.get(parent);
     if (cached) return cached;
-    const frame = mapRect(parent.getBoundingClientRect());
+    const frame = mapElement(parent);
     const style = parent.ownerDocument.defaultView?.getComputedStyle(parent);
     const left = Number.parseFloat(style?.paddingLeft ?? '') || 0;
     const right = Number.parseFloat(style?.paddingRight ?? '') || 0;
@@ -241,10 +241,10 @@ function measure(
   const budget = contentOf(wrapper).content;
   const out = new Map<NodeId, MeasuredRoot>();
   for (const [id, el] of els) {
-    const r = el.getBoundingClientRect();
+    const bounds = mapElement(el);
     // A root out of view has no box; a seam must not be drawn against one.
-    if (r.width === 0 && r.height === 0) continue;
-    const rect = clipBox(mapRect(r), budget);
+    if (bounds.w === 0 && bounds.h === 0) continue;
+    const rect = clipBox(bounds, budget);
     // Compare the uncut border boxes at CSS precision. Rounded offsets make
     // the same unscaled pane report different scales during a subpixel drag.
     const scale = elementScale(el);
@@ -388,12 +388,14 @@ export function Workspace({
     getArrangementKey,
   );
 
+  const clips = useMemo(() => new Map([...rects].map(([id, { clip }]) => [id, clip])), [rects]);
   const buryThreshold = buryThresholdProp ?? joinThreshold;
   const input: WorkspaceInput = {
     store,
     roots,
     seams,
     rects,
+    clips,
     ...(zoom !== undefined ? { zoom } : {}),
     ...(seamSize !== undefined ? { seamSize } : {}),
     ...(buryThreshold !== undefined ? { buryThreshold } : {}),
@@ -407,7 +409,7 @@ export function Workspace({
   // biome-ignore lint/correctness/useExhaustiveDependencies: `input`'s fields are listed individually; `key` tracks the store fields the arrangement reads.
   const layout = useMemo(
     () => arrangeWorkspace(input),
-    [store, roots, seams, rects, zoom, seamSize, buryThreshold, key],
+    [store, roots, seams, rects, clips, zoom, seamSize, buryThreshold, key],
   );
   const visibleAffordances = useMemo(
     () =>

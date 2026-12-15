@@ -16,7 +16,11 @@ import {
 } from '../core.js';
 import { emitReordered, reportMovesSettled } from '../events.js';
 import { effectiveStackActive } from '../fallback.js';
-import { type GroupReplacementMoveOptions, REPLACE_GROUP_SLOT } from '../options.js';
+import {
+  type GroupReplacementMoveOptions,
+  KEEP_REPLACED_SLOT_PARENT,
+  REPLACE_GROUP_SLOT,
+} from '../options.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { assertMoveTarget } from './move-node.js';
 import { stageChildOrder } from './order.js';
@@ -241,7 +245,12 @@ export function moveNodes(
         fallback(c, p, active, sourceOrders.get(p) ?? [], 'moved', visibleDepartures.has(active));
       }
     }
-    settle(c, { removedFrom: from, addedTo: [toParentId], moved: crossing });
+    settle(c, {
+      removedFrom: from,
+      addedTo: [toParentId],
+      moved: crossing,
+      keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
+    });
     if (!promote && keepsSelection()) crossing.some((id) => showArrival(c, toParentId, id));
   };
   c.store.transact(() => {

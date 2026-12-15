@@ -19,7 +19,9 @@ export interface ChildOrderChange {
 /**
  * Receives the order a drop *would* have produced, for a parent whose order the
  * host owns. Registering one makes that parent controlled: the drop no longer
- * writes to the store, and the host commits by re-rendering.
+ * writes to the store, and the host commits by re-rendering. A source group
+ * that dissolves receives an empty order. When its survivor replaces the
+ * group in the destination, the destination order owns that survivor.
  */
 export type ChildOrderCommit = (nextChildIds: NodeId[], change: ChildOrderChange) => void;
 
@@ -90,13 +92,19 @@ export function commitControlled(
     ...(membership?.placement.cell !== undefined ? { clearsCell: true } : {}),
   };
   const pinnedIndexOf = (id: NodeId) => store.getPinnedIndex(id);
+  const departure =
+    fromParentId === toParentId ? undefined : projectDeparture(store, movedId, toParentId);
+  const replacement = departure?.replacement;
+  const dissolves = replacement?.group.id === fromParentId || departure?.removed.has(fromParentId);
   const sourceOrder = fromCommit
-    ? preservePinsAfterRemoval(
-        (store.getNodeTruth(fromParentId)?.container?.childOrder ?? []).filter(
-          (id) => id !== movedId,
-        ),
-        pinnedIndexOf,
-      )
+    ? dissolves
+      ? []
+      : preservePinsAfterRemoval(
+          (store.getNodeTruth(fromParentId)?.container?.childOrder ?? []).filter(
+            (id) => id !== movedId,
+          ),
+          pinnedIndexOf,
+        )
     : undefined;
 
   let destinationOrder: NodeId[] | undefined;
@@ -109,9 +117,6 @@ export function commitControlled(
     // Same helper the store uses, so a controlled parent and an uncontrolled
     // one resolve a pinned prefix identically.
     const ordered = placeRespectingPins(spliced, movedId, at, pinnedIndexOf);
-    const departure =
-      fromParentId === toParentId ? undefined : projectDeparture(store, movedId, toParentId);
-    const replacement = departure?.replacement;
     const settled = departure
       ? settleInsertOrder(ordered, movedId, departure.removed, (id) =>
           id === movedId && store.getNodeTruth(toParentId)?.container?.allowsPinning === false

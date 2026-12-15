@@ -85,6 +85,12 @@ section below.
 - Locked grips leave touch scrolling available. Pending reorder presses check
   that their grip is still eligible, and canceled drags suppress their release
   click even after a pause or while another mouse button is held.
+- Workspace seams remain usable at a zero-size floor. Reveal handles use a
+  visible anchor and ignore locks on neighbors that no longer share the edge.
+- SVG drop coordinates follow their viewport transform. Rotated flow previews
+  and workspace measurements use the pane’s original box, and initial viewport
+  fitting preserves fractional dimensions.
+- The frozen `IDENTITY_VIEW` constant is typed as read-only.
 - Workspace resize handles respect clipping ancestors and cancel held gestures
   when the seam changes its sizing target or axis. Keyboard focus keeps a Tab
   entry when the selected pane's wrapper disappears and leaves shadow-hosted
@@ -96,6 +102,16 @@ section below.
   can claim touch drags, and the last resize sample paints without a transition.
 - Unmounted presets cascade when their rehome destination is destroyed, and
   waiting children mount after their parent is promoted through the Store.
+- Nested presets rehome surviving panes during ancestor teardown. An explicit
+  child can keep its component when its old parent unmounts, and child removal
+  and automatic unsplitting share one undo step.
+- Layout hooks accept viewport and pointer elements from callback refs after
+  mount. Zoomed scroll frames include CSS margins, and drop previews follow
+  the pointer when an ancestor scrolls during a drag.
+- Drop targets follow replacement elements and preserve registration priority
+  as callbacks change. Imperative iframe drags render their overlay in the
+  correct document, and nested stacks keep the selected tab during an outer
+  preview.
 
 - Strip seam drags stop when the next panes cannot give up width, snap to
   the nearest stepped position in overlap rows, and preserve content-sized
@@ -133,6 +149,10 @@ section below.
   for cell targeting, and clear drag previews on teardown. Content sizing
   tracks changes to pane chrome.
 
+- Desktop order and focus raises honor live placement owners. Affordances
+  that change placement and state keep both writes together. Stationary
+  pointers follow ancestor scroll and zoom, and cross-host previews follow
+  changes to the source pane’s measurements.
 - Container hosts reproject a stationary pointer after a view change, publish
   immutable scroll offsets, and expose grid cell displacement priority.
 - Grid previews account for departing groups and refresh when displacement
@@ -273,6 +293,14 @@ section below.
 - Packing test helpers isolate inputs, catch skipped or reordered items, and
   compare snapshots of results. Direct resize fixtures validate every patch
   before applying any of them.
+- Floating arrivals preserve edits made during transit. A destination strategy
+  change leaves the pane with its existing size and without stale float keys.
+  Floating wrappers retain the replacement slot and explicit tear size.
+- Collapse policies read the projected child order. Drops preserve controlled
+  ancestors, and strict grid drops require a fitting cell for existing panes.
+- Wraps preserve explicitly selected tabs and discard invalid provisional
+  groups before moving panes. Focus events stay ordered across reentrant
+  transactions, and a rehome can finish if its destination is destroyed.
 - Split docks size a new tab wrapper from the pane's restored docked hints.
 - Floating and docking recheck current container state and use measured items
   when seeding placement. Docking carries a newer explicit resize with the pane.
@@ -321,6 +349,15 @@ section below.
   both writing-mode axes, and declared grandchildren wait for locked panel promotion.
 - Container previews honor pinned slots, update when a source hides or its
   group changes, and carry incoming content sizes and collapse extents.
+- Stack and split drops recheck acceptance and destination identity before
+  wrapping. A structural dock releases the source float once. Split wrappers
+  use the current destination settings, and controlled drops report settled
+  positions and send promoted panes to only one owner.
+- Drop hit testing skips hidden subtrees and nodes that lost their container.
+  A replacement target resolver keeps its own hover. Refusal traces are
+  deduplicated per drag.
+- Midpoint insertion requires bounds for the chosen axis. Full rectangles
+  still support a variable axis.
 - Container hosts refresh activity-filtered layouts, clear pointers on
   teardown, and leave pointer measurement to the DOM binding.
 - Seam changes discard proposals when their strategy is replaced during
@@ -354,6 +391,13 @@ section below.
   container stay concealed.
 - A pane zoomed before placement control was enabled can restore when the host
   accepts the proposed placement bag.
+- Placed presets paint equal-depth panes in Store order and keep split shades
+  beside the panes they cover. Fitted Zones retain their grid and flex item
+  placement, and drop targeting reads the frame's paint depth.
+- Measured flow Zones retain their flex or grid layout. Store-owned flow panes
+  can be reordered with the keyboard, and flow-only Zones can declare a drop
+  axis. Presets rerun custom sorts after a Store swap and restore declared
+  pins when pinning becomes available again. Zone chrome follows its live kind.
 - Duplicate root renderers keep their child focus geometry with the active root.
 - The duel board keeps a card name and set's printed identity consistent across
   copies.

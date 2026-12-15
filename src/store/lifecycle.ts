@@ -31,7 +31,10 @@ import {
   type BindingRehomeOptions,
   DEFER_PARENT_COALESCENCE,
   DESTROY_BEFORE_REHOME,
+  type GroupReplacementMoveOptions,
+  KEEP_REPLACED_SLOT_PARENT,
   type MutateOptions,
+  REHOME_NESTED_BINDINGS,
 } from './options.js';
 
 export function registerNode(c: StoreCore, node: Node, activate = true): void {
@@ -184,6 +187,30 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
   c.store.transact(() => {
     assertDestroyAllowed();
     if (rehome !== undefined) assertRehome(c, id, rehome, kids, opts);
+    const nested = opts?.[REHOME_NESTED_BINDINGS];
+    if (nested?.size) {
+      const moveOptions: GroupReplacementMoveOptions = {
+        ...opts,
+        [KEEP_REPLACED_SLOT_PARENT]: new Set(nested.keys()),
+      };
+      // Descendants are supplied innermost first, before the outer cascade
+      // destroys their bindings. The source groups still belong to that cascade.
+      for (const [source, { to, owned }] of nested) {
+        const from = c.nodes.get(source)?.container;
+        const destination = c.nodes.get(to);
+        if (
+          !from ||
+          !isDescendantOf(c, source, id) ||
+          !destination?.container ||
+          destination.lifecycle.state === 'destroyed' ||
+          to === id ||
+          isDescendantOf(c, to, id)
+        )
+          continue;
+        const children = from.childOrder.filter((child) => !owned.has(child));
+        if (children.length > 0) c.store.moveNodes(children, to, undefined, moveOptions);
+      }
+    }
     // Remove bindings that are unmounting before the remaining panes move.
     // A separate public unregister here could auto-unsplit their parent,
     // lifting a survivor into the wrong container before the rehome.
@@ -192,8 +219,13 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
       if (doomed && isDescendantOf(c, child, id)) unregisterNodeInner(c, child, doomed);
     }
     if (rehome !== undefined && kids.length > 0) {
-      trace('store', `rehome: ${kids.length} children of ${id} → ${rehome}`);
-      c.store.moveNodes(kids, rehome, undefined, opts);
+      const destination = c.nodes.get(rehome);
+      if (destination?.container && destination.lifecycle.state !== 'destroyed') {
+        trace('store', `rehome: ${kids.length} children of ${id} → ${rehome}`);
+        c.store.moveNodes(kids, rehome, undefined, opts);
+      } else {
+        trace('store', `rehome: ${rehome} is no longer available during removal of ${id}`);
+      }
     }
     // Rehoming can empty an `autoPrune` node, which settle has then already removed.
     const live = c.nodes.get(id);
@@ -205,6 +237,13 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
       else coalesceParent(c, wasIn);
     }
   }, 'unregisterNode');
+}
+
+export function discardProvisionalWrapper(store: StoreCore['store'], id: NodeId): void {
+  if (store.getNodeTruth(id)) {
+    const cleanup: BindingRehomeOptions = { force: true, [DEFER_PARENT_COALESCENCE]: () => {} };
+    store.unregisterNode(id, cleanup);
+  }
 }
 
 /** Register a replacement before moving its panes, and remove a rejected provisional wrapper. */

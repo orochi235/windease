@@ -161,7 +161,10 @@ describe('ContainerHost', () => {
     h.setViewport({ w: 200, h: 400 });
     const order: string[] = [];
     s.events.on('transaction.begin', () => order.push('begin'));
-    s.events.on('node.placementChanged', () => order.push('placement'));
+    s.events.on('node.placementChanged', () => {
+      order.push('placement');
+      s.setLock(Z, { arrange: true });
+    });
     s.events.on('container.stateChanged', () => order.push('state'));
     s.events.on('transaction.end', () => order.push('end'));
 

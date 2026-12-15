@@ -5,6 +5,7 @@ import {
   createNode,
   type DragController,
   type DropIntent,
+  gridStrategy,
   type LayoutStrategy,
   type Rect,
   Store,
@@ -67,7 +68,9 @@ function tree({
 }: TreeProps) {
   return (
     <Provider store={store}>
-      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+      <StrategyRegistryProvider
+        strategies={{ strip: stripStrategy as never, grid: gridStrategy as never }}
+      >
         <DragProvider>
           <CaptureController into={capture} />
           <Container
@@ -178,54 +181,69 @@ async function hover(
 }
 
 describe('<Container> drop intent', () => {
-  it('updates the strategy preview cursor after zooming under a stationary drag', async () => {
-    const store = makeStore();
-    let controller!: DragController;
-    const cursor = vi.fn();
-    const strategy: LayoutStrategy = {
-      name: 'cursor preview',
-      layout(input) {
-        if (input.preview) cursor(input.preview.cursor);
-        return stripStrategy.layout({ ...input, state: undefined });
-      },
-    };
-    const strategies = { strip: strategy };
-    const renderView = (view: View) => (
-      <Provider store={store}>
-        <StrategyRegistryProvider strategies={strategies}>
-          <DragProvider>
-            <CaptureController into={(value) => (controller = value)} />
-            <Container
-              parentId={Z}
-              chrome={() => null}
-              viewport={{ w: 200, h: 100 }}
-              view={view}
-              dropIntent={() => ({ kind: 'insert', index: 1 })}
-            />
-          </DragProvider>
-        </StrategyRegistryProvider>
-      </Provider>
-    );
-    const { container, rerender } = render(renderView({ x: 0, y: 0, scale: 1 }));
-    stubRects(container);
-    const box = container.querySelector<HTMLElement>('[data-node-container]')!;
-    Object.defineProperties(box, { offsetWidth: { value: 200 }, offsetHeight: { value: 100 } });
-    box.getBoundingClientRect = () => {
-      // The box changes only when React commits the new transform.
-      const scaled = box.style.transform.includes('scale(2)');
-      return scaled ? new DOMRect(20, 10, 400, 200) : new DOMRect(0, 0, 200, 100);
-    };
-    await act(async () => {
-      expect(controller.tryBegin(asNodeId('a'))).toBe(true);
-      controller.updateHoverByPoint(120, 40);
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    });
-    expect(cursor).toHaveBeenLastCalledWith({ x: 120, y: 40 });
+  it.each(['zooming', 'scrolling'] as const)(
+    'updates the strategy preview cursor after %s under a stationary drag',
+    async (change) => {
+      const store = makeStore();
+      let controller!: DragController;
+      const cursor = vi.fn();
+      const strategy: LayoutStrategy = {
+        name: 'cursor preview',
+        layout(input) {
+          if (input.preview) cursor(input.preview.cursor);
+          return stripStrategy.layout({ ...input, state: undefined });
+        },
+      };
+      const strategies = { strip: strategy };
+      const renderView = (view: View) => (
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={strategies}>
+            <DragProvider>
+              <CaptureController into={(value) => (controller = value)} />
+              <div data-testid="ancestor">
+                <Container
+                  parentId={Z}
+                  chrome={() => null}
+                  viewport={{ w: 200, h: 100 }}
+                  view={view}
+                  dropIntent={() => ({ kind: 'insert', index: 1 })}
+                />
+              </div>
+            </DragProvider>
+          </StrategyRegistryProvider>
+        </Provider>
+      );
+      const { container, rerender, getByTestId } = render(renderView({ x: 0, y: 0, scale: 1 }));
+      stubRects(container);
+      const box = container.querySelector<HTMLElement>('[data-node-container]')!;
+      Object.defineProperties(box, { offsetWidth: { value: 200 }, offsetHeight: { value: 100 } });
+      let scrollTop = 0;
+      box.getBoundingClientRect = () => {
+        // The box changes only when React commits the new transform.
+        const scaled = box.style.transform.includes('scale(2)');
+        return scaled ? new DOMRect(20, 10, 400, 200) : new DOMRect(0, -scrollTop, 200, 100);
+      };
+      await act(async () => {
+        expect(controller.tryBegin(asNodeId('a'))).toBe(true);
+        controller.updateHoverByPoint(120, 40);
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      });
+      expect(cursor).toHaveBeenLastCalledWith({ x: 120, y: 40 });
 
-    rerender(renderView({ x: 20, y: 10, scale: 2 }));
-    expect(cursor).toHaveBeenLastCalledWith({ x: 50, y: 15 });
-    expect(controller.state()?.cursor).toEqual({ x: 120, y: 40 });
-  });
+      if (change === 'zooming') {
+        rerender(renderView({ x: 20, y: 10, scale: 2 }));
+        expect(cursor).toHaveBeenLastCalledWith({ x: 50, y: 15 });
+      } else {
+        scrollTop = 30;
+        await act(async () => {
+          getByTestId('ancestor').dispatchEvent(new Event('scroll'));
+          await new Promise((resolve) => setTimeout(resolve, 25));
+        });
+        expect(cursor).toHaveBeenLastCalledWith({ x: 120, y: 70 });
+      }
+      expect(controller.state()?.cursor).toEqual({ x: 120, y: 40 });
+    },
+  );
 
   it('removes a hidden root’s children and unregisters its drop target', async () => {
     const store = makeStore();
@@ -747,4 +765,32 @@ describe('<Container splitPreview>', () => {
     expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: 'b' });
     expect(preview(container)).toBeNull();
   });
+});
+
+it('refuses a non-fitting strict cell drop on an existing grid child', async () => {
+  const store = makeStore();
+  const source = asNodeId('a');
+  const cell = { col: 0, row: 0 };
+  store.unregisterNode(asNodeId('b'));
+  store.setStrategy(Z, 'grid');
+  store.updateContainerConfig(Z, { cols: 2, rows: 1, drop: { cell: true, fit: 'refuse' } });
+  store.patchPlacement(source, { cell, span: { cols: 2, rows: 1 } });
+  let controller!: DragController;
+  const rendered = render(
+    tree({
+      store,
+      capture: (c) => {
+        controller = c;
+      },
+    }),
+  );
+  stubRects(rendered.container, { a: { x: 0, y: 0, z: 0, w: 200, h: 100 } });
+
+  act(() => {
+    controller.tryBegin(source);
+    controller.updateHoverByPoint(175, 50);
+  });
+  await waitFor(() => expect(controller.state()?.hover).toMatchObject({ accepted: false }));
+  act(() => controller.drop());
+  expect(store.getPlacement(source).cell).toEqual(cell);
 });

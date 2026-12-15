@@ -57,7 +57,10 @@ export function commitDrop(
         const assertDestination = stackDestinationGuard(store, draggingId, ontoId, parent);
         assertDestination();
         store.transact(() => {
-          if (!admit()) return;
+          if (!admit()) {
+            trace('dnd', 'drop refused at commit');
+            return;
+          }
           assertDestination();
           const currentFrom = dockingFromFor(world, draggingId, parent);
           if (!currentFrom) return;
@@ -77,7 +80,6 @@ export function commitDrop(
     const { ontoId, edge, axis } = hover.intent;
     const parent = store.getNodeTruth(ontoId as NodeId)?.membership?.parentId;
     if (parent === undefined) return;
-    const from = splitDockingFrom(world, draggingId, parent);
     dropSplit(store, {
       draggingId,
       targetId: parent,
@@ -87,8 +89,8 @@ export function commitDrop(
       id: makers.makeSplitId(),
       wrapId: () => makers.makeStackId(),
       splitConfig: makers.splitConfig,
+      from: () => splitDockingFrom(world, draggingId, parent),
       admit,
-      ...(from ? { from } : {}),
     });
     return;
   }

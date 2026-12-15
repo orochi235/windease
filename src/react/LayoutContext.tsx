@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext } from 'react';
+import { type CSSProperties, createContext, type ReactNode, useContext } from 'react';
 import type { NodeId, PlacementCommit, Rect, Size, StickyInset } from '../index.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 
@@ -7,6 +7,8 @@ export type { Rect };
 /** What a container publishes to its children: their placements, which of
  *  them went unplaced, and the settle duration for moves between them. */
 export interface LayoutInfo {
+  /** The container whose strategy produced this layout. */
+  containerId?: NodeId;
   placements: ReadonlyMap<NodeId, Rect>;
   /** Per-placement values the strategy attached and the core never read; see
    *  `LayoutResult.channels`. Absent unless the strategy emitted some. */
@@ -44,6 +46,10 @@ export interface LayoutInfo {
   flowOrder?: ReadonlyMap<NodeId, number>;
   /** Paint depth for flow panes, from each pane's `placement.rank`. */
   flowDepth?: ReadonlyMap<NodeId, number>;
+  /** CSS paint depth when placed panes share a strategy depth. */
+  placedDepth?: ReadonlyMap<NodeId, number>;
+  /** A prospective split shade that paints beside one of this host's panes. */
+  splitShade?: { id: NodeId; style: CSSProperties };
   /** Keep pane wrappers mounted as this preset changes layout mode. */
   preserveChildBoxes?: boolean;
 }

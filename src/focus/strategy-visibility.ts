@@ -1,5 +1,6 @@
 import { type CollapseDrag, resolveCollapse, resolveLiveCollapse } from '../collapse.js';
 import { gridStrategy } from '../layout/grid/index.js';
+import { wrappedStrategy } from '../layout/inner-config.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { nodeToLayoutItem } from '../layout-node-adapter.js';
@@ -7,6 +8,7 @@ import type { HiddenItem, LayoutStrategy, Size, StrategyRegistry } from '../layo
 import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
 import { isRecord } from '../same-config.js';
+import { effectiveStackActive, stackFallback } from '../store/fallback.js';
 import type { Store } from '../store/index.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
 import { containerStateFor } from '../tear.js';
@@ -70,7 +72,15 @@ export function usesStackStrategy(store: Store, node: Node): boolean {
   if (!container) return false;
   const { strategyId, config } = container;
   const strategy = focusHost(store, node.id)?.registry.get(strategyId);
-  if (strategy) return strategy.name === stackStrategy.name;
+  if (strategy) {
+    let inner: object = strategy;
+    let wrapper = wrappedStrategy(inner);
+    while (wrapper?.options === 'shared') {
+      inner = wrapper.inner;
+      wrapper = wrappedStrategy(inner);
+    }
+    return 'name' in inner && inner.name === stackStrategy.name;
+  }
   if (strategyId === STACK_STRATEGY_ID) return true;
   if (nonStackStrategies.has(strategyId) || !isRecord(config)) return false;
   // A headless host can pass an aliased strategy directly to layout. With
@@ -157,7 +167,25 @@ export function shownChildren(
     if (held) item.collapse = held;
     return [item];
   });
-  const options = isRecord(container.config) ? container.config : {};
+  let options = isRecord(container.config) ? container.config : {};
+  if (
+    projection.removeSlot &&
+    departing !== undefined &&
+    order.includes(departing) &&
+    read(departing)?.lifecycle.state === 'visible' &&
+    usesStackStrategy(store, parent)
+  ) {
+    const visible = new Set(
+      order.filter((id) => id !== departing && read(id)?.lifecycle.state === 'visible'),
+    );
+    const active = effectiveStackActive(
+      options,
+      order,
+      (id) => id === departing || visible.has(id),
+    );
+    const selection = stackFallback(options, departing, order, visible, active);
+    if (selection) options = { ...options, activeId: selection.activeId };
+  }
   try {
     const state = published
       ? container.state === undefined

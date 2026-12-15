@@ -15,6 +15,21 @@ export interface RectXBounds {
  * `right` for `axis: 'x'`.
  */
 export function insertionIndexByMidpoint(
+  rects: readonly RectYBounds[],
+  cursorMain: number,
+  axis: 'y',
+): number;
+export function insertionIndexByMidpoint(
+  rects: readonly RectXBounds[],
+  cursorMain: number,
+  axis: 'x',
+): number;
+export function insertionIndexByMidpoint(
+  rects: readonly (RectXBounds & RectYBounds)[],
+  cursorMain: number,
+  axis: 'x' | 'y',
+): number;
+export function insertionIndexByMidpoint(
   rects: ReadonlyArray<RectYBounds | RectXBounds>,
   cursorMain: number,
   axis: 'x' | 'y',

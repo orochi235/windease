@@ -41,6 +41,50 @@ function ControllerHandle({
 }
 
 describe('DragProvider overlay', () => {
+  it('renders an imperative iframe drag in the controller’s document', () => {
+    const store = new Store();
+    const parent = asNodeId('parent');
+    const source = asNodeId('source');
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(
+      createNode({ id: source, parentId: parent, meta: { title: 'Iframe pane' } }),
+    );
+    store.showNode(source);
+    let controller!: ReturnType<typeof useDragController>;
+    render(
+      <Provider store={store}>
+        <DragProvider>
+          <ControllerHandle
+            onReady={(value) => {
+              controller = value;
+            }}
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const win = iframe.contentWindow!;
+      act(() => {
+        expect(controller.tryBegin(source, { targetWindow: win, cursor: { x: 40, y: 70 } })).toBe(
+          true,
+        );
+      });
+      expect(document.querySelector('[data-testid="windease-drag-overlay"]')).toBeNull();
+      expect(
+        win.document.querySelector('[data-testid="windease-drag-overlay"]')?.textContent,
+      ).toContain('Iframe pane');
+      expect(win.document.head.textContent).toContain('cursor: grabbing');
+      act(() => controller.cancel());
+      expect(controller.dragDocument).toBeUndefined();
+      expect(win.document.querySelector('[data-testid="windease-drag-overlay"]')).toBeNull();
+      expect(win.document.head.textContent).not.toContain('cursor: grabbing');
+    } finally {
+      iframe.remove();
+    }
+  });
+
   it('renders the default overlay during drag with the node title', async () => {
     const store = new Store();
     store.registerNode(
@@ -121,6 +165,7 @@ describe('DragProvider overlay', () => {
         focus: true,
         id: asNodeId('tgt'),
         parentId: asNodeId('z'),
+        container: { strategyId: 'strip', config: {} },
       }),
     );
     let controller: ReturnType<typeof useDragController> | null = null;

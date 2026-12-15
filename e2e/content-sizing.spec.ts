@@ -4,6 +4,19 @@ import { boxOf, openStory, settledBox } from './fixtures.js';
 const STORY = 'content-sizing--content-sized-dock';
 
 test.describe('content-driven sizing', () => {
+  test('keeps panes in a row inside a content-sized flow Zone', async ({ page }) => {
+    await openStory(page, 'content-sizing--content-sized-flow-zone');
+    const zone = page.locator('[data-node="flow-palette"]');
+    const first = zone.locator('[data-node="swatch-a"]');
+    const second = zone.locator('[data-node="swatch-b"]');
+    await expect(zone.locator('.windease-measure')).toHaveCSS('display', 'flex');
+    await expect.poll(async () => (await boxOf(zone)).h).toBe(32);
+    const a = await settledBox(first);
+    const b = await settledBox(second);
+    expect(Math.round(b.x - a.x)).toBe(88);
+    expect(Math.round(b.y - a.y)).toBe(0);
+  });
+
   test('measures a grid-styled panel at its natural height', async ({ page }) => {
     await openStory(page, 'content-sizing--grid-styled-panel');
     const panel = page.locator('[data-node="grid-palette"]');

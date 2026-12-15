@@ -5,7 +5,14 @@ import { acceptsConfigAdmits } from '../../acceptsConfig.js';
 import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
 import { tearInputAt } from '../commit/tear.js';
-import { dockingFromFor, isWithin, splitDockingFrom, tearStrategyFor, wraps } from '../tree.js';
+import {
+  dockingFromFor,
+  dropBranchVisible,
+  isWithin,
+  splitDockingFrom,
+  tearStrategyFor,
+  wraps,
+} from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { checkIntent } from './intent.js';
 import { type PlacementProjection, prospectiveItems } from './prospective.js';
@@ -47,40 +54,45 @@ export function checkAccept(
     orderControls.size > 0 &&
     controlsDeparture(store, draggingId, targetId, (id) => orderControls.has(id))
   ) {
-    traceReject(targetId, 'departure rewrites a controlled ancestor');
+    traceReject(world.rejectTraces, targetId, 'departure rewrites a controlled ancestor');
     return false;
   }
   if (tear && store.isLocked(targetId, 'arrange')) {
-    traceReject(targetId, `tear into lock.arrange`);
+    traceReject(world.rejectTraces, targetId, `tear into lock.arrange`);
     return false;
   }
   if (tear && orderControls.has(targetId)) {
-    traceReject(targetId, `tear into a controlled parent`);
+    traceReject(world.rejectTraces, targetId, `tear into a controlled parent`);
     return false;
   }
   const target = store.getNodeTruth(targetId);
   const container = target?.container;
   if (!container || targetId === draggingId || isWithin(world, targetId, draggingId)) {
-    traceReject(targetId, `missing container or cyclic drop`);
+    traceReject(world.rejectTraces, targetId, `missing container or cyclic drop`);
     return false;
   }
-  if (target.lifecycle.state === 'hidden' || target.lifecycle.state === 'destroyed') {
-    traceReject(targetId, 'destination is hidden or destroyed');
+  if (!dropBranchVisible(store, targetId)) {
+    traceReject(world.rejectTraces, targetId, 'destination is hidden or destroyed');
     return false;
   }
 
   if (store.isLocked(targetId, 'accept')) {
-    traceReject(targetId, `lock.accept`);
+    traceReject(world.rejectTraces, targetId, `lock.accept`);
     return false;
   }
   if (tear && (container.config as { accepts?: unknown } | undefined)?.accepts === false) {
-    traceReject(targetId, 'accepts: false');
+    traceReject(world.rejectTraces, targetId, 'accepts: false');
     return false;
   }
   const hoveredContainer =
     hoveredId === targetId ? undefined : store.getNodeTruth(hoveredId)?.container;
-  if (hoveredId !== targetId && (!hoveredContainer || store.isLocked(hoveredId, 'accept'))) {
-    traceReject(hoveredId, 'hovered container missing or locked');
+  if (
+    hoveredId !== targetId &&
+    (!hoveredContainer ||
+      !dropBranchVisible(store, hoveredId) ||
+      store.isLocked(hoveredId, 'accept'))
+  ) {
+    traceReject(world.rejectTraces, hoveredId, 'hovered container missing or locked');
     return false;
   }
 
@@ -100,11 +112,11 @@ export function checkAccept(
           : dockingFromFor(world, draggingId, targetId, newStack);
       if (from) {
         if (orderControls.has(parentId)) {
-          traceReject(targetId, `dock from a controlled parent`);
+          traceReject(world.rejectTraces, targetId, `dock from a controlled parent`);
           return false;
         }
         if (orderControls.has(targetId)) {
-          traceReject(targetId, `dock into a controlled parent`);
+          traceReject(world.rejectTraces, targetId, `dock into a controlled parent`);
           return false;
         }
         const { patch, record } = dockPlacementFor(store, draggingId, from);
@@ -114,7 +126,7 @@ export function checkAccept(
     }
     if (projection) store.assertPlacementPatch(draggingId, projection.patch);
   } catch (error) {
-    traceReject(targetId, `${error}`);
+    traceReject(world.rejectTraces, targetId, `${error}`);
     return false;
   }
 
@@ -126,6 +138,7 @@ export function checkAccept(
           (items ??= prospectiveItems(world, hoveredId, draggingId, drop, projection, targetId));
         if (
           !acceptsConfigAdmits({
+            traced: world.rejectTraces,
             store,
             targetId: hoveredId,
             draggingId,
@@ -180,7 +193,8 @@ export function checkReparentPolicy(
 }
 
 function checkTargetPolicy(
-  world: Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf'>,
+  world: Pick<DropWorld, 'store' | 'getStrategy' | 'naturalSizeOf'> &
+    Partial<Pick<DropWorld, 'rejectTraces'>>,
   draggingId: NodeId,
   targetId: NodeId,
   container: ContainerCap,
@@ -201,6 +215,7 @@ function checkTargetPolicy(
 
   if (
     !acceptsConfigAdmits({
+      traced: world.rejectTraces,
       store,
       targetId,
       draggingId,
@@ -223,7 +238,7 @@ function checkTargetPolicy(
           sourceId: draggingId,
         });
   if (hovered === false || verdict === false) {
-    traceReject(targetId, 'acceptPolicy said no');
+    traceReject(world.rejectTraces, targetId, 'acceptPolicy said no');
     return false;
   }
   const strategy =
@@ -250,6 +265,7 @@ function checkTargetPolicy(
       })
     ) {
       traceReject(
+        world.rejectTraces,
         targetId,
         `strategy ${strategy.name}.canAccept said no for ${items.length} items`,
       );
