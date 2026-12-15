@@ -367,9 +367,9 @@ export interface LayoutPreview {
 }
 
 /**
- * How far placed content passes the container's edges. `w` and `h` are the
- * right and bottom edges; `left` and `top`, absent when zero, are content at
- * negative coordinates, which a host can reach only by moving the origin.
+ * Excess extent in layout pixels beyond each edge of the viewport.
+ * `w` and `h` extend past the right and bottom edges. `left` and `top`
+ * extend past the origin and can be omitted when zero.
  */
 export interface Overflow {
   w: number;

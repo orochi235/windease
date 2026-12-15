@@ -164,7 +164,7 @@ export function projectWrappedOrder(
 ): NodeId[] {
   const wrapperPin = pinnedIndexOf(onto);
   const orderAt = original.indexOf(onto);
-  const reserved = new Set(original);
+  const reserved = new Set([...original, ...departing]);
   let wrapper = asNodeId(`${onto}:wrap`);
   while (reserved.has(wrapper)) wrapper = asNodeId(`${wrapper}:`);
   const pins = new Map<NodeId, number>();
