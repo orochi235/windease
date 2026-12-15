@@ -2287,8 +2287,9 @@ lifecycle the built-in handle runs: `begin` on the press, `offer` what
 `trackBury` armed on each move, then `release` to commit or `cancel`. The
 gesture checks locks through `permits`, announces through `describe`, and
 cancels itself if the component unmounts mid-drag. `watchRelease` ends the
-gesture on a `pointerup` the element never sees, and `cancelOnEscape` cancels
-it on Escape wherever focus is. Outside React, `new Gesture(options)` is the
+gesture on a `pointerup` the element never sees, even when a descendant stops
+propagation. Pass `capture: false` to listen during bubbling.
+`cancelOnEscape` cancels it on Escape wherever focus is. Outside React, `new Gesture(options)` is the
 same object.
 
 ```tsx

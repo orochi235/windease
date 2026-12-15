@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Gesture, type GestureOptions } from './gesture.js';
+import { HistoryController } from './history.js';
+import { Store } from './store/index.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 
 function make<T = string>(over: Partial<GestureOptions<T>> = {}) {
@@ -454,6 +456,39 @@ describe('Gesture — undo', () => {
     g.offer(first);
     expect(g.release()).toBe(true);
     expect(commit).toHaveBeenCalledExactlyOnceWith(refreshed);
+  });
+
+  it('preserves redo when permission was revoked before the undo step', () => {
+    const store = new Store();
+    const history = new HistoryController<number>();
+    let version = 0;
+    store.events.on('transaction.begin', () => history.beginTransaction());
+    store.events.on('transaction.end', () => history.endTransaction(version));
+    history.push(version);
+    store.transact(() => {
+      version = 1;
+    });
+    store.transact(() => {
+      version = 2;
+    });
+    history.undo((snapshot) => {
+      version = snapshot;
+    });
+
+    let allowed = true;
+    const transact = vi.fn((apply: () => void, label?: string) => store.transact(apply, label));
+    const { g, commit } = make({
+      permits: () => allowed,
+      undo: { label: () => 'move pane', transact },
+    });
+    g.begin();
+    g.offer('pane');
+    allowed = false;
+
+    expect(g.release()).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
+    expect(transact).not.toHaveBeenCalled();
+    expect(history.redo()).toBe(2);
   });
 
   it('cancels when opening the undo step revokes permission', () => {

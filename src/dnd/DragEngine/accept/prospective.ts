@@ -5,7 +5,7 @@ import { placementOf } from '../../../layout/placement-of.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { Size } from '../../../layout-types.js';
 import { asNodeId, type NodeId } from '../../../node.js';
-import { placeRespectingPins, preservePinsAfterRemoval } from '../../../pinning.js';
+import { placeRespectingPins, projectWrappedOrder } from '../../../pinning.js';
 import { replacementSizingHints } from '../../../split-fit.js';
 import { containerStateFor, hostedLandStrategy } from '../../../tear.js';
 import { settleInsertOrder } from '../../controlledOrder.js';
@@ -134,46 +134,16 @@ function projectedWrapItems(
   const target = store.getNodeTruth(onto);
   const parentId = target?.membership?.parentId;
   const inherited = { ...target?.membership?.placement };
-  const wrapperPin = store.getPinnedIndex(onto);
-  const orderAt = original.indexOf(onto);
-  const reserved = new Set(original);
-  let wrapper = asNodeId(`${onto}:wrap`);
-  while (reserved.has(wrapper)) wrapper = asNodeId(`${wrapper}:`);
-  const pins = new Map<NodeId, number>();
-  for (const id of original) {
-    const pin = store.getPinnedIndex(id);
-    if (pin !== null) pins.set(id, pin);
-  }
-  const pinOf = (id: NodeId) => pins.get(id) ?? null;
-  let order = [...original, wrapper];
-  if (wrapperPin === null) order = placeRespectingPins(order, wrapper, orderAt, pinOf);
-  const remove = (removed: ReadonlySet<NodeId>) => {
-    const remaining = order.filter((id) => !removed.has(id));
-    if (remaining.length === order.length) return;
-    order = preservePinsAfterRemoval(remaining, pinOf);
-    for (const [index, id] of order.entries()) {
-      if (pins.has(id)) pins.set(id, index);
-    }
-  };
-  if ((intent.kind === 'split' && intent.edge === 'start') || isWithin(world, source, onto)) {
-    remove(departing);
-    remove(new Set([onto]));
-  } else {
-    remove(new Set([onto]));
-    remove(departing);
-  }
-  const held = wrapperPin === null ? null : Math.min(wrapperPin, order.length - 1);
-  const remaining = new Set(order);
-  const slot = original.slice(0, orderAt).filter((id) => remaining.has(id)).length;
-  order = placeRespectingPins(order, wrapper, held ?? slot, (id) =>
-    pinOf(id) === held ? null : pinOf(id),
-  );
+  const pinOf = (id: NodeId) => store.getPinnedIndex(id);
+  const departureFirst =
+    (intent.kind === 'split' && intent.edge === 'start') || isWithin(world, source, onto);
+  const order = projectWrappedOrder(original, onto, departing, departureFirst, pinOf);
   const items: AcceptItem[] = [];
   for (const [index, id] of order.entries()) {
-    if (id === wrapper) {
+    if (id === onto) {
       const hints = replacementSizingHints(target);
       const item: AcceptItem = { id: onto, ...(hints ? { hints } : {}) };
-      if (wrapperPin === null) delete inherited.pinned;
+      if (pinOf(onto) === null) delete inherited.pinned;
       else inherited.pinned = index;
       if (Object.keys(inherited).length) item.placement = item.meta = inherited;
       items.push(item);
@@ -193,7 +163,7 @@ function projectedWrapItems(
       const natural = world.naturalSizeOf?.(parent, child.id);
       if (natural) item.natural = natural;
     }
-    if (pins.has(id)) {
+    if (pinOf(id) !== null) {
       const placement = { ...placementOf(item), pinned: index };
       item.placement = item.meta = placement;
     }

@@ -29,6 +29,22 @@ describe('HistoryController', () => {
     expect(history.current()).toBeUndefined();
   });
 
+  it('defers an in-flight push if equality starts a transaction', () => {
+    const history = new HistoryController<number>({
+      equals: (_, next) => {
+        if (next === 2) history.beginTransaction();
+        return false;
+      },
+    });
+    history.push(1);
+    history.push(2);
+
+    expect(history.current()).toBe(1);
+    history.endTransaction(3);
+    expect(history.current()).toBe(3);
+    expect(history.undo()).toBe(1);
+  });
+
   it('preserves a reentrant commit at the same cursor when capacity is one', () => {
     const history = new HistoryController<number>({
       capacity: 1,

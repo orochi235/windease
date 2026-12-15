@@ -12,6 +12,7 @@ import { runStrategyForContainer } from './layout-node-adapter.js';
 import type { LayoutPreview, LayoutStrategy } from './layout-types.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
+import { floatNode } from './tear.js';
 
 describe('runStrategyForContainer — preview', () => {
   const viewport = { w: 300, h: 100 };
@@ -143,25 +144,221 @@ describe('runStrategyForContainer — preview', () => {
     expect(result.affordances.some(({ childId }) => childId === unrelated)).toBe(true);
   });
 
-  it('selects the stack fallback from the pin-routed order before pruning', () => {
-    const { store, add, strip } = previewTree();
-    const stack = add('root', undefined, {
-      strategyId: 'stack',
-      config: { activeId: 'group', fallback: 'next' },
+  it.each([false, true])(
+    'selects the pin-routed fallback with explicit active tab %s',
+    (explicit) => {
+      const { store, add, strip } = previewTree();
+      const stack = add('root', undefined, {
+        strategyId: 'stack',
+        config: { fallback: 'next', ...(explicit ? { activeId: 'group' } : {}) },
+      });
+      const group = add('group', stack, { ...strip, autoPrune: true });
+      const pin = add('pinned', stack);
+      add('last', stack);
+      const source = add('source', group);
+      store.setPinned(pin, 1);
+      const result = runStrategyForContainer(store, stack, viewport, stackStrategy, undefined, {
+        insertId: source,
+        insertIndex: 1,
+        cursor,
+      });
+      expect([...result.placements.keys()]).toEqual([pin]);
+      store.moveNode(source, stack, 1);
+      expect(store.getContainerView(stack)?.config).toMatchObject({ activeId: pin });
+    },
+  );
+
+  it.each([false, true])('keeps a filtered same-parent pane out of preview (fast: %s)', (fast) => {
+    const { store, add } = previewTree();
+    const root = add('root', undefined, { strategyId: 'grid', config: {} });
+    const visible = add('visible', root);
+    const source = add('source', root);
+    const { getDropPreview: _fast, ...slow } = gridStrategy;
+    const registry = new Map([['grid', fast ? gridStrategy : slow]]);
+    const host = new ContainerHost(store, root, registry, {
+      includeChild: ({ id }) => id !== source,
     });
-    const group = add('group', stack, { ...strip, autoPrune: true });
-    const pin = add('pinned', stack);
-    add('last', stack);
+    const fullHost = new ContainerHost(store, root, registry);
+    for (const renderer of [host, fullHost]) {
+      renderer.setViewport(viewport);
+      renderer.setPreview({ insertId: source, insertIndex: 0, cursor });
+    }
+
+    expect(host.layout().isPreview).toBe(false);
+    expect([...host.layout().placements.keys()]).toEqual([visible]);
+    expect(fullHost.layout().placements.has(source)).toBe(true);
+    host.destroy();
+    fullHost.destroy();
+  });
+
+  it.each(['before target', 'at end'] as const)(
+    'matches the committed split with a pin %s',
+    (held) => {
+      const { store, add, strip } = previewTree();
+      const root = add('root', undefined, strip);
+      const source = add('source', root);
+      const following =
+        held === 'before target' ? ['pin', 'target', 'other'] : ['other', 'target', 'pin'];
+      for (const name of following) add(name, root);
+      const target = asNodeId('target');
+      const pin = asNodeId('pin');
+      const wrapper = asNodeId('wrapper');
+      store.setPinned(pin, held === 'before target' ? 1 : 3);
+      const seen: { id: string; pin: unknown }[][] = [];
+      const strategy: LayoutStrategy<void> = {
+        ...stripStrategy,
+        layout(input) {
+          seen.push(input.items.map(({ id, placement }) => ({ id, pin: placement?.pinned })));
+          return stripStrategy.layout(input);
+        },
+      };
+      const split = { ontoId: target, axis: 'y', edge: 'start' } as const;
+      const proposed = runStrategyForContainer(
+        store,
+        root,
+        viewport,
+        strategy,
+        undefined,
+        { insertId: source, cursor, split },
+        undefined,
+        undefined,
+        undefined,
+        stripStrategy,
+      );
+      store.splitInto(source, target, { ...split, id: wrapper });
+      const committed = runStrategyForContainer(store, root, viewport, strategy, undefined);
+      expect(proposed.isPreview).toBe(true);
+      const slot = committed.placements.get(wrapper)!;
+      expect(proposed.placements.get(target)).toMatchObject({ x: slot.x, w: slot.w });
+      expect(
+        seen[0]?.map((item) => (item.id === target ? { ...item, id: wrapper } : item)),
+      ).toEqual(seen[1]);
+      expect(seen[0]?.find(({ id }) => id === pin)?.pin).toBe(held === 'before target' ? 1 : 2);
+    },
+  );
+
+  it('keeps the promoted pane’s measured size and the group’s placement', () => {
+    const { store, add, strip } = previewTree();
+    const root = add('root', undefined, { ...strip, config: { axis: 'x', fill: true } });
+    const group = add('group', root, { ...strip, autoUnsplit: true });
     const source = add('source', group);
-    store.setPinned(pin, 1);
-    const result = runStrategyForContainer(store, stack, viewport, stackStrategy, undefined, {
+    const survivor = add('survivor', group);
+    add('neighbor', root);
+    store.setHints(survivor, { sizing: { w: 'content' } });
+    store.patchPlacement(survivor, { sticky: true, priority: 99 });
+    const host = new ContainerHost(store, group, new Map([['strip', stripStrategy]]));
+    const measured = { w: 102, h: 30 };
+    host.setNaturalSize(survivor, measured);
+    const strategy: LayoutStrategy<void> = {
+      ...stripStrategy,
+      layout(input) {
+        const promoted = input.items.find(({ id }) => id === group);
+        expect(promoted?.natural).toEqual(measured);
+        expect(promoted?.placement).toBeUndefined();
+        return stripStrategy.layout(input);
+      },
+    };
+    const result = runStrategyForContainer(store, root, viewport, strategy, undefined, {
       insertId: source,
-      insertIndex: 1,
       cursor,
     });
-    expect([...result.placements.keys()]).toEqual([pin]);
-    store.moveNode(source, stack, 1);
-    expect(store.getContainerView(stack)?.config).toMatchObject({ activeId: pin });
+    expect(result.isPreview).toBe(true);
+    expect(result.placements.get(group)?.w).toBe(102);
+    expect(result.sticky?.has(group)).toBeFalsy();
+    host.destroy();
+  });
+
+  it('keeps the measured target width on the outer slot of a cross-axis split', () => {
+    const { store, add, strip } = previewTree();
+    const root = add('root', undefined, { ...strip, config: { axis: 'x', fill: true, gap: 0 } });
+    const from = add('from', undefined, strip);
+    const source = add('source', from);
+    const target = add('target', root);
+    const neighbor = add('neighbor', root);
+    store.setHints(target, { sizing: { w: 'content' } });
+    const host = new ContainerHost(store, root, new Map([['strip', stripStrategy]]));
+    host.setViewport(viewport);
+    host.setNaturalSize(target, { w: 100, h: 30 });
+    expect(host.layout().placements.get(target)?.w).toBe(100);
+    host.setPreview({
+      insertId: source,
+      cursor,
+      split: { ontoId: target, edge: 'start', axis: 'y' },
+    });
+
+    expect(host.layout().isPreview).toBe(true);
+    expect(host.layout().placements.get(source)?.w).toBe(100);
+    expect(host.layout().placements.get(target)?.w).toBe(100);
+    expect(host.layout().placements.get(neighbor)?.x).toBe(100);
+    host.destroy();
+  });
+
+  it('restores a floated target’s docked size inside the previewed split only', () => {
+    const { store, add, strip } = previewTree();
+    const desktop = desktopStrategy();
+    const root = add('root', undefined, { strategyId: desktop.name, config: {} });
+    const from = add('from', undefined, strip);
+    const source = add('source', from);
+    const target = add('target', from);
+    const wrapper = asNodeId('wrapper');
+    const prior = { w: 90, h: 70 };
+    const floated = { w: 240, h: 100 };
+    store.setHints(target, { preferredSize: prior });
+    floatNode(store, desktop as never, target, root, { at: { x: 20, y: 10 }, size: floated });
+    const split = { ontoId: target, axis: 'x', edge: 'end' } as const;
+    const inner: LayoutStrategy<void> = {
+      ...stripStrategy,
+      layout(input) {
+        expect(input.items.find(({ id }) => id === target)?.hints?.preferredSize).toEqual(prior);
+        return stripStrategy.layout(input);
+      },
+    };
+    const layout = runStrategyForContainer(
+      store,
+      root,
+      viewport,
+      desktop,
+      desktop.initialState([], {}),
+      { insertId: source, cursor, split },
+      undefined,
+      undefined,
+      undefined,
+      inner,
+    );
+    expect(layout.isPreview).toBe(true);
+    expect(store.getNodeTruth(target)?.hints?.preferredSize).toEqual(floated);
+    store.splitInto(source, target, { ...split, id: wrapper });
+    expect(store.getNodeTruth(wrapper)?.hints?.preferredSize).toEqual(floated);
+    expect(store.getNodeTruth(target)?.hints?.preferredSize).toEqual(prior);
+  });
+
+  it('marks the ordinary layout as an explicit fallback when the split slot is withheld', () => {
+    const { store, add, strip } = previewTree();
+    const root = add('root', undefined, strip);
+    const from = add('from', undefined, strip);
+    const source = add('source', from);
+    const target = add('target', root);
+    const zoom = add('zoomed', root);
+    store.updateContainerConfig(root, { zoom });
+    const preview = {
+      insertId: source,
+      cursor,
+      split: { ontoId: target, axis: 'x', edge: 'start' },
+    } as const;
+    const result = runStrategyForContainer(
+      store,
+      root,
+      viewport,
+      stripStrategy,
+      undefined,
+      preview,
+      undefined,
+      undefined,
+      undefined,
+      stripStrategy,
+    );
+    expect(result.isPreview).toBe(false);
+    expect([...result.placements.keys()]).toEqual([zoom]);
   });
 
   it('marks a same-slot insert that releases the pane from its fixed grid cell', () => {

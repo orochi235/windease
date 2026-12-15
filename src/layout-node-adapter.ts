@@ -16,12 +16,12 @@ import type {
   Size,
 } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
-import { placeRespectingPins, preservePinsAfterRemoval } from './pinning.js';
+import { placeRespectingPins, projectWrappedOrder } from './pinning.js';
 import { sameConfig } from './same-config.js';
 import { replacementSizingHints } from './split-fit.js';
 import { stackFallback } from './store/fallback.js';
 import type { Store } from './store/index.js';
-import { naturalSizeFromHosts } from './tear.js';
+import { dockedWrapperHints, naturalSizeFromHosts } from './tear.js';
 
 /**
  * Convert a Node into the LayoutItem shape strategies consume. The node's
@@ -257,26 +257,22 @@ function projectDropChildren(
     ontoId === undefined && store.getNodeTruth(sourceId)?.membership?.parentId === parentId;
   const { removed, replacement } = localMove
     ? { removed: new Set<NodeId>(), replacement: undefined }
-    : projectDeparture(store, sourceId, ontoId === undefined ? parentId : undefined);
+    : projectDeparture(store, sourceId, parentId);
   const children = getPublishedChildren(store, parentId);
   const byId = new Map(children.map((child) => [child.id, child]));
-  let order = children.map((child) => child.id).filter((id) => !removed.has(id));
+  const original = children.map((child) => child.id);
   const pinOf = (id: NodeId) => store.getPinnedIndex(id);
   if (replacement?.group.membership?.parentId === parentId) {
     const { group, survivor } = replacement;
     byId.set(group.id, survivor);
   }
-  const wrapperId = ontoId;
-  const pin = wrapperId === undefined ? null : pinOf(wrapperId);
-  if (wrapperId !== undefined && pin !== null && order.includes(wrapperId)) {
-    const held = Math.min(pin, order.length - 1);
-    order = placeRespectingPins(order, wrapperId, held, (id) => {
-      const index = pinOf(id);
-      return index === held ? null : index;
-    });
-  } else if (ontoId !== undefined && order.length !== children.length) {
-    order = preservePinsAfterRemoval(order, pinOf);
-  }
+  const departureFirst =
+    preview.split?.edge === 'start' ||
+    (ontoId !== undefined && store.getAncestorsTruth(sourceId).some(({ id }) => id === ontoId));
+  const order =
+    ontoId !== undefined && byId.has(ontoId)
+      ? projectWrappedOrder(original, ontoId, removed, departureFirst, pinOf)
+      : original.filter((id) => !removed.has(id));
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
   const hiddenSlots = new Map<string, NodeId>();
@@ -292,10 +288,12 @@ function projectDropChildren(
     if (id === ontoId) {
       const { placement } = nodeToLayoutItem(child);
       const hints = replacementSizingHints(child);
+      const measured = hints?.sizing ? natural?.get(child.id) : undefined;
       const item = {
         id,
         ...(placement ? { placement, meta: placement } : {}),
         ...(hints ? { hints } : {}),
+        ...(measured ? { natural: measured } : {}),
       };
       items.push(withLandedPin(item, pinOf(id) === null ? null : index));
       continue;
@@ -312,7 +310,13 @@ function projectDropChildren(
     // The survivor supplies the eventual geometry. The host still renders the
     // current group until the drop is committed.
     item.id = id;
-    items.push(item);
+    if (child.id !== id && item.hints?.sizing && item.natural === undefined) {
+      const measured = naturalSizeFromHosts(store, id, child.id);
+      if (measured) item.natural = measured;
+    }
+    items.push(
+      ontoId !== undefined ? withLandedPin(item, pinOf(id) === null ? null : index) : item,
+    );
   }
   return { items, hidden, hiddenSlots, removed, children };
 }
@@ -434,7 +438,8 @@ export function runStrategyForContainer<TState>(
           !parent?.container?.childOrder.includes(split.ontoId as NodeId) ||
           store.getNode(split.ontoId as NodeId)?.lifecycle.state !== 'visible' ||
           splitDissolvesTarget(store, parentId, sourceId, split.ontoId as NodeId)
-        : insertionDissolvesTarget(store, parentId, sourceId)))
+        : (source?.membership?.parentId === parentId && includeChild && !includeChild(source)) ||
+          insertionDissolvesTarget(store, parentId, sourceId)))
   ) {
     resolvedPreview = undefined;
   }
@@ -500,15 +505,29 @@ export function runStrategyForContainer<TState>(
     incoming = source?.membership?.parentId !== parentId && before === -1 && after !== -1;
     if (incoming && config.show === 'dropped') {
       config = { ...config, activeId: insertId };
-    } else if (typeof config.activeId === 'string' && drop.removed.has(config.activeId as NodeId)) {
+    } else if (
+      drop.removed.size &&
+      (config.activeId !== undefined || parent?.container?.strategyId === 'stack')
+    ) {
       const visible = new Set(items.map(({ id }) => id as NodeId));
-      const departing = config.activeId as NodeId;
-      // A controlled preview may supply a settled order without the old tab.
-      // Its fallback still uses the pin-routed order just before that tab left.
-      const beforeDeparture = landed.includes(departing)
+      const visibleDepartures = new Set(
+        drop.children
+          .filter(({ id, lifecycle }) => drop.removed.has(id) && lifecycle.state === 'visible')
+          .map(({ id }) => id),
+      );
+      // A controlled preview may omit the old tab. Recover the order when
+      // the arrival had landed but the old tab had yet to leave.
+      const beforeDeparture = landed.some((id) => id !== sourceId && drop.removed.has(id))
         ? landed
         : projectedInsertOrder(drop.children, request, pinOf);
-      const selection = stackFallback(config, departing, beforeDeparture, visible);
+      const defaultActive = beforeDeparture.find(
+        (id) => visible.has(id) || visibleDepartures.has(id),
+      );
+      const departing = (config.activeId as NodeId | undefined) ?? defaultActive;
+      const selection =
+        departing !== undefined && drop.removed.has(departing)
+          ? stackFallback(config, departing, beforeDeparture, visible, defaultActive)
+          : undefined;
       if (selection) {
         config = { ...config };
         if (selection.activeId === undefined) delete config.activeId;
@@ -590,9 +609,20 @@ export function runStrategyForContainer<TState>(
       if (resolvedPreview.insertItem) return [{ ...resolvedPreview.insertItem, id }];
     }
     const node = store.getNodeTruth(id as NodeId);
-    return node
-      ? [childToLayoutItem(store, node, undefined, natural, drop?.removed, parentId)]
-      : [];
+    if (!node) return [];
+    const child =
+      id === ontoId
+        ? {
+            ...node,
+            hints:
+              dockedWrapperHints(
+                store,
+                node.id,
+                strategy as LayoutStrategy<unknown, string, unknown>,
+              ) ?? {},
+          }
+        : node;
+    return [childToLayoutItem(store, child, undefined, natural, drop?.removed, parentId)];
   });
   const halves =
     slot &&
@@ -604,19 +634,22 @@ export function runStrategyForContainer<TState>(
       children,
     );
   if (!halves) {
-    return runStrategyForContainer(
-      store,
-      parentId,
-      viewport,
-      strategy,
-      state,
-      undefined,
-      natural,
-      pointer,
-      drag,
-      undefined,
-      includeChild,
-    );
+    return {
+      ...runStrategyForContainer(
+        store,
+        parentId,
+        viewport,
+        strategy,
+        state,
+        undefined,
+        natural,
+        pointer,
+        drag,
+        undefined,
+        includeChild,
+      ),
+      isPreview: false,
+    };
   }
   const placements = new Map(result.placements);
   const inset = result.sticky?.get(ontoId as NodeId);
