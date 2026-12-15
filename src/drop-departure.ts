@@ -1,11 +1,16 @@
 import type { Node, NodeId } from './node.js';
 import type { Store } from './store/index.js';
 
+export interface DepartureReplacement {
+  group: Node;
+  survivor: Node;
+}
+
 /** Project the source's auto-prune chain and the child lifted by an unsplit. */
 export function projectDeparture(store: Store, source: NodeId, destination?: NodeId) {
   const removed = new Set<NodeId>([source]);
   let parentId = store.getNodeTruth(source)?.membership?.parentId;
-  let replacement: { group: Node; survivor: Node } | undefined;
+  let replacement: DepartureReplacement | undefined;
   while (parentId !== undefined && parentId !== destination) {
     const group = store.getNodeTruth(parentId);
     if (
@@ -60,4 +65,31 @@ export function projectDeparture(store: Store, source: NodeId, destination?: Nod
     break;
   }
   return { removed, replacement };
+}
+
+/** Whether an insertion into a source ancestor leaves the destination to unsplit. */
+export function insertionDissolvesTarget(
+  store: Store,
+  parentId: NodeId,
+  sourceId: NodeId,
+  removed?: ReadonlySet<NodeId>,
+): boolean {
+  const target = store.getNodeTruth(parentId);
+  if (!target?.membership || !target.container?.autoUnsplit) return false;
+  const [child] = target.container.childOrder;
+  if (child === undefined || child === sourceId || target.container.childOrder.length !== 1) {
+    return false;
+  }
+  const parent = store.getNodeTruth(target.membership.parentId);
+  if (
+    target.lock?.destroy ||
+    target.lock?.dragOut ||
+    !parent?.container ||
+    parent.lifecycle.state === 'destroyed' ||
+    parent.lock?.arrange
+  )
+    return false;
+
+  // If the only incumbent prunes, the new arrival is the sole survivor.
+  return (removed ?? projectDeparture(store, sourceId, parentId).removed).has(child);
 }

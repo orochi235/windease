@@ -1,4 +1,4 @@
-import { projectDeparture } from '../drop-departure.js';
+import { insertionDissolvesTarget, projectDeparture } from '../drop-departure.js';
 import type { NodeId } from '../node.js';
 import { placeRespectingPins, preservePinsAfterRemoval } from '../pinning.js';
 import type { Store } from '../store/index.js';
@@ -40,6 +40,8 @@ export function controlsDeparture(
   };
   return (
     rewritesControlledParent(replacement?.group.id) ||
+    (rewritesControlledParent(destination) &&
+      insertionDissolvesTarget(store, destination, source, removed)) ||
     [...removed].some((id) => id !== source && rewritesControlledParent(id))
   );
 }

@@ -45,6 +45,19 @@ function scene(
   return store;
 }
 
+it('presents the same child order to a policy before and after a projected departure', () => {
+  const store = scene(
+    ({ id, getNode }) => ({ extent: getNode(id)?.container?.childOrder.length ? 24 : 0 }),
+    { empty: false },
+  );
+
+  const preview = resolveCollapse({ store, id: SIDE }, new Set([PANEL]));
+  store.moveNode(PANEL, ROOT);
+
+  expect(preview).toEqual({ extent: 0 });
+  expect(resolveCollapse({ store, id: SIDE })).toEqual(preview);
+});
+
 describe('isEmptyContainer', () => {
   it('is true for a container with no children', () => {
     expect(isEmptyContainer(scene(), SIDE)).toBe(true);

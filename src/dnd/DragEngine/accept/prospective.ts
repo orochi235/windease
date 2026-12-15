@@ -66,7 +66,11 @@ export function prospectiveItems(
     const child = lifted ?? store.getNodeTruth(id);
     if (child?.lifecycle.state !== 'visible') continue;
     const item = nodeToLayoutItem(child) as AcceptItem;
-    const held = resolveLiveCollapse({ store, id: child.id, parentId: targetId }, removed);
+    const held = resolveLiveCollapse(
+      { store, id: child.id, parentId: targetId },
+      removed,
+      replacement,
+    );
     if (held) item.collapse = held;
     const parentId = lifted ? id : child.membership?.parentId;
     if (parentId !== undefined && item.hints?.sizing && (id !== draggingId || !drop?.tear)) {
@@ -156,6 +160,7 @@ function projectedWrapItems(
     const held = resolveLiveCollapse(
       { store, id: child.id, ...(parentId !== undefined ? { parentId } : {}) },
       departing,
+      replacement,
     );
     if (held) item.collapse = held;
     const parent = lifted ? id : child.membership?.parentId;

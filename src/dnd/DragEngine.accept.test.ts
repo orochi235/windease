@@ -576,6 +576,83 @@ describe('DragEngine — the items canAccept sees', () => {
     },
   );
 
+  it('refuses an arrival that would dissolve its destination into a controlled root', () => {
+    const store = new Store();
+    const root = asNodeId('root');
+    const destination = asNodeId('destination');
+    const group = asNodeId('group');
+    const source = asNodeId('source');
+    const container = { strategyId: 'strip', config: {} };
+    store.registerNode(createNode({ id: root, container }));
+    store.registerNode(
+      createNode({
+        id: destination,
+        parentId: root,
+        container: { ...container, autoUnsplit: true },
+      }),
+    );
+    store.registerNode(
+      createNode({
+        id: group,
+        parentId: destination,
+        container: { ...container, autoPrune: true },
+      }),
+    );
+    store.registerNode(createNode({ id: source, parentId: group }));
+    for (const id of [root, destination, group, source]) store.showNode(id);
+    const engine = new DragEngine(store);
+    const owner = vi.fn();
+    engine.registerOrderControl(root, owner);
+    engine.addDropTarget(destination, at(SQUARE));
+    engine.tryBegin(source);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    engine.drop();
+
+    expect(store.getParentTruth(source)?.id).toBe(group);
+    expect(store.getContainerView(root)?.childOrder).toEqual([destination]);
+    expect(owner).not.toHaveBeenCalled();
+  });
+
+  it('admits a drop when promoting a hidden pane collapses the containing drawer', () => {
+    const store = new Store({ collapsePolicy: collapse() });
+    const outer = asNodeId('outer');
+    const drawer = asNodeId('drawer');
+    const group = asNodeId('group');
+    const source = asNodeId('source');
+    const survivor = asNodeId('survivor');
+    const container = { strategyId: 'strip', config: {} };
+    store.registerNode(createNode({ id: outer, container }));
+    store.registerNode(createNode({ id: drawer, parentId: outer, container }));
+    store.registerNode(
+      createNode({
+        id: group,
+        parentId: drawer,
+        container: { ...container, autoUnsplit: true },
+      }),
+    );
+    store.registerNode(createNode({ id: source, parentId: group }));
+    store.registerNode(createNode({ id: survivor, parentId: group }));
+    for (const id of [outer, drawer, group, source, survivor]) store.showNode(id);
+    store.hideNode(survivor);
+    const canAccept = vi.fn(
+      (items: LayoutItem[]) =>
+        items.reduce((total, { collapse }) => total + (collapse?.extent ?? 200), 0) <= 300,
+    );
+    const engine = new DragEngine(store, {
+      getStrategy: () => ({ ...exactlyTwoStrategy, canAccept }),
+    });
+    engine.addDropTarget(outer, at(SQUARE));
+    engine.tryBegin(source);
+    engine.updateHoverByPoint(50, 50);
+
+    expect(canAccept.mock.lastCall?.[0]).toContainEqual({ id: drawer, collapse: { extent: 0 } });
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(store.getParentTruth(source)?.id).toBe(outer);
+    expect(store.getContainerView(drawer)?.childOrder).toEqual([survivor]);
+  });
+
   it('projects a collapsed incumbent into the admission calculation', () => {
     const s = new Store({ collapsePolicy: collapse() });
     const origin = asNodeId('origin');

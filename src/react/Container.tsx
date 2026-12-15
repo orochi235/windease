@@ -494,7 +494,7 @@ function StoreContainer({
     ...(dropCfg.cell === true || dropCfg.cell === 'displace'
       ? {
           cellAt: layout.cellAt,
-          requireCell: dropCfg.fit === 'refuse' && (dropCfg.cell === 'displace' ? 'all' : true),
+          requireCell: dropCfg.fit === 'refuse' && 'all',
         }
       : {}),
     ...(scrollRef ? { scrollRef } : {}),
