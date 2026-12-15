@@ -63,6 +63,17 @@
    "at": "2026-12-14T20:34:38.750Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.316595,
+   "minutes": 1.6908333333333334,
+   "at": "2026-12-14T23:27:20.863Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -81,7 +92,8 @@
     2,
     3,
     4,
-    5
+    5,
+    6
    ],
    "sources": {
     "codex": [
@@ -89,12 +101,14 @@
      2,
      3,
      4,
-     5
+     5,
+     6
     ]
    },
    "fix": [
     "src/layout/seam-bury.ts",
-    "src/container-host/placement.ts"
+    "src/container-host/placement.ts",
+    "src/react/AffordanceHandle.tsx"
    ]
   },
   {
@@ -249,7 +263,8 @@
    "scenario": "In a resizable grid with 50px tracks and no gap, freeze only the first and fourth cells of column zero using `sticky: 'x'`. At scroll.x=75 the two frozen cells cover x=75–125 and y=0–50 or 150–200. The seam near x=100 gets clipped across y=0–200, losing the exposed segment through the second and third rows. Clipping should use the actual covered intervals at the seam.",
    "fix": [
     "src/react/affordances.tsx",
-    "README.md"
+    "README.md",
+    "src/index.ts"
    ],
    "size": "design",
    "cause": "a single bounding rectangle bridges gaps between frozen cells",
@@ -259,14 +274,16 @@
     1,
     2,
     3,
-    4
+    4,
+    6
    ],
    "sources": {
     "codex": [
      1,
      2,
      3,
-     4
+     4,
+     6
     ]
    }
   },
@@ -284,19 +301,22 @@
     1,
     2,
     3,
-    4
+    4,
+    6
    ],
    "sources": {
     "codex": [
      1,
      2,
      3,
-     4
+     4,
+     6
     ]
    },
    "fix": [
     "src/container-host.ts",
-    "src/react/AffordanceHandle.tsx"
+    "src/react/AffordanceHandle.tsx",
+    "src/container-host/placement.ts"
    ]
   },
   {
@@ -373,7 +393,8 @@
    "severity": "medium",
    "scenario": "With a destroy threshold of 24 px, drag a strip seam to the right pane's 80 px floor, push another 80 px to arm it, then drag 25 px back into the seam's range. The strip resizes the pane to 105 px, but the tracker holds 55 px of overshoot and keeps the pane armed. Releasing destroys the pane even though the seam has moved away from the floor. Backing out of the clamp should disarm the bury.",
    "fix": [
-    "src/react/AffordanceHandle.tsx"
+    "src/react/AffordanceHandle.tsx",
+    "src/layout/seam-bury.test.ts"
    ],
    "size": "function",
    "cause": "accumulated pointer travel outlives contact with the clamp",
@@ -381,12 +402,14 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    5
+    5,
+    6
    ],
    "sources": {
     "codex": [
      4,
-     5
+     5,
+     6
     ]
    }
   },
@@ -431,12 +454,36 @@
      5
     ]
    }
+  },
+  {
+   "id": "D16",
+   "claim": "Live split preview lays out the dragged pane with sizing hints that its committed wrapper does not carry, so the preview and the committed layout differ",
+   "where": "src/layout/split-preview.ts:36 (splitPreviewPlacements)",
+   "severity": "medium",
+   "scenario": "Drag a pane with `hints.turn: 90` and a rectangular preferred size into a strip that uses live split previews and `drop.wrap` to put incoming panes in stacks. The preview gives the source's turn directly to the prospective strip, which reserves a rotated footprint. The committed strip lays out the new stack wrapper, which copies the preferred size but drops the turn. The preview shows rotated geometry in a slot that becomes unrotated on release.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/react/dnd/useDropPreview.ts",
+    "src/dnd/structuralDrop.ts"
+   ],
+   "size": "design",
+   "cause": "the preview always models the original child instead of projecting the configured split wrapper",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 768,
- "reviewAt": "2af46dfe04426bb98a2bdd86925eeb88330cd9a2",
+ "reviewAt": "540c54587254d24119d859a29f56ef001d90326e",
  "fixMoves": [
   {
    "run": 31,
@@ -451,6 +498,13 @@
    "from": "f57ce1ddfb62b559c67d5a66f04442f10184363a",
    "to": "2af46dfe04426bb98a2bdd86925eeb88330cd9a2",
    "changed": true
+  },
+  {
+   "run": 124,
+   "after": 5,
+   "from": "2af46dfe04426bb98a2bdd86925eeb88330cd9a2",
+   "to": "5f50291082549277a2880c1c3345436e08ff98c4",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -462,6 +516,24 @@
    "from": "9cfd2f471efbe922997d4cea7fb63e31c0eb9b69",
    "to": "f57ce1ddfb62b559c67d5a66f04442f10184363a",
    "changed": true
+  },
+  {
+   "id": "D8",
+   "run": null,
+   "verdict": "fixed",
+   "after": 6,
+   "from": "5f50291082549277a2880c1c3345436e08ff98c4",
+   "to": "540c54587254d24119d859a29f56ef001d90326e",
+   "changed": true
+  },
+  {
+   "id": "D9",
+   "run": null,
+   "verdict": "fixed",
+   "after": 6,
+   "from": "540c54587254d24119d859a29f56ef001d90326e",
+   "to": "540c54587254d24119d859a29f56ef001d90326e",
+   "changed": false
   }
  ]
 }
