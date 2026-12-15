@@ -21,7 +21,7 @@ function isOpenPane(store: Store, geometry: GeometrySource, id: NodeId): boolean
   if (geometry.isPlaced?.(id) === false) return false;
   const collapsed = geometry.isCollapsed?.(id);
   if (collapsed !== undefined) return !collapsed;
-  if (store.getParentTruth(id)?.hints?.render === 'flow') return true;
+  if (store.getParent(id)?.hints?.render === 'flow') return true;
   const drag = geometry.activeDrag?.();
   // A host without collapse metadata may still report an open rect.
   const held = resolveCollapse({ store, id, ...(drag ? { drag } : {}) });
@@ -75,8 +75,9 @@ export function navigableLeaves(store: Store, geometry: GeometrySource): NodeId[
         .map((child) => child.id);
       if (children.length > 0) {
         if (!canNavigateWithin(store, geometry, nid)) continue;
+        const before = out.length;
         walk(children);
-        continue;
+        if (out.length > before) continue;
       }
       if (!canNavigateTo(store, geometry, nid)) continue;
       out.push(nid);

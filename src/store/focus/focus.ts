@@ -119,7 +119,7 @@ function raiseIn(c: StoreCore, parentId: NodeId, id: NodeId, departure?: FocusDe
     (cap) => ({ ...cap, childOrder: next }),
     { bypass: true },
   );
-  emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order, true);
+  emitReordered(c.store.events, { parentId, id, fromIndex, toIndex }, order, { raised: true });
   reportPending();
   trace('store', `raise: ${id} in ${parentId} ${fromIndex} → ${toIndex}`);
   scheduleNotify(c);

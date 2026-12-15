@@ -72,6 +72,23 @@ function firstLeafDepthFirst(
   return null;
 }
 
+function successorAmong(
+  store: Store,
+  order: readonly NodeId[],
+  departure: FocusDeparture,
+  shown?: ReadonlySet<NodeId>,
+): NodeId | null {
+  const at = order.indexOf(departure.departing);
+  if (at < 0) return null;
+  const neighbors = [...order.slice(at + 1), ...order.slice(0, at).reverse()].filter(
+    (id) => !shown || shown.has(id),
+  );
+  return (
+    neighbors.find((id) => isShownSuccessor(store, id, departure)) ??
+    firstLeafDepthFirst(store, neighbors, departure)
+  );
+}
+
 /**
  * Who takes focus when `departing` loses it. Check next and previous shown
  * siblings, their shown descendants, the parent's remembered child, the
@@ -94,18 +111,13 @@ export function chooseSuccessor(
   if (parentId !== undefined) {
     const parent = store.getNodeTruth(parentId);
     if (parent?.container) {
-      const shown = shownChildren(store, parent, departure);
-      const order = parent.container.childOrder;
-      const at = order.indexOf(departing);
-      const neighbors = [
-        ...order.slice(at + 1),
-        ...order.slice(0, Math.max(0, at)).reverse(),
-      ].filter((id) => !shown || shown.has(id));
-      const sibling = neighbors.find((id) => isShownSuccessor(store, id, departure));
-      if (sibling !== undefined) return sibling;
-
-      const nested = firstLeafDepthFirst(store, neighbors, departure);
-      if (nested !== null) return nested;
+      const sibling = successorAmong(
+        store,
+        parent.container.childOrder,
+        departure,
+        shownChildren(store, parent, departure),
+      );
+      if (sibling !== null) return sibling;
       const remembered = parent.container.lastFocusedId;
       if (
         remembered !== undefined &&
@@ -117,6 +129,9 @@ export function chooseSuccessor(
       }
     }
     if (isShownSuccessor(store, parentId, departure)) return parentId;
+  } else {
+    const sibling = successorAmong(store, store.rootIdsTruth, departure);
+    if (sibling !== null) return sibling;
   }
 
   return firstLeafDepthFirst(store, store.rootIdsTruth, departure);

@@ -162,6 +162,20 @@ describe('navigableLeaves', () => {
     expect(navigableLeaves(s, g)).toEqual([id('dock')]);
   });
 
+  it('offers the measured focusable tray when its descendants are decorative', () => {
+    const store = row(['tray']);
+    store.ensureContainer(id('tray'), 'strip', {});
+    store.registerNode(createNode({ id: id('decoration'), parentId: id('tray') }));
+    store.showNode(id('decoration'));
+    const geometry = rects({ tray: [0, 0, 100, 100], decoration: [0, 0, 40, 40] });
+    expect(navigableLeaves(store, geometry)).toEqual([id('tray')]);
+
+    store.registerNode(createNode({ id: id('editor'), parentId: id('tray'), focus: true }));
+    store.showNode(id('editor'));
+    const interactive = rects({ tray: [0, 0, 100, 100], editor: [40, 0, 60, 100] });
+    expect(navigableLeaves(store, interactive)).toEqual([id('editor')]);
+  });
+
   it('skips a node with no geometry', () => {
     const s = row(['a', 'b']);
     const g = rects({ a: [0, 0, 10, 10] });
@@ -199,6 +213,30 @@ describe('navigableLeaves', () => {
       const store = withSide(collapse());
       store.setHints(id('z'), { render: 'flow' });
       expect(navigableLeaves(store, stale)).toEqual([id('a'), id('side')]);
+    });
+
+    it('keeps published flow geometry until the parent’s render mode publishes', () => {
+      const store = row(
+        ['a'],
+        new Store({
+          clock: new FakeClock(),
+          collapsePolicy: collapse(),
+          throttle: { notifyMs: 100 },
+        }),
+      );
+      store.ensureContainer(id('a'), 'strip', {});
+      store.setHints(id('z'), { render: 'flow' });
+      store.flushNow();
+      const geometry = rects({ a: [0, 0, 100, 100] });
+      expect(navigableLeaves(store, geometry)).toEqual([id('a')]);
+
+      store.setHints(id('z'), { render: undefined });
+      expect(store.getNodeTruth(id('z'))?.hints?.render).toBeUndefined();
+      expect(store.getNode(id('z'))?.hints?.render).toBe('flow');
+      expect(navigableLeaves(store, geometry)).toEqual([id('a')]);
+
+      store.flushNow();
+      expect(navigableLeaves(store, geometry)).toEqual([]);
     });
 
     it('keeps an empty pane when its layout reports the shared tracks stayed open', () => {

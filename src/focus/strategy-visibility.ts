@@ -55,11 +55,16 @@ export interface FocusDeparture {
   removeSlot: boolean;
 }
 
+export interface VisibilityProjection extends Partial<FocusDeparture> {
+  order?: readonly NodeId[];
+  placements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
+}
+
 /** Children the strategy can show in the current or projected arrangement. */
 export function shownChildren(
   store: Store,
   parent: Node,
-  projection: Partial<FocusDeparture> & { order?: readonly NodeId[] } = {},
+  projection: VisibilityProjection = {},
 ): ReadonlySet<NodeId> | undefined {
   const container = parent.container;
   if (!container || parent.hints?.render === 'flow') return undefined;
@@ -85,7 +90,12 @@ export function shownChildren(
   const items = projected.flatMap((id, index) => {
     const child = id === departing ? undefined : store.getNodeTruth(id);
     if (child?.lifecycle.state !== 'visible') return [];
-    const item = nodeToLayoutItem(child);
+    const placement = projection.placements?.get(id);
+    const item = nodeToLayoutItem(
+      placement && child.membership
+        ? { ...child, membership: { ...child.membership, placement } }
+        : child,
+    );
     if (settlePins && typeof item.placement?.pinned === 'number') item.placement.pinned = index;
     const measured = natural?.get(id);
     if (measured && item.hints?.sizing) item.natural = measured;
