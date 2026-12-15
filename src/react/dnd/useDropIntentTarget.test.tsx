@@ -1,5 +1,5 @@
 import { act, cleanup, render } from '@testing-library/react';
-import { useLayoutEffect, useRef } from 'react';
+import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   asNodeId,
@@ -8,11 +8,13 @@ import {
   type DragController,
   type DropIntent,
   IDENTITY_VIEW,
+  resolveDropIntent,
   Store,
 } from '../../index.js';
 import { Provider } from '../Provider.js';
 import { DragProvider, useDragController } from './DragProvider.js';
 import { type DropIntentContext, useDropIntentTarget } from './useDropIntentTarget.js';
+import { useDropPreview } from './useDropPreview.js';
 import { useDropTarget } from './useDropTarget.js';
 
 const Z = asNodeId('z');
@@ -42,6 +44,20 @@ function bounds(el: Element, top: number, width: number, height: number): void {
   });
 }
 
+function PreviewCursor({
+  target,
+  observe,
+}: {
+  target: RefObject<HTMLDivElement | null>;
+  observe: (point: { x: number; y: number }) => void;
+}) {
+  const cursor = useDropPreview(Z, 'none', target).preview?.cursor;
+  useLayoutEffect(() => {
+    if (cursor) observe(cursor);
+  }, [cursor, observe]);
+  return null;
+}
+
 function Fixture({
   preview,
   observe,
@@ -53,6 +69,7 @@ function Fixture({
   requireCell,
   readBaseLayout,
   measureSource,
+  previewCursor,
 }: {
   preview: boolean;
   observe: (ctx: DropIntentContext) => void;
@@ -64,6 +81,7 @@ function Fixture({
   requireCell?: boolean;
   readBaseLayout?: () => ContainerLayout;
   measureSource?: boolean;
+  previewCursor?: (point: { x: number; y: number }) => void;
 }) {
   const target = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
@@ -91,6 +109,7 @@ function Fixture({
   capture(useDragController());
   return (
     <div ref={outer} data-testid="outer">
+      {previewCursor && <PreviewCursor target={target} observe={previewCursor} />}
       <div ref={inner} data-testid="inner">
         <div
           dir={flow === true ? 'rtl' : undefined}
@@ -227,6 +246,67 @@ it('rebuilds an active preview from the no-preview placements after resize or hi
   placements = new Map([[BODY, rect(0, 200)]]);
   await sample(c, 24, 20);
   expect(observed.mock.lastCall?.[0].rects).toEqual([{ id: BODY, rect: rect(0, 200) }]);
+});
+
+it('uses a resized base pane for the release seam while the preview is unchanged', async () => {
+  const store = storeWithNodes();
+  const from = asNodeId('from');
+  store.registerNode(
+    createNode({ kind: 'zone', id: from, container: { strategyId: 'strip', config: {} } }),
+  );
+  store.moveNode(SOURCE, from);
+  let c!: DragController;
+  const rect = (x: number, w: number) => ({ x, y: 0, w, h: 100, z: 0 });
+  let width = 100;
+  const readBaseLayout = (): ContainerLayout => ({
+    placements: new Map([
+      [HEADER, rect(0, width)],
+      [BODY, rect(width, 400 - width)],
+    ]),
+    affordances: [],
+    unplaced: [],
+    isPreview: false,
+    mode: 'placed',
+    viewport: { w: 400, h: 100 },
+    scroll: { x: 0, y: 0 },
+    view: IDENTITY_VIEW,
+  });
+  const tree = (preview: boolean) => (
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(ctl) => {
+            c = ctl;
+          }}
+          preview={preview}
+          observe={() => {}}
+          retarget={false}
+          resolve={({ rects, point }) => resolveDropIntent(rects, point, 'x')}
+          readBaseLayout={readBaseLayout}
+        />
+      </DragProvider>
+    </Provider>
+  );
+  const { rerender, getByTestId } = render(tree(false));
+  bounds(getByTestId('inner'), 0, 400, 100);
+  bounds(getByTestId('target'), 0, 400, 100);
+  bounds(getByTestId('header'), 0, 100, 100);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(100, 0, 300, 100);
+  act(() => {
+    expect(c.tryBegin(SOURCE)).toBe(true);
+  });
+  await sample(c, 125, 25);
+  expect(c.state()?.hover?.insertIndex).toBe(1);
+  rerender(tree(true));
+  await sample(c, 125, 26);
+  expect(c.state()?.hover?.insertIndex).toBe(1);
+
+  act(() => {
+    width = 300;
+    store.patchPlacement(HEADER, { size: { w: width } });
+    c.drop({ x: 125, y: 26 });
+  });
+  expect(store.getNodeTruth(Z)?.container?.childOrder).toEqual([SOURCE, HEADER, BODY]);
 });
 
 it('keeps concealed measurement wrappers out of custom drop geometry', async () => {
@@ -457,6 +537,66 @@ it('passes the scrolled box content point to the grid cell resolver', async () =
   await sample(c, 20, 15);
   expect(cellAt).toHaveBeenCalledWith({ x: 20, y: 115 }, SOURCE);
   expect(c.state()?.hover?.intent).toEqual({ kind: 'cell', cell: { col: 0, row: 2 } });
+});
+
+it('uses the same turned and scrolled content point for grid cells and previews', async () => {
+  vi.stubGlobal(
+    'DOMMatrixReadOnly',
+    class {
+      readonly a = 0;
+      readonly b = 1;
+      readonly c = -1;
+      readonly d = 0;
+    },
+  );
+  try {
+    const store = storeWithNodes();
+    let c!: DragController;
+    const cellAt = vi.fn((point: { x: number; y: number }) => ({
+      col: Math.floor(point.x / 50),
+      row: Math.floor(point.y / 50),
+    }));
+    const previewCursor = vi.fn();
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(ctl) => {
+              c = ctl;
+            }}
+            preview={false}
+            observe={() => {}}
+            retarget={false}
+            cellAt={cellAt}
+            previewCursor={previewCursor}
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const inner = getByTestId('inner');
+    const target = getByTestId('target');
+    inner.style.transform = 'matrix(0, 1, -1, 0, 0, 0)';
+    bounds(inner, 0, 400, 400);
+    bounds(target, 20, 120, 240);
+    target.getBoundingClientRect = () => new DOMRect(10, 20, 120, 240);
+    Object.defineProperties(target, {
+      offsetWidth: { value: 240 },
+      offsetHeight: { value: 120 },
+      clientLeft: { value: 2 },
+      clientTop: { value: 4 },
+    });
+    target.scrollLeft = 12;
+    target.scrollTop = 24;
+    act(() => {
+      expect(c.tryBegin(SOURCE)).toBe(true);
+    });
+    await sample(c, 115, 40);
+    expect(cellAt).toHaveBeenCalledWith({ x: 30, y: 35 }, SOURCE);
+    expect(c.state()?.hover?.intent).toEqual({ kind: 'cell', cell: { col: 0, row: 0 } });
+    expect(previewCursor).toHaveBeenLastCalledWith({ x: 30, y: 35 });
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it('refuses a release that moved from a fitting cell to a refused cell', async () => {

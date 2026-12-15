@@ -182,17 +182,30 @@ export function layoutOrigin(
 }
 
 /**
- * A screen point in `el`'s own layout pixels, measured from the inside of its
- * border. Uses the axis-aligned mapping of `elementScale`, as expected by
- * strategy `cursor` and `cellAt` inputs.
+ * A screen point in `el`'s own layout pixels, measured from the inside of
+ * its border after undoing the element's composed transform.
  */
 export function layoutPointIn(
   point: { x: number; y: number },
   el: Element,
 ): { x: number; y: number } {
   const r = el.getBoundingClientRect();
-  const scale = elementScale(el);
-  const local = toLocalPoint(point, layoutOrigin(r, scale), scale);
+  const { a, b, c, d, x, y } = elementTransform(el, r);
+  const determinant = a * d - b * c;
+  let local: { x: number; y: number };
+  if (
+    determinant !== 0 &&
+    Number.isFinite(determinant) &&
+    Number.isFinite(x) &&
+    Number.isFinite(y)
+  ) {
+    const dx = point.x - x;
+    const dy = point.y - y;
+    local = { x: (d * dx - c * dy) / determinant, y: (a * dy - b * dx) / determinant };
+  } else {
+    const scale = elementScale(el);
+    local = toLocalPoint(point, layoutOrigin(r, scale), scale);
+  }
   return { x: local.x - (el.clientLeft ?? 0), y: local.y - (el.clientTop ?? 0) };
 }
 
