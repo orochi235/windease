@@ -35,7 +35,7 @@ const BOXES: Record<string, Box> = {
 
 /** jsdom lays nothing out, so each root answers with the box its id names, or
  *  with none while the workspace has it out of view. */
-function stubRects() {
+function stubRects(nestedFrame?: Box) {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
@@ -43,9 +43,11 @@ function stubRects() {
     const shown = this.getAttribute('data-workspace-state') === 'placed';
     const b = this.classList.contains('windease-workspace')
       ? FRAME
-      : id && shown
-        ? (BOXES[id] ?? { x: 0, y: 0, w: 0, h: 0 })
-        : { x: 0, y: 0, w: 0, h: 0 };
+      : this.classList.contains('nested-frame') && nestedFrame
+        ? nestedFrame
+        : id && shown
+          ? (BOXES[id] ?? { x: 0, y: 0, w: 0, h: 0 })
+          : { x: 0, y: 0, w: 0, h: 0 };
     return {
       x: b.x,
       y: b.y,
@@ -228,6 +230,28 @@ describe('<Workspace>', () => {
     expect(line.getAttribute('data-affordance')).toBe('workspace-seam-side-main');
     expect(seam.style.left).toBe('198px');
     expect(seam.style.height).toBe('400px');
+  });
+
+  it('uses the painted root edge when its nested shell allows overflow', () => {
+    const store = build();
+    stubRects({ ...FRAME, w: 160 });
+    const layout = (overflow: 'visible' | 'hidden') => (
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <div className="nested-frame" style={{ overflow }}>
+            <WorkspaceRoot id={SIDE} />
+          </div>
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>
+    );
+    const { getByRole, rerender } = render(layout('visible'));
+    expect(getByRole('separator').getAttribute('aria-valuenow')).toBe('200');
+    expect(getByRole('separator').style.left).toBe('198px');
+
+    rerender(layout('hidden'));
+    expect(getByRole('separator').getAttribute('aria-valuenow')).toBe('160');
+    expect(getByRole('separator').style.left).toBe('178px');
   });
 
   it('updates the seam name when a root title changes without moving', () => {

@@ -162,7 +162,7 @@ function measure(
   els: ReadonlyMap<NodeId, HTMLElement>,
 ): ReadonlyMap<NodeId, Rect> {
   const mapRect = contentRectMapper(wrapper);
-  const parents = new Map<HTMLElement, Omit<Rect, 'z'>>();
+  const parents = new Map<HTMLElement, Omit<Rect, 'z'> & { clipX: boolean; clipY: boolean }>();
   const contentOf = (parent: HTMLElement) => {
     const cached = parents.get(parent);
     if (cached) return cached;
@@ -176,11 +176,15 @@ function measure(
     const sy = parent.offsetHeight > 0 ? frame.h / parent.offsetHeight : 1;
     const w = parent.clientWidth > 0 ? parent.clientWidth * sx : frame.w;
     const h = parent.clientHeight > 0 ? parent.clientHeight * sy : frame.h;
+    const overflow = style?.overflow || 'visible';
     const content = {
       x: frame.x + (parent.clientLeft + left) * sx,
       y: frame.y + (parent.clientTop + top) * sy,
       w: w > 0 ? Math.max(0, w - (left + right) * sx) : Infinity,
       h: h > 0 ? Math.max(0, h - (top + bottom) * sy) : Infinity,
+      // The workspace itself is the layout budget for direct roots.
+      clipX: parent === wrapper || (style?.overflowX || overflow) !== 'visible',
+      clipY: parent === wrapper || (style?.overflowY || overflow) !== 'visible',
     };
     parents.set(parent, content);
     return content;
@@ -192,16 +196,16 @@ function measure(
     if (r.width === 0 && r.height === 0) continue;
     const rect = mapRect(r);
     const frame = contentOf(el.parentElement ?? wrapper);
-    const x =
-      frame.w === Infinity ? rect.x : Math.min(frame.x + frame.w, Math.max(frame.x, rect.x));
-    const y =
-      frame.h === Infinity ? rect.y : Math.min(frame.y + frame.h, Math.max(frame.y, rect.y));
+    const clipX = frame.clipX && frame.w !== Infinity;
+    const clipY = frame.clipY && frame.h !== Infinity;
+    const x = clipX ? Math.min(frame.x + frame.w, Math.max(frame.x, rect.x)) : rect.x;
+    const y = clipY ? Math.min(frame.y + frame.h, Math.max(frame.y, rect.y)) : rect.y;
     out.set(id, {
       x,
       y,
       z: 0,
-      w: Math.max(0, Math.min(rect.x + rect.w, frame.x + frame.w) - x),
-      h: Math.max(0, Math.min(rect.y + rect.h, frame.y + frame.h) - y),
+      w: clipX ? Math.max(0, Math.min(rect.x + rect.w, frame.x + frame.w) - x) : rect.w,
+      h: clipY ? Math.max(0, Math.min(rect.y + rect.h, frame.y + frame.h) - y) : rect.h,
     });
   }
   return out;

@@ -6,7 +6,7 @@ function pixels(value: string): number {
 }
 
 /** The next element in the composed tree, including slots and shadow hosts. */
-function composedParent(el: Element): Element | null {
+export function composedParent(el: Element): Element | null {
   if (el.assignedSlot) return el.assignedSlot;
   if (el.parentElement) return el.parentElement;
   const root = el.getRootNode();
