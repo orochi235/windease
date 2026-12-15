@@ -13,7 +13,7 @@ import {
   stageMembershipReplacement,
 } from '../core.js';
 import { emitReordered } from '../events.js';
-import type { MoveOptions } from '../options.js';
+import { type GroupReplacementMoveOptions, REPLACE_GROUP_SLOT } from '../options.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { stageChildOrder } from './order.js';
 import { clampPins, fallback, settle, showArrival } from './settle.js';
@@ -25,7 +25,7 @@ export function moveNodes(
   ids: readonly NodeId[],
   toParentId: NodeId,
   at?: number,
-  opts?: MoveOptions,
+  opts?: GroupReplacementMoveOptions,
 ): void {
   const target = requireNode(c, toParentId);
   if (!target.container) {
@@ -122,16 +122,26 @@ export function moveNodes(
     for (const id of crossing) {
       reports.push(stageMembershipReplacement(c, id, (m) => ({ ...m, parentId: toParentId })));
     }
-    const spliced = (c.nodes.get(toParentId)?.container?.childOrder ?? []).filter(
-      (cid) => !moving.has(cid),
-    );
+    const targetOrder = c.nodes.get(toParentId)?.container?.childOrder ?? [];
+    const replacement = opts?.[REPLACE_GROUP_SLOT];
+    const vacating =
+      replacement && targetOrder.includes(replacement.groupId) ? replacement.groupId : undefined;
+    const spliced = targetOrder.filter((cid) => cid !== vacating && !moving.has(cid));
     const desired = Math.min(insertAt, spliced.length);
     spliced.splice(desired, 0, ...ordered);
     const order = placeRunRespectingPins(spliced, ordered, desired, c.pinnedIndexOf);
+    // The group still owns its record until unsplit unregisters it. Keep it
+    // after the logical order so it consumes neither an insertion slot nor a pin.
+    if (vacating !== undefined) order.push(vacating);
     reports.push(stageChildOrder(c, toParentId, order));
 
     c.publisher.joinStructuralChanges([...ordered, ...sources, toParentId]);
-    clampPins(c, toParentId);
+    clampPins(
+      c,
+      toParentId,
+      false,
+      vacating !== undefined ? { id: vacating, pinned: false } : undefined,
+    );
     for (const report of reports) report();
     for (const id of crossing) {
       const transit = c.nodes.get(id)?.membership?.transit;
@@ -158,6 +168,12 @@ export function moveNodes(
     }
     if (placementDependents.length > 0) {
       c.publisher.joinStructuralChanges([toParentId, ...placementDependents]);
+    }
+    const first = crossing[0];
+    const promote = replacement?.promote;
+    if (first !== undefined && promote) {
+      showArrival(c, toParentId, first);
+      promote();
     }
     for (const id of ordered) {
       const from = sourceOf.get(id) as NodeId;
@@ -207,8 +223,7 @@ export function moveNodes(
       }
     }
     settle(c, { removedFrom: from, addedTo: [toParentId], moved: crossing });
-    const [first] = crossing;
-    if (first !== undefined) showArrival(c, toParentId, first);
+    if (first !== undefined && !promote) showArrival(c, toParentId, first);
   };
   c.store.transact(() => {
     if (sources.has(toParentId)) holdPublication(c, move);

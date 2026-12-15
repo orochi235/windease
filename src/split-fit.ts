@@ -1,3 +1,4 @@
+import { turnedExtent } from './layout/turn.js';
 import type { LayoutItem, LayoutResult, Size } from './layout-types.js';
 import type { Node, NodeHints } from './node.js';
 import type { SplitStrict } from './split-types.js';
@@ -71,10 +72,11 @@ export function placementShortfall(
   for (const item of items) {
     const rect = placements.get(item.id);
     if (!rect) continue;
+    const drawn = rect.turn ? turnedExtent(rect.turn.w, rect.turn.h, rect.turn.deg) : rect;
     for (const a of [axis, other(axis)]) {
       const key = a === 'x' ? 'w' : 'h';
       const needed = item.hints?.minSize?.[key] ?? 0;
-      if (needed > rect[key] + EPSILON) return { axis: a, needed, available: rect[key] };
+      if (needed > drawn[key] + EPSILON) return { axis: a, needed, available: drawn[key] };
     }
   }
   for (const a of [axis, other(axis)]) {

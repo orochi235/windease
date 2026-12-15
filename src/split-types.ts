@@ -31,8 +31,8 @@ export type SplitInput =
       groupId?: NodeId | undefined;
       /** Length must be `into - 1`. */
       newIds: readonly NodeId[];
-      /** Merged over each container config this call writes. A split that
-       * flattens into a same-axis strip parent ignores this config. */
+      /** Options for a new or reconfigured strip. The split's direction sets
+       * its axis. A split into same-axis siblings uses their parent config. */
       config?: Record<string, unknown> | undefined;
       force?: boolean | undefined;
       strict?: SplitStrict | undefined;

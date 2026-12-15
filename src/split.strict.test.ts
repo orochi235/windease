@@ -168,6 +168,25 @@ describe('strict split', () => {
     expect(placements.get(id('n'))?.w).toBe(40);
   });
 
+  it('reports the measured column failure when aligned rows already fit', () => {
+    const s = seeded();
+    s.setHints(id('a'), { minSize: { w: 60, h: 100 } });
+    s.patchPlacement(id('a'), { cell: { col: 0, row: 0 }, span: { rows: 2 } });
+    s.patchPlacement(id('b'), { cell: { col: 1, row: 0 } });
+    const error = catchIt(() =>
+      s.split(id('z'), {
+        direction: 'grid',
+        cols: 2,
+        into: 2,
+        newIds: [id('n')],
+        config: { tracks: { cols: [40, 160] }, cell: { h: 30 }, align: 'between' },
+        strict: { size: { w: 200, h: 140 } },
+      }),
+    );
+    expect(error).toMatchObject({ code: 'no-space', axis: 'x', needed: 60, available: 40 });
+    expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
+  });
+
   it('fits a grid pane beside a track sized by collapse', () => {
     const s = seeded({ axis: 'x' }, new Store({ collapsePolicy: collapse({ to: 24 }) }));
     s.unregisterNode(id('a'));
@@ -231,6 +250,24 @@ describe('strict split', () => {
     expect(s.getNodeTruth(id('b'))?.lifecycle.state).toBe(state);
     expect(placements.has(id('b'))).toBe(false);
     expect(placements.get(id('n'))?.w).toBe(120);
+  });
+
+  it('refuses a strict floor that would contradict a hidden pane’s maximum', () => {
+    const s = seeded({ axis: 'y' });
+    s.hideNode(id('b'));
+    s.setHints(id('b'), { maxSize: { w: 100, h: 200 } });
+    expect(
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          groupId: id('g'),
+          newIds: [id('n')],
+          strict: { size: { w: 300, h: 200 }, minSize: { w: 120, h: 0 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', axis: 'x', needed: 120, available: 100 });
+    expect(s.getNodeTruth(id('b'))?.hints?.minSize).toBeUndefined();
+    expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
   });
 
   it('rechecks arrange locks after begin listeners and before registering any panes', () => {
@@ -623,19 +660,16 @@ describe('strict split', () => {
     expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
   });
 
-  it('uses the configured axis of the wrapping strip', () => {
+  it('admits the requested wrapping axis despite a conflicting config axis', () => {
     const s = seeded();
-    expect(
-      catchIt(() =>
-        s.split(id('b'), {
-          direction: 'y',
-          groupId: id('g'),
-          newIds: [id('n')],
-          config: { axis: 'x' },
-          strict: { size: { w: 100, h: 200 }, minSize: { w: 70, h: 70 } },
-        }),
-      ),
-    ).toMatchObject({ axis: 'x', needed: 140 });
+    s.split(id('b'), {
+      direction: 'y',
+      groupId: id('g'),
+      newIds: [id('n')],
+      config: { axis: 'x' },
+      strict: { size: { w: 100, h: 200 }, minSize: { w: 70, h: 70 } },
+    });
+    expect(s.getContainerView(id('g'))?.config).toMatchObject({ axis: 'y' });
   });
 
   it('fits overlapping strips through a negative gap', () => {
@@ -803,6 +837,68 @@ describe('strict split', () => {
     ).toMatchObject({ code: 'no-space', axis: 'x', needed: 200, available: 120 });
     expect(s.getNodeTruth(id('b'))?.hints?.minSize).toBeUndefined();
     expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
+  });
+
+  it.each(['grid', 'y'] as const)(
+    'uses the visible pane’s laid-out width in a %s split',
+    (direction) => {
+      const s = seeded();
+      s.setStrategy(id('z'), 'stack');
+      s.setHints(id('b'), { maxSize: { w: 80, h: 240 } });
+      const size = { w: 120, h: 240 };
+      const common = {
+        groupId: id('g'),
+        newIds: [id('n')],
+        strict: { size, minSize: { w: 100, h: 100 } },
+      };
+      s.split(
+        id('b'),
+        direction === 'grid'
+          ? { ...common, direction, cols: 1, into: 2 }
+          : { ...common, direction },
+      );
+      const layout = runStrategyForContainer(
+        s,
+        id('g'),
+        size,
+        direction === 'grid' ? gridStrategy : stripStrategy,
+        undefined,
+      );
+      expect(layout.placements.get(id('b'))?.w).toBe(120);
+      expect(layout.placements.get(id('n'))?.w).toBe(120);
+    },
+  );
+
+  it('checks a turned pane’s drawn footprint within its reserved size', () => {
+    const s = seeded({ axis: 'y' });
+    s.setHints(id('b'), { preferredSize: { w: 60, h: 120 }, turn: 90 });
+    expect(
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          groupId: id('g'),
+          newIds: [id('n')],
+          strict: { size: { w: 300, h: 140 }, minSize: { w: 0, h: 100 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', axis: 'y', needed: 100, available: 60 });
+    expect(s.getNodeTruth(id('g'))).toBeUndefined();
+  });
+
+  it('refuses when cross-axis padding alone exceeds the slot', () => {
+    const s = seeded({ axis: 'y' });
+    expect(
+      catchIt(() =>
+        s.split(id('b'), {
+          direction: 'x',
+          groupId: id('g'),
+          newIds: [id('n')],
+          config: { padding: 15 },
+          strict: { size: { w: 200, h: 20 } },
+        }),
+      ),
+    ).toMatchObject({ code: 'no-space', axis: 'y', needed: 30, available: 20 });
+    expect(s.getNodeTruth(id('g'))).toBeUndefined();
   });
 
   it('refuses to flatten into a strip that is displaying a zoomed pane', () => {
