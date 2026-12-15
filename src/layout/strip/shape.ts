@@ -77,7 +77,9 @@ export function placedRect(item: LayoutItem, rect: Rect): PlacedRect {
   const deg = shapeTurn(item);
   if (deg === undefined) return rect;
   const box = drawnBox(item);
-  if (box === undefined) return deg % 360 === 0 ? rect : fitSlotTurn(rect, deg);
+  if (box === undefined) {
+    return deg % 360 === 0 || rect.w === 0 || rect.h === 0 ? rect : fitSlotTurn(rect, deg);
+  }
   const drawn = turnedExtent(box.w, box.h, deg);
   const scale = Math.min(1, rect.w / drawn.w, rect.h / drawn.h);
   return withDrawnBox(rect, deg, box.w * scale, box.h * scale);

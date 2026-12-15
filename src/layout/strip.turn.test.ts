@@ -210,8 +210,9 @@ describe('strip: turn', () => {
     expect(rect([card('a')], { crossAlign: 'center' }, 'a').turn).toBeUndefined();
   });
 
-  it('is inert on a child whose size the row decides', () => {
+  it('omits drawing metadata when a slot has no width', () => {
     const r = rect([{ id: 'a', hints: { turn: 90 } }], { crossAlign: 'center' }, 'a');
+    expect(r.w).toBe(0);
     expect(r.turn).toBeUndefined();
   });
 

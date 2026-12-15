@@ -245,10 +245,12 @@ describe('focus successor', () => {
     store.showNode(id('sidebar'));
     store.registerNode(createNode({ id: id('logs'), parentId: id('z'), focus: true }));
     store.showNode(id('logs'));
+    store.patchPlacement(id('logs'), { size: { w: 80 } });
     const host = new ContainerHost(store, id('z'), new Map([['strip', stripStrategy as never]]));
     host.setViewport({ w: 300, h: 100 });
     try {
       expect(host.layout().placements.get(id('sidebar'))).toMatchObject({ w: 24, collapsed: true });
+      expect(host.layout().placements.get(id('logs'))?.w).toBe(80);
       store.focusNode(id('editor'));
       store.hideNode(id('editor'));
       expect(store.focusedIdTruth).toBe(id('logs'));
