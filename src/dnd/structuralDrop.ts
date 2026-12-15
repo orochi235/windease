@@ -1,7 +1,7 @@
 import { createNode } from '../constructors.js';
 import { readDropConfig, type WrapConfig } from '../container-config.js';
 import type { LayoutStrategy } from '../layout-types.js';
-import type { NodeId } from '../node.js';
+import type { NodeHints, NodeId } from '../node.js';
 import { STACK_STRATEGY_ID, type Store } from '../store/index.js';
 import {
   APPLY_DOCK_METADATA,
@@ -57,6 +57,22 @@ export interface SplitDrop {
   splitConfig: Record<string, unknown> | undefined;
 }
 
+/** The geometry a split-drop wrapper carries from the pane inside it. */
+export function splitWrapperHints(hints: NodeHints | undefined): NodeHints {
+  const { minSize, maxSize, preferredSize, aspect } = hints ?? {};
+  return {
+    ...(minSize ? { minSize } : {}),
+    ...(maxSize ? { maxSize } : {}),
+    ...(preferredSize ? { preferredSize } : {}),
+    ...(aspect !== undefined ? { aspect } : {}),
+  };
+}
+
+export function splitDropWrap(config: unknown, sourceStrategyId: string | undefined) {
+  const wrap = readDropConfig(config).wrap;
+  return wrap?.strategyId === sourceStrategyId ? undefined : wrap;
+}
+
 /**
  * Commit a split drop: `draggingId` and `ontoId` share a new strip in
  * `ontoId`'s slot. Under the target's `drop.wrap`, the source then sits in a
@@ -70,12 +86,9 @@ export function dropSplit(store: Store, d: SplitDrop): void {
     SPLIT_INHERITS.filter((k) => from[k] !== undefined).map((k) => [k, from[k]]),
   );
   const config = { ...inherited, ...d.splitConfig };
-  const wrap = readDropConfig(from).wrap;
-  const wraps =
-    wrap !== undefined &&
-    store.getNodeTruth(d.draggingId)?.container?.strategyId !== wrap.strategyId;
+  const wrap = splitDropWrap(from, store.getNodeTruth(d.draggingId)?.container?.strategyId);
   try {
-    const wrapper = wraps ? d.wrapId() : undefined;
+    const wrapper = wrap ? d.wrapId() : undefined;
     if (wrapper !== undefined && (wrapper === d.id || store.getNodeTruth(wrapper))) {
       throw new Error(`split wrapper ${wrapper} is already in use`);
     }
@@ -91,7 +104,7 @@ export function dropSplit(store: Store, d: SplitDrop): void {
     }, 'splitDrop');
     trace(
       'dnd',
-      `drop: split ${d.draggingId} onto ${d.ontoId} ${d.axis}/${d.edge} as ${d.id}${wraps ? `, wrapped in ${wrap.strategyId}` : ''}`,
+      `drop: split ${d.draggingId} onto ${d.ontoId} ${d.axis}/${d.edge} as ${d.id}${wrap ? `, wrapped in ${wrap.strategyId}` : ''}`,
     );
   } catch (err) {
     trace('dnd', `drop failed: ${(err as Error).message}`);
@@ -101,21 +114,15 @@ export function dropSplit(store: Store, d: SplitDrop): void {
 /** Put `nodeId` alone in a new `wrap`-shaped container at its own index. */
 function wrapInPlace(store: Store, nodeId: NodeId, id: NodeId, wrap: WrapConfig): void {
   const node = store.getNodeTruth(nodeId);
-  const parentId = node?.membership?.parentId;
-  if (parentId === undefined) return;
+  if (!node?.membership) return;
+  const { parentId } = node.membership;
   const at = store.getNodeTruth(parentId)?.container?.childOrder.indexOf(nodeId) ?? -1;
-  const { minSize, maxSize, preferredSize, aspect } = node?.hints ?? {};
   store.registerNode(
     createNode({
       id,
       kind: wrap.kind ?? 'group',
       parentId,
-      hints: {
-        ...(minSize ? { minSize } : {}),
-        ...(maxSize ? { maxSize } : {}),
-        ...(preferredSize ? { preferredSize } : {}),
-        ...(aspect !== undefined ? { aspect } : {}),
-      },
+      hints: splitWrapperHints(node.hints),
       container: {
         strategyId: wrap.strategyId,
         config: {

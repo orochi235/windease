@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, Store } from '../index.js';
+import { stripStrategy } from '../layout/strip/index.js';
+import { runStrategyForContainer } from '../layout-node-adapter.js';
 import { dropSplit } from './structuralDrop.js';
 
 const id = asNodeId;
@@ -89,6 +91,52 @@ describe('dropSplit under drop.wrap', () => {
       preferredSize: { w: 160, h: 260 },
     });
     expect(order(s, 'other')).toEqual([id('sq')]);
+  });
+
+  it('previews the incoming wrapper rather than the rotated pane inside it', () => {
+    const store = buildStore(wrap);
+    const source = id('p');
+    const hints = { preferredSize: { w: 100, h: 50 }, turn: 90, sizing: { h: 'content' as const } };
+    store.setHints(source, hints);
+    const viewport = { w: 300, h: 300 };
+    const proposed = runStrategyForContainer(
+      store,
+      id('z'),
+      viewport,
+      stripStrategy,
+      undefined,
+      {
+        insertId: source,
+        insertItem: { id: source, hints, natural: { w: 200, h: 125 } },
+        cursor: { x: 0, y: 200 },
+        split: { ontoId: id('sa'), axis: 'y', edge: 'end' },
+      },
+      undefined,
+      undefined,
+      undefined,
+      stripStrategy,
+    );
+
+    split(store, source);
+
+    const outer = runStrategyForContainer(store, id('z'), viewport, stripStrategy, undefined);
+    const slot = outer.placements.get(id('g1'))!;
+    const committed = runStrategyForContainer(
+      store,
+      id('g1'),
+      { w: slot.w, h: slot.h },
+      stripStrategy,
+      undefined,
+    );
+    const wrapper = committed.placements.get(id('w1'))!;
+    expect(proposed.isPreview).toBe(true);
+    expect(proposed.placements.get(source)).toEqual({
+      ...wrapper,
+      x: wrapper.x + slot.x,
+      y: wrapper.y + slot.y,
+    });
+    expect(wrapper.h).toBe(50);
+    expect(store.getNodeTruth(source)?.hints?.turn).toBe(90);
   });
 
   it('lets the first pane enter its newly registered wrapper despite that wrapper’s locks', () => {

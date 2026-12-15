@@ -119,20 +119,7 @@ export function moveNodes(
       c.publisher.markDirty(p, { bypass: true });
     }
 
-    for (const id of crossing) {
-      const transit = c.nodes.get(id)?.membership?.transit;
-      if (transit) {
-        runStoreCallback(c, () => transit.send('beginClaim'));
-        replaceNode(c, id);
-        events.emit('node.transitioned', {
-          id,
-          machine: 'transit',
-          from: 'releasing',
-          to: 'claiming',
-        });
-      }
-      replaceMembership(c, id, (m) => ({ ...m, parentId: toParentId }));
-    }
+    for (const id of crossing) replaceMembership(c, id, (m) => ({ ...m, parentId: toParentId }));
 
     replaceContainer(c, toParentId, (cap) => {
       const spliced = [...cap.childOrder];
@@ -145,6 +132,19 @@ export function moveNodes(
     });
 
     c.publisher.joinStructuralChanges([...ordered, ...sources, toParentId]);
+    for (const id of crossing) {
+      const transit = c.nodes.get(id)?.membership?.transit;
+      if (!transit) continue;
+      runStoreCallback(c, () => transit.send('beginClaim'));
+      replaceNode(c, id);
+      events.emit('node.transitioned', {
+        id,
+        machine: 'transit',
+        from: 'releasing',
+        to: 'claiming',
+      });
+    }
+
     const landed = c.nodes.get(toParentId)?.container?.childOrder ?? [];
     for (const id of ordered) {
       const from = sourceOf.get(id) as NodeId;

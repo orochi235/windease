@@ -6,6 +6,7 @@ import type { StripConfig } from './config.js';
 import { dispatchStrip } from './drag/dispatch.js';
 import { collapseOf } from './extent.js';
 import { layoutStrip } from './layout.js';
+import { placedOf } from './placed.js';
 
 /**
  * Stacks children along one axis, sharing the main-axis extent and filling the
@@ -44,12 +45,18 @@ export const stripStrategy: LayoutStrategy<void, string> = {
     const cap = readCount((options as StripConfig).maxItems);
     return cap === undefined || items.length <= cap;
   },
-  shownChildren({ items, options }) {
+  shownChildren({ items, options, container }) {
     const zoomed = zoomedOf(items, options.zoom);
     if (zoomed) return [zoomed.id];
+    const cfg = options as StripConfig;
+    const axis = cfg.axis ?? 'x';
     const cap = readCount(options.maxItems) ?? items.length;
-    return selectByCapacity(items, Math.min(items.length, cap))
-      .placed.filter((item) => (collapseOf(item) ?? Infinity) >= MIN_NAVIGABLE_PX)
+    const { placed } =
+      container && cfg.overflowMode === 'unplaced'
+        ? placedOf(items, cfg, axis, axis === 'x' ? container.w : container.h)
+        : selectByCapacity(items, Math.min(items.length, cap));
+    return placed
+      .filter((item) => (collapseOf(item) ?? Infinity) >= MIN_NAVIGABLE_PX)
       .map(({ id }) => id);
   },
   layout: layoutStrip,
