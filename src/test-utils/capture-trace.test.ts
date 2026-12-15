@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { configureTrace, isTraceEnabled, trace } from '../trace.js';
+import { configureTrace, isTraceEnabled, setTraceSink, trace } from '../trace.js';
 import { captureTrace } from './capture-trace.js';
 
 describe('captureTrace', () => {
@@ -97,6 +97,25 @@ describe('captureTrace', () => {
   it('restores itself when the test that made it ends', () => {
     expect(console.log).toBe(pristineLog);
     expect(isTraceEnabled('throttle')).toBe(false);
+  });
+
+  it('returns output to the previously installed sink after the last capture', () => {
+    const sink = vi.fn();
+    setTraceSink(sink);
+    configureTrace('history');
+    try {
+      const outer = captureTrace('dnd');
+      const inner = captureTrace('layout');
+      inner.stop();
+      trace('dnd', 'outer capture');
+      expect(outer.lines).toEqual(['[windease:dnd] outer capture']);
+      outer.stop();
+      trace('history', 'original sink', { id: 'a' });
+      expect(sink.mock.calls).toEqual([['[windease:history]', 'original sink', { id: 'a' }]]);
+    } finally {
+      setTraceSink();
+      configureTrace(null);
+    }
   });
 
   it('stops collecting after stop()', () => {

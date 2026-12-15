@@ -321,7 +321,7 @@ function buryFor(input: WorkspaceInput, g: SeamGeometry, read: Read): Affordance
   return bury.atMin === undefined && bury.atMax === undefined ? undefined : bury;
 }
 
-/** @internal Revalidate the armed edge against the current seam and live locks. */
+/** @internal Revalidate the armed edge against the current seam, size and live locks. */
 export function canCommitWorkspaceBury(
   input: WorkspaceInput,
   affordanceId: string,
@@ -340,8 +340,12 @@ export function canCommitWorkspaceBury(
   const raw = geometries.get(seam);
   const axis = limits.get(sizedOf(seam))?.[seam.axis];
   const g = raw && axis && constrainSeam(raw, axis, read);
-  const bury = g && buryFor(input, g, read);
-  return bury?.atMin === victim || bury?.atMax === victim;
+  if (!g) return false;
+  const bury = buryFor(input, g, read);
+  return (
+    (bury?.atMin === victim && g.pos <= g.min + EPSILON) ||
+    (bury?.atMax === victim && g.pos >= g.max - EPSILON)
+  );
 }
 
 function seamAffordance(input: WorkspaceInput, g: SeamGeometry, read: Read): Affordance {

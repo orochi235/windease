@@ -32,6 +32,16 @@ export function setTraceSink(sink?: typeof traceSink): void {
   traceSink = sink;
 }
 
+/** @internal Save the exact filter and sink while a test captures trace output. */
+export function saveTraceConfiguration(): () => void {
+  const categories = enabled;
+  const sink = traceSink;
+  return () => {
+    enabled = categories;
+    traceSink = sink;
+  };
+}
+
 /**
  * Enable trace categories at runtime, replacing whatever was enabled before.
  * Accepts a comma-separated string, an array, `'*'` for everything, or `null`

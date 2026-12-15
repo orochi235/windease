@@ -1,9 +1,8 @@
 import { onTestFinished } from 'vitest';
 import {
   configureTrace,
-  isTraceEnabled,
+  saveTraceConfiguration,
   setTraceSink,
-  TRACE_CATEGORIES,
   type TraceCategory,
 } from '../trace.js';
 
@@ -24,7 +23,7 @@ interface ActiveCapture {
 }
 
 const captures: ActiveCapture[] = [];
-let savedCategories: TraceCategory[] | undefined;
+let restore: (() => void) | undefined;
 
 function renderData(data: unknown): string {
   try {
@@ -47,10 +46,9 @@ function refreshCapture(): void {
       );
     });
     configureTrace(active.categories);
-  } else if (savedCategories) {
-    setTraceSink();
-    configureTrace(savedCategories);
-    savedCategories = undefined;
+  } else {
+    restore?.();
+    restore = undefined;
   }
 }
 
@@ -65,7 +63,7 @@ export function captureTrace(...categories: TraceCategory[]): TraceCapture {
     refreshCapture();
   };
   onTestFinished(stop);
-  savedCategories ??= TRACE_CATEGORIES.filter(isTraceEnabled);
+  restore ??= saveTraceConfiguration();
   captures.push(capture);
   refreshCapture();
 
