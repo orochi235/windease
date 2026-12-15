@@ -12,6 +12,13 @@ export function isRecord(v: unknown): v is Record<string, unknown> {
   );
 }
 
+const EMPTY_OPTIONS: Record<string, unknown> = Object.freeze({});
+
+/** Pass a valid option bag to a strategy without changing the stored config. */
+export function strategyOptions(config: unknown): Record<string, unknown> {
+  return isRecord(config) ? config : EMPTY_OPTIONS;
+}
+
 /** Structural equality, so a config literal rebuilt each render with the same
  *  values does not rewrite the store and notify its way into a render loop. */
 export function sameConfig(a: unknown, b: unknown): boolean {
