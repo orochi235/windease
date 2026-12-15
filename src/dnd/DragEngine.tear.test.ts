@@ -447,6 +447,58 @@ describe('DragEngine — docking back', () => {
     expect(txns()).toBe(1);
   });
 
+  it('finishes a stack dock when registration locks the tab’s resize', () => {
+    const { s, e, onto } = ontoWindow();
+    const source = id('a');
+    s.events.on('node.registered', ({ id: group }) => {
+      if (s.getNodeTruth(group)?.container?.strategyId === 'stack')
+        s.setLock(source, { resize: true });
+    });
+    expect(e.tryBegin(source)).toBe(true);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+
+    expect(s.getParent(source)?.container?.childOrder).toEqual([onto, source]);
+    expect(s.getPlacement(source)).toEqual({ size: { w: 90 } });
+    expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
+    expect(s.isLocked(source, 'resize')).toBe(true);
+  });
+
+  it('clears a floating pane when splitting it into a tear-enabled wrap stack', () => {
+    const { s, e, onto } = ontoWindow();
+    const source = id('a');
+    s.updateContainerConfig(ROOT, {
+      drop: { wrap: { strategyId: 'stack', config: { tear: 'float' } } },
+    });
+    e.addDropTarget(ROOT, {
+      bounds: () => ROOT_BOX,
+      getDropIntent: () => ({ kind: 'split', ontoId: onto, axis: 'y', edge: 'end' }),
+    });
+    s.setLock(source, { resize: true });
+    expect(e.tryBegin(source)).toBe(true);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover?.accepted).toBe(false);
+    e.drop();
+    expect(s.getParent(source)?.id).toBe(ROOT);
+
+    s.setLock(source, { resize: false });
+    expect(e.tryBegin(source)).toBe(true);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+
+    const tabStack = s.getParent(source);
+    expect(tabStack?.container).toMatchObject({
+      strategyId: 'stack',
+      childOrder: [source],
+      config: { tear: 'float', activeId: source },
+    });
+    expect(s.getParent(onto)?.container?.childOrder).toEqual([onto, tabStack?.id]);
+    expect(s.getPlacement(source)).toEqual({ size: { w: 90 } });
+    expect(s.getNodeTruth(source)?.hints?.preferredSize).toEqual({ w: 80, h: 50 });
+  });
+
   it('refuses creating the tear stack when docking cannot restore the saved size', () => {
     const { s, e, onto } = ontoWindow();
     s.setLock(id('a'), { resize: true });

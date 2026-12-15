@@ -3,7 +3,7 @@ import { trace } from '../../trace.js';
 import { controlAffordances, iconRestore, windowControls } from '../desktop-controls.js';
 import { innerHidden, type LayoutInput, type RunInner, scopedAffordance } from '../forward.js';
 import { innerConfig } from '../inner-config.js';
-import { placementOf } from '../placement-of.js';
+import { placementOf, withPlacement } from '../placement-of.js';
 import {
   DEFAULT_HANDLE_SIZE,
   DESKTOP_DRAG_PREFIX,
@@ -164,7 +164,9 @@ export function composeDesktop<TInner>(
     const resizeRect = (edge: Edge) =>
       resize.find(({ id }) => id === `${DESKTOP_RESIZE_PREFIX}${edge}:${item.id}`)?.rect;
     const controls = controlAffordances(
-      item,
+      shaded.has(item.id)
+        ? withPlacement(item, { controls: windowControls(item, cfg).filter((c) => c !== 'depth') })
+        : item,
       rect,
       minimized,
       cfg,
@@ -172,15 +174,13 @@ export function composeDesktop<TInner>(
       axes !== null && !item.lock?.move,
       {
         north: resizeRect('n')?.h ?? 0,
-        south: Math.max(
-          resizeRect('s')?.h ?? 0,
-          resizeRect('sw')?.h ?? 0,
-          resizeRect('se')?.h ?? 0,
-        ),
+        south: resizeRect('s')?.h ?? 0,
         start: resizeRect('w')?.w ?? 0,
         end: resizeRect('e')?.w ?? 0,
         startCorner: resizeRect('nw'),
         endCorner: resizeRect('ne'),
+        bottomStartCorner: resizeRect('sw'),
+        bottomEndCorner: resizeRect('se'),
       },
     );
     affordances.push(...controls);

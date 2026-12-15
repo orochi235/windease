@@ -1,6 +1,7 @@
 import { type CollapseDrag, resolveCollapse } from './collapse.js';
 import { orderIndexOfVisibleSeam } from './dnd/seamIndex.js';
 import { splitDropWrap, splitWrapperHints } from './dnd/structuralDrop.js';
+import { projectDeparture } from './drop-departure.js';
 import { withPreviewItem } from './layout/preview-items.js';
 import { splitPreviewPlacements } from './layout/split-preview.js';
 import type {
@@ -141,34 +142,6 @@ export function projectLayoutChildren(
   return { items, hidden };
 }
 
-/** The part of the tree that changes when a preview's source leaves. */
-function previewDeparture(store: Store, source: NodeId, destination?: NodeId) {
-  const removed = new Set<NodeId>([source]);
-  let parentId = store.getNodeTruth(source)?.membership?.parentId;
-  let replacement: { group: Node; survivor: Node } | undefined;
-  while (parentId !== undefined && parentId !== destination) {
-    const group = store.getNodeTruth(parentId);
-    if (!group?.container || !group.membership || store.isLocked(parentId, 'destroy')) break;
-    const remaining = group.container.childOrder.filter((id) => !removed.has(id));
-    if (remaining.length === 0 && group.container.autoPrune) {
-      removed.add(parentId);
-      parentId = group.membership.parentId;
-      continue;
-    }
-    const survivor = remaining.length === 1 ? store.getNodeTruth(remaining[0]!) : undefined;
-    if (
-      survivor &&
-      group.container.autoUnsplit &&
-      !store.isLocked(parentId, 'dragOut') &&
-      !store.isLocked(group.membership.parentId, 'arrange')
-    ) {
-      replacement = { group, survivor };
-    }
-    break;
-  }
-  return { removed, replacement };
-}
-
 /** An insertion is drawn in the target only while that target will survive it. */
 export function insertionDissolvesTarget(
   store: Store,
@@ -194,7 +167,7 @@ export function insertionDissolvesTarget(
   }
   // If the sole incumbent prunes on departure, the source becomes the
   // destination's only child. The destination then hands it up to its parent.
-  return previewDeparture(store, sourceId, parentId).removed.has(onlyChild);
+  return projectDeparture(store, sourceId, parentId).removed.has(onlyChild);
 }
 
 function projectDropChildren(
@@ -210,31 +183,15 @@ function projectDropChildren(
     ontoId === undefined && store.getNodeTruth(sourceId)?.membership?.parentId === parentId;
   const { removed, replacement } = localMove
     ? { removed: new Set<NodeId>(), replacement: undefined }
-    : previewDeparture(store, sourceId, ontoId === undefined ? parentId : undefined);
+    : projectDeparture(store, sourceId, ontoId === undefined ? parentId : undefined);
   const children = getPublishedChildren(store, parentId);
   const byId = new Map(children.map((child) => [child.id, child]));
   let order = children.map((child) => child.id).filter((id) => !removed.has(id));
   const pinOf = (id: NodeId) => store.getPinnedIndex(id);
   let replacedSlot: NodeId | undefined;
-  const survivorMembership = replacement?.survivor.membership;
-
-  if (replacement?.group.membership?.parentId === parentId && survivorMembership) {
+  if (replacement?.group.membership?.parentId === parentId) {
     const { group, survivor } = replacement;
-    const placement = { ...survivorMembership.placement };
-    delete placement.cell;
-    delete placement.size;
-    delete placement.share;
-    delete placement.span;
-    delete placement.page;
-    delete placement.pinned;
-    byId.set(group.id, {
-      ...survivor,
-      membership: {
-        ...survivorMembership,
-        parentId,
-        placement: { ...placement, ...group.membership?.placement },
-      },
-    });
+    byId.set(group.id, survivor);
     replacedSlot = group.id;
   }
   const wrapperId = ontoId ?? replacedSlot;

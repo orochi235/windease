@@ -5,7 +5,7 @@ Repeated blind reviews of the area `layout.column-desktop` (6 files, 1642 lines)
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
-Stopped: D56 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.15. `skulkr scour report layout.column-desktop` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.19. `skulkr scour report layout.column-desktop` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -33,6 +33,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  16 | codex  |        3 |   0 |       59 |  31 |  14 |       91.2 |   32.2 |    24.6% | $0.31 |    $0.12 |     1.3 |
 |  17 | codex  |        5 |   2 |       61 |  32 |  15 |       93.1 |   32.1 |    24.4% | $0.39 |    $0.12 |     1.9 |
 |  18 | codex  |        4 |   0 |       61 |  30 |  17 |       86.0 |   25.0 |    22.0% | $0.37 |    $0.13 |     1.7 |
+|  19 | codex  |        5 |   2 |       63 |  32 |  16 |       93.3 |   30.3 |    22.8% | $0.40 |    $0.13 |     2.7 |
+|  20 | codex  |        5 |   2 |       65 |  33 |  17 |       95.4 |   30.4 |    22.7% | $0.42 |    $0.13 |     2.9 |
+|  21 | codex  |        3 |   1 |       66 |  33 |  17 |       96.5 |   30.5 |    22.3% | $0.48 |    $0.14 |     2.8 |
+|  22 | codex  |        5 |   0 |       66 |  32 |  17 |       94.7 |   28.7 |    20.9% | $0.41 |    $0.14 |     2.3 |
 
 ## Estimates
 
@@ -41,73 +45,78 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       11 |       15.8 |    4.8 |    22.9% |       – |
-| all sources | Chao2     |        18 |       61 |       18.0 |   25.0 |    22.0% |       – |
+| codex       | Chao2     |         4 |        9 |       12.0 |    3.0 |    16.7% |       – |
+| all sources | Chao2     |        22 |       66 |       22.0 |   28.7 |    20.9% |       – |
 
 ## Defects
 
 Each source's column counts the occasions that found the defect.
 
-| id  | defect                                                                                                                   | where                                                          | first | codex | severity |
-|-----|--------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------|------:|------:|----------|
-| D1  | A narrow masonry viewport can make items in disjoint columns overlap                                                     | src/layout/column.ts:130 (lowestRun)                           |     1 |     3 | medium   |
-| D2  | Config validation treats inherited JavaScript properties as declared keys                                                | src/layout/config-check.ts:162 (checkKeys)                     |     1 |     4 | low      |
-| D3  | The config checker drops conflict rules when descending into inner config                                                | src/layout/config-check.ts:206 (checkKeys)                     |     1 |     4 | medium   |
-| D4  | Tall explicit cells force the grid to allocate all preceding rows                                                        | src/layout/cell-packer.ts:58 (CellMask.write)                  |     1 |     7 | medium   |
-| D5  | A reservation inside a without probe corrupts occupancy bookkeeping                                                      | src/layout/cell-packer.ts:126 (CellPacker.without)             |     1 |     1 | low      |
-| D6  | East and south resizing can move the opposite edge of a clamped window                                                   | src/layout/desktop.ts:504 (resizeWindow)                       |     1 |     5 | medium   |
-| D7  | A zero minimum lets edge resizing make the window unplaced                                                               | src/layout/desktop.ts:203 (edgeRange)                          |     1 |     2 | medium   |
-| D8  | A vertical-only drag can move a zoomed window horizontally                                                               | src/layout/desktop-controls.ts:255 (unzoomForDrag)             |     1 |     4 | medium   |
-| D9  | Zoom restoration uses the moved pointer to compute the original grip                                                     | src/layout/desktop-controls.ts:255 (unzoomForDrag)             |     1 |     2 | medium   |
-| D10 | A zero-sized viewport can make zoom strand a window with no controls                                                     | src/layout/desktop-controls.ts:210 (dispatchControl)           |     1 |     2 | medium   |
-| D11 | Desktop drops the live pointer before laying out its icon layer                                                          | src/layout/desktop.ts:560 (compose)                            |     1 |     2 | medium   |
-| D12 | Mirroring the icon layer leaves sticky icons attached to the wrong edge                                                  | src/layout/desktop.ts:322 (flipResult)                         |     1 |     4 | medium   |
-| D13 | Inner icon depth can put an icon above a desktop window                                                                  | src/layout/desktop.ts:578 (compose)                            |     1 |     4 | medium   |
-| D14 | Iconifying a window drops its hide lock from strip seam policy                                                           | src/layout/desktop.ts:371 (layers)                             |     1 |     1 | low      |
-| D15 | The icon layer writes its page assignment to arriving desktop windows                                                    | src/layout/desktop.ts:529 (desktopStrategy)                    |     1 |     1 | low      |
-| D16 | A full icon layer can reject an unrelated desktop window drop                                                            | src/layout/desktop.ts:529 (desktopStrategy)                    |     1 |     1 | medium   |
-| D17 | Config diagnostics can throw while describing an invalid option                                                          | src/layout/config-check.ts:213 (checkKeys)                     |     2 |     2 | low      |
-| D18 | Resizing a minimized icon can resize the underlying window instead                                                       | src/layout/desktop.ts:371 (layers)                             |     2 |     2 | medium   |
-| D19 | Resizing a grid track in the nested icon config writes to the wrong config bag                                           | src/layout/desktop.ts:683 (desktopStrategy.dispatchAffordance) |     2 |     2 | medium   |
-| D20 | A regular window can reserve a phantom icon cell during a drop preview                                                   | src/layout/desktop.ts:572 (desktopStrategy compose)            |     2 |     1 | medium   |
-| D21 | Minimizing can remove the only restore control                                                                           | src/layout/desktop.ts:586 (desktopStrategy compose)            |     2 |     2 | medium   |
-| D22 | Move-locked windows advertise left and top resize ranges that cannot be used                                             | src/layout/desktop.ts:263 (resizeAffordances)                  |     2 |     1 | low      |
-| D23 | The outer desktop intercepts affordance controls that belong to a nested inner desktop                                   | src/layout/desktop.ts:144 (isOwnAffordance)                    |     3 |     1 | low      |
-| D24 | A narrow masonry item makes each wide item's column search quadratic in the column count                                 | src/layout/column.ts:122 (lowestRun)                           |     4 |     1 | medium   |
-| D25 | Mirroring a strip seam can arm the wrong pane for destruction                                                            | src/layout/desktop.ts:305 (flipAffordance)                     |     4 |     1 | high     |
-| D26 | An icon strip can hide an icon without drawing its reveal handle                                                         | src/layout/desktop.ts:560 (compose)                            |     4 |     1 | medium   |
-| D27 | A flat icon overflow option works but is diagnosed as invalid                                                            | src/layout/desktop.ts:657 (desktopStrategy)                    |     4 |     1 | low      |
-| D28 | Column diagnostics report justification as ignored even though the layout still applies it                               | src/layout/column.ts:81 (columnStrategy)                       |     5 |     4 | low      |
-| D29 | Config conflict checks miss declared keys whose names contain a period                                                   | src/layout/config-check.ts:141 (hasValidValue)                 |     5 |     5 | low      |
-| D30 | Mirrored icon seams lose the pointer's grab offset                                                                       | src/layout/desktop.ts:375 (flipEvent)                          |     5 |     1 | medium   |
-| D31 | Mirrored icon strategies get different layout pointer coordinates during dispatch                                        | src/layout/desktop.ts:375 (flipEvent)                          |     5 |     1 | medium   |
-| D32 | Mirroring a stack icon layer leaves its advertised tab rectangles unmirrored                                             | src/layout/desktop.ts:354 (flipResult)                         |     5 |     1 | medium   |
-| D33 | An iconified window left in shade fallback loses its configured zoom control                                             | src/layout/desktop.ts:702 (compose)                            |     5 |     1 | medium   |
-| D34 | Dragging a projected icon changes where the restored window opens                                                        | src/layout/desktop.ts:647 (compose)                            |     5 |     1 | medium   |
-| D35 | A resize can overwrite a move-locked window's saved position                                                             | src/layout/desktop.ts:548 (resizeWindow)                       |     5 |     1 | medium   |
-| D36 | Flat options that an inner config makes inactive still raise mutually-exclusive conflict warnings                        | src/layout/config-check.ts:274 (checkKeys)                     |     6 |     5 | low      |
-| D37 | On a narrow desktop window, the window controls can cover the whole pointer drag band, so no part of it is left to drag  | src/layout/desktop-controls.ts:160 (controlAffordances)        |     6 |     2 | medium   |
-| D38 | Moving a window back to its zoom rectangle revives a stale restore record                                                | src/layout/desktop-controls.ts:107 (zoomOf)                    |     6 |     1 | low      |
-| D39 | Strategy config accepts non-plain objects (e.g. class instances, arrays) as nested option bags                           | src/layout/config-check.ts:134 (isPlainObject)                 |     7 |     1 | low      |
-| D40 | Zoom and restore discard a window's saved position while the window is clamped                                           | src/layout/desktop-controls.ts:219 (dispatchControl)           |     7 |     1 | medium   |
-| D41 | A zoom-then-restore round trip permanently moves a cascaded sibling window                                               | src/layout/desktop-controls.ts:206 (dispatchControl)           |     7 |     2 | medium   |
-| D42 | Column's conflict check warns that a count overrides the active options even though the column layout ignores that count | src/layout/column.ts:81 (columnStrategy.configConflicts)       |     8 |     2 | low      |
-| D43 | When a short zoomed window is dragged, it is restored with its title band above the pointer instead of under it          | src/layout/desktop-controls.ts:257 (unzoomForDrag)             |     8 |     6 | medium   |
-| D44 | A misspelled pocket dimension is accepted without a diagnostic and silently turns off column pocketing                   | src/layout/column.ts:79 (columnStrategy.configSpec)            |     9 |     2 | low      |
-| D45 | The published ignored-conflict example uses an API shape that does not match ConfigConflict                              | src/layout/config-check.ts:75 (ConfigConflict)                 |    10 |     1 | low      |
-| D46 | Restoring a window that is both zoomed and shaded leaves it shaded                                                       | src/layout/desktop-controls.ts:200 (dispatchControl)           |    10 |     1 | low      |
-| D47 | Config validation reports an active grid row cap as ignored                                                              | src/layout/config-check.ts:307 (checkKeys)                     |    11 |     2 | medium   |
-| D48 | Zoom and restore throw away a window's individually stored coordinate                                                    | src/layout/desktop-controls.ts:236 (dispatchControl)           |    11 |     2 | low      |
-| D49 | Config validation skips conflict checks when the options bag is class-backed                                             | src/layout/config-check.ts:156 (hasValidValue)                 |    11 |     2 | low      |
-| D50 | Column width validation accepts a width of zero, and the layout then silently switches to auto sizing                    | src/layout/column.ts:76 (columnStrategy)                       |    12 |     1 | low      |
-| D51 | A desktop title button can cover a whole resize corner, so that corner can no longer be used to resize                   | src/layout/desktop-controls.ts:168 (controlAffordances)        |    12 |     1 | medium   |
-| D52 | On a narrow window with both top resize corners active, every title control is dropped                                   | src/layout/desktop-controls.ts:173 (controlAffordances)        |    13 |     1 | low      |
-| D53 | On a compact window, title controls cover the whole north resize edge handle                                             | src/layout/desktop-controls.ts:172 (controlAffordances)        |    13 |     1 | low      |
-| D54 | Unzooming for a title drag restores the stale pre-zoom rectangle and overwrites a host resize made after zoom            | src/layout/desktop-controls.ts:279 (unzoomForDrag)             |    13 |     1 | medium   |
-| D55 | Ignored-option diagnostics drop active blockers when options form a precedence chain                                     | src/layout/config-check.ts:320 (checkKeys)                     |    13 |     1 | low      |
-| D56 | Title controls cover a configured side resize strip, so that side edge can no longer be used to resize                   | src/layout/desktop-controls.ts:184 (controlAffordances)        |    14 |     5 | medium   |
-| D57 | On short windows, title controls cover the bottom (south) resize edge                                                    | src/layout/desktop-controls.ts:176 (controlAffordances)        |    14 |     4 | medium   |
-| D58 | When a nested config bag is ignored, its options still raise conflict warnings                                           | src/layout/config-check.ts:334 (checkKeys)                     |    14 |     1 | low      |
-| D59 | isPlainObject rejects ordinary objects from another realm, so config validation skips their nested keys                  | src/layout/config-check.ts:141 (isPlainObject)                 |    15 |     1 | low      |
-| D60 | Exclusive-conflict diagnostics fire against a key that is already ignored for an unrelated reason                        | src/layout/config-check.ts:340 (checkKeys)                     |    17 |     2 | low      |
-| D61 | Unzooming a shaded zoomed window for a drag loses the pointer's vertical grip offset                                     | src/layout/desktop-controls.ts:325 (unzoomForDrag)             |    17 |     2 | medium   |
+| id  | defect                                                                                                                           | where                                                          | first | codex | severity |
+|-----|----------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------|------:|------:|----------|
+| D1  | A narrow masonry viewport can make items in disjoint columns overlap                                                             | src/layout/column.ts:130 (lowestRun)                           |     1 |     3 | medium   |
+| D2  | Config validation treats inherited JavaScript properties as declared keys                                                        | src/layout/config-check.ts:162 (checkKeys)                     |     1 |     4 | low      |
+| D3  | The config checker drops conflict rules when descending into inner config                                                        | src/layout/config-check.ts:206 (checkKeys)                     |     1 |     4 | medium   |
+| D4  | Tall explicit cells force the grid to allocate all preceding rows                                                                | src/layout/cell-packer.ts:58 (CellMask.write)                  |     1 |    10 | medium   |
+| D5  | A reservation inside a without probe corrupts occupancy bookkeeping                                                              | src/layout/cell-packer.ts:126 (CellPacker.without)             |     1 |     1 | low      |
+| D6  | East and south resizing can move the opposite edge of a clamped window                                                           | src/layout/desktop.ts:504 (resizeWindow)                       |     1 |     5 | medium   |
+| D7  | A zero minimum lets edge resizing make the window unplaced                                                                       | src/layout/desktop.ts:203 (edgeRange)                          |     1 |     2 | medium   |
+| D8  | A vertical-only drag can move a zoomed window horizontally                                                                       | src/layout/desktop-controls.ts:255 (unzoomForDrag)             |     1 |     4 | medium   |
+| D9  | Zoom restoration uses the moved pointer to compute the original grip                                                             | src/layout/desktop-controls.ts:255 (unzoomForDrag)             |     1 |     2 | medium   |
+| D10 | A zero-sized viewport can make zoom strand a window with no controls                                                             | src/layout/desktop-controls.ts:210 (dispatchControl)           |     1 |     2 | medium   |
+| D11 | Desktop drops the live pointer before laying out its icon layer                                                                  | src/layout/desktop.ts:560 (compose)                            |     1 |     2 | medium   |
+| D12 | Mirroring the icon layer leaves sticky icons attached to the wrong edge                                                          | src/layout/desktop.ts:322 (flipResult)                         |     1 |     4 | medium   |
+| D13 | Inner icon depth can put an icon above a desktop window                                                                          | src/layout/desktop.ts:578 (compose)                            |     1 |     4 | medium   |
+| D14 | Iconifying a window drops its hide lock from strip seam policy                                                                   | src/layout/desktop.ts:371 (layers)                             |     1 |     1 | low      |
+| D15 | The icon layer writes its page assignment to arriving desktop windows                                                            | src/layout/desktop.ts:529 (desktopStrategy)                    |     1 |     1 | low      |
+| D16 | A full icon layer can reject an unrelated desktop window drop                                                                    | src/layout/desktop.ts:529 (desktopStrategy)                    |     1 |     1 | medium   |
+| D17 | Config diagnostics can throw while describing an invalid option                                                                  | src/layout/config-check.ts:213 (checkKeys)                     |     2 |     2 | low      |
+| D18 | Resizing a minimized icon can resize the underlying window instead                                                               | src/layout/desktop.ts:371 (layers)                             |     2 |     2 | medium   |
+| D19 | Resizing a grid track in the nested icon config writes to the wrong config bag                                                   | src/layout/desktop.ts:683 (desktopStrategy.dispatchAffordance) |     2 |     2 | medium   |
+| D20 | A regular window can reserve a phantom icon cell during a drop preview                                                           | src/layout/desktop.ts:572 (desktopStrategy compose)            |     2 |     1 | medium   |
+| D21 | Minimizing can remove the only restore control                                                                                   | src/layout/desktop.ts:586 (desktopStrategy compose)            |     2 |     2 | medium   |
+| D22 | Move-locked windows advertise left and top resize ranges that cannot be used                                                     | src/layout/desktop.ts:263 (resizeAffordances)                  |     2 |     1 | low      |
+| D23 | The outer desktop intercepts affordance controls that belong to a nested inner desktop                                           | src/layout/desktop.ts:144 (isOwnAffordance)                    |     3 |     1 | low      |
+| D24 | A narrow masonry item makes each wide item's column search quadratic in the column count                                         | src/layout/column.ts:122 (lowestRun)                           |     4 |     1 | medium   |
+| D25 | Mirroring a strip seam can arm the wrong pane for destruction                                                                    | src/layout/desktop.ts:305 (flipAffordance)                     |     4 |     1 | high     |
+| D26 | An icon strip can hide an icon without drawing its reveal handle                                                                 | src/layout/desktop.ts:560 (compose)                            |     4 |     1 | medium   |
+| D27 | A flat icon overflow option works but is diagnosed as invalid                                                                    | src/layout/desktop.ts:657 (desktopStrategy)                    |     4 |     1 | low      |
+| D28 | Column diagnostics report justification as ignored even though the layout still applies it                                       | src/layout/column.ts:81 (columnStrategy)                       |     5 |     4 | low      |
+| D29 | Config conflict checks miss declared keys whose names contain a period                                                           | src/layout/config-check.ts:141 (hasValidValue)                 |     5 |     6 | low      |
+| D30 | Mirrored icon seams lose the pointer's grab offset                                                                               | src/layout/desktop.ts:375 (flipEvent)                          |     5 |     1 | medium   |
+| D31 | Mirrored icon strategies get different layout pointer coordinates during dispatch                                                | src/layout/desktop.ts:375 (flipEvent)                          |     5 |     1 | medium   |
+| D32 | Mirroring a stack icon layer leaves its advertised tab rectangles unmirrored                                                     | src/layout/desktop.ts:354 (flipResult)                         |     5 |     1 | medium   |
+| D33 | An iconified window left in shade fallback loses its configured zoom control                                                     | src/layout/desktop.ts:702 (compose)                            |     5 |     1 | medium   |
+| D34 | Dragging a projected icon changes where the restored window opens                                                                | src/layout/desktop.ts:647 (compose)                            |     5 |     1 | medium   |
+| D35 | A resize can overwrite a move-locked window's saved position                                                                     | src/layout/desktop.ts:548 (resizeWindow)                       |     5 |     1 | medium   |
+| D36 | Flat options that an inner config makes inactive still raise mutually-exclusive conflict warnings                                | src/layout/config-check.ts:274 (checkKeys)                     |     6 |     5 | low      |
+| D37 | On a narrow desktop window, the window controls can cover the whole pointer drag band, so no part of it is left to drag          | src/layout/desktop-controls.ts:160 (controlAffordances)        |     6 |     2 | medium   |
+| D38 | Moving a window back to its zoom rectangle revives a stale restore record                                                        | src/layout/desktop-controls.ts:107 (zoomOf)                    |     6 |     1 | low      |
+| D39 | Strategy config accepts non-plain objects (e.g. class instances, arrays) as nested option bags                                   | src/layout/config-check.ts:134 (isPlainObject)                 |     7 |     1 | low      |
+| D40 | Zoom and restore discard a window's saved position while the window is clamped                                                   | src/layout/desktop-controls.ts:219 (dispatchControl)           |     7 |     1 | medium   |
+| D41 | A zoom-then-restore round trip permanently moves a cascaded sibling window                                                       | src/layout/desktop-controls.ts:206 (dispatchControl)           |     7 |     3 | medium   |
+| D42 | Column's conflict check warns that a count overrides the active options even though the column layout ignores that count         | src/layout/column.ts:81 (columnStrategy.configConflicts)       |     8 |     2 | low      |
+| D43 | When a short zoomed window is dragged, it is restored with its title band above the pointer instead of under it                  | src/layout/desktop-controls.ts:257 (unzoomForDrag)             |     8 |     6 | medium   |
+| D44 | A misspelled pocket dimension is accepted without a diagnostic and silently turns off column pocketing                           | src/layout/column.ts:79 (columnStrategy.configSpec)            |     9 |     5 | low      |
+| D45 | The published ignored-conflict example uses an API shape that does not match ConfigConflict                                      | src/layout/config-check.ts:75 (ConfigConflict)                 |    10 |     1 | low      |
+| D46 | Restoring a window that is both zoomed and shaded leaves it shaded                                                               | src/layout/desktop-controls.ts:200 (dispatchControl)           |    10 |     1 | low      |
+| D47 | Config validation reports an active grid row cap as ignored                                                                      | src/layout/config-check.ts:307 (checkKeys)                     |    11 |     2 | medium   |
+| D48 | Zoom and restore throw away a window's individually stored coordinate                                                            | src/layout/desktop-controls.ts:236 (dispatchControl)           |    11 |     2 | low      |
+| D49 | Config validation skips conflict checks when the options bag is class-backed                                                     | src/layout/config-check.ts:156 (hasValidValue)                 |    11 |     2 | low      |
+| D50 | Column width validation accepts a width of zero, and the layout then silently switches to auto sizing                            | src/layout/column.ts:76 (columnStrategy)                       |    12 |     1 | low      |
+| D51 | A desktop title button can cover a whole resize corner, so that corner can no longer be used to resize                           | src/layout/desktop-controls.ts:168 (controlAffordances)        |    12 |     1 | medium   |
+| D52 | On a narrow window with both top resize corners active, every title control is dropped                                           | src/layout/desktop-controls.ts:173 (controlAffordances)        |    13 |     1 | low      |
+| D53 | On a compact window, title controls cover the whole north resize edge handle                                                     | src/layout/desktop-controls.ts:172 (controlAffordances)        |    13 |     1 | low      |
+| D54 | Unzooming for a title drag restores the stale pre-zoom rectangle and overwrites a host resize made after zoom                    | src/layout/desktop-controls.ts:279 (unzoomForDrag)             |    13 |     1 | medium   |
+| D55 | Ignored-option diagnostics drop active blockers when options form a precedence chain                                             | src/layout/config-check.ts:320 (checkKeys)                     |    13 |     1 | low      |
+| D56 | Title controls cover a configured side resize strip, so that side edge can no longer be used to resize                           | src/layout/desktop-controls.ts:184 (controlAffordances)        |    14 |     5 | medium   |
+| D57 | On short windows, title controls cover the bottom (south) resize edge                                                            | src/layout/desktop-controls.ts:176 (controlAffordances)        |    14 |     4 | medium   |
+| D58 | When a nested config bag is ignored, its options still raise conflict warnings                                                   | src/layout/config-check.ts:334 (checkKeys)                     |    14 |     1 | low      |
+| D59 | isPlainObject rejects ordinary objects from another realm, so config validation skips their nested keys                          | src/layout/config-check.ts:141 (isPlainObject)                 |    15 |     1 | low      |
+| D60 | Exclusive-conflict diagnostics fire against a key that is already ignored for an unrelated reason                                | src/layout/config-check.ts:340 (checkKeys)                     |    17 |     2 | low      |
+| D61 | Unzooming a shaded zoomed window for a drag loses the pointer's vertical grip offset                                             | src/layout/desktop-controls.ts:325 (unzoomForDrag)             |    17 |     2 | medium   |
+| D62 | Config conflict checking can approve a grid config that makes the grid layout throw                                              | src/layout/config-check.ts:387 (checkKeys)                     |    19 |     2 | medium   |
+| D63 | A bottom resize corner can suppress every title control even when there is room beside it                                        | src/layout/desktop-controls.ts:177 (controlAffordances)        |    19 |     4 | medium   |
+| D64 | A class-backed inner config is not recognized, so the checker reports conflicts among flat options the inner config makes unused | src/layout/config-check.ts:214 (hasValidValue)                 |    20 |     2 | low      |
+| D65 | Column reorders items that tie on both ordering criteria the README describes, instead of keeping their order                    | src/layout/column.ts:167 (columnStrategy.layout)               |    20 |     1 | low      |
+| D66 | Resize hit padding can cover the entire title-band drag slot, leaving no part of the band to drag                                | src/layout/desktop-controls.ts:178 (controlAffordances)        |    21 |     1 | low      |

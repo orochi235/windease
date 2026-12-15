@@ -332,6 +332,19 @@ describe('dockNode', () => {
     expect(count()).toBe(0);
   });
 
+  it('rechecks dock cleanup before moving when a transaction listener adds a resize lock', () => {
+    const s = makeStore('desktop');
+    const a = id('a');
+    s.patchPlacement(a, { size: { w: 90 } });
+    floatNode(s, desktop as never, a, ROOT, { at: { x: 10, y: 20 }, size: { w: 200, h: 140 } });
+    s.events.on('transaction.begin', ({ label }) => {
+      if (label === 'dockNode') s.setLock(a, { resize: true });
+    });
+    expect(() => dockNode(s, a, STACK, { from: desktop as never })).toThrow(LockedError);
+    expect(s.getParent(a)?.id).toBe(ROOT);
+    expect(s.getPlacement(a)).toMatchObject({ x: 10, y: 20, sizeRecord: expect.anything() });
+  });
+
   it('uses a seeded source state and runs the release before a dock mutates the Store', () => {
     const s = makeStore('desktop');
     const a = id('a');

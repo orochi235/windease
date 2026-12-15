@@ -816,8 +816,9 @@ What "fits better" means differs by packer, and ties always stay upright:
   raising it (the narrower way wins when both do). An item that fits neither
   way goes upright, raising the row, or starts a new one.
 - **`skyline`** takes whichever way leaves the item's top edge lower.
-- **`column`** takes whichever way spans fewer columns, unless that makes the
-  tallest column taller than the other way would.
+- **`column`** prefers the orientation that keeps the tallest column lowest,
+  then the one that spans fewer columns, then the one with the lower bottom
+  edge. It stays upright when those comparisons tie.
 
 In all three, an item turns if only turned does it fit the container at all.
 

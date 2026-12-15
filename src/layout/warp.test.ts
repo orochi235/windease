@@ -858,6 +858,116 @@ describe('warp preserves strategy geometry', () => {
 });
 
 describe('warp inverts the motion of an affordance', () => {
+  it('keeps a tilted window recoverable across the far vanishing line', () => {
+    const store = new Store();
+    const parentId = asNodeId('desktop');
+    const id = asNodeId('window');
+    const options = { drag: true, clamp: false };
+    const container = { w: 400, h: 200 };
+    const desktop = desktopStrategy();
+    const strategy = warp(desktop, [tilt({ tilt: 2 })]);
+    store.registerNode(
+      createNode({ id: parentId, container: { strategyId: 'desktop', config: options } }),
+    );
+    store.registerNode(
+      createNode({ id, parentId, placement: { x: 70, y: 40, size: { w: 100, h: 100 } } }),
+    );
+    store.showNode(id);
+    const input = () => {
+      const items = [nodeToLayoutItem(store.getNodeTruth(id)!)];
+      return { items, container, options, state: desktop.initialState(items, options) };
+    };
+    const handle = () =>
+      strategy.layout(input()).affordances.find((aff) => aff.kind === 'drag-xy')!;
+    const grab = ({ x, y, w, h }: Rect) => ({ x: x + 0.5 * w, y: y + 0.8 * h });
+    const start = grab(handle().rect);
+    for (const y of [-45, -49, -50, -51, -60, start.y]) {
+      const affordance = handle();
+      const prior = grab(affordance.rect);
+      const point = { x: start.x, y };
+      dispatchStrategyAffordance(strategy, {
+        ...input(),
+        store,
+        parentId,
+        affordance,
+        event: {
+          kind: 'drag',
+          affordanceId: affordance.id,
+          payload: {
+            point,
+            dx: point.x - prior.x,
+            dy: point.y - prior.y,
+          },
+        },
+      });
+
+      const after = grab(handle().rect);
+      expect(after.x).toBeCloseTo(point.x, 5);
+      expect(after.y).toBeCloseTo(point.y, 5);
+      expect(store.getPlacement(id)?.y).toBeGreaterThan(-800);
+    }
+  });
+
+  it('moves an unstepped strip divider under the cursor in a moving swell field', () => {
+    const store = new Store();
+    const parentId = asNodeId('strip');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const options = {};
+    const container = { w: 300, h: 100 };
+    const strategy = warp(stripStrategy, [swell({ gain: 2, reach: 100 })]);
+    store.registerNode(
+      createNode({ id: parentId, container: { strategyId: 'strip', config: options } }),
+    );
+    for (const id of [a, b]) {
+      store.registerNode(createNode({ id, parentId, placement: { size: { w: 100 } } }));
+      store.showNode(id);
+    }
+    const input = (pointer: Point) => ({
+      items: [a, b].map((id) => nodeToLayoutItem(store.getNodeTruth(id)!)),
+      container,
+      options,
+      pointer,
+      state: undefined,
+    });
+
+    const previous = { x: 100, y: 50 };
+    const point = { x: 120, y: 50 };
+    const before = strategy.layout(input(previous)).affordances[0]!.rect;
+    expect(before.x + before.w / 2).toBeCloseTo(previous.x);
+    const affordance = strategy.layout(input(point)).affordances[0]!;
+    dispatchStrategyAffordance(strategy, {
+      ...input(point),
+      store,
+      parentId,
+      affordance,
+      event: {
+        kind: 'drag',
+        affordanceId: affordance.id,
+        layoutPointer: point,
+        payload: { point, dx: point.x - previous.x, dy: 0 },
+      },
+    });
+
+    expect(strategy.layout(input(point)).placements.get(a)?.x).toBeLessThan(point.x);
+    const updated = strategy.layout(input(point)).affordances[0]!.rect;
+    expect(updated.x + updated.w / 2).toBeCloseTo(point.x, 5);
+  });
+
+  it('forwards the flat strip’s focus visibility with zoom and capacity', () => {
+    const strategy = warp(stripStrategy, [tilt({ tilt: 1 })]);
+    const items = [item('a'), item('b'), item('c')];
+    const options = { zoom: 'b', maxItems: 1 };
+    expect(strategy.shownChildren?.({ items, state: undefined, options })).toEqual(['b']);
+    expect(
+      strategy.shownChildren?.({
+        items: items.filter(({ id }) => id !== 'b'),
+        state: undefined,
+        options,
+      }),
+    ).toEqual(['a']);
+  });
+
   it('keeps a vertically dragged tilted title bar under a stationary screen x', () => {
     const store = new Store();
     const parentId = asNodeId('desktop');
@@ -965,6 +1075,11 @@ describe('warp inverts the motion of an affordance', () => {
       const moved = strategy.layout(frame(resize ? undefined : point)).placements.get(id)!;
       if (resize) {
         expect(Math.abs(moved.y + moved.h - original.y - original.h - dy)).toBeLessThan(1);
+        const corner = strategy
+          .layout(frame())
+          .affordances.find(({ id }) => id === affordanceId)!.rect;
+        expect(corner.x + corner.w / 2).toBeCloseTo(point.x);
+        expect(corner.y + corner.h / 2).toBeCloseTo(point.y);
       } else {
         expect(moved.x + moved.w / 2).toBeCloseTo(point.x);
       }

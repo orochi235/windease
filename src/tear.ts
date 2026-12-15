@@ -299,9 +299,10 @@ export function dockNode(
 ): void {
   const dock = prepareDock(store, id, stackId, input.from, opts);
   store.transact(() => {
+    dock.recheck();
     const move = { ...opts, [APPLY_DOCK_METADATA]: dock.applyMetadata };
     store.moveNode(id, stackId, input.at, move);
-    dock.release?.();
+    dock.release();
   }, 'dockNode');
   trace('store', `dock: ${id} → ${stackId}@${input.at ?? 'append'}`);
 }
@@ -313,21 +314,50 @@ export function prepareDock(
   stackId: NodeId,
   from: AnyStrategy | undefined,
   opts?: MutateOptions,
-): { applyMetadata: (moved: NodeId) => void; release: (() => void) | undefined } {
-  const { patch: clear, record } = dockPlacementFor(store, id, from);
-  const fromId = store.getNodeTruth(id)?.membership?.parentId;
-  const hasCleanup = Object.keys(clear).length > 0;
-  if (hasCleanup) store.assertPlacementPatch(id, clear, opts);
+): {
+  recheck: (destination?: NodeId) => void;
+  applyMetadata: (moved: NodeId) => void;
+  release: () => void;
+} {
+  const source = store.getNodeTruth(id);
+  const sourceParent = source?.membership?.parentId;
+  const prepare = (destination: NodeId) => {
+    const { patch, record } = dockPlacementFor(store, id, from);
+    if (Object.keys(patch).length > 0) store.assertPlacementPatch(id, patch, opts);
+    return {
+      patch,
+      record,
+      release: prepareRelease(store, id, sourceParent, destination, from, opts),
+    };
+  };
+  let plan = prepare(stackId);
   return {
+    recheck(destination = stackId) {
+      const live = store.getNodeTruth(id);
+      if (
+        from &&
+        (live?.lifecycle !== source?.lifecycle || live?.membership?.parentId !== sourceParent)
+      ) {
+        throw new InvariantViolationError(
+          'dock-source-moved',
+          `dock: source ${id} changed parents`,
+          { id },
+        );
+      }
+      if (destination !== stackId || live !== source) plan = prepare(destination);
+      else if (Object.keys(plan.patch).length > 0) store.assertPlacementPatch(id, plan.patch, opts);
+    },
     applyMetadata(moved) {
       if (moved !== id) return;
-      if (hasCleanup) store.patchPlacement(id, clear, { ...opts, force: true });
-      const preferredSize = dockPreferredSize(store, id, record);
+      if (Object.keys(plan.patch).length > 0) {
+        store.patchPlacement(id, plan.patch, { ...opts, force: true });
+      }
+      const preferredSize = dockPreferredSize(store, id, plan.record);
       if (preferredSize !== undefined) {
         store.setHints(id, { preferredSize: preferredSize ?? undefined });
       }
     },
-    release: prepareRelease(store, id, fromId, stackId, from, opts),
+    release: () => plan.release?.(),
   };
 }
 

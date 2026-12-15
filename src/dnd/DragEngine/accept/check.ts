@@ -4,7 +4,7 @@ import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
 import { traceReject } from '../../reject-trace.js';
 import { tearInputAt } from '../commit/tear.js';
-import { dockingFromFor, isWithin, tearStrategyFor, wraps } from '../tree.js';
+import { dockingFromFor, isWithin, splitDockingFrom, tearStrategyFor, wraps } from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { checkIntent } from './intent.js';
 import { type PlacementProjection, prospectiveItems } from './prospective.js';
@@ -69,9 +69,12 @@ export function checkAccept(
       if (!strategy || !input) return false;
       const { patch, state } = floatPlacementFor(store, strategy, draggingId, targetId, input);
       projection = { patch, state, ...(input.size ? { preferredSize: input.size } : {}) };
-    } else if (!intent || intent.kind === 'insert' || intent.kind === 'stack') {
+    } else if (intent?.kind !== 'cell') {
       const newStack = intent?.kind === 'stack' && wraps(world, intent);
-      const from = dockingFromFor(world, draggingId, targetId, newStack);
+      const from =
+        intent?.kind === 'split'
+          ? splitDockingFrom(world, draggingId, targetId)
+          : dockingFromFor(world, draggingId, targetId, newStack);
       if (from) {
         if (orderControls.has(targetId)) {
           traceReject(targetId, `dock into a controlled parent`);
