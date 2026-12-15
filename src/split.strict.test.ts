@@ -318,6 +318,32 @@ describe('strict split', () => {
     expect(order(s, id('z'))).toEqual([id('a'), id('b'), id('n')]);
   });
 
+  it("uses the full row's sizing mode to check a strict flatten's pane floors", () => {
+    const s = seeded({ axis: 'x', fill: true, crossAlign: 'center' });
+    s.patchPlacement(id('a'), { size: { w: 300 } });
+    s.setHints(id('b'), { preferredSize: { w: 180, h: 90 }, aspect: 2 });
+    const before = runStrategyForContainer(
+      s,
+      id('z'),
+      { w: 600, h: 200 },
+      stripStrategy,
+      undefined,
+    );
+    expect(before.placements.get(id('b'))).toMatchObject({ w: 300, h: 150 });
+
+    const error = catchIt(() =>
+      s.split(id('b'), {
+        direction: 'x',
+        newIds: [id('n')],
+        strict: { size: { w: 300, h: 150 }, minSize: { w: 40, h: 80 } },
+      }),
+    );
+
+    expect(error).toMatchObject({ code: 'no-space', axis: 'y', needed: 80, available: 75 });
+    expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
+    expect(s.getNodeTruth(id('n'))).toBeUndefined();
+  });
+
   it('checks each column of a split in both directions', () => {
     const s = seeded();
     const split = (h: number) =>

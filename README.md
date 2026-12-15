@@ -120,7 +120,11 @@ store.showNode(pane);
 
 <Provider store={store}>
   <StrategyRegistryProvider strategies={{ strip: stripStrategy }}>
-    <Container parentId={root} viewport={{ w: 720, h: 480 }} />
+    <Container
+      parentId={root}
+      viewport={{ w: 720, h: 480 }}
+      chrome={({ node }) => <div>Pane {node.id}</div>}
+    />
   </StrategyRegistryProvider>
 </Provider>
 ```

@@ -67,8 +67,9 @@ export interface OverlayContext extends ContainerLayout {
   /** ID of the affordance currently being dragged, or null. */
   draggingAffordanceId: string | null;
 }
-/** Draws custom chrome over a container's children, given the layout that
- *  just ran. Use it for drop indicators and selection rings. */
+/** Draws custom chrome over the container using its current layout.
+ * The callback runs in a stable render slot. Return a component for
+ * overlay state or hooks. */
 export type OverlayRenderer = (ctx: OverlayContext) => ReactNode;
 
 /** Keep the overlay subtree mounted when its caller supplies an inline renderer. */
@@ -192,6 +193,8 @@ interface StoreContainerProps extends ContainerBoxProps {
    * Rendered after children + affordances. Pass a function to read the live
    * layout (placements, affordances, viewport, draggingAffordanceId) — useful
    * for drop indicators, debug overlays, or readouts during resize.
+   * This render callback runs in a stable slot. Put hooks in a component
+   * returned by the callback.
    */
   overlay?: ReactNode | OverlayRenderer;
   /**
@@ -316,9 +319,11 @@ function DeclarativeContainer({
 function FlowSplitPreview({
   container,
   split,
+  depth,
 }: {
   container: RefObject<HTMLDivElement | null>;
   split: NonNullable<DropPreviewState['drawSplit']>;
+  depth: number;
 }) {
   const [rect, setRect] = useState<Rect | null>(null);
   useLayoutEffect(() => {
@@ -332,9 +337,14 @@ function FlowSplitPreview({
         setRect(null);
         return;
       }
-      const next = { ...contentRectMapper(box)(child.rect), z: 0 };
+      const next = { ...contentRectMapper(box)(child.rect), z: depth };
       setRect((old) =>
-        old && old.x === next.x && old.y === next.y && old.w === next.w && old.h === next.h
+        old &&
+        old.x === next.x &&
+        old.y === next.y &&
+        old.w === next.w &&
+        old.h === next.h &&
+        old.z === next.z
           ? old
           : next,
       );
@@ -348,7 +358,7 @@ function FlowSplitPreview({
     };
     track();
     return () => view.cancelAnimationFrame(frame);
-  }, [container, split.ontoId]);
+  }, [container, split.ontoId, depth]);
   if (!rect) return null;
   const style = splitPreviewStyle(new Map([[split.ontoId as NodeId, rect]]), {
     preview: undefined,
@@ -443,9 +453,15 @@ function StoreContainer({
     if (!isFlow || !raises) return;
     return store.events.on('node.reordered', (event) => {
       if (event.parentId !== parentId || reorderWasRaise(event)) return;
-      // A reorder commits new flow slots. A raise only changes their depth.
+      // The store order also carries depth, so move only the pane that was reordered.
       const order = store.getNodeTruth(parentId)?.container?.childOrder ?? [];
-      firstSeen.current = new Map(order.map((id, index) => [id, index]));
+      const from = order.indexOf(event.id);
+      if (from === -1) return;
+      const slots = [...firstSeen.current.keys()].filter((id) => id !== event.id);
+      const following = order.slice(from + 1).find((id) => firstSeen.current.has(id));
+      const at = following === undefined ? slots.length : slots.indexOf(following);
+      slots.splice(at, 0, event.id);
+      firstSeen.current = new Map(slots.map((id, index) => [id, index]));
     });
   }, [store, parentId, isFlow, raises]);
   const dropCfg = readDropConfig(containerCfg);
@@ -579,10 +595,13 @@ function StoreContainer({
   const rank = raises && isFlow ? new Map(ids.map((id, index) => [id, index])) : undefined;
   const seen = firstSeen.current;
   if (raises) {
-    const retained = [...seen.keys()].filter((id) => live.has(id) || id === previewSourceId);
+    const slotIds = isFlow ? chromeChildren.map(({ id }) => id) : ids;
+    const held = isFlow ? new Set(slotIds) : live;
+    const retained = [...seen.keys()].filter((id) => held.has(id) || id === previewSourceId);
     seen.clear();
     for (const id of retained) seen.set(id, seen.size);
-    for (const id of ids) if (!seen.has(id)) seen.set(id, seen.size);
+    for (const id of slotIds) if (!seen.has(id)) seen.set(id, seen.size);
+    if (previewSourceId && !seen.has(previewSourceId)) seen.set(previewSourceId, seen.size);
     ids.sort((a, b) => (seen.get(a) ?? 0) - (seen.get(b) ?? 0));
   } else {
     seen.clear();
@@ -603,7 +622,11 @@ function StoreContainer({
               <div
                 key={id}
                 {...source}
-                style={rank ? { ...source.style, zIndex: rank.get(id) } : source.style}
+                style={
+                  rank
+                    ? { ...source.style, position: 'relative', zIndex: rank.get(id) }
+                    : source.style
+                }
                 onClick={clickRaiseHandler(store, parentId, id)}
                 data-node={id}
                 tabIndex={rovingId === id ? 0 : -1}
@@ -622,7 +645,11 @@ function StoreContainer({
             );
           })}
         {dropPreview.drawSplit ? (
-          <FlowSplitPreview container={ref} split={dropPreview.drawSplit} />
+          <FlowSplitPreview
+            container={ref}
+            split={dropPreview.drawSplit}
+            depth={rank?.get(dropPreview.drawSplit.ontoId as NodeId) ?? 0}
+          />
         ) : null}
         {renderedOverlay}
       </>,
