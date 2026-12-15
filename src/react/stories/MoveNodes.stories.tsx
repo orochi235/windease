@@ -212,7 +212,10 @@ export const OneBatchVersusALoop: Story = () => {
             type="checkbox"
             checked={locked}
             data-testid="lock-charlie"
-            onChange={(e) => setLocked(e.currentTarget.checked)}
+            onChange={(e) => {
+              setLocked(e.currentTarget.checked);
+              setPicked(new Set(['alpha', 'bravo', 'charlie']));
+            }}
           />{' '}
           Charlie is locked against <code>move</code>
         </label>

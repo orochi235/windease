@@ -47,7 +47,6 @@ function makeStore(navigationPolicy?: (i: ResolveInput) => NodeId | null | undef
     s.registerNode(createNode({ kind: 'panel', focus: true, id, parentId: ROOT, meta: { title } }));
     s.showNode(id);
   }
-  s.focusNode(asNodeId('alpha'));
   return s;
 }
 

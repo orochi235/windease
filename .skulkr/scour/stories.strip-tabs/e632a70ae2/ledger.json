@@ -39,6 +39,39 @@
    "at": "2026-12-14T04:05:57.813Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.3869338,
+   "minutes": 2.2689666666666666,
+   "at": "2026-12-14T22:54:34.362Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3596646,
+   "minutes": 1.4627000000000001,
+   "at": "2026-12-14T22:56:02.278Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.3932489,
+   "minutes": 2.0153166666666666,
+   "at": "2026-12-14T22:58:03.337Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -193,7 +226,8 @@
    "scenario": "Leave Tabs and Side on its default stacked/top settings and click Add a pane nine times. The twelfth 24px bar starts at y=264px in a stack at most 244px tall, so the stack's overflow:hidden clips it completely. Add a pane keeps creating focusable controls that cannot be seen or clicked. The story needs to keep the added tabs reachable when the reserved band runs out of room.",
    "fix": [
     "src/react/stories/tab-stack.css",
-    "src/react/stories/TabStack.stories.tsx"
+    "src/react/stories/TabStack.stories.tsx",
+    "e2e/tab-stack.spec.ts"
    ],
    "size": "design",
    "cause": "unbounded tab count in a fixed clipped band",
@@ -202,13 +236,15 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    4
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     4
     ]
    }
   },
@@ -244,16 +280,22 @@
    "where": "src/react/stories/TabStack.stories.tsx:98 (TabStrip), src/react/stories/TabStack.stories.tsx:399 (BandTabs)",
    "severity": "low",
    "scenario": "Navigate either story with a screen reader → the buttons announce as tabs, but the selected tab has no associated tabpanel to identify or navigate to, since the pane body is ordinary div markup with no matching role or ID.",
-   "size": "function",
+   "size": "design",
    "cause": "tab markup lacks the corresponding panel semantics",
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2
+    2,
+    4,
+    5,
+    6
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     4,
+     5,
+     6
     ]
    }
   },
@@ -268,11 +310,15 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2
+    2,
+    4,
+    5
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     4,
+     5
     ]
    }
   },
@@ -297,9 +343,190 @@
      3
     ]
    }
+  },
+  {
+   "id": "D12",
+   "claim": "The Properties map lays out responsive trees at their preset dimensions rather than the live ones",
+   "where": "src/react/stories/StrategyMap.tsx:89 (StrategyMap)",
+   "severity": "medium",
+   "scenario": "Open Exotic Trees on a narrow browser and select Properties → the live tree measures its responsive frame, but the map lays out the i3 tree at the preset's 1920×1080, making its fixed 20px title bands and the remaining pane bodies occupy different proportions from the live example.",
+   "fix": [
+    "src/react/stories/ExoticTrees.stories.tsx",
+    "src/react/stories/presetCode.tsx"
+   ],
+   "size": "design",
+   "cause": "preset viewport substituted for live layout viewport",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "In Firefox the overflow map clips its strategy label",
+   "where": "src/react/stories/StrategyMap.tsx:117 (StrategyMap)",
+   "severity": "low",
+   "scenario": "Select Properties for the Firefox 100-tab strip preset → roughly 7,500 layout pixels of tabs fit into a 560px-wide image, so the 40px-high map is about 3px high. The 9px minimum label size and unchanged SVG viewBox clip the strategy label.",
+   "size": "function",
+   "cause": "label bounds excluded from map extents",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Stack on Drop tells users to drag a tab that has no drag handle",
+   "where": "src/react/stories/TabStack.stories.tsx:193 (StackOnDrop)",
+   "severity": "low",
+   "scenario": "Stack Editor onto Preview, then drag the Editor tab button to the right edge of Console as the story suggests → the button starts no drag and the stack stays intact. The supported gesture starts on the active pane's drag handle below the tab row.",
+   "size": "line",
+   "cause": "story instructions name the tab instead of the pane handle",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Stacked tabs respond to arrow keys on the axis perpendicular to the order the tabs are laid out in",
+   "where": "src/react/stories/TabStack.stories.tsx:419 (BandTabs)",
+   "severity": "medium",
+   "scenario": "Open Tabs and Side with its default stacked/top settings and focus Editor → Preview is immediately below it, but Down does nothing and Right selects Preview. Stacked left/right puts the bars in columns and has the inverse mismatch. The tablist also announces the wrong orientation.",
+   "size": "function",
+   "cause": "orientation inferred from the edge without accounting for stacked geometry",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "The Zoom story has no tab strip to show or operate in stack mode",
+   "where": "src/react/stories/Strip.stories.tsx:477 (Zoom)",
+   "severity": "low",
+   "scenario": "Select stack with zoom set to none. The stack strategy reserves 28px and places only the first pane, but the story renders only the generic panel chrome. The band is blank, and the user cannot select another tab or see its tab strip disappear and return on zoom and unzoom.",
+   "size": "function",
+   "cause": "the story reserves a tab band without rendering tabs",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "Changing the fallback radio does not update the stack's successor policy, which stays on its original setting",
+   "where": "src/react/stories/TabStack.stories.tsx:321 (ShowAndFallback)",
+   "severity": "medium",
+   "scenario": "Open Show and fallback with the default next policy, switch the Ladle control to prev, then close LICENSE. The prose says the previous tab should show, but CHANGELOG appears instead of README. A new store is constructed for prev, but Provider captures the first store it receives and keeps using next.",
+   "size": "line",
+   "cause": "unkeyed Provider captures the first store",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Left- and right-docked stacked title bars are too narrow to contain their own labels",
+   "where": "src/react/stories/TabStack.stories.tsx:437 (BandTabs)",
+   "severity": "medium",
+   "scenario": "Select stacked and left or right. Each bar is 24px wide, but the story renders titles such as Preview as horizontal text with 10px padding on each side. The labels extend outside their bars and can be covered by the adjacent buttons, making tabs hard to identify. The title rendering should fit the narrow side bars.",
+   "fix": [
+    "src/react/stories/tab-stack.css"
+   ],
+   "size": "function",
+   "cause": "horizontal text styling reused for narrow side bars",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Hiding a pane moves focus without consulting the focus successor policy",
+   "where": "src/react/stories/SuccessorPolicy.stories.tsx:88 (Pane)",
+   "severity": "low",
+   "scenario": "In Safari on macOS, where a mouse click on a button does not give it DOM focus, start with Bravo focused and click Alpha's hide button. The handler hides Alpha while Bravo stays focused, so no successor is chosen. On a browser that focuses clicked buttons, FocusProvider first focuses Alpha and hiding it chooses Bravo as its successor. The hide gesture should consistently exercise focus succession for the pane it removes, as the destroy gesture does. Click Home's hide button to see the same difference with an observable result: Safari leaves Bravo focused, while the focus-on-click path moves to Alpha.",
+   "size": "function",
+   "cause": "hide relies on native button focus",
+   "confidence": "likely",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part2",
- "lines": 1506
+ "lines": 1506,
+ "reviewAt": "b7dec289ed3d5955e7bdbd012ed35df9d94976d4",
+ "fixMoves": [
+  {
+   "run": 32,
+   "after": 3,
+   "from": "e632a70ae260096e6282c994765c784805fd115e",
+   "to": "b7dec289ed3d5955e7bdbd012ed35df9d94976d4",
+   "changed": true
+  }
+ ]
 }

@@ -19,6 +19,13 @@ export interface GeometryRegistry {
 
 const GeometryContext = createContext<GeometryRegistry | null>(null);
 const measurementElements = new WeakMap<() => void, Element>();
+const measuredFlowRects = new WeakSet<PlacedRect>();
+
+/** DOM measurements report bounds without deciding whether the pane is collapsed. */
+export function markFlowRect(rect: PlacedRect): PlacedRect {
+  measuredFlowRects.add(rect);
+  return rect;
+}
 
 /** Attach DOM order to an existing refresh registration. */
 export function registerElementMeasurement(
@@ -52,7 +59,9 @@ function createRegistry(): GeometryRegistry {
     unplaced,
     commit() {
       const next = JSON.stringify([
-        [...rects].sort(([a], [b]) => (a < b ? -1 : 1)),
+        [...rects]
+          .sort(([a], [b]) => (a < b ? -1 : 1))
+          .map(([id, rect]) => [id, rect, measuredFlowRects.has(rect)]),
         [...unplaced].sort(([a], [b]) => (a < b ? -1 : 1)),
       ]);
       if (next === published) return;
@@ -118,7 +127,7 @@ export function useGeometrySource(): GeometrySource {
       },
       isCollapsed(id: NodeId): boolean | undefined {
         const rect = registry?.rects.get(String(id));
-        return rect ? rect.collapsed === true : undefined;
+        return rect && !measuredFlowRects.has(rect) ? rect.collapsed === true : undefined;
       },
     }),
     [registry, store],

@@ -734,7 +734,7 @@ export function motifFor(name: string, type: string, land: boolean): Motif | und
   const byName = noun && nounVariants.get(noun);
   if (byName) return MOTIFS[byName];
   if (!land) {
-    const byType = NOUN_ART[type];
+    const byType = NOUN_ART[type.replace(/^Unit — /, '')];
     if (byType) return MOTIFS[byType];
   }
   return MOTIFS[land ? GENERIC_LAND : GENERIC];

@@ -162,3 +162,8 @@
 .ts-bar[aria-selected="true"] {
   background: #1f2a44;
 }
+
+.ts-bar[data-sideways] {
+  writing-mode: vertical-rl;
+  padding: 8px 0;
+}

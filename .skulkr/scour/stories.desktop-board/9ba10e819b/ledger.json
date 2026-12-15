@@ -71,6 +71,61 @@
    "at": "2026-12-14T20:30:09.566Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.44980850000000006,
+   "minutes": 2.6272166666666665,
+   "at": "2026-12-14T23:18:58.491Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.45194340000000005,
+   "minutes": 2.1715166666666663,
+   "at": "2026-12-14T23:21:10.353Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.4700539,
+   "minutes": 2.57585,
+   "at": "2026-12-14T23:23:45.508Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.4148216,
+   "minutes": 2.18655,
+   "at": "2026-12-14T23:25:57.012Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5228847,
+   "minutes": 2.518283333333333,
+   "at": "2026-12-14T23:28:28.750Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -341,12 +396,14 @@
    "firstOccasion": 2,
    "sightings": [
     2,
-    6
+    6,
+    9
    ],
    "sources": {
     "codex": [
      2,
-     6
+     6,
+     9
     ]
    }
   },
@@ -600,18 +657,313 @@
      6
     ]
    }
+  },
+  {
+   "id": "D23",
+   "claim": "Layout mode and element mode render the same split preview because CSS flow positions it the same way in both",
+   "where": "src/react/stories/DropOnEdge.stories.tsx:183 (SplitOnDrop)",
+   "severity": "low",
+   "scenario": "Enable CSS flow and leave splitPreview on layout, then drag Alpha over the top edge of Bravo. The band overlays Bravo at its original size, while the story tells the reader Bravo will shrink and show the committed geometry. Container explicitly falls back to the element overlay in flow, and the story's browser test asserts that Bravo stays full-size.",
+   "size": "line",
+   "cause": "preview explanation omits the flow fallback",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "When units overlap, an aura dropped on the visible target attaches to the unit behind it",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:660 (AuraSlot)",
+   "severity": "medium",
+   "scenario": "Play enough units into Your units for the strip to overlap them. Drag an affordable aura onto the part of a front unit that covers a previously mounted unit. Both full-face targets qualify at the same DOM depth. The drag engine breaks that tie by registration order, so the earlier unit takes the aura even though the later unit is painted over it at the drop point.",
+   "size": "design",
+   "cause": "overlapping card faces register independent rectangular targets that ignore paint order",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    11
+   ],
+   "sources": {
+    "codex": [
+     7,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Card faces have no standard keyboard action that opens the lightbox",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:766 (CardFace)",
+   "severity": "low",
+   "scenario": "Tab to a regular card on a keyboard without a working context-menu shortcut and try to inspect its printed details. Enter and Space turn the card, and there is no reachable inspect action. Right-click opens the lightbox, and attached aura tabs already expose their lightbox through standard button activation.",
+   "size": "function",
+   "cause": "card inspection is bound only to contextmenu",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "A second close request silently replaces the confirmation still pending from the first",
+   "where": "src/react/stories/DesktopControls.stories.tsx:137 (ControlsDesktop)",
+   "severity": "low",
+   "scenario": "Set onClose to confirm, request Close on Notes, then request Close on Mail before answering. The desktop is still interactive, and the Mail request overwrites the Notes request. Canceling the Mail prompt leaves both windows open with no way to answer the outstanding Notes request. Each accepted request should remain answerable, or further requests should be blocked while a confirmation is open.",
+   "size": "function",
+   "cause": "one replaceable confirmation slot with active background controls",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Existing aura tabs stretch to their host's full height while another aura is being dragged",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:659 (AuraSlot)",
+   "severity": "low",
+   "scenario": "Attach an aura to a unit, then pick up a second affordable aura. The existing bottom-edge tab remounts inside a full-card Container. The unit's strip uses the default stretch alignment, so the 26px preferred chip height becomes the full available cross-axis height and its button covers a vertical slice of the host's art and text. The full-card drop hit area should coexist with the existing compact bottom-edge tabs.",
+   "size": "function",
+   "cause": "full-card hit area doubles as the chip layout viewport",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     8,
+     10,
+     11
+    ]
+   },
+   "fix": [
+    "src/react/stories/exotic-board.css"
+   ]
+  },
+  {
+   "id": "D28",
+   "claim": "The card lightbox cuts off the card in narrow portrait viewports",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:1121 (Lightbox)",
+   "severity": "low",
+   "scenario": "Open a card in a 320×850 CSS-pixel viewport. The dialog is 320px wide, while the frame takes min(42vh, 330px), or 330px. The centered preview extends outside the viewport, cropping the same printed card the lightbox is meant to make readable.",
+   "fix": [
+    "src/react/stories/exotic-board.css"
+   ],
+   "size": "line",
+   "cause": "preview width is bounded by height alone",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Opponent cards block reordering by pointer but allow the same move from the keyboard",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:811 (Band)",
+   "severity": "low",
+   "scenario": "Try swapping two adjacent opponent lands. A pointer drop is rejected by the band policy because the band is outside YOURS. Focus an opponent land's wrapper and press Shift+Arrow toward its neighbor and FocusProvider's same-parent move calls reorderInParent. The opponent's band and cards carry no arrange or move lock, so the order changes through one control path only.",
+   "size": "function",
+   "cause": "opponent-side restriction exists only in the drop policy",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "The deal documentation states the wrong rule for which drops a row accepts",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:156 (DEAL)",
+   "severity": "low",
+   "scenario": "Follow the comment to predict where the opening hand's land can go. The comment says the kinds specify what a band will take, so Your units should refuse it. Dropping it there succeeds, as the browser spec for drop targeting expects. The kinds only filter the initial deal.",
+   "size": "line",
+   "cause": "deal filter documented as drop policy",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "The card's tap toggle does not tell assistive technology whether the card is tapped",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:763 (CardFace)",
+   "severity": "low",
+   "scenario": "Focus a land and press Enter to tap it. The visual rotation and the data attribute change, but the focused button has the same accessible name, role and state before and after. A screen reader user should be able to tell whether Enter tapped the card or untapped it.",
+   "size": "line",
+   "cause": "tapped state exposed only through presentation and a test hook",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Closing and then reopening a window from the keyboard loses keyboard focus",
+   "where": "src/react/stories/DesktopControls.stories.tsx:139 (ControlsDesktop)",
+   "severity": "low",
+   "scenario": "Tab to Close Notes and press Enter under the default Hide action. The focused affordance disappears, and focus falls back to the page instead of moving to Reopen Notes or another relevant control. Activating Reopen Notes by keyboard removes that focused button with no transfer back to the restored window. Confirm has the same problem when either answer removes the focused confirmation button.",
+   "size": "function",
+   "cause": "removing the focused control without handing off focus",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A regular pointer tap on a hand card cannot open its detail view (lightbox)",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:766 (CardFace)",
+   "severity": "low",
+   "scenario": "On a touch client where a tap dispatches click and a drag hold produces no contextmenu event, a hand card can be turned by tapping and dragged by holding, but its printed rules cannot be brought up in the lightbox. The face exposes inspection only via onContextMenu even though the touch hold is assigned to dragging. An explicit inspection action would make the same details available on touch.",
+   "size": "function",
+   "cause": "inspection depends on a context-menu gesture",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Tabbing to a clipped resize handle scrolls the fixed desktop",
+   "where": "src/react/stories/DesktopControls.stories.tsx:171 (ControlsDesktop)",
+   "severity": "medium",
+   "scenario": "Drag Mail down until only its title band is visible, then tab to its bottom resize handle. The bar clamp permits Mail's lower edge below the 360px viewport, and the story leaves that handle in the tab sequence. The browser can scroll the overflow-hidden desktop to reveal the focused handle, moving the desktop origin and hiding the title bars above. Keyboard focus should stay usable within the visible desktop.",
+   "size": "function",
+   "cause": "clipped resize controls remain focusable in a scroll container",
+   "confidence": "likely",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Keyboard focus is not moved into the close confirmation and stays outside it",
+   "where": "src/react/stories/DesktopControls.stories.tsx:136 (ControlsDesktop)",
+   "severity": "low",
+   "scenario": "Select confirm mode, focus the Close affordance for Notes, and press Enter. The prompt appears below the desktop, but focus stays on the original affordance. Tab continues through other desktop controls and the prompt has no dialog semantics or focus handoff to tell a keyboard or screen reader user that an answer is pending. Cancelling from a prompt button then removes the focused button without returning focus to the requester.",
+   "size": "function",
+   "cause": "inline confirmation has no focus management",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A second click during a turn can restart that same turn",
+   "where": "src/react/stories/ExoticBoard.stories.tsx:953 (useGameState)",
+   "severity": "low",
+   "scenario": "Click an upright land, then click it again before its 220ms animation has crossed 45°. Both clicks choose a turn toward 90°, so the second click restarts the animation and the land ends tapped with one mana. Once the animation crosses 45°, the same second click untaps it and takes the mana back. Each click should toggle the requested orientation regardless of how far the animation has progressed.",
+   "size": "function",
+   "cause": "toggle direction reads the interpolated angle instead of the requested orientation",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "stories.part1",
  "lines": 1521,
- "reviewAt": "1c250f129358eb0b17fd24f06c8ebd672aa6dd18",
+ "reviewAt": "56c87e1de73a0184f04f11a93c81706856ee9d56",
  "fixMoves": [
   {
    "run": 25,
    "after": 3,
    "from": "9ba10e819bfc88410eae84015b293a2875d5e898",
    "to": "1c250f129358eb0b17fd24f06c8ebd672aa6dd18",
+   "changed": true
+  },
+  {
+   "run": 96,
+   "after": 6,
+   "from": "1c250f129358eb0b17fd24f06c8ebd672aa6dd18",
+   "to": "56c87e1de73a0184f04f11a93c81706856ee9d56",
    "changed": true
   }
  ]

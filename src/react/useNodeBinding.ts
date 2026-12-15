@@ -51,16 +51,20 @@ function ready(waiters: BindingScope['parents'], id: NodeId): void {
 
 function ownedDescendants(store: Store, scope: BindingScope, node: Node): NodeId[] {
   const owned: NodeId[] = [];
-  const pending = [...(node.container?.childOrder ?? [])];
-  for (const id of pending) {
-    const child = store.getNodeTruth(id);
-    const binding = scope.mounted.get(id);
-    if (
-      binding?.declaredParent() === node.id &&
-      child?.meta?.[JSX_OWNER_META_KEY] === binding.owner
-    )
-      owned.push(id);
-    for (const nested of child?.container?.childOrder ?? []) pending.push(nested);
+  const parents = [node];
+  for (const parent of parents) {
+    for (const id of parent.container?.childOrder ?? []) {
+      const child = store.getNodeTruth(id);
+      if (!child) continue;
+      const binding = scope.mounted.get(id);
+      if (
+        binding?.declaredParent() === parent.id &&
+        child.meta?.[JSX_OWNER_META_KEY] === binding.owner
+      ) {
+        owned.push(id);
+      }
+      if (child.container) parents.push(child);
+    }
   }
   return owned;
 }
@@ -243,7 +247,13 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
         const removal: BindingRehomeOptions =
           to === undefined
             ? { force: true }
-            : { force: true, rehome: to, [DESTROY_BEFORE_REHOME]: descendants };
+            : {
+                force: true,
+                rehome: to,
+                [DESTROY_BEFORE_REHOME]: descendants.filter(
+                  (child) => scope.mounted.get(child)?.declaredParent() === id,
+                ),
+              };
         store.unregisterNode(id, removal);
         for (const child of descendants) {
           if (!store.getNodeTruth(child)) scope.mounted.get(child)?.recover();

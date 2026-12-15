@@ -51,7 +51,7 @@ export const EXPANSIONS: Expansion[] = [
     // is not the sign — it is a man running.
     marks: [
       { d: 'M 2 18 L 98 18 L 98 82 L 2 82 Z', fill: '#00843d' },
-      { d: 'M 34 22 A 8 8 0 1 0 50 22 A 8 8 0 1 0 34 22 Z', fill: '#ffffff' },
+      { d: 'M 34 26 A 8 8 0 1 0 50 26 A 8 8 0 1 0 34 26 Z', fill: '#ffffff' },
       { d: 'M 40 32 L 50 34 L 46 54 L 38 52 Z', fill: '#ffffff' },
       { d: 'M 46 54 L 58 68 L 52 74 L 38 58 Z', fill: '#ffffff' },
       { d: 'M 38 52 L 30 66 L 22 62 L 30 48 Z', fill: '#ffffff' },
@@ -66,7 +66,7 @@ export const EXPANSIONS: Expansion[] = [
     // A globe of one brand wearing the arches of another. Keeps both liveries,
     // because the whole joke is that you recognise each of them instantly.
     marks: [
-      { d: 'M 8 50 A 42 42 0 0 1 92 50 C 76 41 60 45 50 47 C 33 50 20 45 8 50 Z', fill: '#e32934' },
+      { d: 'M 8 50 A 42 42 0 0 1 92 50 C 80 41 66 44 50 47 C 33 50 20 45 8 50 Z', fill: '#e32934' },
       {
         d: 'M 8 50 C 20 45 33 50 50 47 C 66 44 80 41 92 50 C 80 55 66 60 50 58 C 33 56 20 56 8 50 Z',
         fill: '#f5f5f5',

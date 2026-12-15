@@ -3,7 +3,11 @@ import { childRectsForContainer } from '../../dnd/insertionIndex.js';
 import { elementScale, type NodeId, type Rect, type View } from '../../index.js';
 import { useNode } from '../hooks.js';
 import { useElementBinding } from '../useContainerLayout.js';
-import { registerElementMeasurement, useGeometryRegistry } from './useGeometrySource.js';
+import {
+  markFlowRect,
+  registerElementMeasurement,
+  useGeometryRegistry,
+} from './useGeometrySource.js';
 
 /**
  * Report the children of a container the browser arranged, for the focus
@@ -52,13 +56,13 @@ export function useFlowGeometry(
       isRoot || !selfOrigin ? (window?.scrollY ?? 0) : selfOrigin.y - (outer?.y ?? self.y - shiftY);
     const current = new Map<string, Rect>();
     for (const child of childRectsForContainer(el)) {
-      const rect = {
+      const rect = markFlowRect({
         x: originX + child.rect.x,
         y: originY + child.rect.y,
         z: 0,
         w: child.rect.width,
         h: child.rect.height,
-      };
+      });
       current.set(child.id, rect);
       registry.rects.set(child.id, rect);
     }
