@@ -95,6 +95,43 @@ describe('a pointer-driven handle refuses the browser its own drag', () => {
     expectsRefusesNativeDrag(hit);
   });
 
+  it.each(['move', 'dragOut'] as const)(
+    'allows a native drag when reorder is locked by %s',
+    (key) => {
+      const store = new Store();
+      const id = asNodeId('p');
+      store.registerNode(
+        createNode({ id: Z, container: { strategyId: 'strip', config: { reorder: true } } }),
+      );
+      store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+      store.showNode(id);
+      const { getByTestId } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <DragProvider>
+              <Container
+                parentId={Z}
+                viewport={{ w: 200, h: 200 }}
+                chrome={{
+                  panel: () => (
+                    <a data-testid="link" href="/draft" draggable>
+                      Draft
+                    </a>
+                  ),
+                }}
+              />
+            </DragProvider>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      const link = getByTestId('link');
+      const dragStart = () => new Event('dragstart', { bubbles: true, cancelable: true });
+      expect(fireEvent(link, dragStart())).toBe(false);
+      store.setLock(key === 'move' ? id : Z, { [key]: true });
+      expect(fireEvent(link, dragStart())).toBe(true);
+    },
+  );
+
   it('uses inherited editability and leaves a contenteditable=false island available for reorder', () => {
     const store = new Store();
     store.registerNode(

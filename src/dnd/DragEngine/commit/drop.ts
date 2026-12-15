@@ -55,8 +55,9 @@ export function commitDrop(
         assertDestination();
         store.transact(() => {
           assertDestination();
-          if (!dockingFromFor(world, draggingId, parent)) return;
-          dockNode(store, draggingId, parent, { from });
+          const currentFrom = dockingFromFor(world, draggingId, parent);
+          if (!currentFrom) return;
+          dockNode(store, draggingId, parent, { from: currentFrom });
           store.setActiveChild(parent, draggingId);
         }, 'dockStack');
       } catch (err) {

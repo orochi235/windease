@@ -1,4 +1,8 @@
-import { type ChildOrderCommit, commitControlled } from './dnd/controlledOrder.js';
+import {
+  type ChildOrderCommit,
+  commitControlled,
+  controlsDeparture,
+} from './dnd/controlledOrder.js';
 import { checkReparentPolicy } from './dnd/DragEngine/accept/check.js';
 import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
 import { resolveNavigation } from './focus/resolve.js';
@@ -195,7 +199,11 @@ export function applyMove(
     holdsDestination() &&
     !store.isLocked(plan.id, 'move') &&
     allowsMoveBetween(store, plan.fromParentId, plan.parentId) &&
-    !isWithin(store, plan.parentId, plan.id);
+    !isWithin(store, plan.parentId, plan.id) &&
+    !(
+      orderControlFor &&
+      controlsDeparture(store, plan.id, plan.parentId, (id) => !!orderControlFor(id))
+    );
   if (!canTransfer()) return;
   const getStrategy = strategies ? (id: string) => strategies.get(id) : undefined;
   if (

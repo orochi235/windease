@@ -6,10 +6,9 @@ import {
   assertUnlocked,
   clampIndex,
   isDescendantOf,
-  replaceContainer,
-  replaceMembership,
   requireNode,
   type StoreCore,
+  stageMembershipReplacement,
 } from '../core.js';
 import {
   APPLY_DOCK_METADATA,
@@ -18,8 +17,9 @@ import {
   type WrapperMoveOptions,
 } from '../options.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
+import { stageChildOrder } from './order.js';
 import { reorderInParent } from './reorder.js';
-import { fallback, settle, showArrival } from './settle.js';
+import { clampPins, fallback, settle, showArrival } from './settle.js';
 import { advanceTransit } from './transit.js';
 
 export function moveNode(
@@ -91,33 +91,32 @@ function moveOne(
   const sourceOrder = c.nodes.get(fromParentId)?.container?.childOrder ?? fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
   // Remove from old parent
-  replaceContainer(c, fromParentId, (cap) => ({
-    ...cap,
-    childOrder: cap.childOrder.filter((cid) => cid !== id),
-  }));
+  const reportSource = stageChildOrder(
+    c,
+    fromParentId,
+    sourceOrder.filter((cid) => cid !== id),
+  );
 
   // Complete both parent links before a claiming observer reads the tree.
-  replaceMembership(c, id, (s) => ({ ...s, parentId: newParentId }));
-  c.publisher.markDirty(fromParentId, { bypass: true });
-  c.publisher.markDirty(newParentId, { bypass: true });
-  const insertIndex = clampIndex(at, newParent.container.childOrder.length);
-  replaceContainer(c, newParentId, (cap) => {
-    const spliced = [...cap.childOrder];
-    spliced.splice(insertIndex, 0, id);
-    return {
-      ...cap,
-      childOrder: placeRespectingPins(spliced, id, insertIndex, c.pinnedIndexOf),
-    };
-  });
+  const reportMember = stageMembershipReplacement(c, id, (s) => ({ ...s, parentId: newParentId }));
+  const spliced = [...(c.nodes.get(newParentId)?.container?.childOrder ?? [])];
+  const insertIndex = clampIndex(at, spliced.length);
+  spliced.splice(insertIndex, 0, id);
+  const order = placeRespectingPins(spliced, id, insertIndex, c.pinnedIndexOf);
+  const reportTarget = stageChildOrder(c, newParentId, order);
   c.publisher.joinStructuralChanges([id, fromParentId, newParentId]);
+  clampPins(c, newParentId);
+  reportSource();
+  reportMember();
+  reportTarget();
 
   advanceTransit(c, id, transit, 'beginClaim');
 
-  const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
   if (!(arrival && 'cell' in arrival)) releaseCell(c, id);
   if (arrival) applyPlacementPatch(c, id, arrival);
   opts?.[APPLY_DOCK_METADATA]?.(id);
 
+  const toIndex = c.nodes.get(newParentId)?.container?.childOrder.indexOf(id) ?? insertIndex;
   events.emit('node.moved', { id, fromParentId, toParentId: newParentId, fromIndex, toIndex });
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
 

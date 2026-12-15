@@ -415,7 +415,7 @@ function checkKeys(
 
   for (const conflict of conflicts ?? []) {
     if (conflict.kind === 'exclusive') {
-      const clashing = conflict.keys.filter(active);
+      const clashing = [...new Set(conflict.keys)].filter(active);
       if (clashing.length > 1) {
         problems.push(`${strategyName}: config ${list(clashing)} are mutually exclusive — set one`);
       }

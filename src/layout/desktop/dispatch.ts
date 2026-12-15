@@ -215,8 +215,15 @@ export function dispatchDesktop(
       }
       return;
     }
-    const shown = (id: string) => geometry().placed.windows.find((p) => p.item.id === id)?.rect;
-    return dispatchControl(store, event.affordanceId, shown, ctx.container);
+    const windows = control.control === 'zoom' ? geometry().placed.windows : undefined;
+    const shown = (id: string) =>
+      (windows ?? geometry().placed.windows).find((p) => p.item.id === id)?.rect;
+    const proposals = dispatchControl(store, event.affordanceId, shown, ctx.container);
+    const zoom = proposals?.[0];
+    const window = windows?.find(({ item }) => item.id === control.id);
+    return windows && zoom && window
+      ? withCascadeHolds(ctx, windows, window.item, zoom.patch)
+      : proposals;
   }
   if (event.kind !== 'drag') return;
   const {

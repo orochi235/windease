@@ -19,7 +19,7 @@ import {
   type RunInner,
   scopedAffordance,
 } from './forward.js';
-import { compositeSpec, innerConfig, innerConfigPatch } from './inner-config.js';
+import { compositeSpec, innerConfig, innerConfigPatch, withInnerStrategy } from './inner-config.js';
 import { dragDelta, tearSizeOf } from './item-place.js';
 import { onTopLayer } from './layer.js';
 import { placementOf } from './placement-of.js';
@@ -459,7 +459,7 @@ export function floatingStrategy<TInner>(
     return out;
   };
 
-  return {
+  const strategy: StatefulLayoutStrategy<FloatingState<TInner | undefined>, string> = {
     name: inner ? `floating(${inner.name})` : 'floating',
 
     ...compositeSpec(
@@ -605,4 +605,5 @@ export function floatingStrategy<TInner>(
       release: ({ id, state }) => forgetPosition(id, state),
     },
   };
+  return withInnerStrategy(strategy, inner, 'flat');
 }

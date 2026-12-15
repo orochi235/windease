@@ -107,6 +107,17 @@
    "at": "2026-12-14T20:47:11.279Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.4584987,
+   "minutes": 3.4589833333333333,
+   "at": "2026-12-15T05:15:35.030Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
   }
  ],
  "defects": [
@@ -620,7 +631,8 @@
     5,
     6,
     7,
-    9
+    9,
+    10
    ],
    "sources": {
     "codex": [
@@ -628,13 +640,17 @@
      5,
      6,
      7,
-     9
+     9,
+     10
     ]
    },
    "movedTo": {
     "area": "layout.grid_1",
     "id": "D23"
-   }
+   },
+   "fix": [
+    "src/layout/grid/cells.ts"
+   ]
   },
   {
    "id": "D21",
@@ -648,18 +664,23 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    7
+    7,
+    10
    ],
    "sources": {
     "codex": [
      4,
-     7
+     7,
+     10
     ]
    },
    "movedTo": {
     "area": "layout.grid_1",
     "id": "D24"
-   }
+   },
+   "fix": [
+    "src/layout/grid/cells.ts"
+   ]
   },
   {
    "id": "D22",
@@ -678,14 +699,16 @@
     4,
     5,
     6,
-    7
+    7,
+    10
    ],
    "sources": {
     "codex": [
      4,
      5,
      6,
-     7
+     7,
+     10
     ]
    },
    "movedTo": {
@@ -1131,7 +1154,8 @@
    "fix": [
     "src/react/affordances.tsx",
     "src/container-host/strategy-calls.ts",
-    "src/layout-types.ts"
+    "src/layout-types.ts",
+    "src/layout/floating.ts"
    ],
    "size": "design",
    "cause": "pointer hit testing uses source-handle coordinates against all unscrolled panes",
@@ -1139,12 +1163,14 @@
    "firstOccasion": 8,
    "sightings": [
     8,
-    9
+    9,
+    10
    ],
    "sources": {
     "codex": [
      8,
-     9
+     9,
+     10
     ]
    }
   },
@@ -1248,12 +1274,56 @@
      9
     ]
    }
+  },
+  {
+   "id": "D48",
+   "claim": "A null fast preview from a wrapped strategy can suppress a valid incoming preview",
+   "where": "src/layout/forward.ts:393 (forwardPreview)",
+   "severity": "medium",
+   "scenario": "Wrap a custom strategy in floatingStrategy and drag a tiled child in. Have the inner getDropPreview return null for that input and its layout place the incoming item without setting isPreview. The host's canonical layout path infers an accepted incoming preview from that placement. The forwarding path instead returns the draft with accepted: false, so the host receives preview geometry with its preview flag off.",
+   "fix": [
+    "src/layout/forward.ts"
+   ],
+   "size": "function",
+   "cause": "the forwarding path gives an inferred preview an explicit negative verdict",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Grid reorder previews keep a cell supplied through legacy meta when they should drop it",
+   "where": "src/layout/grid/drop.ts:26 (projectGridDrop)",
+   "severity": "medium",
+   "scenario": "A caller creates LayoutItems with the supported legacy meta bag, puts A's cell at (0, 0), and asks gridStrategy.getDropPreview to reorder A after an uncelled B without a target cell. The projection removes cell from the new placement bag but keeps meta.cell. The next placementOf call resurrects the cell, so the preview holds A at (0, 0) instead of letting B flow there first.",
+   "fix": [
+    "src/layout/grid/drop.ts"
+   ],
+   "size": "line",
+   "cause": "deleted cell survives in the legacy fallback bag",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1298,
- "reviewAt": "2569f1d7203af09d6a0d9bfb7d3aecc114f455d4",
+ "reviewAt": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
  "fixMoves": [
   {
    "run": 21,
@@ -1275,6 +1345,33 @@
    "from": "9fc7ce742ed4d7ff31cb07518f6314e4e04bc2ff",
    "to": "2569f1d7203af09d6a0d9bfb7d3aecc114f455d4",
    "changed": true
+  },
+  {
+   "run": 129,
+   "after": 9,
+   "from": "2569f1d7203af09d6a0d9bfb7d3aecc114f455d4",
+   "to": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
+   "changed": true
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D20",
+   "run": null,
+   "verdict": "moved",
+   "after": 9,
+   "from": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
+   "to": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
+   "changed": false
+  },
+  {
+   "id": "D22",
+   "run": null,
+   "verdict": "moved",
+   "after": 10,
+   "from": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
+   "to": "2e9fadc430987bc8dc8c2b29b481516ce7a1c871",
+   "changed": false
   }
  ]
 }

@@ -148,9 +148,12 @@ export class DragEngine {
     const registration: ChildOrderCommit = (...args) => commit(...args);
     this.orderControls.set(id, registration);
     trace('dnd', `registerOrderControl: ${id} (total: ${this.orderControls.size})`);
+    this.resample();
     return () => {
-      if (this.orderControls.get(id) === registration) this.orderControls.delete(id);
+      if (this.orderControls.get(id) !== registration) return;
+      this.orderControls.delete(id);
       trace('dnd', `unregisterOrderControl: ${id} (total: ${this.orderControls.size})`);
+      this.resample();
     };
   }
 
@@ -163,10 +166,10 @@ export class DragEngine {
     return this.inFlight;
   }
 
-  /** Whether the store's collapse policy holds `id` at no extent for this drag.
-   *  Such a target has bounds, a line, and nothing to drop on. */
-  private shut(id: NodeId): boolean {
+  /** Whether the policy closes a target with no rendered area. */
+  private shut(id: NodeId, bounds = this.dropTargets.get(id)?.bounds()): boolean {
     if (!this.store.collapsePolicy) return false;
+    if (bounds && bounds.w > 0 && bounds.h > 0) return false;
     const input = { store: this.store, id };
     const drag = this.inFlight;
     return resolveCollapse(drag ? { ...input, drag } : input)?.extent === 0;
@@ -254,7 +257,7 @@ export class DragEngine {
     this.lastSample = cursor;
     const current = () => this.gesture === gesture && this.lastSample === cursor;
     const source = this.active.draggingId;
-    const hitAtPoint = () => hitTargetAt(this.world, x, y, (id) => this.shut(id));
+    const hitAtPoint = () => hitTargetAt(this.world, x, y, (id, bounds) => this.shut(id, bounds));
     let hit = hitAtPoint();
     if (!current()) return;
     const scrolled = scrolling && this.autoScroll(hit?.id, cursor, current);
@@ -345,7 +348,8 @@ export class DragEngine {
       if (latest) this.sample(latest.x, latest.y, false);
     } catch (error) {
       if (this.gesture === gesture) this.cancel('rejected');
-      throw error;
+      trace('dnd', `drag release sample failed: ${error}`);
+      return;
     }
     if (!this.active || this.gesture !== gesture) return;
     const hover = this.active.hover;

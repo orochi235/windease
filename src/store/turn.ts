@@ -64,7 +64,7 @@ export function tick(c: StoreCore, now: number): boolean {
     t.lastTick = now;
     const elapsed = t.elapsed;
     if (elapsed >= t.ms) {
-      commitTurn(c, id, t, t.to);
+      commitTurn(c, id, t, t.to, generation);
       continue;
     }
     if (elapsed === 0) continue;
@@ -74,7 +74,7 @@ export function tick(c: StoreCore, now: number): boolean {
     } catch (error) {
       trace('store', `turn: ${id} stopped because its easing callback threw`, error);
       if (generation === c.turnTickGeneration && c.turning.get(id) === t) {
-        commitTurn(c, id, t, c.nodes.get(id)?.hints?.turn);
+        commitTurn(c, id, t, c.nodes.get(id)?.hints?.turn, generation);
       }
       continue;
     }
@@ -98,9 +98,19 @@ function publishTurnFrame(c: StoreCore, id: NodeId): void {
   scheduleNotify(c);
 }
 
-function commitTurn(c: StoreCore, id: NodeId, turn: PendingTurn, angle: number | undefined): void {
+function commitTurn(
+  c: StoreCore,
+  id: NodeId,
+  turn: PendingTurn,
+  angle: number | undefined,
+  generation?: number,
+): void {
   const commit = () => {
-    if (c.turning.get(id) !== turn) return;
+    if (
+      c.turning.get(id) !== turn ||
+      (generation !== undefined && c.turnTickGeneration !== generation)
+    )
+      return;
     c.turning.delete(id);
     const changed = angle !== undefined && setTurnAngle(c, id, angle);
     const reportPending = changed ? c.publisher.stageDirty(id) : undefined;

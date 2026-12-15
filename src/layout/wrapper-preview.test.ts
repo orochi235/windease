@@ -78,6 +78,33 @@ it('gives an index-aware fast preview the incumbent order after warp composition
   expect(items.map((item) => item.id)).toEqual(['a', 'b', 'c']);
 });
 
+it('infers an incoming preview from fallback layout when the wrapped fast path defers', () => {
+  const inner: LayoutStrategy<void, string> = {
+    name: 'deferring-preview',
+    layout({ items }) {
+      return {
+        placements: new Map(
+          items.map(({ id }, index) => [id, { x: index * 50, y: 0, z: 0, w: 50, h: 40 }]),
+        ),
+        affordances: [],
+      };
+    },
+    getDropPreview: () => null,
+  };
+  const wrapped = floatingStrategy(inner);
+  const result = wrapped.getDropPreview?.({
+    items: [{ id: 'a' }],
+    container: { w: 200, h: 100 },
+    options: {},
+    insertId: 'incoming',
+    insertIndex: 1,
+    insertItem: { id: 'incoming' },
+    cursor: { x: 70, y: 20 },
+  });
+  expect(result?.placements.has('incoming')).toBe(true);
+  expect(result?.accepted).toBe(true);
+});
+
 it('keeps the incumbent when a wrapped grid rejects an inserted preview', () => {
   const strategy = floatingStrategy(gridStrategy);
   const rejected = strategy.getDropPreview?.({

@@ -88,6 +88,11 @@ it('suppresses the release click even when the drop resolver throws', () => {
   const drag = controller();
   const grip = document.createElement('button');
   const error = new Error('release resolver failed');
+  let releasing = false;
+  const resolve = vi.fn(() => {
+    if (releasing) throw error;
+    return undefined;
+  });
   const report = vi.fn((event: ErrorEvent) => event.preventDefault());
   const click = vi.fn();
   document.body.append(grip);
@@ -95,15 +100,15 @@ it('suppresses the release click even when the drop resolver throws', () => {
   grip.addEventListener('click', click);
   try {
     drag.registerDropTarget(Z, grip, {
-      getDropIntent: () => {
-        throw error;
-      },
+      getDropIntent: resolve,
     });
     grip.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
     trackPress(drag, A, start, 0);
+    releasing = true;
     fireEvent.pointerUp(grip, { ...start, clientX: 20, clientY: 20 });
     fireEvent.click(grip);
-    expect(report).toHaveBeenCalledOnce();
+    expect(resolve.mock.results).toContainEqual({ type: 'throw', value: error });
+    expect(report).not.toHaveBeenCalled();
     expect(click).not.toHaveBeenCalled();
     expect(drag.state()).toBeNull();
     vi.runOnlyPendingTimers();

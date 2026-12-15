@@ -237,6 +237,17 @@
    "at": "2026-12-15T02:00:38.573Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.45992469999999996,
+   "minutes": 3.088783333333333,
+   "at": "2026-12-15T05:19:56.215Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -1541,7 +1552,8 @@
     18,
     19,
     20,
-    21
+    21,
+    22
    ],
    "sources": {
     "codex": [
@@ -1553,7 +1565,8 @@
      18,
      19,
      20,
-     21
+     21,
+     22
     ]
    },
    "fix": [
@@ -1800,7 +1813,8 @@
    "severity": "medium",
    "scenario": "In a 400×400 grid with two 100px rows and a tracked column divider, compose warp(warp(gridStrategy, [swell({ axis: 'y', gain: 2, reach: 100 })]), [tilt({ tilt: 1 })]) with pointer y=100. The inner swell moves the first row's top to y=-50 and keeps its bottom at y=100, but copies the divider's original band metadata y=0, h=100. The outer tilt splits the divider from that stale metadata, so the first segment starts at screen y≈42.9 while the row starts at y≈14.3. The divider should follow the row through both passes.",
    "fix": [
-    "src/layout/grid/seams.ts"
+    "src/layout/grid/seams.ts",
+    "src/layout/warp.ts"
    ],
    "size": "design",
    "cause": "row band metadata copied without mapping its coordinates",
@@ -1809,13 +1823,15 @@
    "sightings": [
     14,
     15,
-    17
+    17,
+    22
    ],
    "sources": {
     "codex": [
      14,
      15,
-     17
+     17,
+     22
     ]
    }
   },
@@ -1877,7 +1893,8 @@
     18,
     19,
     20,
-    21
+    21,
+    22
    ],
    "sources": {
     "codex": [
@@ -1885,7 +1902,8 @@
      18,
      19,
      20,
-     21
+     21,
+     22
     ]
    },
    "fix": [
@@ -2056,16 +2074,43 @@
    "where": "src/layout/warp.ts:435 (unproject)",
    "severity": "medium",
    "scenario": "Use an unclamped desktop with a 200px-high viewport, tilt 2, and title dragging. With the pointer captured near the top edge of a window and about 80 layout pixels above its bottom, pull it up to screen y=-49 relative to the desktop. This is reachable with a desktop below a toolbar or other content. The inverse yields table y around -16,780, shrinking the window to almost nothing. At y=-50 the denominator reaches zero and the fallback abruptly returns screen y as a layout coordinate. Continued motion through this boundary should keep the window recoverable and avoid the discontinuous jump.",
-   "size": "function",
+   "size": "design",
    "cause": "singular inverse followed by identity fallback",
    "confidence": "sure",
    "firstOccasion": 21,
    "sightings": [
-    21
+    21,
+    22
    ],
    "sources": {
     "codex": [
-     21
+     21,
+     22
+    ]
+   },
+   "fix": [
+    "src/layout/warp.ts"
+   ]
+  },
+  {
+   "id": "D76",
+   "claim": "On a tilted desktop, position holds turn the window's top-left corner back into layout space at the wrong depth, so the window is placed away from where it was held",
+   "where": "src/layout/warp.ts:1193 (warp float.place)",
+   "severity": "medium",
+   "scenario": "In a 400×400 desktop with tilt 1 and cascade 100, take a 100×100 move-locked window in the second cascade slot at (100,100). Its displayed top-left is about (133.3,100), because tilt scales the whole box at its bottom edge. When a child reorder would displace this window, the host passes that displayed origin and the incumbent to float.place to hold its position. The point inverse returns about (83.3,100), so the next rendered window moves left.",
+   "fix": [
+    "src/layout/warp.ts"
+   ],
+   "size": "function",
+   "cause": "point inverse used for a window-frame origin",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
     ]
    }
   }
@@ -2073,7 +2118,7 @@
  "target": 1600,
  "parent": "layout",
  "lines": 2167,
- "reviewAt": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
+ "reviewAt": "e36d0879375587fdb952d467adc980cd223dbcaa",
  "fixMoves": [
   {
    "run": 9,
@@ -2129,6 +2174,13 @@
    "after": 21,
    "from": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
    "to": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
+   "changed": true
+  },
+  {
+   "run": 171,
+   "after": 21,
+   "from": "b6593f75a4f52b4a21e6796a8b91f75e0fb6f094",
+   "to": "ce970170cc69d10ff499e9dd4aff738304b41268",
    "changed": true
   }
  ],
@@ -2194,6 +2246,15 @@
    "after": 21,
    "from": "7c3d0c94545c4923f936db3b1a426d2472a43a32",
    "to": "9825d359bfbbe91c32a8b9bbf57bf2c799821ed8",
+   "changed": false
+  },
+  {
+   "id": "D52",
+   "run": null,
+   "verdict": "fixed",
+   "after": 22,
+   "from": "ce970170cc69d10ff499e9dd4aff738304b41268",
+   "to": "e36d0879375587fdb952d467adc980cd223dbcaa",
    "changed": false
   }
  ]

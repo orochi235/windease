@@ -2,6 +2,7 @@ import type { ContainerCap, NodeId } from '../../../node.js';
 import { dockPlacementFor, dockPreferredSize, floatPlacementFor } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import { acceptsConfigAdmits } from '../../acceptsConfig.js';
+import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
 import { tearInputAt } from '../commit/tear.js';
 import { dockingFromFor, isWithin, splitDockingFrom, tearStrategyFor, wraps } from '../tree.js';
@@ -22,8 +23,11 @@ export function checkAccept(
   let targetId = hoveredId;
   if (draggingId === undefined) return false;
   const { store, orderControls } = world;
-  const parentId = store.getNodeTruth(draggingId)?.membership?.parentId;
+  const source = store.getNodeTruth(draggingId);
+  const parentId = source?.membership?.parentId;
   if (
+    source?.lifecycle.state === 'hidden' ||
+    source?.lifecycle.state === 'destroyed' ||
     parentId === undefined ||
     store.isLocked(draggingId, 'move') ||
     store.isLocked(parentId, 'dragOut')
@@ -31,13 +35,21 @@ export function checkAccept(
     return false;
   }
   const specialized = tear || (intent !== undefined && intent.kind !== 'insert');
-  if (specialized && orderControls.has(parentId)) return false;
+  const sameParentCell = intent?.kind === 'cell' && parentId === targetId;
+  if (specialized && !sameParentCell && orderControls.has(parentId)) return false;
   if (intent?.kind === 'stack' || intent?.kind === 'split') {
     const parent = store.getNodeTruth(intent.ontoId as NodeId)?.membership?.parentId;
     if (parent === undefined) return false;
     targetId = parent;
   }
   if (intent && !checkIntent(world, targetId, draggingId, intent)) return false;
+  if (
+    orderControls.size > 0 &&
+    controlsDeparture(store, draggingId, targetId, (id) => orderControls.has(id))
+  ) {
+    traceReject(targetId, 'departure rewrites a controlled ancestor');
+    return false;
+  }
   if (tear && store.isLocked(targetId, 'arrange')) {
     traceReject(targetId, `tear into lock.arrange`);
     return false;
@@ -95,17 +107,16 @@ export function checkAccept(
     return false;
   }
 
-  if (hoveredId !== targetId) {
-    const policy = world.dropTargets.get(hoveredId)?.acceptPolicy;
-    if (policy) {
+  const hoveredPolicy =
+    hoveredId === targetId ? undefined : world.dropTargets.get(hoveredId)?.acceptPolicy;
+  const redirectedVerdict =
+    hoveredPolicy &&
+    (() => {
       const hovered = store.getNodeTruth(hoveredId)?.container;
       const options = (hovered?.config ?? {}) as Record<string, unknown>;
       const items = prospectiveItems(world, hoveredId, draggingId, drop, projection, targetId);
-      if (policyVerdict(policy, hoveredId, { items, options, sourceId: draggingId }) === false) {
-        return false;
-      }
-    }
-  }
+      return policyVerdict(hoveredPolicy, hoveredId, { items, options, sourceId: draggingId });
+    });
 
   return checkTargetPolicy(
     world,
@@ -116,6 +127,7 @@ export function checkAccept(
     world.dropTargets.get(targetId)?.acceptPolicy,
     drop,
     projection,
+    redirectedVerdict,
   );
 }
 
@@ -146,6 +158,7 @@ function checkTargetPolicy(
   acceptPolicy: AcceptPolicy | undefined,
   drop?: DropCandidate,
   projection?: PlacementProjection,
+  redirectedVerdict?: () => boolean | undefined,
 ): boolean {
   const { store } = world;
   const options = (container.config ?? {}) as Record<string, unknown>;
@@ -170,23 +183,32 @@ function checkTargetPolicy(
     return false;
   }
 
+  const hovered = redirectedVerdict?.();
+  const verdict =
+    hovered === false || !acceptPolicy
+      ? undefined
+      : policyVerdict(acceptPolicy, targetId, {
+          items: prospective(),
+          options,
+          sourceId: draggingId,
+        });
+  if (hovered === false || verdict === false) {
+    traceReject(targetId, 'acceptPolicy said no');
+    return false;
+  }
   const strategy =
     store.getNodeTruth(targetId)?.hints?.render === 'flow'
       ? undefined
       : world.getStrategy?.(container.strategyId);
-
-  if (acceptPolicy || strategy?.canAccept) {
+  const structural = drop?.intent && wraps(world, drop.intent);
+  if (
+    hovered !== true &&
+    verdict !== true &&
+    (!withinParent || drop?.intent?.kind === 'cell' || structural) &&
+    strategy?.canAccept
+  ) {
     const items = prospective();
-
-    const verdict = policyVerdict(acceptPolicy, targetId, { items, options, sourceId: draggingId });
-    if (verdict === false) {
-      traceReject(targetId, `acceptPolicy said no`);
-      return false;
-    }
     if (
-      verdict !== true &&
-      (!withinParent || drop?.intent?.kind === 'cell') &&
-      strategy?.canAccept &&
       !strategy.canAccept(items, options, {
         state:
           projection?.state !== undefined ? projection.state : store.getContainerState(targetId),
@@ -199,9 +221,9 @@ function checkTargetPolicy(
       );
       return false;
     }
-    if (verdict === true && strategy?.canAccept) {
-      trace('dnd', `checkAccept ${targetId}: acceptPolicy overrode ${strategy.name}.canAccept`);
-    }
+  }
+  if ((hovered === true || verdict === true) && strategy?.canAccept) {
+    trace('dnd', `checkAccept ${targetId}: acceptPolicy overrode ${strategy.name}.canAccept`);
   }
 
   return true;
@@ -213,7 +235,7 @@ function policyVerdict(
   context: Parameters<AcceptPolicy>[0],
 ): boolean | undefined {
   try {
-    return policy?.(context);
+    return policy?.({ ...context, items: context.items.slice() });
   } catch (err) {
     trace('dnd', `checkAccept ${targetId}: acceptPolicy threw, deferring: ${err}`);
     return undefined;

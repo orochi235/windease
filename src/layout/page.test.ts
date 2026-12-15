@@ -389,6 +389,39 @@ describe('pageStrategy — drops under assigned', () => {
     expect(s.cellAt?.({ ...input, state: state(0) })).toEqual({ col: 0, row: 0 });
   });
 
+  it('refuses a free cell after switching away from the dragged child’s assigned page', () => {
+    const items = [
+      { id: 'moving', placement: { page: 0, cell: { col: 1, row: 0 } } },
+      { id: 'blocked', placement: { page: 0, cell: { col: 0, row: 0 } } },
+      { id: 'other', placement: { page: 1, cell: { col: 1, row: 0 } } },
+    ];
+    const input = { items, container, options: GRID, point: { x: 10, y: 10 }, state: state(1) };
+    expect(s.cellAt?.({ ...input, sourceId: 'moving' })).toBeUndefined();
+    expect(s.cellAt?.({ ...input, sourceId: 'incoming' })).toEqual({ col: 0, row: 0 });
+    expect(
+      s.cellAt?.({ ...input, sourceId: 'moving', state: state(0), point: { x: 60, y: 10 } }),
+    ).toEqual({ col: 1, row: 0 });
+  });
+
+  it('uses the pager’s drop policy when hitting an occupied compact-grid cell', () => {
+    const options = { ...GRID, inner: { ...GRID.inner, compact: 'up' } };
+    const items = [{ id: 'occupied', placement: { page: 1, cell: { col: 0, row: 0 } } }];
+    const input = {
+      items,
+      container,
+      options,
+      point: { x: 10, y: 10 },
+      sourceId: 'incoming',
+      state: state(1),
+    };
+    expect(s.cellAt?.(input)).toBeUndefined();
+    expect(s.cellAt?.({ ...input, options: { ...options, drop: { cell: 'displace' } } })).toEqual({
+      col: 0,
+      row: 0,
+      priority: 1,
+    });
+  });
+
   it('answers no cell under flowed', () => {
     const input = { items: [win('new')], container, point: { x: 10, y: 10 } };
     expect(s.cellAt?.({ ...input, options: { ...GRID, mode: 'flowed' } })).toBeUndefined();

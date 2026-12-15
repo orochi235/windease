@@ -3,8 +3,11 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { HistoryController } from './history.js';
 import { desktopStrategy } from './layout/desktop/index.js';
+import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { type PageState, pageStrategy } from './layout/page.js';
+import { shelfStrategy } from './layout/shelf.js';
+import { warp } from './layout/warp.js';
 import type { LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { deserialize, serialize } from './snapshot/index.js';
@@ -41,6 +44,68 @@ function host(store: Store): ContainerHost {
 const page = (store: Store) =>
   (store.getContainerState(DESK) as PageState<unknown> | undefined)?.page;
 const shown = (h: ContainerHost) => [...h.layout().placements.keys()];
+
+it('uses measured flowed-page cards as focus successors', () => {
+  const store = new Store();
+  const outside = asNodeId('outside');
+  store.registerNode(createNode({ id: outside, focus: true }));
+  store.showNode(outside);
+  store.registerNode(
+    createNode({ id: DESK, container: { strategyId: 'page', config: { mode: 'flowed' } } }),
+  );
+  store.showNode(DESK);
+  const cards = ['a', 'b'].map(asNodeId);
+  for (const id of cards) {
+    store.registerNode(
+      createNode({
+        id,
+        parentId: DESK,
+        focus: true,
+        hints: { sizing: { w: 'content', h: 'content' } },
+      }),
+    );
+    store.showNode(id);
+  }
+  const h = new ContainerHost(
+    store,
+    DESK,
+    new Map([['page', pageStrategy(shelfStrategy) as never]]),
+  );
+  try {
+    h.setViewport({ w: 100, h: 100 });
+    for (const id of cards) h.setNaturalSize(id, { w: 60, h: 60 });
+    h.command({ type: 'next' });
+    expect(shown(h)).toEqual(['b']);
+    store.focusNode(outside);
+    store.hideNode(outside);
+    expect(store.focusedIdTruth).toBe(asNodeId('b'));
+  } finally {
+    h.destroy();
+  }
+});
+
+it.each(['flat floating', 'wrapped floating'] as const)(
+  'keeps an arrival on its assigned outer page through %s',
+  (wrapper) => {
+    const store = build();
+    const floating = floatingStrategy(pageStrategy(gridStrategy));
+    const flat = wrapper === 'flat floating';
+    const strategy = pageStrategy(flat ? floating : warp(floating, []));
+    const inner = flat ? { mode: 'assigned' } : { inner: { mode: 'assigned' } };
+    store.updateContainerConfig(DESK, { inner });
+    const h = new ContainerHost(store, DESK, new Map([['page', strategy as never]]));
+    try {
+      h.setViewport({ w: 200, h: 200 });
+      h.command({ type: 'next' });
+      const arrival = asNodeId('stray');
+      store.moveNode(arrival, DESK);
+      expect(store.getNodeTruth(arrival)?.membership?.placement.page).toBe(1);
+      expect(shown(h)).toContain(arrival);
+    } finally {
+      h.destroy();
+    }
+  },
+);
 
 it('does not move focus to a withheld flowed page after hiding a focused tile', () => {
   const store = new Store();

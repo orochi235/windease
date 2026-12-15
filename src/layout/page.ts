@@ -25,7 +25,12 @@ import {
   type RunInner,
   scopedAffordance,
 } from './forward.js';
-import { innerConfig, innerConfigPatch, nestedConfigConflicts } from './inner-config.js';
+import {
+  innerConfig,
+  innerConfigPatch,
+  nestedConfigConflicts,
+  wrappedStrategy,
+} from './inner-config.js';
 import { placementOf } from './placement-of.js';
 
 /** Where a child's page comes from: its own `placement.page`, or the order
@@ -63,6 +68,11 @@ const isOwn = (affordanceId: string) => affordanceId.startsWith(PAGE_PREFIX);
 
 const pageInners = new WeakMap<object, object>();
 
+/** Whether this registered strategy owns page assignment for its arrivals. */
+export function isPageStrategy(strategy: object | undefined): boolean {
+  return strategy !== undefined && pageInners.has(strategy);
+}
+
 function boundedOptions(options: Record<string, unknown>): Record<string, unknown> {
   return {
     ...options,
@@ -75,18 +85,18 @@ function nestedPageOptions(
   options: Record<string, unknown>,
   strategy: object,
 ): Record<string, unknown> {
-  const inner = pageInners.get(strategy);
-  if (!inner) return options;
-  if (options.mode !== 'flowed') {
-    trace('layout', 'page: nested pager flows because its outer pager owns placement.page');
-  }
-  return {
-    ...options,
-    mode: 'flowed',
-    ...(pageInners.has(inner)
-      ? { inner: nestedPageOptions(innerConfig(options, false), inner) }
-      : {}),
-  };
+  const page = pageInners.get(strategy);
+  const wrapper = wrappedStrategy(strategy);
+  const next = page ?? wrapper?.inner;
+  if (!next) return options;
+  const inner =
+    wrapper?.options === 'shared' ? options : innerConfig(options, wrapper?.options === 'flat');
+  const nested = nestedPageOptions(inner, next);
+  const forwarded =
+    nested === inner ? options : inner === options ? nested : { ...options, inner: nested };
+  if (!page || options.mode === 'flowed') return forwarded;
+  trace('layout', 'page: nested pager flows because its outer pager owns placement.page');
+  return { ...forwarded, mode: 'flowed' };
 }
 
 /** The configuration passed to the wrapped layout. @internal */
@@ -138,6 +148,18 @@ function clampPage(page: number, count: number): number {
 function assignedPageCount(items: readonly LayoutItem[], cfg: PageConfig, incumbent?: LayoutItem) {
   const first = Math.max(readCount(cfg.pages) ?? 1, incumbent ? assignedPage(incumbent) + 1 : 1);
   return items.reduce((n, item) => Math.max(n, assignedPage(item) + 1), first);
+}
+
+/** The slot assigned to an arrival, sized from the destination's existing pages. */
+export function assignedArrivalPage(
+  staying: readonly LayoutItem[],
+  options: Record<string, unknown>,
+  state: unknown,
+): number | undefined {
+  const cfg = options as PageConfig;
+  if (cfg.mode === 'flowed') return undefined;
+  const page = isPlainObject(state) && typeof state.page === 'number' ? state.page : 0;
+  return clampPage(page, assignedPageCount(staying, cfg));
 }
 
 /** Each page's items under `mode: 'assigned'`, with no layout run. */
@@ -437,12 +459,11 @@ export function pageStrategy<TInner>(
     options,
     items,
   }: Parameters<NonNullable<LayoutStrategy<PageState<TInner>, string, unknown>['land']>>[0]) => {
-    const cfg = options as PageConfig;
-    if (cfg.mode === 'flowed') return state;
     // Count pages without the arrivals: the page they carried is another container's.
     const arriving = new Set<string>(ids);
     const staying = items.filter((i) => !arriving.has(i.id));
-    const shown = clampPage(state.page, assignedPageCount(staying, cfg));
+    const shown = assignedArrivalPage(staying, options, state);
+    if (shown === undefined) return state;
     for (const id of ids) {
       if (store.getNodeTruth(id)?.membership?.placement.page === shown) continue;
       trace('layout', `page: ${id} landed on page ${shown}`);
@@ -686,10 +707,15 @@ export function pageStrategy<TInner>(
             const { size, dy } = areaOf(container, cfg);
             const y = point.y - dy;
             if (size.h < container.h && (y < 0 || y >= size.h)) return undefined;
+            const shown = shownWithSource(items, cfg, state?.page, undefined);
+            const incumbent = items.find((item) => item.id === sourceId);
+            if (incumbent && !shown.includes(incumbent)) return undefined;
+            const innerOpts = innerOptions(options, inner);
             return inner.cellAt?.call(inner, {
-              items: shownWithSource(items, cfg, state?.page, undefined),
+              items: shown,
               container: size,
-              options: innerOptions(options, inner),
+              options:
+                options.drop === undefined ? innerOpts : { ...innerOpts, drop: options.drop },
               point: { x: point.x, y },
               ...(sourceId !== undefined ? { sourceId } : {}),
               ...(insertItem ? { insertItem } : {}),

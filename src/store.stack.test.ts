@@ -30,6 +30,58 @@ function seeded(): { s: Store; z: NodeId; a: NodeId; b: NodeId; c: NodeId } {
 const order = (s: Store, parent: NodeId) => s.getContainerView(parent)?.childOrder ?? [];
 
 describe('Store.stackNodes', () => {
+  it('does not move a replacement source into an existing stack', () => {
+    const { s, z, a, b } = seeded();
+    const stack = id('stack');
+    s.registerNode(
+      createNode({ id: stack, parentId: z, container: { strategyId: 'stack', config: {} } }),
+    );
+    s.moveNode(b, stack);
+    const prior = s.getNodeTruth(a)?.lifecycle;
+    s.events.on('transaction.begin', ({ label }) => {
+      if (label !== 'stackNodes') return;
+      s.unregisterNode(a);
+      s.registerNode(createNode({ id: a, parentId: z }));
+    });
+    expect(() => s.stackNodes(a, b, { id: id('unused') })).toThrow(
+      expect.objectContaining({ code: 'wrap-target-moved' }),
+    );
+    expect(s.getNodeTruth(a)?.lifecycle).not.toBe(prior);
+    expect(s.getParentTruth(a)?.id).toBe(z);
+    expect(order(s, stack)).toEqual([b]);
+  });
+
+  it('stops reporting wrapper restoration when a listener changes the order', () => {
+    const { s, z, a, b, c } = seeded();
+    const wrapper = id('wrapper');
+    s.setPinned(a, 0);
+    const reported: [number, number][] = [];
+    s.events.on('node.reordered', ({ id: moved, toIndex }) => {
+      reported.push([toIndex, order(s, z).indexOf(moved)]);
+      if (moved === wrapper && toIndex === 0) s.setChildOrder(z, [c, wrapper]);
+    });
+    s.stackNodes(b, a, { id: wrapper });
+    expect(order(s, z)).toEqual([c, wrapper]);
+    expect(reported.length).toBeGreaterThan(0);
+    for (const [announced, actual] of reported) expect(announced).toBe(actual);
+  });
+
+  it('sets the wrapper and tail pins together when taking a held slot', () => {
+    const { s, z, a, c } = seeded();
+    const tail = id('tail');
+    const wrapper = id('wrapper');
+    s.registerNode(createNode({ id: tail, parentId: z }));
+    s.setPinned(c, 2);
+    s.setPinned(tail, 3);
+    const pins: (number | null)[][] = [];
+    s.events.on('node.pinnedChanged', ({ id: changed }) => {
+      if (changed === wrapper) pins.push([s.getPinnedIndex(tail), s.getPinnedIndex(wrapper)]);
+    });
+    s.stackNodes(a, c, { id: wrapper });
+    expect(order(s, z)).toEqual([id('b'), tail, wrapper]);
+    expect(pins).toEqual([[1, 2]]);
+  });
+
   it('keeps the dropped pane active when it leaves the target subtree first', () => {
     const { s, z, a, b } = seeded();
     const group = id('group');

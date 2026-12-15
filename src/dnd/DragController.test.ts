@@ -256,6 +256,51 @@ describe('DragController', () => {
     controller.cancel();
   });
 
+  it('drops pending scroll from an inherited layer when that layer unregisters', () => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const controller = new DragController(buildStore());
+    const id = asNodeId('z2');
+    const target = makeFakeElement(0, 0, 150, 150);
+    const scroller = Object.assign(makeFakeElement(0, 0, 150, 150), {
+      clientLeft: 0,
+      clientTop: 0,
+      clientWidth: 150,
+      clientHeight: 150,
+      scrollWidth: 150,
+      scrollHeight: 500,
+      scrollLeft: 0,
+      contains: (el: Element) => el === target,
+    });
+    let top = 0;
+    Object.defineProperty(scroller, 'scrollTop', {
+      get: () => top,
+      set: (value: number) => {
+        top = Math.round(value);
+      },
+    });
+    let fallbackAvailable = false;
+    controller.registerDropTarget(id, scroller, {
+      scrollEl: () => (fallbackAvailable ? scroller : null),
+    });
+    const off = controller.registerDropTarget(id, scroller, { scrollEl: scroller });
+    controller.registerDropTarget(id, target);
+    controller.tryBegin(asNodeId('p'));
+    controller.updateHoverByPoint(75, 103);
+    frames.shift()?.();
+    expect(top).toBe(0);
+
+    off();
+    fallbackAvailable = true;
+    controller.updateHoverByPoint(75, 103);
+    frames.shift()?.();
+    expect(top).toBe(0);
+    frames.shift()?.();
+    expect(top).toBe(1);
+    controller.cancel();
+  });
+
   it('tears into content coordinates when the target scrolls itself', () => {
     const s = new Store();
     const desktop = asNodeId('desktop');

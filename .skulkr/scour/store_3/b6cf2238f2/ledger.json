@@ -127,6 +127,28 @@
    "at": "2026-12-14T23:50:42.554Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.4131054,
+   "minutes": 2.3200499999999997,
+   "at": "2026-12-15T04:07:38.369Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.44464529999999997,
+   "minutes": 2.5809333333333333,
+   "at": "2026-12-15T04:10:13.857Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
   }
  ],
  "defects": [
@@ -278,7 +300,9 @@
     8,
     9,
     10,
-    11
+    11,
+    12,
+    13
    ],
    "sources": {
     "codex": [
@@ -292,7 +316,9 @@
      8,
      9,
      10,
-     11
+     11,
+     12,
+     13
     ]
    },
    "carried": {
@@ -621,13 +647,17 @@
    "sightings": [
     1,
     2,
-    3
+    3,
+    12,
+    13
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     12,
+     13
     ]
    },
    "carried": {
@@ -1277,18 +1307,21 @@
    "severity": "low",
    "scenario": "Start linear turns A (100 ms) and B (200 ms) and establish their epoch with tick(0). In A's node.hintsChanged completion listener, advance the caller clock with tick(200), as supported by the reentrant tick path. Call tick(100). B commits while A's transaction is still open, so history's settled snapshot at transaction.end includes both completed angles. Undo restores both cards in one step, whereas independently completing the same two turns produces separate undo steps.",
    "fix": [
-    "src/turn.store.test.ts"
+    "src/turn.store.test.ts",
+    "src/store/core.ts"
    ],
    "size": "design",
    "cause": "reentrant completion shares the outer turn transaction",
    "confidence": "sure",
    "firstOccasion": 6,
    "sightings": [
-    6
+    6,
+    13
    ],
    "sources": {
     "codex": [
-     6
+     6,
+     13
     ]
    }
   },
@@ -1571,6 +1604,109 @@
      11
     ]
    }
+  },
+  {
+   "id": "D58",
+   "claim": "Unsplit can publish the survivor before its slot is restored, so subscribers briefly see it in the wrong slot",
+   "where": "src/store/store.ts:633 (unsplit)",
+   "severity": "medium",
+   "scenario": "Explicitly unsplit a group that has one child and occupies a fixed grid cell. A node.moved observer calls flushNow to synchronize another view. The inner moveNodes guard defers the flush only until moveNodes returns. The subscriber sees the child lifted into the parent without the group's cell, while the empty group still occupies that cell. The rest of unsplit then removes the group and gives the child the cell, after the requested synchronous publication already ran.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "unsplit has no structural guard spanning the move and replacement",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "Stacking into an existing stack can move a replacement source node instead of the one that was validated",
+   "where": "src/store/wrap.ts:205 (stackNodes)",
+   "severity": "low",
+   "scenario": "Start stacking tab A onto B in an existing stack. A transaction.begin listener handling stackNodes rebuilds A by unregistering and registering a new node with the same ID under its original parent, while leaving B and the stack alone. The destination check passes and moveNode moves the replacement A. The new-wrapper path detects the changed source lifecycle and rejects the operation before moving it.",
+   "size": "function",
+   "cause": "the existing-stack path revalidates destination identity only",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "Slot restoration emits an out-of-date reorder event after a listener has changed the sibling order",
+   "where": "src/store/wrap.ts:531 (restoreWrappedSlot)",
+   "severity": "low",
+   "scenario": "Start with siblings [A, B, C], pin A at 0, and stack B onto A as W. Final slot restoration changes [C, W] to [W, C]. In the reorder event for W, a listener calls setChildOrder to put C first. The outer loop then emits C's obsolete move to index 1 even though C is now at index 0. A listener consuming the event sees a destination that disagrees with the live order.",
+   "size": "function",
+   "cause": "reorder notifications continue iterating an order superseded by an observer",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Settling after an easing frame fails can rewind a newer frame that has already been written",
+   "where": "src/store/turn.ts:76 (tick)",
+   "severity": "low",
+   "scenario": "Turn a node from 0 to 90 over 100 ms with an ease that returns t except that it throws at t = 0.5. After ticks at 0 and 25, tick at 50. The failure starts a turn transaction to settle at 22.5°. A transaction.begin observer calls tick(75), which applies 67.5°. The outer failure commit still holds the same pending turn object and writes 22.5° over the newer frame before ending the turn.",
+   "size": "function",
+   "cause": "the tick generation is checked before transaction.begin observers run",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "While an inherited pin is being restored, a pin-change listener can see two children holding the same inherited slot",
+   "where": "src/store/wrap.ts:542 (restoreWrappedSlot)",
+   "severity": "low",
+   "scenario": "Start with [source, sibling, target, tail], with target pinned at 2 and tail at 3. Stack source onto target. Removing both panes shrinks tail's pin to 2. The final replacement order puts tail at 1 and the wrapper at 2, then the wrapper's node.pinnedChanged event runs before tail's pin is corrected. A listener reading getPinnedIndex sees both claiming 2 even though the new order is already in truth.",
+   "fix": [
+    "src/store/pins.ts"
+   ],
+   "size": "function",
+   "cause": "pin event emitted before dependent pins are reconciled",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -1628,7 +1764,7 @@
   "lines": 1509
  },
  "lines": 1085,
- "reviewAt": "37a90b783ed987614da46a57232b02fee05c8674",
+ "reviewAt": "0cc646134186125411884cf312936cfeefe5271e",
  "fixMoves": [
   {
    "run": 71,
@@ -1656,6 +1792,13 @@
    "after": 11,
    "from": "2f5fa7de4ff3e981cb45ed947ebc385ee306ef64",
    "to": "37a90b783ed987614da46a57232b02fee05c8674",
+   "changed": true
+  },
+  {
+   "run": 159,
+   "after": 11,
+   "from": "37a90b783ed987614da46a57232b02fee05c8674",
+   "to": "9a788eedaf92073994b336efa7374e795af0a06a",
    "changed": true
   }
  ],
@@ -1703,6 +1846,15 @@
    "after": 11,
    "from": "cc3ce475e5c15a1e8bd0fd6e09ad6417cb36e4b1",
    "to": "2f5fa7de4ff3e981cb45ed947ebc385ee306ef64",
+   "changed": true
+  },
+  {
+   "id": "D17",
+   "run": null,
+   "verdict": "fixed",
+   "after": 13,
+   "from": "9a788eedaf92073994b336efa7374e795af0a06a",
+   "to": "0cc646134186125411884cf312936cfeefe5271e",
    "changed": true
   }
  ]

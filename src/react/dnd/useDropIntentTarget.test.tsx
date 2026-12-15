@@ -557,6 +557,38 @@ it.each([
   },
 );
 
+it('uses the flex row’s main axis when the pointer is in cross-axis padding', async () => {
+  const store = storeWithNodes();
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          preview={false}
+          observe={() => {}}
+          retarget={false}
+          flow="inferred"
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const target = getByTestId('target');
+  Object.assign(target.style, { display: 'flex', flexWrap: 'nowrap' });
+  bounds(getByTestId('inner'), 0, 200, 100);
+  bounds(target, 0, 200, 100);
+  getByTestId('header').getBoundingClientRect = () => new DOMRect(0, 0, 80, 35);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(120, 40, 80, 30);
+  act(() => {
+    expect(controller.tryBegin(SOURCE)).toBe(true);
+  });
+
+  await sample(controller, 100, 90);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+});
+
 it('uses a wrapped flex row’s declared axis when every pane fills its line', async () => {
   const store = storeWithNodes();
   let controller!: DragController;

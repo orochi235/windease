@@ -347,6 +347,22 @@ describe('gridStrategy', () => {
       );
     });
 
+    it('keeps maxRows active when fixed columns take precedence over rows', () => {
+      const options = { cols: 3, rows: 2, maxRows: 4 };
+      const items = Array.from({ length: 13 }, (_, i) => mkItem(`p${i}`));
+      const layout = gridStrategy.layout({
+        items,
+        options,
+        state: undefined,
+        container: { w: 300, h: 400 },
+      });
+      expect(layout.unplaced).toEqual(['p12']);
+      expect(gridStrategy.canAccept?.(items, options)).toBe(false);
+      expect(() => gridStrategy.canAccept?.(items, { ...options, maxItems: 20 })).toThrow(
+        /mutually exclusive/,
+      );
+    });
+
     it('canAccept rejects prospective lists that would overflow capacity', () => {
       // 2×2 cap = 4 items; 5 is too many.
       expect(

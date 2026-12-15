@@ -234,8 +234,9 @@ describe('DragEngine', () => {
       expect(e.state()?.hover?.accepted).toBe(true);
       invalid = true;
 
-      if (sample === 'release') expect(() => e.drop()).toThrow('invalid target configuration');
+      if (sample === 'release') expect(() => e.drop()).not.toThrow();
       else e.updateHoverByPoint(51, 50);
+      expect(s.getParentTruth(asNodeId('p'))?.id).toBe('z1');
       expect(e.state()).toBeNull();
       expect(e.tryBegin(asNodeId('p'))).toBe(true);
     },

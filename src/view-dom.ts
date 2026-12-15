@@ -13,17 +13,20 @@ export function composedParent(el: Element): Element | null {
   return root && 'host' in root ? (root as ShadowRoot).host : null;
 }
 
+/** Inline HTML boxes normally ignore transforms and declared width/height. */
+function isOrdinaryInline(el: Element, style: CSSStyleDeclaration): boolean {
+  return (
+    style.display === 'inline' &&
+    el.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
+    !el.matches('img, input, select, textarea, button, canvas, audio, video, iframe, embed, object')
+  );
+}
+
 /** The untransformed border box at CSS precision where the DOM exposes it. */
 function borderBoxSize(box: HTMLElement): { w: number; h: number } {
   const { offsetWidth, offsetHeight } = box;
   const style = box.ownerDocument?.defaultView?.getComputedStyle(box);
-  if (
-    !style ||
-    (style.display === 'inline' &&
-      !box.matches(
-        'img, input, select, textarea, button, canvas, audio, video, iframe, embed, object',
-      ))
-  ) {
+  if (!style || isOrdinaryInline(box, style)) {
     return { w: offsetWidth || 0, h: offsetHeight || 0 };
   }
   const length = (measure: string, fallback: number, sides: string[]): number => {
@@ -176,7 +179,7 @@ function linearTransform(el: Element): LinearTransform {
     };
     for (let node: Element | null = el; node !== null; node = composedParent(node)) {
       const css = win.getComputedStyle(node);
-      if (css.display === 'contents') continue;
+      if (css.display === 'contents' || isOrdinaryInline(node, css)) continue;
       const transform = css.transform;
       const outer =
         transform && transform !== 'none' && win.DOMMatrixReadOnly
@@ -246,6 +249,20 @@ export function layoutOrigin(
   return { x: scale.x < 0 ? rect.right : rect.left, y: scale.y < 0 ? rect.bottom : rect.top };
 }
 
+/** Replace only the rounded border contribution in the DOM client inset. */
+function clientInsets(el: Element): { x: number; y: number } {
+  const css = el.ownerDocument?.defaultView?.getComputedStyle(el);
+  const inset = (client: number, width: string) => {
+    const border = pixels(width);
+    // clientLeft can include a scrollbar on the left in right-to-left layouts.
+    return Number.isFinite(border) ? border + Math.max(0, client - Math.round(border)) : client;
+  };
+  return {
+    x: inset(el.clientLeft ?? 0, css?.borderLeftWidth ?? ''),
+    y: inset(el.clientTop ?? 0, css?.borderTopWidth ?? ''),
+  };
+}
+
 /**
  * A screen point in `el`'s own layout pixels, measured from the inside of
  * its border after undoing the element's composed transform.
@@ -271,7 +288,8 @@ export function layoutPointIn(
     const scale = elementScale(el);
     local = toLocalPoint(point, layoutOrigin(r, scale), scale);
   }
-  return { x: local.x - (el.clientLeft ?? 0), y: local.y - (el.clientTop ?? 0) };
+  const inset = clientInsets(el);
+  return { x: local.x - inset.x, y: local.y - inset.y };
 }
 
 /** Convert a screen point to layout pixels within the box’s scrolled content. */
@@ -318,7 +336,8 @@ export function observeFit(
 export function contentRectMapper(el: Element) {
   const scale = elementScale(el);
   const origin = layoutOrigin(el.getBoundingClientRect(), scale);
-  const offset = { x: (el.scrollLeft ?? 0) - el.clientLeft, y: (el.scrollTop ?? 0) - el.clientTop };
+  const inset = clientInsets(el);
+  const offset = { x: (el.scrollLeft ?? 0) - inset.x, y: (el.scrollTop ?? 0) - inset.y };
   return (rect: DOMRectReadOnly) => {
     const local = toLocalPoint(layoutOrigin(rect, scale), origin, scale);
     return {

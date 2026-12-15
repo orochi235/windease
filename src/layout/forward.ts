@@ -392,7 +392,8 @@ export function forwardPreview<TState, TInner>(
         { ...current, items: withPreviewItem(current.items, preview), preview },
         run,
       );
-      const accepted = draft.isPreview ?? false;
+      const accepted =
+        draft.isPreview ?? (preview.reorder === false && draft.placements.has(preview.insertId));
       const result =
         draft.isPreview === false ? compose(current, (input) => inner.layout(input)) : draft;
       trace(

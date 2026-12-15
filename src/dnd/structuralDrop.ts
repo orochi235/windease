@@ -93,14 +93,18 @@ export function dropSplit(store: Store, d: SplitDrop): void {
   const wrap = splitDropWrap(from, store.getNodeTruth(d.draggingId)?.container?.strategyId);
   try {
     const wrapper = wrap ? d.wrapId() : undefined;
-    if (wrapper !== undefined && (wrapper === d.id || store.getNodeTruth(wrapper))) {
-      throw new Error(`split wrapper ${wrapper} is already in use`);
-    }
+    const assertWrapperAvailable = () => {
+      if (wrapper !== undefined && (wrapper === d.id || store.getNodeTruth(wrapper))) {
+        throw new Error(`split wrapper ${wrapper} is already in use`);
+      }
+    };
+    assertWrapperAvailable();
     const dock =
       wrapper !== undefined && d.from
         ? prepareDock(store, d.draggingId, wrapper, d.from)
         : undefined;
     store.transact(() => {
+      assertWrapperAvailable();
       dock?.recheck();
       store.splitInto(d.draggingId, d.ontoId, {
         id: d.id,
@@ -154,8 +158,9 @@ function wrapInPlace(
     }),
   );
   store.showNode(id);
-  if (at >= 0) store.reorderInParent(id, at);
+  if (at >= 0) store.reorderInParent(id, at, { force: true });
   const fill: WrapperMoveOptions = {
+    force: true,
     [FILL_NEW_WRAPPER]: id,
     [APPLY_DOCK_METADATA]: applyMetadata,
   };

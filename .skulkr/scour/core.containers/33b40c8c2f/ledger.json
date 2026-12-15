@@ -63,6 +63,39 @@
    "at": "2026-12-14T23:26:25.493Z",
    "matcher": "claude-opus-5-5",
    "findings": 14
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.2516543,
+   "minutes": 1.2023833333333334,
+   "at": "2026-12-15T03:51:05.547Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.2634202,
+   "minutes": 1.1299833333333333,
+   "at": "2026-12-15T03:52:14.577Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.3373242,
+   "minutes": 1.7219166666666668,
+   "at": "2026-12-15T03:53:58.719Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -813,11 +846,13 @@
    "confidence": "sure",
    "firstOccasion": 3,
    "sightings": [
-    3
+    3,
+    7
    ],
    "sources": {
     "codex": [
-     3
+     3,
+     7
     ]
    }
   },
@@ -1210,19 +1245,143 @@
     "area": "container-host",
     "id": "D77"
    }
+  },
+  {
+   "id": "D44",
+   "claim": "A published empty pane expands again before the layout that removes it is published",
+   "where": "src/collapse.ts:99 (resolveCollapseFor)",
+   "severity": "medium",
+   "scenario": "Use a store with a nonzero `throttle.notifyMs` and `collapse({ to: 24 })`. Publish a visible, empty strip child, then unregister it and run its parent's layout before the next publication, such as from a `node.unregistered` listener. The published tree still contains the visible empty pane, but the truth membership lookup now fails, so the pane loses its 24px collapse extent even though its published record has yet to change.",
+   "fix": [
+    "src/collapse.ts"
+   ],
+   "size": "line",
+   "cause": "truth membership mixed with published emptiness",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "The container config type rejects the value that turns off inherited reordering",
+   "where": "src/container-config.ts:94 (ContainerConfigKeys)",
+   "severity": "low",
+   "scenario": "A host merge-patches `{ reorder: false }` to turn off a container's previous `reorder: true` setting, a value also used in `src/nuts/grid-scenarios/presets/windows.ts`. `readReorderConfig` correctly disables reordering for `false`, but a patch checked against `ContainerConfigKeys` fails to typecheck. Omitting the property from a merge patch leaves reordering on.",
+   "fix": [
+    "src/container-config.ts"
+   ],
+   "size": "design",
+   "cause": "disabled value missing from the config type",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Strict cell fit can be configured without enabling cell drops",
+   "where": "src/container-config.ts:40 (DropConfig)",
+   "severity": "low",
+   "scenario": "A React grid host sets `drop: { fit: 'refuse' }` to refuse drops without a valid cell. The declared config accepts it, and grid's direct `cellAt` applies the span check, but both React drop registrations leave out `cellAt` and `requireCell` unless `drop.cell` is `true` or `'displace'`. The drag can still land by child index. The config should require an enabled cell mode when `fit` is set.",
+   "fix": [
+    "src/container-config.ts"
+   ],
+   "size": "design",
+   "cause": "independent fields for a dependent option",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A zero collapse answer disables drops on the target even when its parent lays it out at full size",
+   "where": "src/collapse.ts:92 (resolveCollapseFor)",
+   "severity": "medium",
+   "scenario": "Put an empty drop-enabled group under a stack that displays it, and apply collapse() to the group. The stack ignores LayoutItem.collapse and draws the group at full size, as README.md documents for strategies other than strip and grid. DragEngine.shut still interprets the zero policy answer as a closed drop target, so the visible group cannot take a pane. Hit testing should respect the applied layout.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts"
+   ],
+   "size": "function",
+   "cause": "policy extent treated as actual layout extent",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Collapse drag acceptance rejects a grid drop that the grid's cell policy would allow",
+   "where": "src/collapse.ts:145 (collapse)",
+   "severity": "medium",
+   "scenario": "Put an empty grid under a strip that honors collapse, enable drop.cell, and use collapse({ dragTo: 160 }) with an acceptPolicy that requires the incoming pane's projected placement.cell. A valid cell drop would pass that policy. DragEngine.tryBegin supplies an accepts probe with only the target id, so prospectiveItems has no cell intent, the policy refuses, and the grid stays at zero where it cannot produce a cell hit.",
+   "fix": [
+    "src/dnd/DragEngine/engine.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "ordinary insertion projection used for cell admission",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1380,
  "firstArea": "core_1",
- "reviewAt": "89e3330895531921c89b95c96d9b23b261214b41",
+ "reviewAt": "9a788eedaf92073994b336efa7374e795af0a06a",
  "fixMoves": [
   {
    "run": 6,
    "after": 3,
    "from": "33b40c8c2faccb76727fe8697f0217a5ef227412",
    "to": "89e3330895531921c89b95c96d9b23b261214b41",
+   "changed": true
+  },
+  {
+   "run": 159,
+   "after": 5,
+   "from": "89e3330895531921c89b95c96d9b23b261214b41",
+   "to": "9a788eedaf92073994b336efa7374e795af0a06a",
    "changed": true
   }
  ],

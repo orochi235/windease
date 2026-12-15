@@ -133,7 +133,7 @@ export function styled(preset: Preset, css: string, classes: Record<string, stri
 /**
  * `preset` with `config.reorder: mode` on every container of its mechanics
  * that does not set `reorder` itself, for a product whose panes all move the
- * same way.
+ * same way. Set `config.reorder: false` on a container to opt out.
  */
 export function withReorder(preset: Preset, mode: true | 'handle'): Preset {
   const walk = (node: PresetNode): PresetNode => {

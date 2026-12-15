@@ -139,6 +139,32 @@ describe('dropSplit under drop.wrap', () => {
     expect(store.getNodeTruth(source)?.hints?.turn).toBe(90);
   });
 
+  it('finishes filling the wrapper if a move observer locks the pane and its split', () => {
+    const s = buildStore(wrap);
+    s.events.on('node.moved', ({ id: moved, toParentId }) => {
+      if (moved !== id('p') || toParentId !== id('g1')) return;
+      s.setLock(moved, { move: true });
+      s.setLock(toParentId, { arrange: true, dragOut: true });
+    });
+    split(s, 'p');
+    expect(order(s, 'g1')).toEqual(['sa', 'w1']);
+    expect(order(s, 'w1')).toEqual(['p']);
+    expect(s.isLocked(id('p'), 'move')).toBe(true);
+    expect(s.isLocked(id('g1'), 'arrange')).toBe(true);
+  });
+
+  it('refuses the split if a transaction observer claims its inner wrapper ID', () => {
+    const s = buildStore(wrap);
+    s.events.on('transaction.begin', ({ label }) => {
+      if (label === 'splitDrop') s.registerNode(createNode({ id: id('w1') }));
+    });
+    split(s, 'p');
+    expect(s.getNodeTruth(id('g1'))).toBeUndefined();
+    expect(s.getParentTruth(id('p'))?.id).toBe('other');
+    expect(s.getParentTruth(id('sa'))?.id).toBe('z');
+    expect(s.getNodeTruth(id('w1'))?.membership).toBeUndefined();
+  });
+
   it('lets the first pane enter its newly registered wrapper despite that wrapper’s locks', () => {
     const s = buildStore(wrap);
     s.events.on('node.registered', ({ id: registered }) => {

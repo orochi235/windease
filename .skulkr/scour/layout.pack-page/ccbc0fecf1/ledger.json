@@ -177,6 +177,17 @@
    "at": "2026-12-15T00:02:16.109Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.5839966,
+   "minutes": 3.2568,
+   "at": "2026-12-15T05:05:30.880Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -958,14 +969,16 @@
     4,
     5,
     6,
-    15
+    15,
+    16
    ],
    "sources": {
     "codex": [
      4,
      5,
      6,
-     15
+     15,
+     16
     ]
    },
    "fix": [
@@ -1122,14 +1135,16 @@
     6,
     10,
     13,
-    14
+    14,
+    16
    ],
    "sources": {
     "codex": [
      6,
      10,
      13,
-     14
+     14,
+     16
     ]
    },
    "fix": [
@@ -1664,12 +1679,14 @@
    "firstOccasion": 13,
    "sightings": [
     13,
-    14
+    14,
+    16
    ],
    "sources": {
     "codex": [
      13,
-     14
+     14,
+     16
     ]
    },
    "fix": [
@@ -1780,12 +1797,99 @@
      15
     ]
    }
+  },
+  {
+   "id": "D70",
+   "claim": "Flowed page focus visibility drops children whose size comes from live measurement",
+   "where": "src/layout/page.ts:602 (shownChildren)",
+   "severity": "medium",
+   "scenario": "Use pageStrategy(shelfStrategy) in flowed mode with content-sized cards and no preferredSize. The host layout passes the cards' natural measurements, so cards render on the shown page. Focus visibility rebuilds LayoutItems without those measurements in strategy-visibility.ts. The pager reruns packing with the rebuilt items and filters the result down to no placements, so focus successor and announcements disagree with the rendered page.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/container-host/wire.ts"
+   ],
+   "size": "design",
+   "cause": "focus repaginates without host measurements",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "When a wrapper sits between two pagers, the inner assigned pager overwrites an arriving child's outer page assignment",
+   "where": "src/layout/page.ts:79 (nestedPageOptions)",
+   "severity": "medium",
+   "scenario": "Put floatingStrategy(pageStrategy(gridStrategy)) inside an assigned pager with a ContainerHost, switch the outer pager to page 1, and use store.moveNode to move a tiled card into it. The outer land hook assigns page 1, then the forwarded land hook reaches the inner pager, whose independent page state is 0. It rewrites placement.page to 0, so the card belongs to outer page 0 instead of the page shown.",
+   "fix": [
+    "src/layout/floating.ts",
+    "src/layout/forward.ts"
+   ],
+   "size": "design",
+   "cause": "page ownership only follows directly nested pagers",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "After a page switch, cell targeting writes the drop coordinates into the old page",
+   "where": "src/layout/page.ts:690 (cellAt)",
+   "severity": "medium",
+   "scenario": "Start dragging a child on assigned page 0, switch to page 1 with the page command, and hover a cell that is empty on page 1 but occupied on page 0. The pager offers the cell using page 1's grid. The same-parent cell commit only patches placement.cell, so it writes that cell to the child still on page 0. Back on page 0 the dropped child can be unplaced due to the collision. The pager should refuse a cell target on a page the child will never enter.",
+   "size": "function",
+   "cause": "cell hit-test scopes the grid without checking the incumbent's page",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "The paged grid's cell hit test drops the container's cell drop options",
+   "where": "src/layout/page.ts:692 (cellAt)",
+   "severity": "medium",
+   "scenario": "Configure an assigned grid pager with outer drop: { cell: 'displace' } and inner compact: 'up'. The host enables cell hit-testing, but page passes only the inner bag to grid.cellAt, so the grid rejects an occupied cell instead of offering the displacement. Supplying the same drop bag under inner makes the hit-test work but produces an unknown-key diagnostic for that nested bag.",
+   "fix": [
+    "src/layout/config-check.ts"
+   ],
+   "size": "function",
+   "cause": "container drop policy stripped at the page boundary",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1408,
- "reviewAt": "6aca0dc4bc46d70072e2e7df3f15fe29f334ed67",
+ "reviewAt": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
  "fixMoves": [
   {
    "run": 5,
@@ -1821,6 +1925,13 @@
    "from": "109a39dffd56d0be531d03f9fa1b221fa5534bcb",
    "to": "6aca0dc4bc46d70072e2e7df3f15fe29f334ed67",
    "changed": true
+  },
+  {
+   "run": 161,
+   "after": 15,
+   "from": "6aca0dc4bc46d70072e2e7df3f15fe29f334ed67",
+   "to": "1c8424a9ea3cc184c59b3b06d5420556424b5684",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -1841,6 +1952,24 @@
    "from": "5f50291082549277a2880c1c3345436e08ff98c4",
    "to": "109a39dffd56d0be531d03f9fa1b221fa5534bcb",
    "changed": true
+  },
+  {
+   "id": "D32",
+   "run": null,
+   "verdict": "fixed",
+   "after": 16,
+   "from": "1c8424a9ea3cc184c59b3b06d5420556424b5684",
+   "to": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
+   "changed": true
+  },
+  {
+   "id": "D39",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 16,
+   "from": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
+   "to": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
+   "changed": false
   }
  ]
 }

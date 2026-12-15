@@ -4,8 +4,8 @@ Repeated blind reviews of the area `store_2` (8 files, 1509 lines) at the frozen
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.19. `skulkr scour report store_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.16. `skulkr scour report store_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -23,6 +23,7 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   6 | codex  |        9 |   5 |       32 |  17 |  11 |       42.9 |   10.9 |    25.5% | $0.49 |    $0.09 |     3.0 |
 |   7 | codex  |        8 |   3 |       36 |  18 |  11 |       48.6 |   12.6 |    23.7% | $0.45 |    $0.09 |     2.6 |
 |   8 | codex  |        7 |   1 |       37 |  16 |  12 |       46.3 |    9.3 |    18.8% | $0.50 |    $0.11 |     3.4 |
+|   9 | codex  |        9 |   6 |       44 |  22 |  13 |       60.5 |   16.5 |    24.3% | $0.57 |    $0.10 |     3.6 |
 
 ## Estimates
 
@@ -31,7 +32,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        11 |       55 |        8.0 |   11.0 |    17.6% |       – |
+| all sources | Chao2     |        12 |       62 |        9.0 |   17.1 |    21.4% |       – |
 
 ## Defects
 
@@ -43,7 +44,7 @@ Each source's column counts the occasions that found the defect.
 | D2  | Splitting a pane onto its auto-pruning parent can leave a partial split                                                                      | src/store.ts:2070 (splitInto)                                                                 |     – |     0 | high     |
 | D3  | Stacking a pane onto its auto-pruning parent deletes the onto pane                                                                           | src/store.ts:2018 (stackNodes)                                                                |     – |     0 | medium   |
 | D4  | Stacking onto a pinned pane displaces a neighboring pinned pane                                                                              | src/store.ts:1996 (stackNodes)                                                                |     – |     0 | medium   |
-| D5  | Splitting or stacking a celled pane can drop the wrapper's grid cell                                                                         | src/store.ts:2017 (stackNodes), src/store.ts:2107 (splitInto)                                 |     5 |     4 | medium   |
+| D5  | Splitting or stacking a celled pane can drop the wrapper's grid cell                                                                         | src/store.ts:2017 (stackNodes), src/store.ts:2107 (splitInto)                                 |     5 |     5 | medium   |
 | D6  | Split validation and layout can use different axes                                                                                           | src/store.ts:2099 (splitInto)                                                                 |     – |     0 | medium   |
 | D7  | Moving a pane can leave stale focus memory or erase another pane's memory                                                                    | src/store.ts:863 (settle)                                                                     |     – |     0 | medium   |
 | D8  | A turn chained from its final angle update is canceled                                                                                       | src/store.ts:1210 (tick)                                                                      |     – |     0 | medium   |
@@ -61,7 +62,7 @@ Each source's column counts the occasions that found the defect.
 | D20 | Disposing one store subscription removes another registration of the same callback                                                           | src/store/store.ts:483 (subscribe)                                                            |     1 |     2 | low      |
 | D21 | Equivalent size hints trigger changes when their properties are in a different order                                                         | src/store/patches.ts:72 (setHints)                                                            |     1 |     3 | low      |
 | D22 | Transactions accept async callbacks but end before the awaited mutations run                                                                 | src/store/store.ts:508 (transact)                                                             |     1 |     2 | medium   |
-| D23 | Stacking into an existing stack can dissolve it before activation and throw after the source has moved                                       | src/store/wrap.ts:108 (stackNodes)                                                            |     2 |     1 | medium   |
+| D23 | Stacking into an existing stack can dissolve it before activation and throw after the source has moved                                       | src/store/wrap.ts:108 (stackNodes)                                                            |     2 |     2 | medium   |
 | D24 | patchPlacement and patchActivity silently drop an own __proto__ key                                                                          | src/store/patches.ts:50 (patchPlacement), src/store/patches.ts:142 (patchActivity)            |     2 |     2 | low      |
 | D25 | A pin clamped from a deleted slot can take the wrapper's inherited slot                                                                      | src/store/wrap.ts:275 (restoreWrappedSlot)                                                    |     2 |     1 | medium   |
 | D26 | withLocksSuspended accepts an async callback and restores locks at the first await                                                           | src/store/store.ts:396 (withLocksSuspended)                                                   |     2 |     1 | medium   |
@@ -114,3 +115,20 @@ Each source's column counts the occasions that found the defect.
 | D73 | A throttle pending listener that writes again can make two patch writes report their changes in reverse order                                | src/store/patches.ts:117 (setHints), src/store/patches.ts:127 (setMeta)                       |     7 |     2 | medium   |
 | D74 | Restoring a wrapper's inherited slot can write a pin into a container after pinning was disabled                                             | src/store/wrap.ts:436 (restoreWrappedSlot)                                                    |     7 |     1 | medium   |
 | D75 | setPinned can write a negative pin slot after a reorder listener moves the child out of the parent                                           | src/store/pins.ts:38 (setPinned)                                                              |     8 |     1 | medium   |
+| D76 | Serializing from inside a claiming transition produces a snapshot that cannot be hydrated                                                    | src/store/move/move-node.ts:105 (moveOne), src/store/move/move-nodes.ts:130 (moveNodes)       |     – |     0 | medium   |
+| D77 | A batch move reports source indices from before the transaction after a begin listener reorders the source                                   | src/store/move/move-nodes.ts:94 (moveNodes)                                                   |     – |     0 | medium   |
+| D78 | A placement listener can change the order mid-reorder, so an indexed reorder announces the wrong target slot                                 | src/store/move/reorder.ts:67 (reorderInParent)                                                |     – |     0 | low      |
+| D79 | A batch reorder publishes a pinned child's new position before its pin index is updated to follow it                                         | src/store/move/move-nodes.ts:170 (moveNodes)                                                  |     – |     0 | low      |
+| D80 | A nested reorder can make the indices that setChildOrder reports out of date                                                                 | src/store/move/reorder.ts:166 (applyChildOrder)                                               |     – |     0 | medium   |
+| D81 | A batch move reports the old source slots when a releasing listener reorders the source                                                      | src/store/move/move-nodes.ts:89 (moveNodes)                                                   |     – |     0 | medium   |
+| D82 | A reorder can erase a grid cell that a nested reorder assigned                                                                               | src/store/move/reorder.ts:86 (applyReorder)                                                   |     – |     0 | medium   |
+| D83 | Single and batch moves report different pin state for the same arrival                                                                       | src/store/move/move-node.ts:138 (moveOne), src/store/move/move-nodes.ts:161 (moveNodes)       |     – |     0 | medium   |
+| D84 | A placement listener can make the destination index out of date before node.moved fires                                                      | src/store/move/move-node.ts:133 (moveOne), src/store/move/move-nodes.ts:146 (moveNodes)       |     – |     0 | medium   |
+| D85 | A move can make a tab active after its own move listener has hidden that tab                                                                 | src/store/move/move-node.ts:159 (moveOne)                                                     |     9 |     1 | medium   |
+| D86 | A cross-parent move can leave the destination showing two conflicting pin indices                                                            | src/store/move/move-node.ts:120 (moveOne)                                                     |     – |     0 | medium   |
+| D87 | unpin reports a pin removal after a listener has already restored the pin                                                                    | src/store/pins.ts:71 (unpin)                                                                  |     9 |     1 | medium   |
+| D88 | unpin skips the arrange-lock check when the parent ID is an empty string                                                                     | src/store/pins.ts:67 (unpin)                                                                  |     9 |     1 | low      |
+| D89 | A pin-change observer firing during clampPins can leave later pins pointing at the wrong slots                                               | src/store/move/settle.ts:169 (clampPins)                                                      |     9 |     1 | medium   |
+| D90 | A destruction observer can schedule a turn that then rotates the replacement node                                                            | src/store/turn.ts:41 (turnTo)                                                                 |     9 |     1 | medium   |
+| D91 | Explicit unsplit throws after a reorder observer removes its survivor, leaving a partial unsplit                                             | src/store/store.ts:633 (unsplit)                                                              |     9 |     1 | medium   |
+| D92 | restoreWrappedSlot carries an inner pin into a wrapper slot that was not pinned                                                              | src/store/wrap.ts:539 (restoreWrappedSlot)                                                    |     9 |     1 | medium   |
