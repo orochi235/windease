@@ -72,8 +72,9 @@ test.describe('grid placement.cell — periodic table', () => {
       page.getByText('That cell contains a flowing element. Choose an empty cell.'),
     ).toBeVisible();
     const oxygen = await settledBox(element(page, 'o'));
-    expect(oxygen.x).toBeCloseTo(before.x + before.w + 4, 0);
-    expect(oxygen.y).toBeCloseTo(before.y, 0);
+    const hydrogen = await settledBox(element(page, 'h'));
+    expect(oxygen.x).toBeCloseTo(hydrogen.x + hydrogen.w + 4, 0);
+    expect(oxygen.y).toBeCloseTo(hydrogen.y, 0);
     await place(page, 'h', 2, 0);
     await expect
       .poll(async () => Math.round((await boxOf(element(page, 'o'))).x))

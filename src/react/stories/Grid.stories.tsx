@@ -6,6 +6,7 @@ import type { LayoutItem, NodeId } from '../../index.js';
 import { asNodeId, createNode, gridStrategy, gridTiling, Store } from '../../index.js';
 import { gridGeometry } from '../../layout/grid/geometry.js';
 import { projectContainerChildren } from '../../layout-node-adapter.js';
+import { layoutContentPointIn } from '../../view-dom.js';
 import {
   type ChromeMap,
   Container,
@@ -316,6 +317,7 @@ export const PeriodicTable: Story = () => {
   const [rowSelection, setRow] = useState(DEFAULT_CELL.row);
   const [cellDrop, setCellDrop] = useState(false);
   const [placementNotice, setPlacementNotice] = useState('');
+  const table = useRef<HTMLDivElement>(null);
 
   return (
     <Provider key={generation} store={store}>
@@ -414,13 +416,29 @@ export const PeriodicTable: Story = () => {
             </label>
           </form>
           {placementNotice && <p role="status">{placementNotice}</p>}
-          <div className="gc-table">
+          <div className="gc-table" ref={table}>
             <Container
               parentId={TABLE}
               chrome={elementChrome}
               viewport={TABLE_VIEWPORT}
               className="windease-zone windease-zone--unclipped"
-              {...(cellDrop ? { dropIntent: () => ({ kind: 'reject' as const }) } : {})}
+              {...(cellDrop
+                ? {
+                    dropIntent: ({ point, sourceId }) => {
+                      const zone = table.current?.querySelector('[data-node-container]');
+                      if (!zone) return { kind: 'reject' };
+                      const { items } = projectContainerChildren(store, TABLE);
+                      const cell = gridStrategy.cellAt?.({
+                        items,
+                        container: TABLE_VIEWPORT,
+                        options: TABLE_CONFIG,
+                        point: layoutContentPointIn(point, zone),
+                        sourceId,
+                      });
+                      return cell ? { kind: 'cell', cell } : { kind: 'reject' };
+                    },
+                  }
+                : {})}
               overlay={({ unplaced }) => (
                 <p className="gc-unplaced" data-testid="unplaced" role="status">
                   Unplaced: {unplaced.length > 0 ? unplaced.join(', ') : 'none'}
