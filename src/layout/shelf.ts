@@ -72,17 +72,19 @@ export const shelfStrategy: LayoutStrategy<void, string> = {
     for (const { item, size } of queue) {
       const turns = packTurns(size, rotate);
       let turn: PackTurn | null = null;
+      const top = x > 0 ? y + rowHeight + gap : y;
       if (x > 0) {
         const fit = turns.filter((t) => fitsWithin(x + t.w, container.w) && below(y, t));
         const under = fit.filter((t) => fitsWithin(t.h, rowHeight));
+        const upright = turns[0]!;
+        const uprightOnNext = fitsWithin(upright.w, container.w) && below(top, upright);
         turn =
           packLeast(under, (t) => t.w) ??
           fit.find((t) => !t.turned) ??
-          (bounded ? fit[0] : undefined) ??
+          (bounded && !uprightOnNext ? fit[0] : undefined) ??
           null;
       }
       if (!turn) {
-        const top = x > 0 ? y + rowHeight + gap : y;
         const fit = turns.find((t) => fitsWithin(t.w, container.w) && below(top, t));
         turn = fit ?? (bounded ? null : turns[0]!);
         if (!turn) continue;
