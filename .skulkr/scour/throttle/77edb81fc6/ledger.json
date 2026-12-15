@@ -46,6 +46,39 @@
    "at": "2026-12-15T04:50:50.891Z",
    "matcher": "claude-opus-5-5",
    "findings": 14
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.2913815,
+   "minutes": 1.5782166666666666,
+   "at": "2026-12-15T11:35:57.072Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3520989,
+   "minutes": 2.2282,
+   "at": "2026-12-15T11:38:10.984Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.3915621,
+   "minutes": 2.2413166666666666,
+   "at": "2026-12-15T11:40:25.662Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -521,6 +554,292 @@
      3
     ]
    }
+  },
+  {
+   "id": "D16",
+   "claim": "Registering a child into a parent held by dwell can publish the child before the parent's child order is published",
+   "where": "src/throttle/publisher/Publisher.ts:80 (stageRegistration)",
+   "severity": "medium",
+   "scenario": "Start with a published container holding A followed by pinned B, and configure lifecycle dwell. Hide B, unregister A so B's pin shifts, then register C in the same container before the notify timer fires. Removing A links the parent to B's dirty entry. B's dwell holds the group, but registration skips linking C because the parent already has a group. C bypasses dwell and publishes with a membership pointing to a parent whose published order still omits C. C should stay pending until the parent can publish an order containing it.",
+   "fix": [
+    "src/throttle/publisher/flush.ts",
+    "src/throttle/publisher/globals.ts"
+   ],
+   "size": "design",
+   "cause": "registration assumes any existing parent group can publish before the new child",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "When a subscriber makes an update during a staggered wave, that update can be published without waiting out the notify window",
+   "where": "src/throttle/publisher/flush.ts:33 (schedule)",
+   "severity": "medium",
+   "scenario": "Use notifyMs: 100 and stagger: { batch: 4, ms: 40 }. Change A, then have a subscriber change B once when A publishes. B is outside the current wave's snapshot. Its marks skip scheduling because the wave is still in progress, and the under-budget wave ends by arming an immediate dwell wake for B. This publishes B on the next timer turn instead of coalescing it into a new 100 ms notify window.",
+   "size": "design",
+   "cause": "scheduling suppression drops the notify deadline for new work",
+   "confidence": "sure",
+   "recurs": "D7",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Hydration can publish a parent's child order that lists a child which is still withheld",
+   "where": "src/throttle/publisher/drain.ts:77 (reset)",
+   "severity": "medium",
+   "scenario": "Hydrate an existing throttled store with roots A and B queued in the reset drain, in that order. In A's throttle.published handler, register a panel under B. B coalesces into its old entry while the new panel is outside the drain snapshot. The drain copies B's full truth order, and B's throttle.published observers and store subscribers see the panel in childOrder while getNode(panel) is still undefined. The reset should keep the published parent order consistent with the records it actually published.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "design",
+   "cause": "reset's per-node resync skips published child order projection",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Publication events are stamped with the wave's start time, even for records committed after callbacks ran",
+   "where": "src/throttle/publisher/flush.ts:153 (publishWave), src/throttle/publisher/drain.ts:80 (reset)",
+   "severity": "low",
+   "scenario": "With A and B pending, a synchronous throttle.published listener for A spends 80 ms processing an update. B's record is copied only after that listener completes, but B's heldMs excludes those 80 ms. During flushNow or hydration, the same stale timestamp can also mark B forced even if its dwell has expired by the time its record is copied. Both fields describe the time the record actually publishes.",
+   "size": "function",
+   "cause": "one timestamp is reused across synchronous observer callbacks",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6
+    ]
+   },
+   "fix": [
+    "src/throttle/publisher/drain.ts"
+   ]
+  },
+  {
+   "id": "D20",
+   "claim": "If an ID is registered again before its deletion is published, it keeps its old registration rank",
+   "where": "src/throttle/publisher/mark.ts:50 (markDirty)",
+   "severity": "low",
+   "scenario": "With a batch size of 1 and a clock returning the same millisecond for the next operations, unregister published root A, register root B, then register a replacement root A. Both dirty entries have the same since, so the stagger tie-break should publish B first by registration order. A instead keeps its previous rank because the unpublished deletion never cleared it, and the replacement publishes first.",
+   "fix": [
+    "src/throttle/publisher/Publisher.ts"
+   ],
+   "size": "function",
+   "cause": "registration rank follows an ID until projected deletion even when the node is replaced",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "A full flush skips a node that was pending from the start when a listener adds a structural dependency mid-flush",
+   "where": "src/throttle/publisher/flush.ts:118 (publishWave)",
+   "severity": "medium",
+   "scenario": "Leave an edit to root A and an edit to panel B pending, with A first, then call flushNow. In A's throttle.published handler, move B from one clean parent to another clean parent. B's original dirty entry now belongs to a group with two newly dirty parents. Even in full mode the snapshot check rejects the whole group, so flushNow returns with the old B record still published and the already-pending edit still withheld. The full flush should publish B with the parents it now needs for a consistent view.",
+   "size": "function",
+   "cause": "automatic-wave snapshot membership check also restricts full drains",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Atomic waves publish more nodes than the stagger policy's promised hard per-wave node limit",
+   "where": "src/throttle/policy.ts:36 (ThrottlePolicy.stagger)",
+   "severity": "medium",
+   "scenario": "With `stagger: { batch: 1, ms: 40 }`, publish an empty parent, then register a child under it. `stageRegistration` groups the two dirty records. The wave checks that it has used fewer than one slot and then publishes both records, exceeding the documented maximum. A bulk structural operation can make the overrun much larger. Atomic groups need an explicit exception in the policy contract or a budget defined in atomic units.",
+   "fix": [
+    "README.md",
+    "docs/superpowers/specs/2026-08-03-transition-throttling-design.md"
+   ],
+   "size": "function",
+   "cause": "per-node limit applied only between atomic groups",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5,
+    6
+   ],
+   "sources": {
+    "codex": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Large structural waves traverse every member of the same group again and again, giving quadratic cost",
+   "where": "src/throttle/publisher/flush.ts:115 (publishWave)",
+   "severity": "medium",
+   "scenario": "Cascade-unregister a container with thousands of children in a throttled store. Every child deletion joins the same structural group. At flush time `linkedEntries` enumerates that shared group once per member, doing quadratic work on the main thread before publishing a deletion. Group construction also copies the growing set on each deletion. A large tree teardown can therefore stall the UI even with a small stagger budget.",
+   "fix": [
+    "src/throttle/publisher/globals.ts",
+    "src/throttle/publisher/mark.ts"
+   ],
+   "size": "design",
+   "cause": "shared groups are copied on each union and scanned once per member",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "A nested flush can deliver a stale pending event after the record it describes has already published",
+   "where": "src/throttle/publisher/state.ts:113 (batchEpisodeEvents)",
+   "severity": "medium",
+   "scenario": "Inside an A `throttle.published` handler, call `store.setMeta(B, { title: 'New' })` for a clean B, then `store.flushNow()`. B's pending edge queues while A's event is being delivered, but the nested flush immediately commits B and queues its published edge. When B's pending handler finally runs, `getPending(B)` is null and `getNode(B)` already has the new title. The event is documented to mark the start of observed withholding, and subscribers can even see B's new state before the pending edge arrives.",
+   "fix": [
+    "src/throttle/publisher/flush.ts",
+    "src/throttle/publisher/drain.ts"
+   ],
+   "size": "design",
+   "cause": "nested record commits outrun the serialized episode callbacks",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Docs for the pending payload describe dirty marks and dwell timing that no longer exist",
+   "where": "src/throttle/payloads.ts:39 (PendingPublish.coalesced), src/throttle/payloads.ts:65 (ThrottlePendingPayload)",
+   "severity": "low",
+   "scenario": "On an already-published root with lifecycle dwell of 150 ms, call `showNode` once. The lifecycle observer replaces the record then stages one lifecycle-tagged dirty mark. Inside `throttle.pending`, `getPending(id)` already reports dwell of 150 ms and coalesced of 0. The comments promise multiple marks for this example and describe a gate that starts at zero and rises after emission.",
+   "fix": [
+    "README.md",
+    "docs/concepts.md"
+   ],
+   "size": "function",
+   "cause": "documentation predates staged tagged marks",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "pendingOf reports a node's gate as open while a focus record linked to it is still in dwell",
+   "where": "src/throttle/publisher/mark.ts:27 (pendingOf)",
+   "severity": "low",
+   "scenario": "Publish focus on A, configure 100 ms of focus dwell and 500 ms of lifecycle dwell, then hide A and let focus pass to B. B's pending snapshot says it is eligible after 100 ms, but the publisher requires A and B to pass their dwell gates together and will hold B until A is eligible. The snapshot should report when the linked gate opens.",
+   "fix": [
+    "src/throttle/payloads.ts"
+   ],
+   "size": "function",
+   "cause": "pending eligibility considers only the queried entry",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Removing withheld children from the published order leaves the published pin slots out of step with that order",
+   "where": "src/throttle/publisher/flush.ts:10 (projectPublishedOrder)",
+   "severity": "medium",
+   "scenario": "Publish a pin-enabled parent P, register A then B under it in one notify window, and pin A at index 1, producing truth order [B, A]. With stagger batch 1, the first wave commits P and A as their linked group and withholds B. The projection filters P's order to [A], but A's published placement still says pinned: 1. A's published pin should refer to its slot in the published order.",
+   "fix": [
+    "src/throttle/publisher/Publisher.ts"
+   ],
+   "size": "design",
+   "cause": "order projection drops withheld predecessors without updating pin positions or deferring the dependent records",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -565,13 +884,20 @@
   "lines": 1450
  },
  "lines": 862,
- "reviewAt": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
+ "reviewAt": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
  "fixMoves": [
   {
    "run": 176,
    "after": 3,
    "from": "77edb81fc61138432414a376b43f93d82123aabf",
    "to": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
+   "changed": true
+  },
+  {
+   "run": 184,
+   "after": 3,
+   "from": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
+   "to": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
    "changed": true
   }
  ]

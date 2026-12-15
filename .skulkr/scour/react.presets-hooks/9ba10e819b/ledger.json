@@ -260,6 +260,72 @@
    "at": "2026-12-15T01:55:56.147Z",
    "matcher": "claude-opus-5-5",
    "findings": 4
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.412555,
+   "minutes": 2.123283333333333,
+   "at": "2026-12-15T11:17:28.540Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.456298,
+   "minutes": 2.4845333333333333,
+   "at": "2026-12-15T11:19:58.702Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.33780370000000004,
+   "minutes": 1.5703166666666666,
+   "at": "2026-12-15T11:21:33.381Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.3348821,
+   "minutes": 1.4584666666666666,
+   "at": "2026-12-15T11:23:01.188Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.44240919999999995,
+   "minutes": 2.36015,
+   "at": "2026-12-15T11:25:23.152Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.4122424,
+   "minutes": 2.1288833333333335,
+   "at": "2026-12-15T11:27:31.187Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
   }
  ],
  "defects": [
@@ -922,18 +988,19 @@
    "confidence": "likely",
    "firstOccasion": 3,
    "sightings": [
-    3,
-    8
+    3
    ],
    "sources": {
     "codex": [
-     3,
-     8
+     3
     ]
    },
    "fix": [
     "src/react/presets.tsx",
     "src/react/Container.tsx"
+   ],
+   "late": [
+    8
    ]
   },
   {
@@ -1256,15 +1323,16 @@
    "confidence": "sure",
    "firstOccasion": 4,
    "sightings": [
-    4,
-    16
+    4
    ],
    "sources": {
     "codex": [
-     4,
-     16
+     4
     ]
-   }
+   },
+   "late": [
+    16
+   ]
   },
   {
    "id": "D40",
@@ -1886,17 +1954,17 @@
    "confidence": "sure",
    "firstOccasion": 9,
    "sightings": [
-    9,
-    12,
-    13
+    9
    ],
    "sources": {
     "codex": [
-     9,
-     12,
-     13
+     9
     ]
-   }
+   },
+   "late": [
+    12,
+    13
+   ]
   },
   {
    "id": "D66",
@@ -1985,15 +2053,16 @@
    "confidence": "sure",
    "firstOccasion": 10,
    "sightings": [
-    10,
-    12
+    10
    ],
    "sources": {
     "codex": [
-     10,
-     12
+     10
     ]
-   }
+   },
+   "late": [
+    12
+   ]
   },
   {
    "id": "D70",
@@ -2145,19 +2214,19 @@
    "confidence": "sure",
    "firstOccasion": 14,
    "sightings": [
-    14,
-    15,
-    16
+    14
    ],
    "sources": {
     "codex": [
-     14,
-     15,
-     16
+     14
     ]
    },
    "fix": [
     "src/react/Container.root-origin.test.tsx"
+   ],
+   "late": [
+    15,
+    16
    ]
   },
   {
@@ -2199,16 +2268,17 @@
    "firstOccasion": 15,
    "sightings": [
     15,
-    17,
-    22
+    17
    ],
    "sources": {
     "codex": [
      15,
-     17,
-     22
+     17
     ]
-   }
+   },
+   "late": [
+    22
+   ]
   },
   {
    "id": "D80",
@@ -2462,12 +2532,316 @@
      23
     ]
    }
+  },
+  {
+   "id": "D92",
+   "claim": "Two renderers of the same child can publish contradictory placement status for it",
+   "where": "src/react/focus/usePublishGeometry.ts:203 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Render the same root in two Containers in one GeometryProvider, with a narrow fixed viewport that withholds a grid child and a wide one mounted last that places all the children. Re-render just the stationary narrow Container. It replaces the unplaced list before checking root ownership. The child retains its wide-renderer rect but isPlaced returns false, so keyboard navigation skips the pane.",
+   "size": "design",
+   "cause": "unplaced entries bypass geometry ownership",
+   "confidence": "sure",
+   "recurs": "D85",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    26,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     26,
+     27,
+     28
+    ]
+   },
+   "fix": [
+    "src/react/focus/useGeometrySource.ts"
+   ]
+  },
+  {
+   "id": "D93",
+   "claim": "Scrolling a placement shell leaves its children's published geometry at the old position",
+   "where": "src/react/focus/usePublishGeometry.ts:262 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Give a 100px fixed-viewport Container the style { maxHeight: 100, overflow: 'auto' } and a vertical strip with overflowMode:'scroll' whose children are taller than 100px. Scroll the box. The capture listener refreshes geometry, but layout.scroll stays zero without scrollRef and scrolledSlots stops before visiting the shell. The DOM panes move while the registry reports their old positions, giving incorrect directional navigation across this and another container.",
+   "size": "function",
+   "cause": "projection omits the shell's own scroll offset",
+   "confidence": "sure",
+   "recurs": "D77",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     28
+    ]
+   },
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts",
+    "src/react/focus/placement-scroll.ts"
+   ]
+  },
+  {
+   "id": "D94",
+   "claim": "A content-sized paragraph can flip back and forth between placed and withheld without ever settling",
+   "where": "src/react/measure.tsx:39 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "In a narrow vertical Container strip with overflowMode:'unplaced', leave 30px below the first pane for a second pane with hints.sizing.h:'content'. Give the second pane a paragraph that is one 18px line when unwrapped and three lines at the strip width. The same height probe takes 100% of its containing box in both states. Withheld, Container gives it an offscreen auto-width box that shrink-wraps the long line, so the strip admits it at 18px. Placed, it wraps to 54px, so the strip withholds it again. The observer can keep alternating the two results instead of settling on a withheld pane.",
+   "fix": [
+    "src/react/Container.tsx",
+    "src/react/presets/shell/AbsoluteWrapper.tsx"
+   ],
+   "size": "design",
+   "cause": "offscreen probes lose the intended wrapping width",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "A grid-styled Panel reports the height it was given as its content height",
+   "where": "src/react/measure.tsx:39 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "In a vertical strip with defaultItemSize:100, use a Panel with hints.sizing.h:'content', style={{ display:'grid' }}, and one intrinsically 24px-tall child. The measurement wrapper is a grid item with auto height and stretches to the grid area by default. Its observer feeds the already allotted pane height back to the strip, keeping the pane near 100px instead of reducing it to the 24px content plus chrome.",
+   "fix": [
+    "src/react/styles.css"
+   ],
+   "size": "line",
+   "cause": "natural-height probe inherits grid item stretch",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "A nested container across a shadow boundary loses its parent's target position in published geometry",
+   "where": "src/react/focus/usePublishGeometry.ts:245 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "A store-driven Container places a group whose chrome renders the group’s inner Container into a shadow root on a host inside the placement wrapper. React context still identifies the group as placed. During a normal settle animation, the parent publishes the group’s target rect, but `parentElement.closest` cannot see the slot outside the shadow tree. Even a keyboard refresh publishes the group’s children at the animated position while their peers are scored at their target positions.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts"
+   ],
+   "size": "function",
+   "cause": "slot lookup stops at the shadow boundary",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Fractional shell borders shift published pane coordinates",
+   "where": "src/react/focus/usePublishGeometry.ts:243 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "Give a Zone a 1.5px border on a display that renders half CSS pixels, and set a fixed viewport. A placed pane begins at the border’s inner edge, but the publisher uses the rounded nonzero `clientLeft` and `clientTop`. The fractional computed border is used only when those integers are zero. The published rect therefore misses the drawn position, with the error multiplied by any view scale.",
+   "fix": [
+    "src/react/focus/usePublishGeometry.ts",
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "rounded client inset overrides fractional border width",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    27,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     27,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "A content-width pane keeps drawing its contents at their full natural width after a cap or a resize, instead of fitting the width it was given",
+   "where": "src/react/measure.tsx:42 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "Put a panel with ordinary wrapping text and `hints.sizing.w: 'content'` in a horizontal strip and cap it with `hints.maxSize.w`, or resize it narrower using a gutter. The pane box shrinks, but the visible text still lives in the measurement div whose width is `max-content`. Text that would otherwise wrap at the new pane width overflows into its neighbor or is clipped. The intrinsic width should remain available to layout while visible content uses the allocated width.",
+   "fix": [
+    "src/react/styles.css"
+   ],
+   "size": "design",
+   "cause": "intrinsic sizing is applied to the visible content wrapper",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "Scrolling inside a nested shadow tree does not trigger re-measurement, so published focus geometry stays stale",
+   "where": "src/react/focus/usePublishGeometry.ts:97 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "Render a registered root container in a shadow root whose host sits inside an overflow scroller in an outer shadow root. Scrolling the outer scroller moves the container in document coordinates without resizing it. Its element scroll event reaches neither the inner shadow root nor the window because it does not cross the outer shadow boundary. A consumer reading useGeometrySource after the scroll still sees the old rect until an unrelated refresh.",
+   "size": "function",
+   "cause": "scroll listeners omit enclosing shadow roots",
+   "confidence": "sure",
+   "recurs": "D87",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "Published pane coordinates miscount a left-side (RTL) scrollbar, shifting focus rectangles",
+   "where": "src/react/focus/usePublishGeometry.ts:243 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "Give a placed Container a 1.5px computed left border, or a fractional left border and a left-side scrollbar in RTL. The origin helper uses the integer clientLeft whenever it is nonzero, discarding the fractional border even when the transform and placement preserve it. The DOM pointer mapper in src/view-dom.ts preserves the computed border fraction and adds the scrollbar separately. Pane rectangles should start at the same inner edge used by the pointer mapper.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "rounded client inset overrides the CSS border",
+   "confidence": "sure",
+   "recurs": "D84",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "Published focus geometry stays eligible for keyboard navigation after a workspace zoom hides its root",
+   "where": "src/react/focus/usePublishGeometry.ts:214 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "Give three `WorkspaceRoot`s fixed-viewport placed containers and zoom one of them. The workspace hides the other two with `display: none` without changing their store lifecycle or unmounting their containers. Even a forced refresh publishes their zero-sized roots and continues projecting their children at fixed strategy sizes. A directional lookup can pick one of those invisible children and then have the DOM focus handler reject the winner, instead of considering a visible alternative. The hidden subtrees should be marked unavailable to geometry readers while withheld.",
+   "fix": [
+    "src/react/focus/useGeometrySource.ts"
+   ],
+   "size": "design",
+   "cause": "DOM concealment does not affect publication eligibility",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "A placed layout scope suppresses published geometry for a preset it does not itself place",
+   "where": "src/react/focus/usePublishGeometry.ts:238 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "Nest a strategy-backed Zone in the JSX of a placed Zone, and give the nested Zone an explicit `parentId` pointing to a different store container without a mounted renderer. The preset permits the parent override and renders in normal CSS flow because its enclosing strategy has no placement for it. This hook sees the enclosing placed mode and then refuses to publish its children's rects because no one published an origin for the nested Zone. It should use its measured origin when parent placement does not apply.",
+   "size": "function",
+   "cause": "enclosing layout mode is treated as proof of placement",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "Scrolling an outer wrapper moves a flow root but does not trigger re-measurement, so its children's published rects stay at the old positions",
+   "where": "src/react/focus/usePublishGeometry.ts:127 (usePublishGeometry)",
+   "severity": "low",
+   "scenario": "Put a flow-mode root Container inside an overflow:auto wrapper, following the README's guidance that flow needs no scrollRef. Scrolling the wrapper moves the root and its panes. The wrapper is an ancestor of the shell, so the capture handler republishes only the root and never runs the flow measurement. The flow measurement listens inside the shell and observes size, neither of which catches this scroll. A consumer reading useGeometrySource gets the old child positions until a full refresh, even though the root's new position was published.",
+   "size": "function",
+   "cause": "descendant refresh keyed to containment in the root shell",
+   "confidence": "sure",
+   "recurs": "D69",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "When layout caps a pane's width, its content height is still measured at the uncapped natural width, so the reported height is wrong",
+   "where": "src/react/measure.tsx:43 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "Give a text pane both content-sizing axes and a max width below the length of a paragraph. The measurement div uses max-content width even after layout caps the pane, and the ResizeObserver reports the height of the unwrapped paragraph as its natural height. The measurement wrapper itself overflows sideways or is clipped by the pane instead of wrapping to the allocated width and reporting the resulting height.",
+   "fix": [
+    "src/react/styles.css",
+    "src/container-host/dom.ts"
+   ],
+   "size": "design",
+   "cause": "width and height measured from the same unconstrained box",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1571,
- "reviewAt": "25a57e8877c164398beca447f47220e01134efca",
+ "reviewAt": "0837f22383065a40e4e65fa70bbd57bc6d242dd5",
  "fixMoves": [
   {
    "run": 4,
@@ -2523,6 +2897,13 @@
    "after": 23,
    "from": "e1de0e548cf3335f2e133675cbe63b23c24125e9",
    "to": "25a57e8877c164398beca447f47220e01134efca",
+   "changed": true
+  },
+  {
+   "run": 174,
+   "after": 23,
+   "from": "25a57e8877c164398beca447f47220e01134efca",
+   "to": "0837f22383065a40e4e65fa70bbd57bc6d242dd5",
    "changed": true
   }
  ],

@@ -4,8 +4,8 @@ Repeated blind reviews of the area `throttle` (10 files, 862 lines) at the froze
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $2.29. `skulkr scour report throttle` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
+Stopped: the next occasion's chance of a new finding is under 20% (5.6%); the next defect would cost about $0.39, over the limit of $0.33 (4× the $0.08 going rate). The next defect should cost about $0.39. `skulkr scour report throttle` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -18,6 +18,9 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   1 | codex  |       10 |   2 |       10 |  10 |   0 |          – |      – |        – | $0.26 |    $0.03 |     1.6 |
 |   2 | codex  |       12 |   3 |       14 |   6 |   8 |       15.1 |    1.1 |     7.4% | $0.28 |    $0.04 |     1.6 |
 |   3 | codex  |       14 |   1 |       15 |   2 |   5 |       15.3 |    0.3 |     1.6% | $0.29 |    $0.06 |     1.9 |
+|   4 | codex  |        6 |   6 |       21 |   8 |   5 |       25.8 |    4.8 |    13.4% | $0.29 |    $0.05 |     1.6 |
+|   5 | codex  |        8 |   4 |       25 |   8 |   9 |       27.8 |    2.8 |    10.2% | $0.35 |    $0.06 |     2.2 |
+|   6 | codex  |        9 |   2 |       27 |   7 |   8 |       29.6 |    2.6 |     8.1% | $0.39 |    $0.07 |     2.2 |
 
 ## Estimates
 
@@ -26,26 +29,39 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |         6 |       15 |        3.0 |    0.1 |     0.6% |       – |
+| codex       | Chao2     |         3 |       12 |       14.8 |    2.8 |    13.6% |       – |
+| all sources | Chao2     |         9 |       27 |        6.0 |    2.3 |     5.6% |       – |
 
 ## Defects
 
 Each source's column counts the occasions that found the defect.
 
-| id  | defect                                                                                                    | where                                                     | first | codex | severity |
-|-----|-----------------------------------------------------------------------------------------------------------|-----------------------------------------------------------|------:|------:|----------|
-| D1  | A dwell wakeup delays unrelated updates beyond their notify window                                        | src/throttle.ts:473 (Publisher.schedule)                  |     1 |     3 | medium   |
-| D2  | Published focus points to a node whose published machine is still blurred                                 | src/throttle.ts:628 (Publisher.flush)                     |     1 |     3 | medium   |
-| D3  | Stagger waves publish root IDs before the matching records                                                | src/throttle.ts:628 (Publisher.flush)                     |     2 |     1 | medium   |
-| D4  | A published-event handler can restart dwell on a node that still publishes in the same wave               | src/throttle.ts:609 (Publisher.flush)                     |     1 |     3 | medium   |
-| D5  | An old flush can publish a new episode after a nested flush drains its original entry                     | src/throttle.ts:609 (Publisher.flush)                     |     1 |     3 | medium   |
-| D6  | Stagger can publish a moved child's parent link before either parent's child order                        | src/throttle.ts:605 (Publisher.flush)                     |     1 |     3 | medium   |
-| D7  | A mutation from a published-event handler can skip the stagger interval                                   | src/throttle.ts:669 (Publisher.scheduleNextWave)          |     1 |     2 | medium   |
-| D8  | A drained microtask can consume a later update's scheduled flush                                          | src/throttle.ts:571 (Publisher.runFlush)                  |     1 |     3 | low      |
-| D9  | Stagger publishes changes from the same tick in mutation order, not registration order                    | src/throttle.ts:588 (flush)                               |     1 |     3 | low      |
-| D10 | Reentrant throttle events can leave a listener's withheld set permanently wrong                           | src/throttle/publisher/mark.ts:84 (markDirty)             |     1 |     3 | medium   |
-| D11 | A transition sent through a published machine can stay invisible indefinitely                             | src/throttle/publisher/gate.ts:11 (publishedRecord)       |     1 |     2 | medium   |
-| D12 | Time spent notifying subscribers is added to the remaining dwell delay, so the recheck fires late         | src/throttle/publisher/flush.ts:131 (scheduleRecheck)     |     2 |     2 | low      |
-| D13 | Reset can notify with a root ID whose record it deleted during the same drain                             | src/throttle/publisher/drain.ts:82 (reset)                |     2 |     2 | medium   |
-| D14 | Mutating a shared configuration changes live dwell but leaves the default starvation cap at its old value | src/throttle/publisher/state.ts:93 (createPublisherState) |     2 |     2 | low      |
-| D15 | Dwell timing uses the wall clock, so a backward clock correction can stretch a short dwell to minutes     | src/throttle/clock.ts:21 (systemClock)                    |     3 |     1 | low      |
+| id  | defect                                                                                                                        | where                                                                                                        | first | codex | severity |
+|-----|-------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------|------:|------:|----------|
+| D1  | A dwell wakeup delays unrelated updates beyond their notify window                                                            | src/throttle.ts:473 (Publisher.schedule)                                                                     |     1 |     3 | medium   |
+| D2  | Published focus points to a node whose published machine is still blurred                                                     | src/throttle.ts:628 (Publisher.flush)                                                                        |     1 |     3 | medium   |
+| D3  | Stagger waves publish root IDs before the matching records                                                                    | src/throttle.ts:628 (Publisher.flush)                                                                        |     2 |     1 | medium   |
+| D4  | A published-event handler can restart dwell on a node that still publishes in the same wave                                   | src/throttle.ts:609 (Publisher.flush)                                                                        |     1 |     3 | medium   |
+| D5  | An old flush can publish a new episode after a nested flush drains its original entry                                         | src/throttle.ts:609 (Publisher.flush)                                                                        |     1 |     3 | medium   |
+| D6  | Stagger can publish a moved child's parent link before either parent's child order                                            | src/throttle.ts:605 (Publisher.flush)                                                                        |     1 |     3 | medium   |
+| D7  | A mutation from a published-event handler can skip the stagger interval                                                       | src/throttle.ts:669 (Publisher.scheduleNextWave)                                                             |     1 |     2 | medium   |
+| D8  | A drained microtask can consume a later update's scheduled flush                                                              | src/throttle.ts:571 (Publisher.runFlush)                                                                     |     1 |     3 | low      |
+| D9  | Stagger publishes changes from the same tick in mutation order, not registration order                                        | src/throttle.ts:588 (flush)                                                                                  |     1 |     3 | low      |
+| D10 | Reentrant throttle events can leave a listener's withheld set permanently wrong                                               | src/throttle/publisher/mark.ts:84 (markDirty)                                                                |     1 |     3 | medium   |
+| D11 | A transition sent through a published machine can stay invisible indefinitely                                                 | src/throttle/publisher/gate.ts:11 (publishedRecord)                                                          |     1 |     2 | medium   |
+| D12 | Time spent notifying subscribers is added to the remaining dwell delay, so the recheck fires late                             | src/throttle/publisher/flush.ts:131 (scheduleRecheck)                                                        |     2 |     2 | low      |
+| D13 | Reset can notify with a root ID whose record it deleted during the same drain                                                 | src/throttle/publisher/drain.ts:82 (reset)                                                                   |     2 |     2 | medium   |
+| D14 | Mutating a shared configuration changes live dwell but leaves the default starvation cap at its old value                     | src/throttle/publisher/state.ts:93 (createPublisherState)                                                    |     2 |     2 | low      |
+| D15 | Dwell timing uses the wall clock, so a backward clock correction can stretch a short dwell to minutes                         | src/throttle/clock.ts:21 (systemClock)                                                                       |     3 |     1 | low      |
+| D16 | Registering a child into a parent held by dwell can publish the child before the parent's child order is published            | src/throttle/publisher/Publisher.ts:80 (stageRegistration)                                                   |     4 |     3 | medium   |
+| D17 | When a subscriber makes an update during a staggered wave, that update can be published without waiting out the notify window | src/throttle/publisher/flush.ts:33 (schedule)                                                                |     4 |     3 | medium   |
+| D18 | Hydration can publish a parent's child order that lists a child which is still withheld                                       | src/throttle/publisher/drain.ts:77 (reset)                                                                   |     4 |     3 | medium   |
+| D19 | Publication events are stamped with the wave's start time, even for records committed after callbacks ran                     | src/throttle/publisher/flush.ts:153 (publishWave), src/throttle/publisher/drain.ts:80 (reset)                |     4 |     2 | low      |
+| D20 | If an ID is registered again before its deletion is published, it keeps its old registration rank                             | src/throttle/publisher/mark.ts:50 (markDirty)                                                                |     4 |     2 | low      |
+| D21 | A full flush skips a node that was pending from the start when a listener adds a structural dependency mid-flush              | src/throttle/publisher/flush.ts:118 (publishWave)                                                            |     4 |     3 | medium   |
+| D22 | Atomic waves publish more nodes than the stagger policy's promised hard per-wave node limit                                   | src/throttle/policy.ts:36 (ThrottlePolicy.stagger)                                                           |     5 |     2 | medium   |
+| D23 | Large structural waves traverse every member of the same group again and again, giving quadratic cost                         | src/throttle/publisher/flush.ts:115 (publishWave)                                                            |     5 |     1 | medium   |
+| D24 | A nested flush can deliver a stale pending event after the record it describes has already published                          | src/throttle/publisher/state.ts:113 (batchEpisodeEvents)                                                     |     5 |     1 | medium   |
+| D25 | Docs for the pending payload describe dirty marks and dwell timing that no longer exist                                       | src/throttle/payloads.ts:39 (PendingPublish.coalesced), src/throttle/payloads.ts:65 (ThrottlePendingPayload) |     5 |     1 | low      |
+| D26 | pendingOf reports a node's gate as open while a focus record linked to it is still in dwell                                   | src/throttle/publisher/mark.ts:27 (pendingOf)                                                                |     6 |     1 | low      |
+| D27 | Removing withheld children from the published order leaves the published pin slots out of step with that order                | src/throttle/publisher/flush.ts:10 (projectPublishedOrder)                                                   |     6 |     1 | medium   |

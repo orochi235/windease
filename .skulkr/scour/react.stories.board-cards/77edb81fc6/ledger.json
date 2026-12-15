@@ -133,6 +133,72 @@
    "at": "2026-12-15T01:48:57.679Z",
    "matcher": "claude-opus-5-5",
    "findings": 5
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.3375722,
+   "minutes": 1.5918999999999999,
+   "at": "2026-12-15T11:29:37.683Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.28466610000000003,
+   "minutes": 1.4401000000000002,
+   "at": "2026-12-15T11:31:04.721Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.30876359999999997,
+   "minutes": 2.1153500000000003,
+   "at": "2026-12-15T11:33:11.885Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.2415052,
+   "minutes": 1.2057166666666668,
+   "at": "2026-12-15T11:34:24.935Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.2927541,
+   "minutes": 1.8806666666666667,
+   "at": "2026-12-15T11:36:18.528Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.252757,
+   "minutes": 1.0142833333333334,
+   "at": "2026-12-15T11:37:19.705Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 1
   }
  ],
  "defects": [
@@ -718,6 +784,221 @@
      11
     ]
    }
+  },
+  {
+   "id": "D25",
+   "claim": "Land copies in the same set are dealt with different mana yields",
+   "where": "src/react/stories/board-cards/pool.ts:109 (cardPool)",
+   "severity": "medium",
+   "scenario": "The default pool contains two Keep Dry copies of Silage Clamp, c42 and c50. Their printed mana types and flavor lines differ. Turning the first in the player's land band credits America, while turning the second credits Hush. Copies identified by the same set and title should keep the same mana production. The first-printing lookup only applies to themed nonlands.",
+   "size": "function",
+   "cause": "first-printing reuse excludes lands",
+   "confidence": "sure",
+   "recurs": "D20",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     12,
+     14,
+     15,
+     16,
+     17
+    ]
+   },
+   "fix": [
+    "src/react/stories/board-cards/pool.ts",
+    "src/react/stories/board-cards.test.ts"
+   ]
+  },
+  {
+   "id": "D26",
+   "claim": "Core one-shot spells can print instructions that only make sense on a unit",
+   "where": "src/react/stories/board-cards/generators.ts:161 (textFor)",
+   "severity": "low",
+   "scenario": "The default pool's Galician Bulwark is an Instant whose entire text says it cannot block while the silage is being cut. That describes a restriction on a standing unit and gives the one-shot no effect to resolve when played.",
+   "fix": [
+    "src/react/stories/board-cards/words.ts"
+   ],
+   "size": "function",
+   "cause": "spells and units share the same rules pool",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Themed one-shot spells can print ongoing effects that only a permanent can have",
+   "where": "src/react/stories/board-cards/pool.ts:101 (cardPool)",
+   "severity": "low",
+   "scenario": "The default pool's A Reason To Go is generated as a spell but its only text begins “While this is on the table.” The generator describes spells as one-shots, so the condition assumes a lifetime the spell does not have. The same unrestricted theme line pool serves both one-shots and permanents.",
+   "fix": [
+    "src/react/stories/board-cards/themes/index.ts",
+    "src/react/stories/board-cards/themes/things.ts"
+   ],
+   "size": "design",
+   "cause": "theme rules are selected independently of card kind",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Long themed type lines lose their subtype even in the enlarged card view",
+   "where": "src/react/stories/board-cards/pool.ts:100 (cardPool)",
+   "severity": "low",
+   "scenario": "A Provisions enchantment rolls the existing subtype “Provision — Legendary” and prints “Enchantment — Provision — Legendary”. The board reserves room for the set mark and ellipsizes the single-line label. Opening the card in the lightbox uses the same label and scales the text with card height, so the player still cannot read the full subtype.",
+   "fix": [
+    "src/react/stories/ExoticBoard.stories.tsx",
+    "src/react/stories/board-cards/card-type.css"
+   ],
+   "size": "function",
+   "cause": "the enlarged card uses the same width-constrained type label",
+   "confidence": "likely",
+   "recurs": "D18",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Themed cards that are not units can print combat rules that apply to themselves, which they can never use",
+   "where": "src/react/stories/board-cards/pool.ts:101 (cardPool)",
+   "severity": "low",
+   "scenario": "The default pool prints The Man Who Owns The Tongs as an artifact with no power or toughness and the line “Gets +1/+1 for each guest who has stopped talking.” The same draw path can give a Dating artifact “Cannot block, cannot be blocked, simply stops replying” or a Core spell “Blocks only on the near side of the ditch.” Give self-combat copy to units and use kind-appropriate copy elsewhere.",
+   "fix": [
+    "src/react/stories/board-cards/generators.ts",
+    "src/react/stories/board-cards/words.ts",
+    "src/react/stories/board-cards/themes/index.ts",
+    "src/react/stories/board-cards/themes/people.ts",
+    "src/react/stories/board-cards/themes/things.ts"
+   ],
+   "size": "design",
+   "cause": "rules lines are sampled independently of card kind",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Themed aura instructions leave out that the drop target must be a unit its owner controls",
+   "where": "src/react/stories/board-cards/pool.ts:101 (cardPool)",
+   "severity": "low",
+   "scenario": "One Stop Early says “Attach to a unit.” A player with enough mana can try the instruction on a visible opposing unit, but the board refuses that target in unitAccepts. The printed instruction should say to attach the aura to a unit on the player's own side.",
+   "fix": [
+    "src/react/stories/board-cards.test.ts"
+   ],
+   "size": "line",
+   "cause": "printed target description omits ownership",
+   "confidence": "sure",
+   "recurs": "D2",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "The blue path in the Combo Number Two expansion symbol is drawn over the red half and covers it",
+   "where": "src/react/stories/board-cards/expansions.ts:74 (EXPANSIONS)",
+   "severity": "low",
+   "scenario": "Open a Combo Number Two card → the mark's blue arc runs from right to left with sweep 0, tracing the same upper semicircle as the red path's left-to-right arc with sweep 1. The blue fill is painted last over the red and white, and the intended blue lower semicircle is missing.",
+   "size": "line",
+   "cause": "reversed SVG arc sweep",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Two Core nonland cards with the same name in the same set can be dealt as different playable cards",
+   "where": "src/react/stories/board-cards/pool.ts:109 (cardPool)",
+   "severity": "medium",
+   "scenario": "The default pool includes two Keep Dry copies of Silage Clamp, c42 and c50, that show and produce America and Hush respectively. The same lookup bypass also lets a Core unit and a Core artifact that draw the same demonym and household object retain different prices and kinds. A set symbol and name should identify the same playable card across copies, as described in the changelog.",
+   "fix": [
+    "src/react/stories/board-cards.test.ts"
+   ],
+   "size": "function",
+   "cause": "printing lookup gated on a theme",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A farm rules line offers a payment the board has no way to accept",
+   "where": "src/react/stories/board-cards/words.ts:216 (FARM_LINES)",
+   "severity": "low",
+   "scenario": "A Core unit or spell can print “You may pay one to lime the back forty instead” alongside a rolled cost above one. With one mana in the pool, the player has no way to make the offered payment. Drag acceptance requires the full rolled cost and the move handler always spends that cost. The farming text still supplies a payment option after the other generated price adjustments were removed.",
+   "fix": [
+    "src/react/stories/board-cards.test.ts"
+   ],
+   "size": "line",
+   "cause": "shared farm text includes an unsupported payment option",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -762,7 +1043,7 @@
   "lines": 1246
  },
  "lines": 1091,
- "reviewAt": "25a57e8877c164398beca447f47220e01134efca",
+ "reviewAt": "0837f22383065a40e4e65fa70bbd57bc6d242dd5",
  "fixMoves": [
   {
    "run": 152,
@@ -776,6 +1057,13 @@
    "after": 11,
    "from": "5e72ad37e4cf1b219663ec69b11405d0dfca8118",
    "to": "25a57e8877c164398beca447f47220e01134efca",
+   "changed": true
+  },
+  {
+   "run": 174,
+   "after": 11,
+   "from": "25a57e8877c164398beca447f47220e01134efca",
+   "to": "0837f22383065a40e4e65fa70bbd57bc6d242dd5",
    "changed": true
   }
  ],

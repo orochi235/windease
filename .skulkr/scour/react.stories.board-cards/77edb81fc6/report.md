@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.stories.board-cards` (9 files, 1091 li
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.24. `skulkr scour report react.stories.board-cards` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
+Stopped: D25 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.22. `skulkr scour report react.stories.board-cards` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -26,6 +26,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   9 | codex  |        1 |   1 |       12 |   7 |   1 |       21.3 |    9.3 |    28.2% | $0.27 |    $0.18 |     1.4 |
 |  10 | codex  |        5 |   2 |       14 |   7 |   3 |       21.4 |    7.4 |    22.0% | $0.29 |    $0.18 |     2.0 |
 |  11 | codex  |        5 |   3 |       17 |   9 |   4 |       26.2 |    9.2 |    24.3% | $0.33 |    $0.17 |     2.3 |
+|  12 | codex  |        3 |   3 |       20 |  12 |   4 |       36.5 |   16.5 |    30.6% | $0.34 |    $0.16 |     1.6 |
+|  13 | codex  |        1 |   1 |       21 |  13 |   4 |       40.5 |   19.5 |    32.5% | $0.28 |    $0.16 |     1.4 |
+|  14 | codex  |        3 |   2 |       23 |  14 |   5 |       41.2 |   18.2 |    32.4% | $0.31 |    $0.16 |     2.1 |
+|  15 | codex  |        2 |   1 |       24 |  15 |   4 |       50.3 |   26.3 |    33.6% | $0.24 |    $0.17 |     1.2 |
+|  16 | codex  |        2 |   2 |       26 |  17 |   4 |       59.9 |   33.9 |    35.8% | $0.29 |    $0.16 |     1.9 |
+|  17 | codex  |        1 |   0 |       26 |  16 |   5 |       50.1 |   24.1 |    32.1% | $0.25 |    $0.17 |     1.0 |
 
 ## Estimates
 
@@ -34,7 +40,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        14 |       20 |       11.0 |    9.3 |    23.2% |       – |
+| codex       | Chao2     |         6 |        9 |       17.8 |    8.8 |    47.3% |       – |
+| all sources | Chao2     |        20 |       29 |       17.0 |   22.9 |    30.4% |       – |
 
 ## Defects
 
@@ -66,3 +73,12 @@ Each source's column counts the occasions that found the defect.
 | D22 | Nonland kind rolls hand spells the whole probability of the twelve-miss fallback, skewing the mix of nonland kinds | src/react/stories/board-cards/generators.ts:92 (kindOfNonLand)                                  |    11 |     1 | low      |
 | D23 | Themed cards print cost adjustments that the board never applies                                                   | src/react/stories/board-cards/themes/people.ts:130 (DIVORCE)                                    |    11 |     1 | low      |
 | D24 | A Core aura line grants mana production to a unit that cannot produce mana                                         | src/react/stories/board-cards/words.ts:270 (AURA_LINES)                                         |    11 |     1 | low      |
+| D25 | Land copies in the same set are dealt with different mana yields                                                   | src/react/stories/board-cards/pool.ts:109 (cardPool)                                            |    12 |     5 | medium   |
+| D26 | Core one-shot spells can print instructions that only make sense on a unit                                         | src/react/stories/board-cards/generators.ts:161 (textFor)                                       |    12 |     1 | low      |
+| D27 | Themed one-shot spells can print ongoing effects that only a permanent can have                                    | src/react/stories/board-cards/pool.ts:101 (cardPool)                                            |    12 |     1 | low      |
+| D28 | Long themed type lines lose their subtype even in the enlarged card view                                           | src/react/stories/board-cards/pool.ts:100 (cardPool)                                            |    13 |     1 | low      |
+| D29 | Themed cards that are not units can print combat rules that apply to themselves, which they can never use          | src/react/stories/board-cards/pool.ts:101 (cardPool)                                            |    14 |     1 | low      |
+| D30 | Themed aura instructions leave out that the drop target must be a unit its owner controls                          | src/react/stories/board-cards/pool.ts:101 (cardPool)                                            |    14 |     1 | low      |
+| D31 | The blue path in the Combo Number Two expansion symbol is drawn over the red half and covers it                    | src/react/stories/board-cards/expansions.ts:74 (EXPANSIONS)                                     |    15 |     1 | low      |
+| D32 | Two Core nonland cards with the same name in the same set can be dealt as different playable cards                 | src/react/stories/board-cards/pool.ts:109 (cardPool)                                            |    16 |     2 | medium   |
+| D33 | A farm rules line offers a payment the board has no way to accept                                                  | src/react/stories/board-cards/words.ts:216 (FARM_LINES)                                         |    16 |     1 | low      |
