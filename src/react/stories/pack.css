@@ -20,9 +20,10 @@
 .pack-demo__size-label {
   display: grid;
   height: 100%;
-  place-items: center;
+  place-content: center;
+  text-align: center;
   font:
-    600 6px / 1 ui-monospace,
+    600 7px / 1 ui-monospace,
     monospace;
   white-space: nowrap;
 }

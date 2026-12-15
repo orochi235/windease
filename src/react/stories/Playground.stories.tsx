@@ -39,7 +39,7 @@ const SIDEBAR = asNodeId('sidebar');
 const DOCK = asNodeId('dock');
 const MAIN_DOCK_GROUP = asNodeId('main-dock');
 /** Room for the controls and a drop area below them. */
-const MAIN_MIN_HEIGHT = 260;
+const MAIN_MIN_HEIGHT = 300;
 
 function sidebarFull(store: Store): boolean {
   const config = store.getNodeTruth(SIDEBAR)?.container?.config as

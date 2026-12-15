@@ -368,12 +368,15 @@ export const Pocket: Story<PocketArgs> = ({
     () => ({
       panel: ({ node }) => {
         const size = node.hints?.preferredSize;
-        const small = size && Math.min(size.w, size.h) <= 36;
+        const small = size && Math.max(size.w, size.h) <= 36;
         const title = String(node.meta?.title ?? node.id);
         return (
           <div className="windease-panel" data-testid="pocket-box">
             {small ? (
-              <span className="pack-demo__size-label">{title}</span>
+              <span className="pack-demo__size-label">
+                <span>{size.w}×</span>
+                <span>{size.h}</span>
+              </span>
             ) : (
               <header className="windease-panel__title">{title}</header>
             )}
