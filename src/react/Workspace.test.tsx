@@ -308,7 +308,7 @@ describe('<Workspace>', () => {
         <Workspace seams={SEAMS} affordanceHitPad={0}>
           <div
             className="nested-frame"
-            style={{ width: 200, paddingInline: 20, overflow: 'hidden' }}
+            style={{ width: 200, paddingInline: 20, overflowX: 'hidden' }}
           >
             <WorkspaceRoot id={SIDE} />
           </div>
