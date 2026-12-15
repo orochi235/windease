@@ -1,6 +1,6 @@
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
 import { resolveLock } from '../lock.js';
-import type { NodeId } from '../node.js';
+import type { LifecycleCap, NodeId } from '../node.js';
 import { isRecord, sameConfig } from '../same-config.js';
 import { trace } from '../trace.js';
 import {
@@ -18,6 +18,7 @@ import { clearChildPins } from './pins.js';
 import { getPinnedIndex } from './reads.js';
 
 const pendingStrategyResets = new WeakMap<StoreCore, Map<NodeId, () => void>>();
+const containerInstallations = new WeakMap<LifecycleCap, object>();
 
 function stageStrategyReset(c: StoreCore, id: NodeId, emit: () => void): () => void {
   let resets = pendingStrategyResets.get(c);
@@ -109,6 +110,7 @@ export function setContainerState(
     throw new CapabilityMissingError(id, 'container', 'setContainerState');
   }
   if (node.container.state === state) return;
+  const installation = containerInstallations.get(node.lifecycle);
   // A strategy-change listener can install new state synchronously. Publish
   // the reset before reporting that nested state write.
   const reset = pendingStrategyResets.get(c)?.get(id);
@@ -116,7 +118,8 @@ export function setContainerState(
   const live = c.nodes.get(id);
   if (
     live?.lifecycle !== node.lifecycle ||
-    live.container?.strategyId !== node.container.strategyId
+    live.container?.strategyId !== node.container.strategyId ||
+    containerInstallations.get(node.lifecycle) !== installation
   )
     return;
   if (reset) assertUnlocked(c, id, 'arrange', 'setContainerState', opts);
@@ -140,6 +143,7 @@ export function setStrategy(
   const from = node.container.strategyId;
   if (from === strategyId) return;
   const priorState = node.container.state;
+  const installation = containerInstallations.get(node.lifecycle);
   c.nodes.set(id, {
     ...node,
     container: { ...node.container, strategyId, state: undefined },
@@ -152,7 +156,8 @@ export function setStrategy(
           const current = c.nodes.get(id);
           if (
             current?.lifecycle === node.lifecycle &&
-            current.container?.strategyId === strategyId
+            current.container &&
+            containerInstallations.get(node.lifecycle) === installation
           ) {
             c.store.events.emit('container.stateChanged', { id, from: priorState, to: undefined });
           }
@@ -206,6 +211,7 @@ export function removeContainer(c: StoreCore, id: NodeId, opts?: MutateOptions):
   if (Object.keys(to).length > 0) next.lock = to;
   else delete next.lock;
   c.nodes.set(id, next);
+  containerInstallations.set(node.lifecycle, {});
   c.populating.delete(id);
   const reportPending = c.publisher.stageDirty(id, { bypass: true });
   c.store.events.emit('container.removed', { id, strategyId });

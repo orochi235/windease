@@ -29,10 +29,14 @@ export function succeedFocusLeaving(
   if (focused !== root)
     trace('store', `focus successor: ${root} (${reason}) holds focused ${focused}`);
   c.focusDepartures.push(root);
+  let reopened = false;
   try {
-    succeedFocus(c, focused, reason, root, removeSlot);
+    reopened = succeedFocus(c, focused, reason, root, removeSlot);
   } finally {
     c.focusDepartures.pop();
+  }
+  if (reopened && c.focusedId === null && c.nodes.get(focused)?.focus) {
+    c.store.restoreFocus(focused);
   }
 }
 
@@ -44,8 +48,8 @@ function succeedFocus(
   reason: 'destroyed' | 'hidden' | 'moved',
   scope: NodeId = from,
   removeSlot = false,
-): void {
-  if (c.focusedId !== from) return;
+): boolean {
+  if (c.focusedId !== from) return false;
   const store = c.store;
   const departure = { departing: scope, removeSlot };
   let chosen: NodeId | null | undefined;
@@ -56,8 +60,8 @@ function succeedFocus(
     chosen = undefined;
   }
   // The policy can move focus itself, including a nested ancestor departure.
-  if (c.focusedId !== from) return;
-  if (reason === 'hidden' && c.nodes.get(scope)?.lifecycle.state !== 'hidden') return;
+  if (c.focusedId !== from) return false;
+  if (reason === 'hidden' && c.nodes.get(scope)?.lifecycle.state !== 'hidden') return false;
   if (
     chosen != null &&
     (isWithin(store, chosen, scope) || !isShownSuccessor(store, chosen, departure))
@@ -67,6 +71,7 @@ function succeedFocus(
   }
   let candidate = chosen === undefined ? chooseSuccessor(store, scope, removeSlot) : chosen;
   store.blurAll();
+  if (reason === 'hidden' && c.nodes.get(scope)?.lifecycle.state === 'visible') return true;
   // A blur listener may invalidate the built-in choice while leaving
   // another pane available. Respect a policy's explicit selection or refusal.
   const usable = (id: NodeId | null): id is NodeId =>
@@ -84,6 +89,7 @@ function succeedFocus(
     ...(chosen === null && to === null ? { refused: true } : {}),
   });
   trace('store', `focus successor: ${from} → ${to ?? 'none'} (${reason})`);
+  return false;
 }
 
 export function rememberFocus(c: StoreCore, id: NodeId): void {

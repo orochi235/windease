@@ -147,12 +147,24 @@ describe("config raise: 'focus'", () => {
       if (state === 'blurred') s.raise(id('a'));
     });
     const rec = recordEvents(s, 'transaction.begin');
+    const before = serialize(s);
+    const snapshots: SerializedStore[] = [];
+    s.events.on('transaction.begin', () => snapshots.push(serialize(s)));
 
     s.focusNode(id('b'));
 
     expect(s.focusedId).toBe(id('b'));
     expect(order(s, id('z'))).toEqual(['a', 'b']);
     expect(rec.of('transaction.begin')).toEqual([{ label: 'raise' }]);
+    expect(snapshots).toEqual([before]);
+  });
+
+  it('keeps the previous focus when the requested raise target is removed at begin', () => {
+    const s = seeded({ raise: 'focus' }, ['a', 'b']);
+    s.focusNode(id('a'));
+    s.events.on('transaction.begin', () => s.unregisterNode(id('b')));
+    s.focusNode(id('b'));
+    expect(s.focusedId).toBe(id('a'));
   });
 
   it('drops a queued focus transition if the blur listener unregisters its target', () => {
