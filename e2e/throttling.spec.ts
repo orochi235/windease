@@ -118,7 +118,7 @@ test('passthrough Flood describes immediate publication and keeps panels when ti
     ['notifyMs', '200'],
     ['staggerBatch', '25'],
     ['staggerMs', '400'],
-  ]) {
+  ] as const) {
     const range = page.locator(`input#${id}`);
     await range.press('End');
     await expect(range).toHaveValue(max);
@@ -136,7 +136,7 @@ test('passthrough Truth vs Published keeps churning when inactive timing changes
   for (const [id, max] of [
     ['notifyMs', '200'],
     ['dwellMs', '400'],
-  ]) {
+  ] as const) {
     const range = page.locator(`input#${id}`);
     await range.press('End');
     await expect(range).toHaveValue(max);
