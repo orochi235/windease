@@ -57,7 +57,7 @@ export function presetGridScenarios(presets: readonly Preset[] = PRESETS): Scena
         const scenario = presetScenario(preset, id, { w: box.w, h: box.h });
         if (store.getNode(asNodeId(id))?.container?.strategyId !== 'page-grid') return scenario;
         const saved = scenario.state as PageState<unknown> | undefined;
-        const page = GRID_STRATEGIES['page-grid']!.layout(scenario);
+        const page = GRID_STRATEGIES['page-grid']!.layout({ ...scenario, state: saved });
         // Page channels include members the inner grid could not place.
         let lastPage = 0;
         for (const entry of page.channels?.values() ?? []) {
