@@ -12,7 +12,7 @@ import {
   type StoreCore,
   stageMembershipReplacement,
 } from '../core.js';
-import { emitReordered } from '../events.js';
+import { emitPromotedMove, emitReordered } from '../events.js';
 import { type GroupReplacementMoveOptions, REPLACE_GROUP_SLOT } from '../options.js';
 import { applyPlacementPatch, assertPlacementPatch, releaseCell } from '../patches.js';
 import { stageChildOrder } from './order.js';
@@ -189,13 +189,15 @@ export function moveNodes(
           );
         }
       } else {
-        events.emit('node.moved', {
+        const move = {
           id,
           fromParentId: from,
           toParentId,
           fromIndex,
           toIndex,
-        });
+        };
+        if (promote && id === first) emitPromotedMove(events, move);
+        else events.emit('node.moved', move);
       }
     }
 
