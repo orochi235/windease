@@ -36,7 +36,9 @@ export function spanLimits(
     autoColCap !== undefined ||
     cells.size !== items.length ||
     items.some(isPinned);
-  const fast = exact ? undefined : spanReacher(items, cols, spanRowCap, itemCap, false);
+  const fast = exact
+    ? undefined
+    : spanReacher(items, cols, spanRowCap, itemCap, false, geom.y.count);
   let occupied = 0;
   if (exact && spanRowCap !== undefined) {
     for (const cell of cells.values()) occupied += cell.cols * cell.rows;
@@ -65,14 +67,20 @@ export function spanLimits(
       axis === 'cols'
         ? (autoColCap ?? cols) - (at?.col ?? 0)
         : spanRowCap === undefined
-          ? items.length
+          ? Math.max(items.length, geom.y.count - (compact ? cell.row : (at?.row ?? 0)))
           : spanRowCap - (compact ? cell.row : (at?.row ?? 0));
     const cross = axis === 'cols' ? cell.rows : cell.cols;
     const top = Math.min(cap, cell[axis] + Math.floor(spare / cross));
     for (let value = top; value > cell[axis]; value--) if (settled(item, axis, value)) return value;
     return cell[axis];
   };
-  return { max, settled, exact };
+  const min = (item: LayoutItem, axis: 'cols' | 'rows', cell: ReservedCell) => {
+    for (let value = 1; value < cell[axis]; value++) {
+      if (settled(item, axis, value)) return value;
+    }
+    return cell[axis];
+  };
+  return { min, max, settled };
 }
 
 type Dispatch = NonNullable<LayoutStrategy<void, string>['dispatchAffordance']>;
@@ -137,11 +145,9 @@ export function dispatchGrid({
   const limits = spanLimits(items, container, cfg, geom);
   const ceiling = limits.max(item, axis, cell);
   let next = Math.max(1, Math.min(want, ceiling));
-  while (
-    next !== current &&
-    (limits.exact || next < current) &&
-    !limits.settled(item, axis, next)
-  ) {
+  // Reach can have holes: a span in the advertised interval can still
+  // push a sibling out, even when a larger span packs everyone again.
+  while (next !== current && !limits.settled(item, axis, next)) {
     next += Math.sign(current - next);
   }
   if (next === current) return;

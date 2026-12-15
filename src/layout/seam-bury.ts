@@ -71,7 +71,8 @@ export function trackBury(input: TrackBuryInput): BuryState {
   const excess = Math.sign(delta) * Math.max(0, Math.abs(delta) - remaining);
   let next: number;
   if (excess !== 0) {
-    next = overshoot + excess;
+    // Once a move reaches the opposite clamp, its excess belongs to that end.
+    next = overshoot * excess > 0 ? overshoot + excess : excess;
   } else if (overshoot === 0) {
     next = 0;
   } else {

@@ -69,6 +69,18 @@ describe('splitPreviewPlacements', () => {
     expect(out?.size).toBe(2);
   });
 
+  it('passes through the strategy’s explicit null initial state', () => {
+    const nullable: LayoutStrategy<null, string, unknown> = {
+      name: 'nullable',
+      initialState: () => null,
+      layout: ({ state, ...input }) => {
+        expect(state).toBeNull();
+        return stripStrategy.layout({ ...input, state: undefined });
+      },
+    };
+    expect(splitPreviewPlacements(slot, 'd', split(), nullable as never)?.size).toBe(2);
+  });
+
   it('returns null when the strategy places neither child', () => {
     const placesNothing: LayoutStrategy<never, string, unknown> = {
       name: 'nothing',

@@ -39,7 +39,7 @@ export function splitPreviewPlacements(
   const result = strategy.layout({
     items,
     container: { w: slot.w, h: slot.h },
-    state: (strategy.initialState?.(items, options) ?? undefined) as never,
+    state: strategy.initialState?.(items, options) as never,
     options,
   });
   const out = new Map<string, Rect>();

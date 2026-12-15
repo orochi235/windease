@@ -154,6 +154,14 @@ describe('trackBury — unwinding', () => {
   it('stops at zero rather than arming the opposite direction', () => {
     expect(track({ overshoot: 20, delta: -50 })).toEqual({ armed: false, overshoot: 0 });
   });
+
+  it('arms the opposite end when one move crosses the seam and then its threshold', () => {
+    expect(track({ overshoot: 30, delta: -140, atMax: true, travelToEnd: 100 })).toEqual({
+      armed: true,
+      candidateId: 'a',
+      overshoot: -40,
+    });
+  });
 });
 
 describe('trackBury — the candidate', () => {

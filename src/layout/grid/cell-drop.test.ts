@@ -101,6 +101,40 @@ describe('gridStrategy.cellAt', () => {
     expect(hit(120)).toEqual({ col: 1, row: 0 });
   });
 
+  it('checks how the full compact span would land under the row cap', () => {
+    const hit = (items: LayoutItem[]) =>
+      gridStrategy.cellAt?.({
+        items,
+        container: { w: 100, h: 200 },
+        options: { cols: 1, maxRows: 2, fill: false, compact: 'up' },
+        point: { x: 40, y: 150 },
+        sourceId: 'incoming',
+        insertItem: { id: 'incoming', placement: { span: { rows: 2 } } },
+      });
+    expect(hit([{ id: 'held', placement: { cell: { col: 0, row: 0 } } }])).toBeUndefined();
+    expect(hit([])).toEqual({ col: 0, row: 1 });
+  });
+
+  it('checks capacity for an explicit cell preview within the same grid', () => {
+    const items: LayoutItem[] = [
+      { id: 'celled', placement: { cell: { col: 0, row: 0 } } },
+      { id: 'wide', placement: { span: { cols: 2 } } },
+    ];
+    const input = {
+      items,
+      container: { w: 200, h: 100 },
+      options: { cols: 2, maxRows: 1 },
+      insertId: 'celled',
+      insertIndex: undefined,
+      reorder: true,
+      cursor: { x: 150, y: 40 },
+    };
+    const result = gridStrategy.getDropPreview?.({ ...input, cell: { col: 1, row: 0 } });
+    expect(result?.accepted).toBe(false);
+    expect(result?.placements.get('celled')).toMatchObject({ x: 0 });
+    expect(gridStrategy.getDropPreview?.(input)?.accepted).toBe(true);
+  });
+
   it('keeps a same-grid cell preview in the child order used by the commit', () => {
     const items: LayoutItem[] = [
       { id: 'a', placement: { cell: { col: 0, row: 0 }, span: { cols: 2 } } },
