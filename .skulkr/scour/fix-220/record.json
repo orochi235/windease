@@ -1,0 +1,358 @@
+{
+ "run": 220,
+ "areas": [
+  {
+   "area": "core.tear-testkit",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 23,
+   "batches": [
+    {
+     "n": 1,
+     "on": "62f218454f4f3daafb75707a28e60a237c77a63d",
+     "defects": [
+      {
+       "id": "D75",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D79",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D71",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D95",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D67",
+       "recurrent": true,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D69",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D96",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D78",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D93",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D72",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D92",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D84",
+       "recurrent": false,
+       "files": [
+        "src/tear.ts"
+       ]
+      },
+      {
+       "id": "D88",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-node.ts"
+       ]
+      },
+      {
+       "id": "D89",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D75",
+       "verdict": "fixed",
+       "line": "[D75] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      },
+      {
+       "id": "D79",
+       "verdict": "fixed",
+       "line": "[D79] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      },
+      {
+       "id": "D97",
+       "verdict": "fixed",
+       "line": "[D97] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      },
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "[D81] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      },
+      {
+       "id": "D71",
+       "verdict": "fixed",
+       "line": "[D71] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      },
+      {
+       "id": "D95",
+       "verdict": "fixed",
+       "line": "[D95] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      },
+      {
+       "id": "D67",
+       "verdict": "fixed",
+       "line": "[D67] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      },
+      {
+       "id": "D69",
+       "verdict": "fixed",
+       "line": "[D69] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      },
+      {
+       "id": "D96",
+       "verdict": "fixed",
+       "line": "[D96] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      },
+      {
+       "id": "D78",
+       "verdict": "fixed",
+       "line": "[D78] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      },
+      {
+       "id": "D93",
+       "verdict": "fixed",
+       "line": "[D93] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      },
+      {
+       "id": "D72",
+       "verdict": "fixed",
+       "line": "[D72] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      },
+      {
+       "id": "D92",
+       "verdict": "fixed",
+       "line": "[D92] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      },
+      {
+       "id": "D84",
+       "verdict": "fixed",
+       "line": "[D84] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      },
+      {
+       "id": "D88",
+       "verdict": "fixed",
+       "line": "[D88] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      },
+      {
+       "id": "D89",
+       "verdict": "fixed",
+       "line": "[D89] (scour): fixed 1331fe11ee (guided)",
+       "sha": "1331fe11ee"
+      }
+     ],
+     "commits": 2,
+     "branch": "scour220-core.tear-testkit-b1",
+     "verify": null,
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 5.13735,
+     "guided": true
+    },
+    {
+     "n": 2,
+     "on": "a529309a7d8ce5fb5e9e0b20a018163e5c71aa10",
+     "defects": [
+      {
+       "id": "D94",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D86",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D87",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D90",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D73",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D68",
+       "recurrent": true,
+       "files": [
+        "src/test-utils/dispatch-strategy-affordance.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D94",
+       "verdict": "fixed",
+       "line": "[D94] (scour): fixed 3d657a2f40 (guided)",
+       "sha": "3d657a2f40"
+      },
+      {
+       "id": "D86",
+       "verdict": "fixed",
+       "line": "[D86] (scour): fixed 3d657a2f40 (guided)",
+       "sha": "3d657a2f40"
+      },
+      {
+       "id": "D87",
+       "verdict": "fixed",
+       "line": "[D87] (scour): fixed 3d657a2f40 (guided)",
+       "sha": "3d657a2f40"
+      },
+      {
+       "id": "D90",
+       "verdict": "fixed",
+       "line": "[D90] (scour): fixed 3d657a2f40 (guided)",
+       "sha": "3d657a2f40"
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] (scour): fixed 3d657a2f40 (guided)",
+       "sha": "3d657a2f40"
+      },
+      {
+       "id": "D73",
+       "verdict": "fixed",
+       "line": "[D73] (scour): fixed 3d657a2f40 (guided)",
+       "sha": "3d657a2f40"
+      },
+      {
+       "id": "D68",
+       "verdict": "fixed",
+       "line": "[D68] (scour): fixed 3d657a2f40 (guided)",
+       "sha": "3d657a2f40"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour220-core.tear-testkit-b2",
+     "verify": {
+      "ok": true,
+      "files": 9,
+      "testFiles": {
+       "failed": 0,
+       "passed": 194,
+       "total": 194
+      },
+      "tip": "3d657a2f4005ac71f63cff29855d34e6d7037fcd"
+     },
+     "repairs": 0,
+     "costUsd": null,
+     "minutes": 2.5734166666666667,
+     "guided": true
+    }
+   ]
+  }
+ ],
+ "commit": "62f218454f4f3daafb75707a28e60a237c77a63d",
+ "on": "main",
+ "guided": true,
+ "guide": {
+  "n": 2,
+  "at": "2026-12-15T18:03:47.130Z"
+ },
+ "started": "2026-12-15T17:58:38.853Z"
+}

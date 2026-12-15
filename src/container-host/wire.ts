@@ -12,13 +12,14 @@ export function wire(s: HostState): void {
   const store = s.store;
   s.containerRef = store.getNode(s.parentId)?.container;
   s.unsubs.push(
-    registerFocusStrategies(
-      store,
-      s.parentId,
-      s.registry,
-      () => s.viewport,
-      () => s.natural,
-    ),
+    registerFocusStrategies(store, s.parentId, {
+      registry: s.registry,
+      viewport: () => s.viewport,
+      natural: () => s.natural,
+      drag: () => s.drag ?? undefined,
+      pointer: () => s.pointer ?? undefined,
+      includeChild: s.includeChild,
+    }),
   );
   s.unsubs.push(
     registerFloatHost(store, s.parentId, {

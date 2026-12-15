@@ -275,6 +275,61 @@
    "at": "2026-12-15T14:39:00.340Z",
    "matcher": "claude-opus-5-5",
    "findings": 6
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.4407592,
+   "minutes": 2.2773833333333333,
+   "at": "2026-12-15T16:15:21.474Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.5850074000000001,
+   "minutes": 3.0763166666666666,
+   "at": "2026-12-15T16:18:26.747Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.5833634000000001,
+   "minutes": 3.0721833333333333,
+   "at": "2026-12-15T16:21:31.732Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.6434234000000001,
+   "minutes": 3.549533333333333,
+   "at": "2026-12-15T16:25:05.168Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.5175249000000001,
+   "minutes": 2.6547,
+   "at": "2026-12-15T16:27:45.314Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -2560,11 +2615,516 @@
      24
     ]
    }
+  },
+  {
+   "id": "D96",
+   "claim": "Moving a focused pane into a visible slot can produce an announcement with no position",
+   "where": "src/focus/announcer.ts:119 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "A focused pane is moved programmatically from an inactive tab into a measured strip that already contains a visible sibling. The move handler projects the arrival correctly, but the registry can still have no rectangle for the pane when the microtask runs, especially when publication is throttled. The sibling makes the measured branch run, so the announcement omits the position of a pane the destination projection already admits.",
+   "fix": [
+    "src/focus/announcer.ts"
+   ],
+   "size": "function",
+   "cause": "pre-arrival geometry filters post-arrival order",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "A deferred move announcement can describe a slot inside a withheld tab as if it were visible",
+   "where": "src/focus/announcer.ts:106 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Focus an editor inside a group, switch the outer stack to a different tab through its config while model focus is retained, then move the editor between two containers inside that same withheld group. With a headless announcement adapter the destination's local projection yields an ordinal and the move is spoken, while a reorder inside the same withheld branch is silent because it checks the ancestor layouts.",
+   "fix": [
+    "src/focus/announcer.ts"
+   ],
+   "size": "function",
+   "cause": "deferred move checks local siblings without checking ancestor visibility",
+   "confidence": "sure",
+   "recurs": "D51",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    27,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     27,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "A geometry source that throws aborts the whole deferred announcement batch",
+   "where": "src/focus/announcer.ts:112 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "A custom adapter implements rectOf by reading its platform measurement cache, and that measurement throws while a focused pane is being reparented. The exception escapes the queued microtask and any later moves in that batch are dropped. The synchronous reorder path runs inside the event emitter's error guard, and the deferred move should likewise contain the failure.",
+   "fix": [
+    "src/focus/announcer.ts"
+   ],
+   "size": "function",
+   "cause": "deferred listener guard covers only the final announce call",
+   "confidence": "sure",
+   "recurs": "D74",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    27,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     27,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "When the host supplies only rectangles, navigation can enter a branch that an ancestor withholds",
+   "where": "src/focus/navigable.ts:39 (isOpenPane)",
+   "severity": "medium",
+   "scenario": "A headless host supplies rectangles for a nested strip's children in their local layout pass and returns null for the strip wrapper when an outer stack switches tabs. The old tab and its children still have visible lifecycle states. With only the required rectOf method, canNavigateWithin treats the missing wrapper rectangle as benign and never asks the stack which tab is shown because resolveCollapse returns null. Arrow and cycle navigation can select the old tab's descendants.",
+   "fix": [
+    "src/focus/navigable.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "ancestor layout visibility is consulted only for collapse-policy answers",
+   "confidence": "sure",
+   "recurs": "D93",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "During publication lag, directional navigation can use the source pane's former parent",
+   "where": "src/focus/resolve.ts:105 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "With notifyMs throttling enabled, move the focused pane to a second container and immediately resolve an arrow from that pane before the move publishes. If the former parent has a navigate hook, the resolver supplies its old sibling list and can accept one of those siblings because only the destination is checked against truth. The next and prev paths refuse the same stale source hierarchy, and the arrow should not apply the former parent's strategy to that source.",
+   "fix": [
+    "src/focus/resolve.ts"
+   ],
+   "size": "line",
+   "cause": "strategy dispatch validates the destination but trusts the source's published ancestry",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "Focus projection ignores the host's child filter",
+   "where": "src/focus/strategy-visibility.ts:133 (shownChildren)",
+   "severity": "medium",
+   "scenario": "Create a ContainerHost for a capacity-limited strip with includeChild excluding one chrome-only child. Store order is editor, excluded child, search, and the strip has maxItems 1. Closing the focused editor projects the excluded child as the sole visible pane and can focus it if it has focus capability, while the actual host excludes it and displays Search. Even an excluded child without focus capability makes the projection miss Search.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/container-host/wire.ts",
+    "src/focus/successor.ts"
+   ],
+   "size": "design",
+   "cause": "focus registration carries strategy and sizing inputs but omits includeChild",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    27,
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     27,
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "Succession treats panes as shown when the strategy needs a layout pass before it can say",
+   "where": "src/focus/strategy-visibility.ts:118 (shownChildren)",
+   "severity": "medium",
+   "scenario": "Use a measured columnStrategy host with overflowMode set to unplaced and sized children Editor, Oversize, and Search. Oversize is taller than the viewport and Search fits. On closing Editor, the missing shownChildren hook makes Oversize eligible as the next visible sibling even though column layout still leaves it unplaced. A host using shelf with the same rejection has a visibility hook and skips the unplaced pane.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/focus/successor.ts"
+   ],
+   "size": "function",
+   "cause": "unknown projected visibility is interpreted as all children shown even with layout inputs available",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "A headless stack alias takes part in fallback but loses its visibility rule",
+   "where": "src/focus/strategy-visibility.ts:116 (shownChildren)",
+   "severity": "low",
+   "scenario": "Lay out a stack directly with runStrategyForContainer, using the strategy ID tabs and config fallback prev. The store recognizes the alias for fallback. If the active middle tab closes, fallback selects the previous tab, but succession has no visibility projection for tabs and focuses the following sibling first, leaving model focus on a tab the stack withholds.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "line",
+   "cause": "alias recognition is used for stack selection but omitted from visibility resolution",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "Headless grid fallback succession can focus a cell that the grid never places",
+   "where": "src/focus/strategy-visibility.ts:92 (fallbackStrategies)",
+   "severity": "medium",
+   "scenario": "A headless host calls runStrategyForContainer with gridStrategy and configures two columns and one maximum row. Two panes request cell (0, 0) and the focused pane occupies (1, 0). Put the losing contender immediately after the focused pane in child order, then close the focused pane → the contender still collides with the surviving occupant, but succession selects it because the headless fallback never queries gridStrategy.shownChildren. It should select the surviving placed pane.",
+   "size": "line",
+   "cause": "headless visibility lookup omits the built-in grid",
+   "confidence": "sure",
+   "recurs": "D64",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     26,
+     27,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "An attached navigation override is ignored when the caller omits a strategy map",
+   "where": "src/focus/resolve.ts:109 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "Attach a ContainerHost whose strategy returns null from navigate for a right arrow, with a measured sibling to the right. Invoke the public resolver with store, from, intent and geometry, as the README's standalone resolveMove example does through resolveMove → the resolver never consults the attached strategy and returns the sibling. The equivalent React arrow supplies a registry and honors the veto.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "strategy lookup only reads the caller's optional registry",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "A navigation override receives children that were filtered out of its attached layout",
+   "where": "src/focus/resolve.ts:112 (builtinResolve)",
+   "severity": "medium",
+   "scenario": "Attach a host that excludes one pane with includeChild and a strategy that navigates to the next item in its given list. Put the excluded pane between the source and the next rendered sibling, with a closer pane in another container → the override sees the excluded pane, its answer is rejected for lack of geometry, and geometric fallback sends focus into the other container. With the host's real item list, the override would have chosen the rendered sibling.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/container-host/wire.ts"
+   ],
+   "size": "function",
+   "cause": "directional projection does not pass the host's filter",
+   "confidence": "sure",
+   "recurs": "D17",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     26,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "A drag-opened strip pane's navigability changes when the host reports collapse metadata",
+   "where": "src/focus/navigable.ts:35 (isOpenPane)",
+   "severity": "medium",
+   "scenario": "Give an empty focusable strip pane a collapse policy of collapse({ dragTo: 32 }) and drag an acceptable item over it. The layout produces a 32px rect tagged collapsed. With a rect-only geometry source and the active drag, the pane enters the focus ring. Add isCollapsed derived from that same rect, as React does, and the pane is excluded before the drag-open logic runs.",
+   "size": "function",
+   "cause": "the drag-open exception applies only without a collapse report",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Navigation can enter a rail that the published layout still shows as collapsed",
+   "where": "src/focus/navigable.ts:48 (isOpenPane)",
+   "severity": "medium",
+   "scenario": "A canvas host supplies only `rectOf`. Its strip draws an empty focusable group as a 20 px collapsed rail. Show the group's first child while that visibility update is held by a publication throttle. The published collapse query still says the group is collapsed and the host still draws the rail, but `shownChildren` reads the new live child, sees an open group, and admits the stale rail as a navigation destination.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "one eligibility check mixes published collapse with live strategy items",
+   "confidence": "sure",
+   "recurs": "D93",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "Succession can miss the pane that becomes visible when its split dissolves",
+   "where": "src/focus/successor.ts:119 (chooseSuccessor)",
+   "severity": "medium",
+   "scenario": "A non-focusable autoUnsplit strip group has a 100 px outer slot, a focused Editor, and a second focusable pane saved at 0 px within the group. Another pane elsewhere is focusable. Close Editor. Succession filters the sibling using its old 0 px placement and focuses the other pane. The ensuing unsplit clears the survivor's inner placement and gives it the group's visible 100 px outer slot, where focus should have stayed.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/store/focus/succession.ts"
+   ],
+   "size": "design",
+   "cause": "departure projection models removal but omits the survivor promotion",
+   "confidence": "sure",
+   "recurs": "D82",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "Succession can focus a pane that has no rendered area on the cross axis",
+   "where": "src/focus/successor.ts:54 (isShownSuccessor)",
+   "severity": "medium",
+   "scenario": "In a horizontal strip with a measured height of 40 and vertical padding of 20, the placements have zero height even though their widths are positive. If the focused pane is hidden while its parent is squeezed to that height, the strip's projected visibility admits its sibling based on width alone. Succession takes the invisible sibling instead of continuing to a visible pane in another root. Navigation rejects the same sibling because its rect is too short.",
+   "fix": [
+    "src/layout/strip/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "projected strip visibility checks only the main-axis extent",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "Projected auto-prune picks the wrong tab in a stack that has a fallback",
+   "where": "src/focus/strategy-visibility.ts:149 (shownChildren)",
+   "severity": "medium",
+   "scenario": "A stack has tabs A, B, and Group in that order, with Group active and fallback set to prev. Group is an auto-pruning strip with one focused panel. Unregister that panel. Succession projects Group's removal using the old activeId, so the stack query falls back to A and the store focuses it. When Group is actually pruned the stack's fallback activates B, leaving focus in the now-withheld A tab.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "design",
+   "cause": "projected removal leaves the active tab config unchanged",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "Attaching a warped stack disables activation of dropped tabs",
+   "where": "src/focus/strategy-visibility.ts:71 (usesStackStrategy)",
+   "severity": "medium",
+   "scenario": "Register warp(stackStrategy, [swell()]) in a ContainerHost, configure the stack with show set to dropped, and move in a new tab. The wrapper still lays out a stack and passes through its config, but its name is warp(stack, swell). The attached-host check returns false and stageArrival skips activation, leaving the prior tab showing after the drop.",
+   "fix": [
+    "src/layout/warp.ts"
+   ],
+   "size": "design",
+   "cause": "stack behavior is inferred from the outer strategy's display name",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "Strip succession treats subpixel panes as focus targets",
+   "where": "src/focus/strategy-visibility.ts:153 (shownChildren)",
+   "severity": "medium",
+   "scenario": "In a measured strip, place a pane that is kept at 0.5px wide immediately after the focused pane, with a regular pane after it. A fractional pane can result from proportional sizing or a resize. Hide the focused pane. The strip's shownChildren includes any positive main extent, so succession can focus the half-pixel pane that keyboard navigation rejects. The regular pane should take focus.",
+   "fix": [
+    "src/layout/strip/strategy.ts"
+   ],
+   "size": "line",
+   "cause": "succession and navigation use different size thresholds",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "Rectangle-only navigation drops a published open grid cell before the layout changes",
+   "where": "src/focus/navigable.ts:48 (isOpenPane)",
+   "severity": "medium",
+   "scenario": "Use a measured two-column grid, a rectangle-only GeometrySource, and a lifecycle dwell. An empty focusable pane at (0, 0) shares its row with a visible pane at (1, 0) and its column with another at (0, 1), keeping both of its tracks open under collapse(). Hide the pane at (0, 1). During the dwell the empty pane is still rendered at its existing size, but the fallback shownChildren query reads the hidden sibling from truth and excludes the empty pane from navigation early.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "collapse fallback combines published geometry with live layout items",
+   "confidence": "sure",
+   "recurs": "D88",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "Projecting eligible children ignores an active drag, so the projection can be wrong for drag-opened or drag-affected children",
+   "where": "src/focus/strategy-visibility.ts:145 (shownChildren)",
+   "severity": "low",
+   "scenario": "An attached custom layout honors collapse({ to: 0, dragTo: 120 }) and places an empty pane whenever its collapse extent is positive. Its shownChildren query uses the same rule. During an accepted drag the host lays out that pane at 120 pixels, while the focus projection supplies an extent of zero and excludes the pane from successor selection.",
+   "fix": [
+    "src/container-host/wire.ts"
+   ],
+   "size": "function",
+   "cause": "focus host registration omits the active drag",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Focus succession can choose a pane smaller than the size floor that navigation uses, so focus lands on a pane keyboard navigation would not treat as a target",
+   "where": "src/focus/successor.ts:53 (isShownSuccessor)",
+   "severity": "low",
+   "scenario": "An attached strip has three focusable panes, with the middle pane assigned 0.5 layout pixels by a fractional measured or fixed extent. Close the first pane. The strip visibility query admits every positive main-axis extent, so the successor can be the middle pane, even though keyboard navigation excludes its rect under the one-pixel floor and the third pane is reachable.",
+   "fix": [
+    "src/layout/strip/strategy.ts"
+   ],
+   "size": "function",
+   "cause": "structural focus visibility uses a different minimum extent",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 470,
- "reviewAt": "7a362c907a917450c0a3429c195fb538ccb3824f",
+ "reviewAt": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
  "fixMoves": [
   {
    "run": 16,
@@ -2634,6 +3194,13 @@
    "after": 24,
    "from": "f9a2490e9708089feec384d9b3d8e748567c7648",
    "to": "12dcb871df6e72b6de94be8d0bcb30c0c67853e4",
+   "changed": true
+  },
+  {
+   "run": 206,
+   "after": 24,
+   "from": "7a362c907a917450c0a3429c195fb538ccb3824f",
+   "to": "5eb5ab24ce802a1f940fc93b449a507d970a3cb7",
    "changed": true
   }
  ],
@@ -2709,6 +3276,14 @@
    "from": "12dcb871df6e72b6de94be8d0bcb30c0c67853e4",
    "to": "7a362c907a917450c0a3429c195fb538ccb3824f",
    "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 24,
+   "from": "5eb5ab24ce802a1f940fc93b449a507d970a3cb7",
+   "to": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
+   "kept": 0.966
   }
  ]
 }

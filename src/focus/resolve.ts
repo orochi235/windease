@@ -4,7 +4,7 @@ import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import { canNavigateTo, isNavigationFocusable, navigableLeaves } from './navigable.js';
-import { focusNaturalSizes } from './strategy-visibility.js';
+import { focusHost } from './strategy-visibility.js';
 import type { GeometrySource, NavDirection, NavIntent } from './types.js';
 
 /** Input to {@link resolveNavigation} and to a {@link NavigationPolicy}. */
@@ -102,18 +102,22 @@ function builtinResolve({
     case 'right':
     case 'up':
     case 'down': {
+      if (!isNavigationFocusable(store, from)) return null;
       const parentId = store.getNode(from)?.membership?.parentId;
       const parent = parentId === undefined ? undefined : store.getNode(parentId);
+      const host = parentId === undefined ? undefined : focusHost(store, parentId);
       const strategy =
         parent?.container && parent.hints?.render !== 'flow'
-          ? strategies?.get(parent.container.strategyId)
+          ? (strategies?.get(parent.container.strategyId) ??
+            host?.registry.get(parent.container.strategyId))
           : undefined;
       if (strategy?.navigate && parentId !== undefined) {
         const { items } = projectContainerChildren(
           store,
           parentId,
-          focusNaturalSizes(store, parentId),
-          geometry.activeDrag?.() ?? undefined,
+          host?.natural(),
+          geometry.activeDrag ? (geometry.activeDrag() ?? undefined) : host?.drag(),
+          host?.includeChild,
         );
         let chosen: string | null | undefined;
         try {

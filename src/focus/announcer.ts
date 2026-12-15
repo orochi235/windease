@@ -101,26 +101,33 @@ export function bindAnnouncer(
             !isFocusInside(store, child)
           )
             continue;
-          const parent = store.getParentTruth(child);
-          if (!parent?.container) continue;
-          if (parent.id === origin.parent && parent.container.childOrder[origin.index] === child)
-            continue;
-          // Arrival handlers have now committed placement and active tab.
-          const projected = visibleOrder(store, parent);
-          const measured =
-            geometry &&
-            projected.some(
-              (id) =>
-                geometry.rectOf(id) !== null ||
-                geometry.isPlaced?.(id) !== undefined ||
-                geometry.isCollapsed?.(id) !== undefined,
-            );
-          const order = measured
-            ? projected.filter((id) => hasReachableRect(store, geometry, id))
-            : projected;
-          const position = order.includes(child) ? `, ${describePosition(order, child)}` : '';
-          const where = `${announcementName(store, parent.id)}${position}`;
           try {
+            const parent = store.getParentTruth(child);
+            if (!parent?.container || !isShownInAncestors(store, parent.id)) continue;
+            if (parent.id === origin.parent && parent.container.childOrder[origin.index] === child)
+              continue;
+            // Arrival handlers have now committed placement and active tab.
+            const projected = visibleOrder(store, parent);
+            const measured =
+              geometry &&
+              projected.some(
+                (id) =>
+                  geometry.rectOf(id) !== null ||
+                  geometry.isPlaced?.(id) !== undefined ||
+                  geometry.isCollapsed?.(id) !== undefined,
+              );
+            const order = measured
+              ? projected.filter(
+                  (id) =>
+                    (id === child &&
+                      geometry.rectOf(id) === null &&
+                      (geometry.isPlaced?.(id) !== false ||
+                        store.getParent(id)?.id !== parent.id)) ||
+                    hasReachableRect(store, geometry, id),
+                )
+              : projected;
+            const position = order.includes(child) ? `, ${describePosition(order, child)}` : '';
+            const where = `${announcementName(store, parent.id)}${position}`;
             say(`${announcementName(store, child)} moved to ${where}`);
           } catch (error) {
             // Deferred moves run outside the store emitter's listener guard.

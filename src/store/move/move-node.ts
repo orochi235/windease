@@ -14,6 +14,7 @@ import {
 import {
   ADMIT_MOVE,
   APPLY_DOCK_METADATA,
+  CHECK_MOVE_DESTINATION,
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
   STACK_ARRIVAL,
@@ -88,7 +89,10 @@ function moveOne(
   const events = c.store.events;
 
   const transit = node.membership.transit;
-  releaseForMove(c, [transit], () => assertMoveTarget(requireNode(c, newParentId), id));
+  releaseForMove(c, [transit], () => {
+    assertMoveTarget(requireNode(c, newParentId), id);
+    opts?.[CHECK_MOVE_DESTINATION]?.();
+  });
 
   const sourceOrder = c.nodes.get(fromParentId)?.container?.childOrder ?? fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);

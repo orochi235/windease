@@ -100,16 +100,19 @@ export function describePackContract(
   describe(`${strategy.name}Strategy packing contract`, () => {
     const container = { w: 400, h: 300 };
     const boxes = assortedBoxes(40);
+    // A candidate can mutate its inputs without changing another case's fixture.
+    const pack = (items: LayoutItem[], bin: Size, options?: Record<string, unknown>) =>
+      runPack(strategy, structuredClone(items), bin, options);
 
     for (const gap of [0, 8]) {
       it(`keeps every pair of placements at least gap ${gap} apart`, () => {
-        const { placements } = runPack(strategy, boxes, container, { gap });
+        const { placements } = pack(boxes, container, { gap });
         expect(placements.size).toBe(boxes.length);
         expect(crowded(placements, gap)).toEqual([]);
       });
 
       it(`places every box at its own ${scales ? 'aspect' : 'size'} inside the width, gap ${gap}`, () => {
-        const { placements } = runPack(strategy, boxes, container, { gap });
+        const { placements } = pack(boxes, container, { gap });
         for (const box of boxes) {
           const rect = placements.get(box.id)!;
           const own = box.hints!.preferredSize!;
@@ -124,7 +127,7 @@ export function describePackContract(
     if (scales)
       it('shrinks an item wider than the container to the width, with no width overflow', () => {
         const items = [sized('a', 100, 50), sized('wide', 500, 40), sized('b', 100, 50)];
-        const result = runPack(strategy, items, { w: 400, h: 1000 }, { gap: 8 });
+        const result = pack(items, { w: 400, h: 1000 }, { gap: 8 });
         expect([...result.placements.keys()].sort()).toEqual(items.map(({ id }) => id).sort());
         const wide = result.placements.get('wide')!;
         expect(wide.w).toBeCloseTo(400, 9);
@@ -137,7 +140,7 @@ export function describePackContract(
     else
       it('places an item wider than the container at the left edge and reports width overflow', () => {
         const items = [sized('a', 100, 50), sized('wide', 500, 40), sized('b', 100, 50)];
-        const result = runPack(strategy, items, { w: 400, h: 1000 }, { gap: 8 });
+        const result = pack(items, { w: 400, h: 1000 }, { gap: 8 });
         expect(result.placements.get('wide')).toMatchObject({ x: 0, w: 500 });
         expect(result.overflow).toEqual({ w: 100, h: 0 });
         expect(crowded(result.placements, 8)).toEqual([]);
@@ -150,7 +153,7 @@ export function describePackContract(
     it('keeps a row that fills the width exactly on one row despite float drift', () => {
       // Six sixths of 100 sum to 100.00000000000001.
       const items = Array.from({ length: 6 }, (_, i) => sized(`t${i}`, 100 / 6, 10));
-      const result = runPack(strategy, items, { w: 100, h: 10 });
+      const result = pack(items, { w: 100, h: 10 });
       expect([...result.placements.keys()]).toEqual(items.map((item) => item.id));
       expect(new Set([...result.placements.values()].map((r) => r.y))).toEqual(new Set([0]));
       expect(result.unplaced).toBeUndefined();
@@ -158,8 +161,8 @@ export function describePackContract(
     });
 
     it('returns the same layout on every call', () => {
-      const first = structuredClone(runPack(strategy, boxes, container, { gap: 6 }));
-      const second = runPack(strategy, boxes, container, { gap: 6 });
+      const first = structuredClone(pack(boxes, container, { gap: 6 }));
+      const second = pack(boxes, container, { gap: 6 });
       expectSameLayout(second, first);
     });
 
@@ -170,7 +173,7 @@ export function describePackContract(
         sized('flat', 40, 0),
         { id: 'negative', natural: { w: -1, h: 10 } },
       ];
-      const result = runPack(strategy, items, container);
+      const result = pack(items, container);
       expect([...result.placements.keys()]).toEqual(['ok']);
       expect(result.unplaced).toEqual(['bare', 'flat', 'negative']);
     });
@@ -181,40 +184,39 @@ export function describePackContract(
         natural: { w: 30, h: 20 },
         hints: { preferredSize: { w: 90, h: 90 } },
       };
-      const rect = runPack(strategy, [item], container).placements.get('m')!;
+      const rect = pack([item], container).placements.get('m')!;
       if (scales) expect(rect.w / rect.h).toBeCloseTo(1.5, 9);
       else expect(rect).toMatchObject({ w: 30, h: 20 });
     });
 
     it('packs past the container height, reporting overflow only when it does', () => {
-      const tall = runPack(strategy, boxes, { w: 400, h: 100_000 }, { gap: 4 });
+      const tall = pack(boxes, { w: 400, h: 100_000 }, { gap: 4 });
       expect(tall.overflow).toBeUndefined();
       const placements = structuredClone([...tall.placements]);
 
-      const short = runPack(strategy, boxes, { w: 400, h: 50 }, { gap: 4 });
+      const short = pack(boxes, { w: 400, h: 50 }, { gap: 4 });
       expect([...short.placements]).toEqual(placements);
       const bottom = Math.max(...[...short.placements.values()].map((r) => r.y + r.h));
       expect(short.overflow).toEqual({ w: 0, h: bottom - 50 });
     });
 
     it('emits every rect at z 0, with no affordances and no unplaced when all fit', () => {
-      const result = runPack(strategy, boxes, container);
+      const result = pack(boxes, container);
       expect([...result.placements.values()].every((r) => r.z === 0)).toBe(true);
       expect(result.affordances).toEqual([]);
       expect(result.unplaced).toBeUndefined();
     });
 
     it('places nothing for no items', () => {
-      expect(runPack(strategy, [], container)).toEqual({ placements: new Map(), affordances: [] });
+      expect(pack([], container)).toEqual({ placements: new Map(), affordances: [] });
     });
 
     it('lays out in the order given under sort none, the default', () => {
       const items = [sized('short', 60, 10), sized('tall', 60, 80), sized('mid', 60, 35)];
-      const result = runPack(strategy, items, container);
+      const result = pack(items, container);
       expect(result.placements.get('short')).toMatchObject({ x: 0, y: 0 });
       expectReadingOrder(result, ['short', 'tall', 'mid']);
-      if (rearranges)
-        expectSameLayout(runPack(strategy, items, container, { sort: 'none' }), result);
+      if (rearranges) expectSameLayout(pack(items, container, { sort: 'none' }), result);
     });
 
     const rearranging = rearranges ? describe : describe.skip;
@@ -225,7 +227,7 @@ export function describePackContract(
       const bounded = { gap: 6, overflowMode: 'unplaced' };
 
       it('keeps every placement inside the container and reports no overflow', () => {
-        const result = runPack(strategy, boxes, bin, bounded);
+        const result = pack(boxes, bin, bounded);
         expect(result.placements.size).toBeGreaterThan(0);
         if (!scales) expect(result.unplaced?.length ?? 0).toBeGreaterThan(0);
         for (const rect of result.placements.values()) {
@@ -239,27 +241,31 @@ export function describePackContract(
       });
 
       it('lists every id once, placed or unplaced, each in input order', () => {
-        const items = [{ id: 'bare' }, ...boxes];
-        const result = runPack(strategy, items, bin, bounded);
+        const items = [boxes[0]!, { id: 'bare' }, ...boxes.slice(1)];
+        const order = items.map((i) => i.id);
+        const result = pack(items, bin, bounded);
         const placed = [...result.placements.keys()];
         const unplaced = result.unplaced ?? [];
-        const order = items.map((i) => i.id);
         expect([...placed, ...unplaced].sort()).toEqual([...order].sort());
         expect(placed).toEqual(order.filter((id) => result.placements.has(id)));
         expect(unplaced).toEqual(order.filter((id) => !result.placements.has(id)));
+        if (!rearranges) {
+          const usable = order.filter((id) => id !== 'bare');
+          expect(placed).toEqual(usable.slice(0, placed.length));
+        }
       });
 
       it('lays out as the default does when everything fits', () => {
         const roomy = { w: 400, h: 100_000 };
-        const unbounded = structuredClone(runPack(strategy, boxes, roomy, { gap: 6 }));
-        expectSameLayout(runPack(strategy, boxes, roomy, bounded), unbounded);
+        const unbounded = structuredClone(pack(boxes, roomy, { gap: 6 }));
+        expectSameLayout(pack(boxes, roomy, bounded), unbounded);
       });
 
       (scales ? it.skip : it)(
         'sends an item taller or wider than the container to unplaced, even the first',
         () => {
           const items = [sized('tall', 50, 120), sized('wide', 120, 50), sized('ok', 50, 50)];
-          const result = runPack(strategy, items, { w: 100, h: 100 }, bounded);
+          const result = pack(items, { w: 100, h: 100 }, bounded);
           expect([...result.placements.keys()]).toEqual(['ok']);
           expect(result.placements.get('ok')).toMatchObject({ x: 0, y: 0 });
           expect(result.unplaced).toEqual(['tall', 'wide']);
@@ -270,23 +276,20 @@ export function describePackContract(
         'still places a later item that fits where an earlier one did not',
         () => {
           const items = [sized('a', 100, 60), sized('b', 100, 60), sized('c', 100, 30)];
-          const result = runPack(strategy, items, { w: 100, h: 100 }, { overflowMode: 'unplaced' });
+          const result = pack(items, { w: 100, h: 100 }, { overflowMode: 'unplaced' });
           expect(result.placements.get('c')).toMatchObject({ x: 0, y: 60 });
           expect(result.unplaced).toEqual(['b']);
         },
       );
 
       it("lays out under 'scroll' as the default does", () => {
-        const defaultLayout = structuredClone(runPack(strategy, boxes, bin, { gap: 6 }));
-        expectSameLayout(
-          runPack(strategy, boxes, bin, { gap: 6, overflowMode: 'scroll' }),
-          defaultLayout,
-        );
+        const defaultLayout = structuredClone(pack(boxes, bin, { gap: 6 }));
+        expectSameLayout(pack(boxes, bin, { gap: 6, overflowMode: 'scroll' }), defaultLayout);
       });
     });
 
     rearranging('rotate', () => {
-      const rotated = () => runPack(strategy, boxes, container, { gap: 8, rotate: true });
+      const rotated = () => pack(boxes, container, { gap: 8, rotate: true });
 
       it('preserves each box’s shape upright or turned, and says which in channels', () => {
         const result = rotated();
@@ -318,7 +321,7 @@ export function describePackContract(
         const squares = Array.from({ length: 12 }, (_, i) =>
           sized(`q${i}`, 40 + i * 5, 40 + i * 5),
         );
-        const packed = runPack(strategy, squares, container, { gap: 8, rotate: true });
+        const packed = pack(squares, container, { gap: 8, rotate: true });
         expect(packed.placements.size).toBe(squares.length);
         for (const square of squares) {
           expect(packed.placements.has(square.id)).toBe(true);
@@ -328,7 +331,7 @@ export function describePackContract(
 
       it('fits an item wider than the container by turning or scaling it', () => {
         const items = [sized('a', 100, 50), sized('long', 500, 40)];
-        const packed = runPack(strategy, items, { w: 400, h: 1000 }, { rotate: true });
+        const packed = pack(items, { w: 400, h: 1000 }, { rotate: true });
         const rect = packed.placements.get('long')!;
         const rotation = packed.channels?.get('long')?.rotation;
         expect(within(rect.x + rect.w, 400)).toBe(true);
@@ -344,8 +347,7 @@ export function describePackContract(
         'fits an item taller than a bounded container by turning or scaling it',
         () => {
           const items = [sized('post', 20, 150)];
-          const packed = runPack(
-            strategy,
+          const packed = pack(
             items,
             { w: 200, h: 100 },
             {
@@ -367,9 +369,9 @@ export function describePackContract(
       );
 
       it('emits no channels without rotate', () => {
-        expect(runPack(strategy, boxes, container, { gap: 8 }).channels).toBeUndefined();
-        expect(runPack(strategy, boxes, container, { gap: 8, rotate: false })).toEqual(
-          runPack(strategy, boxes, container, { gap: 8 }),
+        expect(pack(boxes, container, { gap: 8 }).channels).toBeUndefined();
+        expect(pack(boxes, container, { gap: 8, rotate: false })).toEqual(
+          pack(boxes, container, { gap: 8 }),
         );
       });
 
@@ -382,18 +384,20 @@ export function describePackContract(
     for (const [sort, key] of SORT_CASES) {
       rearranging(`sort '${sort}'`, () => {
         const items = [{ id: 'bare' }, ...boxes];
-        const sorted = () => runPack(strategy, items, container, { gap: 8, sort });
+        const sorted = () => pack(items, container, { gap: 8, sort });
 
         it('never changes the set of placed ids, and keys the result in input order', () => {
-          const inputOrder = items.map(({ id }) => id);
-          const result = sorted();
-          expect(items.map(({ id }) => id)).toEqual(inputOrder);
+          const fixture = structuredClone(items);
+          const inputOrder = fixture.map(({ id }) => id);
+          const result = runPack(strategy, fixture, container, { gap: 8, sort });
+          expect(fixture.map(({ id }) => id)).toEqual(inputOrder);
           expect([...result.placements.keys()]).toEqual(boxes.map((b) => b.id));
           expect(result.unplaced).toEqual(['bare']);
         });
 
         it('keeps every box at its own size and every pair gap apart', () => {
-          const result = sorted();
+          const result = pack(boxes, container, { gap: 8, sort });
+          expect([...result.placements.keys()]).toEqual(boxes.map(({ id }) => id));
           for (const box of boxes) {
             const rect = result.placements.get(box.id)!;
             expectOwnShape(rect, box.hints!.preferredSize!, scales);
@@ -415,7 +419,7 @@ export function describePackContract(
             sized('fourth', 10, 5),
             sized('second', 30, 15),
           ];
-          expectReadingOrder(runPack(strategy, row, container, { gap: 8, sort }), [
+          expectReadingOrder(pack(row, container, { gap: 8, sort }), [
             'first',
             'second',
             'third',
@@ -426,7 +430,7 @@ export function describePackContract(
         it('keeps input order among equal keys', () => {
           const ids = ['third', 'first', 'fourth', 'second'];
           const same = ids.map((id) => sized(id, 60, 60));
-          expectReadingOrder(runPack(strategy, same, container, { gap: 8, sort }), ids);
+          expectReadingOrder(pack(same, container, { gap: 8, sort }), ids);
         });
 
         it('returns the same layout on every call', () => {
@@ -441,20 +445,19 @@ export function describePackContract(
       const level = [sized('narrow', 40, 50), sized('wide', 120, 50), sized('mid', 80, 50)];
 
       it('breaks ties on the first order by the next', () => {
-        const first = runPack(strategy, level, container, { gap: 8, sort: ['height', 'width'] });
+        const first = pack(level, container, { gap: 8, sort: ['height', 'width'] });
         expectReadingOrder(first, ['wide', 'mid', 'narrow']);
-        const alone = runPack(strategy, level, container, { gap: 8, sort: 'height' });
+        const alone = pack(level, container, { gap: 8, sort: 'height' });
         expectReadingOrder(alone, ['narrow', 'wide', 'mid']);
       });
 
       it('reads a one-order list, and skips unknown orders, as the order alone', () => {
-        const height = runPack(strategy, boxes, container, { gap: 8, sort: 'height' });
+        const height = structuredClone(pack(boxes, container, { gap: 8, sort: 'height' }));
         for (const sort of [['height'], ['bogus', 'height'], ['height', 'none']]) {
-          expect(runPack(strategy, boxes, container, { gap: 8, sort })).toEqual(height);
+          expectSameLayout(pack(boxes, container, { gap: 8, sort }), height);
         }
-        expect(runPack(strategy, boxes, container, { gap: 8, sort: [] })).toEqual(
-          runPack(strategy, boxes, container, { gap: 8 }),
-        );
+        const defaultOrder = structuredClone(pack(boxes, container, { gap: 8 }));
+        expectSameLayout(pack(boxes, container, { gap: 8, sort: [] }), defaultOrder);
       });
     });
   });
