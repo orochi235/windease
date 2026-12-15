@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
@@ -77,6 +77,24 @@ describe('recordEvents', () => {
     store.registerNode(panel('a', 'z'));
 
     expect(rec.of('node.registered')).toHaveLength(1);
+  });
+
+  it('keeps one forwarding method when emit spies are restored after stop', () => {
+    const store = new Store();
+    const first = recordEvents(store, 'node.registered');
+    const emit = store.events.emit;
+    const spy = vi.spyOn(store.events, 'emit');
+    store.registerNode(zone('z'));
+    first.stop();
+    spy.mockRestore();
+    expect(store.events.emit).toBe(emit);
+
+    const next = recordEvents(store, 'node.registered');
+    expect(store.events.emit).toBe(emit);
+    store.registerNode(panel('a', 'z'));
+    expect(first.of('node.registered').map(({ id }) => id)).toEqual(['z']);
+    expect(next.of('node.registered').map(({ id }) => id)).toEqual(['a']);
+    next.stop();
   });
 
   it('starts each event with an empty list so absence is assertable', () => {
