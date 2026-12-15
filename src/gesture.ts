@@ -40,11 +40,11 @@ export interface GestureOptions<T> {
 /** A gesture as a host draws it.
  *  @group Drag and drop */
 export interface GestureState<T> {
-  active: boolean;
+  readonly active: boolean;
   /** What a release would act on now, or null. */
-  armed: T | null;
+  readonly armed: T | null;
   /** `describe(armed)`, or empty while nothing is armed. */
-  message: string;
+  readonly message: string;
 }
 
 const IDLE: GestureState<never> = Object.freeze({ active: false, armed: null, message: '' });
@@ -110,6 +110,7 @@ export class Gesture<T> {
   /** Arm `target`, or disarm with null. Answers whether it is armed now. */
   offer(target: T | null): boolean {
     const initial = this.current;
+    const generation = this.generation;
     if (!initial.active) return false;
     const { permits, same = Object.is } = this.options;
     const next = target !== null && (permits?.(target) ?? true) ? target : null;
@@ -121,14 +122,17 @@ export class Gesture<T> {
     if (changed) this.trace(next, was);
     if (this.current !== initial) return false;
     const messageChanged = message !== initial.message;
-    if (changed || !Object.is(next, was) || messageChanged) {
-      const offered = { active: true, armed: next, message };
-      this.set(offered);
-      if (this.current !== offered) return false;
-    }
-    const offered = this.current;
-    this.reportArm(offered);
-    return this.current === offered && next !== null;
+    const offered =
+      changed || !Object.is(next, was) || messageChanged
+        ? { active: true, armed: next, message }
+        : initial;
+    if (offered !== initial) this.set(offered);
+    if (this.current === offered) this.reportArm(offered);
+
+    const settled = this.current;
+    if (next === null || settled.armed === null || !this.isCurrent(generation)) return false;
+    const accepted = Object.is(settled.armed, next) || same(settled.armed, next);
+    return accepted && this.current === settled && this.isCurrent(generation);
   }
 
   private reportArm(offered: GestureState<T>): void {
@@ -245,7 +249,7 @@ export class Gesture<T> {
   }
 
   private set(next: GestureState<T>): void {
-    this.current = next;
+    this.current = Object.freeze(next);
     this.notify(next);
   }
 
@@ -255,6 +259,7 @@ export class Gesture<T> {
       trace('dnd', `${this.options.name}: gesture subscriber threw`, error);
     for (const fn of [...this.listeners]) {
       if (this.current !== next || this.generation !== generation) break;
+      if (!this.listeners.has(fn)) continue;
       try {
         catchRejection(fn(next), report);
       } catch (error) {
