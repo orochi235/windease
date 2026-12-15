@@ -149,6 +149,39 @@
    "at": "2026-12-14T23:41:27.469Z",
    "matcher": "claude-opus-5-5",
    "findings": 7
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.4688988,
+   "minutes": 2.524283333333333,
+   "at": "2026-12-15T03:57:20.284Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.4426006,
+   "minutes": 2.4941666666666666,
+   "at": "2026-12-15T03:59:50.725Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.4567202,
+   "minutes": 2.5979166666666664,
+   "at": "2026-12-15T04:02:27.750Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -220,7 +253,8 @@
     8,
     9,
     11,
-    12
+    12,
+    16
    ],
    "sources": {
     "codex": [
@@ -231,7 +265,8 @@
      8,
      9,
      11,
-     12
+     12,
+     16
     ]
    },
    "fix": [
@@ -1591,13 +1626,18 @@
    "confidence": "sure",
    "firstOccasion": 13,
    "sightings": [
-    13
+    13,
+    14
    ],
    "sources": {
     "codex": [
-     13
+     13,
+     14
     ]
-   }
+   },
+   "fix": [
+    "src/split-fit.ts"
+   ]
   },
   {
    "id": "D61",
@@ -1617,12 +1657,286 @@
      13
     ]
    }
+  },
+  {
+   "id": "D62",
+   "claim": "Strict strip split rejects panes that would fit in overlap mode",
+   "where": "src/split-fit.ts:70 (rowShortfall)",
+   "severity": "medium",
+   "scenario": "Wrap a pane in a 110px-wide x strip with `overflowMode: 'overlap'`, zero gap, and 60px strict width floors for both panes. The floor sum rejects the split at 120px before layout can place two 60px panes with 10px of overlap inside the 110px slot.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "additive floor precheck ignores overlap layout",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Wrapping a hint-sized pane builds a group narrower than the strict floor it accepted",
+   "where": "src/split.ts:738 (applyWrap)",
+   "severity": "medium",
+   "scenario": "In a 500px-wide filled x strip with no gap, give one pane a 400px preferred width and leave its sibling unsized. Strictly split that pane along y with its reported 400px width and a 300px width floor. The inner check passes, but the hintless wrapper and sibling each get 250px in the outer strip. The two resulting panes draw 250px wide.",
+   "size": "design",
+   "cause": "wrapper loses the sizing inputs that produced the checked slot",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "Strict two-direction split ignores strip step rounding and rejects layouts that fit",
+   "where": "src/split-fit.ts:99 (columnsShortfall)",
+   "severity": "medium",
+   "scenario": "Wrap a pane in a 110px-wide 2×2 split with `step: 20`, zero spacing, and an existing 60px width floor on the first pane. The outer strip rounds its first column from 55px to 60px and gives the second column the 50px remainder. Both columns fit their panes, but the nominal check demands two 60px columns.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "widest column floor is copied to every column before placement",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "Strict strip shortfall counts gaps beside panes collapsed to zero",
+   "where": "src/split-fit.ts:72 (rowShortfall)",
+   "severity": "medium",
+   "scenario": "Split an x-strip root with one visible empty group held at 0px by the collapse policy, an 8px gap, and a 100px-wide slot. Request one new pane with a 100px width floor. The check demands 108px, although strip layout leaves no gap for the closed group and gives the open pane the full 100px.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "nominal gap count includes closed zero-extent panes",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Strict admission reads stale collapse state when publication is throttled",
+   "where": "src/split.ts:398 (proposedPane)",
+   "severity": "medium",
+   "scenario": "Configure a hide dwell and a zero-extent collapse policy. In a filled 100px strip root with `overflowMode: 'scroll'`, let a group occupy an 80px stored width while its only child is visible. Hide that child and immediately split the root with a new pane that needs 60px. The group is empty in truth, but strict admission reads the child's still-visible published state through `childToLayoutItem`, simulates a 140px scroll extent, and rejects a split that fits once the dwell ends.",
+   "size": "function",
+   "cause": "truth-based split preflight uses published collapse projection",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "Strict strip split rejects a pane whose fixed size has been overridden, because the check budgets the un-overridden size",
+   "where": "src/split.ts:604 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "An existing empty child has placement.size.w of 0 and a minimum width of 40px. Its store uses collapse({ to: 50 }), so strip already renders it at 50px. Reconfigure the root into an x strip with one new pane in a 200×100 slot. Strict validation reports that the child has only 0px available even though its 50px collapse extent still takes precedence after the split. The same raw-placement check also affects flattening and two-axis root splits.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "fixed-size precheck ignores collapse precedence",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "Strict grid split assumes equal tracks, but collapsed panes make the tracks unequal, so fit is judged on the wrong track sizes",
+   "where": "src/split.ts:533 (assertSplitFits)",
+   "severity": "medium",
+   "scenario": "A root has one visible empty container with no minimum, and the store uses collapse({ to: 24 }). Reconfigure the root into a two-column grid with one new pane, zero spacing, a 150×100 slot and an 80px strict width minimum for the new pane. The nominal grid check requires 160px. Grid layout holds the first column at 24px and gives the new pane the remaining 126px.",
+   "fix": [
+    "src/split.ts",
+    "src/split-fit.ts"
+   ],
+   "size": "function",
+   "cause": "uniform-track precheck ignores collapse-held tracks",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "Strict grid rejects a spanning pane that would fit once justification hands out the spare space",
+   "where": "src/split-fit.ts:139 (gridShortfall)",
+   "severity": "medium",
+   "scenario": "A root grid has a visible two-column-spanning child with a 100px minimum width. Strictly add a second child with cols: 2, cell: { w: 40, h: 40 }, justify: 'between' and a 140×100 slot. The nominal check compares a 50px per-track requirement with the 40px cell. Actual grid geometry inserts 60px between the two tracks, giving the spanning pane 140px and fitting the second pane below it.",
+   "fix": [
+    "src/split.ts",
+    "src/split-fit.ts"
+   ],
+   "size": "function",
+   "cause": "fixed-cell check omits justified space inside spans",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "Strict splitInto does not account for a target that collapses when its child moves out",
+   "where": "src/split.ts:636 (assertSplitIntoFits)",
+   "severity": "medium",
+   "scenario": "Under collapse({ to: 24 }), split a container's only visible child alongside that container using splitInto, a 240×100 slot, and an 80px minimum width. The target has a visible child during validation, so the proposed panes fit. The move empties the target, which then renders at 24px inside the new horizontal split, below the 80px floor.",
+   "fix": [
+    "src/split.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "collapse policy sees the source before departure",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "Wrapping a selected pane overwrites a selection that a departure listener made during the wrap",
+   "where": "src/split.ts:803 (selectReplacement)",
+   "severity": "medium",
+   "scenario": "Split the active, zoomed tab of a stack. In a node.moved listener for that tab, select a sibling and clear zoom with setActiveChild and updateContainerConfig. Once the move returns, split writes the wrapper ID to both selectors, undoing the listener's choice. The same listener sequence is covered for splitInto, which preserves the new selection.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "unconditional selection replay after synchronous move listeners",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "Strict wrap counts a hidden or mounted target as a visible pane when checking fit",
+   "where": "src/split.ts:462 (assertSplitFits)",
+   "severity": "low",
+   "scenario": "An app hides a pane with minSize.w of 160px, then uses split to wrap it and create a visible neighbor in a 120×100 slot with an 80px minimum for the new pane. The check demands 240px even though wrapping preserves the old pane's hidden lifecycle and the neighbor alone fits.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "proposed wrap includes a child excluded by layout",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Strict split admission drops content-sized panes' natural measurements from the trial layout, so fit is judged on the wrong geometry",
+   "where": "src/split.ts:398 (proposedPane)",
+   "severity": "medium",
+   "scenario": "Wrap a pane using hints.sizing.w: 'content' whose measured width is 160px. Split into a 200px-wide strip using overflowMode: 'unplaced' and a strict minimum width of 60px. Preflight models the original at its unmeasured 60px floor and admits both panes. Once measured, the original takes 160px and the new pane is withheld because the 60px it needs would put the row at 220px.",
+   "fix": [
+    "src/split-types.ts",
+    "src/store/options.ts"
+   ],
+   "size": "design",
+   "cause": "strict input carries slot size without pane measurements",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 1531,
- "reviewAt": "37a90b783ed987614da46a57232b02fee05c8674",
+ "reviewAt": "9a788eedaf92073994b336efa7374e795af0a06a",
  "fixMoves": [
   {
    "run": 13,
@@ -1657,6 +1971,13 @@
    "after": 13,
    "from": "985a6b3b7a7e5050f566bd1e086ec6716cc228ce",
    "to": "37a90b783ed987614da46a57232b02fee05c8674",
+   "changed": true
+  },
+  {
+   "run": 159,
+   "after": 13,
+   "from": "37a90b783ed987614da46a57232b02fee05c8674",
+   "to": "9a788eedaf92073994b336efa7374e795af0a06a",
    "changed": true
   }
  ],

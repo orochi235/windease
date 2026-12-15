@@ -61,6 +61,39 @@
    "at": "2026-12-14T23:05:04.742Z",
    "matcher": "claude-opus-5-5",
    "findings": 11
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.338065,
+   "minutes": 1.9602166666666667,
+   "at": "2026-12-15T03:49:44.562Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 10
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.4040834,
+   "minutes": 2.2671666666666663,
+   "at": "2026-12-15T03:52:01.186Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.31966320000000004,
+   "minutes": 1.60935,
+   "at": "2026-12-15T03:53:38.415Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
   }
  ],
  "defects": [
@@ -99,20 +132,22 @@
    "fix": [
     "src/store.ts"
    ],
-   "size": "function",
+   "size": "design",
    "cause": "placement cleanup is validated after the move",
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
     1,
     2,
-    3
+    3,
+    7
    ],
    "sources": {
     "codex": [
      1,
      2,
-     3
+     3,
+     7
     ]
    }
   },
@@ -131,7 +166,9 @@
     2,
     3,
     4,
-    5
+    5,
+    6,
+    8
    ],
    "sources": {
     "codex": [
@@ -139,7 +176,9 @@
      2,
      3,
      4,
-     5
+     5,
+     6,
+     8
     ]
    },
    "fix": [
@@ -212,7 +251,9 @@
     2,
     3,
     4,
-    5
+    5,
+    6,
+    7
    ],
    "sources": {
     "codex": [
@@ -220,7 +261,9 @@
      2,
      3,
      4,
-     5
+     5,
+     6,
+     7
     ]
    },
    "fix": [
@@ -242,11 +285,15 @@
    "confidence": "sure",
    "firstOccasion": 1,
    "sightings": [
-    1
+    1,
+    6,
+    7
    ],
    "sources": {
     "codex": [
-     1
+     1,
+     6,
+     7
     ]
    }
   },
@@ -380,12 +427,14 @@
    "firstOccasion": 1,
    "sightings": [
     1,
-    3
+    3,
+    6
    ],
    "sources": {
     "codex": [
      1,
-     3
+     3,
+     6
     ]
    }
   },
@@ -512,11 +561,13 @@
    "confidence": "sure",
    "firstOccasion": 2,
    "sightings": [
-    2
+    2,
+    8
    ],
    "sources": {
     "codex": [
-     2
+     2,
+     8
     ]
    }
   },
@@ -651,12 +702,18 @@
    "firstOccasion": 4,
    "sightings": [
     4,
-    5
+    5,
+    6,
+    7,
+    8
    ],
    "sources": {
     "codex": [
      4,
-     5
+     5,
+     6,
+     7,
+     8
     ]
    }
   },
@@ -808,18 +865,295 @@
      5
     ]
    }
+  },
+  {
+   "id": "D33",
+   "claim": "Placement a custom float hook writes for the arriving cell is erased by the move that follows it",
+   "where": "src/tear.ts:166 (floatNode)",
+   "severity": "medium",
+   "scenario": "A custom floating strategy uses placement.cell to remember the snapped cell for a free-positioned child and returns that key from place. The projected placement contains the new cell, but a cross-parent float patches it before moveNode clears cell as old-parent metadata. The destination receives the child without the cell its hook wrote.",
+   "size": "function",
+   "cause": "arrival patch applied to source membership",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    8
+   ],
+   "sources": {
+    "codex": [
+     6,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "During capture, ordinary console messages that start with a trace-like prefix are swallowed instead of passed through",
+   "where": "src/test-utils/capture-trace.ts:37 (captureLog)",
+   "severity": "low",
+   "scenario": "With captureTrace('store') active, application code logs a single string such as console.log('[windease:store] diagnostics ready'). The helper swallows the normal log and records a trace line ending in undefined. Ordinary logs should be forwarded and excluded from the trace assertions.",
+   "size": "line",
+   "cause": "prefix-only identification of trace calls",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "The default-order assertion passes when a packer swaps items after the first ones",
+   "where": "src/test-utils/pack-contract.ts:186 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer leaves the first item at the origin but swaps tall and mid when sort is omitted or set to none. The first assertion checks only short, and the second compares the same incorrect arrangement in both modes. The test claiming input-order layout should check the other two items' coordinates.",
+   "size": "function",
+   "cause": "order assertion observes only the first item",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "The rearrangement cases of the packing contract treat a resizing packer as fixed-size",
+   "where": "src/test-utils/pack-contract.ts:259 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer that preserves aspect while resizing and supports sorting and rotation registers with { scales: true, rearranges: true }. The base checks use aspect, but the rotation and sorting checks still demand the original dimensions, and the rotation case for an overwide item demands turning even when it can shrink to fit. The documented scales option should apply consistently to those checks.",
+   "size": "design",
+   "cause": "rearrangement clauses assume fixed-size packing",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "When a float is refused for structural reentrancy, it has already written placement and container state",
+   "where": "src/tear.ts:164 (floatNode)",
+   "severity": "medium",
+   "scenario": "A synchronous node.moved listener calls floatNode for another tab as part of an application response to the move. The store correctly refuses the nested move with structural-reentrancy, but floatNode has already written the tab's preferred size and floating placement and may have added its position to the destination state. The rejected operation should leave the second tab and destination state untouched.",
+   "fix": [
+    "src/store/store.ts"
+   ],
+   "size": "design",
+   "cause": "structural preflight happens after metadata writes",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "A caller placement field named sizeRecord can abort a float or dock",
+   "where": "src/tear.ts:212 (floatPlacementFor)",
+   "severity": "medium",
+   "scenario": "A panel has preferredSize and stores its own JSON-safe sizeRecord such as { unit: 'px' } in its free-form placement. Floating it reads that field as a tear record and sameSize dereferences its missing wrote field. Docking from a float-capable strategy can do the same or erase the caller's placement field. A caller-owned value should be preserved or rejected at the placement boundary if the library reserves that key.",
+   "size": "design",
+   "cause": "unchecked use of a key in the public placement bag",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "A move lock added at transaction begin rejects the float after float metadata was written, leaving an unfloated tab with float metadata",
+   "where": "src/tear.ts:164 (floatNode)",
+   "severity": "medium",
+   "scenario": "A synchronous transaction.begin observer sets lock.move on the tab, a pattern exercised for structural operations in src/store.structural-observers.test.ts. The float preflight has already passed. The callback writes the tab's hints and placement and the destination's state before moveNode rechecks the lock and throws. The tab stays in its stack with float metadata, and the destination may retain a position for a child it never received.",
+   "size": "design",
+   "cause": "fallible move checks run after metadata writes",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "An explicit tear size silently discards the size placement a custom float hook wrote",
+   "where": "src/tear.ts:228 (floatPlacementFor)",
+   "severity": "low",
+   "scenario": "A custom float strategy declares size among its keys and returns placement.size from place, as in src/tear.test.ts. A tab with a configured tearSize supplies FloatInput.size, and the final patch overwrites the hook's size with undefined. A strategy that positions and sizes from its own placement then loses the very value its hook supplied. The hook and input types allow this combination without specifying who owns size.",
+   "fix": [
+    "src/layout-types.ts"
+   ],
+   "size": "design",
+   "cause": "generic tear sizing overwrites a strategy-owned key",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "Fixed-size packing checks reject fractional edge drift that packing permits",
+   "where": "src/test-utils/pack-contract.ts:28 (apart)",
+   "severity": "low",
+   "scenario": "The contract already exercises a row of six tiles sized 100/6 pixels. As its own comment notes, adding their widths produces 100.00000000000001, which the packer's tolerance accepts as a fit. A correct layout with the same kind of fractional edge in the width or separation fixtures would fail the strict width or gap checks. The helper should use the packing tolerance consistently.",
+   "size": "function",
+   "cause": "exact comparisons for geometry with a pixel tolerance",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Repeated-layout assertions miss changes in placement iteration order",
+   "where": "src/test-utils/pack-contract.ts:133 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer returns the same ID-to-rect pairs on both runs but rebuilds the placement map in a different insertion order on the second run. Vitest's Map equality compares entries by key, so all three repeated-layout checks pass even though callers enumerating placements see a different order and the packing contract requires input order.",
+   "size": "function",
+   "cause": "unordered Map equality for an order-sensitive result",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Stable-sort assertion uses the unchecked default layout as its oracle",
+   "where": "src/test-utils/pack-contract.ts:352 (describePackContract)",
+   "severity": "low",
+   "scenario": "A packer reverses the equal-size squares after leaving the first item in place in both default mode and each explicit sort. The equal-key case passes because both layouts are wrong the same way, and the separate default-order case checks only the first item. Expected positions for several tied IDs should be based on input order.",
+   "size": "function",
+   "cause": "differential comparison without an independent order check",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7
+   ],
+   "sources": {
+    "codex": [
+     7
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "An ordered packer cannot opt into the bounded-placement contract independently",
+   "where": "src/test-utils/pack-contract.ts:190 (describePackContract)",
+   "severity": "low",
+   "scenario": "justifiedStrategy supports overflowMode unplaced and keeps stream order. Its existing call supplies rearranges false, which skips even the bounded clauses that apply to ordered packers, such as staying inside the bin and preserving the placed/unplaced partition. Setting rearranges true runs unrelated rotation, sorting and skip-ahead requirements that justified intentionally does not meet.",
+   "fix": [
+    "src/layout/justified.test.ts"
+   ],
+   "size": "design",
+   "cause": "independent packing capabilities share one test switch",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "The sort-order assertion in the packing contract only checks the first item, so a packer that sorts the rest wrongly still passes",
+   "where": "src/test-utils/pack-contract.ts:345 (describePackContract)",
+   "severity": "low",
+   "scenario": "A shelf sorter puts the maximum-height item first and then packs everything else in its original order. The height contract still passes because it checks the first origin, pair spacing, sizes, result key order and determinism. A caller using height sort gets rows packed in the wrong order after the first item.",
+   "size": "function",
+   "cause": "only the first spatial position is checked against the requested sort",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "core",
  "lines": 691,
- "reviewAt": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+ "reviewAt": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
  "fixMoves": [
   {
    "run": 20,
    "after": 3,
    "from": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
    "to": "a074697fadf1001bf1214961d7bdbaa6e64da743",
+   "changed": true
+  },
+  {
+   "run": 146,
+   "after": 5,
+   "from": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+   "to": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
    "changed": true
   }
  ],
@@ -840,6 +1174,15 @@
    "after": 5,
    "from": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
    "to": "0f39d57bdb5c4ad8bc98a87fef0a7a713084d76c",
+   "changed": false
+  },
+  {
+   "id": "D25",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 8,
+   "from": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
+   "to": "012cac60e9bac96d4b2c25e4e31357a7744540ec",
    "changed": false
   }
  ]

@@ -4,7 +4,7 @@ Repeated blind reviews of the area `core.split-snapshot` (4 files, 1531 lines) a
 `47810625ac`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
+finds something new falls under 20%, the next defect would cost over $0.32, or 40 occasions have run.
 Not stopped yet. The next defect should cost about $0.17. `skulkr scour report core.split-snapshot` rewrites this file from the ledger.
 
 ## Yield by occasion
@@ -28,6 +28,9 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  11 | codex  |       12 |   2 |       54 |  19 |  13 |       66.6 |   12.6 |    12.4% | $0.45 |    $0.10 |     2.7 |
 |  12 | codex  |        6 |   3 |       57 |  22 |  12 |       75.5 |   18.5 |    14.2% | $0.46 |    $0.10 |     3.0 |
 |  13 | codex  |        7 |   4 |       61 |  24 |  14 |       80.0 |   19.0 |    14.8% | $0.42 |    $0.10 |     2.2 |
+|  14 | codex  |        7 |   5 |       66 |  28 |  15 |       90.3 |   24.3 |    16.8% | $0.47 |    $0.10 |     2.5 |
+|  15 | codex  |        7 |   6 |       72 |  33 |  16 |      103.8 |   31.8 |    19.2% | $0.44 |    $0.10 |     2.5 |
+|  16 | codex  |        7 |   1 |       73 |  29 |  21 |       91.8 |   18.8 |    15.7% | $0.46 |    $0.10 |     2.6 |
 
 ## Estimates
 
@@ -36,7 +39,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        13 |       61 |       13.0 |   19.0 |    14.8% |       – |
+| codex       | Chao2     |         3 |       14 |       17.6 |    3.6 |    22.9% |       – |
+| all sources | Chao2     |        16 |       73 |       16.0 |   18.8 |    15.7% |       – |
 
 ## Defects
 
@@ -46,7 +50,7 @@ Each source's column counts the occasions that found the defect.
 |-----|----------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------|------:|------:|----------|
 | D1  | Indexed graft leaves a locked subtree attached after throwing                                                                          | src/snapshot.ts:244 (graft)                                    |     1 |     3 | medium   |
 | D2  | Wrapping a grid pane clears the cell that the replacement group should inherit                                                         | src/split.ts:429 (applyWrap)                                   |     1 |     3 | medium   |
-| D3  | Unsplit can pin a surviving pane in a different slot from its group                                                                    | src/split.ts:549 (unsplitNode)                                 |     1 |     8 | medium   |
+| D3  | Unsplit can pin a surviving pane in a different slot from its group                                                                    | src/split.ts:549 (unsplitNode)                                 |     1 |     9 | medium   |
 | D4  | Strict grid split checks a different column count from the grid it creates                                                             | src/split.ts:299 (assertSplitFits)                             |     1 |     3 | medium   |
 | D5  | Strict root split ignores the retained spacing and existing panes                                                                      | src/split.ts:285 (assertSplitFits)                             |     1 |     4 | medium   |
 | D6  | Strict split checks the requested axis even when config overrides it                                                                   | src/split.ts:314 (assertSplitFits)                             |     1 |     3 | medium   |
@@ -103,5 +107,17 @@ Each source's column counts the occasions that found the defect.
 | D57 | Strict flatten admits a new pane whose height in the parent row falls below its floor                                                  | src/split.ts:567 (assertSplitFits)                             |    12 |     1 | medium   |
 | D58 | Strict scroll-strip split admits panes whose placement extends beyond the available slot                                               | src/split.ts:417 (stripPlacementShortfall)                     |    13 |     1 | medium   |
 | D59 | Strict nested-column reconfiguration ignores the retained panes' actual geometry when checking fit                                     | src/split.ts:493 (assertSplitFits)                             |    13 |     1 | medium   |
-| D60 | Strict split trial layout omits collapsed panes' extents, so fit is judged on the wrong geometry                                       | src/split.ts:395 (proposedPane)                                |    13 |     1 | medium   |
+| D60 | Strict split trial layout omits collapsed panes' extents, so fit is judged on the wrong geometry                                       | src/split.ts:395 (proposedPane)                                |    13 |     2 | medium   |
 | D61 | A transaction-begin listener can change state after split validation, leaving a partially applied split                                | src/split.ts:634 (splitNode)                                   |    13 |     1 | medium   |
+| D62 | Strict strip split rejects panes that would fit in overlap mode                                                                        | src/split-fit.ts:70 (rowShortfall)                             |    14 |     2 | medium   |
+| D63 | Wrapping a hint-sized pane builds a group narrower than the strict floor it accepted                                                   | src/split.ts:738 (applyWrap)                                   |    14 |     2 | medium   |
+| D64 | Strict two-direction split ignores strip step rounding and rejects layouts that fit                                                    | src/split-fit.ts:99 (columnsShortfall)                         |    14 |     1 | medium   |
+| D65 | Strict strip shortfall counts gaps beside panes collapsed to zero                                                                      | src/split-fit.ts:72 (rowShortfall)                             |    14 |     2 | medium   |
+| D66 | Strict admission reads stale collapse state when publication is throttled                                                              | src/split.ts:398 (proposedPane)                                |    14 |     1 | medium   |
+| D67 | Strict strip split rejects a pane whose fixed size has been overridden, because the check budgets the un-overridden size               | src/split.ts:604 (assertSplitFits)                             |    15 |     2 | medium   |
+| D68 | Strict grid split assumes equal tracks, but collapsed panes make the tracks unequal, so fit is judged on the wrong track sizes         | src/split.ts:533 (assertSplitFits)                             |    15 |     2 | medium   |
+| D69 | Strict grid rejects a spanning pane that would fit once justification hands out the spare space                                        | src/split-fit.ts:139 (gridShortfall)                           |    15 |     2 | medium   |
+| D70 | Strict splitInto does not account for a target that collapses when its child moves out                                                 | src/split.ts:636 (assertSplitIntoFits)                         |    15 |     1 | medium   |
+| D71 | Wrapping a selected pane overwrites a selection that a departure listener made during the wrap                                         | src/split.ts:803 (selectReplacement)                           |    15 |     1 | medium   |
+| D72 | Strict wrap counts a hidden or mounted target as a visible pane when checking fit                                                      | src/split.ts:462 (assertSplitFits)                             |    15 |     1 | low      |
+| D73 | Strict split admission drops content-sized panes' natural measurements from the trial layout, so fit is judged on the wrong geometry   | src/split.ts:398 (proposedPane)                                |    16 |     1 | medium   |
