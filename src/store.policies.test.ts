@@ -139,6 +139,63 @@ describe("config raise: 'focus'", () => {
     expect(rec.of('transaction.begin')).toEqual([]);
   });
 
+  it('raises the focus target if a blur listener moves it behind another pane', () => {
+    const s = seeded({ raise: 'focus' }, ['a', 'b']);
+    s.focusNode(id('a'));
+    s.raise(id('b'));
+    s.getNodeTruth(id('a'))?.focus?.subscribe((state) => {
+      if (state === 'blurred') s.raise(id('a'));
+    });
+    const rec = recordEvents(s, 'transaction.begin');
+
+    s.focusNode(id('b'));
+
+    expect(s.focusedId).toBe(id('b'));
+    expect(order(s, id('z'))).toEqual(['a', 'b']);
+    expect(rec.of('transaction.begin')).toEqual([{ label: 'raise' }]);
+  });
+
+  it('drops a queued focus transition if the blur listener unregisters its target', () => {
+    const s = seeded({}, ['a', 'b']);
+    s.focusNode(id('a'));
+    s.getNodeTruth(id('a'))?.focus?.subscribe((state) => {
+      if (state === 'blurred') s.unregisterNode(id('b'));
+    });
+    const rec = recordEvents(s, 'node.transitioned', 'node.unregistered');
+
+    s.getNodeTruth(id('b'))?.focus?.send('focus');
+
+    expect(rec.of('node.unregistered')).toEqual([{ id: id('b') }]);
+    expect(rec.of('node.transitioned')).not.toContainEqual({
+      id: id('b'),
+      machine: 'focus',
+      from: 'blurred',
+      to: 'focused',
+    });
+    expect(s.focusedId).not.toBe(id('b'));
+  });
+
+  it.each([false, true])(
+    'keeps the focus chosen by a successor raise listener with candidate hidden %s',
+    (hideCandidate) => {
+      const s = seeded({ raise: 'focus' });
+      s.focusNode(id('a'));
+      s.setChildOrder(id('z'), ['a', 'b', 'c'].map(id));
+      const rec = recordEvents(s, 'transaction.begin', 'focus.successor');
+      s.events.on('transaction.begin', ({ label }) => {
+        if (label !== 'raise') return;
+        s.focusNode(id('c'));
+        if (hideCandidate) s.hideNode(id('b'));
+      });
+
+      s.hideNode(id('a'));
+
+      expect(rec.of('transaction.begin')).toContainEqual({ label: 'raise' });
+      expect(rec.of('focus.successor')).toEqual([{ from: id('a'), to: id('c'), reason: 'hidden' }]);
+      expect(s.focusedId).toBe(id('c'));
+    },
+  );
+
   it('traces the raise', () => {
     const s = seeded({ raise: 'focus' });
     const t = captureTrace('store');

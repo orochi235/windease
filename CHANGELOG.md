@@ -153,6 +153,10 @@ section below.
 
 - Desktop windows sit above the icon layer's resize handles. Window
   `rect.z` starts at 2 or higher when the desktop passes through icon handles.
+- Desktop resizes preserve move-locked cascade positions. Title drags honor
+  current move permissions, and depth controls leave shelf icons in place.
+- Reentrant Store listeners preserve the live focus handoff and lifecycle event
+  order. A destroyed container rejects new child registrations.
 - DesktopConfig and FloatingConfig accept nested options for their wrapped strategies.
 - Dragging a floating tab into a tear-enabled stack with `onChildOrderChange`
   is refused because docking also restores the tab's size and placement.

@@ -18,7 +18,7 @@ import { type Edge, resizeAffordances, resizeEdges } from './resize.js';
 
 const DRAG_KIND = { xy: 'drag-xy', x: 'drag-x', y: 'drag-y' } as const;
 
-function dragAxes(item: LayoutItem, cfg: DesktopConfig): keyof typeof DRAG_KIND | null {
+export function dragAxes(item: LayoutItem, cfg: DesktopConfig): keyof typeof DRAG_KIND | null {
   const own = placementOf(item).drag;
   const drag = own === undefined ? cfg.drag : own;
   if (drag === true) return 'xy';
@@ -145,7 +145,7 @@ export function composeDesktop<TInner>(
   for (const { item, rect: geometry, minimized } of placed.windows) {
     const rect = windowLayer === 0 ? geometry : { ...geometry, z: geometry.z + windowLayer };
     placements.set(item.id, rect);
-    const axes = dragAxes(item, cfg);
+    const axes = item.lock?.move ? null : dragAxes(item, cfg);
     if (axes) {
       affordances.push({
         id: `${DESKTOP_DRAG_PREFIX}${item.id}`,
@@ -171,7 +171,7 @@ export function composeDesktop<TInner>(
       minimized,
       cfg,
       handleSize,
-      axes !== null && !item.lock?.move,
+      axes !== null,
       {
         north: resizeRect('n')?.h ?? 0,
         south: resizeRect('s')?.h ?? 0,
