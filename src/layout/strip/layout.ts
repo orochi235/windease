@@ -20,20 +20,23 @@ import { crossOf, placedRect, zoomedStripRect } from './shape.js';
 import { EPS, stepOf, stepUp } from './step.js';
 
 /** `stripStrategy.layout`: places the row's panes and emits a seam between each pair. */
-export function layoutStrip({
-  items,
-  container,
-  options,
-  preview,
-  hidden,
-}: {
-  items: LayoutItem[];
-  container: Size;
-  state: void;
-  options: Record<string, unknown>;
-  preview?: { insertId: string; insertIndex?: number; cursor: { x: number; y: number } };
-  hidden?: HiddenItem[];
-}): LayoutResult<string> {
+export function layoutStrip(
+  {
+    items,
+    container,
+    options,
+    preview,
+    hidden,
+  }: {
+    items: LayoutItem[];
+    container: Size;
+    state: void;
+    options: Record<string, unknown>;
+    preview?: { insertId: string; insertIndex?: number; cursor: { x: number; y: number } };
+    hidden?: HiddenItem[];
+  },
+  hinted?: boolean,
+): LayoutResult<string> {
   const cfg = options as StripConfig;
   const axis = cfg.axis ?? 'x';
   const gap = cfg.gap ?? 0;
@@ -63,7 +66,7 @@ export function layoutStrip({
   const { placed: placedItems, unplaced, shut } = placedOf(items, cfg, axis, main);
 
   const usableMain = main - 2 * padding - gap * Math.max(0, placedItems.length - 1);
-  const sizes = mainSizes(placedItems, cfg, axis, usableMain);
+  const sizes = mainSizes(placedItems, cfg, axis, usableMain, hinted);
   const row = { items, placed: placedItems, sizes, cfg, axis, main, usableMain };
   const starts: number[] = [];
   const overlapped = overlapSpacing(cfg, sizes, usableMain);

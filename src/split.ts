@@ -12,7 +12,8 @@ import type { GridConfig } from './layout/grid/config.js';
 import { layoutGrid } from './layout/grid/layout.js';
 import { resolveTiling } from './layout/grid/tiling.js';
 import { listedTracks } from './layout/grid/tracks.js';
-import { stripStrategy } from './layout/strip/index.js';
+import { layoutStrip } from './layout/strip/layout.js';
+import { sizedByHints } from './layout/strip/row.js';
 import { childToLayoutItem } from './layout-node-adapter.js';
 import type { LayoutItem, Size } from './layout-types.js';
 import type { Node, NodeHints, NodeId } from './node.js';
@@ -402,21 +403,25 @@ function proposedPane(
   };
 }
 
-function strictStripLayout(items: LayoutItem[], size: Size, options: Record<string, unknown>) {
-  return stripStrategy.layout({
-    items,
-    container: size,
-    options: { ...options, resizable: false },
-    state: undefined,
-  });
+function strictStripLayout(
+  items: LayoutItem[],
+  size: Size,
+  options: Record<string, unknown>,
+  hinted?: boolean,
+) {
+  return layoutStrip(
+    { items, container: size, options: { ...options, resizable: false }, state: undefined },
+    hinted,
+  );
 }
 
 function stripPlacementShortfall(
   items: LayoutItem[],
   size: Size,
   options: Record<string, unknown>,
+  hinted?: boolean,
 ): SplitShortfall | null {
-  const layout = strictStripLayout(items, size, options);
+  const layout = strictStripLayout(items, size, options, hinted);
   return placementShortfall(items, layout, size, actualAxis(options));
 }
 
@@ -573,10 +578,19 @@ function assertSplitFits(
     if (!short && fixed !== undefined && fixed < floor) {
       short = { axis, needed: floor, available: fixed };
     }
-    short ??= stripPlacementShortfall(items, strict.size, {
-      ...(isRecord(parentConfig) ? parentConfig : {}),
-      padding: 0,
-    });
+    if (!short) {
+      const parentItems = visible.flatMap((child) =>
+        child.id === id ? items : [childToLayoutItem(store, child)],
+      );
+      // Share only the original slot, using the sizing mode of the full row.
+      // Preferred sizes still describe the drawing geometry of turned panes.
+      short = stripPlacementShortfall(
+        items,
+        strict.size,
+        { ...(isRecord(parentConfig) ? parentConfig : {}), padding: 0 },
+        sizedByHints(parentItems, axis),
+      );
+    }
   } else {
     const cfg = stripConfig(input.direction, input.config);
     const options = { ...(isRecord(retained) ? retained : {}), ...cfg };
