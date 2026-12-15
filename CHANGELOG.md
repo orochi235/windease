@@ -27,6 +27,10 @@ section below.
 - The `dnd` trace logs each drop refusal (`checkAccept …: REJECT`) once per
   drag for each target and reason, rather than on every pointer sample.
 
+- Splitting a pane out of its own group keeps the validated target alive if a listener enables auto-pruning during wrapper registration.
+
+- Strict splits keep the parent strip’s sizing mode when checking pane floors.
+
 - Sending focus or hide events directly to a registered node's machines now keeps the Store's focused pane and active tab in sync.
 
 - Keyboard navigation uses the layout's collapsed state. Full-sized empty
