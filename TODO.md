@@ -275,6 +275,7 @@ for `inner.layout` (2026-11-12). Still open:
   `presets-dnd`'s `:scope > div[data-windease-drag-handle]` and would break
   consumer `.windease-panel > x` selectors, so it was left (2026-10-31).
 - [ ] P3: Strict flatten splits judge fit inside the original slot alone, so a pane sized by a whole-row share (`size: 0.25`) or a row with automatic siblings is refused or admitted wrongly (scour core.split-snapshot D86). A correct check needs the parent row's extent in `SplitStrict` and a simulation of the whole row. (scour core.split-snapshot D86)
+- [ ] Host-free wrap after a snapshot restore loses a floated pane's slot: floatContext (src/tear.ts) finds the floating strategy only via a mounted host or the lifecycle-keyed lastFloat cache, which hydrate resets, so stackNodes/splitInto before mount leave the saved position under the old child id (scour core.tear-testkit D76). Needs a store-level strategy registry or an explicit strategy argument. (scour core.tear-testkit D76)
 
 ## API vocabulary
 
@@ -289,6 +290,7 @@ for `inner.layout` (2026-11-12). Still open:
   surface for an operation that must apply wholly or not at all. Renaming the
   primitive `batch` and adding a validated command surface for atomic
   operations is a design call. (filed 2026-11-15 from automated review)
+- [ ] At 3.0, make `LayoutStrategy<TState>` require `initialState` when `undefined` does not extend `TState` (or type `layout`'s `state` as `TState | undefined` without one), so a stateful strategy that omits the seed no longer typechecks and then crashes on its first layout; fold `StatefulLayoutStrategy` into it (scour core.node-machines D71). (scour core.node-machines D71)
 
 ## Consumer evaluations, both closed
 
