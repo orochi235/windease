@@ -97,6 +97,10 @@ describe('gridStrategy', () => {
       expect(colsOf(12, 400, 400)).toBe(3);
     });
 
+    it('breaks ties among the column counts the cap allows', () => {
+      expect(colsOf(12, 1000, 300, { maxCols: 5 })).toBe(4);
+    });
+
     it('spends the gap and the padding it is given', () => {
       expect(colsOf(4, 400, 400, { gap: 0 })).toBe(2);
       expect(colsOf(4, 400, 400, { gap: 20, padding: 10 })).toBe(2);
@@ -331,6 +335,37 @@ describe('gridStrategy', () => {
           { maxItems: 3 },
         ),
       ).toBe(true);
+    });
+
+    it.each(['wide', 'tall', 'fit'] as const)(
+      'uses the capped item count for %s auto-balance',
+      (orientation) => {
+        const items = Array.from({ length: 9 }, (_, index) => mkItem(`p${index}`));
+        const layout = (items: { id: string }[]) =>
+          gridStrategy.layout({
+            items,
+            container: { w: 200, h: 200 },
+            state: undefined,
+            options: { orientation, maxItems: 2 },
+          });
+        expect(layout(items).placements).toEqual(layout(items.slice(0, 2)).placements);
+      },
+    );
+
+    it('keeps an explicit row cap when columns come from track sizes', () => {
+      const items = ['a', 'b', 'c', 'd', 'e'].map(mkItem);
+      const options = { rows: 2, tracks: { cols: [100, 100] }, flow: 'column' };
+      const result = gridStrategy.layout({
+        items,
+        options,
+        container: { w: 200, h: 200 },
+        state: undefined,
+      });
+      expect(result.placements.get('c')).toMatchObject({ x: 100, y: 0 });
+      expect(result.placements.get('d')).toMatchObject({ x: 100, y: 100 });
+      expect(result.unplaced).toEqual(['e']);
+      expect(gridStrategy.canAccept?.(items.slice(0, 4), options)).toBe(true);
+      expect(gridStrategy.canAccept?.(items, options)).toBe(false);
     });
 
     it('maxItems combined with maxCols/maxRows throws', () => {

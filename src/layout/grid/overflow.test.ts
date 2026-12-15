@@ -44,15 +44,41 @@ describe('gridStrategy — overflowMode', () => {
     expect(out.overflow).toBeUndefined();
   });
 
-  it('unplace places the first row even when it does not fit', () => {
+  it('withholds the first row when its floor is taller than the container', () => {
     const out = run(items(3, { w: 0, h: 500 }), { cols: 1, overflowMode: 'unplaced' });
-    expect(out.placements.has('p0')).toBe(true);
-    expect(out.unplaced).toEqual(['p1', 'p2']);
+    expect(out.placements.size).toBe(0);
+    expect(out.unplaced).toEqual(['p0', 'p1', 'p2']);
+    expect(out.overflow).toBeUndefined();
+  });
+
+  it('withholds a single fixed row that is taller than the viewport', () => {
+    const out = run(items(1), { cols: 1, cell: { h: 56 }, overflowMode: 'unplaced' }, 100, 40);
+    expect(out.placements.size).toBe(0);
+    expect(out.unplaced).toEqual(['p0']);
+    expect(out.overflow).toBeUndefined();
   });
 
   it('keeps as many rows as fit at their floor', () => {
     const out = run(items(3, { w: 0, h: 40 }), { cols: 1, overflowMode: 'unplaced' });
     expect(out.unplaced).toEqual(['p2']);
+    expect(out.overflow).toBeUndefined();
+  });
+
+  it('lists count- and pixel-rejected children in input order', () => {
+    const out = run(
+      items(3),
+      { cols: 1, maxRows: 2, cell: { h: 60 }, overflowMode: 'unplaced' },
+      100,
+      60,
+    );
+    expect([...out.placements.keys()]).toEqual(['p0']);
+    expect(out.unplaced).toEqual(['p1', 'p2']);
+  });
+
+  it('keeps the last row when fractional heights fill the viewport', () => {
+    const out = run(items(11), { cols: 1, overflowMode: 'unplaced' });
+    expect(out.placements.size).toBe(11);
+    expect(out.unplaced).toBeUndefined();
     expect(out.overflow).toBeUndefined();
   });
 
@@ -92,6 +118,12 @@ describe('gridStrategy — overflowMode', () => {
   it('unplace still reports width overflow, which dropping rows cannot fix', () => {
     const out = run(items(2, { w: 80, h: 0 }), { cols: 2, overflowMode: 'unplaced' });
     expect(out.overflow?.w).toBe(60);
+  });
+
+  it('reports width overflow from a wider column under an overlapping track', () => {
+    const out = run(items(2), { tracks: { cols: [100, 30] }, gap: -60 }, 80);
+    expect(out.placements.get('p1')).toMatchObject({ x: 40, w: 30 });
+    expect(out.overflow).toEqual({ w: 20, h: 0 });
   });
 
   it('reports nothing when no item states a floor', () => {

@@ -178,6 +178,8 @@ section below.
 
 - Tilted grids draw each column resize seam in row-sized segments that follow
   the projected track edges.
+- Grid layout and cell drops honor admission limits, occupied track bounds,
+  and fractional row fits. A reorder publishes its new placement with its order.
 - Flowed pagination builds each page in child order and ends it at the first
   child that does not fit. If the inner strategy sorts items, page boundaries
   can change.

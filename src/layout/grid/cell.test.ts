@@ -286,6 +286,16 @@ describe('gridStrategy — placement.cell', () => {
       expect(logged.join('\n')).toMatch(/b.*cell \(1, 1\).*collides/);
     });
 
+    it('traces the available height when geometry withholds a reserved row', () => {
+      const r = run(
+        [at('a', { col: 0, row: 0 }), at('b', { col: 0, row: 1 })],
+        { cols: 1, cell: { h: 60 }, overflowMode: 'unplaced' },
+        { w: 100, h: 100 },
+      );
+      expect(r.unplaced).toEqual(['b']);
+      expect(logged.join('\n')).toMatch(/b.*cell \(0, 1\).*exceeds the available height/);
+    });
+
     it('counts an overlap with a celled span as a collision', () => {
       const r = run(
         [at('a', { col: 0, row: 0 }, { cols: 2, rows: 2 }), at('b', { col: 1, row: 1 })],
