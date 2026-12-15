@@ -233,6 +233,7 @@ export type {
   FloatHook,
   HiddenItem,
   ItemId,
+  LayoutCell,
   LayoutEvent,
   LayoutItem,
   LayoutNode,

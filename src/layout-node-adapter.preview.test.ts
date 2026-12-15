@@ -3,6 +3,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { orderIndexOfSeam } from './dnd/seamIndex.js';
 import { desktopStrategy } from './layout/desktop/index.js';
+import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { shelfStrategy } from './layout/shelf.js';
 import { stackStrategy } from './layout/stack.js';
@@ -50,12 +51,52 @@ describe('runStrategyForContainer — preview', () => {
       expect(host.layout().placements.has(group)).toBe(true);
       expect(fastCalls).toBe(0);
 
+      store.setLock(root, { arrange: true });
+      expect(host.layout().isPreview).toBe(true);
+      store.setLock(root, {});
+      expect(host.layout().isPreview).toBe(false);
+
       store.moveNode(pane, target, 0);
       expect(store.getNodeTruth(target)).toBeUndefined();
       expect(store.getParentTruth(pane)?.id).toBe(root);
       host.destroy();
     },
   );
+
+  it('uses the actual available cells when a fast grid preview would keep a pruned group', () => {
+    const store = new Store();
+    const grid = asNodeId('grid');
+    const group = asNodeId('group');
+    const source = asNodeId('source');
+    const resident = asNodeId('resident');
+    store.registerNode(
+      createNode({
+        id: grid,
+        container: { strategyId: 'grid', config: { cols: 2, maxItems: 2 } },
+      }),
+    );
+    store.registerNode(createNode({ id: resident, parentId: grid }));
+    store.registerNode(
+      createNode({
+        id: group,
+        parentId: grid,
+        container: { strategyId: 'stack', config: {}, autoPrune: true },
+      }),
+    );
+    store.registerNode(createNode({ id: source, parentId: group }));
+    for (const id of [grid, resident, group, source]) store.showNode(id);
+    const host = new ContainerHost(store, grid, new Map([['grid', gridStrategy as never]]));
+    host.setViewport({ w: 200, h: 100 });
+    host.setPreview({ insertId: source, cursor: { x: 160, y: 50 }, cell: { col: 1, row: 0 } });
+
+    const preview = host.layout();
+    expect(preview.isPreview).toBe(true);
+    expect([...preview.placements.keys()]).toEqual([resident, source]);
+    store.moveNode(source, grid, undefined, { arrivalPlacement: { cell: { col: 1, row: 0 } } });
+    host.setPreview(null);
+    expect(host.layout().placements).toEqual(preview.placements);
+    host.destroy();
+  });
 
   it('previews the surviving pane on the page its old group occupied', () => {
     const store = new Store();

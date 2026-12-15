@@ -45,7 +45,7 @@ export function setScroll(s: HostState, next: { x: number; y: number }): void {
   republish(s);
 }
 
-export function setView(s: HostState, v: View): void {
+export function setView(s: HostState, v: View, readPointer?: () => boolean): void {
   if (!(Number.isFinite(v.scale) && v.scale > 0) || !Number.isFinite(v.x + v.y)) {
     trace('layout', `view: ${s.parentId} refused ${v.x},${v.y}@${v.scale}`);
     return;
@@ -54,7 +54,7 @@ export function setView(s: HostState, v: View): void {
   if (cur.x === v.x && cur.y === v.y && cur.scale === v.scale) return;
   s.view = { x: v.x, y: v.y, scale: v.scale };
   trace('layout', `view: ${s.parentId} → ${Math.round(v.x)},${Math.round(v.y)}@${v.scale}`);
-  republish(s);
+  if (!readPointer?.()) republish(s);
 }
 
 export function setPreview(s: HostState, p: LayoutPreview | null): void {
@@ -74,6 +74,7 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
       a.cursor.y === p.cursor.y &&
       a.cell?.col === p.cell?.col &&
       a.cell?.row === p.cell?.row &&
+      a.cell?.priority === p.cell?.priority &&
       a.split?.ontoId === p.split?.ontoId &&
       a.split?.edge === p.split?.edge &&
       a.split?.axis === p.split?.axis &&
@@ -83,12 +84,13 @@ export function setPreview(s: HostState, p: LayoutPreview | null): void {
   invalidate(s);
 }
 
-export function setPointer(s: HostState, p: { x: number; y: number } | null): void {
+export function setPointer(s: HostState, p: { x: number; y: number } | null): boolean {
   const a = s.pointer;
-  if (a === p) return;
-  if (a !== null && p !== null && a.x === p.x && a.y === p.y) return;
+  if (a === p) return false;
+  if (a !== null && p !== null && a.x === p.x && a.y === p.y) return false;
   s.pointer = p;
   invalidate(s);
+  return true;
 }
 
 export function setDrag(s: HostState, drag: CollapseDrag | null): void {
@@ -100,13 +102,13 @@ export function setDrag(s: HostState, drag: CollapseDrag | null): void {
 export function collapseKey(s: HostState): string {
   if (!s.store.collapsePolicy) return '';
   const drag = s.drag;
-  let key = '';
+  const heldChildren: [string, number][] = [];
   for (const child of s.store.getChildrenTruth(s.parentId)) {
     const input = { store: s.store, id: child.id };
     const held = resolveCollapse(drag ? { ...input, drag } : input);
-    if (held) key += `${child.id}:${held.extent};`;
+    if (held) heldChildren.push([child.id, held.extent]);
   }
-  return key;
+  return JSON.stringify(heldChildren);
 }
 
 /** Invalidate when the collapse policy's answers have moved since the last
