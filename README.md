@@ -209,7 +209,7 @@ authoritative:
 ```tsx
 import { preserveStoreOrder } from 'windease/react';
 
-<Zone id={zoneId} sort={preserveStoreOrder}>
+<Zone id={zoneId} hints={{ render: 'flow' }} sort={preserveStoreOrder}>
   {workspaces.map((w) => (
     <Panel key={w.id} id={w.id} />
   ))}

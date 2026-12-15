@@ -38,7 +38,7 @@ export interface LayoutInfo {
    *  `'flow'`, by the consumer's CSS. Absent when nothing above hosts a layout
    *  for them. Zones keep each pane's placement box in both modes. */
   mode?: 'placed' | 'flow';
-  /** Store order for panes in a flow Zone whose config manages order. */
+  /** Store order for flow panes when a declaration or gesture manages their order. */
   flowOrder?: ReadonlyMap<NodeId, number>;
   /** Keep pane wrappers mounted as this preset changes layout mode. */
   preserveChildBoxes?: boolean;

@@ -3,6 +3,7 @@ import type { NodeId, Store } from '../../index.js';
 import { reconcileHints, reconcilePlacement } from '../../index.js';
 import { assertPlacementProp } from '../../reconcile.js';
 import { notifyOrHold } from '../renderWrites.js';
+import { JSX_OWNER_META_KEY } from '../useNodeBinding.js';
 import type { CommonBindingProps } from './props.js';
 
 /** Forces a re-render when `targetId`'s lock changes. Nothing else re-renders
@@ -28,9 +29,12 @@ export function reconcileStrategy(store: Store, id: NodeId, next: string, prev: 
   return next;
 }
 
-export function usePresetReconciler(props: CommonBindingProps) {
+export function usePresetReconciler(props: CommonBindingProps, controlledPlacement = false) {
   const declaredLock = useRef(false);
   const declaredRender = useRef(props.hints?.render);
+  const declaredPlacement = useRef<{ store: Store; id: NodeId; keys: string[] } | undefined>(
+    undefined,
+  );
   const reconcileLock = (store: Store, id: NodeId) => {
     if (props.lock !== undefined) store.setLock(id, props.lock);
     else if (declaredLock.current) store.setLock(id, false);
@@ -39,9 +43,8 @@ export function usePresetReconciler(props: CommonBindingProps) {
   const reconcile = (store: Store, id: NodeId) => {
     assertPlacementProp(id, props.placement);
     if (props.meta !== undefined) {
-      // setMeta is a patch (not a replace), so the JSX_OWNER_META_KEY marker
-      // stamped by useNodeBinding survives untouched.
-      store.setMeta(id, props.meta);
+      const { [JSX_OWNER_META_KEY]: _owner, ...meta } = props.meta;
+      store.setMeta(id, meta);
     }
     if (props.hints !== undefined) reconcileHints(store, id, props.hints);
     if (declaredRender.current !== undefined && props.hints?.render === undefined) {
@@ -49,7 +52,21 @@ export function usePresetReconciler(props: CommonBindingProps) {
     }
     declaredRender.current = props.hints?.render;
     if (props.placement !== undefined && store.getNodeTruth(id)?.membership) {
-      reconcilePlacement(store, id, props.placement);
+      const before = declaredPlacement.current;
+      const patch = { ...props.placement };
+      if (controlledPlacement && before?.store === store && before.id === id) {
+        // A complete callback bag can omit keys a previous controlled value
+        // supplied. Leave other keys with the store, including its reserved pin.
+        for (const key of before.keys) {
+          if (!Object.hasOwn(patch, key)) patch[key] = undefined;
+        }
+      }
+      reconcilePlacement(store, id, patch);
+      declaredPlacement.current = controlledPlacement
+        ? { store, id, keys: Object.keys(props.placement) }
+        : undefined;
+    } else {
+      declaredPlacement.current = undefined;
     }
     reconcileLock(store, id);
   };
