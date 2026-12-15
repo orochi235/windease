@@ -237,7 +237,7 @@ describe('a child a strategy withheld', () => {
       store.flushNow();
     });
     const input = getByTestId('a') as HTMLInputElement;
-    const box = input.parentElement;
+    const box = input.closest<HTMLElement>('[data-placement-box]');
     expect(box?.style.position).toBe('absolute');
     input.value = 'draft';
 
@@ -245,7 +245,7 @@ describe('a child a strategy withheld', () => {
 
     expect(getByTestId('a')).toBe(input);
     expect(input.value).toBe('draft');
-    expect(input.parentElement).toBe(box);
+    expect(input.closest('[data-placement-box]')).toBe(box);
     expect(box?.getAttribute('data-node')).toBe('a');
     expect(box?.style.position).toBe('');
     expect(box?.style.order).toBe('0');

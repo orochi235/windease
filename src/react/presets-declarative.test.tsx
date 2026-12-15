@@ -341,7 +341,7 @@ describe('declarative presets', () => {
     expect(store.isLocked(id, 'arrange')).toBe(false);
   });
 
-  it('reconciles order when only the child with a local order prop updates', () => {
+  it('reconciles order when only the child with a local order prop updates', async () => {
     const store = new Store();
     const root = asNodeId('root');
     function LatestFirst() {
@@ -367,7 +367,7 @@ describe('declarative presets', () => {
     expect(pane?.style.order).toBe('1');
     fireEvent.click(view.getByRole('button', { name: 'move first' }));
     expect(store.getContainerView(root)?.childOrder).toEqual(['second', 'first']);
-    expect(pane?.style.order).toBe('0');
+    await waitFor(() => expect(pane?.style.order).toBe('0'));
   });
 
   it('keeps a flow-only Zone’s pane mounted when it gains a strategy', () => {
