@@ -54,7 +54,6 @@ function Fixture({
   requireCell,
   readBaseLayout,
   measureSource,
-  defaultGrid,
 }: {
   preview: boolean;
   observe: (ctx: DropIntentContext) => void;
@@ -66,7 +65,6 @@ function Fixture({
   requireCell?: boolean;
   readBaseLayout?: () => ContainerLayout;
   measureSource?: boolean;
-  defaultGrid?: boolean;
 }) {
   const target = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLDivElement>(null);
@@ -84,14 +82,12 @@ function Fixture({
       ? { isFlow: true, ...(flow === true ? { axis: 'x' as const } : {}) }
       : cellAt
         ? { cellAt, requireCell }
-        : defaultGrid
-          ? { strategyId: 'grid' }
-          : {
-              dropIntent: (ctx: DropIntentContext) => {
-                observe(ctx);
-                return resolve?.(ctx) ?? { kind: 'insert', index: 0 };
-              },
-            }),
+        : {
+            dropIntent: (ctx: DropIntentContext) => {
+              observe(ctx);
+              return resolve?.(ctx) ?? { kind: 'insert', index: 0 };
+            },
+          }),
   });
   capture(useDragController());
   return (
@@ -106,7 +102,6 @@ function Fixture({
         >
           <div data-testid="header" data-node={HEADER} />
           <div data-testid="body" data-node={BODY} />
-          {defaultGrid && <div data-testid="third" data-node={THIRD} />}
           {measureSource && <div data-testid="source" data-node={SOURCE} />}
         </div>
       </div>
@@ -129,22 +124,25 @@ it('inserts between the current grid children when their DOM order is stable', a
   store.showNode(THIRD);
   store.reorderInParent(HEADER, 3);
   let controller!: DragController;
+  function GridFixture() {
+    controller = useDragController();
+    const target = useRef<HTMLDivElement>(null);
+    useDropIntentTarget(Z, target, { strategyId: 'grid' });
+    return (
+      <div ref={target} data-testid="target" data-node-container={Z}>
+        <div data-testid="header" data-node={HEADER} />
+        <div data-testid="body" data-node={BODY} />
+        <div data-testid="third" data-node={THIRD} />
+      </div>
+    );
+  }
   const { getByTestId } = render(
     <Provider store={store}>
       <DragProvider dragOverlay={null}>
-        <Fixture
-          capture={(value) => {
-            controller = value;
-          }}
-          preview={false}
-          retarget={false}
-          observe={() => {}}
-          defaultGrid
-        />
+        <GridFixture />
       </DragProvider>
     </Provider>,
   );
-  bounds(getByTestId('inner'), 0, 100, 220);
   bounds(getByTestId('target'), 0, 100, 220);
   bounds(getByTestId('header'), 120, 100, 40);
   bounds(getByTestId('body'), 0, 100, 40);
