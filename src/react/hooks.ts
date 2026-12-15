@@ -1,5 +1,5 @@
-import { useRef, useSyncExternalStore } from 'react';
-import type { Node, NodeId, Store } from '../index.js';
+import { useMemo, useSyncExternalStore } from 'react';
+import type { Node, NodeId } from '../index.js';
 import { useStore } from './Provider.js';
 
 const EMPTY: readonly Node[] = [];
@@ -14,24 +14,27 @@ const EMPTY_IDS: readonly NodeId[] = [];
  * throttle policy a child held by dwell or a later stagger wave publishes in a
  * flush that leaves its parent untouched.
  */
-function useRecords(readIds: (store: Store) => readonly NodeId[] | undefined): readonly Node[] {
+function useRecords(parentId?: NodeId): readonly Node[] {
   const store = useStore();
-  const cache = useRef<readonly Node[]>(EMPTY);
-  const read = () => {
-    const ids = readIds(store);
-    const prev = cache.current;
-    const next: Node[] = [];
-    let same = true;
-    for (const id of ids ?? EMPTY_IDS) {
-      const n = store.getNode(id);
-      if (!n) continue;
-      if (prev[next.length] !== n) same = false;
-      next.push(n);
-    }
-    if (same && next.length === prev.length) return prev;
-    cache.current = next.length === 0 ? EMPTY : next;
-    return cache.current;
-  };
+  const read = useMemo(() => {
+    // A render for a different parent may suspend before this reader is replaced.
+    let cached = EMPTY;
+    return () => {
+      const ids =
+        parentId === undefined ? store.rootIds : store.getNode(parentId)?.container?.childOrder;
+      const next: Node[] = [];
+      let same = true;
+      for (const id of ids ?? EMPTY_IDS) {
+        const n = store.getNode(id);
+        if (!n) continue;
+        if (cached[next.length] !== n) same = false;
+        next.push(n);
+      }
+      if (same && next.length === cached.length) return cached;
+      cached = next.length === 0 ? EMPTY : next;
+      return cached;
+    };
+  }, [store, parentId]);
   return useSyncExternalStore((cb) => store.subscribe(cb), read, read);
 }
 
@@ -72,7 +75,7 @@ export function useNodeSelector<T>(id: NodeId, select: (n: Node) => T): T | unde
  * @group Hooks
  */
 export function useChildren(parentId: NodeId): readonly Node[] {
-  return useRecords((store) => store.getNode(parentId)?.container?.childOrder);
+  return useRecords(parentId);
 }
 
 /**
@@ -93,7 +96,7 @@ export function useFocusedNode(): Node | undefined {
  * @group Hooks
  */
 export function useRootNodes(): readonly Node[] {
-  return useRecords((store) => store.rootIds);
+  return useRecords();
 }
 
 /**
