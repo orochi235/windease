@@ -1,6 +1,13 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, Store, shelfStrategy, stripStrategy } from '../index.js';
+import {
+  asNodeId,
+  ContainerHost,
+  createNode,
+  Store,
+  shelfStrategy,
+  stripStrategy,
+} from '../index.js';
 import { Provider } from './Provider.js';
 import { Panel, Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -143,7 +150,8 @@ describe('content sizing in the declarative path', () => {
     expect(getByTestId('b').querySelector('.windease-measure')).toBeNull();
   });
 
-  it('marks the width-measuring variant so CSS can size the right axis', () => {
+  it('asks the host for the unwrapped width of a width-measured pane', () => {
+    const observe = vi.spyOn(ContainerHost.prototype, 'observeNatural');
     const store = new Store();
     render(
       <Provider store={store}>
@@ -154,8 +162,9 @@ describe('content sizing in the declarative path', () => {
         </StrategyRegistryProvider>
       </Provider>,
     );
-    const box = document.querySelector('.windease-measure');
-    expect(box?.className).toContain('windease-measure--w');
+    const call = observe.mock.calls.find(([id]) => id === A);
+    observe.mockRestore();
+    expect(call?.[3]).toEqual({ width: 'max-content' });
   });
 
   it('reports the measured extent, so the pane lays out at its content', () => {
@@ -177,7 +186,7 @@ describe('content sizing in the declarative path', () => {
       class RO {
         constructor(private callback: ResizeObserverCallback) {}
         observe(el: Element) {
-          if (!el.classList.contains('windease-measure--w')) return;
+          if (!el.classList.contains('windease-measure')) return;
           const box = el.closest('[inert]');
           if (!box) return;
           measured(box.getAttribute('aria-hidden'));

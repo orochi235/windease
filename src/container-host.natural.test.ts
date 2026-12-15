@@ -60,6 +60,51 @@ describe('ContainerHost content sizing', () => {
     }
   });
 
+  it('reads a max-content width apart from the wrapped box, and again as content changes', () => {
+    let resized: ResizeObserverCallback | undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: ResizeObserverCallback) {
+          resized = cb;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    let changed: (() => void) | undefined;
+    let unwrapped = 180;
+    const style = { width: '' };
+    const view = {
+      getComputedStyle: () => ({
+        width: style.width === 'max-content' ? `${unwrapped}px` : '100px',
+      }),
+      MutationObserver: class {
+        constructor(cb: () => void) {
+          changed = cb;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    };
+    const el = { style, ownerDocument: { defaultView: view } } as unknown as Element;
+    const h = host(build());
+    try {
+      h.observeNatural(P1, el, undefined, { width: 'max-content' });
+      const entry = { target: el, contentRect: { width: 100, height: 40 } };
+      resized?.([entry as ResizeObserverEntry], {} as never);
+      expect(h.naturalSize(P1)).toEqual({ w: 180, h: 40 });
+      expect(style.width).toBe('');
+      unwrapped = 240;
+      changed?.();
+      expect(h.naturalSize(P1)).toEqual({ w: 240, h: 40 });
+    } finally {
+      h.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('sizes a pane from a reported measurement, with no DOM', () => {
     const h = host(build());
     h.setNaturalSize(P1, { w: 200, h: 120 });

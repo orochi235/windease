@@ -29,6 +29,13 @@ section below.
 
 ### Fixed
 
+- A pane sized by its content's width (`sizing.w: 'content'`) now wraps its
+  text at the width layout gives it, under a `maxSize` cap or after a gutter
+  drag, instead of drawing one unwrapped line past its edge; its measured height
+  is the wrapped height. The measurement box no longer carries
+  `.windease-measure--w`. `ContainerHost.observeNatural` takes an optional
+  `{ width: 'max-content' }` (`NaturalOptions`) to report the unwrapped width
+  from a box that wraps.
 - React drag previews follow the displayed panes during delayed publication and
   read current layout order. Wrapped and right-to-left flow tracks use the CSS
   insertion axis and direction. A new pointer drag samples the drop target as

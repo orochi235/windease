@@ -27,6 +27,7 @@ export type {
 export {
   ContainerHost,
   type ContainerLayout,
+  type NaturalOptions,
   type PlacementChange,
   type PlacementCommit,
 } from './container-host/index.js';

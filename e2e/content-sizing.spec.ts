@@ -30,13 +30,30 @@ test.describe('content-driven sizing', () => {
       .toEqual(['palette-2', 'palette-1', 'palette-3']);
   });
 
+  test('a capped width-content pane wraps at its cap and grows back when the cap lifts', async ({
+    page,
+  }) => {
+    await openStory(page, 'content-sizing--capped-content-width');
+    const note = page.locator('[data-node="note"]');
+    const measure = note.locator('.windease-measure');
+    await expect.poll(async () => Math.round((await boxOf(note)).w)).toBe(140);
+    // Wrapping at the cap: the box drawing the text is no wider than the pane.
+    await expect.poll(async () => (await boxOf(measure)).w).toBeLessThanOrEqual(140);
+    await expect.poll(async () => (await boxOf(measure)).h).toBeGreaterThan(30);
+    await page.getByTestId('toggle-cap').click();
+    await expect.poll(async () => (await boxOf(note)).w).toBeGreaterThan(200);
+  });
+
   test('width measurement uses the physical width in vertical text', async ({ page }) => {
     await openStory(page, STORY);
     await page.evaluate(() => {
       const pane = document.createElement('div');
       pane.style.cssText = 'width: 300px; height: 250px; writing-mode: vertical-rl';
       const measure = document.createElement('div');
-      measure.className = 'windease-measure windease-measure--w';
+      // The width the host reads for a width-content pane: the box laid out
+      // at max-content (`observeNatural`'s `width: 'max-content'`).
+      measure.className = 'windease-measure';
+      measure.style.width = 'max-content';
       measure.dataset.testid = 'vertical-width-measure';
       const content = document.createElement('div');
       content.style.cssText = 'width: 123px; height: 45px';

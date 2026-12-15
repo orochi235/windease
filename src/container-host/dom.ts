@@ -2,12 +2,31 @@ import type { NodeId } from '../node.js';
 import { layoutContentPointIn } from '../view-dom.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, NO_SCROLL } from './state.js';
+import type { NaturalOptions } from './types.js';
 
 interface NaturalTarget {
   key: string;
   chrome?: Element | undefined;
   content?: { w: number; h: number };
+  /** Read the width unwrapped rather than from the box (`width: 'max-content'`). */
+  maxContent?: boolean;
   disconnectChrome?: () => void;
+  disconnectContent?: () => void;
+}
+
+/** The width `el`'s content takes unwrapped. Lays it out once at
+ *  `max-content` and restores it before anything paints or observes it;
+ *  `undefined` where nothing is laid out. */
+function maxContentWidth(el: Element): number | undefined {
+  const box = el as HTMLElement;
+  const view = el.ownerDocument?.defaultView;
+  if (!box.style || !view) return undefined;
+  const prior = box.style.width;
+  box.style.width = 'max-content';
+  const w = Number.parseFloat(view.getComputedStyle(box).width);
+  box.style.width = prior;
+  // An environment that does no layout (jsdom) answers with the keyword.
+  return Number.isFinite(w) ? w : undefined;
 }
 
 /** The DOM adapter's own state: observers and listener teardowns. The core
@@ -80,6 +99,7 @@ export function observeNatural(
   id: NodeId,
   el: Element,
   chrome?: Element,
+  options?: NaturalOptions,
 ): () => void {
   const key = String(id);
   // A content-sized pane reaches this on every mount, unlike `observe`,
@@ -90,16 +110,19 @@ export function observeNatural(
     for (const entry of entries) {
       const owner = dom.naturalTargets.get(entry.target);
       if (owner === undefined) continue;
-      owner.content = { w: entry.contentRect.width, h: entry.contentRect.height };
+      const w =
+        (owner.maxContent ? maxContentWidth(entry.target) : undefined) ?? entry.contentRect.width;
+      owner.content = { w, h: entry.contentRect.height };
       reportNatural(s, owner);
     }
   });
   const previous = dom.naturalTargets.get(el)?.key;
   if (previous !== undefined && previous !== key) forgetNatural(s, previous);
   if (s.naturalReleases.has(key)) forgetNatural(s, key);
-  const owner: NaturalTarget = { key, chrome };
+  const owner: NaturalTarget = { key, chrome, maxContent: options?.width === 'max-content' };
   const release = () => {
     owner.disconnectChrome?.();
+    owner.disconnectContent?.();
     dom.naturalTargets.delete(el);
     dom.naturalObserver?.unobserve(el);
   };
@@ -117,6 +140,23 @@ export function observeNatural(
       resize.disconnect();
       mutation?.disconnect();
     };
+  }
+  const ContentObserver = owner.maxContent
+    ? el.ownerDocument?.defaultView?.MutationObserver
+    : undefined;
+  if (ContentObserver) {
+    // Content can get wider without the wrapped box changing size, which the
+    // ResizeObserver never reports. Attributes stay unobserved: the width read
+    // writes `el`'s own style.
+    const content = new ContentObserver(() => {
+      if (dom.naturalTargets.get(el) !== owner || !owner.content) return;
+      const w = maxContentWidth(el);
+      if (w === undefined) return;
+      owner.content = { ...owner.content, w };
+      reportNatural(s, owner);
+    });
+    content.observe(el, { childList: true, characterData: true, subtree: true });
+    owner.disconnectContent = () => content.disconnect();
   }
   s.naturalReleases.set(key, release);
   dom.naturalObserver.observe(el);
@@ -194,6 +234,9 @@ export function destroyDom(dom: DomBindings): void {
   dom.naturalObserver = null;
   dom.scrollTeardown?.();
   dom.pointerTeardown?.();
-  for (const owner of dom.naturalTargets.values()) owner.disconnectChrome?.();
+  for (const owner of dom.naturalTargets.values()) {
+    owner.disconnectChrome?.();
+    owner.disconnectContent?.();
+  }
   dom.naturalTargets.clear();
 }
