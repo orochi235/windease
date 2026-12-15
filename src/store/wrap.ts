@@ -25,6 +25,7 @@ import { assertMoveUnlocked } from './move/move-node.js';
 import { reorderInParent } from './move/reorder.js';
 import { clampPins, showArrival } from './move/settle.js';
 import {
+  APPLY_DOCK_METADATA,
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
   type MutateOptions,
@@ -161,7 +162,10 @@ export function stackNodes(
   c: StoreCore,
   sourceId: NodeId,
   ontoId: NodeId,
-  opts: { id: NodeId; config?: Record<string, unknown> } & MutateOptions,
+  opts: { id: NodeId; config?: Record<string, unknown> } & Pick<
+    WrapperMoveOptions,
+    'force' | typeof APPLY_DOCK_METADATA
+  >,
 ): void {
   const operation = 'stackNodes';
   assertStructuralChange(c, operation);
@@ -213,7 +217,11 @@ export function stackNodes(
   // The initiating permissions are checked again after transaction.begin.
   // A lock set during the guarded build applies to the next action.
   const force = { force: true };
-  const fill = { ...force, [FILL_NEW_WRAPPER]: opts.id };
+  const fill = {
+    ...force,
+    [FILL_NEW_WRAPPER]: opts.id,
+    [APPLY_DOCK_METADATA]: opts[APPLY_DOCK_METADATA],
+  };
 
   store.transact(
     () =>

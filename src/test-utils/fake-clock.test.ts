@@ -108,6 +108,16 @@ describe('FakeClock', () => {
     expect(c.now()).toBe(10_020);
   });
 
+  it('diagnoses a timer that recursively advances zero time', () => {
+    const clock = new FakeClock();
+    const reenter = () => {
+      clock.setTimeout(reenter, 0);
+      clock.advance(0);
+    };
+    clock.setTimeout(reenter, 0);
+    expect(() => clock.advance(0)).toThrow(/exceeded .* nested advances/);
+  });
+
   it('throws instead of hanging when a timer reschedules itself with a non-advancing delay', () => {
     const c = new FakeClock();
     let fireCount = 0;

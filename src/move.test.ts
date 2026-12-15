@@ -93,6 +93,43 @@ describe('resolveMove — within one parent', () => {
     expect(plan).toEqual({ kind: 'reorder', id: id('b'), parentId: id(''), at: 2 });
   });
 
+  it('moves past the same pin in either direction', () => {
+    const { store, geometry } = row();
+    store.setPinned(id('b'), 1);
+    const right = resolveMove({ store, from: id('a'), direction: 'right', geometry });
+    expect(right).not.toBeNull();
+    applyMove(store, right!);
+    expect(order(store, 'z')).toEqual(['c', 'b', 'a']);
+
+    const reversed = geometryOf({
+      c: { x: 0, y: 0, z: 0, w: 100, h: 100 },
+      b: { x: 100, y: 0, z: 0, w: 100, h: 100 },
+      a: { x: 200, y: 0, z: 0, w: 100, h: 100 },
+    });
+    const left = resolveMove({ store, from: id('a'), direction: 'left', geometry: reversed });
+    expect(left).not.toBeNull();
+    applyMove(store, left!);
+    expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+  });
+
+  it('ignores a saved reorder once the pane has left its planned parent', () => {
+    const { store, geometry } = twoZones();
+    const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry });
+    expect(plan?.kind).toBe('reorder');
+    store.moveNode(id('a'), id('z2'));
+    applyMove(store, plan!);
+    expect(order(store, 'z2')).toEqual(['c', 'd', 'a']);
+  });
+
+  it('ignores a saved reorder after its parent is locked', () => {
+    const { store, geometry } = row();
+    const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry });
+    expect(plan?.kind).toBe('reorder');
+    store.setLock(id('z'), { arrange: true });
+    expect(() => applyMove(store, plan!)).not.toThrow();
+    expect(order(store, 'z')).toEqual(['a', 'b', 'c']);
+  });
+
   it('does not propose a reorder that would leave the pane in its slot', () => {
     const { store, geometry } = row();
     store.unregisterNode(id('c'));
@@ -174,6 +211,31 @@ describe('resolveMove — across parents', () => {
     });
     expect(plan?.kind).toBe('reparent');
     applyMove(store, plan!, { acceptPolicyFor });
+    expect(order(store, 'z2')).toEqual(['b', 'c', 'd']);
+  });
+
+  it('rechecks destination locks and natural size when applying a keyboard transfer', () => {
+    const { store, geometry } = twoZones();
+    store.setHints(id('b'), { sizing: { w: 'content' } });
+    let width = 80;
+    const acceptance = {
+      naturalSizeOf: () => ({ w: width, h: 50 }),
+      acceptPolicyFor:
+        () =>
+        ({ items }: { items: { id: string; natural?: { w: number } }[] }) =>
+          (items.find(({ id }) => id === 'b')?.natural?.w ?? Infinity) <= 100,
+    };
+    const plan = resolveMove({ store, from: id('b'), direction: 'right', geometry, ...acceptance });
+    expect(plan?.kind).toBe('reparent');
+    width = 120;
+    applyMove(store, plan!, acceptance);
+    expect(order(store, 'z1')).toEqual(['a', 'b']);
+    width = 80;
+    store.setLock(id('z2'), { accept: true });
+    expect(() => applyMove(store, plan!, acceptance)).not.toThrow();
+    expect(order(store, 'z1')).toEqual(['a', 'b']);
+    store.setLock(id('z2'), { accept: false });
+    applyMove(store, plan!, acceptance);
     expect(order(store, 'z2')).toEqual(['b', 'c', 'd']);
   });
 

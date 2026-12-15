@@ -20,12 +20,23 @@ interface ActiveCapture {
 const captures: ActiveCapture[] = [];
 let saved: { log: typeof console.log; categories: TraceCategory[] } | undefined;
 
+function renderData(data: unknown): string {
+  try {
+    return (
+      JSON.stringify(data, (_key, value) => (typeof value === 'bigint' ? `${value}n` : value)) ??
+      '[unserializable trace data]'
+    );
+  } catch {
+    return '[unserializable trace data]';
+  }
+}
+
 function captureLog(...args: unknown[]): void {
   const [tag, message, data] = args;
   const capture = captures.at(-1);
   if (capture && typeof tag === 'string' && tag.startsWith('[windease:')) {
     capture.lines.push(
-      data === undefined ? `${tag} ${message}` : `${tag} ${message} ${JSON.stringify(data)}`,
+      data === undefined ? `${tag} ${message}` : `${tag} ${message} ${renderData(data)}`,
     );
   } else {
     saved?.log(...args);
@@ -49,10 +60,6 @@ function refreshCapture(): void {
 export function captureTrace(...categories: TraceCategory[]): TraceCapture {
   const lines: string[] = [];
   const capture = { categories, lines };
-  saved ??= { log: console.log, categories: TRACE_CATEGORIES.filter(isTraceEnabled) };
-  captures.push(capture);
-  refreshCapture();
-
   const stop = (): void => {
     const index = captures.indexOf(capture);
     if (index < 0) return;
@@ -60,6 +67,9 @@ export function captureTrace(...categories: TraceCategory[]): TraceCapture {
     refreshCapture();
   };
   onTestFinished(stop);
+  saved ??= { log: console.log, categories: TRACE_CATEGORIES.filter(isTraceEnabled) };
+  captures.push(capture);
+  refreshCapture();
 
   return {
     lines,

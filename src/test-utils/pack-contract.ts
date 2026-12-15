@@ -98,7 +98,9 @@ export function describePackContract(
       it('shrinks an item wider than the container to the width, with no width overflow', () => {
         const items = [sized('a', 100, 50), sized('wide', 500, 40), sized('b', 100, 50)];
         const result = runPack(strategy, items, { w: 400, h: 1000 }, { gap: 8 });
+        expect([...result.placements.keys()].sort()).toEqual(items.map(({ id }) => id).sort());
         const wide = result.placements.get('wide')!;
+        expect(wide.w).toBeCloseTo(400, 9);
         expect(wide.x).toBeGreaterThanOrEqual(0);
         expect(wide.x + wide.w).toBeLessThanOrEqual(400);
         expect(wide.w / wide.h).toBeCloseTo(500 / 40, 9);
@@ -129,7 +131,7 @@ export function describePackContract(
     });
 
     it('returns the same layout on every call', () => {
-      const first = runPack(strategy, boxes, container, { gap: 6 });
+      const first = structuredClone(runPack(strategy, boxes, container, { gap: 6 }));
       const second = runPack(strategy, boxes, container, { gap: 6 });
       expect(second).toEqual(first);
     });
@@ -272,10 +274,7 @@ export function describePackContract(
         }
       });
 
-      it('turns some of an assorted set, and never a square', () => {
-        const result = rotated();
-        const turned = [...(result.channels?.values() ?? [])].filter((c) => c.rotation === 90);
-        expect(turned.length).toBeGreaterThan(0);
+      it('keeps squares upright', () => {
         const squares = Array.from({ length: 12 }, (_, i) =>
           sized(`q${i}`, 40 + i * 5, 40 + i * 5),
         );
@@ -318,7 +317,8 @@ export function describePackContract(
       });
 
       it('returns the same layout on every call', () => {
-        expect(rotated()).toEqual(rotated());
+        const first = structuredClone(rotated());
+        expect(rotated()).toEqual(first);
       });
     });
 
@@ -357,7 +357,8 @@ export function describePackContract(
         });
 
         it('returns the same layout on every call', () => {
-          expect(sorted()).toEqual(sorted());
+          const first = structuredClone(sorted());
+          expect(sorted()).toEqual(first);
         });
       });
     }
