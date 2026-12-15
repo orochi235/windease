@@ -1,4 +1,5 @@
 import { asNodeId, type FocusAdapter, type NodeId } from '../../index.js';
+import { composedParent } from '../../view-dom.js';
 
 export interface DomFocusAdapterOptions {
   root: { current: HTMLElement | null };
@@ -24,15 +25,25 @@ export function focusWrapper(root: HTMLElement, id: NodeId): HTMLElement | null 
   return null;
 }
 
+export function closestInComposedTree(element: Element | null, selector: string): Element | null {
+  for (let current = element; current?.matches; current = composedParent(current)) {
+    if (current.matches(selector)) return current;
+  }
+  return null;
+}
+
 export function inFocusScope(root: HTMLElement, element: Element | null): element is Element {
-  return element?.closest?.('.windease-focus-root') === root;
+  return closestInComposedTree(element, '.windease-focus-root') === root;
 }
 
 export function activeElementFor(root: HTMLElement): Element | null {
   const scope = root.getRootNode();
-  return 'activeElement' in scope
-    ? (scope as Document | ShadowRoot).activeElement
-    : root.ownerDocument.activeElement;
+  let active =
+    'activeElement' in scope
+      ? (scope as Document | ShadowRoot).activeElement
+      : root.ownerDocument.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active;
 }
 
 /** Focus inside nonfocusable nested panes belongs to its focusable ancestor. */
@@ -42,11 +53,11 @@ export function focusOwner(
   canFocus: (id: NodeId) => boolean,
 ): NodeId | null {
   if (!inFocusScope(root, element)) return null;
-  let wrapper: Element | null | undefined = element.closest('[data-node]');
+  let wrapper = closestInComposedTree(element, '[data-node]');
   while (wrapper && inFocusScope(root, wrapper)) {
     const raw = wrapper.getAttribute('data-node');
     if (raw !== null && canFocus(asNodeId(raw))) return asNodeId(raw);
-    wrapper = wrapper.parentElement?.closest('[data-node]');
+    wrapper = closestInComposedTree(composedParent(wrapper), '[data-node]');
   }
   return null;
 }

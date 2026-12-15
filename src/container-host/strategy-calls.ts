@@ -159,7 +159,8 @@ export function cellAt(
     ...(s.pointer ? { pointer: s.pointer } : {}),
     ...(sourceId !== undefined ? { sourceId } : {}),
     ...(incoming ? { insertItem: incoming } : {}),
-    state: currentState(s, strategy, items, options),
+    state:
+      container.state === undefined ? strategy.initialState?.(items, options) : container.state,
   });
 }
 
@@ -246,7 +247,7 @@ export function command(s: HostState, cmd: StrategyCommand): void {
     trace('layout', `command ${cmd.type} on ${s.parentId}: REJECTED (lock.arrange)`);
     return;
   }
-  const items = visibleItems(s);
+  const items = visibleItems(s, s.store.getChildrenTruth(s.parentId));
   const options = (container.config ?? {}) as Record<string, unknown>;
   const current = currentState(s, strategy, items, options);
   const next = strategy.command(current as never, cmd, { container: viewport, options, items });

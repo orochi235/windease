@@ -29,6 +29,7 @@ export function projectDeparture(store: Store, source: NodeId, destination?: Nod
       delete placement.size;
       delete placement.share;
       delete placement.span;
+      delete placement.page;
       delete placement.pinned;
       replacement = {
         group,

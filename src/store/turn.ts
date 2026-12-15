@@ -93,6 +93,7 @@ function setTurnAngle(c: StoreCore, id: NodeId, angle: number): boolean {
 
 function publishTurnFrame(c: StoreCore, id: NodeId): void {
   c.publisher.markDirty(id);
+  c.store.events.emit('turn.frame', { id });
   scheduleNotify(c);
 }
 
@@ -107,7 +108,7 @@ function commitTurn(c: StoreCore, id: NodeId, turn: PendingTurn, angle: number |
         id,
         changes: { turn: { from: turn.committed, to: angle } },
       });
-    }
+    } else if (changed) c.store.events.emit('turn.frame', { id });
     // A pending listener can write a newer hint, so report pending after
     // the commit event. A listener to that event can already flush the frame.
     reportPending?.();

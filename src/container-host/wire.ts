@@ -13,17 +13,23 @@ export function wire(s: HostState): void {
   s.unsubs.push(registerFocusStrategies(store, s.parentId, s.registry, () => s.viewport));
   let publishedChild = false;
   let wired = true;
+  let renderMode = store.getNode(s.parentId)?.hints?.render;
   s.unsubs.push(() => {
     wired = false;
   });
 
-  // Mirrors what the React hook watched: the parent node's container
-  // reference, plus two events whose effects that reference cannot show.
+  // A synchronous read may have cached the prior published inputs after a
+  // truth event. Invalidate again when the new inputs actually publish.
   s.unsubs.push(
     store.subscribe(() => {
-      const next = s.store.getNode(s.parentId)?.container;
-      if (next !== s.containerRef || publishedChild) {
-        s.containerRef = next;
+      const next = s.store.getNode(s.parentId);
+      if (
+        next?.container !== s.containerRef ||
+        next?.hints?.render !== renderMode ||
+        publishedChild
+      ) {
+        s.containerRef = next?.container;
+        renderMode = next?.hints?.render;
         publishedChild = false;
         invalidate(s);
       }
@@ -83,6 +89,7 @@ export function wire(s: HostState): void {
     'node.metaChanged',
     'node.kindChanged',
     'node.hintsChanged',
+    'turn.frame',
   ] as const) {
     s.unsubs.push(
       store.events.on(name, (e) => (self(e) || child(e) || previewSource(e)) && invalidate(s)),

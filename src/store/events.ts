@@ -109,6 +109,8 @@ export interface StoreEvents {
    * to know it has frames to schedule; nothing moves until it ticks.
    */
   'turn.started': { id: NodeId };
+  /** A rendered turn angle changed without committing a hint for history. */
+  'turn.frame': { id: NodeId };
   /**
    * A node started being withheld by throttling. Only ever emitted by a
    * store constructed with a `throttle` policy.
