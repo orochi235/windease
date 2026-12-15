@@ -1,4 +1,3 @@
-import { MIN_NAVIGABLE_PX } from '../../focus/minimum-extent.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import { readCount, selectByCapacity } from '../capacity.js';
 import { zoomedOf } from '../zoom.js';
@@ -55,9 +54,7 @@ export const stripStrategy: LayoutStrategy<void, string> = {
       container && cfg.overflowMode === 'unplaced'
         ? placedOf(items, cfg, axis, axis === 'x' ? container.w : container.h)
         : selectByCapacity(items, Math.min(items.length, cap));
-    return placed
-      .filter((item) => (collapseOf(item) ?? Infinity) >= MIN_NAVIGABLE_PX)
-      .map(({ id }) => id);
+    return placed.filter((item) => collapseOf(item) === undefined).map(({ id }) => id);
   },
   layout: layoutStrip,
   dispatchAffordance: dispatchStrip,

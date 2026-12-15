@@ -9,6 +9,7 @@ import {
 import { createNode } from './constructors.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 const ROOT = asNodeId('root');
 const SIDE = asNodeId('side');
@@ -16,8 +17,14 @@ const MAIN = asNodeId('main');
 const PANEL = asNodeId('panel');
 
 /** root ▸ [side (a group, holding `panel` unless `empty`), main]. */
-function scene(policy?: CollapsePolicy, { empty = true } = {}) {
-  const store = new Store(policy ? { collapsePolicy: policy } : {});
+function scene(
+  policy?: CollapsePolicy,
+  { empty = true, clock }: { empty?: boolean; clock?: FakeClock } = {},
+) {
+  const store = new Store({
+    ...(policy ? { collapsePolicy: policy } : {}),
+    ...(clock ? { clock, throttle: { notifyMs: 100 } } : {}),
+  });
   store.registerNode(
     createNode({ kind: 'zone', id: ROOT, container: { strategyId: 'strip', config: {} } }),
   );
@@ -75,6 +82,22 @@ describe('resolveCollapse', () => {
   it('returns the extent the policy chose', () => {
     const store = scene(() => ({ extent: 24 }));
     expect(resolveCollapse({ store, id: SIDE })).toEqual({ extent: 24 });
+  });
+
+  it('uses published membership while an unregister notification is still pending', () => {
+    const clock = new FakeClock();
+    const store = scene(collapse({ to: 24 }), { clock });
+    store.flushNow();
+    const seen: unknown[] = [];
+    store.events.on('node.unregistered', ({ id }) => {
+      if (id === SIDE) seen.push(store.getNodeTruth(id), resolveCollapse({ store, id }));
+    });
+
+    store.unregisterNode(SIDE);
+
+    expect(seen).toEqual([undefined, { extent: 24 }]);
+    clock.advance(100);
+    expect(resolveCollapse({ store, id: SIDE })).toBeNull();
   });
 
   it('reads null as a refusal and undefined as a deferral, both leaving the container open', () => {

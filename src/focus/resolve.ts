@@ -3,8 +3,7 @@ import type { LayoutStrategy, Rect } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
-import { canNavigateWithin, hasReachableRect, navigableLeaves } from './navigable.js';
-import { isFocusable } from './successor.js';
+import { canNavigateTo, isNavigationFocusable, navigableLeaves } from './navigable.js';
 import type { GeometrySource, NavDirection, NavIntent } from './types.js';
 
 /** Input to {@link resolveNavigation} and to a {@link NavigationPolicy}. */
@@ -18,9 +17,8 @@ export interface ResolveInput {
 
 const center = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 
-/** Cross-axis drift costs less than primary-axis distance, so a node straight
- *  ahead beats a nearer one far off to the side. */
-const CROSS_AXIS_PENALTY = 2;
+/** A pixel of cross-axis drift adds half the cost of a pixel of forward travel. */
+const CROSS_AXIS_PENALTY = 0.5;
 
 function directional(
   store: Store,
@@ -61,7 +59,8 @@ function directional(
       cross = Math.abs(dx);
     }
 
-    const score = primary + CROSS_AXIS_PENALTY * cross;
+    // Prefer travel in the requested direction over a nearly sideways move.
+    const score = primary + CROSS_AXIS_PENALTY * cross + Math.max(0, cross - primary);
     if (!best || score < best.score) best = { id: candidate, score };
   }
   return best ? best.id : null;
@@ -74,14 +73,6 @@ function siblingsOf(store: Store, from: NodeId): readonly NodeId[] {
   return parentId === undefined
     ? store.rootIds
     : getPublishedChildren(store, parentId).map((c) => c.id);
-}
-
-function acceptsOverride(store: Store, geometry: GeometrySource, id: NodeId): boolean {
-  return (
-    isFocusable(store, id) &&
-    hasReachableRect(store, geometry, id) &&
-    store.getAncestors(id).every((node) => canNavigateWithin(store, geometry, node.id))
-  );
 }
 
 /** Independent of stacking order: a raise changes z and childOrder, not x/y. */
@@ -112,7 +103,10 @@ function builtinResolve({
     case 'down': {
       const parentId = store.getNode(from)?.membership?.parentId;
       const parent = parentId === undefined ? undefined : store.getNode(parentId);
-      const strategy = parent?.container ? strategies?.get(parent.container.strategyId) : undefined;
+      const strategy =
+        parent?.container && parent.hints?.render !== 'flow'
+          ? strategies?.get(parent.container.strategyId)
+          : undefined;
       if (strategy?.navigate && parentId !== undefined) {
         const { items } = projectContainerChildren(
           store,
@@ -135,7 +129,7 @@ function builtinResolve({
         if (chosen === null) return null;
         if (chosen !== undefined) {
           const id = chosen as NodeId;
-          if (acceptsOverride(store, geometry, id)) return id;
+          if (items.some((item) => item.id === id) && canNavigateTo(store, geometry, id)) return id;
           trace(
             'workspace',
             `${strategy.name}.navigate returned unusable ${chosen}, using geometry`,
@@ -148,13 +142,13 @@ function builtinResolve({
     case 'prev': {
       const row = siblingsOf(store, from);
       const at = row.indexOf(from);
-      if (at < 0 || !isFocusable(store, from)) return null;
+      if (at < 0 || !isNavigationFocusable(store, from)) return null;
       const candidates = intent === 'next' ? row.slice(at + 1) : row.slice(0, at).reverse();
-      return candidates.find((id) => acceptsOverride(store, geometry, id)) ?? null;
+      return candidates.find((id) => canNavigateTo(store, geometry, id)) ?? null;
     }
     case 'first':
     case 'last': {
-      const row = siblingsOf(store, from).filter((id) => acceptsOverride(store, geometry, id));
+      const row = siblingsOf(store, from).filter((id) => canNavigateTo(store, geometry, id));
       const to = intent === 'first' ? row[0] : row[row.length - 1];
       return to !== undefined && to !== from ? to : null;
     }
@@ -210,7 +204,7 @@ export function resolveNavigation(input: ResolveInput): NodeId | null {
   } finally {
     consulting.delete(store);
   }
-  if (chosen != null && !acceptsOverride(store, input.geometry, chosen)) {
+  if (chosen != null && !canNavigateTo(store, input.geometry, chosen)) {
     trace('workspace', `navigation policy returned unusable ${chosen}, using built-in`);
     chosen = undefined;
   }

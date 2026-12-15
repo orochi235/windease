@@ -56,6 +56,19 @@ describe('resolveNavigation — directional', () => {
     expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBe(id('b'));
   });
 
+  it('charges less for cross-axis drift than forward travel', () => {
+    const { store } = grid();
+    const geometry: GeometrySource = {
+      rectOf: (node) => {
+        if (node === 'a') return { x: 0, y: 0, z: 0, w: 20, h: 20 };
+        if (node === 'b') return { x: 60, y: 30, z: 0, w: 20, h: 20 };
+        if (node === 'c') return { x: 110, y: 0, z: 0, w: 20, h: 20 };
+        return null;
+      },
+    };
+    expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBe(id('b'));
+  });
+
   it('down moves to the node below', () => {
     const { store, geometry } = grid();
     expect(resolveNavigation({ store, from: id('a'), intent: 'down', geometry })).toBe(id('c'));
