@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { NoSpaceError, WindeaseError } from './errors.js';
+import { gridStrategy } from './layout/grid/index.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { runStrategyForContainer } from './layout-node-adapter.js';
 import { asNodeId, type NodeId } from './node.js';
 import { columnsShortfall, gridShortfall, rowShortfall } from './split-fit.js';
 import { Store } from './store/index.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 const id = (s: string) => asNodeId(s);
 
@@ -45,6 +47,150 @@ const catchIt = (fn: () => void): unknown => {
 };
 
 describe('strict split', () => {
+  it('fits two floor-sized panes inside a strip that can overlap them', () => {
+    const s = seeded({ axis: 'y' });
+    const size = { w: 110, h: 100 };
+    s.split(id('b'), {
+      direction: 'x',
+      groupId: id('g'),
+      newIds: [id('n')],
+      config: { overflowMode: 'overlap', gap: 0 },
+      strict: { size, minSize: { w: 60, h: 0 } },
+    });
+    const { placements, overflow } = runStrategyForContainer(
+      s,
+      id('g'),
+      size,
+      stripStrategy,
+      undefined,
+    );
+    expect(placements.get(id('b'))).toMatchObject({ x: 0, w: 60 });
+    expect(placements.get(id('n'))).toMatchObject({ x: 50, w: 60 });
+    expect(overflow).toBeUndefined();
+  });
+
+  it.each([
+    { to: 0, gap: 8, width: 100, paneFloor: 100, groupFloor: 0 },
+    { to: 50, gap: 0, width: 200, paneFloor: 100, groupFloor: 40 },
+  ])('fits a held $to-pixel pane using the same extent and gap as layout', (example) => {
+    const { to, gap, width, paneFloor, groupFloor } = example;
+    const s = seeded({ axis: 'x', gap }, new Store({ collapsePolicy: collapse({ to }) }));
+    s.unregisterNode(id('a'));
+    s.ensureContainer(id('b'), 'strip', {});
+    s.patchPlacement(id('b'), { size: { w: 0 } });
+    s.setHints(id('b'), { minSize: { w: groupFloor, h: 0 } });
+    const size = { w: width, h: 100 };
+    s.split(id('z'), {
+      direction: 'x',
+      newIds: [id('n')],
+      strict: { size, minSize: { w: paneFloor, h: 0 } },
+    });
+    const { placements } = runStrategyForContainer(s, id('z'), size, stripStrategy, undefined);
+    expect(placements.get(id('b'))?.w).toBe(to);
+    expect(placements.get(id('n'))?.w).toBeGreaterThanOrEqual(paneFloor);
+  });
+
+  it('fits different column widths after a two-axis split applies the step', () => {
+    const s = seeded();
+    s.setHints(id('b'), { minSize: { w: 60, h: 0 } });
+    const size = { w: 110, h: 100 };
+    s.split(id('b'), {
+      direction: 'both',
+      into: [2, 2],
+      groupIds: ['g', 'left', 'right'].map(id),
+      newIds: ['n1', 'n2', 'n3'].map(id),
+      config: { step: 20 },
+      strict: { size, minSize: { w: 40, h: 0 } },
+    });
+    const { placements } = runStrategyForContainer(s, id('g'), size, stripStrategy, undefined);
+    expect(placements.get(id('left'))?.w).toBe(60);
+    expect(placements.get(id('right'))?.w).toBe(50);
+  });
+
+  it('fits a spanning pane using the space justified between grid tracks', () => {
+    const s = seeded();
+    s.unregisterNode(id('b'));
+    s.setHints(id('a'), { minSize: { w: 100, h: 0 } });
+    s.patchPlacement(id('a'), { span: { cols: 2 } });
+    const size = { w: 140, h: 100 };
+    s.split(id('z'), {
+      direction: 'grid',
+      into: 2,
+      cols: 2,
+      newIds: [id('n')],
+      config: { cell: { w: 40, h: 40 }, justify: 'between' },
+      strict: { size },
+    });
+    const { placements } = runStrategyForContainer(s, id('z'), size, gridStrategy, undefined);
+    expect(placements.get(id('a'))?.w).toBe(140);
+    expect(placements.get(id('n'))?.w).toBe(40);
+  });
+
+  it('fits a grid pane beside a track sized by collapse', () => {
+    const s = seeded({ axis: 'x' }, new Store({ collapsePolicy: collapse({ to: 24 }) }));
+    s.unregisterNode(id('a'));
+    s.ensureContainer(id('b'), 'strip', {});
+    const size = { w: 150, h: 100 };
+    s.split(id('z'), {
+      direction: 'grid',
+      into: 2,
+      cols: 2,
+      newIds: [id('n')],
+      strict: { size, minSize: { w: 80, h: 0 } },
+    });
+    const { placements } = runStrategyForContainer(s, id('z'), size, gridStrategy, undefined);
+    expect(placements.get(id('b'))?.w).toBe(24);
+    expect(placements.get(id('n'))?.w).toBe(126);
+  });
+
+  it('reads live emptiness during lifecycle dwell before reconfiguring a strip', () => {
+    const s = seeded(
+      { axis: 'x', fill: true, overflowMode: 'scroll' },
+      new Store({
+        collapsePolicy: collapse(),
+        throttle: { dwell: { lifecycle: 100 } },
+        clock: new FakeClock(),
+      }),
+    );
+    s.ensureContainer(id('b'), 'strip', {});
+    s.moveNode(id('a'), id('b'));
+    s.patchPlacement(id('b'), { size: { w: 80 } });
+    s.flushNow();
+    s.hideNode(id('a'));
+    expect(s.getNode(id('a'))?.lifecycle.state).toBe('visible');
+    const size = { w: 100, h: 100 };
+    s.split(id('z'), {
+      direction: 'x',
+      newIds: [id('n')],
+      strict: { size, minSize: { w: 60, h: 0 } },
+    });
+    s.flushNow();
+    const { placements } = runStrategyForContainer(s, id('z'), size, stripStrategy, undefined);
+    expect(placements.get(id('b'))?.w).toBe(0);
+    expect(placements.get(id('n'))?.w).toBe(100);
+  });
+
+  it.each(['hidden', 'mounted'] as const)('fits a new pane when the wrap target is %s', (state) => {
+    const s = seeded({ axis: 'y' });
+    if (state === 'hidden') s.hideNode(id('b'));
+    else {
+      s.unregisterNode(id('b'));
+      s.registerNode(createNode({ id: id('b'), parentId: id('z') }));
+    }
+    s.setHints(id('b'), { minSize: { w: 160, h: 0 } });
+    const size = { w: 120, h: 100 };
+    s.split(id('b'), {
+      direction: 'x',
+      groupId: id('g'),
+      newIds: [id('n')],
+      strict: { size, minSize: { w: 80, h: 0 } },
+    });
+    const { placements } = runStrategyForContainer(s, id('g'), size, stripStrategy, undefined);
+    expect(s.getNodeTruth(id('b'))?.lifecycle.state).toBe(state);
+    expect(placements.has(id('b'))).toBe(false);
+    expect(placements.get(id('n'))?.w).toBe(120);
+  });
+
   it('rechecks arrange locks after begin listeners and before registering any panes', () => {
     const s = seeded({ axis: 'x', gap: 0 });
     s.events.on('transaction.begin', ({ label }) => {
@@ -715,6 +861,23 @@ describe('strict split', () => {
 });
 
 describe('strict splitInto', () => {
+  it('refuses before the source leaves a target that would collapse below its floor', () => {
+    const s = seeded({ axis: 'y' }, new Store({ collapsePolicy: collapse({ to: 24 }) }));
+    s.ensureContainer(id('b'), 'strip', {});
+    s.moveNode(id('a'), id('b'));
+    const error = catchIt(() =>
+      s.splitInto(id('a'), id('b'), {
+        id: id('g'),
+        axis: 'x',
+        edge: 'end',
+        strict: { size: { w: 240, h: 100 }, minSize: { w: 80, h: 0 } },
+      }),
+    );
+    expect(error).toMatchObject({ code: 'no-space', axis: 'x', needed: 80, available: 24 });
+    expect(order(s, id('b'))).toEqual([id('a')]);
+    expect(s.getNodeTruth(id('g'))).toBeUndefined();
+  });
+
   it("refuses when the two panes' floors do not fit the onto-pane's slot", () => {
     const s = seeded();
     const before = order(s, id('z'));

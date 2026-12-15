@@ -1,5 +1,11 @@
 import { onTestFinished } from 'vitest';
-import { configureTrace, isTraceEnabled, TRACE_CATEGORIES, type TraceCategory } from '../trace.js';
+import {
+  configureTrace,
+  isTraceEnabled,
+  setTraceSink,
+  TRACE_CATEGORIES,
+  type TraceCategory,
+} from '../trace.js';
 
 export interface TraceCapture {
   /** Rendered trace lines, in emission order: `"[windease:cat] message"`,
@@ -7,7 +13,7 @@ export interface TraceCapture {
   readonly lines: readonly string[];
   /** The subset of `lines` hitting `pattern`. */
   matching(pattern: RegExp): string[];
-  /** Restore the previous trace config and `console.log`. Idempotent, and
+  /** Restore the previous trace configuration. Idempotent, and
    *  run automatically when the current test ends. */
   stop(): void;
 }
@@ -18,7 +24,7 @@ interface ActiveCapture {
 }
 
 const captures: ActiveCapture[] = [];
-let saved: { log: typeof console.log; categories: TraceCategory[] } | undefined;
+let savedCategories: TraceCategory[] | undefined;
 
 function renderData(data: unknown): string {
   try {
@@ -31,28 +37,20 @@ function renderData(data: unknown): string {
   }
 }
 
-function captureLog(...args: unknown[]): void {
-  const [tag, message, data] = args;
-  const capture = captures.at(-1);
-  if (capture && typeof tag === 'string' && tag.startsWith('[windease:')) {
-    capture.lines.push(
-      data === undefined ? `${tag} ${message}` : `${tag} ${message} ${renderData(data)}`,
-    );
-  } else {
-    saved?.log(...args);
-  }
-}
-
 /** The latest active capture owns the trace filter and collector. */
 function refreshCapture(): void {
   const active = captures.at(-1);
   if (active) {
-    console.log = captureLog;
+    setTraceSink((tag, message, data) => {
+      active.lines.push(
+        data === undefined ? `${tag} ${message}` : `${tag} ${message} ${renderData(data)}`,
+      );
+    });
     configureTrace(active.categories);
-  } else if (saved) {
-    console.log = saved.log;
-    configureTrace(saved.categories);
-    saved = undefined;
+  } else if (savedCategories) {
+    setTraceSink();
+    configureTrace(savedCategories);
+    savedCategories = undefined;
   }
 }
 
@@ -67,7 +65,7 @@ export function captureTrace(...categories: TraceCategory[]): TraceCapture {
     refreshCapture();
   };
   onTestFinished(stop);
-  saved ??= { log: console.log, categories: TRACE_CATEGORIES.filter(isTraceEnabled) };
+  savedCategories ??= TRACE_CATEGORIES.filter(isTraceEnabled);
   captures.push(capture);
   refreshCapture();
 

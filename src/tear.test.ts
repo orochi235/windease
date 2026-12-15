@@ -110,6 +110,26 @@ describe('floatNode', () => {
     expect((s.getContainerState(ROOT) as FloatingState).at.a).toMatchObject({ x: 20, y: 30 });
   });
 
+  it('publishes the float hook’s cell in the new parent before the move event', () => {
+    const s = makeStore('desktop');
+    const a = id('a');
+    const cell = { row: 1, col: 2 };
+    const strategy = {
+      ...desktop,
+      float: { keys: ['cell'], place: () => ({ placement: { cell } }) },
+    };
+    s.patchPlacement(a, { cell: { row: 4, col: 5 } });
+    const moved: unknown[] = [];
+    s.events.on('node.moved', ({ id }) => {
+      if (id === a) moved.push(s.getNodeTruth(a)?.membership);
+    });
+
+    floatNode(s, strategy as never, a, ROOT, { at: { x: 40, y: 50 } });
+
+    expect(moved).toMatchObject([{ parentId: ROOT, placement: { cell } }]);
+    expect(s.getPlacement(a).cell).toEqual(cell);
+  });
+
   it('does not change hints for a rejected float placement', () => {
     const s = makeStore('desktop');
     const a = id('a');

@@ -25,6 +25,12 @@ export const TRACE_CATEGORIES = [
 export type TraceCategory = (typeof TRACE_CATEGORIES)[number];
 
 let enabled: Set<TraceCategory> = new Set();
+let traceSink: ((tag: string, message: string, data?: unknown) => void) | undefined;
+
+/** Internal test capture, independent of the application's console output. */
+export function setTraceSink(sink?: typeof traceSink): void {
+  traceSink = sink;
+}
 
 /**
  * Enable trace categories at runtime, replacing whatever was enabled before.
@@ -79,6 +85,10 @@ export function isTraceEnabled(category: TraceCategory): boolean {
 export function trace(category: TraceCategory, message: string, data?: unknown): void {
   if (!isTraceEnabled(category)) return;
   const tag = `[windease:${category}]`;
+  if (traceSink) {
+    traceSink(tag, message, data);
+    return;
+  }
   // Use console.log (not console.debug) so traces show at the default
   // DevTools level — debug is filtered out unless "Verbose" is enabled.
   // The user explicitly opted in; they want to see these.

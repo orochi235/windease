@@ -189,9 +189,8 @@ export function floatNode(
         : prepare(current.sourceId);
     store.assertPlacementPatch(id, patch, opts);
     if (input.size) store.setHints(id, { preferredSize: input.size });
-    store.patchPlacement(id, patch, opts);
     if (state !== undefined) store.setContainerState(parentId, state, opts);
-    store.moveNode(id, parentId, undefined, opts);
+    store.moveNode(id, parentId, undefined, { ...opts, arrivalPlacement: patch });
     release?.();
   }, 'floatNode');
   trace(

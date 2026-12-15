@@ -129,6 +129,24 @@ describe('split slot handoff', () => {
     expect(s.getContainerView(root)?.config).toMatchObject({ activeId: wrapper, zoom: wrapper });
   });
 
+  it('preserves a departure listener’s tab and zoom changes during wrap', () => {
+    const s = seeded();
+    s.setStrategy(root, 'stack');
+    s.registerNode(createNode({ id: first, parentId: root }));
+    s.showNode(pane);
+    s.showNode(first);
+    s.updateContainerConfig(root, { activeId: pane, zoom: pane });
+    s.events.on('node.moved', ({ id, fromParentId }) => {
+      if (id !== pane || fromParentId !== root) return;
+      s.setActiveChild(root, first);
+      s.updateContainerConfig(root, { zoom: undefined });
+    });
+    s.split(pane, { direction: 'x', groupId: wrapper, newIds: [second] });
+    const config = s.getContainerView(root)?.config;
+    expect(config).toMatchObject({ activeId: first });
+    expect(config).not.toHaveProperty('zoom');
+  });
+
   it('keeps a locked parent intact and carries sticky placement and zoom to the wrapper', () => {
     const s = seeded();
     const group = asNodeId('group');

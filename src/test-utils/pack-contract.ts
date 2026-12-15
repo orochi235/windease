@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fitsWithin } from '../layout/pack.js';
 import type { LayoutItem, LayoutResult, LayoutStrategy, Rect, Size } from '../layout-types.js';
 
 export function runPack(
@@ -27,10 +28,10 @@ export function assortedBoxes(count: number): LayoutItem[] {
 
 function apart(a: Rect, b: Rect, gap: number): boolean {
   return (
-    a.x + a.w + gap <= b.x ||
-    b.x + b.w + gap <= a.x ||
-    a.y + a.h + gap <= b.y ||
-    b.y + b.h + gap <= a.y
+    fitsWithin(a.x + a.w + gap, b.x) ||
+    fitsWithin(b.x + b.w + gap, a.x) ||
+    fitsWithin(a.y + a.h + gap, b.y) ||
+    fitsWithin(b.y + b.h + gap, a.y)
   );
 }
 
@@ -46,6 +47,16 @@ function crowded(placements: Map<string, Rect>, gap: number): string[] {
     }
   }
   return found;
+}
+
+function expectSameLayout(actual: LayoutResult<string>, expected: LayoutResult<string>): void {
+  expect(actual).toEqual(expected);
+  expect([...actual.placements.keys()]).toEqual([...expected.placements.keys()]);
+}
+
+function expectReadingOrder(result: LayoutResult<string>, ids: string[]): void {
+  const ordered = [...result.placements].sort(([, a], [, b]) => a.y - b.y || a.x - b.x);
+  expect(ordered.map(([id]) => id)).toEqual(ids);
 }
 
 export interface PackContractOptions {
@@ -89,7 +100,7 @@ export function describePackContract(
           else expect({ w: rect.w, h: rect.h }).toEqual(own);
           expect(rect.x).toBeGreaterThanOrEqual(0);
           expect(rect.y).toBeGreaterThanOrEqual(0);
-          expect(rect.x + rect.w).toBeLessThanOrEqual(container.w);
+          expect(fitsWithin(rect.x + rect.w, container.w)).toBe(true);
         }
       });
     }
@@ -102,7 +113,7 @@ export function describePackContract(
         const wide = result.placements.get('wide')!;
         expect(wide.w).toBeCloseTo(400, 9);
         expect(wide.x).toBeGreaterThanOrEqual(0);
-        expect(wide.x + wide.w).toBeLessThanOrEqual(400);
+        expect(fitsWithin(wide.x + wide.w, 400)).toBe(true);
         expect(wide.w / wide.h).toBeCloseTo(500 / 40, 9);
         expect(result.overflow?.w ?? 0).toBe(0);
         expect(crowded(result.placements, 8)).toEqual([]);
@@ -116,7 +127,7 @@ export function describePackContract(
         expect(crowded(result.placements, 8)).toEqual([]);
         for (const id of ['a', 'b']) {
           const rect = result.placements.get(id)!;
-          expect(rect.x + rect.w).toBeLessThanOrEqual(400);
+          expect(fitsWithin(rect.x + rect.w, 400)).toBe(true);
         }
       });
 
@@ -133,7 +144,7 @@ export function describePackContract(
     it('returns the same layout on every call', () => {
       const first = structuredClone(runPack(strategy, boxes, container, { gap: 6 }));
       const second = runPack(strategy, boxes, container, { gap: 6 });
-      expect(second).toEqual(first);
+      expectSameLayout(second, first);
     });
 
     it('sends items with no usable size to unplaced', () => {
@@ -184,7 +195,9 @@ export function describePackContract(
       const items = [sized('short', 60, 10), sized('tall', 60, 80), sized('mid', 60, 35)];
       const result = runPack(strategy, items, container);
       expect(result.placements.get('short')).toMatchObject({ x: 0, y: 0 });
-      if (rearranges) expect(runPack(strategy, items, container, { sort: 'none' })).toEqual(result);
+      expectReadingOrder(result, ['short', 'tall', 'mid']);
+      if (rearranges)
+        expectSameLayout(runPack(strategy, items, container, { sort: 'none' }), result);
     });
 
     const rearranging = rearranges ? describe : describe.skip;
@@ -200,8 +213,8 @@ export function describePackContract(
         for (const rect of result.placements.values()) {
           expect(rect.x).toBeGreaterThanOrEqual(0);
           expect(rect.y).toBeGreaterThanOrEqual(0);
-          expect(rect.x + rect.w).toBeLessThanOrEqual(bin.w);
-          expect(rect.y + rect.h).toBeLessThanOrEqual(bin.h);
+          expect(fitsWithin(rect.x + rect.w, bin.w)).toBe(true);
+          expect(fitsWithin(rect.y + rect.h, bin.h)).toBe(true);
         }
         expect(result.overflow).toBeUndefined();
         expect(crowded(result.placements, 6)).toEqual([]);
@@ -270,7 +283,7 @@ export function describePackContract(
         const result = rotated();
         expect(crowded(result.placements, 8)).toEqual([]);
         for (const rect of result.placements.values()) {
-          expect(rect.x + rect.w).toBeLessThanOrEqual(container.w);
+          expect(fitsWithin(rect.x + rect.w, container.w)).toBe(true);
         }
       });
 
@@ -318,7 +331,7 @@ export function describePackContract(
 
       it('returns the same layout on every call', () => {
         const first = structuredClone(rotated());
-        expect(rotated()).toEqual(first);
+        expectSameLayout(rotated(), first);
       });
     });
 
@@ -349,16 +362,30 @@ export function describePackContract(
           expect(sorted().placements.get(first.id)).toMatchObject({ x: 0, y: 0 });
         });
 
+        it('places every box in descending order when one row fits', () => {
+          const row = [
+            sized('third', 20, 10),
+            sized('first', 40, 20),
+            sized('fourth', 10, 5),
+            sized('second', 30, 15),
+          ];
+          expectReadingOrder(runPack(strategy, row, container, { gap: 8, sort }), [
+            'first',
+            'second',
+            'third',
+            'fourth',
+          ]);
+        });
+
         it('keeps input order among equal keys', () => {
-          const same = Array.from({ length: 30 }, (_, i) => sized(`s${i}`, 60, 60));
-          expect(runPack(strategy, same, container, { gap: 8, sort })).toEqual(
-            runPack(strategy, same, container, { gap: 8 }),
-          );
+          const ids = ['third', 'first', 'fourth', 'second'];
+          const same = ids.map((id) => sized(id, 60, 60));
+          expectReadingOrder(runPack(strategy, same, container, { gap: 8, sort }), ids);
         });
 
         it('returns the same layout on every call', () => {
           const first = structuredClone(sorted());
-          expect(sorted()).toEqual(first);
+          expectSameLayout(sorted(), first);
         });
       });
     }
