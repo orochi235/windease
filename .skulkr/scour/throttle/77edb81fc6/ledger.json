@@ -10,6 +10,7 @@
   "src/throttle/publisher/drain.ts",
   "src/throttle/publisher/flush.ts",
   "src/throttle/publisher/gate.ts",
+  "src/throttle/publisher/globals.ts",
   "src/throttle/publisher/mark.ts",
   "src/throttle/publisher/state.ts"
  ],
@@ -884,7 +885,7 @@
   "lines": 1450
  },
  "lines": 862,
- "reviewAt": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
+ "reviewAt": "f1abe4ee8a9b6c8f4dc32fe3de2ec88add2a1746",
  "fixMoves": [
   {
    "run": 176,
@@ -898,6 +899,13 @@
    "after": 3,
    "from": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
    "to": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
+   "changed": true
+  },
+  {
+   "run": 202,
+   "after": 6,
+   "from": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
+   "to": "f1abe4ee8a9b6c8f4dc32fe3de2ec88add2a1746",
    "changed": true
   }
  ]

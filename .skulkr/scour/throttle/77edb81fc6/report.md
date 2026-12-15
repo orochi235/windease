@@ -1,11 +1,11 @@
 # throttle: saturation
 
-Repeated blind reviews of the area `throttle` (10 files, 862 lines) at the frozen commit
+Repeated blind reviews of the area `throttle` (11 files, 862 lines) at the frozen commit
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.33, or 40 occasions have run.
-Stopped: the next occasion's chance of a new finding is under 20% (5.6%); the next defect would cost about $0.39, over the limit of $0.33 (4× the $0.08 going rate). The next defect should cost about $0.39. `skulkr scour report throttle` rewrites this file from the ledger.
+Not stopped yet. The next defect should cost about $0.39. `skulkr scour report throttle` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -29,7 +29,6 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |       12 |       14.8 |    2.8 |    13.6% |       – |
 | all sources | Chao2     |         9 |       27 |        6.0 |    2.3 |     5.6% |       – |
 
 ## Defects
