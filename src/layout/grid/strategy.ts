@@ -73,7 +73,8 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     // A rejected drop still lays out the current grid, so the host can show
     // the rejection overlay against it.
     const accepted =
-      (reorder ?? items.some((item) => item.id === insertId)) || fitsCapacity(cfg, projected);
+      (!cell && (reorder ?? items.some((item) => item.id === insertId))) ||
+      fitsCapacity(cfg, projected);
     return { ...layoutGrid(accepted ? projected : items, container, cfg, true), accepted };
   },
   layout({ items, container, options, preview }): LayoutResult<string> {
@@ -94,21 +95,19 @@ export const gridStrategy: LayoutStrategy<void, string> = {
     const col = trackAt(geom.x, point.x);
     const row = trackAt(geom.y, point.y);
     if (col === undefined || row === undefined) return undefined;
+    const compact = cfg.compact === 'up';
     const source = items.find((item) => item.id === sourceId) ?? insertItem;
-    const span = source
-      ? clampSpan(
-          source,
-          geom.cols - col,
-          geom.rowCap === undefined ? undefined : geom.rowCap - row,
-        )
-      : { cols: 1, rows: 1 };
-    if (geom.spanRowCap !== undefined && row + span.rows > geom.spanRowCap) return undefined;
+    // A compacted pane keeps its span as gravity picks its actual row.
+    const availableRows = compact || geom.rowCap === undefined ? geom.rowCap : geom.rowCap - row;
+    const span = source ? clampSpan(source, geom.cols - col, availableRows) : { cols: 1, rows: 1 };
+    if (!compact && geom.spanRowCap !== undefined && row + span.rows > geom.spanRowCap)
+      return undefined;
     if (source && cfg.drop?.fit === 'refuse') {
       const full = clampSpan(source, geom.cols, geom.rowCap);
       if (span.cols < full.cols || span.rows < full.rows) return undefined;
     }
     const cell: LayoutCell = { col, row };
-    if (cfg.compact === 'up' && cfg.drop?.cell === 'displace') {
+    if (compact && cfg.drop?.cell === 'displace') {
       const priority = items.reduce((highest, item) => Math.max(highest, cellPriority(item)), 0);
       cell.priority = priority + 1;
     } else {
@@ -124,16 +123,16 @@ export const gridStrategy: LayoutStrategy<void, string> = {
         }
       }
     }
-    // The current geometry has no extent for tracks created by this span.
-    // Project just these hits to account for later pixel and share tracks.
-    if (
-      source &&
-      cfg.overflowMode === 'unplaced' &&
-      geom.rowTracks &&
-      row + span.rows > geom.y.count
-    ) {
+    // Trial a bounded compact drop at the row gravity assigns. Also account
+    // for tracks the current geometry has not drawn yet.
+    const unplaced = cfg.overflowMode === 'unplaced';
+    const boundedCompact = compact && (geom.rowCap !== undefined || unplaced);
+    const createsTrackedRows = unplaced && geom.rowTracks && row + span.rows > geom.y.count;
+    if (source && (boundedCompact || createsTrackedRows)) {
       const projected = projectGridDrop(items, { insertId: source.id, insertItem: source, cell });
-      if (gridGeometry(projected, container, cfg).pixelCulled.has(source.id)) return undefined;
+      const trial = gridGeometry(projected, container, cfg);
+      if (boundedCompact ? !trial.cells.has(source.id) : trial.pixelCulled.has(source.id))
+        return undefined;
     }
     return cell;
   },

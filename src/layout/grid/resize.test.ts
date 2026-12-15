@@ -59,6 +59,50 @@ const spanOf = (s: Store, id: string) =>
     | undefined;
 
 describe('gridStrategy resize affordances', () => {
+  it('includes visible empty rows in the extent of an uncapped span', () => {
+    const panes = [
+      { id: 'a', placement: { cell: { col: 0, row: 0 } } },
+      { id: 'b', placement: { cell: { col: 0, row: 9 } } },
+    ];
+    const result = run(panes, { ...OPTS, cols: 1, cell: { h: 30 } });
+    expect(result.affordances.find(({ id }) => id === 'resize-y-a')?.bounds?.valueMax).toBe(9);
+  });
+
+  it('refuses an intermediate span that would lose a sibling', () => {
+    const panes = [
+      { id: 'a' },
+      { id: 'b', placement: { span: { cols: 2 } } },
+      { id: 'c', placement: { span: { rows: 2 } } },
+    ];
+    const options = { ...OPTS, cols: 4, maxRows: 2 };
+    const aff = run(panes, options).affordances.find(({ id }) => id === 'resize-x-a')!;
+    expect(aff.bounds?.valueMax).toBe(3);
+    const request = (dx: number) =>
+      gridStrategy.dispatchAffordance?.({
+        event: { affordanceId: aff.id, kind: 'drag', payload: { dx } },
+        affordance: aff,
+        store: new Store(),
+        parentId: asNodeId('z'),
+        container: CONTAINER,
+        options,
+        items: panes,
+        state: undefined,
+      });
+    expect(request(1)).toBeUndefined();
+    expect(request(2)).toEqual([{ id: 'a', patch: { span: { cols: 3 } } }]);
+  });
+
+  it('omits a span handle when neither smaller nor larger spans can settle', () => {
+    const panes = [
+      { id: 'a', placement: { span: { cols: 2 } } },
+      { id: 'b', placement: { span: { rows: 2 } } },
+      { id: 'c', placement: { span: { cols: 2 } } },
+    ];
+    const result = run(panes, { ...OPTS, cols: 3, maxRows: 2 });
+    expect([...result.placements.keys()]).toEqual(['a', 'b', 'c']);
+    expect(result.affordances.some(({ id }) => id === 'resize-x-a')).toBe(false);
+  });
+
   it('emits nothing unless asked', () => {
     expect(run(items(4), { gap: 0, padding: 0 }).affordances).toEqual([]);
   });
@@ -257,8 +301,21 @@ describe('resize reach follows current grid geometry', () => {
       { id: 'a', placement: { span: { cols: 2 } } },
       { id: 'b', placement: { span: { rows: 2 } } },
     ];
-    const result = proposal(its, { resizable: true, cols: 4, maxRows: 2 }, 'a', 'x', -1);
-    expect(result.writes).toBeUndefined();
+    const options = { resizable: true, cols: 4, maxRows: 2 };
+    const id = 'resize-x-a';
+    const held = run(its.slice(0, -1), options).affordances.find((item) => item.id === id)!;
+    expect(run(its, options).affordances.some((item) => item.id === id)).toBe(false);
+    const writes = gridStrategy.dispatchAffordance?.({
+      event: { affordanceId: id, kind: 'drag', payload: { dx: -1 } },
+      affordance: held,
+      store: new Store(),
+      parentId: asNodeId('z'),
+      container: CONTAINER,
+      options,
+      items: its,
+      state: undefined,
+    });
+    expect(writes).toBeUndefined();
   });
 
   it('keeps a span update from overwriting the latest perpendicular value', () => {

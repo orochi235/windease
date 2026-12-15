@@ -42,6 +42,10 @@ section below.
   siblings that did not resize. Scroll panes with no maximum can grow past
   the viewport.
 - Strip seam bounds stop before an unplaced pane would replace a displayed one.
+- Grid seam handles stay aligned with visible tracks and clamp spans to places
+  the pane can reach. Compact grid previews check the span at its landing row.
+  Shelf packing favors an upright item on the next shelf when rotating it
+  would make the current shelf too tall.
 - Neighbor seam drags and keyboard controls stop before an intervening range
   would withhold a pane, even when the pane can be stored at zero width farther on.
 - Warped seams measure pointer overshoot in rendered pixels. Swelled tab bands
