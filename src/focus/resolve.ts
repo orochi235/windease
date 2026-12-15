@@ -116,7 +116,7 @@ function builtinResolve({
           store,
           parentId,
           host?.natural(),
-          geometry.activeDrag?.() ?? host?.drag(),
+          geometry.activeDrag ? (geometry.activeDrag() ?? undefined) : host?.drag(),
           host?.includeChild,
         );
         let chosen: string | null | undefined;

@@ -280,7 +280,7 @@ describe('focus successor', () => {
     const s = row(['placed', 'editor', 'loser']);
     const root = id('z');
     s.setStrategy(root, 'grid');
-    s.updateContainerConfig(root, { cols: 2, rows: 1, overflowMode: 'unplaced' });
+    s.updateContainerConfig(root, { cols: 2, maxRows: 1 });
     s.patchPlacement(id('placed'), { cell: { col: 0, row: 0 } });
     s.patchPlacement(id('editor'), { cell: { col: 1, row: 0 } });
     s.patchPlacement(id('loser'), { cell: { col: 0, row: 0 } });
