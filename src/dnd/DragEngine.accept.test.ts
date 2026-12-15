@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { collapse } from '../collapse.js';
+import { ContainerHost } from '../container-host/index.js';
 import { projectDeparture } from '../drop-departure.js';
 import {
   asNodeId,
@@ -9,6 +11,9 @@ import {
   type Rect,
   Store,
 } from '../index.js';
+import { pageStrategy } from '../layout/page.js';
+import { stripStrategy } from '../layout/strip/index.js';
+import { applyMove } from '../move.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
 import { type AcceptContext, DragEngine, type DropTarget } from './DragEngine/index.js';
 import type { DropIntent } from './dropIntent.js';
@@ -396,13 +401,116 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(s.getNodeTruth(z2)?.container?.childOrder).toEqual([hidden]);
   });
 
-  it('leaves a hidden incoming source out of the destination capacity count', () => {
-    const s = fullStore();
+  it('refuses a source hidden after arming an accepted drop', () => {
+    const s = openStore();
+    const source = asNodeId('p');
+    s.showNode(source);
     const e = engineWith(s, {});
-    s.hideNode(asNodeId('p'));
+    expect(e.state()?.hover?.accepted).toBe(true);
+    s.hideNode(source);
     e.drop();
-    expect(s.getParent(asNodeId('p'))?.id).toBe('z2');
-    expect(s.getNode(asNodeId('p'))?.lifecycle.state).toBe('hidden');
+    expect(s.getParent(source)?.id).toBe('z1');
+    expect(s.getNode(source)?.lifecycle.state).toBe('hidden');
+  });
+
+  it.each(['prune', 'unsplit'] as const)(
+    'refuses moves whose %s would rewrite a controlled ancestor',
+    (operation) => {
+      const s = fullStore();
+      const source = asNodeId('p');
+      const outer = asNodeId('z1');
+      const destination = asNodeId('z2');
+      const group = asNodeId('group');
+      s.registerNode(
+        createNode({
+          id: group,
+          parentId: outer,
+          container: {
+            strategyId: 'strip',
+            config: {},
+            ...(operation === 'prune' ? { autoPrune: true } : { autoUnsplit: true }),
+          },
+        }),
+      );
+      s.showNode(group);
+      // Form the branch before enabling its automatic teardown.
+      if (operation === 'unsplit') {
+        const survivor = asNodeId('survivor');
+        s.registerNode(createNode({ id: survivor, parentId: group }));
+        s.showNode(survivor);
+      }
+      s.moveNode(source, group);
+
+      const owner = vi.fn();
+      const e = new DragEngine(s);
+      e.registerOrderControl(outer, owner);
+      e.addDropTarget(destination, at(SQUARE));
+      e.tryBegin(source);
+      e.updateHoverByPoint(50, 50);
+      expect(e.state()?.hover?.accepted).toBe(false);
+      e.drop();
+      expect(s.getParentTruth(source)?.id).toBe(group);
+
+      applyMove(
+        s,
+        { kind: 'reparent', id: source, fromParentId: group, parentId: destination, at: 0 },
+        {
+          orderControlFor: (id) => (id === outer ? owner : undefined),
+        },
+      );
+      expect(s.getParentTruth(source)?.id).toBe(group);
+      expect(s.getContainerView(outer)?.childOrder).toEqual([group]);
+      expect(owner).not.toHaveBeenCalled();
+    },
+  );
+
+  it('projects a collapsed incumbent into the admission calculation', () => {
+    const s = new Store({ collapsePolicy: collapse() });
+    const origin = asNodeId('origin');
+    const destination = asNodeId('destination');
+    const rail = asNodeId('rail');
+    const source = asNodeId('source');
+    const container = { strategyId: 'with-collapse', config: {} };
+    s.registerNode(createNode({ id: origin, container }));
+    s.registerNode(createNode({ id: destination, container }));
+    s.registerNode(createNode({ id: rail, parentId: destination, container }));
+    s.registerNode(createNode({ id: source, parentId: origin }));
+    for (const id of [origin, destination, rail, source]) s.showNode(id);
+    const canAccept = vi.fn(
+      (items: LayoutItem[]) =>
+        items.reduce((sum, item) => sum + (item.collapse?.extent ?? 50), 0) <= 50,
+    );
+    const strategy = { ...exactlyTwoStrategy, canAccept };
+    const e = new DragEngine(s, { getStrategy: () => strategy });
+    e.addDropTarget(destination, at(SQUARE));
+    e.tryBegin(source);
+    e.updateHoverByPoint(50, 50);
+    expect(canAccept.mock.calls[0]?.[0][0]?.collapse).toEqual({ extent: 0 });
+    expect(e.state()?.hover?.accepted).toBe(true);
+  });
+
+  it('projects the assigned pager’s shown page for an incoming pane', () => {
+    const s = fullStore();
+    const destination = asNodeId('z2');
+    const source = asNodeId('p');
+    s.setStrategy(destination, 'pager');
+    s.updateContainerConfig(destination, { pages: 2 });
+    s.patchPlacement(source, { page: 7 });
+    const pager = pageStrategy(stripStrategy) as LayoutStrategy<unknown, string, unknown>;
+    const host = new ContainerHost(s, destination, new Map([['pager', pager]]));
+    host.setViewport({ w: 300, h: 100 });
+    host.command({ type: 'page', to: 1 });
+    const policy = vi.fn(
+      ({ items }: AcceptContext) => items.find((item) => item.id === source)?.placement?.page === 1,
+    );
+    const e = new DragEngine(s, { getStrategy: () => pager });
+    e.addDropTarget(destination, at(SQUARE, { acceptPolicy: policy }));
+    e.tryBegin(source);
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+    expect(s.getPlacement(source)?.page).toBe(1);
+    host.destroy();
   });
 
   it('counts only surviving groups when a source branch auto-prunes', () => {
@@ -605,6 +713,79 @@ describe('DragEngine — wrap drops', () => {
     });
   });
 
+  it.each([
+    { accepts: false, verdict: true, accepted: false, consulted: false },
+    { accepts: undefined, verdict: true, accepted: true, consulted: true },
+    { accepts: undefined, verdict: undefined, accepted: false, consulted: true },
+  ])(
+    'checks the nested hard rule before honoring the hovered verdict (%j)',
+    ({ accepts, verdict, accepted, consulted }) => {
+      const s = fullStore();
+      const outer = asNodeId('z2');
+      const inner = asNodeId('inner');
+      s.registerNode(
+        createNode({
+          id: inner,
+          parentId: outer,
+          container: { strategyId: 'reject', config: { accepts } },
+        }),
+      );
+      s.showNode(inner);
+      s.moveNode(asNodeId('a'), inner);
+      const policy = vi.fn(() => verdict);
+      const e = new DragEngine(s, {
+        getStrategy: () => ({ ...exactlyTwoStrategy, canAccept: () => false }),
+      });
+      e.addDropTarget(
+        outer,
+        at(SQUARE, {
+          getDropIntent: () => ({ kind: 'split', ontoId: 'a', axis: 'y', edge: 'start' }),
+          acceptPolicy: policy,
+        }),
+      );
+      e.tryBegin(asNodeId('p'));
+      e.updateHoverByPoint(50, 50);
+      expect(e.state()?.hover?.accepted).toBe(accepted);
+      expect(policy.mock.calls.length > 0).toBe(consulted);
+    },
+  );
+
+  it('asks the destination strategy about a same-parent wrapper', () => {
+    const s = fullStore();
+    const target = asNodeId('z2');
+    const canAccept = vi.fn((items: LayoutItem[]) => items.length >= 2);
+    const e = new DragEngine(s, { getStrategy: () => ({ ...exactlyTwoStrategy, canAccept }) });
+    e.addDropTarget(
+      target,
+      at(SQUARE, {
+        getDropIntent: () => ({ kind: 'split', ontoId: 'b', axis: 'y', edge: 'start' }),
+      }),
+    );
+    e.tryBegin(asNodeId('a'));
+    e.updateHoverByPoint(50, 50);
+    expect(canAccept.mock.calls[0]?.[0].map(({ id }) => id)).toEqual(['b']);
+    expect(e.state()?.hover?.accepted).toBe(false);
+  });
+
+  it('keeps strategy input order after a deferring policy sorts its own list', () => {
+    const s = fullStore();
+    const canAccept = vi.fn((items: LayoutItem[]) => items.map(({ id }) => id).join('') === 'abp');
+    const e = new DragEngine(s, { getStrategy: () => ({ ...exactlyTwoStrategy, canAccept }) });
+    e.addDropTarget(
+      asNodeId('z2'),
+      at(SQUARE, {
+        acceptPolicy({ items }) {
+          items.sort((a, b) => b.id.localeCompare(a.id));
+          return undefined;
+        },
+      }),
+    );
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    expect(canAccept.mock.calls[0]?.[0].map(({ id }) => id)).toEqual(['a', 'b', 'p']);
+  });
+
   it('accepts.max counts a wrap drop as no new child', () => {
     const s = fullStore();
     s.updateContainerConfig(asNodeId('z2'), { accepts: { max: 2 } });
@@ -774,7 +955,11 @@ describe('DragEngine — config.accepts', () => {
     e.updateHoverByPoint(50, 50);
     expect(e.state()?.hover?.accepted).toBe(true);
     expect(seen.map((items) => items.length)).toEqual([3, 3]);
-    expect(seen[0]).toBe(seen[1]);
+    const [policyItems, strategyItems] = seen;
+    expect(policyItems).not.toBe(strategyItems);
+    for (const [index, item] of (policyItems ?? []).entries()) {
+      expect(item).toBe(strategyItems?.[index]);
+    }
   });
 
   it('builds no child list for false or kinds alone', () => {

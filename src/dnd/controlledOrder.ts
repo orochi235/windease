@@ -1,3 +1,4 @@
+import { projectDeparture } from '../drop-departure.js';
 import type { NodeId } from '../node.js';
 import { placeRespectingPins, preservePinsAfterRemoval } from '../pinning.js';
 import type { Store } from '../store/index.js';
@@ -21,6 +22,27 @@ export interface ChildOrderChange {
  * writes to the store, and the host commits by re-rendering.
  */
 export type ChildOrderCommit = (nextChildIds: NodeId[], change: ChildOrderChange) => void;
+
+/** Whether automatic coalescing would rewrite a parent this drop cannot notify. */
+export function controlsDeparture(
+  store: Store,
+  source: NodeId,
+  destination: NodeId,
+  controlled: (id: NodeId) => boolean,
+): boolean {
+  if (store.getNodeTruth(source)?.membership?.parentId === destination) return false;
+  const { removed, replacement } = projectDeparture(store, source, destination);
+  const rewritesControlledParent = (id: NodeId | undefined) => {
+    if (id === undefined) return false;
+    const parent = store.getNodeTruth(id)?.membership?.parentId;
+    // A controlled arrival proposes its own settled child order to the host.
+    return parent !== undefined && parent !== destination && controlled(parent);
+  };
+  return (
+    rewritesControlledParent(replacement?.group.id) ||
+    [...removed].some((id) => id !== source && rewritesControlledParent(id))
+  );
+}
 
 /**
  * Hand a controlled parent the order this drop would have produced, and

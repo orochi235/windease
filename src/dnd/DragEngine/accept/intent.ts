@@ -22,7 +22,11 @@ export function checkIntent(
   if (intent.kind === 'cell') {
     // The host commits a controlled parent's order later, and that move
     // would release the cell written here.
-    if (!orderControls.has(targetId)) return true;
+    if (
+      !orderControls.has(targetId) ||
+      store.getNodeTruth(draggingId)?.membership?.parentId === targetId
+    )
+      return true;
     traceReject(targetId, `cell drop into a controlled parent`);
     return false;
   }

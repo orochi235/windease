@@ -63,6 +63,11 @@ const isOwn = (affordanceId: string) => affordanceId.startsWith(PAGE_PREFIX);
 
 const pageInners = new WeakMap<object, object>();
 
+/** Whether this registered strategy owns page assignment for its arrivals. */
+export function isPageStrategy(strategy: object | undefined): boolean {
+  return strategy !== undefined && pageInners.has(strategy);
+}
+
 function boundedOptions(options: Record<string, unknown>): Record<string, unknown> {
   return {
     ...options,
@@ -138,6 +143,18 @@ function clampPage(page: number, count: number): number {
 function assignedPageCount(items: readonly LayoutItem[], cfg: PageConfig, incumbent?: LayoutItem) {
   const first = Math.max(readCount(cfg.pages) ?? 1, incumbent ? assignedPage(incumbent) + 1 : 1);
   return items.reduce((n, item) => Math.max(n, assignedPage(item) + 1), first);
+}
+
+/** The slot assigned to an arrival, sized from the destination's existing pages. */
+export function assignedArrivalPage(
+  staying: readonly LayoutItem[],
+  options: Record<string, unknown>,
+  state: unknown,
+): number | undefined {
+  const cfg = options as PageConfig;
+  if (cfg.mode === 'flowed') return undefined;
+  const page = isPlainObject(state) && typeof state.page === 'number' ? state.page : 0;
+  return clampPage(page, assignedPageCount(staying, cfg));
 }
 
 /** Each page's items under `mode: 'assigned'`, with no layout run. */
@@ -437,12 +454,11 @@ export function pageStrategy<TInner>(
     options,
     items,
   }: Parameters<NonNullable<LayoutStrategy<PageState<TInner>, string, unknown>['land']>>[0]) => {
-    const cfg = options as PageConfig;
-    if (cfg.mode === 'flowed') return state;
     // Count pages without the arrivals: the page they carried is another container's.
     const arriving = new Set<string>(ids);
     const staying = items.filter((i) => !arriving.has(i.id));
-    const shown = clampPage(state.page, assignedPageCount(staying, cfg));
+    const shown = assignedArrivalPage(staying, options, state);
+    if (shown === undefined) return state;
     for (const id of ids) {
       if (store.getNodeTruth(id)?.membership?.placement.page === shown) continue;
       trace('layout', `page: ${id} landed on page ${shown}`);

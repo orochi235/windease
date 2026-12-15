@@ -171,15 +171,17 @@ export function useReorderSources(
     }
   }, [mode, controller, parentId]);
 
+  const canReorder = useCallback(
+    (childId: NodeId) =>
+      !store.isLocked(childId, 'move') &&
+      (parentId === undefined || !store.isLocked(parentId, 'dragOut')),
+    [parentId, store],
+  );
   const onPress = useCallback(
     (childId: NodeId) => (e: ReactPointerEvent<HTMLElement>) => {
       if (!controller || controller.state() || e.button > 0) return;
       if (touchScroll === true && e.pointerType === 'touch') return;
-      if (
-        store.isLocked(childId, 'move') ||
-        (parentId !== undefined && store.isLocked(parentId, 'dragOut'))
-      )
-        return;
+      if (!canReorder(childId)) return;
       if (press.current?.blocksTouch(e)) return;
       if (!isReorderGrip(e.target, e.currentTarget, mode)) {
         const { target, currentTarget } = e;
@@ -214,7 +216,7 @@ export function useReorderSources(
         },
       });
     },
-    [controller, threshold, touchHold, mode, touchScroll, store, parentId],
+    [controller, threshold, touchHold, mode, touchScroll, store, parentId, canReorder],
   );
 
   const bindSource = useMemo(() => {
@@ -232,7 +234,9 @@ export function useReorderSources(
             onPointerDown: onPress(childId),
             draggable: false,
             onDragStart: (event) => {
-              if (isReorderGrip(event.target, event.currentTarget, mode)) preventNativeDrag(event);
+              if (canReorder(childId) && isReorderGrip(event.target, event.currentTarget, mode)) {
+                preventNativeDrag(event);
+              }
             },
             'data-windease-reorder': mode === true ? 'true' : 'handle',
             ...(bindSource ? { ref: bindSource } : {}),
@@ -243,6 +247,6 @@ export function useReorderSources(
                 : {}),
           }
         : NONE,
-    [mode, controller, onPress, touchScroll, bindSource],
+    [mode, controller, onPress, touchScroll, bindSource, canReorder],
   );
 }

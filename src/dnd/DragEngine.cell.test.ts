@@ -120,6 +120,20 @@ describe('DragEngine — a drop onto an empty grid cell', () => {
     host.destroy();
   });
 
+  it.each(['a', 'p'])('only allows same-parent cell drops in a controlled grid (%s)', (source) => {
+    const s = build();
+    const e = dropOnCell(s, source);
+    let orderChanges = 0;
+    e.registerOrderControl(BOARD, () => {
+      orderChanges++;
+    });
+    expect(e.state()?.hover?.accepted).toBe(source === 'a');
+    e.drop();
+    expect(s.getContainerView(BOARD)?.childOrder).toEqual(['a']);
+    expect(s.getPlacement(asNodeId('a')).cell).toEqual(source === 'a' ? CELL : { col: 0, row: 0 });
+    expect(orderChanges).toBe(0);
+  });
+
   it('moves a child already in the grid to the cell without reordering it', () => {
     const s = build();
     dropOnCell(s, 'a').drop();

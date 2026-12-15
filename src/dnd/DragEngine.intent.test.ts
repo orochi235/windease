@@ -604,6 +604,25 @@ describe('DragEngine — drop intent', () => {
     expect(order(s, 'z')).toEqual([asNodeId('a'), asNodeId('b')]);
   });
 
+  it('resamples a stationary split when order control is installed or removed', () => {
+    const s = buildStore();
+    const e = new DragEngine(s);
+    const target = asNodeId('z');
+    e.addDropTarget(target, {
+      bounds: () => SQUARE,
+      getDropIntent: () => ({ kind: 'split', ontoId: 'a', axis: 'x', edge: 'start' }),
+    });
+    e.tryBegin(asNodeId('p'));
+    e.updateHoverByPoint(50, 50);
+    expect(e.state()?.hover?.accepted).toBe(true);
+
+    const off = e.registerOrderControl(target, vi.fn());
+    expect(e.state()?.hover?.accepted).toBe(false);
+    off();
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.cancel();
+  });
+
   it('lets an outer controlled surface target a nested uncontrolled stack', () => {
     const store = buildStore();
     const nested = asNodeId('nested');

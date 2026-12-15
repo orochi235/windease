@@ -148,9 +148,12 @@ export class DragEngine {
     const registration: ChildOrderCommit = (...args) => commit(...args);
     this.orderControls.set(id, registration);
     trace('dnd', `registerOrderControl: ${id} (total: ${this.orderControls.size})`);
+    this.resample();
     return () => {
-      if (this.orderControls.get(id) === registration) this.orderControls.delete(id);
+      if (this.orderControls.get(id) !== registration) return;
+      this.orderControls.delete(id);
       trace('dnd', `unregisterOrderControl: ${id} (total: ${this.orderControls.size})`);
+      this.resample();
     };
   }
 
@@ -345,7 +348,8 @@ export class DragEngine {
       if (latest) this.sample(latest.x, latest.y, false);
     } catch (error) {
       if (this.gesture === gesture) this.cancel('rejected');
-      throw error;
+      trace('dnd', `drag release sample failed: ${error}`);
+      return;
     }
     if (!this.active || this.gesture !== gesture) return;
     const hover = this.active.hover;

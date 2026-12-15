@@ -132,6 +132,34 @@ it('keeps a nearby seam’s padded hit target outside a frozen column', () => {
   expect(dispatch.mock.calls[0]?.[0].payload.grabOffset.x).toBe(-2);
 });
 
+it('measures the drag grab ratio against the displayed sticky pane', () => {
+  const dispatch = vi.fn();
+  const pane = asNodeId('pane');
+  const rect = { x: 0, y: 0, w: 100, h: 60, z: 2 };
+  const inset = { x: 0 };
+  const { container } = render(
+    <AffordanceLayer
+      render
+      store={new Store()}
+      dispatch={dispatch}
+      hitPad={0}
+      keyStep={1}
+      tabStop={false}
+      onActiveChange={() => {}}
+      affordances={[{ id: 'move', kind: 'drag-xy', rect, sticky: inset, childId: pane }]}
+      placements={new Map([[pane, rect]])}
+      sticky={new Map([[pane, inset]])}
+      scroll={{ x: 80, y: 0 }}
+    />,
+  );
+  const hit = container.querySelector<HTMLElement>('[data-affordance-hit="move"]')!;
+  hit.getBoundingClientRect = () => new DOMRect(0, 0, 100, 60);
+  fireEvent.pointerDown(hit, { pointerId: 1, clientX: 50, clientY: 30 });
+  fireEvent.pointerMove(hit, { pointerId: 1, clientX: 55, clientY: 30 });
+  expect(dispatch.mock.calls[0]?.[0].payload.grabRatio).toEqual({ x: 0.5, y: 0.5 });
+  fireEvent.pointerUp(hit, { pointerId: 1, clientX: 55, clientY: 30 });
+});
+
 it('leaves the exposed seam between two frozen cells', () => {
   const first = asNodeId('first');
   const last = asNodeId('last');

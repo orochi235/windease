@@ -1,4 +1,6 @@
+import { resolveLiveCollapse } from '../../../collapse.js';
 import { projectDeparture } from '../../../drop-departure.js';
+import { assignedArrivalPage, isPageStrategy } from '../../../layout/page.js';
 import { placementOf } from '../../../layout/placement-of.js';
 import { nodeToLayoutItem } from '../../../layout-node-adapter.js';
 import type { Size } from '../../../layout-types.js';
@@ -15,7 +17,7 @@ export interface PlacementProjection {
 
 /** The visible children in the order and placement the committed drop would use. */
 export function prospectiveItems(
-  world: Pick<DropWorld, 'store' | 'naturalSizeOf'>,
+  world: Pick<DropWorld, 'store' | 'naturalSizeOf' | 'getStrategy'>,
   targetId: NodeId,
   draggingId: NodeId,
   drop?: DropCandidate,
@@ -64,11 +66,14 @@ export function prospectiveItems(
     );
   }
   const items: AcceptItem[] = [];
+  let arrival: AcceptItem | undefined;
   for (const [index, id] of projected.entries()) {
     const lifted = replacement?.group.id === id ? replacement.survivor : undefined;
     const child = lifted ?? store.getNodeTruth(id);
     if (child?.lifecycle.state !== 'visible') continue;
     const item = nodeToLayoutItem(child) as AcceptItem;
+    const held = resolveLiveCollapse({ store, id: child.id }, removed);
+    if (held) item.collapse = held;
     const parentId = lifted ? id : child.membership?.parentId;
     if (parentId !== undefined && item.hints?.sizing && (id !== draggingId || !drop?.tear)) {
       const natural = world.naturalSizeOf?.(parentId, child.id);
@@ -78,6 +83,10 @@ export function prospectiveItems(
       const placement = { ...placementOf(item) };
       // Ordinary flow moves release the old grid cell, even in the same parent.
       delete placement.cell;
+      if (parentId !== targetId) {
+        delete placement.page;
+        arrival = item;
+      }
       if (intent?.kind === 'cell') placement.cell = intent.cell;
       if (store.getPinnedIndex(draggingId) !== null && container?.allowsPinning)
         placement.pinned = index;
@@ -101,6 +110,15 @@ export function prospectiveItems(
       }
     }
     items.push(item);
+  }
+  if (arrival && container && isPageStrategy(world.getStrategy?.(container.strategyId))) {
+    const options = (container.config ?? {}) as Record<string, unknown>;
+    const page = assignedArrivalPage(
+      items.filter((item) => item !== arrival),
+      options,
+      container.state,
+    );
+    if (page !== undefined) arrival.placement = arrival.meta = { ...placementOf(arrival), page };
   }
   return items;
 }
@@ -167,6 +185,8 @@ function projectedWrapItems(
     const child = lifted ?? store.getNodeTruth(id);
     if (child?.lifecycle.state !== 'visible') continue;
     const item = nodeToLayoutItem(child) as AcceptItem;
+    const held = resolveLiveCollapse({ store, id: child.id }, departing);
+    if (held) item.collapse = held;
     const parent = lifted ? id : child.membership?.parentId;
     if (parent !== undefined && item.hints?.sizing) {
       const natural = world.naturalSizeOf?.(parent, child.id);

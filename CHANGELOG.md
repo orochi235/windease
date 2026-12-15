@@ -79,6 +79,10 @@ section below.
 
 - The `dnd` trace logs each drop refusal (`checkAccept …: REJECT`) once per
   drag for each target and reason, rather than on every pointer sample.
+- Drops recheck live container policies, page assignment, and hidden panes.
+  Automatic group removal respects controlled ancestor orders. Composite
+  split drops finish filling the wrapper under the permission decision made
+  before the split.
 
 - Splitting a pane out of its own group keeps the validated target alive if a listener enables auto-pruning during wrapper registration.
 
@@ -175,6 +179,8 @@ section below.
 
 - CSS-flow Zones with reordering or raising enabled display panes in store
   order in flex and grid layouts while preserving pane DOM identity.
+- Drops in a non-wrapping flex row's padding follow the row's main axis.
+  Move and drag-out locks leave a reorder pane's native drags available.
 
 - Tilted grids draw each column resize seam in row-sized segments that follow
   the projected track edges.
@@ -185,6 +191,7 @@ section below.
 - Floating panes snap to the pane under the pointer when dragged away from a
   scrolled sticky pane. Sticky drag events can provide
   `LayoutEvent.payload.rawPoint` before the pointer is adjusted to the track.
+  Floating windows preserve the pointer's grab position when leaving a fill.
 
 ## 2.6.0
 
