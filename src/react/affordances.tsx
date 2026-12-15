@@ -18,6 +18,7 @@ import {
   type StickyInset,
   stuckRect,
 } from '../index.js';
+import { DESKTOP_DRAG_PREFIX, DESKTOP_RESIZE_PREFIX } from '../layout/desktop/config.js';
 import { DESKTOP_DEPTH_PREFIX } from '../layout/desktop-controls.js';
 import { unscopedAffordanceId } from '../layout/forward.js';
 import { clipUnderBands } from '../layout/sticky.js';
@@ -112,6 +113,19 @@ function seamAxis(aff: Affordance): 'x' | 'y' | undefined {
   return o === 'horizontal' ? 'x' : o === 'vertical' ? 'y' : undefined;
 }
 
+/** Keep resize padding out of the central part of a desktop title band. */
+function clipDesktopResizeHit(hit: Rect, resize: Rect, band: Rect, axis: 'x' | 'y'): Rect {
+  const span = axis === 'x' ? 'w' : 'h';
+  const inset = band[span] / (axis === 'x' ? 4 : 3);
+  const start = resize[axis] + resize[span] / 2 < band[axis] + band[span] / 2;
+  if (start) {
+    const end = Math.min(hit[axis] + hit[span], band[axis] + inset);
+    return { ...hit, [span]: Math.max(0, end - hit[axis]) };
+  }
+  const edge = Math.max(hit[axis], band[axis] + band[span] - inset);
+  return { ...hit, [axis]: edge, [span]: Math.max(0, hit[axis] + hit[span] - edge) };
+}
+
 function clipFrozenHit(hit: Rect, visible: Rect, axis: 'x' | 'y', band: Rect): Rect {
   const cross = axis === 'x' ? 'y' : 'x';
   const span = axis === 'x' ? 'w' : 'h';
@@ -202,6 +216,18 @@ export function AffordanceLayer({
     if (changed) publishBuryArm([...victims.values()].at(-1) ?? null);
   }, [affordances, publishBuryArm, renderMode]);
   if (!render) return null;
+  const titleBands = new Map<string, Rect>();
+  for (const aff of ordered) {
+    const id = unscopedAffordanceId(aff.id);
+    if (id.startsWith(DESKTOP_DRAG_PREFIX)) {
+      // Use the scoped prefix as well as the child so separate nested layers stay independent.
+      const layer = aff.id.slice(0, aff.id.length - id.length);
+      titleBands.set(
+        layer + id.slice(DESKTOP_DRAG_PREFIX.length),
+        stuckRect(aff.rect, aff.sticky, scroll, viewport),
+      );
+    }
+  }
   const frozen: { x: Rect[]; y: Rect[] } = { x: [], y: [] };
   if (placements && sticky) {
     for (const [id, inset] of sticky) {
@@ -268,6 +294,19 @@ export function AffordanceLayer({
           if (covers.length > 0) {
             clipHitArea = (hit) =>
               covers.reduce((r, band) => clipFrozenHit(r, shown, across, band), hit);
+          }
+        }
+        const id = unscopedAffordanceId(aff.id);
+        if (id.startsWith(DESKTOP_RESIZE_PREFIX)) {
+          const rest = id.slice(DESKTOP_RESIZE_PREFIX.length);
+          const colon = rest.indexOf(':');
+          const layer = aff.id.slice(0, aff.id.length - id.length);
+          const band = titleBands.get(layer + rest.slice(colon + 1));
+          if (band && band.h > 0) {
+            const axis = /[we]/.test(rest.slice(0, colon)) ? 'x' : 'y';
+            const previousClip = clipHitArea;
+            clipHitArea = (hit) =>
+              clipDesktopResizeHit(previousClip?.(hit) ?? hit, shown, band, axis);
           }
         }
         const onBuryArmChange = (victim: NodeId | null) => reportArm(aff.id, victim);

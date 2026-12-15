@@ -248,6 +248,32 @@ describe('desktop window depth', () => {
     host.destroy();
   });
 
+  it.each(['drag', 'zoom'] as const)(
+    'preserves the cascade when a controlled %s needs holds',
+    (action) => {
+      const { strategy } = harness();
+      const s = desktop({ drag: true, controls: ['zoom'] }, [
+        { id: 'mover' },
+        { id: 'held' },
+        { id: 'last' },
+      ]);
+      s.setLock(asNodeId('held'), { move: true });
+      const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+      host.setViewport(CONTAINER);
+      const before = host.layout().placements;
+      host.registerPlacementControl(asNodeId('mover'), () => {});
+      host.dispatchAffordance(
+        action === 'drag'
+          ? { kind: 'drag', affordanceId: 'desktop:drag:mover', payload: { dx: 50, dy: 0 } }
+          : { kind: 'click', affordanceId: 'desktop:zoom:mover', payload: {} },
+      );
+
+      expect(placementOf(s, 'held')).not.toHaveProperty('x');
+      expect(host.layout().placements).toEqual(before);
+      host.destroy();
+    },
+  );
+
   it('sends a front window behind a pinned peer while preserving the held slot', () => {
     const { click, layoutOf } = harness();
     const s = desktop({ controls: ['depth'] }, [
@@ -522,6 +548,24 @@ describe('desktop resize', () => {
   it('gives a shaded window nothing to resize', () => {
     const s = desktop({ resizable: true }, [{ id: 'a', placement: { minimized: true } }]);
     expect(ids(s)).toEqual([]);
+  });
+
+  it.each([12, 20])('keeps the center of a %dpx window title free of resize handles', (w) => {
+    const s = desktop({ resizable: true, drag: true, handleSize: 6 }, [{ id: 'a', w }]);
+    const { rect: title } = affordance(s, 'desktop:drag:a');
+    const x = title.x + title.w / 2;
+    const y = title.y + title.h / 2;
+    const { layoutOf } = harness();
+    expect(
+      layoutOf(s).affordances.filter(
+        ({ rect, id }) =>
+          id.startsWith('desktop:resize:') &&
+          x >= rect.x &&
+          x < rect.x + rect.w &&
+          y >= rect.y &&
+          y < rect.y + rect.h,
+      ),
+    ).toEqual([]);
   });
 
   it('draws the edges above the title band, and the minimize box above both', () => {

@@ -84,7 +84,7 @@ function withCascadeHolds(
     own ? { ...move, patch: { ...patch, ...own } } : move,
     ...Array.from(holds, ([id, hold]) => ({ id, patch: { ...hold } })),
   ];
-  return ctx.event.affordanceId.startsWith(DESKTOP_RESIZE_PREFIX) && (own || holds.size > 0)
+  return holds.size > 0 || (own && ctx.event.affordanceId.startsWith(DESKTOP_RESIZE_PREFIX))
     ? Object.assign(proposals, { [APPLY_ATOMIC_PLACEMENT]: (write: () => void) => write() })
     : proposals;
 }

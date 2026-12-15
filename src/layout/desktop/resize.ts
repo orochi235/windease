@@ -87,20 +87,26 @@ function edgeRect(
   rect: Rect,
   edgeSize: number,
   corners: ReadonlySet<Edge>,
+  titleBand: number,
 ): Rect | null {
   const e = Math.min(edgeSize, rect.w / 2, rect.h / 2);
   const c = Math.min(2 * edgeSize, rect.w / 2, rect.h / 2);
   if (e <= 0) return null;
   const { x, y, z, w, h } = rect;
+  // Keep the title band's center reachable even at the minimum window size.
+  const side = titleBand > 0 ? Math.min(e, w / 4) : e;
+  const cornerWidth = titleBand > 0 ? Math.min(c, w / 4) : c;
   switch (edge) {
     case 'n':
     case 's': {
-      const before = corners.has(edge === 'n' ? 'nw' : 'sw') ? c : 0;
-      const after = corners.has(edge === 'n' ? 'ne' : 'se') ? c : 0;
+      const before = corners.has(edge === 'n' ? 'nw' : 'sw') ? cornerWidth : 0;
+      const after = corners.has(edge === 'n' ? 'ne' : 'se') ? cornerWidth : 0;
       const width = w - before - after;
+      const height =
+        titleBand > 0 ? Math.min(e, edge === 'n' ? titleBand / 3 : h - (2 * titleBand) / 3) : e;
       return width <= 0
         ? null
-        : { x: x + before, y: edge === 'n' ? y : y + h - e, z, w: width, h: e };
+        : { x: x + before, y: edge === 'n' ? y : y + h - height, z, w: width, h: height };
     }
     case 'w':
     case 'e': {
@@ -109,14 +115,14 @@ function edgeRect(
       const height = h - before - after;
       return height <= 0
         ? null
-        : { x: edge === 'w' ? x : x + w - e, y: y + before, z, w: e, h: height };
+        : { x: edge === 'w' ? x : x + w - side, y: y + before, z, w: side, h: height };
     }
     default:
       return {
-        x: edge.endsWith('w') ? x : x + w - c,
+        x: edge.endsWith('w') ? x : x + w - cornerWidth,
         y: edge.startsWith('n') ? y : y + h - c,
         z,
-        w: c,
+        w: cornerWidth,
         h: c,
       };
   }
@@ -128,6 +134,7 @@ export function resizeAffordances(
   container: Size,
   cfg: DesktopConfig,
   edges: readonly Edge[],
+  titleBand: number,
 ): Affordance[] {
   const edgeSize = cfg.edgeSize ?? DEFAULT_EDGE_SIZE;
   const out: Affordance[] = [];
@@ -135,7 +142,7 @@ export function resizeAffordances(
     edges.filter((edge) => edge.length === 2 && (!item.lock?.move || edge !== 'nw')),
   );
   for (const edge of edges) {
-    const at = edgeRect(edge, rect, edgeSize, corners);
+    const at = edgeRect(edge, rect, edgeSize, corners, titleBand);
     if (!at) continue;
     const { x: xSide, y: ySide } = sidesOf(edge);
     const x = item.lock?.move && xSide === 'w' ? null : xSide;
