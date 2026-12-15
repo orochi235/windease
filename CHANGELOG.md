@@ -21,6 +21,8 @@ section below.
 - Store-driven Containers always have a frame div around the element that
   receives `className`. Direct-child selectors must match through that frame.
   See the [migration notes](README.md#next-release--zone-child-wrappers-in-css-flow).
+- TypeScript requires `strategyId` on `Zone` unless `hints.render` is explicitly
+  `'flow'`.
 
 ### Fixed
 
@@ -29,6 +31,8 @@ section below.
   siblings that did not resize. Scroll panes with no maximum can grow past
   the viewport.
 - Strip seam bounds stop before an unplaced pane would replace a displayed one.
+- Neighbor seam drags and keyboard controls stop before an intervening range
+  would withhold a pane, even when the pane can be stored at zero width farther on.
 
 - Strips keep rotated pane sizing through upright, report overflow from
   negative gaps, and keep proportional panes free of fixed toolbar defaults.
@@ -109,6 +113,8 @@ section below.
 - Declarative panels update their drop-policy kind and promote to containers
   on commit. Flow Zones honor pan and fit, and overflowing Zones let their
   scrolling wrapper reach the extra panes.
+- Focus raises in CSS-flow presets change paint depth without moving the
+  panes to different CSS slots.
 - Restoring a zoomed desktop window returns it to the cascade and gives its
   siblings their original cascade slots.
 - Store-driven Container chrome stays mounted when changing layout modes. Its

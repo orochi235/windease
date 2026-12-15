@@ -61,6 +61,7 @@ export function dispatchStrip({
     const {
       range: { lo, hi },
       proposalsAt,
+      admit,
     } = neighborResize(row, index);
     const target =
       cfg.overflowMode === 'overlap'
@@ -68,7 +69,7 @@ export function dispatchStrip({
         : resizeTarget(want, base, base + lo, base + hi, step);
     if ((target - base) * travel <= 0) return;
 
-    const admitted = admittedTarget(row, base, target, proposalsAt);
+    const admitted = admit(target);
     if (admitted === base) return;
     const proposals = proposalsAt(admitted);
     if (proposals.length > 2)

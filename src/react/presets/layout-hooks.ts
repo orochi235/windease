@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { readRaiseConfig, readReorderConfig } from '../../container-config.js';
 import type { Node, NodeId, PlacementCommit } from '../../index.js';
+import { previousOrderOfReorder, reorderWasRaise } from '../../store/events.js';
 import { useNodeSelector } from '../hooks.js';
 import { type LayoutInfo, useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
@@ -15,24 +16,53 @@ export function usePresetStrategy(id: NodeId): string | undefined {
   );
 }
 
-/** Let CSS flow follow the Store order when declared sorting or gestures manage it. */
-export function usePresetFlowOrder(
+/** Keep CSS slots independent of the order used to raise a pane. */
+export function usePresetFlowLayout(
   id: NodeId,
   isFlow: boolean,
   children: readonly Node[],
   declaresSort = false,
-): ReadonlyMap<NodeId, number> | undefined {
+): Pick<LayoutInfo, 'flowOrder' | 'flowDepth'> {
+  const store = useStore();
   const config = useNodeSelector(id, (node) => node.container?.config);
+  const raises = readRaiseConfig(config) !== undefined;
   const managesOrder =
     isFlow &&
     (declaresSort ||
       children.some((child) => child.order !== undefined) ||
       readReorderConfig(config) !== undefined ||
-      readRaiseConfig(config) !== undefined);
-  return useMemo(
-    () => (managesOrder ? new Map(children.map(({ id }, index) => [id, index])) : undefined),
-    [children, managesOrder],
-  );
+      raises);
+  const held = useRef<{ parent: NodeId; order: readonly NodeId[] } | null>(null);
+  useLayoutEffect(() => {
+    if (!isFlow || !raises) return;
+    const offReorder = store.events.on('node.reordered', (event) => {
+      if (event.parentId !== id) return;
+      if (!reorderWasRaise(event)) {
+        held.current = null;
+        return;
+      }
+      const previous = previousOrderOfReorder(event);
+      if (previous && held.current === null) held.current = { parent: id, order: previous };
+    });
+    const offMove = store.events.on('node.moved', ({ fromParentId, toParentId }) => {
+      if (id === fromParentId || id === toParentId) held.current = null;
+    });
+    return () => {
+      offReorder();
+      offMove();
+      held.current = null;
+    };
+  }, [store, id, isFlow, raises]);
+  return useMemo(() => {
+    if (!managesOrder) return {};
+    const rank = new Map(children.map((child, index) => [child.id, index]));
+    const saved = raises && held.current?.parent === id ? held.current.order : undefined;
+    const flowOrder = new Map<NodeId, number>();
+    for (const child of saved ?? []) if (rank.has(child)) flowOrder.set(child, flowOrder.size);
+    for (const child of rank.keys())
+      if (!flowOrder.has(child)) flowOrder.set(child, flowOrder.size);
+    return { flowOrder, ...(raises ? { flowDepth: rank } : {}) };
+  }, [children, id, managesOrder, raises]);
 }
 
 /** Registers `commit` as `id`'s placement control on whichever container is

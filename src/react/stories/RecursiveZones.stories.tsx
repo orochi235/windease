@@ -104,7 +104,7 @@ export const Trays: Story<Args> = ({ cols, trayChildren, showSecondTray }) => {
 
   const chrome: ChromeMap = useMemo(
     () => ({
-      zone: ({ children }) => <Zone>{children}</Zone>,
+      zone: ({ children }) => <Zone hints={{ render: 'flow' }}>{children}</Zone>,
       panel: ({ node }) => {
         const title = String(node.meta?.title ?? node.id);
         if (node.container) {

@@ -1,6 +1,6 @@
 import { type ReactNode, useRef } from 'react';
 import type { ChildSort } from '../../../child-sort.js';
-import type { FitMode, Node, NodeId, View } from '../../../index.js';
+import type { FitMode, Node, NodeHints, NodeId, View } from '../../../index.js';
 import { createNode, reconcileContainerConfig, reconcileContainerState } from '../../../index.js';
 import { assertPlacementProp } from '../../../reconcile.js';
 import { useLayoutContext } from '../../LayoutContext.js';
@@ -18,9 +18,7 @@ import {
 } from '../reconcile.js';
 import { ZoneShell } from './ZoneShell.js';
 
-/** Props for {@link Zone}. */
-export interface ZoneProps extends CommonBindingProps, PresentationalProps, AffordanceHostProps {
-  strategyId?: string;
+interface ZoneOptions extends CommonBindingProps, PresentationalProps, AffordanceHostProps {
   /** Config for this zone's strategy. Reconciled against what the last render
    *  declared: a changed key is applied and a dropped one deleted, while a key
    *  a gesture wrote — a stack's `activeId` — is left alone. */
@@ -62,6 +60,10 @@ export interface ZoneProps extends CommonBindingProps, PresentationalProps, Affo
    */
   kind?: string;
 }
+
+/** Props for {@link Zone}. CSS flow can omit the strategy. */
+export type ZoneProps = ZoneOptions &
+  ({ strategyId: string } | { hints: NodeHints & { render: 'flow' }; strategyId?: string });
 
 /**
  * A container preset: runs a layout strategy over its children and places

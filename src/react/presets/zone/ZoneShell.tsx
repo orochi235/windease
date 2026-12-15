@@ -33,18 +33,18 @@ import {
 import { hasJSXOwner } from '../../useNodeBinding.js';
 import { useSettle } from '../../useSettle.js';
 import { dropBag } from '../drop-bag.js';
-import { usePresetFlowOrder } from '../layout-hooks.js';
+import { usePresetFlowLayout } from '../layout-hooks.js';
 import { AbsoluteWrapper } from '../shell/AbsoluteWrapper.js';
 import { PresetShell } from '../shell/PresetShell.js';
 import { SplitPreview } from '../shell/SplitPreview.js';
 import type { PresetShellProps } from '../shell/types.js';
 import type { ZoneProps } from './Zone.js';
 
-export interface ZoneShellProps extends ZoneProps {
+export type ZoneShellProps = ZoneProps & {
   id: NodeId;
   measure: PresetShellProps['measure'];
   placesChildren: boolean;
-}
+};
 
 /** The same React shell owns descendants as a zone enters and leaves layout. */
 export function ZoneShell(props: ZoneShellProps) {
@@ -130,13 +130,13 @@ export function ZoneShell(props: ZoneShellProps) {
   // is needed for sibling-order reconciliation); the duplicate subscription
   // is cheap and keeps both responsibilities co-located with their use.
   const allChildren = useChildren(props.id);
-  const flowOrder = usePresetFlowOrder(
+  const flowLayout = usePresetFlowLayout(
     props.id,
     layout.mode === 'flow',
     allChildren,
     props.sort !== undefined,
   );
-  if (flowOrder) layoutInfo.flowOrder = flowOrder;
+  Object.assign(layoutInfo, flowLayout);
   const renderImperative = props.renderImperative;
   // Raising changes paint depth. Keep the DOM order the panes last committed
   // so focus during a pointer press cannot move the pressed pane's element.
@@ -194,7 +194,8 @@ export function ZoneShell(props: ZoneShellProps) {
           selfId={node.id}
           parentId={props.id}
           nodeId={node.id}
-          flowOrder={flowOrder?.get(node.id)}
+          flowOrder={flowLayout.flowOrder?.get(node.id)}
+          flowDepth={flowLayout.flowDepth?.get(node.id)}
           previewSource={layoutInfo.previewSourceId === node.id}
           armed={buryArmedId === node.id}
           hidden={hidden}
@@ -218,7 +219,7 @@ export function ZoneShell(props: ZoneShellProps) {
   }, [
     renderImperative,
     flow,
-    flowOrder,
+    flowLayout,
     mayPlaceImperative,
     imperativeChildren,
     layout.placements,
