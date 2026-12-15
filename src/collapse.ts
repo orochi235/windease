@@ -18,15 +18,19 @@ export interface CollapseDrag {
   accepts(targetId: NodeId): boolean;
 }
 
-/** Input to {@link resolveCollapse} and to a {@link CollapsePolicy}. */
+/** Input to a {@link CollapsePolicy}. */
 export interface CollapseInput {
   store: Store;
   /** The empty container being asked about. */
   id: NodeId;
   /** The parent whose layout is being evaluated, including a prospective parent. */
   parentId?: NodeId;
+  /** Read a node from the same record view used to decide whether the container is empty. */
+  getNode(id: NodeId): Node | undefined;
   drag?: CollapseDrag;
 }
+
+type CollapseQuery = Omit<CollapseInput, 'getNode'>;
 
 /**
  * Decides what an empty container does with the room it held. Return
@@ -36,7 +40,8 @@ export interface CollapseInput {
  * Asked on every layout of the parent, about each child that is a container
  * with nothing to show, so keep it pure and cheap. Nothing is stored: the
  * container's own `placement.size` stays where it was and takes over again as
- * soon as a child arrives.
+ * soon as a child arrives. Read records through `input.getNode(id)` to use
+ * the same published or live view as the caller's layout.
  */
 export type CollapsePolicy = (input: CollapseInput) => CollapseAnswer | null | undefined;
 
@@ -77,7 +82,7 @@ const consulting = new WeakMap<Store, Set<NodeId>>();
  * non-negative number, is traced and read as `undefined`.
  */
 export function resolveCollapse(
-  input: CollapseInput,
+  input: CollapseQuery,
   departing?: ReadonlySet<NodeId>,
 ): CollapseAnswer | null {
   return resolveCollapseFor(input, (id) => input.store.getNode(id), departing);
@@ -85,14 +90,14 @@ export function resolveCollapse(
 
 /** @internal Match truth-based structural projections under publication throttling. */
 export function resolveLiveCollapse(
-  input: CollapseInput,
+  input: CollapseQuery,
   departing?: ReadonlySet<NodeId>,
 ): CollapseAnswer | null {
   return resolveCollapseFor(input, (id) => input.store.getNodeTruth(id), departing);
 }
 
 function resolveCollapseFor(
-  input: CollapseInput,
+  input: CollapseQuery,
   read: (id: NodeId) => Node | undefined,
   departing?: ReadonlySet<NodeId>,
 ): CollapseAnswer | null {
@@ -112,9 +117,9 @@ function resolveCollapseFor(
   active.add(id);
   let chosen: CollapseAnswer | null | undefined;
   try {
-    chosen = policy({ ...input, parentId });
+    chosen = policy({ ...input, parentId, getNode: read });
   } catch (err) {
-    trace('layout', `collapse policy threw for ${id}, leaving it open: ${err}`);
+    trace('layout', `collapse policy threw for ${id}, leaving it open`, err);
     chosen = undefined;
   } finally {
     active.delete(id);

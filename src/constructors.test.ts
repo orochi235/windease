@@ -214,4 +214,19 @@ describe('createNode', () => {
     // @ts-expect-error Roots have no membership placement.
     expect(() => createNode(input)).toThrow(/requires a parentId/);
   });
+
+  it('requires a registered child before assigning a pin', () => {
+    const input = {
+      id: asNodeId('child'),
+      parentId: asNodeId('parent'),
+      placement: { pinned: 0 },
+    };
+    // @ts-expect-error Constructor placement cannot contain a pin.
+    expect(() => createNode(input)).toThrow(
+      expect.objectContaining({
+        code: 'pinned-reserved',
+        message: expect.stringMatching(/setPinned/),
+      }),
+    );
+  });
 });

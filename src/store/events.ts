@@ -127,18 +127,21 @@ type Reordered = StoreEvents['node.reordered'];
 
 // Keep the reorder context available to synchronous internal listeners without
 // changing the public event payload or retaining historical orders.
-const reorderContext = new WeakMap<
-  Reordered,
-  { previousOrder: readonly NodeId[]; raised: boolean }
->();
+interface ReorderContext {
+  previousOrder: readonly NodeId[];
+  raised?: boolean;
+  previousPlacement?: Readonly<Record<string, unknown>>;
+}
+
+const reorderContext = new WeakMap<Reordered, ReorderContext>();
 
 export function emitReordered(
   events: TypedEmitter<StoreEvents>,
   event: Reordered,
   previousOrder: readonly NodeId[],
-  raised = false,
+  details: Omit<ReorderContext, 'previousOrder'> = {},
 ): void {
-  reorderContext.set(event, { previousOrder, raised });
+  reorderContext.set(event, { previousOrder, ...details });
   try {
     events.emit('node.reordered', event);
   } finally {
@@ -148,6 +151,12 @@ export function emitReordered(
 
 export function previousOrderOfReorder(event: Reordered): readonly NodeId[] | undefined {
   return reorderContext.get(event)?.previousOrder;
+}
+
+export function previousPlacementOfReorder(
+  event: Reordered,
+): Readonly<Record<string, unknown>> | undefined {
+  return reorderContext.get(event)?.previousPlacement;
 }
 
 export function reorderWasRaise(event: Reordered): boolean {

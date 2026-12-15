@@ -111,6 +111,56 @@ test.describe('tear-out', () => {
     await expect(paths).toHaveAttribute('aria-selected', 'true');
   });
 
+  test('floats and docks a focused tab using only the keyboard', async ({ page }) => {
+    await openStory(page, STORY);
+    const channels = page.getByRole('tab', { name: 'Channels' });
+    await page.getByRole('tab', { name: 'Layers' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(channels).toBeFocused();
+    await page.keyboard.press('Shift+Enter');
+    await expect(floating(page)).toHaveText('channels');
+    const dock = page.getByRole('button', { name: 'Dock Channels' });
+    await expect(dock).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(floating(page)).toHaveText('');
+    await expect(channels).toBeFocused();
+    await expect(channels).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tabpanel', { name: 'Channels' })).toBeVisible();
+  });
+
+  test('keeps every docked tab associated with a panel during an incoming preview', async ({
+    page,
+  }) => {
+    await openStory(page, STORY);
+    await tearOut(page, 'layers');
+    const stack = page.getByTestId('stack');
+    const tablist = stack.getByRole('tablist');
+    const from = centerOf(await settledBox(page.getByTestId('chip-layers')));
+    const to = centerOf(await settledBox(tablist));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    await expect(stack.locator('[data-preview="true"]')).toHaveCount(1);
+
+    const tabs = tablist.getByRole('tab');
+    await expect(tabs).toHaveCount(2);
+    await expect(tablist.locator('[aria-selected="true"]')).toHaveCount(0);
+    await expect(tablist.locator('[tabindex="0"]')).toHaveCount(1);
+    expect(
+      await tabs.evaluateAll((elements) =>
+        elements.every((tab) => {
+          const panel = tab.ownerDocument.getElementById(tab.getAttribute('aria-controls') ?? '');
+          return panel?.getAttribute('role') === 'tabpanel' && panel.hidden;
+        }),
+      ),
+    ).toBe(true);
+    await page.mouse.up();
+    await expect(page.getByRole('tab', { name: 'Layers' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
   test('docks a tab at the right-hand start of an RTL strip', async ({ page }) => {
     await openStory(page, STORY);
     await page.getByTestId('stack').evaluate((stack) => stack.setAttribute('dir', 'rtl'));

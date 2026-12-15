@@ -19,6 +19,7 @@ const TINTS: Record<string, string> = {
 };
 const tint = (strategy: string) =>
   TINTS[strategy] ?? Object.entries(TINTS).find(([k]) => strategy.includes(k))?.[1] ?? '#64748b';
+const boxStroke = (box: Box, scale: number) => (box.strategy ? 2 : 1) / scale;
 
 interface Box {
   id: string;
@@ -106,6 +107,14 @@ export function StrategyMap({ rootId, viewport }: { rootId: string; viewport: Si
   const width = 560;
   const scale = Math.min(width / extentW, 320 / extentH);
   const containers = boxes.filter((b) => b.strategy);
+  for (const box of boxes) {
+    const { x, y, w, h } = box.rect;
+    const edge = boxStroke(box, scale) / 2;
+    left = Math.min(left, x - edge);
+    top = Math.min(top, y - edge);
+    right = Math.max(right, x + Math.max(w, 0) + edge);
+    bottom = Math.max(bottom, y + Math.max(h, 0) + edge);
+  }
   // Each label is centered on its box and shrunk to fit its width (monospace:
   // ~0.6em per character). Innermost boxes place first; an outer label that
   // would land on one already placed steps a line down or up until it clears.
@@ -164,7 +173,7 @@ export function StrategyMap({ rootId, viewport }: { rootId: string; viewport: Si
             fill={b.strategy ? tint(b.strategy) : undefined}
             fillOpacity={b.strategy ? 0.08 : undefined}
             stroke={b.strategy ? tint(b.strategy) : undefined}
-            strokeWidth={(b.strategy ? 2 : 1) / scale}
+            strokeWidth={boxStroke(b, scale)}
           >
             <title>{b.label ? `${b.id}: ${b.label}` : b.id}</title>
           </rect>

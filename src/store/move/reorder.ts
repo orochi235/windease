@@ -100,6 +100,7 @@ function applyReorder(
       c.store.events,
       { parentId, id, fromIndex, toIndex: finalIndex },
       parent.container.childOrder,
+      { previousPlacement: node.membership.placement },
     );
   }
   scheduleNotify(c);
