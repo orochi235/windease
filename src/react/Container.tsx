@@ -15,7 +15,7 @@ import { readDropConfig } from '../container-config.js';
 import type { AcceptPolicy } from '../dnd/DragEngine/index.js';
 import type { DropIntent } from '../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../dnd/edgeScroll.js';
-import { childRectsForContainer } from '../dnd/insertionIndex.js';
+import { childElementsForContainer } from '../dnd/insertionIndex.js';
 import {
   accessibleName,
   type ChildOrderCommit,
@@ -335,12 +335,12 @@ function FlowSplitPreview({
     const measure = () => {
       const box = container.current;
       if (!box) return;
-      const child = childRectsForContainer(box).find(({ id }) => id === split.ontoId);
+      const child = childElementsForContainer(box).find(({ id }) => id === split.ontoId);
       if (!child) {
         setRect(null);
         return;
       }
-      const next = { ...contentRectMapper(box)(child.rect), z: depth };
+      const next = { ...contentRectMapper(box).mapElement(child.element), z: depth };
       setRect((old) =>
         old &&
         old.x === next.x &&

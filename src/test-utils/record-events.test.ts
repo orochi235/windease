@@ -79,7 +79,7 @@ describe('recordEvents', () => {
     expect(rec.of('node.registered')).toHaveLength(1);
   });
 
-  it('keeps one forwarding method when emit spies are restored after stop', () => {
+  it('keeps the original function when emit spies are restored after stop', () => {
     const store = new Store();
     const first = recordEvents(store, 'node.registered');
     const emit = store.events.emit;
@@ -97,6 +97,20 @@ describe('recordEvents', () => {
     next.stop();
   });
 
+  it('continues recording after an earlier emit spy is restored', () => {
+    const store = new Store();
+    const spy = vi.spyOn(store.events, 'emit');
+    const recorder = recordEvents(store, 'node.registered');
+    store.registerNode(zone('z'));
+    expect(spy).toHaveBeenCalledWith('node.registered', { id: 'z' });
+    spy.mockRestore();
+
+    store.registerNode(panel('a', 'z'));
+
+    expect(recorder.of('node.registered').map(({ id }) => id)).toEqual(['z', 'a']);
+    recorder.stop();
+  });
+
   it('starts each event with an empty list so absence is assertable', () => {
     const store = new Store();
     const rec = recordEvents(store, 'node.registered', 'node.moved');
@@ -106,7 +120,7 @@ describe('recordEvents', () => {
     expect(rec.of('node.moved')).toEqual([]);
   });
 
-  it('reinstalls forwarding when a spy predates the first recorder', () => {
+  it('starts another recorder after restoring an earlier spy', () => {
     const store = new Store();
     const spy = vi.spyOn(store.events, 'emit');
     const first = recordEvents(store, 'node.registered');

@@ -67,6 +67,12 @@ section below.
 - Locked grips leave touch scrolling available. Pending reorder presses check
   that their grip is still eligible, and canceled drags suppress their release
   click even after a pause or while another mouse button is held.
+- Workspace seams remain usable at a zero-size floor. Reveal handles use a
+  visible anchor and ignore locks on neighbors that no longer share the edge.
+- SVG drop coordinates follow their viewport transform. Rotated flow previews
+  and workspace measurements use the pane’s original box, and initial viewport
+  fitting preserves fractional dimensions.
+- The frozen `IDENTITY_VIEW` constant is typed as read-only.
 - Workspace resize handles respect clipping ancestors and cancel held gestures
   when the seam changes its sizing target or axis. Keyboard focus keeps a Tab
   entry when the selected pane's wrapper disappears and leaves shadow-hosted

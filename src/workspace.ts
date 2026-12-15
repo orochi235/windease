@@ -39,6 +39,8 @@ export interface WorkspaceInput {
   /** Each root's box as the host has laid it out, all in one space. A root
    *  that is hidden, or not yet measured, has none. */
   rects: ReadonlyMap<NodeId, Rect>;
+  /** The visible clip of each measured root. Omitted entries use the whole box. */
+  clips?: ReadonlyMap<NodeId, Omit<Rect, 'z'>>;
   /** A root that fills the workspace while every other one is withheld.
    *  Absent, the first shown root with `hints.zoom` is; `null` zooms none. */
   zoom?: NodeId | null;
@@ -129,12 +131,9 @@ function resizeLocked(
     const after = read(other.after);
     if (!before || !after || before.membership || after.membership) return false;
     if (!locked(other.before) && !locked(other.after)) return false;
-    if (mode === 'resize') {
-      if (isHidden(read, other.before) || isHidden(read, other.after)) return false;
-      const measured = input.rects.has(other.before) && input.rects.has(other.after);
-      if (measured && !resolveSeam(input, other, read)) return false;
-    }
-    return true;
+    if (isHidden(read, other.before) || isHidden(read, other.after)) return mode === 'reveal';
+    const measured = input.rects.has(other.before) && input.rects.has(other.after);
+    return !measured || resolveSeam(input, other, read) !== undefined;
   });
 }
 
@@ -182,8 +181,7 @@ export function canCommitWorkspaceReveal(
   return (
     seam !== undefined &&
     zoomedOf(input, read) === undefined &&
-    hiddenEndpoint(input, read, seam) === revealId &&
-    revealAnchor(input, seam, revealId) !== undefined &&
+    revealAffordance(input, seam, read)?.reveal?.id === revealId &&
     !resizeLocked(read, seam, input, 'reveal', (id) => input.store.isLocked(id, 'resize'))
   );
 }
@@ -232,14 +230,12 @@ function resolveSeam(
     : { x: crossStart, y: at, z: 0, w: cross, h: thickness };
 
   const total = extentA + extentB;
-  const min = Math.max(
-    floorOf(read, seam.before, seam.axis),
-    total - ceilingOf(read, seam.after, seam.axis),
-  );
-  const max = Math.min(
-    ceilingOf(read, seam.before, seam.axis),
-    total - floorOf(read, seam.after, seam.axis),
-  );
+  const floorA = floorOf(read, seam.before, seam.axis);
+  const floorB = floorOf(read, seam.after, seam.axis);
+  const min = Math.max(floorA, total - ceilingOf(read, seam.after, seam.axis));
+  const max = Math.min(ceilingOf(read, seam.before, seam.axis), total - floorB);
+  const visible = (extent: number, floor: number) =>
+    extent > 0 || (extent === 0 && floor <= EPSILON);
   if (!Number.isFinite(total)) return undefined;
   return {
     seam,
@@ -248,7 +244,7 @@ function resolveSeam(
     pos: extentA,
     min,
     max,
-    hasVisibleEndpoints: extentA > 0 && extentB > 0,
+    hasVisibleEndpoints: visible(extentA, floorA) && visible(extentB, floorB),
   };
 }
 
@@ -397,12 +393,20 @@ function revealAffordance(
   const x = seam.axis === 'x';
   const thickness = input.seamSize ?? SEAM_SIZE;
   const at = beforeHidden ? (x ? v.x : v.y) : (x ? v.x + v.w : v.y + v.h) - thickness;
+  const rect = x
+    ? { x: at, y: v.y, z: 0, w: thickness, h: v.h }
+    : { x: v.x, y: at, z: 0, w: v.w, h: thickness };
+  const clip = input.clips?.get(beforeHidden ? seam.after : seam.before);
+  if (
+    clip &&
+    (Math.min(rect.x + rect.w, clip.x + clip.w) <= Math.max(rect.x, clip.x) ||
+      Math.min(rect.y + rect.h, clip.y + clip.h) <= Math.max(rect.y, clip.y))
+  )
+    return undefined;
   return {
     id: `workspace-reveal-${hiddenId}`,
     kind: x ? 'resize-x' : 'resize-y',
-    rect: x
-      ? { x: at, y: v.y, z: 0, w: thickness, h: v.h }
-      : { x: v.x, y: at, z: 0, w: v.w, h: thickness },
+    rect,
     cursor: x ? 'ew-resize' : 'ns-resize',
     label: 'show',
     childId: hiddenId,
