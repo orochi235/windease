@@ -4,8 +4,8 @@ Repeated blind reviews of the area `layout.pack-page` (10 files, 1408 lines) at 
 `ccbc0fecf1`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.29, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.14. `skulkr scour report layout.pack-page` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.31, or 40 occasions have run.
+Not stopped yet. The next defect should cost about $0.18. `skulkr scour report layout.pack-page` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -24,6 +24,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   7 | codex  |        8 |   6 |       47 |  22 |  14 |       61.8 |   14.8 |    21.6% | $0.58 |    $0.08 |     3.6 |
 |   8 | codex  |       10 |   6 |       53 |  26 |  15 |       72.7 |   19.7 |    23.7% | $0.70 |    $0.08 |     4.2 |
 |   9 | codex  |        7 |   2 |       55 |  26 |  15 |       75.0 |   20.0 |    22.5% | $0.50 |    $0.09 |     2.7 |
+|  10 | codex  |        6 |   5 |       60 |  30 |  16 |       85.3 |   25.3 |    25.1% | $0.58 |    $0.09 |     3.5 |
+|  11 | codex  |        5 |   2 |       62 |  30 |  18 |       84.7 |   22.7 |    23.9% | $0.53 |    $0.10 |     3.3 |
+|  12 | codex  |        5 |   1 |       63 |  30 |  17 |       87.3 |   24.3 |    23.2% | $0.50 |    $0.10 |     3.0 |
+|  13 | codex  |        6 |   2 |       65 |  31 |  17 |       91.1 |   26.1 |    23.1% | $0.64 |    $0.11 |     3.7 |
+|  14 | codex  |        8 |   3 |       68 |  31 |  20 |       90.3 |   22.3 |    21.5% | $0.56 |    $0.11 |     3.5 |
+|  15 | codex  |        4 |   1 |       69 |  32 |  19 |       94.2 |   25.2 |    21.9% | $0.59 |    $0.12 |     3.5 |
 
 ## Estimates
 
@@ -32,7 +38,7 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |         9 |       55 |        9.0 |   20.0 |    22.5% |       – |
+| all sources | Chao2     |        15 |       69 |       15.0 |   25.2 |    21.9% |       – |
 
 ## Defects
 
@@ -41,7 +47,7 @@ Each source's column counts the occasions that found the defect.
 | id  | defect                                                                                                                          | where                                                                     | first | codex | severity |
 |-----|---------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|------:|------:|----------|
 | D1  | Unknown pack sort names can throw during layout                                                                                 | src/layout/pack.ts:57 (sortKeys)                                          |     1 |     3 | low      |
-| D2  | Reordering the sole child on the last assigned page targets the previous page                                                   | src/layout/page.ts:115 (shownWithSource)                                  |     1 |     5 | medium   |
+| D2  | Reordering the sole child on the last assigned page targets the previous page                                                   | src/layout/page.ts:115 (shownWithSource)                                  |     1 |    10 | medium   |
 | D3  | Assigned drop acceptance scales with empty page count on every pointermove                                                      | src/layout/page.ts:116 (shownWithSource)                                  |     1 |     3 | medium   |
 | D4  | Flowed packing can place later cards on earlier pages                                                                           | src/layout/page.ts:146 (paginate)                                         |     1 |     1 | medium   |
 | D5  | Flowed layout retains every page's copy of the remaining overflow list                                                          | src/layout/page.ts:160 (paginate)                                         |     1 |     2 | medium   |
@@ -59,7 +65,7 @@ Each source's column counts the occasions that found the defect.
 | D17 | Shared pane caps are settled before sibling floors change the available space                                                   | src/layout/resize.ts:100 (clampExplicitSizes)                             |     2 |     1 | medium   |
 | D18 | A batch arrival can keep an empty desktop selected because it uses page numbers from the source                                 | src/layout/page.ts:293 (landOnShownPage)                                  |     2 |     2 | medium   |
 | D19 | Flowed grid previews keep cells that the committed reorder clears                                                               | src/layout/page.ts:139 (paginate)                                         |     2 |     1 | medium   |
-| D20 | Flowed page results drop the preview acceptance flag                                                                            | src/layout/page.ts:368 (compose)                                          |     2 |     1 | medium   |
+| D20 | Flowed page results drop the preview acceptance flag                                                                            | src/layout/page.ts:368 (compose)                                          |     2 |     2 | medium   |
 | D21 | Page wrappers drop the pointer before running the inner layout                                                                  | src/layout/page.ts:335 (compose)                                          |     2 |     2 | medium   |
 | D22 | Preview insertion disagrees with store insertion for clamped or omitted indices                                                 | src/layout/preview-items.ts:19 (withPreviewItem)                          |     2 |     1 | low      |
 | D23 | Wrapping a strategy suppresses its config conflict diagnostics                                                                  | src/layout/inner-config.ts:31 (compositeSpec)                             |     2 |     2 | low      |
@@ -71,14 +77,14 @@ Each source's column counts the occasions that found the defect.
 | D29 | When a nested config is present, conflicts are still reported between flat options that are ignored                             | src/layout/inner-config.ts:63 (compositeSpec)                             |     4 |     3 | low      |
 | D30 | During a preview, the page an incoming child came from can change which page is shown                                           | src/layout/page.ts:204 (paginate)                                         |     4 |     3 | medium   |
 | D31 | A capped weighted row leaves room unused while an uncapped pane could still grow                                                | src/layout/resize.ts:229 (shareLeftover)                                  |     4 |     3 | medium   |
-| D32 | A later sorted item can push earlier items onto separate pages even though they fit together                                    | src/layout/page.ts:171 (paginate)                                         |     4 |     3 | medium   |
+| D32 | A later sorted item can push earlier items onto separate pages even though they fit together                                    | src/layout/page.ts:171 (paginate)                                         |     4 |     4 | medium   |
 | D33 | Cell hit testing ignores the page switcher offset, so drops land under the switcher instead of in the page body                 | src/layout/page.ts:530 (cellAt)                                           |     4 |     1 | low      |
 | D34 | A top page bar does not shift a wrapped stack's tab geometry, so the tabs stay at the old origin                                | src/layout/page.ts:429 (compose)                                          |     4 |     2 | medium   |
 | D35 | Decimal shares can make a strip overflow a width its floors allow                                                               | src/layout/resize.ts:229 (shareLeftover)                                  |     5 |     1 | medium   |
 | D36 | Flowed pages resize their grid using geometry different from the rendered grid                                                  | src/layout/page.ts:367 (pageStrategy)                                     |     5 |     2 | medium   |
 | D37 | The pocket search can take cubic time on ordinary mixed-size layouts                                                            | src/layout/pack.ts:266 (packPocketPass)                                   |     5 |     1 | medium   |
 | D38 | A second inner config patch in one affordance can undo the first                                                                | src/layout/inner-config.ts:37 (innerConfigPatch)                          |     5 |     2 | medium   |
-| D39 | Desktop config validation rejects the legacy overflow mode that the packer still handles correctly                              | src/layout/inner-config.ts:60 (compositeSpec)                             |     6 |     1 | low      |
+| D39 | Desktop config validation rejects the legacy overflow mode that the packer still handles correctly                              | src/layout/inner-config.ts:60 (compositeSpec)                             |     6 |     4 | low      |
 | D40 | A small drift limit does not narrow repel's search, so it still scans the whole unrestricted candidate grid                     | src/layout/repel.ts:98 (layout)                                           |     6 |     1 | low      |
 | D41 | Flowed grid previews draw live resize handles on panes the preview has displaced                                                | src/layout/page.ts:190 (paginate)                                         |     6 |     1 | low      |
 | D42 | Flowed pagination reruns the inner layout on nearly every suffix prefix, which wastes work                                      | src/layout/page.ts:179 (paginate)                                         |     7 |     3 | high     |
@@ -92,6 +98,20 @@ Each source's column counts the occasions that found the defect.
 | D50 | A top page bar shifts bottom-sticky geometry twice                                                                              | src/layout/page.ts:258 (shiftInset)                                       |     8 |     2 | medium   |
 | D51 | Flowed pages skip the wrapped strategy's own preview and silently use a generic one                                             | src/layout/page.ts:209 (paginate)                                         |     8 |     1 | low      |
 | D52 | The packing documentation wrongly says sorting keeps the same set of items fitting                                              | src/layout/pack.ts:82 (packQueue)                                         |     8 |     1 | low      |
-| D53 | Composite config checking rejects a working flat inner option whose key the outer options also use                              | src/layout/inner-config.ts:67 (compositeSpec)                             |     8 |     1 | low      |
+| D53 | Composite config checking rejects a working flat inner option whose key the outer options also use                              | src/layout/inner-config.ts:67 (compositeSpec)                             |     8 |     3 | low      |
 | D54 | A zero content measurement makes a sized desktop or repel item disappear                                                        | src/layout/item-place.ts:17 (itemSize)                                    |     9 |     1 | medium   |
 | D55 | Assigned-page arrivals run the inner layout after the move has already changed the store                                        | src/layout/page.ts:371 (landOnShownPage)                                  |     9 |     1 | medium   |
+| D56 | A truncated justified gallery loses its ragged last-row rule                                                                    | src/layout/justified.ts:206 (layout)                                      |    10 |     3 | low      |
+| D57 | Nested assigned pagers overwrite the outer page's assignment when a child arrives                                               | src/layout/page.ts:604 (land)                                             |    10 |     1 | medium   |
+| D58 | The bottom page bar creates overflow inside the viewport                                                                        | src/layout/page.ts:522 (compose)                                          |    10 |     4 | medium   |
+| D59 | A same-parent reorder can preview a page change that the commit never makes                                                     | src/layout/page.ts:241 (paginate)                                         |    10 |     2 | medium   |
+| D60 | An inner wrapper's config suppresses warnings that flat options are ignored                                                     | src/layout/inner-config.ts:65 (compositeSpec)                             |    10 |     1 | low      |
+| D61 | Insert previews displace siblings whose childOrder slots are pinned, unlike the committed insert                                | src/layout/preview-items.ts:22 (withPreviewItem)                          |    11 |     2 | medium   |
+| D62 | Focus succession can select a tile that sits on a withheld flowed page                                                          | src/layout/page.ts:549 (pageStrategy.shownChildren)                       |    11 |     1 | medium   |
+| D63 | Checking whether an assigned page accepts a drop changes the child order the drop would produce                                 | src/layout/page.ts:146 (shownWithSource)                                  |    12 |     1 | medium   |
+| D64 | Bounded justified rows ignore the height band even when every item could fit inside it                                          | src/layout/justified.ts:35 (fittingRows)                                  |    13 |     2 | medium   |
+| D65 | A flowed page skips the wrapped strategy's arrival hook when its host has no viewport yet                                       | src/layout/page.ts:413 (pageStrategy)                                     |    13 |     1 | low      |
+| D66 | Pocketing into an empty bin drops the rotation channel from the result                                                          | src/layout/pack.ts:259 (packPocketPass)                                   |    14 |     1 | low      |
+| D67 | Flowed pagination loses its bin constraint when the wrapper config is explicitly nested                                         | src/layout/page.ts:66 (innerOptions)                                      |    14 |     1 | medium   |
+| D68 | A top page bar adds its full height to a vertical grid resize                                                                   | src/layout/page.ts:423 (pageStrategy)                                     |    14 |     1 | medium   |
+| D69 | Flowed previews accept or reject the same drop depending on which page is shown                                                 | src/layout/page.ts:466 (compose)                                          |    15 |     1 | medium   |
