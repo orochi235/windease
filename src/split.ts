@@ -199,6 +199,7 @@ function registerGroup(
     strategyId: string;
     config: unknown;
     placement?: Record<string, unknown> | undefined;
+    hints?: NodeHints | undefined;
     allowsPinning?: boolean | undefined;
   },
 ): void {
@@ -211,6 +212,7 @@ function registerGroup(
       allowsPinning: input.allowsPinning,
     },
     placement: input.placement,
+    hints: input.hints,
     kind: 'group',
   });
   store.registerNode(node);
@@ -376,14 +378,17 @@ function proposedPane(
   node: Node,
   floor: Size,
   retainPlacement: boolean,
+  naturalSizes: SplitStrict['naturalSizes'],
   departing?: ReadonlySet<NodeId>,
 ): StrictPane {
   const { placement, meta: _meta, ...item } = nodeToLayoutItem(node);
   const collapse = resolveLiveCollapse({ store, id: node.id }, departing);
+  const natural = node.hints?.sizing ? naturalSizes?.get(node.id) : undefined;
   return {
     ...item,
     hints: { ...item.hints, minSize: floor },
     ...(retainPlacement && placement ? { placement, meta: placement } : {}),
+    ...(natural ? { natural } : {}),
     ...(collapse ? { collapse } : {}),
   };
 }
@@ -570,6 +575,7 @@ function assertSplitFits(
       child,
       checkedFloor(id, 'split', child, mode === 'reconfigure' ? undefined : strict.minSize),
       mode !== 'wrap',
+      strict.naturalSizes,
     ),
   );
   const newItems = input.newIds.map((id) => ({ id, hints: { minSize: newFloor } }));
@@ -611,7 +617,9 @@ function assertSplitFits(
       refuse(id, 'split', { axis, needed: floor, available: fixed });
     }
     const parentItems = visible.flatMap((child) =>
-      child.id === id ? items : [proposedPane(store, child, floorOf(child.hints?.minSize), true)],
+      child.id === id
+        ? items
+        : [proposedPane(store, child, floorOf(child.hints?.minSize), true, strict.naturalSizes)],
     );
     // Share only the original slot, using the sizing mode of the full row.
     short = strictStripShortfall(
@@ -659,6 +667,7 @@ export function assertSplitIntoFits(
         node,
         checkedFloor(id, 'splitInto', node, strict.minSize),
         false,
+        strict.naturalSizes,
         removed,
       ),
     ];
@@ -748,6 +757,26 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
   const pinned = store.getPinnedIndex(id);
   const selection = selectedSlot(store, parentId, id);
   delete placement.pinned;
+  // The wrapper replaces the pane in the outer layout. Keep the hints that
+  // set that slot without carrying the pane's own chrome or render mode.
+  const { preferredSize, minSize, maxSize, aspect, sizing, turn } = node?.hints ?? {};
+  const measured = input.strict?.naturalSizes?.get(id);
+  const outerMin = input.strict?.minSize ? floorOf(minSize, input.strict.minSize) : minSize;
+  const outerPreferred =
+    sizing && measured
+      ? {
+          w: sizing.w && Number.isFinite(measured.w) ? measured.w : (preferredSize?.w ?? 0),
+          h: sizing.h && Number.isFinite(measured.h) ? measured.h : (preferredSize?.h ?? 0),
+        }
+      : preferredSize;
+  const outerHints: NodeHints = {
+    ...(outerPreferred ? { preferredSize: outerPreferred } : {}),
+    ...(outerMin ? { minSize: outerMin } : {}),
+    ...(maxSize ? { maxSize } : {}),
+    ...(aspect === undefined ? {} : { aspect }),
+    ...(sizing ? { sizing } : {}),
+    ...(turn === undefined ? {} : { turn }),
+  };
 
   const outerConfig =
     input.direction === 'both'
@@ -762,6 +791,7 @@ function applyWrap(store: Store, id: NodeId, input: SplitInput): void {
     strategyId: input.direction === 'grid' ? 'grid' : 'strip',
     config: outerConfig,
     placement,
+    ...(Object.keys(outerHints).length ? { hints: outerHints } : {}),
   });
   store.showNode(groupId);
   // Hand off the selected slot before the pane moves, so a departure

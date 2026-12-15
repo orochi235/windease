@@ -179,6 +179,8 @@ section below.
   Nested controls and exclusive config groups report each conflict once.
 - Workspace reveal handles require an anchor with visible area. DOM mapping
   preserves fractional borders and ignores transforms on ordinary inline boxes.
+- Strict splits can use measured content to check available space and preserve
+  the wrapped pane's sizing in its parent.
 - Flowed pagination builds each page in child order and ends it at the first
   child that does not fit. If the inner strategy sorts items, page boundaries
   can change.
