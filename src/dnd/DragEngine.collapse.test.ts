@@ -13,10 +13,15 @@ const MAIN_RECT: Rect = { x: 0, y: 0, z: 0, w: 400, h: 300 };
 const SHUT_RECT: Rect = { x: 0, y: 0, z: 0, w: 0, h: 300 };
 
 /** root ▸ [side (empty), main ▸ [doc]]. */
-function scene(policy?: CollapsePolicy, sideConfig: Record<string, unknown> = {}) {
+function scene(
+  policy?: CollapsePolicy,
+  sideConfig: Record<string, unknown> = {},
+  sideRect = SHUT_RECT,
+  rootStrategy = 'strip',
+) {
   const store = new Store(policy ? { collapsePolicy: policy } : {});
   store.registerNode(
-    createNode({ kind: 'zone', id: ROOT, container: { strategyId: 'strip', config: {} } }),
+    createNode({ kind: 'zone', id: ROOT, container: { strategyId: rootStrategy, config: {} } }),
   );
   store.registerNode(
     createNode({
@@ -39,7 +44,7 @@ function scene(policy?: CollapsePolicy, sideConfig: Record<string, unknown> = {}
   const engine = new DragEngine(store);
   engine.addDropTarget(MAIN, { bounds: () => MAIN_RECT });
   // Deeper than `main`, so it wins any point the two share.
-  engine.addDropTarget(SIDE, { bounds: () => SHUT_RECT, depth: () => 1 });
+  engine.addDropTarget(SIDE, { bounds: () => sideRect, depth: () => 1 });
   return { store, engine };
 }
 
@@ -100,6 +105,13 @@ describe('DragEngine with a collapse policy', () => {
     engine.tryBegin(DOC);
     engine.updateHoverByPoint(0, 100);
     expect(engine.state()?.hover?.targetId).toBe(MAIN);
+  });
+
+  it('keeps a drop target reachable when its parent renders it at full size', () => {
+    const { engine } = scene(collapse(), {}, { ...SHUT_RECT, w: 120 }, 'stack');
+    engine.tryBegin(DOC);
+    engine.updateHoverByPoint(60, 100);
+    expect(engine.state()?.hover).toMatchObject({ targetId: SIDE, accepted: true });
   });
 
   it('hovers a container the policy opened for this drag', () => {

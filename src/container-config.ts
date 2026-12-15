@@ -91,7 +91,7 @@ export interface ContainerConfigKeys {
   /** Brings a focused (or clicked) child to the top of the stacking order. Read by the store. */
   raise?: RaiseMode;
   /** Makes every child a drag source without a `DragHandle` in its chrome. */
-  reorder?: ReorderMode;
+  reorder?: ReorderMode | false;
   /** Under `reorder`, let a touch on a child scroll the page: `true` never
    *  drags by touch, `'hold'` drags after a press and hold. Off by default, so
    *  a finger drags. */

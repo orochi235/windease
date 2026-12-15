@@ -185,6 +185,50 @@
    "at": "2026-12-15T03:47:14.634Z",
    "matcher": "claude-opus-5-5",
    "findings": 9
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.32195799999999997,
+   "minutes": 1.8610666666666666,
+   "at": "2026-12-15T05:02:47.242Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.33141560000000003,
+   "minutes": 1.5862333333333332,
+   "at": "2026-12-15T05:04:23.122Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.3891964,
+   "minutes": 2.3969,
+   "at": "2026-12-15T05:06:49.316Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 8
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.34416389999999997,
+   "minutes": 1.9563,
+   "at": "2026-12-15T05:08:47.906Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
   }
  ],
  "defects": [
@@ -220,7 +264,11 @@
     13,
     14,
     15,
-    16
+    16,
+    17,
+    18,
+    19,
+    20
    ],
    "sources": {
     "codex": [
@@ -238,7 +286,11 @@
      13,
      14,
      15,
-     16
+     16,
+     17,
+     18,
+     19,
+     20
     ]
    }
   },
@@ -994,7 +1046,8 @@
     10,
     14,
     15,
-    16
+    16,
+    20
    ],
    "sources": {
     "codex": [
@@ -1003,7 +1056,8 @@
      10,
      14,
      15,
-     16
+     16,
+     20
     ]
    }
   },
@@ -1097,7 +1151,11 @@
     13,
     14,
     15,
-    16
+    16,
+    17,
+    18,
+    19,
+    20
    ],
    "sources": {
     "codex": [
@@ -1110,7 +1168,11 @@
      13,
      14,
      15,
-     16
+     16,
+     17,
+     18,
+     19,
+     20
     ]
    },
    "fix": [
@@ -1282,13 +1344,18 @@
    "confidence": "sure",
    "firstOccasion": 7,
    "sightings": [
-    7
+    7,
+    20
    ],
    "sources": {
     "codex": [
-     7
+     7,
+     20
     ]
-   }
+   },
+   "fix": [
+    "src/workspace.ts"
+   ]
   },
   {
    "id": "D44",
@@ -1473,7 +1540,7 @@
    "id": "D53",
    "claim": "An ancestor with no box (it renders no transform) still adds its reflection to the transform walk",
    "where": "src/view-dom.ts:103 (linearTransform)",
-   "severity": "low",
+   "severity": "medium",
    "scenario": "A workspace is wrapped in a shared wrapper styled with display: contents and transform: scaleX(-1). The wrapper creates no box and applies no visual reflection, but the composed matrix gives the workspace a negative x scale. Its seams are placed and dragged in the wrong direction even though the rendered workspace is unreflected.",
    "size": "function",
    "cause": "composition uses transforms on ancestors without transformable boxes",
@@ -1481,12 +1548,16 @@
    "firstOccasion": 11,
    "sightings": [
     11,
-    16
+    16,
+    17,
+    18
    ],
    "sources": {
     "codex": [
      11,
-     16
+     16,
+     17,
+     18
     ]
    }
   },
@@ -1727,18 +1798,30 @@
    "where": "src/test-utils/record-events.ts:38 (recordEvents)",
    "severity": "low",
    "scenario": "Set up vi.spyOn(store.events, 'emit') in a test fixture, create and stop a recorder in the test, then restore the fixture spy. Create a second recorder on the same store and register a node → restoring the spy removed the forwarding method, but the WeakMap still says it is installed, so the second recorder sees no node.registered event.",
-   "size": "function",
+   "size": "design",
    "cause": "cached forwarding installation can be overwritten by spy restoration",
    "confidence": "sure",
    "firstOccasion": 16,
    "sightings": [
-    16
+    16,
+    17,
+    18,
+    19,
+    20
    ],
    "sources": {
     "codex": [
-     16
+     16,
+     17,
+     18,
+     19,
+     20
     ]
-   }
+   },
+   "fix": [
+    "src/store/events.ts",
+    "src/test-utils/record-events.ts"
+   ]
   },
   {
    "id": "D65",
@@ -1808,11 +1891,126 @@
    "confidence": "sure",
    "firstOccasion": 16,
    "sightings": [
-    16
+    16,
+    17,
+    19
    ],
    "sources": {
     "codex": [
-     16
+     16,
+     17,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "Rotated content maps rectangles and points through different coordinate maps, so rect and point geometry disagree",
+   "where": "src/view-dom.ts:319 (contentRectMapper)",
+   "severity": "medium",
+   "scenario": "Put a workspace under `rotate(90deg)` and use a 200 × 100 wrapper. Its screen bounds are 100 × 200. The mapper divides by the guessed scales 0.5 and 2 without exchanging the axes, so horizontally adjacent roots measure as vertically stacked and the horizontal seam can disappear. Point conversion already uses the inverse composed matrix. Rectangle conversion needs a corresponding transform-aware path.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/react/Container.tsx",
+    "src/view-dom.ts"
+   ],
+   "size": "design",
+   "cause": "axis-aligned rectangle conversion in rotated coordinate space",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "layoutPointIn uses rounded border insets, so a fractional border width still offsets drop coordinates by a subpixel amount",
+   "where": "src/view-dom.ts:274 (layoutPointIn)",
+   "severity": "low",
+   "scenario": "At device pixel ratio 2, give a grid drop target a 1.5 CSS pixel border. Its measured screen origin and inverse transform retain the fractional border box, but clientLeft and clientTop are integer DOM metrics. A pointer whose actual content coordinate lies within half a CSS pixel of a grid seam can be reported on the wrong side to the cellAt callback in src/react/dnd/useDropIntentTarget.ts.",
+   "size": "function",
+   "cause": "integer border metrics mixed with subpixel coordinates",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "A reflected SVG drop target converts pointer coordinates using the enclosing HTML element's box instead of its own",
+   "where": "src/view-dom.ts:223 (elementTransform)",
+   "severity": "low",
+   "scenario": "Register an SVG group as a floating drop target through DragController.registerDropTarget, which accepts Element, and reflect the group with transform: scaleX(-1). Its width and height are auto and it has no offsetWidth or offsetHeight. The reflected path computes bounds from undefined dimensions, yielding a non-finite origin. layoutPointIn falls back to the enclosing HTMLElement's scale and reflection, so a drop on the group's visual left is placed on its local left instead of its local right.",
+   "size": "design",
+   "cause": "HTML border-box metrics used for SVG transform origins",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "When its anchors are offscreen, a reveal handle can be placed on a clipping edge",
+   "where": "src/workspace.ts:372 (revealAffordance)",
+   "severity": "low",
+   "scenario": "In a scrollable Workspace, hide a sidebar with its seam, then scroll the visible neighbor fully out of the clip along the seam axis. Workspace's measurement retains that neighbor with zero extent on the clipped axis. The reveal code still draws a full-thickness handle against the zero-width or zero-height rect. The handle remains clickable at the clipping edge even though its anchor is out of view.",
+   "size": "line",
+   "cause": "clipped anchor extents are accepted as a visible edge",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "The transform walk applies transforms set on non-replaced inline elements, although CSS ignores them there, so the mapped geometry is wrong",
+   "where": "src/view-dom.ts:178 (linearTransform)",
+   "severity": "low",
+   "scenario": "Call elementScale on an ordinary inline span styled with transform: scaleX(-1), such as a custom text grip with a flip style shared with block grips → the browser leaves the inline span unreflected, but measuredScale reads the sign from its computed matrix and reports a negative x scale. Pointer deltas converted with that scale run backward. The matrix walk should exclude transforms on boxes to which CSS transforms do not apply.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "computed transform used without checking box transformability",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
     ]
    }
   }
@@ -1820,7 +2018,7 @@
  "target": 1600,
  "parent": "core",
  "lines": 1450,
- "reviewAt": "0cc646134186125411884cf312936cfeefe5271e",
+ "reviewAt": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
  "fixMoves": [
   {
    "run": 14,
@@ -1869,6 +2067,13 @@
    "after": 15,
    "from": "37a90b783ed987614da46a57232b02fee05c8674",
    "to": "9a788eedaf92073994b336efa7374e795af0a06a",
+   "changed": true
+  },
+  {
+   "run": 169,
+   "after": 16,
+   "from": "0cc646134186125411884cf312936cfeefe5271e",
+   "to": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
    "changed": true
   }
  ],
@@ -1935,6 +2140,15 @@
    "from": "9a788eedaf92073994b336efa7374e795af0a06a",
    "to": "0cc646134186125411884cf312936cfeefe5271e",
    "changed": true
+  },
+  {
+   "id": "D64",
+   "run": null,
+   "verdict": "fixed",
+   "after": 20,
+   "from": "9bf75162d50a6b2c839d3d6eb7b0a532c793a207",
+   "to": "fbc9af6ea95a826a3db0e67db0eb464941c36753",
+   "changed": false
   }
  ]
 }

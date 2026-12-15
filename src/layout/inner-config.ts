@@ -6,6 +6,24 @@ import {
   optionBagSpec,
 } from './config-check.js';
 
+type WrapperOptions = 'shared' | 'flat';
+
+const wrapped = new WeakMap<object, { inner: object; options: WrapperOptions }>();
+
+/** Record how a built-in wrapper passes its options to the strategy inside it. */
+export function withInnerStrategy<T extends object>(
+  wrapper: T,
+  inner: object | undefined,
+  options: WrapperOptions,
+): T {
+  if (inner) wrapped.set(wrapper, { inner, options });
+  return wrapper;
+}
+
+export function wrappedStrategy(wrapper: object) {
+  return wrapped.get(wrapper);
+}
+
 export function nestedConfigConflicts(conflicts: readonly ConfigConflict[] = []): ConfigConflict[] {
   const nested = (key: string) => `inner.${key}`;
   return conflicts.map((conflict) =>

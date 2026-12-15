@@ -351,6 +351,20 @@ describe('gridStrategy — placement.cell', () => {
   });
 
   describe('drop preview', () => {
+    it('clears a flow reorder cell supplied through legacy metadata', () => {
+      const items: LayoutItem[] = [{ id: 'a', meta: { cell: { col: 0, row: 0 } } }, flow('b')];
+      const result = gridStrategy.getDropPreview?.({
+        items,
+        container: { w: 200, h: 100 },
+        options: { cols: 2 },
+        insertId: 'a',
+        insertIndex: 1,
+        cursor: { x: 130, y: 10 },
+      });
+      expect(result?.placements.get('a')?.x).toBe(100);
+      expect(result?.placements.get('b')?.x).toBe(0);
+    });
+
     it('previews a celled item reordered in its own grid as flow at the index', () => {
       const items = [at('a', { col: 3, row: 0 }), flow('b'), flow('c')];
       const p = gridStrategy.getDropPreview?.({

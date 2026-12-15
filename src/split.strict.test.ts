@@ -47,6 +47,48 @@ const catchIt = (fn: () => void): unknown => {
 };
 
 describe('strict split', () => {
+  it.each([false, true])('keeps the preferred outer width when wrapping with fill=%s', (fill) => {
+    const s = seeded({ axis: 'x', gap: 0, fill });
+    s.setHints(id('a'), { preferredSize: { w: 400, h: 0 } });
+    const viewport = { w: 500, h: 180 };
+    const layout = () => runStrategyForContainer(s, id('z'), viewport, stripStrategy, undefined);
+    const before = layout().placements.get(id('a'))!;
+    expect(before.w).toBe(400);
+    s.split(id('a'), {
+      direction: 'y',
+      groupId: id('g'),
+      newIds: [id('n')],
+      strict: { size: before, minSize: { w: 300, h: 0 } },
+    });
+    const outer = layout().placements.get(id('g'))!;
+    expect(outer.w).toBe(400);
+    expect(s.getNodeTruth(id('g'))?.hints?.minSize).toEqual({ w: 300, h: 50 });
+    const { placements } = runStrategyForContainer(s, id('g'), outer, stripStrategy, undefined);
+    expect(placements.get(id('a'))?.w).toBe(400);
+    expect(placements.get(id('n'))?.w).toBe(400);
+  });
+
+  it('refuses when a supplied natural extent would leave the new pane unplaced', () => {
+    const s = seeded({ axis: 'y', fill: true });
+    s.setHints(id('b'), { sizing: { w: 'content' } });
+    const err = catchIt(() =>
+      s.split(id('b'), {
+        direction: 'x',
+        groupId: id('g'),
+        newIds: [id('n')],
+        config: { overflowMode: 'unplaced', gap: 0 },
+        strict: {
+          size: { w: 200, h: 100 },
+          minSize: { w: 60, h: 0 },
+          naturalSizes: new Map([[id('b'), { w: 160, h: 40 }]]),
+        },
+      }),
+    );
+    expect(err).toBeInstanceOf(NoSpaceError);
+    expect(s.getNodeTruth(id('g'))).toBeUndefined();
+    expect(order(s, id('z'))).toEqual([id('a'), id('b')]);
+  });
+
   it('fits two floor-sized panes inside a strip that can overlap them', () => {
     const s = seeded({ axis: 'y' });
     const size = { w: 110, h: 100 };

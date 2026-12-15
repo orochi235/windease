@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { collapse } from '../collapse.js';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
+import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId, type NodeId } from '../node.js';
@@ -181,6 +182,76 @@ describe('focus successor', () => {
       store.unregisterNode(id('editor'));
       expect([...host.layout().placements.keys()]).toEqual(['preview', 'status']);
       expect(store.focusedIdTruth).toBe(id('status'));
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it.each([
+    { maxItems: 1 },
+    { maxCols: 1, maxRows: 1 },
+    { cols: 1, cell: { h: 80 }, overflowMode: 'unplaced' },
+  ])('skips a focusable grid pane unplaced by %j', (config) => {
+    const store = new Store();
+    const grid = id('grid');
+    store.registerNode(createNode({ id: grid, container: { strategyId: 'grid', config } }));
+    store.showNode(grid);
+    for (const name of ['decoration', 'unplaced']) {
+      store.registerNode(createNode({ id: id(name), parentId: grid, focus: name === 'unplaced' }));
+      store.showNode(id(name));
+    }
+    for (const name of ['editor', 'fallback']) {
+      store.registerNode(createNode({ id: id(name), focus: true }));
+      store.showNode(id(name));
+    }
+    const host = new ContainerHost(store, grid, new Map([['grid', gridStrategy as never]]));
+    host.setViewport({ w: 100, h: 100 });
+    try {
+      expect([...host.layout().placements.keys()]).toEqual(['decoration']);
+      store.focusNode(id('editor'));
+      store.hideNode(id('editor'));
+      expect(store.focusedIdTruth).toBe(id('fallback'));
+    } finally {
+      host.destroy();
+    }
+  });
+
+  it('skips explicitly colliding and out-of-range grid cells without a viewport', () => {
+    const items = [
+      { id: 'first', placement: { cell: { col: 0, row: 0 } } },
+      { id: 'collision', placement: { cell: { col: 0, row: 0 } } },
+      { id: 'outside', placement: { cell: { col: 1, row: 0 } } },
+    ];
+    const input = { items, options: { cols: 1, maxRows: 1 }, state: undefined };
+    expect(gridStrategy.shownChildren?.(input)).toEqual(['first']);
+    expect(
+      gridStrategy.shownChildren?.({
+        ...input,
+        options: { ...input.options, overflowMode: 'unplaced' },
+      }),
+    ).toBeUndefined();
+  });
+
+  it('skips a collapsed strip rail even when it is large enough to draw', () => {
+    const store = row(['editor'], { collapsePolicy: collapse({ to: 24 }) });
+    store.registerNode(
+      createNode({
+        id: id('sidebar'),
+        parentId: id('z'),
+        focus: true,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.showNode(id('sidebar'));
+    store.registerNode(createNode({ id: id('logs'), parentId: id('z'), focus: true }));
+    store.showNode(id('logs'));
+    const host = new ContainerHost(store, id('z'), new Map([['strip', stripStrategy as never]]));
+    host.setViewport({ w: 300, h: 100 });
+    try {
+      expect(host.layout().placements.get(id('sidebar'))).toMatchObject({ w: 24, collapsed: true });
+      store.focusNode(id('editor'));
+      store.hideNode(id('editor'));
+      expect(store.focusedIdTruth).toBe(id('logs'));
     } finally {
       host.destroy();
     }

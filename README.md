@@ -1344,6 +1344,7 @@ they render for each child. A preset zone whose config sets `reorder` or
 `raise` keeps the user's order rather than reverting to JSX order, as if
 `sort={preserveStoreOrder}` were set; a `sort` you pass replaces it.
 
+Set `reorder: false` to opt a container out of reordering enabled by `withReorder`.
 `reorder: 'handle'` starts a drag only from an element inside the child marked
 with the `data-windease-handle` attribute — a grip you draw:
 
@@ -2078,7 +2079,9 @@ store.split(paneId, {
 ```
 
 Each pane's floor is the larger of `strict.minSize` and its own
-`hints.minSize`. The check runs the arithmetic the new container will: along a
+`hints.minSize`. Pass the host's measurements in `strict.naturalSizes`, a
+read-only map from pane IDs to sizes, when a pane uses content sizing.
+The check runs the arithmetic the new container will: along a
 strip, every floor plus the gaps and padding must fit, and the largest floor
 must fit across it; a grid's cells are equal, so the largest floor must fit
 one cell. A refusal throws `NoSpaceError` (`code: 'no-space'`), naming the
@@ -2556,8 +2559,9 @@ is available, navigation uses the store's collapse policy.
 
 When a focused pane leaves, focus succession checks which siblings the
 parent's strategy actually shows. Assigned pages keep focus on the current
-page, and stacks keep it on the shown tab. Custom strategies attached through
-`ContainerHost` can implement the optional, pure `shownChildren` query to
+page, stacks keep it on the shown tab, and grids skip panes they cannot place.
+Custom strategies attached through `ContainerHost` can implement the optional,
+pure `shownChildren` query to
 report eligible children. Return `undefined` when the strategy needs to run
 layout to determine visibility.
 

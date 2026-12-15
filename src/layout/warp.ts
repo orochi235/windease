@@ -36,6 +36,7 @@ import {
   unscopedAffordanceId,
 } from './forward.js';
 import { GRID_SEAM_BANDS, GRID_SEAM_NEIGHBORS, type GridSeam } from './grid/seams.js';
+import { withInnerStrategy } from './inner-config.js';
 
 /** A point in a container's coordinate space. */
 export interface Point {
@@ -1064,6 +1065,8 @@ export function warp<TState, TMeta = unknown>(
   const contentPasses = passes.filter((pass) => pass.affectsOverflow !== false);
   const name = `warp(${[strategy.name, ...passes.map((p) => p.name)].join(', ')})`;
   trace('layout', `${name}: composed over ${passes.length} pass(es)`);
+  const float = strategy.float;
+  const floatFrames = float && new WeakMap<Point, { id: string; flat: PlacedRect }>();
 
   const compose = (
     input: LayoutInput<TState>,
@@ -1136,6 +1139,12 @@ export function warp<TState, TMeta = unknown>(
         }),
       };
     }
+    if (floatFrames) {
+      for (const [id, shown] of result.placements) {
+        const flat = base.placements.get(id);
+        if (flat) floatFrames.set(shown, { id, flat });
+      }
+    }
     if (!moved && !inheritedContent) return result;
     const flatBase = inheritedContent?.base ?? base;
     const contentPointers = pointersFor(contentPasses, input.pointer, args);
@@ -1178,12 +1187,17 @@ export function warp<TState, TMeta = unknown>(
   if (strategy.shownChildren) {
     composed.shownChildren = (input) => strategy.shownChildren?.(input);
   }
-  const float = strategy.float;
   if (float)
     composed.float = {
       ...float,
       place(input) {
         if (!input.container) return float.place(input);
+        // A position hold carries the previously drawn frame itself. Its
+        // top-left was projected at the frame's depth, even after reordering.
+        const held = floatFrames?.get(input.at);
+        if (input.incumbent && held?.id === input.id) {
+          return float.place({ ...input, at: held.flat });
+        }
         const args = {
           items: input.items ?? [],
           container: input.container,
@@ -1265,5 +1279,5 @@ export function warp<TState, TMeta = unknown>(
     };
   }
 
-  return composed;
+  return withInnerStrategy(composed, strategy, 'shared');
 }
